@@ -24,6 +24,11 @@ Source: `docs/spec/03-plugins.md`. The plugin API lands in M1 and stays unstable
 - Expose functions to other plugins as services with `services.expose(name, api)`. Consumers declare the dependency in their manifest.
 - Agent providers return detection, spawn configuration and capabilities. Core runs the process and owns the ACP connection.
 
+## Keys
+- A view's list or tree takes the app's list keys with `list()`; never bind your own next and previous.
+- Register a command that backs out of something, such as one on Escape, only while there is something to back out of.
+- A widget that takes the keyboard marks itself with `captureKeys` and lists what it gives up in a setting.
+
 ## Lifecycle and state
 - Every registration returns a disposable. Dispose everything you register, so deactivation and hot reload clean up.
 - Keep state in plugin storage, not module memory, so a reload is invisible.

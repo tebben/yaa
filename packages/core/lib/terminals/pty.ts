@@ -58,8 +58,13 @@ export const spawnPty: SpawnPty = ({
 		pause: () => child.pause(),
 		resume: () => child.resume(),
 		kill: () => child.kill(),
-		// A program in a pseudo-terminal leads a process group of its own.
-		signal: (name) => signalGroup(child.pid, name),
+		// A program in a pseudo-terminal leads a process group of its own, but
+		// not at once: just after spawn the group may not be there yet, so the
+		// program is signalled by itself too.
+		signal(name) {
+			signalGroup(child.pid, name);
+			child.kill(name);
+		},
 		onData: (listener) => {
 			child.onData(listener);
 		},

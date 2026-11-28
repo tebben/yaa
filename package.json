@@ -18,10 +18,11 @@
 		"check:docs": "node scripts/check-docs.ts",
 		"tokens": "node scripts/generate-tokens.ts",
 		"check:tokens": "node scripts/generate-tokens.ts --check && node scripts/check-colour-literals.ts",
+		"check:keys": "pnpm --filter @yaa/core exec vitest run tests/app-keys.test.ts",
 		"test:changed": "pnpm -r --filter '...[origin/main]' --filter '!yaa' test",
 		"check": "pnpm run check:static && pnpm run test:changed",
 		"check:all": "pnpm run check:static && pnpm run test",
-		"check:static": "pnpm run lint && pnpm run typecheck && pnpm run lint:boundaries && pnpm run lint:svelte-size && pnpm run check:docs && pnpm run check:tokens",
+		"check:static": "pnpm run lint && pnpm run typecheck && pnpm run lint:boundaries && pnpm run lint:svelte-size && pnpm run check:docs && pnpm run check:tokens && pnpm run check:keys",
 		"plugins:build": "node packages/plugin-build/cli.ts plugins/*",
 		"prepush": "node scripts/pre-push.ts",
 		"smoke": "pnpm --filter @yaa/desktop smoke"
