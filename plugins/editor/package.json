@@ -11,6 +11,7 @@
 		"./css-color": "./css-color.ts",
 		"./editor-options": "./editor-options.ts",
 		"./markdown": "./markdown.ts",
+		"./vim-idle": "./vim-idle.ts",
 		"./plugin.json": "./plugin.json"
 	},
 	"scripts": {

@@ -215,15 +215,22 @@ export const createCommands = ({
 		},
 		// The app's one key listener: a bound key runs its command and goes no
 		// further; every other key reaches the focused element. An element that
-		// captures the keyboard gets all but the keys the app keeps. The open
-		// leader menu takes every key, wherever focus is.
+		// captures the keyboard gets all but the keys the app keeps, and the
+		// leader while its keys are not text. The open leader menu takes every
+		// key, wherever focus is.
 		handleKey(event: KeyboardEvent) {
 			const key = keyFromEvent(event);
 			if (key === undefined || event.isComposing) return;
 			const top = topLayer();
 			const inMenu = top === "leader";
-			const widget = capturedBy(event.target);
-			if (!inMenu && widget !== undefined && !appKeys[widget].has(key)) {
+			const captured = inMenu ? undefined : capturedBy(event.target);
+			if (captured !== undefined && !appKeys[captured.widget].has(key)) {
+				const leads = top === undefined && key === normalizeKey(leader);
+				if (leads && !captured.takesText()) {
+					event.preventDefault();
+					event.stopPropagation();
+					run("leader.open");
+				}
 				return;
 			}
 			const now = context();

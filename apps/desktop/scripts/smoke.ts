@@ -6,7 +6,8 @@
 // is created and finished, the panel bar opens the files panel at the right edge,
 // which filters on /, follows the folder and makes and deletes a file, a file
 // opens from it in the editor, is edited and saved with vim keys, and another
-// by quick open, a command runs in the terminal, which keeps Ctrl W and is
+// by quick open, Space opens the leader menu in vim's normal mode and in the
+// terminal's, a command runs in the terminal, which keeps Ctrl W and is
 // still there after a reload, text search opens from the terminal and opens a
 // match in the editor, the palette runs the hello plugin's command, and
 // the fake agent plays a turn into the chat panel, with the worktree's state
@@ -28,7 +29,11 @@ import { playFakeTurn, readMarkdownTurn } from "./smoke/chat.ts";
 import { editorShows, editorTab, useEditor } from "./smoke/editor.ts";
 import { useFilesPanel } from "./smoke/files.ts";
 import { useGit } from "./smoke/git.ts";
-import { useLeaderMenu } from "./smoke/leader.ts";
+import {
+	useLeaderInEditor,
+	useLeaderInTerminal,
+	useLeaderMenu,
+} from "./smoke/leader.ts";
 import { useMarkdownPreview } from "./smoke/markdown.ts";
 import { waitFor } from "./smoke/page.ts";
 import { paletteOpenMs, runPluginCommand } from "./smoke/palette.ts";
@@ -86,12 +91,16 @@ try {
 	console.log("The files panel followed the folder, made and deleted a file.");
 	await useEditor(first.page, join(dataDir, "repo"));
 	console.log("The editor opened, saved and quick-opened files.");
+	await useLeaderInEditor(first.page);
+	console.log("Space opened the leader menu in vim's normal mode.");
 	await useMarkdownPreview(first.page, join(dataDir, "repo"));
 	console.log(
 		"Markdown preview rendered unsaved text, images, Mermaid and the outline.",
 	);
 	await useTerminal(first.page, dataDir);
 	console.log("The terminal ran commands and came back after a reload.");
+	await useLeaderInTerminal(first.page, dataDir);
+	console.log("The terminal's normal mode gave Space to the leader menu.");
 	await useSearch(first.page, join(dataDir, "repo"));
 	console.log("Text search found a line from the terminal and opened it.");
 	await runPluginCommand(first.page, logFile);

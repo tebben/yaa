@@ -52,7 +52,7 @@ A menu of key sequences, like which-key in LazyVim (`docs/decisions/0054-leader-
 
 **Opening**
 
-- The leader is Space by default, the `keyboard.leader` setting. It opens the menu where keys are not text: on a panel, a shell region, a parked field, the settings screen, a terminal in normal mode (`07-editor-files-terminal.md`), and the editor while vim is in normal or visual mode with no command half typed. It types where text goes, goes to the program in a terminal in insert mode, and toggles a focused checkbox or radio button. On a focused button the menu wins, and Enter presses the button.
+- The leader is Space by default, the `keyboard.leader` setting. It opens the menu where keys are not text: on a panel, a shell region, a parked field, the settings screen, a terminal in normal mode (`07-editor-files-terminal.md`), and the editor in a read-only file or while vim is in normal or visual mode with no command half typed. It types where text goes, goes to the program in a terminal in insert mode, and toggles a focused checkbox or radio button. On a focused button the menu wins, and Enter presses the button.
 - Alt Space opens it from anywhere under no palette or overlay, a text field, the editor and the terminal included. It is in `keyboard.editorAppKeys` and `keyboard.terminalAppKeys`.
 - The menu shows on the key press, with no delay. Keys typed faster than it draws still count. A held key's repeats are ignored.
 - Both keys run the command Show leader menu, which the palette lists and `keybindings.json` can bind.

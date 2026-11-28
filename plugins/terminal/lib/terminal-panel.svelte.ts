@@ -1,4 +1,5 @@
 import { errorMessage } from "@yaa/contracts/errors";
+import type { Disposable } from "@yaa/contracts/protocol";
 import type { Terminal } from "@yaa/contracts/terminals";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy } from "svelte";
@@ -25,8 +26,10 @@ export const createTerminalPanel = (panel: PanelContext) => {
 	};
 	// A view per terminal shown so far, kept for its scroll and selection.
 	const views = new Map<string, TerminalView>();
-	// The element the view on screen is in.
-	let screen = $state.raw<HTMLElement>();
+	// The element the view on screen is in, and the screen around it, which
+	// has focus in normal mode.
+	let host = $state.raw<HTMLElement>();
+	let screen: HTMLElement | undefined;
 	// Terminals asked for and not yet there.
 	let creating = 0;
 	// Focus was asked for while there was no terminal to give it to.
@@ -50,6 +53,7 @@ export const createTerminalPanel = (panel: PanelContext) => {
 				terminals: panel.terminals,
 				settings,
 				fail,
+				leave: () => screen?.focus(),
 			});
 			views.set(id, found);
 		}
@@ -136,17 +140,19 @@ export const createTerminalPanel = (panel: PanelContext) => {
 	}
 
 	$effect(() => {
-		if (screen === undefined) return;
+		if (host === undefined) return;
 		if (selected === undefined) {
-			screen.replaceChildren();
+			host.replaceChildren();
 			return;
 		}
 		const shown = view(selected);
 		// Focus may be waiting on the panel itself, as after the panel bar opened it.
+		// Focus on the screen itself is normal mode, which stays.
 		const waiting =
 			document.activeElement !== document.body &&
-			document.activeElement?.contains(screen);
-		screen.replaceChildren(shown.element);
+			document.activeElement !== screen &&
+			document.activeElement?.contains(host);
+		host.replaceChildren(shown.element);
 		if (waiting) shown.focus();
 	});
 	onDestroy(() => {
@@ -154,15 +160,62 @@ export const createTerminalPanel = (panel: PanelContext) => {
 		views.clear();
 	});
 
+	const mount: Attachment<HTMLElement> = (element) => {
+		host = element;
+		return () => {
+			host = undefined;
+		};
+	};
+
+	// In normal mode no key reaches the program, and Enter, I or a click goes
+	// back to insert mode.
 	const attach: Attachment<HTMLElement> = (element) => {
 		screen = element;
+		const insert = onSelected((id) => view(id).focus());
+		// Registered only in normal mode, so Enter on a tab stays the tab's.
+		let registered: Disposable | undefined;
+		const leftNormal = () => {
+			registered?.dispose();
+			registered = undefined;
+		};
+		const listening = new AbortController();
+		const { signal } = listening;
+		element.addEventListener(
+			"focusin",
+			(event) => {
+				if (event.target !== element) leftNormal();
+				else registered ??= panel.commands.register("terminal.insert", insert);
+			},
+			{ signal },
+		);
+		element.addEventListener(
+			"focusout",
+			(event) => {
+				if (event.target === element) leftNormal();
+			},
+			{ signal },
+		);
+		// A click beside the terminal's text goes in too.
+		element.addEventListener(
+			"pointerdown",
+			(event) => {
+				if (event.target === element || event.target === host) {
+					event.preventDefault();
+					insert();
+				}
+			},
+			{ signal },
+		);
 		return () => {
+			listening.abort();
+			leftNormal();
 			screen = undefined;
 		};
 	};
 
 	return {
 		attach,
+		mount,
 		get tabs() {
 			return toTabs(list ?? [], panel.worktree.path, selected);
 		},

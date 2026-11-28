@@ -7,6 +7,7 @@ import {
 	TERMINAL_UNICODE,
 } from "@yaa/contracts/terminals";
 import type { PanelTerminals, TerminalLink } from "@yaa/plugin-api/ui";
+import { createDoubleEscape } from "./double-escape.ts";
 import {
 	type TerminalSettings,
 	terminalOptions,
@@ -17,6 +18,8 @@ type ViewOptions = {
 	terminals: PanelTerminals;
 	settings: TerminalSettings;
 	fail(problem: string): void;
+	// Leaves insert mode, asked for with a double Escape.
+	leave(): void;
 };
 
 // xterm measures its cells as it opens, which is off until the font is in,
@@ -38,6 +41,7 @@ export const createTerminalView = ({
 	terminals,
 	settings,
 	fail,
+	leave,
 }: ViewOptions) => {
 	const element = document.createElement("div");
 	element.className = "view";
@@ -52,6 +56,16 @@ export const createTerminalView = ({
 	terminal.loadAddon(fit);
 	terminal.loadAddon(new Unicode11Addon());
 	terminal.unicode.activeVersion = TERMINAL_UNICODE;
+
+	const leaves = createDoubleEscape();
+	terminal.attachCustomKeyEventHandler((event) => {
+		if (event.type !== "keydown" || event.isComposing || !leaves(event)) {
+			return true;
+		}
+		event.preventDefault();
+		leave();
+		return false;
+	});
 
 	let link: TerminalLink | undefined;
 	// Asked to take focus before it was on screen.
@@ -132,10 +146,13 @@ export const createTerminalView = ({
 		},
 		copy() {
 			if (!terminal.hasSelection()) return;
+			const before = document.activeElement;
 			terminal.focus();
 			// xterm puts its selection on the clipboard when the page copies; the
 			// clipboard API needs a permission the app grants no page.
 			document.execCommand("copy");
+			// Copying in normal mode stays there.
+			if (before instanceof HTMLElement) before.focus();
 		},
 		dispose() {
 			resizing.disconnect();

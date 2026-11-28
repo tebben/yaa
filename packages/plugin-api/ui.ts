@@ -356,8 +356,13 @@ export type PanelContext = ViewContext & {
 	// Marks an element as a widget that takes the keyboard, such as a terminal
 	// or a code editor: while focus is inside it, only the keys the app keeps
 	// there reach commands (the `keyboard.terminalAppKeys` or
-	// `keyboard.editorAppKeys` setting). Every other key goes to the widget.
-	captureKeys(widget: CapturingWidget): Attachment<HTMLElement>;
+	// `keyboard.editorAppKeys` setting). Every other key goes to the widget,
+	// except the leader while `takesText`, always true when left out, says
+	// keys are not text, as in a vim editor's normal mode.
+	captureKeys(
+		widget: CapturingWidget,
+		takesText?: () => boolean,
+	): Attachment<HTMLElement>;
 };
 
 export type PanelProps = { panel: PanelContext };

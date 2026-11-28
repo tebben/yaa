@@ -77,9 +77,25 @@ export const unpark = (element: Element | null) => {
 	element.removeAttribute(PARKED);
 };
 
-// Moves keyboard focus onto an item; a text field it lands on is parked, so
-// arriving is not editing.
+const FRAME = "data-focus-frame";
+
+// Marks the element around a widget that types, such as a terminal's screen:
+// keys that move focus into the widget land on the frame, which takes no
+// text, until a key or a click goes in.
+export const focusFrame = (element: HTMLElement) => {
+	element.tabIndex = 0;
+	element.setAttribute(FRAME, "");
+	return () => element.removeAttribute(FRAME);
+};
+
+// Moves keyboard focus onto an item; a text field it lands on is parked, and
+// a framed widget keeps focus on its frame, so arriving is not editing.
 export const arrive = (item: HTMLElement, options?: FocusOptions) => {
+	const frame = item.closest<HTMLElement>(`[${FRAME}]`);
+	if (frame !== null) {
+		frame.focus(options);
+		return;
+	}
 	if (takesText(item)) park(item);
 	item.focus(options);
 };
