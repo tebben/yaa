@@ -1,4 +1,5 @@
 import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { LogRecord } from "@yaa/contracts/log";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy } from "svelte";
@@ -15,9 +16,6 @@ import {
 
 // As many as core keeps, so the panel never holds more than it would send.
 const KEEP = 10_000;
-
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
 
 // The debug panel: the app's log, filtered by level, source and worktree.
 // Lines that arrive between two frames are added together. Call while the
@@ -40,7 +38,7 @@ export const createDebugPanel = (panel: PanelContext) => {
 			frame ??= requestAnimationFrame(apply);
 		},
 		(reason) => {
-			failure = `The logs could not be read: ${describe(reason)}`;
+			failure = `The logs could not be read: ${errorMessage(reason)}`;
 		},
 	);
 	onDestroy(() => {

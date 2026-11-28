@@ -14,6 +14,7 @@ import type {
 	PromptAttachment,
 	QuestionAnswer,
 } from "@yaa/contracts/agent-events";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
 import { normalizeQuestion } from "./normalize-question.ts";
 import {
@@ -53,9 +54,6 @@ export type AcpSession = {
 	answerQuestion(requestId: string, answer: QuestionAnswer): void;
 	close(): void;
 };
-
-const describe = (error: unknown) =>
-	error instanceof Error ? error.message : String(error);
 
 // ACP's error for a session the agent opens only once the user signs in.
 const AUTH_REQUIRED = -32000;
@@ -286,7 +284,7 @@ export const openAcpSession = async ({
 						emit({ type: "turn.end", stopReason, tokens: turnTokens(usage) }),
 					(error: unknown) => {
 						if (connection.signal.aborted) return;
-						emit({ type: "error", message: describe(error) });
+						emit({ type: "error", message: errorMessage(error) });
 					},
 				)
 				.finally(() => {

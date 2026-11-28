@@ -1,9 +1,7 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type { DirEntry } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { buildTree, type Listing } from "./file-tree.ts";
-
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
 
 // A worktree's files as the backend last listed them, kept up to date.
 export const createFileListing = ({ git, files }: PanelContext) => {
@@ -19,7 +17,7 @@ export const createFileListing = ({ git, files }: PanelContext) => {
 		// Watching first, so a change while listing is not missed.
 		const unwatched = await watching.started().then(
 			() => undefined,
-			(error: unknown) => `Not updating on changes: ${describe(error)}`,
+			(error: unknown) => `Not updating on changes: ${errorMessage(error)}`,
 		);
 		const [listed, changes, ignored] = await Promise.all([
 			git.files(),
@@ -61,7 +59,7 @@ export const createFileListing = ({ git, files }: PanelContext) => {
 					await read();
 				} while (again);
 			} catch (error) {
-				problem = describe(error);
+				problem = errorMessage(error);
 			} finally {
 				reading = undefined;
 			}
@@ -94,7 +92,7 @@ export const createFileListing = ({ git, files }: PanelContext) => {
 				const entries = await files.readDir(path);
 				loaded = new Map(loaded).set(path, entries);
 			} catch (error) {
-				problem = describe(error);
+				problem = errorMessage(error);
 			}
 		},
 		// Each resolves once the list shows the change, or rejects with why it

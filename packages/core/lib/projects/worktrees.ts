@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { PermissionMode } from "@yaa/contracts/permission-modes";
 import type {
 	BranchStatus,
@@ -62,9 +63,6 @@ type WorktreesOptions = {
 	newId?: () => string;
 	now?: () => number;
 };
-
-const describe = (error: unknown) =>
-	error instanceof Error ? error.message : String(error);
 
 // The lowest index from 1 up that none of `taken` holds.
 const freeIndex = (taken: ReadonlySet<number>) => {
@@ -188,7 +186,7 @@ export const createWorktrees = ({
 			try {
 				planned = plan(text, base, await git.branches(repo.path));
 			} catch (error) {
-				return { problem: describe(error) };
+				return { problem: errorMessage(error) };
 			}
 			if ("problem" in planned) return planned;
 			const directory = expandHome(settings()["worktree.directory"], home);
@@ -207,7 +205,7 @@ export const createWorktrees = ({
 					planned.start,
 				]);
 			} catch (error) {
-				return { problem: describe(error) };
+				return { problem: errorMessage(error) };
 			}
 			const added: Worktree = {
 				id: newId(),
@@ -289,7 +287,7 @@ export const createWorktrees = ({
 						: ["worktree", "prune"],
 				);
 			} catch (error) {
-				return { problem: describe(error) };
+				return { problem: errorMessage(error) };
 			}
 			forget();
 			if (action === "remove") return {};
@@ -311,7 +309,7 @@ export const createWorktrees = ({
 				}
 			} catch (error) {
 				return {
-					problem: `The worktree is removed, but: ${describe(error)}`,
+					problem: `The worktree is removed, but: ${errorMessage(error)}`,
 				};
 			}
 			return {};

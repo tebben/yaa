@@ -2,6 +2,7 @@
 import { Button } from "@yaa/ui";
 import type { editor } from "monaco-editor/editor";
 import MarkdownOutline from "./MarkdownOutline.svelte";
+import "./markdown-text.css";
 import {
 	attachMarkdown,
 	createMarkdownSource,
@@ -50,7 +51,7 @@ const goTo = (id: string) =>
 		<div class="scroll">
 			{#key document}
 				<div
-					class="markdown"
+					class="yaa-markdown"
 					{@attach (element) => {
 						content = element;
 						return () => {
@@ -102,57 +103,5 @@ const goTo = (id: string) =>
 }
 .permission p {
 	color: var(--color-text-soft);
-}
-.markdown {
-	display: flow-root;
-	padding: var(--spacing-4);
-	overflow-wrap: anywhere;
-}
-.markdown :global(:is(h1, h2, h3, h4, h5, h6)) {
-	margin: var(--spacing-3) 0;
-	font-weight: var(--font-weight-semibold);
-}
-.markdown :global(:is(h1, h2)) {
-	font-size: var(--text-title);
-}
-.markdown :global(:is(p, pre, blockquote, ul, ol, table)) {
-	margin: var(--spacing-2) 0;
-}
-.markdown :global(:is(ul, ol)) {
-	padding-left: var(--spacing-4_5);
-}
-.markdown :global(ul) {
-	list-style: disc;
-}
-.markdown :global(ol) {
-	list-style: decimal;
-}
-.markdown :global(a) {
-	color: var(--color-accent);
-	text-decoration: underline;
-}
-.markdown :global(img) {
-	max-width: 100%;
-}
-.markdown :global(pre) {
-	overflow: auto;
-	padding: var(--spacing-2);
-	background: var(--color-raised);
-	font-family: var(--font-mono);
-}
-.markdown :global(code) {
-	font-family: var(--font-mono);
-}
-.markdown :global(blockquote) {
-	padding-left: var(--spacing-3);
-	border-left: var(--spacing-1) solid var(--color-border-strong);
-	color: var(--color-text-soft);
-}
-.markdown :global(:is(th, td)) {
-	padding: var(--spacing-1) var(--spacing-2);
-	border: 1px solid var(--color-border);
-}
-.markdown :global(table) {
-	border-collapse: collapse;
 }
 </style>

@@ -1,4 +1,5 @@
 import type { CoreEvent, StepPhase } from "@yaa/contracts/core-events";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
 import { worktreeStepsPath } from "@yaa/contracts/worktree-steps";
 import type { GitService } from "../git/git-service.ts";
@@ -39,9 +40,6 @@ type StepsRunnerOptions = {
 
 // How much of a failed step's output its event keeps.
 const KEPT_LINES = 20;
-
-const describe = (error: unknown) =>
-	error instanceof Error ? error.message : String(error);
 
 // The step under way: what it is called and the last lines it wrote.
 type Step = { name: string; output: string[] };
@@ -159,7 +157,7 @@ export const createStepsRunner = ({
 				running.delete(worktree);
 				const reason = current.abort.signal.aborted
 					? "Stopped"
-					: describe(error);
+					: errorMessage(error);
 				failed(worktree, current, reason);
 				return { problem: `${current.step.name}: ${reason}` };
 			},

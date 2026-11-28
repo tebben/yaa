@@ -1,0 +1,125 @@
+// Providers, agent sessions and what agents load: part of the core protocol.
+import * as z from "zod";
+import {
+	contextKind,
+	contextLayer,
+	layeredToggles,
+	providerDiscovery,
+} from "./agent-context.ts";
+import {
+	agentEvent,
+	promptAttachment,
+	questionAnswer,
+	sessionEvent,
+} from "./agent-events.ts";
+import { agentReport, providerStatus } from "./providers.ts";
+
+export const agentRequests = {
+	// Whether a chat can start with a provider a plugin contributes, checked
+	// anew on each call.
+	"providers.status": {
+		params: z.object({ provider: z.string() }),
+		result: providerStatus,
+	},
+	// Opens a session without a prompt to see whether the provider's agent
+	// is connected and which models it offers; takes seconds.
+	"providers.inspect": {
+		params: z.object({ provider: z.string() }),
+		result: agentReport,
+	},
+	// What each provider that lists them finds for the worktree's agents,
+	// read anew on each call (docs/spec/09-mcp-skills.md).
+	"context.discover": {
+		params: z.object({ worktree: z.string() }),
+		result: z.object({ providers: z.array(providerDiscovery) }),
+	},
+	// What is switched off for the worktree, at each layer;
+	// `context.changed` says when any layer changes.
+	"context.toggles": {
+		params: z.object({ worktree: z.string() }),
+		result: layeredToggles,
+	},
+	// Switches an item, or without `name` the whole list, at a layer of the
+	// worktree; without `enabled` the layer stops setting it.
+	"context.set": {
+		params: z.object({
+			worktree: z.string(),
+			layer: contextLayer,
+			kind: contextKind,
+			name: z.string().optional(),
+			enabled: z.boolean().optional(),
+		}),
+		result: z.object({}),
+	},
+	// Starts the provider's agent in a worktree, with a session on it.
+	"agent.start": {
+		params: z.object({ worktree: z.string(), provider: z.string() }),
+		result: z.object({ sessionId: z.string() }),
+	},
+	// Every session with the events it has sent so far; `agent.event`
+	// carries the ones that follow.
+	"agent.sessions": {
+		params: z.object({}),
+		result: z.object({
+			sessions: z.array(
+				z.object({
+					sessionId: z.string(),
+					worktree: z.string(),
+					provider: z.string(),
+					events: z.array(agentEvent),
+				}),
+			),
+		}),
+	},
+	// Starts a turn; its events arrive as `agent.event`.
+	"agent.prompt": {
+		params: z.object({
+			sessionId: z.string(),
+			text: z.string(),
+			attachments: z.array(promptAttachment),
+		}),
+		result: z.object({}),
+	},
+	// Sets one of the session's config options, such as its model; the
+	// options as they are then arrive as a `config` event.
+	"agent.setConfig": {
+		params: z.object({
+			sessionId: z.string(),
+			configId: z.string(),
+			value: z.string(),
+		}),
+		result: z.object({}),
+	},
+	// Ends the chat's agent and starts it again on the same session, so it
+	// picks up what changed, such as the MCP servers switched off.
+	// Refused while a turn runs.
+	"agent.restart": {
+		params: z.object({ sessionId: z.string() }),
+		result: z.object({}),
+	},
+	"agent.cancel": {
+		params: z.object({ sessionId: z.string() }),
+		result: z.object({}),
+	},
+	"agent.answerPermission": {
+		params: z.object({
+			sessionId: z.string(),
+			requestId: z.string(),
+			optionId: z.string(),
+		}),
+		result: z.object({}),
+	},
+	"agent.answerQuestion": {
+		params: z.object({
+			sessionId: z.string(),
+			requestId: z.string(),
+			answer: questionAnswer,
+		}),
+		result: z.object({}),
+	},
+};
+
+export const agentEvents = {
+	"agent.event": sessionEvent,
+	"context.changed": z.object({}),
+};

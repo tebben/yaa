@@ -1,3 +1,4 @@
+import { errorMessage } from "../errors.ts";
 import {
 	type EventName,
 	type ParamsOut,
@@ -40,9 +41,6 @@ export type ServerOptions = {
 
 type Connection = { port: Port; events: Set<string>; caller: Caller };
 
-const describe = (error: unknown): string =>
-	error instanceof Error ? error.message : String(error);
-
 export const createServer = <P extends ProtocolDefinition>(
 	protocol: P,
 	handlers: Handlers<P, [Caller]>,
@@ -76,7 +74,11 @@ export const createServer = <P extends ProtocolDefinition>(
 			return { ok: true, result: await handlers[method](params.data, caller) };
 		} catch (error) {
 			options.onError(error);
-			return { ok: false, code: "handler_failed", message: describe(error) };
+			return {
+				ok: false,
+				code: "handler_failed",
+				message: errorMessage(error),
+			};
 		}
 	};
 

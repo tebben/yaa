@@ -52,20 +52,20 @@ export const useMarkdownPreview = async (page: Connection, repo: string) => {
 	await press(page, toggle);
 	await waitFor(
 		page,
-		`(${DOCK}).querySelector(".markdown h1")?.textContent === "Unsaved"`,
+		`(${DOCK}).querySelector(".yaa-markdown h1")?.textContent === "Unsaved"`,
 	);
 	await waitFor(
 		page,
-		`(${DOCK}).querySelector('.markdown img[alt="pixel"]')?.naturalWidth > 0`,
+		`(${DOCK}).querySelector('.yaa-markdown img[alt="pixel"]')?.naturalWidth > 0`,
 	);
 	await waitFor(
 		page,
-		`(${DOCK}).querySelector('.markdown img[alt="Mermaid diagram"]')?.naturalWidth > 0`,
+		`(${DOCK}).querySelector('.yaa-markdown img[alt="Mermaid diagram"]')?.naturalWidth > 0`,
 	);
 	await waitFor(page, buttonNamed("Load remote images"));
 	await waitFor(
 		page,
-		`(${DOCK}).querySelector('.markdown img[alt="remote"]')?.getAttribute("src") === null`,
+		`(${DOCK}).querySelector('.yaa-markdown img[alt="remote"]')?.getAttribute("src") === null`,
 	);
 	await press(page, {
 		key: "o",

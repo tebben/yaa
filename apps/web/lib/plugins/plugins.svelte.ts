@@ -1,4 +1,5 @@
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { Keybinding } from "@yaa/contracts/keybindings";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { Worktree } from "@yaa/contracts/projects";
@@ -50,9 +51,6 @@ type PluginsOptions = {
 	// Where views register their lists for the app's list keys.
 	lists: ListViews;
 };
-
-const message = (error: unknown) =>
-	error instanceof Error ? error.message : String(error);
 
 // The plugins core loaded, as the renderer uses them: their panel kinds and
 // overlays, their commands and keys, and their UI modules, each loaded when
@@ -306,7 +304,7 @@ export const createPlugins = ({
 									.request("plugins.runCommand", { command: command.id })
 									.catch((error: unknown) =>
 										report(
-											`${command.title ?? command.id} failed: ${message(error)}`,
+											`${command.title ?? command.id} failed: ${errorMessage(error)}`,
 										),
 									);
 							},

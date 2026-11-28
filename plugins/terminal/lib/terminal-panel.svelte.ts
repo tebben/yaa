@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type { Terminal } from "@yaa/contracts/terminals";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy } from "svelte";
@@ -12,9 +13,6 @@ import {
 	terminalSettings,
 } from "./xterm-options.svelte.ts";
 
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
-
 // The terminal panel: the worktree's terminals as tabs, the one on screen
 // and the panel's commands. Call while the component sets up.
 export const createTerminalPanel = (panel: PanelContext) => {
@@ -23,7 +21,7 @@ export const createTerminalPanel = (panel: PanelContext) => {
 	let selected = $state<string>();
 	let problem = $state<string>();
 	const fail = (reason: unknown) => {
-		problem = describe(reason);
+		problem = errorMessage(reason);
 	};
 	// A view per terminal shown so far, kept for its scroll and selection.
 	const views = new Map<string, TerminalView>();

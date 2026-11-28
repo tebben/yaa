@@ -5,6 +5,7 @@ import {
 	type ProviderDiscovery,
 	setToggle,
 } from "@yaa/contracts/agent-context";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
 import type { Discovery } from "@yaa/contracts/providers";
 import type { ContextScope, ContextStore } from "../storage/context-store.ts";
@@ -42,9 +43,6 @@ export type ContextChange = {
 	name?: string | undefined;
 	enabled?: boolean | undefined;
 };
-
-const describe = (error: unknown) =>
-	error instanceof Error ? error.message : String(error);
 
 // The MCP servers and skills of each worktree's agents
 // (docs/spec/09-mcp-skills.md): what the providers find, what the user
@@ -107,7 +105,7 @@ export const createAgentContext = ({
 						(error: unknown): ProviderDiscovery => ({
 							provider,
 							found: false,
-							problem: describe(error),
+							problem: errorMessage(error),
 						}),
 					),
 				),

@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type { FileContent } from "@yaa/contracts/worktree-files";
 import type { OverlayContext } from "@yaa/plugin-api/ui";
 import type { editor } from "monaco-editor/editor";
@@ -18,9 +19,6 @@ const unreadable = {
 	tooLarge: "This file is too large to open.",
 	missing: "This file no longer exists.",
 } as const;
-
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
 
 // The file the preview shows: its text, or why there is none.
 type Shown = { path: string; model?: editor.ITextModel; problem?: string };
@@ -78,7 +76,7 @@ export const createSearchPreview = (
 			);
 		};
 		overlay.files.read(path).then(take, (reason) => {
-			if (asked === latest) show({ path, problem: describe(reason) });
+			if (asked === latest) show({ path, problem: errorMessage(reason) });
 		});
 	};
 

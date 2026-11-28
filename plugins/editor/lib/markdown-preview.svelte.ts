@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import DOMPurify from "dompurify";
 import type { editor } from "monaco-editor/editor";
 import type { Attachment } from "svelte/attachments";
@@ -120,7 +121,7 @@ export const attachMarkdown =
 				})
 				.catch((error: unknown) => {
 					if (alive)
-						node.alt = `${image.text || image.href}: ${error instanceof Error ? error.message : String(error)}`;
+						node.alt = `${image.text || image.href}: ${errorMessage(error)}`;
 				});
 		}
 		if (options.document.diagrams.length > 0) {
@@ -141,16 +142,12 @@ export const attachMarkdown =
 							image.src = svgUrl(svg);
 							node.replaceChildren(image);
 						} catch (error) {
-							if (alive)
-								node.textContent = `Mermaid: ${error instanceof Error ? error.message : String(error)}`;
+							if (alive) node.textContent = `Mermaid: ${errorMessage(error)}`;
 						}
 					}
 				})
 				.catch((error: unknown) => {
-					if (alive)
-						element.append(
-							`Mermaid: ${error instanceof Error ? error.message : String(error)}`,
-						);
+					if (alive) element.append(`Mermaid: ${errorMessage(error)}`);
 				});
 		}
 		return () => {

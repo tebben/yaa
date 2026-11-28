@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import type { AgentEvent } from "@yaa/contracts/agent-events";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
 import type {
 	AgentReport,
@@ -23,9 +24,6 @@ export type AgentInspectorOptions = {
 	agentLog: Logger;
 	start?: typeof startAgentProcess;
 };
-
-const describe = (error: unknown) =>
-	error instanceof Error ? error.message : String(error);
 
 const models = (events: readonly AgentEvent[]) => {
 	const config = events.findLast((event) => event.type === "config");
@@ -106,7 +104,7 @@ export const createAgentInspector = ({
 					...models(events),
 				};
 			} catch (error) {
-				return { state: "failed", problem: describe(error) };
+				return { state: "failed", problem: errorMessage(error) };
 			}
 		},
 		// For when core exits.

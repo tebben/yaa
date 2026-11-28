@@ -1,4 +1,5 @@
 import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import {
 	chatStatus,
@@ -18,16 +19,13 @@ import { createTranscriptView } from "./transcript-view.svelte.ts";
 const CATEGORIES = ["mode", "model", "thought_level"] as const;
 type Category = (typeof CATEGORIES)[number];
 
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
-
 // The chat panel: the worktree's chats, the one on screen, and the panel's
 // commands. Call while the component sets up.
 export const createChatPanel = (panel: PanelContext) => {
 	// The last thing that failed.
 	let failure = $state<string>();
 	const failed = (reason: unknown) => {
-		failure = describe(reason);
+		failure = errorMessage(reason);
 	};
 	const sessions = createSessions(panel.agents, failed);
 	const providers = createProviders(panel.agents, failed);

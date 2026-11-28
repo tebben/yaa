@@ -1,5 +1,6 @@
 import { defaultKeybindings } from "@yaa/commands/default-keybindings";
 import type { Context } from "@yaa/commands/when";
+import { errorMessage } from "@yaa/contracts/errors";
 import { isParked, isTextEntry, isTextField } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import { appCommands, panelCommands } from "./app-commands.ts";
@@ -23,9 +24,6 @@ import {
 import { createSettings, settingsCommands } from "./settings/index.ts";
 import { createTerminalLinks } from "./terminals/index.ts";
 
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
-
 // The app's composition root: the plugins, the projects and their
 // worktrees, a dock grid per worktree, the left menu, focus across the
 // shell's regions, the commands with their keys, and the palette.
@@ -37,7 +35,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		failure = message;
 	};
 	const unreachable = (reason: unknown) =>
-		report(`Core unreachable: ${describe(reason)}`);
+		report(`Core unreachable: ${errorMessage(reason)}`);
 
 	// The grid is on screen in a worktree's view, under no settings screen.
 	const overlays = createOverlays({
@@ -202,7 +200,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			try {
 				commands.register(plugins.contributions(manifest));
 			} catch (error) {
-				report(`Plugin ${manifest.id}: ${describe(error)}`);
+				report(`Plugin ${manifest.id}: ${errorMessage(error)}`);
 			}
 		}
 	}, unreachable);

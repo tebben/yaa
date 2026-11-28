@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type {
 	GitAction,
 	GitChange,
@@ -6,9 +7,6 @@ import type {
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { tick } from "svelte";
 import { changeRows } from "./change-rows.ts";
-
-const describe = (error: unknown) =>
-	error instanceof Error ? error.message : String(error);
 
 const SECTIONS: readonly GitSection[] = ["staged", "unstaged"];
 
@@ -37,13 +35,14 @@ export const createGitPanel = (panel: PanelContext) => {
 					again = false;
 					const unwatched = await watching.started().then(
 						() => undefined,
-						(error: unknown) => `Not updating on changes: ${describe(error)}`,
+						(error: unknown) =>
+							`Not updating on changes: ${errorMessage(error)}`,
 					);
 					changes = await panel.git.changes();
 					problem = unwatched;
 				} while (again);
 			} catch (error) {
-				problem = describe(error);
+				problem = errorMessage(error);
 			} finally {
 				reading = undefined;
 			}
@@ -61,7 +60,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			await task();
 			await refresh();
 		} catch (error) {
-			problem = describe(error);
+			problem = errorMessage(error);
 		} finally {
 			busy = false;
 		}

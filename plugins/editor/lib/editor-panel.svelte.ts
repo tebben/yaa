@@ -1,4 +1,5 @@
 import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy, tick, untrack } from "svelte";
@@ -26,9 +27,6 @@ import {
 // How many files quick open lists.
 const PICK_LIMIT = 50;
 
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
-
 // The editor panel: its tabs, which survive restarts, the file on screen and
 // the panel's commands. Call while the component sets up.
 export const createEditorPanel = (panel: PanelContext) => {
@@ -42,7 +40,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	let failure = $state<string>();
 	let unwatched = $state<string>();
 	const fail = (reason: unknown) => {
-		failure = describe(reason);
+		failure = errorMessage(reason);
 	};
 
 	const view = createEditorView(() => saveActive(), panel.captureKeys);
@@ -191,7 +189,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 				unwatched = undefined;
 			},
 			(error: unknown) => {
-				unwatched = `Not updating on changes: ${describe(error)}`;
+				unwatched = `Not updating on changes: ${errorMessage(error)}`;
 			},
 		);
 	void watch();

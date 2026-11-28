@@ -5,6 +5,7 @@ import Palette from "@lucide/svelte/icons/palette";
 import Search from "@lucide/svelte/icons/search";
 import Settings from "@lucide/svelte/icons/settings";
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { Disposable } from "@yaa/contracts/protocol";
 import {
@@ -57,9 +58,6 @@ const coreIcons: Record<string, IconSource> = {
 	keyboard: Keyboard,
 };
 
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
-
 // The settings: what settings.json resolves to, with the changes on their
 // way to it, applied to the page's tokens and handed to plugin panels; and
 // the settings screen, its pages and its search
@@ -103,7 +101,7 @@ export const createSettings = ({
 	// settings before the panel shows.
 	const loaded = client.request("settings.get", {}).then(take);
 	loaded.catch((reason: unknown) => {
-		report(`Settings unreadable: ${describe(reason)}`);
+		report(`Settings unreadable: ${errorMessage(reason)}`);
 	});
 	client.subscribe("settings.changed", take);
 
@@ -192,7 +190,7 @@ export const createSettings = ({
 				.request("settings.set", { key, value })
 				.then(settled, (reason: unknown) => {
 					settled();
-					report(`Setting not saved: ${describe(reason)}`);
+					report(`Setting not saved: ${errorMessage(reason)}`);
 				});
 		},
 		// Shows a value without writing it, such as a colour while it is picked.

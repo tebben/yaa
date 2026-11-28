@@ -1,6 +1,7 @@
 import Folder from "@lucide/svelte/icons/folder";
 import GitBranch from "@lucide/svelte/icons/git-branch";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { BranchStatus, Place, Project } from "@yaa/contracts/projects";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import { arrive, editField, focusableItems } from "@yaa/ui/focus";
@@ -22,9 +23,6 @@ type ProjectsOptions = {
 	// The worktrees in use now; the others' docks can go.
 	listed(worktrees: ReadonlySet<string>): void;
 };
-
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
 
 // The project list core keeps, with each project's worktrees and their
 // states, where the grid is, and the search over the tree (docs/spec/02-worktrees.md).
@@ -63,7 +61,7 @@ export const createProjects = ({
 	let searchField: HTMLInputElement | undefined;
 	let treeList: HTMLElement | undefined;
 
-	const fail = (reason: unknown) => report(`Projects: ${describe(reason)}`);
+	const fail = (reason: unknown) => report(`Projects: ${errorMessage(reason)}`);
 
 	const go = (next: Place) => {
 		place = next;

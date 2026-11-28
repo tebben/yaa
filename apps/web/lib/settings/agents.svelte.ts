@@ -1,12 +1,10 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { AgentReport } from "@yaa/contracts/providers";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import type { CoreClient } from "../core-connection.ts";
 
 export type ListedAgent = PluginManifest["contributes"]["providers"][number];
-
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
 
 // The agents the loaded plugins provide, and what the last check of each
 // found.
@@ -33,7 +31,7 @@ export const createAgents = ({
 				await client.request("providers.inspect", { provider: id }),
 			);
 		} catch (reason) {
-			reports.set(id, { state: "failed", problem: describe(reason) });
+			reports.set(id, { state: "failed", problem: errorMessage(reason) });
 		} finally {
 			checking.delete(id);
 		}

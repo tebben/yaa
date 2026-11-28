@@ -1,0 +1,60 @@
+import type { agentRequests } from "@yaa/contracts/agent-protocol";
+import type { CoreProtocol } from "@yaa/contracts/core-protocol";
+import type { Handlers } from "@yaa/contracts/server";
+import type { PluginManager } from "../plugins/plugins.ts";
+import type { AgentContext } from "./agent-context.ts";
+import type { AgentInspector } from "./agent-inspector.ts";
+import type { AgentSessions } from "./agent-sessions.ts";
+
+type Options = {
+	plugins: PluginManager;
+	agents: AgentSessions;
+	agentContext: AgentContext;
+	agentInspector: AgentInspector;
+};
+
+export const createAgentRequests = ({
+	plugins,
+	agents,
+	agentContext,
+	agentInspector,
+}: Options): Pick<Handlers<CoreProtocol>, keyof typeof agentRequests> => ({
+	"providers.status": ({ provider }) => plugins.providerStatus(provider),
+	"providers.inspect": ({ provider }) => agentInspector.inspect(provider),
+	"context.discover": async ({ worktree }) => ({
+		providers: await agentContext.discover(worktree),
+	}),
+	"context.toggles": ({ worktree }) => agentContext.toggles(worktree),
+	"context.set": (change) => {
+		agentContext.set(change);
+		return {};
+	},
+	"agent.restart": async ({ sessionId }) => {
+		await agents.restart(sessionId);
+		return {};
+	},
+	"agent.start": async ({ worktree, provider }) => ({
+		sessionId: await agents.start(worktree, provider),
+	}),
+	"agent.sessions": () => ({ sessions: agents.list() }),
+	"agent.prompt": ({ sessionId, text, attachments }) => {
+		agents.prompt(sessionId, text, attachments);
+		return {};
+	},
+	"agent.setConfig": async ({ sessionId, configId, value }) => {
+		await agents.setConfig(sessionId, configId, value);
+		return {};
+	},
+	"agent.cancel": ({ sessionId }) => {
+		agents.cancel(sessionId);
+		return {};
+	},
+	"agent.answerPermission": ({ sessionId, requestId, optionId }) => {
+		agents.answerPermission(sessionId, requestId, optionId);
+		return {};
+	},
+	"agent.answerQuestion": ({ sessionId, requestId, answer }) => {
+		agents.answerQuestion(sessionId, requestId, answer);
+		return {};
+	},
+});
