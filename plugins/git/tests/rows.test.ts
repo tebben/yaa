@@ -1,51 +1,51 @@
+import type { GitChange } from "@yaa/contracts/worktree-files";
 import { describe, expect, it } from "vitest";
 import { changeRows } from "../rows.ts";
 
+const changes: GitChange[] = [
+	{ path: "src/a.ts", staged: "modified", unstaged: null },
+	{ path: "z.ts", staged: null, unstaged: "modified" },
+	{ path: "src/deep/lib/c.ts", staged: null, unstaged: "modified" },
+	{ path: "src/deep/lib/b.ts", staged: null, unstaged: "untracked" },
+];
+const open = () => true;
+const shape = (rows: ReturnType<typeof changeRows>) =>
+	rows.map(({ depth, label }) => `${depth} ${label}`);
+
 describe("change rows", () => {
-	it("groups only the selected section under its folders", () => {
-		const changes = [
-			{ path: "src/a.ts", staged: "modified" as const, unstaged: null },
-			{ path: "src/lib/b.ts", staged: null, unstaged: "untracked" as const },
-			{ path: "src/lib/c.ts", staged: null, unstaged: "modified" as const },
-		];
-		expect(changeRows(changes, "unstaged", true)).toEqual([
-			{
-				path: "src",
-				label: "src",
-				depth: 0,
-				folder: true,
-				paths: ["src/lib/b.ts", "src/lib/c.ts"],
-			},
-			{
-				path: "src/lib",
-				label: "lib",
-				depth: 1,
-				folder: true,
-				paths: ["src/lib/b.ts", "src/lib/c.ts"],
-			},
-			{
-				path: "src/lib/b.ts",
-				label: "b.ts",
-				depth: 2,
-				folder: false,
-				paths: ["src/lib/b.ts"],
-			},
-			{
-				path: "src/lib/c.ts",
-				label: "c.ts",
-				depth: 2,
-				folder: false,
-				paths: ["src/lib/c.ts"],
-			},
+	it("puts a section's folders first and joins single-folder chains", () => {
+		const rows = changeRows(changes, "unstaged", true, open);
+		expect(shape(rows)).toEqual([
+			"0 src/deep/lib",
+			"1 b.ts",
+			"1 c.ts",
+			"0 z.ts",
 		]);
-		expect(changeRows(changes, "staged", false)).toEqual([
-			{
-				path: "src/a.ts",
-				label: "src/a.ts",
-				depth: 0,
-				folder: false,
-				paths: ["src/a.ts"],
-			},
+		expect(rows[0]?.paths).toEqual(["src/deep/lib/c.ts", "src/deep/lib/b.ts"]);
+	});
+
+	it("hides what is in a closed folder", () => {
+		const rows = changeRows(
+			changes,
+			"unstaged",
+			true,
+			(folder) => folder !== "src/deep/lib",
+		);
+		expect(shape(rows)).toEqual(["0 src/deep/lib", "0 z.ts"]);
+	});
+
+	it("lists files by path, each with its folder apart", () => {
+		expect(changeRows(changes, "staged", false, open)).toMatchObject([
+			{ label: "a.ts", directory: "src", status: "modified", depth: 0 },
+		]);
+	});
+
+	it("names a nested repository by its folder", () => {
+		const nested: GitChange[] = [
+			{ path: "vendor/repo/", staged: null, unstaged: "untracked" },
+		];
+		expect(changeRows(nested, "unstaged", false, open)).toMatchObject([
+			{ label: "repo", directory: "vendor" },
 		]);
 	});
 });

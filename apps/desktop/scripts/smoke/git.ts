@@ -10,6 +10,7 @@ import {
 	clickElement,
 	ENTER,
 	ESCAPE,
+	hover,
 	type Key,
 	press,
 	type,
@@ -28,6 +29,11 @@ export const useGit = async (page: Connection, repo: string) => {
 		label === "Discard"
 			? `(${row(name)}).querySelector('button[aria-label^="Discard "]')`
 			: `(${row(name)}).querySelector('button[aria-label^="${label} "]')`;
+	// A row's buttons show while the pointer is on it.
+	const clickAction = async (section: string, label: string) => {
+		await hover(page, row(section));
+		await clickElement(page, action(section, label));
+	};
 	await writeFile(file, "git smoke\n");
 	await waitFor(
 		page,
@@ -55,17 +61,17 @@ export const useGit = async (page: Connection, repo: string) => {
 			? true
 			: undefined,
 	);
-	await clickElement(page, action("Unstaged", "Stage"));
+	await clickAction("Unstaged", "Stage");
 	await waitFor(
 		page,
 		`(${section("Staged")})?.querySelector('button[title="git-smoke.txt"]')`,
 	);
-	await clickElement(page, action("Staged", "Unstage"));
+	await clickAction("Staged", "Unstage");
 	await waitFor(
 		page,
 		`(${section("Unstaged")})?.querySelector('button[title="git-smoke.txt"]')`,
 	);
-	await clickElement(page, action("Unstaged", "Discard"));
+	await clickAction("Unstaged", "Discard");
 	await clickElement(
 		page,
 		`[...${gitPanel}.querySelectorAll("button")].find((button) => button.textContent.trim() === "Discard" && !button.closest(".row"))`,

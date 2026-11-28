@@ -1,6 +1,8 @@
 <script lang="ts">
+import List from "@lucide/svelte/icons/list";
+import ListTree from "@lucide/svelte/icons/list-tree";
 import type { PanelProps } from "@yaa/plugin-api/ui";
-import { Button } from "@yaa/ui";
+import { IconButton } from "@yaa/ui";
 import { untrack } from "svelte";
 import ChangeSection from "./ChangeSection.svelte";
 import CommitBox from "./CommitBox.svelte";
@@ -9,24 +11,43 @@ import { createGitPanel } from "./git-panel.svelte.ts";
 
 let { panel }: PanelProps = $props();
 const git = createGitPanel(untrack(() => panel));
+// Only staged changes get a section of their own when there are any.
+const staged = $derived(git.count("staged") > 0);
 </script>
 
+{#snippet viewToggle()}
+	<IconButton
+		size="row"
+		icon={git.tree ? List : ListTree}
+		label={git.tree ? "Show as list" : "Show as tree"}
+		shortcut={panel.commands.keysFor("git.toggleView")}
+		onclick={git.toggleTree}
+	/>
+{/snippet}
+
 <section class="git" aria-label="Git changes">
-	<div class="toolbar">
-		<Button onclick={git.toggleTree}>{git.tree ? "List" : "Tree"}</Button>
-		<Button
-			disabled={git.busy || git.count("unstaged") === 0}
-			onclick={git.stageAll}
-			>Stage all</Button
-		>
+	<div class="changes" {@attach git.attachList}>
+		{#if staged}
+			<ChangeSection
+				{git}
+				section="staged"
+				title="Staged"
+				actions={viewToggle}
+			/>
+		{/if}
+		<ChangeSection
+			{git}
+			section="unstaged"
+			title="Unstaged"
+			actions={staged ? undefined : viewToggle}
+		/>
+		{#if git.loaded && !staged && git.count("unstaged") === 0}
+			<p class="note">No changes.</p>
+		{/if}
 	</div>
 	{#if git.problem}
-		<p class="problem">{git.problem}</p>
+		<p class="note problem" role="alert">{git.problem}</p>
 	{/if}
-	<div class="changes" {@attach git.attachList}>
-		<ChangeSection {git} section="staged" title="Staged" />
-		<ChangeSection {git} section="unstaged" title="Unstaged" />
-	</div>
 	<DiscardQuestion {git} />
 	<CommitBox {git} />
 </section>
@@ -35,25 +56,29 @@ const git = createGitPanel(untrack(() => panel));
 .git {
 	display: flex;
 	flex-direction: column;
-	gap: var(--spacing-2);
 	height: 100%;
-	overflow: auto;
-	padding: var(--spacing-3);
-}
-
-.toolbar {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-1);
+	min-height: 0;
 }
 
 .changes {
-	display: flex;
-	flex-direction: column;
-	gap: var(--spacing-2);
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	/* No space at the top: a section's heading sticks below it, and the rows
+	   would show through. */
+	padding-bottom: var(--spacing-1);
+}
+
+.note {
+	padding: var(--spacing-1) var(--spacing-3);
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
 }
 
 .problem {
+	max-height: 30%;
+	overflow: auto;
 	color: var(--color-state-error);
+	white-space: pre-wrap;
 }
 </style>
