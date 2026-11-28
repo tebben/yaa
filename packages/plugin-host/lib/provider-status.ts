@@ -15,7 +15,7 @@ export const providerStatusOf = async (
 	const { version } = found;
 	const auth = authStatus.parse(await provider.authStatus());
 	if (auth.state === "signed-out") {
-		return { state: "signed-out", version, login: auth.login };
+		return { state: "signed-out", version };
 	}
 	return auth.state === "signed-in" && auth.account !== undefined
 		? { state: "ready", version, account: auth.account }

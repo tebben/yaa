@@ -3,9 +3,9 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
 import { worktreeStepsPath } from "@yaa/contracts/worktree-steps";
 import type { GitService } from "../git/git-service.ts";
+import type { TaskTerminal, Terminals } from "../terminals/terminals.ts";
 import { type CopyFiles, copyFiles } from "./copy-files.ts";
 import { type ReadSteps, readSteps } from "./read-steps.ts";
-import { type RunCommand, runCommand } from "./run-command.ts";
 
 export type StepsTarget = {
 	// The worktree's id, its stable index and its folder.
@@ -30,12 +30,12 @@ export type StepsRunner = {
 
 type StepsRunnerOptions = {
 	git: Pick<GitService, "untracked">;
+	// Where each run shows what it does and runs its commands.
+	terminals: Pick<Terminals, "task">;
 	events: { append(event: CoreEvent): void };
 	log: Logger;
-	env?: NodeJS.ProcessEnv;
 	read?: ReadSteps;
 	copy?: CopyFiles;
-	run?: RunCommand;
 };
 
 // How much of a failed step's output its event keeps.
@@ -49,21 +49,22 @@ type Run = {
 	step: Step;
 	// Whether the file has steps for this phase, once it is read.
 	started: boolean;
+	// Where it shows what it does, once it has something to show.
+	terminal: TaskTerminal | undefined;
 	abort: AbortController;
 	done: Promise<{ problem?: string }>;
 };
 
 // A worktree's setup and teardown (docs/spec/02-worktrees.md), one run per
-// worktree at a time. Each line a step writes is logged with the worktree
-// and the step.
+// worktree at a time, each in a terminal of the worktree named after its
+// phase. Each step is logged with the worktree.
 export const createStepsRunner = ({
 	git,
+	terminals,
 	events,
 	log,
-	env = process.env,
 	read = readSteps,
 	copy = copyFiles,
-	run = runCommand,
 }: StepsRunnerOptions): StepsRunner => {
 	const running = new Map<string, Run>();
 	let closed = false;
@@ -96,17 +97,26 @@ export const createStepsRunner = ({
 		if (!copies && steps[phase].length === 0) return;
 		current.started = true;
 		events.append({ type: "worktree.steps.started", worktree, phase });
+		const terminal = terminals.task(worktree, phase);
+		current.terminal = terminal;
 		const begin = (name: string) => {
 			signal.throwIfAborted();
 			const step: Step = { name, output: [] };
 			current.step = step;
+			log.forWorktree(worktree).info(`${phase}: ${name}`, {
+				phase,
+				step: name,
+			});
 			return (text: string) => {
 				step.output = [...step.output, text].slice(-KEPT_LINES);
-				log.forWorktree(worktree).info(text, { phase, step: name });
 			};
 		};
 		if (copies) {
-			const line = begin("copy");
+			const keep = begin("copy");
+			const line = (text: string) => {
+				keep(text);
+				terminal.print(text);
+			};
 			const paths = await git.untracked(target.checkout, steps.copy);
 			if (paths.length === 0) line("No untracked files match");
 			await copy({
@@ -121,13 +131,8 @@ export const createStepsRunner = ({
 		for (const command of steps[phase]) {
 			const line = begin(command);
 			line(`$ ${command}`);
-			const { problem } = await run({
-				command,
-				cwd: target.path,
-				env: { ...env, YAA_WORKTREE_INDEX: String(target.index) },
-				signal,
-				line,
-			});
+			terminal.print(`$ ${command}`);
+			const { problem } = await terminal.run({ command, signal, line });
 			signal.throwIfAborted();
 			if (problem !== undefined) throw new Error(problem);
 		}
@@ -142,6 +147,7 @@ export const createStepsRunner = ({
 			phase,
 			step: { name: worktreeStepsPath, output: [] },
 			started: false,
+			terminal: undefined,
 			abort: new AbortController(),
 			done: Promise.resolve({}),
 		};
@@ -158,6 +164,7 @@ export const createStepsRunner = ({
 				const reason = current.abort.signal.aborted
 					? "Stopped"
 					: errorMessage(error);
+				current.terminal?.print(`Failed: ${reason}`);
 				failed(worktree, current, reason);
 				return { problem: `${current.step.name}: ${reason}` };
 			},

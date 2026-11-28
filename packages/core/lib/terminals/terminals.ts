@@ -12,17 +12,21 @@ import type {
 	TerminalSnapshot,
 } from "@yaa/contracts/terminals";
 import { createMirror } from "./mirror.ts";
-import { type SpawnPty, spawnPty } from "./pty.ts";
+import { type Pty, type SpawnPty, spawnPty } from "./pty.ts";
+import { createTaskPty, type TaskPty } from "./task-pty.ts";
 import {
 	createTerminalSession,
 	type TerminalSession,
 } from "./terminal-session.ts";
-import { createTerminalStore } from "./terminal-store.ts";
+import { createTerminalStore, type TerminalRecord } from "./terminal-store.ts";
 
 export type Terminals = {
 	// Oldest first.
 	list(worktree: string): Terminal[];
 	create(worktree: string): string;
+	// A new terminal that runs what core gives it instead of a shell, and
+	// stays once that ended, until it is closed. It does not outlive the core.
+	task(worktree: string, title: string): TaskTerminal;
 	// Ends the terminal's program and forgets it.
 	close(id: string): void;
 	// Starts the terminal's shell if it is not running. The view goes with the
@@ -37,15 +41,23 @@ export type Terminals = {
 	ack(id: string, view: string, offset: number): void;
 	write(id: string, data: string): void;
 	resize(id: string, size: TerminalSize): void;
-	// Ends the programs of worktrees that are not in `worktrees`, keeping
-	// where each terminal was.
-	keep(worktrees: ReadonlySet<string>): void;
+	// Ends the programs of worktrees not in use, keeping where each terminal
+	// was, and forgets the task terminals of worktrees no longer listed.
+	keep(worktrees: {
+		listed: ReadonlySet<string>;
+		inUse: ReadonlySet<string>;
+	}): void;
 	// For the core's exit: keeps where each terminal is and ends its program,
 	// before returning.
 	shutdown(): void;
 	onOutput(listener: (output: TerminalOutput) => void): void;
 	onChange(listener: (worktree: string) => void): void;
 };
+
+export type TaskTerminal = Pick<TaskPty, "print" | "run"> & { id: string };
+
+// The size of a task terminal until a view gives it its own.
+const TASK_SIZE: TerminalSize = { cols: 80, rows: 24 };
 
 type TerminalsOptions = {
 	db: DatabaseSync;
@@ -92,6 +104,9 @@ export const createTerminals = ({
 }: TerminalsOptions): Terminals => {
 	const store = createTerminalStore(db);
 	const running = new Map<string, Running>();
+	// The task terminals, which the database does not keep, oldest first.
+	const tasks = new Map<string, TerminalRecord>();
+	const recordOf = (id: string) => store.get(id) ?? tasks.get(id);
 	const outputListeners = new Set<(output: TerminalOutput) => void>();
 	const changeListeners = new Set<(worktree: string) => void>();
 	const shell = env["SHELL"] || "/bin/sh";
@@ -106,6 +121,7 @@ export const createTerminals = ({
 		clearTimeout(terminal.looking);
 		terminal.looking = undefined;
 		const record = store.get(id);
+		// A task terminal keeps its name and folder.
 		if (record === undefined) return false;
 		const cwd = terminal.session.cwd() ?? record.cwd;
 		const title = terminal.session.title();
@@ -124,23 +140,24 @@ export const createTerminals = ({
 	};
 
 	const close = (id: string) => {
-		const record = store.get(id);
+		const record = recordOf(id);
 		stop(id);
 		if (record === undefined) return;
-		store.remove(id);
+		if (!tasks.delete(id)) store.remove(id);
 		changed(record.worktree);
 	};
 
-	const start = (id: string, size: TerminalSize) => {
-		const record = store.get(id);
-		if (record === undefined) throw new Error(`No terminal ${id}`);
-		const { path, index } = worktree(record.worktree);
-		// A directory removed since leaves the terminal in the worktree's folder.
-		const cwd = existsSync(record.cwd) ? record.cwd : path;
-		const pty = spawn({ shell, cwd, env: shellEnv(env, index), ...size });
+	// Runs a program as the terminal with this id.
+	const host = (
+		id: string,
+		worktree: string,
+		title: string,
+		pty: Pty,
+		size: TerminalSize,
+	) => {
 		const terminal: Running = {
-			worktree: record.worktree,
-			title: basename(shell),
+			worktree,
+			title,
 			looking: undefined,
 			session: createTerminalSession({
 				pty,
@@ -164,16 +181,43 @@ export const createTerminals = ({
 			}),
 		};
 		running.set(id, terminal);
-		log.forWorktree(record.worktree).info("terminal started", { terminal: id });
+		log.forWorktree(worktree).info("terminal started", { terminal: id });
 		return terminal;
+	};
+
+	const start = (id: string, size: TerminalSize) => {
+		const record = store.get(id);
+		if (record === undefined) throw new Error(`No terminal ${id}`);
+		const { path, index } = worktree(record.worktree);
+		// A directory removed since leaves the terminal in the worktree's folder.
+		const cwd = existsSync(record.cwd) ? record.cwd : path;
+		const pty = spawn({ shell, cwd, env: shellEnv(env, index), ...size });
+		return host(id, record.worktree, basename(shell), pty, size);
 	};
 
 	return {
 		list: (id) =>
-			store.list(id).map((record) => ({
+			[
+				...store.list(id),
+				...[...tasks.values()].filter((task) => task.worktree === id),
+			].map((record) => ({
 				...record,
 				title: running.get(record.id)?.title ?? basename(shell),
 			})),
+		task(of, title) {
+			const { path, index } = worktree(of);
+			const id = newId();
+			const { pty, print, run } = createTaskPty({
+				spawn,
+				cwd: path,
+				env: shellEnv(env, index),
+				...TASK_SIZE,
+			});
+			tasks.set(id, { id, worktree: of, cwd: path });
+			host(id, of, title, pty, TASK_SIZE);
+			changed(of);
+			return { id, print, run };
+		},
 		create(id) {
 			const created = { id: newId(), worktree: id, cwd: worktree(id).path };
 			store.add(created);
@@ -191,9 +235,14 @@ export const createTerminals = ({
 		ack: (id, view, offset) => running.get(id)?.session.ack(view, offset),
 		write: (id, data) => running.get(id)?.session.write(data),
 		resize: (id, size) => running.get(id)?.session.resize(size),
-		keep(worktrees) {
+		keep({ listed, inUse }) {
 			for (const [id, terminal] of running) {
-				if (worktrees.has(terminal.worktree)) continue;
+				if (tasks.has(id)) {
+					// A settled worktree's stay, as its teardown may run in one.
+					if (!listed.has(terminal.worktree)) close(id);
+					continue;
+				}
+				if (inUse.has(terminal.worktree)) continue;
 				// A settled worktree's terminals open there again.
 				if (look(id, terminal)) changed(terminal.worktree);
 				stop(id);

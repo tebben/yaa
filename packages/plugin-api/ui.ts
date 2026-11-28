@@ -188,6 +188,9 @@ export type PanelAgents = {
 		listener: (news: readonly SessionNews[]) => void,
 		failed: (reason: unknown) => void,
 	): Disposable;
+	// Runs the provider's login command in a new terminal of the worktree; the
+	// terminal's id, for `terminals.show`.
+	signIn(provider: string): Promise<string>;
 	// Starts the provider's agent in the worktree; the new session's id.
 	start(provider: string): Promise<string>;
 	prompt(
@@ -246,6 +249,9 @@ export type PanelTerminals = {
 	// Ends its program.
 	close(id: string): Promise<void>;
 	connect(id: string, screen: TerminalScreen): TerminalLink;
+	// Opens the panel that shows terminals, with this one on screen and
+	// focused.
+	show(id: string): void;
 };
 
 // The app's log: the lines of every process at every level that core keeps
@@ -339,6 +345,9 @@ export type PanelContext = ViewContext & {
 	handleClose(handler: () => boolean): Disposable;
 	// For a panel whose manifest entry has `opensFiles`: takes the files to
 	// open, the latest one asked for before it was there included.
+	// For a panel whose manifest says it shows terminals: takes the ones to
+	// show, latest first called with one asked for before it was there.
+	handleShowTerminal(handler: (id: string) => void): Disposable;
 	handleOpenDocument(handler: (document: OpenDocument) => void): Disposable;
 	// Opens the palette on the source, while the panel's worktree is open.
 	pick(source: PickSource): void;

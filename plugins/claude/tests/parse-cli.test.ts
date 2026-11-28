@@ -26,11 +26,8 @@ describe("parseAuthStatus", () => {
 		});
 	});
 
-	it("says how to sign in when signed out", () => {
-		expect(status({ loggedIn: false })).toEqual({
-			state: "signed-out",
-			login: "claude auth login",
-		});
+	it("reports an agent that is signed out", () => {
+		expect(status({ loggedIn: false })).toEqual({ state: "signed-out" });
 	});
 
 	it("takes another cloud as signed in without Anthropic's sign-in", () => {

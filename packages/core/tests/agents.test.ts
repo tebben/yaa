@@ -202,6 +202,7 @@ describe("createAgentInspector", () => {
 	const inspect = (status: ProviderStatus, stream: () => Stream) =>
 		createAgentInspector({
 			status: async () => status,
+			login: () => "agent login",
 			launch: async () => ({ command: "agent", args: [], env: {} }),
 			dir: tmpdir(),
 			log,

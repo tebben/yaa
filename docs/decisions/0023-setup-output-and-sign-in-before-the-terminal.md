@@ -1,6 +1,6 @@
 # 0023 Setup output and agent sign-in before the terminal
 
-Status: decided, 2026-11-26.
+Status: decided, 2026-11-26. Superseded by `0053-steps-and-sign-in-in-terminals.md` once the terminal landed.
 
 Context: two M2 features run commands whose output the spec sends to an app terminal: a worktree's setup and teardown steps (`docs/spec/02-worktrees.md`) and an agent's login command (`docs/spec/05-agents-chat.md`, `docs/decisions/0006-claude-provider-with-login.md`). The terminal lands in M3 (`docs/spec/07-editor-files-terminal.md`).
 

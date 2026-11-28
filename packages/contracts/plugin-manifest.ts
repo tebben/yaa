@@ -56,6 +56,9 @@ const pluginPanel = z.strictObject({
 	icon: pluginPath,
 	// Files opened from anywhere in the app go to this panel.
 	opensFiles: z.boolean().exactOptional(),
+	// Where terminals the app is asked to show go; the first panel that
+	// declares it wins.
+	showsTerminals: z.boolean().exactOptional(),
 });
 
 // A view over the whole window, such as a search popup, opened by a command
@@ -71,6 +74,8 @@ const pluginProvider = z.strictObject({
 	id: z.string(),
 	title: z.string().min(1),
 	capabilities: z.array(providerCapability).default([]),
+	// The agent's own command that signs in, which the app runs in a terminal.
+	login: z.string().min(1).exactOptional(),
 	// Without it, the agent runs in its own mode whatever the worktree's.
 	permissionModes: permissionModeMapping.exactOptional(),
 });

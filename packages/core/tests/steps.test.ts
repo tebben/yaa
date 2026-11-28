@@ -17,27 +17,33 @@ const setup = (file: object) => {
 	const events: CoreEvent[] = [];
 	const lines: LogRecord[] = [];
 	const ran: string[] = [];
+	const printed: string[] = [];
 	const runner = createStepsRunner({
 		git: { untracked: async () => [".env"] },
 		events: { append: (event) => events.push(event) },
 		log: createLogger((record) => lines.push(record), "core"),
-		env: {},
+		terminals: {
+			task: (worktree, title) => ({
+				id: `${worktree} ${title}`,
+				print: (text) => printed.push(text),
+				run: async ({ command, signal, line }) => {
+					ran.push(command);
+					line(`out of ${command}`);
+					if (command === "forever") {
+						await new Promise((resolve) =>
+							signal.addEventListener("abort", resolve, { once: true }),
+						);
+					}
+					return command === "false" ? { problem: "exit code 1" } : {};
+				},
+			}),
+		},
 		read: async () => worktreeSteps.parse(file),
 		copy: async ({ paths, copied }) => {
 			for (const path of paths) copied(path);
 		},
-		run: async ({ command, cwd, env, signal, line }) => {
-			ran.push(`${cwd} ${env["YAA_WORKTREE_INDEX"]} ${command}`);
-			line(`out of ${command}`);
-			if (command === "forever") {
-				await new Promise((resolve) =>
-					signal.addEventListener("abort", resolve, { once: true }),
-				);
-			}
-			return command === "false" ? { problem: "exit code 1" } : {};
-		},
 	});
-	return { runner, events, lines, ran };
+	return { runner, events, lines, ran, printed };
 };
 
 const types = (events: readonly CoreEvent[]) => events.map(({ type }) => type);
@@ -46,23 +52,20 @@ const types = (events: readonly CoreEvent[]) => events.map(({ type }) => type);
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("worktree steps", () => {
-	it("copies, then runs the commands in the worktree with its index, logging each line", async () => {
-		const { runner, events, lines, ran } = setup({
+	it("copies, then runs the commands in a terminal, logging each step", async () => {
+		const { runner, events, lines, ran, printed } = setup({
 			copy: [".env*"],
 			setup: ["one", "two"],
 			teardown: ["down"],
 		});
 		await expect(runner.setup(target)).resolves.toEqual({});
-		expect(ran).toEqual(["/wt/one 3 one", "/wt/one 3 two"]);
-		expect(lines.map(({ message, data }) => [data?.["step"], message])).toEqual(
-			[
-				["copy", "Copied .env"],
-				["one", "$ one"],
-				["one", "out of one"],
-				["two", "$ two"],
-				["two", "out of two"],
-			],
-		);
+		expect(ran).toEqual(["one", "two"]);
+		expect(printed).toEqual(["Copied .env", "$ one", "$ two"]);
+		expect(lines.map(({ message }) => message)).toEqual([
+			"setup: copy",
+			"setup: one",
+			"setup: two",
+		]);
 		expect(lines[0]).toMatchObject({
 			worktree: "w1",
 			data: { phase: "setup" },
@@ -106,7 +109,7 @@ describe("worktree steps", () => {
 		await expect(settingUp).resolves.toEqual({ problem: "forever: Stopped" });
 		runner.setup(target);
 		await runner.stop("w1");
-		expect(ran).toEqual(["/wt/one 3 forever", "/wt/one 3 down"]);
+		expect(ran).toEqual(["forever", "down"]);
 		expect(types(events).slice(-2)).toEqual([
 			"worktree.steps.started",
 			"worktree.steps.failed",

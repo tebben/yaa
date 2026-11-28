@@ -74,6 +74,9 @@ export const createPlugins = ({
 	const panelFiles = createPanelHandlers<OpenDocument>();
 	// The panel kind that opens files: the first a plugin declares.
 	let opener: string | undefined;
+	// The panel kind that shows terminals, found the same way.
+	let terminalPanel: string | undefined;
+	const shownTerminals = createPanelHandlers<string>();
 	const manifests = client
 		.request("plugins.list", {})
 		.then(({ plugins }) => plugins);
@@ -89,9 +92,11 @@ export const createPlugins = ({
 	manifests.then(
 		(plugins) => {
 			for (const plugin of plugins) {
-				for (const { id, opensFiles } of plugin.contributes.panels) {
+				for (const panel of plugin.contributes.panels) {
+					const { id, opensFiles, showsTerminals } = panel;
 					owners.set(id, plugin);
 					if (opensFiles) opener ??= id;
+					if (showsTerminals) terminalPanel ??= id;
 				}
 				for (const { id } of plugin.contributes.overlays) {
 					overlayOwners.set(id, plugin);
@@ -120,6 +125,16 @@ export const createPlugins = ({
 		}
 		shown.show(opener, file.focus ?? true);
 		panelFiles.deliver(worktree, opener, file);
+	};
+
+	const showTerminal = (worktree: string, terminal: string) => {
+		const shown = dock(worktree);
+		if (terminalPanel === undefined || shown === undefined) {
+			report("No panel shows terminals");
+			return;
+		}
+		shown.show(terminalPanel, true);
+		shownTerminals.deliver(worktree, terminalPanel, terminal);
 	};
 
 	const listed = (id: string) => {
@@ -173,6 +188,8 @@ export const createPlugins = ({
 				...view,
 				terminals,
 				files: panelFiles,
+				shownTerminals,
+				showTerminal: (terminal) => showTerminal(id, terminal),
 				pick: (source) => {
 					// An overlay owns the keyboard, so the palette waits for none.
 					if (openWorktree() === id && overlays.openId() === undefined) {

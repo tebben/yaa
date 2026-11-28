@@ -40,7 +40,9 @@ const header = panel.header;
 			<ProviderList
 				providers={chat.providers}
 				starting={chat.starting}
+				refused={chat.refused}
 				onstart={chat.start}
+				onsignin={chat.signIn}
 			/>
 			{#if chat.hasChats}
 				<Button onclick={chat.back}>Back to the chat</Button>

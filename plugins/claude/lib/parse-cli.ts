@@ -35,7 +35,7 @@ export const parseAuthStatus = (stdout: string): AuthStatus => {
 		return signedIn(`API through ${apiProvider}`);
 	}
 	if (apiKeySource !== undefined) return signedIn(`API key (${apiKeySource})`);
-	if (!loggedIn) return { state: "signed-out", login: "claude auth login" };
+	if (!loggedIn) return { state: "signed-out" };
 	return signedIn(
 		subscriptionType === undefined
 			? undefined

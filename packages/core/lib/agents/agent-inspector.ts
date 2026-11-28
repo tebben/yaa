@@ -17,6 +17,8 @@ const OPEN_TIMEOUT_MS = 30_000;
 
 export type AgentInspectorOptions = {
 	status(provider: string): Promise<ProviderStatus>;
+	// The command that signs the provider's agent in, if its plugin names one.
+	login(provider: string): string | undefined;
 	launch(provider: string, cwd: string, off: SwitchedOff): Promise<AgentLaunch>;
 	// The app's own folder to open sessions in, so none is a worktree's.
 	dir: string;
@@ -40,6 +42,7 @@ const models = (events: readonly AgentEvent[]) => {
 // (docs/decisions/0014-acp-coverage.md).
 export const createAgentInspector = ({
 	status,
+	login,
 	launch,
 	dir,
 	log,
@@ -86,7 +89,11 @@ export const createAgentInspector = ({
 				if (found.state === "missing") return found;
 				const { version } = found;
 				if (found.state === "signed-out") {
-					const how = `Run \`${found.login}\` in your terminal.`;
+					const command = login(provider);
+					const how =
+						command === undefined
+							? "Sign in with the agent's own command."
+							: `Sign in from a chat, or run \`${command}\` in a terminal.`;
 					return { state: "signed-out", version, how };
 				}
 				const events: AgentEvent[] = [];

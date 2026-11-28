@@ -2,6 +2,7 @@ import { accessSync, constants, readlinkSync } from "node:fs";
 import { basename } from "node:path";
 import type { TerminalSize } from "@yaa/contracts/terminals";
 import { spawn } from "node-pty";
+import { signalGroup } from "../process-group.ts";
 
 // A program running in a pseudo-terminal.
 export type Pty = {
@@ -11,26 +12,40 @@ export type Pty = {
 	pause(): void;
 	resume(): void;
 	kill(): void;
+	// Signals the program and what it started that stayed in its group.
+	signal(name: NodeJS.Signals): void;
 	onData(listener: (data: string) => void): void;
-	onExit(listener: () => void): void;
+	onExit(listener: (exit: Exit) => void): void;
 	// The program in the foreground.
 	title(): string;
 	// The shell's working directory, where the system tells it.
 	cwd(): string | undefined;
 };
 
+// How a program ended: its exit code, or the number of the signal that ended
+// it.
+export type Exit = { code: number; signal: number | undefined };
+
 export type SpawnPty = (
 	options: TerminalSize & {
 		shell: string;
+		args?: string[];
 		cwd: string;
 		env: NodeJS.ProcessEnv;
 	},
 ) => Pty;
 
-export const spawnPty: SpawnPty = ({ shell, cwd, env, cols, rows }) => {
+export const spawnPty: SpawnPty = ({
+	shell,
+	args = [],
+	cwd,
+	env,
+	cols,
+	rows,
+}) => {
 	// node-pty reports a program it cannot run only as one that ended at once.
 	accessSync(shell, constants.X_OK);
-	const child = spawn(shell, [], {
+	const child = spawn(shell, args, {
 		name: "xterm-256color",
 		cwd,
 		env,
@@ -43,11 +58,16 @@ export const spawnPty: SpawnPty = ({ shell, cwd, env, cols, rows }) => {
 		pause: () => child.pause(),
 		resume: () => child.resume(),
 		kill: () => child.kill(),
+		// A program in a pseudo-terminal leads a process group of its own.
+		signal: (name) => signalGroup(child.pid, name),
 		onData: (listener) => {
 			child.onData(listener);
 		},
 		onExit: (listener) => {
-			child.onExit(() => listener());
+			child.onExit(({ exitCode, signal }) =>
+				// node-pty gives 0 for a program no signal ended.
+				listener({ code: exitCode, signal: signal || undefined }),
+			);
 		},
 		title: () => basename(child.process),
 		cwd() {

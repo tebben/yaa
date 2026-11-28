@@ -20,6 +20,7 @@ import {
 	type,
 	waitFor,
 } from "./page.ts";
+import { DOCK } from "./panels.ts";
 
 // A repository with one commit on main, added as a project to the data
 // folder the app is about to use, whose worktrees go into the data folder.
@@ -125,6 +126,11 @@ export const createAndFinishWorktree = async (
 		"SMOKE=1\n1\n"
 			? true
 			: undefined,
+	);
+	// The setup ran in a terminal, which stays with its name.
+	await waitFor(
+		page,
+		`[...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].some((tab) => tab.textContent.trim() === "setup")`,
 	);
 	const finish = async () => {
 		await press(page, OPEN_PALETTE);
