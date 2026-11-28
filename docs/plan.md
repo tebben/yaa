@@ -82,6 +82,7 @@ Build order, one pull request each. M3 starts when M2 has met its exit check, ex
 12. Settings screen, after 2 and 3 (`docs/decisions/0048-settings-screen.md`): the page rendered from setting specs that core and plugins declare, written back to `settings.json`; appearance settings over the tokens; the editor's and the terminal's settings, vim keys among them.
 13. Leader menu, next, before the steps above that are still open, so they add their keys as they land (`docs/spec/01-ui-layout-theming.md`, `docs/decisions/0054-leader-menu.md`). Two pull requests: key sequences in the keymap, `keyboard.leader`, the check that built-in sequences do not clash, the menu, the app's groups and every default key, with the manifest additions and the built-in plugins' keys; then the terminal's insert and normal modes and the leader in the editor's vim normal mode, after checking that monaco-vim reports reliably when a command is half typed (unverified).
 14. Exit check, after all the others: the smoke test opens a file, a diff and a terminal, runs a command from the leader menu, and the worktree switch time is measured again with tabs and terminals open.
+15. Packages and releases, ahead of M6 (`docs/spec/12-stack-packaging.md`, `docs/decisions/0059-packages-and-releases.md`): AppImage, deb and rpm, and releases from GitHub Actions.
 
 Exit: review an agent's change in the diff, annotate two lines, send them, and see the agent fix them. An agent writes a small plugin in yaa and sees it reload.
 
@@ -96,7 +97,7 @@ Workflow engine in core with durable state, manual triggers and the runs panel f
 Exit: the "review a PR" example workflow runs from a manual trigger and survives an app restart while waiting for approval.
 
 ## M6: polish and packaging
-Plugin API review and freeze as `1.0`, with version checks in the plugin manager. Light theme and user themes, first-run doctor, project and worktree settings layers, AppImage, deb and rpm for Linux x64, licence notices.
+Plugin API review and freeze as `1.0`, with version checks in the plugin manager. Light theme and user themes, first-run doctor, project and worktree settings layers, the URL scheme handler, and the licence allow-list in CI.
 
 Exit: the AppImage starts on Wayland and X11 on a recent Ubuntu, and the doctor reports every missing tool.
 

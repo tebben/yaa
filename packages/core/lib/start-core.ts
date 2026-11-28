@@ -37,6 +37,8 @@ export type CoreOptions = {
 	dataDir: string;
 	logDir: string;
 	pluginsDir: string;
+	// The bundled ripgrep, which text search runs.
+	ripgrepPath: string;
 	dev: boolean;
 	// Asks main to fork a plugin host; its port arrives through
 	// `attachPluginHost`.
@@ -56,6 +58,7 @@ export const startCore = ({
 	dataDir,
 	logDir,
 	pluginsDir,
+	ripgrepPath,
 	dev,
 	requestPluginHost,
 	pick,
@@ -224,7 +227,7 @@ export const startCore = ({
 			worktree,
 			git,
 			watches,
-			search: createTextSearch({ log }),
+			search: createTextSearch({ rgPath: ripgrepPath, log }),
 			store: createPluginStore(db),
 		}),
 	});

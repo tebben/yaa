@@ -1,8 +1,9 @@
-// Starts and quits the app under test.
+// Starts and quits the app under test: the build in dist, or the packaged
+// app whose program is the smoke test's argument.
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { appOrigin } from "@yaa/contracts/app-urls";
 import { z } from "zod";
@@ -52,20 +53,27 @@ export const devToolsEndpoint = async (dataDir: string) => {
 // The app that is running, stopped if a step fails.
 export let running: ChildProcess | undefined;
 
+const [packaged] = process.argv.slice(2);
+const [command, ...appArgs] =
+	packaged === undefined
+		? ["electron", join(outDir, "main.js")]
+		: [resolve(packaged)];
+
 export const launch = async (dataDir: string): Promise<App> => {
 	await rm(join(dataDir, "DevToolsActivePort"), { force: true });
 	const launchedAt = Date.now();
 	const child = spawn(
-		"electron",
-		[
-			join(outDir, "main.js"),
-			`--user-data-dir=${dataDir}`,
-			"--remote-debugging-port=0",
-		],
+		command,
+		[...appArgs, `--user-data-dir=${dataDir}`, "--remote-debugging-port=0"],
 		// Dev mode echoes every log line; the log file is printed on failure.
 		{
 			stdio: ["ignore", "ignore", "inherit"],
-			env: { ...process.env, YAA_DEV: "1" },
+			env: {
+				...process.env,
+				YAA_DEV: "1",
+				// Where it is installed, it asks about every new AppImage first.
+				APPIMAGELAUNCHER_DISABLE: "1",
+			},
 		},
 	);
 	running = child;

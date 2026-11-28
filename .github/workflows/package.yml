@@ -1,0 +1,75 @@
+# Builds the Linux packages and runs the smoke test against the AppImage.
+# check.yml runs it on pull requests, so a change that breaks packaging fails
+# before a release; release.yml runs it and publishes what it built.
+name: package
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: What to build; the commit that started the run when empty.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # node-pty links against the build machine's glibc, so the packages are
+    # built on the oldest Ubuntu they run on (docs/spec/12-stack-packaging.md).
+    container: ubuntu:22.04
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends \
+            binutils ca-certificates curl g++ git make python3 rpm unzip xz-utils
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run package:linux
+      - run: node apps/desktop/scripts/check-glibc.ts
+      - name: Write checksums
+        working-directory: apps/desktop/release
+        run: sha256sum *.AppImage *.deb *.rpm > SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-packages
+          path: |
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+            apps/desktop/release/*.rpm
+            apps/desktop/release/latest-linux.yml
+            apps/desktop/release/SHA256SUMS
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+          path: packages-built
+      - run: sudo apt-get update && sudo apt-get install --yes fuse3 xvfb
+      # As in check.yml; the AppImage would otherwise turn the sandbox off.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: chmod +x packages-built/yaa-linux-x86_64.AppImage
+      - run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" pnpm run smoke:package packages-built/yaa-linux-x86_64.AppImage
+        timeout-minutes: 5

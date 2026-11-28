@@ -1,0 +1,8 @@
+{
+	"name": "yaa-claude-adapter",
+	"private": true,
+	"description": "The Claude Code adapter yaa downloads on first use (docs/decisions/0058-claude-adapter-download.md).",
+	"dependencies": {
+		"@agentclientprotocol/claude-agent-acp": "0.112.0"
+	}
+}

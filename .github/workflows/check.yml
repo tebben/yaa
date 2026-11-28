@@ -26,3 +26,8 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" pnpm run smoke
         timeout-minutes: 5
+
+  package:
+    # Once per change: a pull request's push events would build it twice.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/package.yml

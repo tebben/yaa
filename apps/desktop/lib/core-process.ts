@@ -26,6 +26,8 @@ export type CoreProcess = {
 type StartOptions = {
 	entry: string;
 	start: Extract<ToCoreMessage, { kind: "start" }>;
+	// The environment the core runs in, and so everything it starts.
+	environment: Promise<NodeJS.ProcessEnv>;
 	// The core exited before it was ready. Forking it again would fail the
 	// same way, so this ends the restarts.
 	onStartupFailure(code: number): void;
@@ -41,11 +43,13 @@ type StartOptions = {
 export const startCoreProcess = ({
 	entry,
 	start,
+	environment,
 	onStartupFailure,
 	onStartPluginHost,
 	onPick,
 }: StartOptions): CoreProcess => {
-	let child: UtilityProcess;
+	// Undefined until the environment is known.
+	let child: UtilityProcess | undefined;
 	let ready = false;
 	let stopping = false;
 	// Messages wait for the core to be ready; `start` goes first, on spawn.
@@ -55,16 +59,18 @@ export const startCoreProcess = ({
 	const send = (message: ToCoreMessage, port?: MessagePortMain) => {
 		if (!ready)
 			waiting.push(port === undefined ? { message } : { message, port });
-		else child.postMessage(message, port === undefined ? [] : [port]);
+		else child?.postMessage(message, port === undefined ? [] : [port]);
 	};
 
-	const fork = () => {
-		child = utilityProcess.fork(entry, [], {
+	const fork = (env: NodeJS.ProcessEnv) => {
+		const forked = utilityProcess.fork(entry, [], {
 			serviceName: "yaa-core",
 			stdio: "inherit",
+			env,
 		});
-		child.once("spawn", () => child.postMessage(start));
-		child.on("message", (raw) => {
+		child = forked;
+		forked.once("spawn", () => forked.postMessage(start));
+		forked.on("message", (raw) => {
 			const message = fromCoreMessage.parse(raw);
 			switch (message.kind) {
 				case "ready":
@@ -83,7 +89,7 @@ export const startCoreProcess = ({
 					return;
 			}
 		});
-		child.on("exit", (code) => {
+		forked.on("exit", (code) => {
 			if (stopping) return;
 			if (!ready) {
 				stopping = true;
@@ -105,12 +111,14 @@ export const startCoreProcess = ({
 					data: { code },
 				},
 			});
-			fork();
+			fork(env);
 			for (const listener of restartListeners) listener();
 		});
 	};
 
-	fork();
+	void environment.then((env) => {
+		if (!stopping) fork(env);
+	});
 
 	return {
 		connect(port) {
@@ -127,7 +135,7 @@ export const startCoreProcess = ({
 		},
 		stop() {
 			stopping = true;
-			child.kill();
+			child?.kill();
 		},
 	};
 };

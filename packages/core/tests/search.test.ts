@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { rgPath } from "@vscode/ripgrep";
 import { createLogger } from "@yaa/contracts/log";
 import type { TextQuery } from "@yaa/contracts/text-search";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -181,7 +182,7 @@ describe("excerptOf", () => {
 describe("createTextSearch", () => {
 	let root = "";
 	const log = createLogger(() => undefined, "core");
-	const search = createTextSearch({ log });
+	const search = createTextSearch({ rgPath, log });
 	const found = async (text: string, changes: Partial<TextQuery> = {}) => {
 		const result = await search.search("test", root, query(text, changes));
 		if (result.kind !== "matches") throw new Error(result.kind);
@@ -242,7 +243,7 @@ describe("createTextSearch", () => {
 	});
 
 	it("stops at the limit", async () => {
-		const capped = createTextSearch({ log, limit: 2 });
+		const capped = createTextSearch({ rgPath, log, limit: 2 });
 		const result = await capped.search("test", root, query("needle"));
 		expect(result).toMatchObject({ kind: "matches", truncated: true });
 		expect(result.kind === "matches" && result.matches.length).toBe(2);

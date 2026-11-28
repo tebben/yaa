@@ -21,7 +21,7 @@ Each task gets its own git worktree with its own branch, agent chats, editor tab
 - It runs on your machine. There is no hosted yaa service.
 
 ## Status
-Pre-release, in M3 of `docs/plan.md`: worktrees, agent chats with Claude Code and Copilot CLI, files, editor, terminal, git panel and text search work in dev mode. There is no packaged build yet. Spec and design are in `docs/`; start with `docs/README.md`.
+Pre-release, in M3 of `docs/plan.md`: worktrees, agent chats with Claude Code and Copilot CLI, files, editor, terminal, git panel and text search work in dev mode. Spec and design are in `docs/`; start with `docs/README.md`.
 
 ## Stack
 Electron, Svelte 5, Bits UI, Tailwind, Monaco, a TypeScript backend process behind a typed protocol, agents via ACP (Copilot CLI, Claude Code, Pi, Hermes).
@@ -42,7 +42,7 @@ This replaces any existing hooks path. The hook requires a clean checkout and
 tests the checked-out commit before pushing. Linux needs `xvfb-run`, Xvfb and
 `xauth`. CI still runs independently.
 
-Packaging for Linux arrives in M6.
+`pnpm run package:linux` builds the Linux packages.
 
 ## Docs
 `docs/README.md` is the index.

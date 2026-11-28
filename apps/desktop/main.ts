@@ -3,6 +3,7 @@
 // (docs/spec/00-overview.md).
 
 import { join } from "node:path";
+import { rgPath } from "@vscode/ripgrep";
 import { appOrigin } from "@yaa/contracts/app-urls";
 import { devInstance } from "@yaa/contracts/dev-instance";
 import { ipcChannels } from "@yaa/contracts/process-control";
@@ -20,16 +21,25 @@ import { registerAppScheme, serveAppScheme } from "./lib/app-protocol.ts";
 import { contentSecurityPolicy } from "./lib/content-security-policy.ts";
 import { type CoreProcess, startCoreProcess } from "./lib/core-process.ts";
 import { createPluginHostProcess } from "./lib/plugin-host-process.ts";
+import { childEnvironment } from "./lib/shell-environment.ts";
 import { hardenSession, openWindow } from "./lib/window.ts";
 
 // Dev mode, set by scripts/dev.ts and scripts/smoke.ts: its own data
 // folder, debug logs and the dev-only plugins. The dev server URL, set by
 // dev.ts only, loads the renderer from Vite instead of the build, and the
 // plugins folder the built-in plugins from the repository.
+// A packaged app runs only what it ships with.
 const dev = process.env["YAA_DEV"] === "1";
-const devServerUrl = process.env["YAA_DEV_SERVER_URL"];
+const devServerUrl = app.isPackaged
+	? undefined
+	: process.env["YAA_DEV_SERVER_URL"];
 const here = import.meta.dirname;
-const pluginsDir = process.env["YAA_PLUGINS_DIR"] ?? join(here, "plugins");
+// Packaged, the plugins and ripgrep sit outside the app's archive, which
+// programs cannot be run from.
+const pluginsDir = app.isPackaged
+	? join(process.resourcesPath, "plugins")
+	: (process.env["YAA_PLUGINS_DIR"] ?? join(here, "plugins"));
+const ripgrepPath = rgPath.replace("app.asar", "app.asar.unpacked");
 
 // Dev mode keeps its own settings, database and logs, so a development
 // build never migrates the database the installed app uses. Each worktree of
@@ -53,8 +63,14 @@ app.whenReady().then(() => {
 		plugins: pluginsDir,
 	});
 
+	const environment = childEnvironment({
+		own: process.env,
+		packaged: app.isPackaged,
+		log: (record) => core.log(record),
+	});
 	const pluginHost = createPluginHostProcess({
 		entry: join(here, "plugin-host.js"),
+		environment,
 		onPort: (port) => core.connectPluginHost(port),
 		log: (record) => core.log(record),
 	});
@@ -65,9 +81,11 @@ app.whenReady().then(() => {
 			dataDir: app.getPath("userData"),
 			logDir: app.getPath("logs"),
 			pluginsDir,
+			ripgrepPath,
 			dev,
 		},
-		onStartPluginHost: () => pluginHost.start(),
+		environment,
+		onStartPluginHost: () => void pluginHost.start(),
 		onPick: async (target) => {
 			const options: OpenDialogOptions = {
 				properties:

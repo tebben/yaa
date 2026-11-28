@@ -9,6 +9,7 @@ import {
 
 type PluginHostOptions = {
 	entry: string;
+	environment: Promise<NodeJS.ProcessEnv>;
 	// The core's end of the channel to a newly forked host.
 	onPort(port: MessagePortMain): void;
 	log(record: LogRecord): void;
@@ -19,6 +20,7 @@ type PluginHostOptions = {
 // (docs/decisions/0018-core-transport-messageport.md).
 export const createPluginHostProcess = ({
 	entry,
+	environment,
 	onPort,
 	log,
 }: PluginHostOptions) => {
@@ -31,11 +33,14 @@ export const createPluginHostProcess = ({
 
 	return {
 		// Replaces any host still running.
-		start() {
+		async start() {
+			// The core asks only once it runs, so the environment is known.
+			const env = await environment;
 			stop();
 			const host = utilityProcess.fork(entry, [], {
 				serviceName: "yaa-plugin-host",
 				stdio: "inherit",
+				env,
 			});
 			child = host;
 			host.once("spawn", () => {

@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { rgPath } from "@vscode/ripgrep";
 import type { Logger } from "@yaa/contracts/log";
 import type { TextQuery, TextSearchResult } from "@yaa/contracts/text-search";
 import { createOutputReader } from "./parse-output.ts";
@@ -33,10 +32,12 @@ const splitLines = (listener: (line: string) => void) => {
 
 // Text search with the bundled ripgrep (docs/decisions/0045-bundled-ripgrep.md).
 export const createTextSearch = ({
+	rgPath,
 	log,
 	limit = LIMIT,
 	timeoutMs = TIMEOUT_MS,
 }: {
+	rgPath: string;
 	log: Logger;
 	limit?: number;
 	timeoutMs?: number;
