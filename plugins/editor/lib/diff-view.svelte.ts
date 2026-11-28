@@ -26,6 +26,13 @@ export const createDiffView = (
 				readOnly: boolean;
 		  }
 		| undefined;
+	// Asked for focus, which waits for the text it goes to.
+	let focusing = false;
+	const arrive = () => {
+		if (!focusing || !view?.getModel()) return;
+		focusing = false;
+		view.getModifiedEditor().focus();
+	};
 	const useVim = () => {
 		if (view === undefined || status === undefined) return;
 		const enabled =
@@ -37,10 +44,10 @@ export const createDiffView = (
 			vim = undefined;
 		}
 	};
-	const configure = (element: HTMLElement, next: EditorSettings) => {
-		applyTheme(element);
+	const configure = (next: EditorSettings) => {
+		applyTheme();
 		view?.updateOptions({
-			...settingsOptions(element, next),
+			...settingsOptions(next),
 			readOnly: wanted?.readOnly ?? true,
 		});
 		useVim();
@@ -73,7 +80,7 @@ export const createDiffView = (
 					automaticLayout: true,
 					readOnly: true,
 				});
-				configure(element, settings);
+				configure(settings);
 				if (wanted !== undefined) {
 					view.setModel(wanted);
 					view.updateOptions({ readOnly: wanted.readOnly });
@@ -84,13 +91,13 @@ export const createDiffView = (
 					view?.dispose();
 					view = undefined;
 					status = undefined;
+					focusing = false;
 					if (typeof released === "function") released();
 				};
 			})) satisfies Attachment<HTMLElement>,
 		configure(next: EditorSettings) {
 			settings = next;
-			const element = view?.getContainerDomNode();
-			if (element !== undefined) configure(element, next);
+			if (view !== undefined) configure(next);
 		},
 		display(models: typeof wanted) {
 			wanted = models;
@@ -98,9 +105,12 @@ export const createDiffView = (
 			view.setModel(models ?? null);
 			view.updateOptions({ readOnly: models?.readOnly ?? true });
 			useVim();
+			arrive();
 		},
+		// Focuses the diff, now or once it shows.
 		focus() {
-			view?.getModifiedEditor().focus();
+			focusing = true;
+			arrive();
 		},
 	};
 };

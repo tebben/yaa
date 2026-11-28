@@ -23,8 +23,8 @@ const unreadable = {
 // The file the preview shows: its text, or why there is none.
 type Shown = { path: string; model?: editor.ITextModel; problem?: string };
 
-const options = (element: Element, settings: EditorSettings) => ({
-	...settingsOptions(element, settings),
+const options = (settings: EditorSettings) => ({
+	...settingsOptions(settings),
 	lineNumbers: "on" as const,
 	minimap: { enabled: false },
 	wordWrap: "off" as const,
@@ -50,10 +50,9 @@ export const createSearchPreview = (
 
 	overlay.settings.watch((values) => {
 		settings = editorSettings.parse(values);
-		const element = view?.getContainerDomNode();
-		if (view === undefined || element === undefined) return;
-		applyTheme(element);
-		view.updateOptions(options(element, settings));
+		if (view === undefined) return;
+		applyTheme();
+		view.updateOptions(options(settings));
 		remeasureFonts();
 	});
 
@@ -161,7 +160,7 @@ export const createSearchPreview = (
 				if (settings === undefined) {
 					throw new Error("The preview renders before its settings");
 				}
-				const created = createEditor(element, options(element, settings));
+				const created = createEditor(element, options(settings));
 				marks = created.createDecorationsCollection();
 				view = created;
 				return () => {

@@ -57,12 +57,12 @@ const syntax: Record<string, string> = {
 	delimiter: "text-soft",
 };
 
-// The app's tokens as a Monaco theme, read from the page, so a theme that
-// changes the CSS variables changes the editor.
-export const themeFromTokens = (
-	element: Element,
-): editor.IStandaloneThemeData => {
-	const styles = getComputedStyle(element);
+// The app's tokens as a Monaco theme, read from the page's root, where
+// themes and settings set them, so what changes the CSS variables changes the
+// editor. The root has them while a panel's own elements, off screen behind
+// another tab, have none.
+export const themeFromTokens = (): editor.IStandaloneThemeData => {
+	const styles = getComputedStyle(document.documentElement);
 	const token = (name: string) =>
 		hexColor(styles.getPropertyValue(`--color-${name}`));
 	return {
