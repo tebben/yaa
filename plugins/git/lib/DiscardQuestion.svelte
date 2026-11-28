@@ -12,11 +12,41 @@ const focus: Attachment<HTMLElement> = (node) => {
 </script>
 
 {#if git.confirm}
-	<div role="alertdialog" aria-label="Discard changes" {@attach focus}>
-		<p>
-			Discard {git.confirm.section} changes to {git.confirm.paths.join(", ")}?
+	{@const { section, paths } = git.confirm}
+	<div
+		class="question"
+		role="alertdialog"
+		aria-label="Discard changes"
+		{@attach focus}
+	>
+		<p title={paths.join("\n")}>
+			Discard {section} changes to
+			{paths.length === 1 ? paths[0] : `${paths.length} files`}?
 		</p>
-		<Button onclick={git.discard}>Discard</Button>
-		<Button onclick={git.cancelDiscard}>Cancel</Button>
+		<div class="answers">
+			<Button onclick={git.discard}>Discard</Button>
+			<Button variant="ghost" onclick={git.cancelDiscard}>Cancel</Button>
+		</div>
 	</div>
 {/if}
+
+<style>
+.question {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--spacing-2);
+	padding: var(--spacing-3);
+	border-top: 1px solid var(--color-border);
+	font-size: var(--text-sm);
+}
+
+p {
+	overflow-wrap: anywhere;
+}
+
+.answers {
+	display: flex;
+	gap: var(--spacing-2);
+}
+</style>

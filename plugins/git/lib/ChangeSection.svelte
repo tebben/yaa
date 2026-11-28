@@ -1,93 +1,130 @@
 <script lang="ts">
+import ChevronDown from "@lucide/svelte/icons/chevron-down";
+import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import Minus from "@lucide/svelte/icons/minus";
 import Plus from "@lucide/svelte/icons/plus";
-import Trash from "@lucide/svelte/icons/trash-2";
+import Undo from "@lucide/svelte/icons/undo-2";
 import type { GitSection } from "@yaa/contracts/worktree-files";
-import { IconButton } from "@yaa/ui";
+import { Icon, IconButton } from "@yaa/ui";
+import type { Snippet } from "svelte";
+import ChangeRow from "./ChangeRow.svelte";
 import type { GitPanelController } from "./git-panel.svelte.ts";
 
-// The changes of one section, staged or unstaged.
+// The changes of one section, staged or unstaged, under a heading that folds
+// them. `actions` go before the section's own.
 let {
 	git,
 	section,
 	title,
-}: { git: GitPanelController; section: GitSection; title: string } = $props();
-const statusNames = {
-	modified: "M",
-	added: "A",
-	deleted: "D",
-	renamed: "R",
-	copied: "C",
-	typeChanged: "T",
-	untracked: "U",
-	unmerged: "!",
-} as const;
-const move = $derived(section === "staged" ? "Unstage" : "Stage");
+	actions,
+}: {
+	git: GitPanelController;
+	section: GitSection;
+	title: string;
+	actions?: Snippet | undefined;
+} = $props();
+const open = $derived(git.isOpen(section));
+const count = $derived(git.count(section));
 </script>
 
 <section aria-label={`${title} changes`}>
-	<h3>{title} {git.count(section)}</h3>
-	{#each git.rows(section) as row (row.path)}
-		{@const status = row.folder
-			? undefined
-			: git.changes.find((item) => item.path === row.path)?.[section]}
-		<div class="row" style:--depth={row.depth}>
+	<div class="header">
+		<h3>
 			<button
-				class={["path", { folder: row.folder }]}
 				type="button"
-				title={row.path}
-				data-section={section}
-				data-path={row.path}
-				onclick={(event) => {
-					if (!row.folder) git.open(section, row.path, event.detail === 0);
-				}}
-				ondblclick={() => {
-					if (!row.folder) git.open(section, row.path, true, true);
-				}}
+				aria-expanded={open}
+				onclick={() => git.toggleSection(section)}
 			>
-				{row.label}
+				<Icon icon={open ? ChevronDown : ChevronRight} class="size-3.5" />
+				{title}
 			</button>
-			<span class="status">{status ? statusNames[status] : ""}</span>
-			<IconButton
-				icon={section === "staged" ? Minus : Plus}
-				label={`${move} ${row.path}`}
-				disabled={git.busy}
-				onclick={() =>
-					section === "staged" ? git.unstage(row.paths) : git.stage(row.paths)}
-			/>
-			<IconButton
-				icon={Trash}
-				label={`Discard ${section} changes to ${row.path}`}
-				disabled={git.busy}
-				onclick={() => git.askDiscard(section, row.paths)}
-			/>
-		</div>
-	{/each}
+		</h3>
+		<span class="actions">
+			{@render actions?.()}
+			{#if section === "staged"}
+				<IconButton
+					size="row"
+					icon={Minus}
+					label="Unstage all"
+					disabled={git.busy || count === 0}
+					onclick={git.unstageAll}
+				/>
+			{:else}
+				<IconButton
+					size="row"
+					icon={Undo}
+					label="Discard all unstaged changes"
+					disabled={git.busy || count === 0}
+					onclick={() => git.askDiscardAll(section)}
+				/>
+				<IconButton
+					size="row"
+					icon={Plus}
+					label="Stage all"
+					disabled={git.busy || count === 0}
+					onclick={git.stageAll}
+				/>
+			{/if}
+		</span>
+		<span class="count">{count}</span>
+	</div>
+	{#if open}
+		<ul>
+			{#each git.rows(section) as row (row.path)}
+				<li><ChangeRow {git} {section} {row} /></li>
+			{/each}
+		</ul>
+	{/if}
 </section>
 
 <style>
-.row {
+.header {
+	position: sticky;
+	top: 0;
+	z-index: 1;
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-1);
+	height: var(--spacing-control);
+	padding-right: var(--spacing-3);
+	padding-left: var(--spacing-3);
+	background: var(--color-surface);
 }
 
-.path {
+h3 {
 	flex: 1;
 	min-width: 0;
-	padding-left: calc(var(--depth) * var(--spacing-3));
+}
+
+h3 button {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-1_5);
+	width: 100%;
 	overflow: hidden;
-	text-overflow: ellipsis;
-	font-family: var(--font-mono);
-	text-align: left;
-}
-
-.folder {
 	color: var(--color-text-soft);
+	font-size: var(--text-xs);
+	font-weight: var(--font-weight-medium);
+	text-transform: uppercase;
+	white-space: nowrap;
+	outline-color: var(--color-focus);
 }
 
-.status {
+.actions {
+	display: none;
+	gap: var(--spacing-0_5);
+}
+
+.header:hover .actions,
+.header:focus-within .actions {
+	display: flex;
+}
+
+.count {
+	flex: none;
+	min-width: var(--spacing-3_5);
 	color: var(--color-text-muted);
-	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	text-align: center;
 }
 </style>

@@ -77,6 +77,30 @@ export const press = async (
 export const type = (page: Connection, text: string) =>
 	page.send("Input.insertText", { text });
 
+const centre = (page: Connection, element: string) =>
+	evaluate(
+		page,
+		`(() => {
+			const rect = (${element}).getBoundingClientRect();
+			return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+		})()`,
+		z.object({ x: z.number(), y: z.number() }),
+	);
+
+// Puts the pointer on the element's centre.
+export const hover = async (page: Connection, element: string) => {
+	await waitFor(page, element);
+	await evaluate(
+		page,
+		`void (${element}).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" })`,
+		z.undefined(),
+	);
+	await page.send("Input.dispatchMouseEvent", {
+		type: "mouseMoved",
+		...(await centre(page, element)),
+	});
+};
+
 export const clickElement = async (page: Connection, element: string) => {
 	await waitFor(page, element);
 	await evaluate(
@@ -92,14 +116,7 @@ export const clickElement = async (page: Connection, element: string) => {
 			return target.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
 		})()`,
 	);
-	const { x, y } = await evaluate(
-		page,
-		`(() => {
-			const rect = (${element}).getBoundingClientRect();
-			return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-		})()`,
-		z.object({ x: z.number(), y: z.number() }),
-	);
+	const { x, y } = await centre(page, element);
 	await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
 	await page.send("Input.dispatchMouseEvent", {
 		type: "mousePressed",

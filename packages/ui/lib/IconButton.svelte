@@ -8,7 +8,8 @@ import Kbd from "./Kbd.svelte";
 // The label names the action for the tooltip and screen readers; the
 // shortcut, when the action has one, is shown beside it. A toggle passes
 // `pressed`, shown by a bright icon on a quiet tint. `large` draws a larger
-// icon in the same button, for the header. `tooltipSide` puts the tooltip
+// icon in the same button, for the header; `row` makes the button fit in a
+// list's row. `tooltipSide` puts the tooltip
 // where it covers nothing it should not, such as below a button in the
 // header. Pointer and focus handlers reach the button.
 let {
@@ -27,7 +28,7 @@ let {
 	shortcut?: readonly string[] | undefined;
 	pressed?: boolean;
 	disabled?: boolean;
-	size?: "default" | "large";
+	size?: "default" | "large" | "row";
 	tooltipSide?: "top" | "right" | "bottom" | "left";
 	onclick: () => void;
 } & Pick<
@@ -38,7 +39,10 @@ let {
 
 <Tooltip.Root>
 	<Tooltip.Trigger
-		class="inline-flex size-control shrink-0 items-center justify-center rounded-control text-text-muted outline-focus hover:bg-hover hover:text-text focus-visible:bg-hover focus-visible:text-text focus-visible:outline-1 aria-pressed:bg-pressed aria-pressed:text-text aria-pressed:hover:bg-hover"
+		class={[
+			"inline-flex shrink-0 items-center justify-center rounded-control text-text-muted outline-focus hover:bg-hover hover:text-text focus-visible:bg-hover focus-visible:text-text focus-visible:outline-1 aria-pressed:bg-pressed aria-pressed:text-text aria-pressed:hover:bg-hover",
+			size === "row" ? "size-row" : "size-control",
+		]}
 		aria-label={label}
 		aria-pressed={pressed}
 		{disabled}

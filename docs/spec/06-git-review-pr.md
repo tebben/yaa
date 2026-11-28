@@ -9,6 +9,8 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 **Changes**
 
 - Lists changed files for the worktree as a flat list or a tree, grouped into staged and unstaged, with per-file and per-folder stage, unstage and discard.
+- The two groups are sections with a heading, a count and a fold. The staged one shows only while something is staged. A heading's buttons stage all and discard all unstaged changes, or unstage all; the top heading also switches between list and tree.
+- A row is one line: file icon, name, in a list the folder after it, and the status letter in its state's colour. Names too long for the panel are cut off, never wrapped. In a tree, folders come first, fold, and share a row with a folder that is all they hold. A row's discard and stage buttons show while it is hovered or focused, as a heading's buttons do.
 - Discard affects only the selected staged or unstaged changes and asks for confirmation. If the staged changes cannot be removed without disturbing unstaged edits, discard fails without changing them. An unstaged diff's worktree side is editable.
 - Keys, while the git panel is focused: the list keys move between the changes, Enter opens one, S stages or unstages the selected file or folder, D discards it after asking, A stages all, T switches between list and tree, and Ctrl Enter commits.
 - Clicking a file opens its diff as a tab in the editor area (Monaco diff editor). A single click opens a reusable preview tab, and a second click or an edit pins it.
@@ -24,7 +26,7 @@ Annotations turn review into a loop with the agent. Core stores them and knows e
 
 **Commit**
 
-- A message box with stage-all, commit and a generate button. Generate sends the staged diff to a model and fills the message. Which model it uses and the prompt are settings (see Generated text in `05-agents-chat.md`).
+- A message box and the commit button, at the foot of the panel while the changes scroll above them, and a generate button. Generate sends the staged diff to a model and fills the message. Which model it uses and the prompt are settings (see Generated text in `05-agents-chat.md`).
 - Pushing and creating a pull request live in the PR/MR plugin, not here.
 
 The changes tree is part of the first version; a commit graph view is a later plugin.
