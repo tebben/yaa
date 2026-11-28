@@ -21,28 +21,86 @@ The window is a fixed shell around a user-arrangeable grid: a header across the 
 - **Panel bar:** at the end of the header, the panel kinds (files, changes, chat, terminal, review, usage, workflows) (`docs/decisions/0047-panel-bar-in-the-header.md`). One icon per kind toggles its panel, with a tooltip with the shortcut; open panels' icons are marked. Opening a closed panel places it at the right edge of the grid, spanning its height, as wide as it was when it last closed alone in its group while the app ran, and flashes it once. While an open panel's icon is pointed at or has focus, that panel shows where it is with an accent edge over a faint tint, and its tab too when it shares a group. Plugins add their own icons.
 - **Full screen:** a panel, with its group's other tabs, can lift out of the grid and cover the window like a dialog: Ctrl Shift F, the palette's Toggle full-screen panel, or the button beside a panel's close, and the same again puts it back. Ctrl Shift F works in the editor and the terminal too. The rest of the window dims behind it and a click there puts the panel back; its full-screen and close buttons stay in sight. While a panel is full screen, the focus keys keep focus in it, and opening or going to another panel shows the grid again. Full screen is not saved with the layout.
 - **Panel header:** a small header with an icon, a title, a menu and a close button, so every panel can be closed with the mouse. Panels with a single purpose, such as the editor, show tabs instead of a title. Panels that share a group show as a strip of tabs that looks like the editor's file tabs.
-- **Closing by keyboard:** Ctrl W closes the focused tab, and the panel when it has none, while focus is in the grid. In a focused terminal Ctrl W goes to the shell, where it deletes a word (see Keyboard model).
+- **Closing by keyboard:** Ctrl W closes the focused tab, and the panel when it has none, while focus is in the grid. In a terminal in insert mode Ctrl W goes to the shell, where it deletes a word (see Keyboard model).
 - **Focus:** exactly one panel is focused and is styled as `docs/design/ui.md` describes. The footer shows the input mode, for example NORMAL when the vim layer is on. Focus moves with directional keys.
 - **Focus regions:** keyboard focus moves between the panels of the grid and the shell's regions: left menu, header (with the panel bar) and footer. The focus edge shows only after a key moved focus: the focus and list keys, and the tab keys. A click anywhere, or Escape, hides it until a key moves focus again; Escape is bound to hiding it only while it shows, so it reaches everything else otherwise. A region holding focus while the edge shows gets the same edge as a focused panel, and the grid's edge gives way while it does. Inside the menu, J and K move between items; inside the header and footer, H and L. The focused item is marked. Coming back to a region or a panel lands on the item that had focus there last, or on its first item when none had, or on the region or panel itself when it has none. A text field focus lands on this way is parked (see Text fields): arriving is not editing.
-- **Text fields:** keys typed in a text field, such as the menu's search, the files filter or the chat's prompt, are text. Escape parks the field: focus stays on it, it takes no typed text, and keys such as J and K act around it as they would on the panel or region holding it. Enter on a parked field or I edits it again; I elsewhere in a panel or region edits the field that had focus there last, or its first. A click in the field, or focus leaving it, also ends the parking. A command that focuses a field so you can type, such as / for the menu's search, F for the files filter or opening the chat's prompt, edits it. A panel's own Escape binding comes first where it applies, such as the menu's search, which clears and moves to the list. Monaco, the vim status line and the terminal keep Escape (see Passthrough).
+- **Text fields:** keys typed in a text field, such as the menu's search, the files filter or the chat's prompt, are text. Escape parks the field: focus stays on it, it takes no typed text, and keys such as J and K act around it as they would on the panel or region holding it. Enter on a parked field or I edits it again; I elsewhere in a panel or region edits the field that had focus there last, or its first. A click in the field, or focus leaving it, also ends the parking. A command that focuses a field so you can type, such as / for the menu's search, F for the files filter or opening the chat's prompt, edits it. A panel's own Escape binding comes first where it applies, such as the menu's search, which clears and moves to the list. Monaco and the vim status line keep Escape (see Passthrough). The terminal has the same two states, entered and left as `07-editor-files-terminal.md` says.
 - **Default keys:** Ctrl H, J, K and L focus the panel to the left, below, above and to the right: the nearest panel past that edge that shares some of its length, so a wide panel reaches either of two narrower ones above it; past the edge of the grid they go on to the left menu (skipped while hidden), the footer and the header. Shift H or K and Shift L or J go to the previous and next tab of the focused panel, wrapping around; they work in the grid only, and not while a text field has focus, where they type capitals. Ctrl Shift H and L make the focused panel narrower and wider, Ctrl Shift K and J shorter and taller, by 5% of the grid. Opening or closing a panel while focus is outside the grid, such as on the panel bar, leaves focus where it was. While focus is in the grid (the palette gives it back before a command runs), closing the focused panel focuses the panel that takes its place and opening one focuses it; closing a panel that is not focused leaves focus where it was.
 - **Icons over text:** settings, plugins, close, add, search and similar controls are icon buttons with a tooltip that shows the shortcut. Text labels are for content, not for chrome.
 
 **Command palette**
 
 - One keystroke opens it, Ctrl Shift P by default. A command that needs a choice, such as a new worktree's start branch and name, or how far to finish one, asks for it in the palette as a next step, with its own placeholder, notes above the list and items; Enter takes the selected item and Escape cancels. It lists every registered command that has a title and whose `when` condition holds where the palette was opened (project, worktree, focused panel), each with its first key and its category. Typing filters the list: the typed characters must appear in order in the category and title, case and spaces ignored, and a run of characters or a match at the start of a word ranks higher. The arrow keys, Ctrl J and K, and Ctrl N and P move the selection, Enter runs the selected command after the palette closes and focus has returned, Escape or a click outside closes it. These keys are commands too.
-- **Layers:** the palette, or a plugin's overlay, sits in a layer over the window and owns the keyboard while it is open: only the commands of that layer have keys, whatever else is bound, in `keybindings.json` too, and every other key types in it. One layer is open at a time, so the palette cannot open over an overlay. The palette's commands, and an overlay's, have no keys while their layer is closed (an overlay's command with `reveal` is how it opens), so no binding says whether a layer is open. An open overlay's layer holds its own commands and the app's Close overlay on Escape, so one that failed to load or threw can still be closed.
+- **Layers:** the palette, the leader menu, or a plugin's overlay, sits in a layer over the window and owns the keyboard while it is open: only the commands of that layer have keys, whatever else is bound, in `keybindings.json` too, and every other key types in it. One layer is open at a time, so the palette cannot open over an overlay. The palette's commands, and an overlay's, have no keys while their layer is closed (an overlay's command with `reveal` is how it opens), so no binding says whether a layer is open. An open overlay's layer holds its own commands and the app's Close overlay on Escape, so one that failed to load or threw can still be closed.
 - Plugins register commands, and may register a settings page that the palette's settings entry lists next to core settings. Plugin settings are rendered from a schema by default, or from a custom panel.
 
 **Keyboard model**
 
-- Every action is a command with an id. Keybindings map keys to command ids, and users can override them. Components never attach their own key listeners; Monaco and the terminal are the two exceptions below.
+- Every action is a command with an id. Keybindings map a key, or a sequence after the leader (see Leader menu), to command ids, and users can override them. Components never attach their own key listeners; Monaco and the terminal are the two exceptions below.
 - **Focus contexts:** each keybinding has an optional `when` condition over context keys such as `panel.kind == terminal`, `editor.focus` or `vim.mode == normal`, like VS Code's `when` clauses. A condition is keys combined with `!`, `&&`, `||` and parentheses (`&&` binds tighter), and `key == value` or `key != value` with a bare or single-quoted value; a key on its own holds when its value is true or a non-empty string. A command can have a `when` too: it runs, and the palette lists it, only while that holds. A binding of a panel's command applies only while that panel is focused, and one of an overlay's command only while that overlay is open, so its `when` says only what more it needs; `global: true` on the binding makes it apply anywhere, such as the key that opens a panel or an overlay (`docs/decisions/0041-keybinding-scope.md`). A binding applies when its condition holds and its command is registered and can run, so a binding to a command no plugin provides does not take the key. Of the bindings that apply, the user's come first, then those of the focused panel's or open overlay's own commands, then the rest in the order registered, the app's before plugins' (`docs/decisions/0051-key-precedence-and-editor-keys.md`). A panel registers a command that backs out of something, such as one on Escape, only while there is something to back out of. Core context keys: `panel.kind` (the active panel's kind), `focus.region` (`menu`, `header`, `dock` or `footer`; `dock` when nothing has focus), `focus.list` (`vertical` or `horizontal` in a shell region), `inputFocus` (anything keys type into has focus, Monaco included), `textField` (a text field has focus, Monaco not included), `focus.highlight` (the focus edge shows), `project.selected` (a project is selected), `worktree.open` (a worktree is open, the main checkout included), `worktree.selected` (a worktree other than the main checkout is open), `worktree.done` (the open worktree shows Done) and `overlay.id` (the open overlay's id). Plugins add context keys under their namespace.
-- **Passthrough:** Monaco and the terminal receive keys first. Each has a list of the keys it gives up to the app, a setting, so a user can take a key back, or give up one they bound themselves. Every other key stays with the widget, Ctrl W and Ctrl C in a terminal included. The terminal's is `keyboard.terminalAppKeys`: by default the palette key, Ctrl H, J, K and L (focus), Ctrl Shift H, J, K and L (resize), Ctrl Shift F (full screen), Ctrl Shift S (search in files), Ctrl Shift N and Alt J, K and A (worktrees), and the terminal's own keys but paste (see `07-editor-files-terminal.md`). The editor's is `keyboard.editorAppKeys`: by default the palette and settings keys, Ctrl H, J, K and L (focus), full screen, search in files, the worktree keys, the terminal's focus and new keys, and the editor's own keys, quick open among them. Escape stays with the widget.
+- **Passthrough:** Monaco, and the terminal in insert mode, receive keys first. Each has a list of the keys it gives up to the app, a setting, so a user can take a key back, or give up one they bound themselves. Every other key stays with the widget, Ctrl W and Ctrl C in a terminal included, except that the app gets the leader while the widget says keys are not text (see Leader menu). The terminal's is `keyboard.terminalAppKeys`: by default the palette key, Ctrl H, J, K and L (focus), Ctrl Shift H, J, K and L (resize), Ctrl Shift F (full screen), Ctrl Shift S (search in files), Ctrl Shift N and Alt J, K and A (worktrees), and the terminal's own keys but paste (see `07-editor-files-terminal.md`). The editor's is `keyboard.editorAppKeys`: by default the palette and settings keys, Ctrl H, J, K and L (focus), full screen, search in files, the worktree keys, the terminal's focus and new keys, and the editor's own keys, quick open among them. Escape stays with the widget.
 - Electron's default application menu is replaced, so its accelerators do not take app keys.
 - Focus moves between panels with directional keys, and within a view by one pair of list commands, `list.next` and `list.previous`, which move through the list in front: the palette's, an open overlay's, the focused panel's, or the focused shell region's items. J and K and the arrows run them, as do Ctrl N and P while typing or in an overlay, and Ctrl J and K under a layer. A view gives them its list through the plugin API (`03-plugins.md`).
 - An optional vim layer adds modal navigation in lists and trees. The editor's vim keys are separate (see `07-editor-files-terminal.md`).
 - Anything reachable with the mouse is reachable with the keyboard; this is a release criterion for each panel.
+
+## Leader menu
+
+Lands in: M3.
+
+A menu of key sequences, like which-key in LazyVim (`docs/decisions/0054-leader-menu.md`). The leader key opens it, then single keys pressed one after another walk down to a command: Space, G, S. Keys are pressed in turn, never held together.
+
+**Opening**
+
+- The leader is Space by default, the `keyboard.leader` setting. It opens the menu where keys are not text: on a panel, a shell region, a parked field, the settings screen, a terminal in normal mode (`07-editor-files-terminal.md`), and the editor while vim is in normal or visual mode with no command half typed. It types where text goes, goes to the program in a terminal in insert mode, and toggles a focused checkbox or radio button. On a focused button the menu wins, and Enter presses the button.
+- Alt Space opens it from anywhere under no palette or overlay, a text field, the editor and the terminal included. It is in `keyboard.editorAppKeys` and `keyboard.terminalAppKeys`.
+- The menu shows on the key press, with no delay. Keys typed faster than it draws still count. A held key's repeats are ignored.
+- Both keys run the command Show leader menu, which the palette lists and `keybindings.json` can bind.
+
+**In the menu**
+
+- It is a layer (see Layers) that leaves focus where it was, so a command runs in the context the menu opened in.
+- It lists what the next key can be: commands first, then groups, each sorted by key with a lower-case letter before its capital. A row has the key, an arrow, an icon and a name: the command's title, or `+` and the group's name. A group no one named shows `+` and its number of keys.
+- It lists only what can run from where it opened, by the rules of a single key (`when` conditions, panel scope, precedence), and no empty group. A panel's own sequences therefore show only while that panel is focused.
+- A command's key closes the menu and runs it. A group's key shows the group, with the keys typed so far as the title. A key the list does not have does nothing.
+- Escape closes it and Backspace goes up a level, closing it from the top. Ctrl D and Ctrl U scroll. A click on a row does what its key does; a click outside, the window losing focus and a change of worktree close it.
+
+**Names and icons**
+
+- A command's icon is its own, or else its panel's, or else its group's.
+- A group has a name, an icon and a tone, one of the tone tokens, which colours the icons in it that have no tone of their own. The app declares the groups below; a plugin binds under them or declares more (`03-plugins.md`).
+
+**Default keys**
+
+Each follows the leader. A capital is the letter with Shift. A panel's own keys show only while it is focused, where the table says so; every other key shows wherever its command can run.
+
+| Keys | Does |
+| --- | --- |
+| Space | Go to file |
+| / | Search in files |
+| ; | Show all commands |
+| , | Switch chat |
+| e | Toggle Files panel |
+| backquote | Focus terminal |
+
+| Group | Keys |
+| --- | --- |
+| a agent | n new chat, s switch chat, i write a message, m model, e thinking effort, o mode, f attach files, x stop the turn, r restart the agent |
+| b buffer (editor tabs) | n next, p previous, d close, u reopen closed, k keep open |
+| c code (editor) | m Markdown read view, o table of contents |
+| d debug | d toggle panel, l filter by level, s by source, w by worktree |
+| f file | f go to file, s save; in the files panel: n new, r rename, d delete, / filter, i show ignored |
+| g git | g toggle panel, a stage all; in the git panel: s stage or unstage, x discard, c commit, t list or tree |
+| m MCP and skills | m toggle panel, r read again, l choose where to switch |
+| p project | a add, d remove from the list, s search |
+| s search | s in files, p projects, c commands |
+| t terminal | t focus, n new, x close, j next, k previous, y copy selection |
+| u app | s open or close settings, m left menu |
+| v view | panels: f files, g git, c chat, e editor, t terminal, s MCP and skills, d debug, r review, u usage, w workflows; h j k l focus; H J K L resize; n next tab, p previous tab; z full screen, x close panel, 0 reset layout |
+| w worktree | n new, b new from branch, f finish, o reopen settled, d mark done or not done, m permission mode, a next that needs attention, j next, k previous |
+| x extensions | for plugins that fit no other group; h say hello (dev) |
+
+Kept free for later milestones: the groups r review (M3 annotations), i issues and pull requests (M4), o workflows and n notifications (M5). Git's later commands go under g.
 
 ## Theming
 
