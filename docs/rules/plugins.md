@@ -17,7 +17,7 @@ Source: `docs/spec/03-plugins.md`. The plugin API lands in M1 and stays unstable
 - A view asks core for git, files, search and storage through its context. Write a backend only for work no view does; never one that passes requests on.
 
 ## Using the API
-- Import only `plugin-api`, `contracts`, `ui` and the pure helpers of `commands` (such as the fuzzy matcher). Never core, never another plugin's internals, never Electron, Node or the transport behind the API's back. `lint:boundaries` fails on plugin imports of core. `agent.ts` is its own process, not code on the API, and imports whatever that program is made of.
+- Import only `plugin-api`, `contracts`, `ui`, `syntax` and the pure helpers of `commands` (such as the fuzzy matcher). Never core, never another plugin's internals, never Electron, Node or the transport behind the API's back. `lint:boundaries` fails on plugin imports of core. `agent.ts` is its own process, not code on the API, and imports whatever that program is made of.
 - If the API lacks something, change the API: the type in `plugin-api` and `contracts`, the implementation in core, and every built-in plugin it breaks, in one change. No workarounds and no compatibility shims.
 - Add through contribution points (panels, overlays, header and footer items, commands and keybindings, settings, connectors, agent providers, chat renderers, editor extensions, context menu items).
 - Emit only events declared under the plugin's own namespace.

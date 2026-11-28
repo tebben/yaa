@@ -1,0 +1,17 @@
+{
+	"name": "@yaa/syntax",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./highlighter": "./highlighter.ts",
+		"./line-tokenizer": "./line-tokenizer.ts",
+		"./token-kind": "./token-kind.ts"
+	},
+	"scripts": {
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"shiki": "^4.6.0"
+	}
+}

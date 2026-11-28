@@ -32,17 +32,6 @@ const lines = $derived(
 
 <style>
 pre {
-	/* The highlighter's colours, from the theme's syntax tokens. */
-	--yaa-code-foreground: var(--color-text);
-	--yaa-code-token-keyword: var(--color-syntax-keyword);
-	--yaa-code-token-string: var(--color-syntax-string);
-	--yaa-code-token-string-expression: var(--color-syntax-string);
-	--yaa-code-token-constant: var(--color-syntax-number);
-	--yaa-code-token-comment: var(--color-syntax-comment);
-	--yaa-code-token-function: var(--color-syntax-type);
-	--yaa-code-token-parameter: var(--color-text);
-	--yaa-code-token-punctuation: var(--color-text-soft);
-	--yaa-code-token-link: var(--color-accent);
 	overflow-x: auto;
 	padding: var(--spacing-2) var(--spacing-2_5);
 	border-radius: var(--radius-control);

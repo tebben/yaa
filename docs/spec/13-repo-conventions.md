@@ -14,6 +14,7 @@ packages/
   core/           worktrees, git, event bus, plugin manager
   contracts/      shared types, runtime schemas and the core protocol
   commands/       when conditions, the keymap, key names and the palette filter
+  syntax/         code highlighting: the TextMate grammars and the colour each token takes
   plugin-api/     the typed API plugins import
   plugin-host/    the plugin host process: runs backend plugin code
   plugin-build/   the yaa plugin build: esbuild plus the Svelte compiler

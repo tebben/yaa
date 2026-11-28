@@ -13,7 +13,8 @@
 		"packages/plugin-api",
 		"plugins/*/ui.ts",
 		"plugins/*/lib/**/*.svelte",
-		"plugins/*/lib/**/*.svelte.ts"
+		"plugins/*/lib/**/*.svelte.ts",
+		"plugins/*/lib/**/*.d.ts"
 	],
 	"exclude": [
 		"**/node_modules",
