@@ -35,8 +35,17 @@ export type PluginBackendClient<P extends ProtocolDefinition> = Pick<
 // A file to show in the worktree's editor.
 export type OpenDocument = {
 	target: EditorTarget;
-	// The line to put the cursor on, from 1.
-	line?: number | undefined;
+	// Where to go in it: the line and column, both from 1 and the column in
+	// UTF-16 units, and how much to select from there. Without a column the
+	// cursor goes to the line's start, and without a length nothing is
+	// selected.
+	at?:
+		| {
+				line: number;
+				column?: number | undefined;
+				length?: number | undefined;
+		  }
+		| undefined;
 	// Keeps its tab open; otherwise the next file opened may reuse it.
 	keep?: boolean | undefined;
 	// False leaves focus where it is, as a click in a list of files does.

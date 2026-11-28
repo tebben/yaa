@@ -229,7 +229,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	};
 
 	const goTo = (path: string, to?: Parameters<typeof view.goTo>[1]) => {
-		if (reading.has(path) && to?.line === undefined) {
+		if (reading.has(path) && to?.at === undefined) {
 			if (to?.focus !== false) void tick().then(() => preview?.focus());
 		} else view.goTo(path, to);
 	};
@@ -274,7 +274,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		const target = next.open.find(
 			(tab) => targetKey(tab.target) === next.active,
 		)?.target;
-		if (target !== undefined && to?.line !== undefined)
+		if (target !== undefined && to?.at !== undefined)
 			reading.delete(target.path);
 		update(next);
 		if (target?.kind === "file") goTo(target.path, to);
@@ -339,7 +339,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		if (closing !== path) requestClose(path);
 		return true;
 	});
-	panel.handleOpenDocument(({ target, line, keep, focus }) =>
+	panel.handleOpenDocument(({ target, at, keep, focus }) =>
 		whenRestored(() =>
 			select(
 				openTab(
@@ -348,7 +348,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 					keep === true ||
 						(target.kind === "diff" && tabs.active === targetKey(target)),
 				),
-				{ line, focus },
+				{ at, focus },
 			),
 		),
 	);

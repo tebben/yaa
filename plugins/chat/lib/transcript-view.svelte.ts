@@ -37,7 +37,10 @@ export const createTranscriptView = ({
 		openFile(path: string, line?: number) {
 			const found = worktreeFile(path, root);
 			if (found !== undefined)
-				panel.openDocument({ target: { kind: "file", path: found }, line });
+				panel.openDocument({
+					target: { kind: "file", path: found },
+					at: line === undefined ? undefined : { line },
+				});
 		},
 		isOpen: (key: number, otherwise: boolean) =>
 			toggled.get(entry(key)) ?? otherwise,

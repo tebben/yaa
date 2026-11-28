@@ -1,3 +1,4 @@
+import type { OpenDocument } from "@yaa/plugin-api/ui";
 import { fontStack } from "@yaa/ui";
 import type { editor } from "monaco-editor/editor";
 import type { VimAdapterInstance } from "monaco-vim";
@@ -7,7 +8,7 @@ import { type EditorSettings, editorOptions } from "./editor-options.ts";
 import { applyTheme, createEditor, remeasureFonts } from "./monaco.svelte.ts";
 import { attachVim } from "./vim.svelte.ts";
 
-type GoTo = { line?: number | undefined; focus?: boolean | undefined };
+type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
 
 // The panel's one Monaco editor, showing one file's model at a time and
 // coming back to each where it was left, set up by the editor's settings,
@@ -21,19 +22,24 @@ export const createEditorView = (
 	const places = new Map<string, editor.ICodeEditorViewState | null>();
 	let shown: string | undefined;
 	// Where to go in a file once it shows.
-	let wanted:
-		| { path: string; line: number | undefined; focus: boolean }
-		| undefined;
+	let wanted: { path: string; at: GoTo["at"]; focus: boolean } | undefined;
 
 	const arrive = () => {
 		if (view === undefined || wanted === undefined || wanted.path !== shown) {
 			return;
 		}
-		const { line, focus } = wanted;
+		const { at, focus } = wanted;
 		wanted = undefined;
-		if (line !== undefined) {
-			view.setPosition({ lineNumber: line, column: 1 });
-			view.revealLineInCenter(line);
+		if (at !== undefined) {
+			const { line, column = 1, length = 0 } = at;
+			const range = {
+				startLineNumber: line,
+				startColumn: column,
+				endLineNumber: line,
+				endColumn: column + length,
+			};
+			view.setSelection(range);
+			view.revealRangeInCenter(range);
 		}
 		if (focus) view.focus();
 	};
@@ -122,10 +128,10 @@ export const createEditorView = (
 			}
 			arrive();
 		},
-		// Goes to the file, at the line if one is given, and focuses the editor
-		// unless told not to; now or once the file shows.
-		goTo(path: string, { line, focus = true }: GoTo = {}) {
-			wanted = { path, line, focus };
+		// Goes to the file, to the place in it if one is given, and focuses the
+		// editor unless told not to; now or once the file shows.
+		goTo(path: string, { at, focus = true }: GoTo = {}) {
+			wanted = { path, at, focus };
 			arrive();
 		},
 		focus() {
