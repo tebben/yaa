@@ -82,7 +82,7 @@ const parts = $derived(highlightParts(match.excerpt, match.highlights));
 	display: flex;
 	flex: none;
 	/* A very long file name still leaves the line some room. */
-	max-width: 60%;
+	max-width: 50%;
 }
 
 .path {

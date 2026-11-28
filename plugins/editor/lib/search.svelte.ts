@@ -6,6 +6,8 @@ import { indexOfPlace, type MatchPlace } from "./search-rows.ts";
 
 // How long typing rests before a search starts.
 const DEBOUNCE_MS = 150;
+// How long the popup rests before what it shows is kept.
+const KEEP_MS = 300;
 
 const DEFAULT_TOGGLES: SearchToggles = {
 	matchCase: false,
@@ -43,6 +45,7 @@ export const createSearch = (overlay: OverlayContext) => {
 	let touched = false;
 	let back = false;
 	let field: HTMLInputElement | undefined;
+	let list: HTMLElement | undefined;
 
 	const matches = $derived(results?.kind === "matches" ? results.matches : []);
 	const match = $derived(matches[selected]);
@@ -91,9 +94,7 @@ export const createSearch = (overlay: OverlayContext) => {
 		},
 	);
 
-	onDestroy(() => {
-		clearTimeout(timer);
-		latest += 1;
+	const keep = () => {
 		if (!back) return;
 		const place = match ? { path: match.path, line: match.line } : wanted;
 		server
@@ -101,10 +102,23 @@ export const createSearch = (overlay: OverlayContext) => {
 				worktree,
 				search: { text, toggles, selected: place },
 			})
-			// The popup is gone, so there is nowhere left to say it.
+			// Often sent as the popup closes, so there is nowhere to show it.
 			.catch((reason: unknown) => {
 				console.warn("The search could not be kept", reason);
 			});
+	};
+
+	// Kept as it changes, so a reload with the popup open loses nothing.
+	$effect(() => {
+		void [text, toggles, match];
+		const resting = setTimeout(keep, KEEP_MS);
+		return () => clearTimeout(resting);
+	});
+
+	onDestroy(() => {
+		clearTimeout(timer);
+		latest += 1;
+		keep();
 	});
 
 	const move = (step: 1 | -1) => {
@@ -138,6 +152,10 @@ export const createSearch = (overlay: OverlayContext) => {
 		"editor.search.next": () => move(1),
 		"editor.search.previous": () => move(-1),
 		"editor.search.open": () => open(),
+		"editor.search.toMatches": () => {
+			if (matches.length > 0) list?.focus();
+		},
+		"editor.search.toQuery": () => field?.focus(),
 		"editor.search.matchCase": () => toggle("matchCase"),
 		"editor.search.wholeWord": () => toggle("wholeWord"),
 		"editor.search.regex": () => toggle("regex"),
@@ -182,6 +200,15 @@ export const createSearch = (overlay: OverlayContext) => {
 		open,
 		setField(element: HTMLInputElement | undefined) {
 			field = element;
+		},
+		// The list of matches, which takes focus so plain keys move through it.
+		// Focus goes back to the query when the list goes.
+		attachList: (element: HTMLElement) => {
+			list = element;
+			return () => {
+				list = undefined;
+				if (document.activeElement === element) field?.focus();
+			};
 		},
 	};
 };

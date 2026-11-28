@@ -1,6 +1,6 @@
 <script lang="ts">
 import CaseSensitive from "@lucide/svelte/icons/case-sensitive";
-import Eye from "@lucide/svelte/icons/eye";
+import FileX from "@lucide/svelte/icons/file-x";
 import Ghost from "@lucide/svelte/icons/ghost";
 import Regex from "@lucide/svelte/icons/regex";
 import WholeWord from "@lucide/svelte/icons/whole-word";
@@ -22,7 +22,7 @@ const toggles = [
 	{ name: "wholeWord", icon: WholeWord, label: "Whole word" },
 	{ name: "regex", icon: Regex, label: "Regular expression" },
 	{ name: "hidden", icon: Ghost, label: "Hidden files" },
-	{ name: "ignored", icon: Eye, label: "Ignored files" },
+	{ name: "ignored", icon: FileX, label: "Ignored files" },
 ] as const;
 
 const shortcut = (name: string) => {

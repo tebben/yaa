@@ -20,7 +20,13 @@ $effect(() => {
 {:else if search.results && search.matches.length === 0}
 	<p class="empty">No matches</p>
 {:else}
-	<div class="matches" role="listbox" aria-label="Matches">
+	<div
+		class="matches"
+		role="listbox"
+		aria-label="Matches"
+		tabindex="-1"
+		{@attach search.attachList}
+	>
 		<VList
 			bind:this={list}
 			data={search.matches}
@@ -44,6 +50,13 @@ $effect(() => {
 	flex: 1;
 	min-height: 0;
 	padding: var(--spacing-1) 0;
+	outline: none;
+}
+
+/* Where j and k move the selection. */
+.matches:focus :global([aria-selected="true"]) {
+	outline: 1px solid var(--color-focus);
+	outline-offset: -1px;
 }
 
 .empty,

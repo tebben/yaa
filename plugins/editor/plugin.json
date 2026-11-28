@@ -85,6 +85,14 @@
 				"overlay": "editor.search"
 			},
 			{
+				"id": "editor.search.toMatches",
+				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.search.toQuery",
+				"overlay": "editor.search"
+			},
+			{
 				"id": "editor.search.scrollDown",
 				"overlay": "editor.search"
 			},
@@ -190,7 +198,33 @@
 			},
 			{
 				"key": "enter",
-				"command": "editor.search.open"
+				"command": "editor.search.toMatches",
+				"when": "inputFocus"
+			},
+			{
+				"key": "enter",
+				"command": "editor.search.open",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "j",
+				"command": "editor.search.next",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "k",
+				"command": "editor.search.previous",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "i",
+				"command": "editor.search.toQuery",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "/",
+				"command": "editor.search.toQuery",
+				"when": "!inputFocus"
 			},
 			{
 				"key": "ctrl+d",

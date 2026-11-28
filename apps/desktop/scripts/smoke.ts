@@ -690,15 +690,18 @@ const SEARCH_FILES: Key = {
 	keyCode: 83,
 	modifiers: CTRL_SHIFT,
 };
+const J: Key = { key: "j", code: "KeyJ", keyCode: 74, text: "j" };
+const K: Key = { key: "k", code: "KeyK", keyCode: 75, text: "k" };
 const SEARCH_POPUP = `document.querySelector('[role="dialog"][aria-label="Search"]')`;
 
 // From the terminal, a key opens the search popup, whose field takes what is
-// typed; the match shows highlighted in the preview, and Enter opens it in the
-// editor with the match selected.
+// typed; the match shows highlighted in the preview. Enter moves to the
+// matches, J and K move through them, and Enter opens one in the editor with
+// the match selected.
 const useSearch = async (page: Connection, repo: string) => {
 	await writeFile(
 		join(repo, "haystack.ts"),
-		"export const hay = 1;\nexport const needle = 2;\n",
+		"export const hay = 1;\nexport const needle = 2;\nexport const needles = 3;\n",
 	);
 	await waitFor(page, TERMINAL_INPUT);
 	await evaluate(page, `${TERMINAL_INPUT}.focus()`, z.undefined());
@@ -708,14 +711,20 @@ const useSearch = async (page: Connection, repo: string) => {
 		`document.activeElement === ${SEARCH_POPUP}?.querySelector("input")`,
 	);
 	await type(page, "needle");
-	await waitFor(
-		page,
-		`${SEARCH_POPUP}.querySelector('[role="option"][aria-selected="true"]')?.title === "haystack.ts:2:14"`,
-	);
+	const selected = (line: number) =>
+		`${SEARCH_POPUP}.querySelector('[role="option"][aria-selected="true"]')?.title === "haystack.ts:${line}:14"`;
+	await waitFor(page, selected(2));
 	await waitFor(
 		page,
 		`${SEARCH_POPUP}.querySelector(".monaco-editor .search-match.selected")`,
 	);
+	// Enter moves to the matches, where plain keys move and Enter opens.
+	await press(page, ENTER);
+	await waitFor(page, `document.activeElement?.role === "listbox"`);
+	await press(page, J);
+	await waitFor(page, selected(3));
+	await press(page, K);
+	await waitFor(page, selected(2));
 	await press(page, ENTER);
 	await waitFor(page, `!${SEARCH_POPUP}`);
 	await waitFor(page, editorTab("haystack.ts"));

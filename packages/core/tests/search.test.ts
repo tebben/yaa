@@ -161,6 +161,16 @@ describe("excerptOf", () => {
 		expect(excerpt.slice(first?.start, first?.end)).toBe("needle");
 	});
 
+	it("starts shortly before a match far into a short line", () => {
+		const line = `\tconst ${"a".repeat(60)} = needle;`;
+		const at = line.indexOf("needle");
+		const { excerpt, highlights } = excerptOf(line, [
+			{ start: at, end: at + 6 },
+		]);
+		expect(excerpt).toBe(`…${"a".repeat(17)} = needle;`);
+		expect(highlights).toEqual([{ start: 21, end: 27 }]);
+	});
+
 	it("does not split an emoji where it cuts", () => {
 		const line = `${"a".repeat(260)}${"😀".repeat(100)}x`;
 		const { excerpt } = excerptOf(line, [{ start: 301, end: 303 }]);
