@@ -7,10 +7,11 @@ import type { Attachment } from "svelte/attachments";
 import type { Crumb } from "./crumb.ts";
 
 // Spans the window. It leads with the button that hides or shows the left
-// menu and the name, which keep their place either way; while the menu is
-// open they take its width, so the project lines up with the grid. Then the
-// selected project and what of it the grid shows, and at the end `end`, the
-// panel toggles while a worktree is open. Plugin slots come later.
+// menu, which keeps its place either way. While the menu is open the name
+// follows it and the two take the menu's width, so the project lines up with
+// the grid; while it is closed the name is hidden. Then the selected project
+// and what of it the grid shows, and at the end `end`, the panel toggles while
+// a worktree is open. Plugin slots come later.
 let {
 	region,
 	menuOpen,
@@ -40,8 +41,8 @@ let {
 	<div class="flex min-w-0 flex-1 items-baseline">
 		<div
 			class={[
-				"flex shrink-0 items-baseline gap-1.5 pl-1.5",
-				menuOpen && "w-menu",
+				"flex shrink-0 items-baseline pl-1.5",
+				menuOpen && "w-menu gap-1.5",
 			]}
 		>
 			<span class="flex h-0 items-center self-center">
@@ -54,8 +55,13 @@ let {
 					onclick={ontogglemenu}
 				/>
 			</span>
+			<!-- Hidden without a width rather than removed: it sets the row's
+			     height and baseline, so nothing moves up or down. -->
 			<span
-				class="pb-0.5 text-wordmark leading-none font-semibold tracking-[-0.035em] text-text select-none"
+				class={[
+					"pb-0.5 text-wordmark leading-none font-semibold tracking-[-0.035em] text-text select-none",
+					!menuOpen && "invisible w-0",
+				]}
 				>yaa</span
 			>
 		</div>
