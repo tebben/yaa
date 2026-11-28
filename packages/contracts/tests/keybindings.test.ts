@@ -24,6 +24,13 @@ describe("keybinding schema", () => {
 		expect(accepts({ key: "", command: "a" })).toBe(false);
 	});
 
+	it("accepts a leader sequence, and no other keys in a row", () => {
+		expect(accepts({ key: "leader", command: "a" })).toBe(true);
+		expect(accepts({ key: "leader g shift+s", command: "a" })).toBe(true);
+		expect(accepts({ key: "ctrl+k ctrl+s", command: "a" })).toBe(false);
+		expect(accepts({ key: "leader  g", command: "a" })).toBe(false);
+	});
+
 	it("rejects an empty command and a bare -", () => {
 		expect(accepts({ key: "a", command: "" })).toBe(false);
 		expect(accepts({ key: "a", command: "-" })).toBe(false);

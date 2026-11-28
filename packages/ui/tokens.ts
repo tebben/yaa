@@ -42,6 +42,7 @@ export type TokenName =
 	| "spacing-menu"
 	| "spacing-graph"
 	| "spacing-palette"
+	| "spacing-key-menu"
 	| "spacing-switch"
 	| "spacing-short-field"
 	| "spacing-field"
@@ -67,6 +68,13 @@ export type TokenName =
 	| "color-accent"
 	| "color-accent-soft"
 	| "color-focus"
+	| "color-tone-blue"
+	| "color-tone-green"
+	| "color-tone-orange"
+	| "color-tone-red"
+	| "color-tone-purple"
+	| "color-tone-cyan"
+	| "color-tone-neutral"
 	| "color-state-idle"
 	| "color-state-running"
 	| "color-state-attention"
@@ -139,6 +147,7 @@ export const tokenValues = {
 	"spacing-menu": "248px",
 	"spacing-graph": "42px",
 	"spacing-palette": "620px",
+	"spacing-key-menu": "340px",
 	"spacing-switch": "32px",
 	"spacing-short-field": "72px",
 	"spacing-field": "240px",
@@ -164,6 +173,13 @@ export const tokenValues = {
 	"color-accent": "#8f9dff",
 	"color-accent-soft": "#1f2340",
 	"color-focus": "#5b65a3",
+	"color-tone-blue": "#73b8ff",
+	"color-tone-green": "#70bf56",
+	"color-tone-orange": "#f0b183",
+	"color-tone-red": "#d95757",
+	"color-tone-purple": "#c4a7f2",
+	"color-tone-cyan": "#82d0c8",
+	"color-tone-neutral": "#aab2bf",
 	"color-state-idle": "#7b8495",
 	"color-state-running": "#73b8ff",
 	"color-state-attention": "#ffb454",

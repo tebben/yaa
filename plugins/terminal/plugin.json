@@ -70,6 +70,41 @@
 			{
 				"key": "ctrl+shift+c",
 				"command": "terminal.copy"
+			},
+			{
+				"key": "leader `",
+				"command": "terminal.focus",
+				"global": true
+			},
+			{
+				"key": "leader t t",
+				"command": "terminal.focus",
+				"global": true
+			},
+			{
+				"key": "leader t n",
+				"command": "terminal.new",
+				"global": true
+			},
+			{
+				"key": "leader t x",
+				"command": "terminal.close",
+				"global": true
+			},
+			{
+				"key": "leader t j",
+				"command": "terminal.next",
+				"global": true
+			},
+			{
+				"key": "leader t k",
+				"command": "terminal.previous",
+				"global": true
+			},
+			{
+				"key": "leader t y",
+				"command": "terminal.copy",
+				"global": true
 			}
 		],
 		"panels": [
@@ -77,7 +112,8 @@
 				"id": "terminal",
 				"title": "Terminal",
 				"icon": "icon.svg",
-				"showsTerminals": true
+				"showsTerminals": true,
+				"toggleKeys": ["leader v t"]
 			}
 		],
 		"settings": {
@@ -133,9 +169,18 @@
 							"title": "Cursor style",
 							"default": "block",
 							"options": [
-								{ "value": "block", "label": "Block" },
-								{ "value": "bar", "label": "Bar" },
-								{ "value": "underline", "label": "Underline" }
+								{
+									"value": "block",
+									"label": "Block"
+								},
+								{
+									"value": "bar",
+									"label": "Bar"
+								},
+								{
+									"value": "underline",
+									"label": "Underline"
+								}
 							]
 						},
 						"terminal.cursorBlink": {

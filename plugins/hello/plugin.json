@@ -6,9 +6,28 @@
 	"styles": "dist/ui.css",
 	"contributes": {
 		"commands": [
-			{ "id": "hello.greet", "title": "Say hello", "category": "Hello" }
+			{
+				"id": "hello.greet",
+				"title": "Say hello",
+				"category": "Hello"
+			}
 		],
-		"keybindings": [{ "key": "ctrl+alt+h", "command": "hello.greet" }],
-		"panels": [{ "id": "hello", "title": "Hello", "icon": "icon.svg" }]
+		"keybindings": [
+			{
+				"key": "ctrl+alt+h",
+				"command": "hello.greet"
+			},
+			{
+				"key": "leader x h",
+				"command": "hello.greet"
+			}
+		],
+		"panels": [
+			{
+				"id": "hello",
+				"title": "Hello",
+				"icon": "icon.svg"
+			}
+		]
 	}
 }

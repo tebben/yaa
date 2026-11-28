@@ -4,6 +4,7 @@ import {
 	booleanSetting,
 	choiceSetting,
 	colorSetting,
+	keySetting,
 	listSetting,
 	numberSetting,
 	textSetting,
@@ -120,6 +121,14 @@ export const coreSettings = {
 		placeholder: "None",
 		mono: true,
 	}),
+	// The key `leader` stands for in keybindings
+	// (docs/spec/01-ui-layout-theming.md, Leader menu).
+	"keyboard.leader": keySetting({
+		title: "Leader key",
+		description:
+			"Opens the leader menu where keys are not text, written as in keybindings.json, such as space or ctrl+space.",
+		default: "space",
+	}),
 	// The keys a terminal gives up to the app while it has focus; every other
 	// key goes to its program (docs/spec/01-ui-layout-theming.md).
 	"keyboard.terminalAppKeys": listSetting({
@@ -130,6 +139,7 @@ export const coreSettings = {
 		mono: true,
 		default: [
 			"ctrl+shift+p",
+			"alt+space",
 			"ctrl+h",
 			"ctrl+j",
 			"ctrl+k",
@@ -162,6 +172,7 @@ export const coreSettings = {
 		mono: true,
 		default: [
 			"ctrl+shift+p",
+			"alt+space",
 			"ctrl+,",
 			"ctrl+h",
 			"ctrl+j",
@@ -254,6 +265,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		description:
 			"Keys are bound in keybindings.json, next to settings.json in the app's config folder.",
 		groups: [
+			{ title: "Leader menu", keys: ["keyboard.leader"] },
 			{ title: "Editor", keys: ["keyboard.editorAppKeys"] },
 			{ title: "Terminal", keys: ["keyboard.terminalAppKeys"] },
 		],

@@ -1,7 +1,7 @@
 import { defaultKeybindings } from "@yaa/commands/default-keybindings";
 import type { Context } from "@yaa/commands/when";
 import { errorMessage } from "@yaa/contracts/errors";
-import { isParked, isTextEntry, isTextField } from "@yaa/ui/focus";
+import { isCheckable, isParked, isTextEntry, isTextField } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import { appCommands, panelCommands } from "./app-commands.ts";
 import {
@@ -12,6 +12,7 @@ import {
 import type { CoreConnection } from "./core-connection.ts";
 import { createRegions } from "./focus/index.ts";
 import { createLayouts } from "./layout.svelte.ts";
+import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
 import { createOverlays } from "./overlays/index.ts";
 import { createPalette } from "./palette/index.ts";
 import { panelKinds } from "./panels/index.ts";
@@ -123,6 +124,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		inputFocus: isTextEntry(document.activeElement),
 		textField: isTextField(document.activeElement),
 		"focus.parked": isParked(document.activeElement),
+		"focus.checkable": isCheckable(document.activeElement),
 		"settings.open": settings.open,
 		"overlay.id": overlays.open?.id,
 	});
@@ -130,10 +132,13 @@ export const createWorkbench = (core: CoreConnection) => {
 		client,
 		context,
 		topLayer: () => {
+			if (leader.open) return "leader";
 			if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
 			return palette.open ? "palette" : undefined;
 		},
+		typedInMenu: (key) => leader.press(key),
 	});
+	const leader = createLeaderMenu({ commands: () => commands });
 	const palette = createPalette({
 		commands: () => commands.listed(context()),
 		keysFor: commands.keysFor,
@@ -159,7 +164,9 @@ export const createWorkbench = (core: CoreConnection) => {
 			},
 		}),
 		keybindings: defaultKeybindings,
+		keyGroups,
 	});
+	commands.register({ commands: leaderCommands(leader), keybindings: [] });
 	commands.register({
 		commands: projectCommands({
 			projects,
@@ -216,6 +223,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		regions,
 		commands,
 		palette,
+		leader,
 		overlays,
 		plugins,
 		get menuOpen() {

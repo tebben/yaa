@@ -16,6 +16,7 @@ The files each common change touches, in the order to write them. The rules in `
 ## A command and its key
 - In a plugin: the command and binding in `plugin.json`, the handler with `panel.commands.register` or `overlay.commands.register`. Next and previous in a list come from `list()`, not from commands.
 - In the app: the command in `apps/web/lib/app-commands.ts` (or the feature's `*-commands.ts`), its key in `packages/commands/lib/default-keybindings.ts`.
+- A leader menu key is a binding such as `leader g s`: the app's own beside its other keys, a plugin's in `plugin.json`, `global` unless only the focused panel should show it. The command needs a title. A new group goes in `packages/commands/lib/app-key-groups.ts` with its icon in `apps/web/lib/leader/key-groups.ts`, or in the plugin's `keyGroups`.
 - A key the editor or terminal must give up goes in its default list in `packages/contracts/settings.ts`.
 - `pnpm run check:keys` says when a binding no longer reaches its command.
 

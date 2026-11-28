@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { keybinding } from "./keybindings.ts";
+import { keybinding, leaderSequence } from "./keybindings.ts";
 import { permissionModeMapping } from "./permission-modes.ts";
 import { providerCapability } from "./providers.ts";
 import {
@@ -29,8 +29,30 @@ const pluginPath = z
 
 // Exact optionals, so a missing field stays missing on its way to the
 // renderer's command registry.
+// The colour of a leader menu group's icons, a `color.tone` token.
+export const keyTone = z.enum([
+	"blue",
+	"green",
+	"orange",
+	"red",
+	"purple",
+	"cyan",
+	"neutral",
+]);
+
+// A named group of the leader menu, such as `leader g` for git.
+const pluginKeyGroup = z.strictObject({
+	key: leaderSequence,
+	title: z.string().min(1),
+	icon: pluginPath,
+	tone: keyTone,
+});
+
 const pluginCommand = z.strictObject({
 	id: z.string(),
+	// An SVG file for its row in the leader menu, in place of its panel's or
+	// group's icon.
+	icon: pluginPath.exactOptional(),
 	// What the palette lists it as. A panel's command without one is reached
 	// by its keys only.
 	title: z.string().min(1).exactOptional(),
@@ -59,6 +81,8 @@ const pluginPanel = z.strictObject({
 	// Where terminals the app is asked to show go; the first panel that
 	// declares it wins.
 	showsTerminals: z.boolean().exactOptional(),
+	// The leader sequences that toggle the panel.
+	toggleKeys: z.array(leaderSequence).exactOptional(),
 });
 
 // A view over the whole window, such as a search popup, opened by a command
@@ -103,6 +127,7 @@ const activationEvent = z.enum(["onStartup"]);
 const contributions = z.strictObject({
 	commands: z.array(pluginCommand).default([]),
 	keybindings: z.array(keybinding).default([]),
+	keyGroups: z.array(pluginKeyGroup).default([]),
 	panels: z.array(pluginPanel).default([]),
 	overlays: z.array(pluginOverlay).default([]),
 	providers: z.array(pluginProvider).default([]),
@@ -270,6 +295,7 @@ export type PluginCommand = z.infer<typeof pluginCommand>;
 export type PluginPanel = z.infer<typeof pluginPanel>;
 export type PluginOverlay = z.infer<typeof pluginOverlay>;
 export type PluginProvider = z.infer<typeof pluginProvider>;
+export type KeyTone = z.infer<typeof keyTone>;
 export type PluginSettings = z.infer<typeof pluginSettings>;
 
 // The schemas of the settings a plugin contributes, by key.

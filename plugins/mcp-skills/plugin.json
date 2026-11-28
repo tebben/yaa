@@ -21,7 +21,24 @@
 			}
 		],
 		"panels": [
-			{ "id": "mcp-skills", "title": "MCP and skills", "icon": "icon.svg" }
+			{
+				"id": "mcp-skills",
+				"title": "MCP and skills",
+				"icon": "icon.svg",
+				"toggleKeys": ["leader m m", "leader v s"]
+			}
+		],
+		"keybindings": [
+			{
+				"key": "leader m r",
+				"command": "mcp-skills.refresh",
+				"global": true
+			},
+			{
+				"key": "leader m l",
+				"command": "mcp-skills.layer",
+				"global": true
+			}
 		]
 	}
 }

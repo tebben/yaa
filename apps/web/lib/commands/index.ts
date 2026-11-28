@@ -5,7 +5,9 @@ export {
 	type CommandsController,
 	type Contribution,
 	createCommands,
+	type KeyGroup,
 	type Layer,
+	type LeaderEntry,
 	overlayLayer,
 	type PaletteEntry,
 } from "./commands.svelte.ts";

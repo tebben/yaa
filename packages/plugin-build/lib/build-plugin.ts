@@ -107,6 +107,13 @@ export const buildPlugin = async (dir: string): Promise<PluginManifest> => {
 	return manifest;
 };
 
+// The icons a manifest names, each once.
+const iconFiles = ({ contributes }: PluginManifest) => {
+	const { panels, commands, keyGroups, settings } = contributes;
+	const named = [...panels, ...commands, ...keyGroups, settings];
+	return [...new Set(named.flatMap((entry) => entry?.icon ?? []))];
+};
+
 // The files a built plugin needs at run time, relative to its folder: what
 // the build copies into the app.
 export const builtFiles = (manifest: PluginManifest): string[] => [
@@ -114,5 +121,5 @@ export const builtFiles = (manifest: PluginManifest): string[] => [
 	...[manifest.main, manifest.ui, manifest.styles, manifest.agent].flatMap(
 		(path) => (path === undefined ? [] : [path]),
 	),
-	...manifest.contributes.panels.map(({ icon }) => icon),
+	...iconFiles(manifest),
 ];

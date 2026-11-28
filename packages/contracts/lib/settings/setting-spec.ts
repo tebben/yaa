@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { singleKey } from "../../keybindings.ts";
 
 // How a setting shows on the settings page (docs/spec/11-platform-services.md).
 // Core declares its settings with the builders below; a plugin declares the
@@ -65,6 +66,13 @@ const colorSpec = z.strictObject({
 	...shared,
 });
 
+// A single key, written as in keybindings.json.
+const keySpec = z.strictObject({
+	type: z.literal("key"),
+	default: singleKey,
+	...shared,
+});
+
 const listSpec = z.strictObject({
 	type: z.literal("list"),
 	default: z.array(z.string()),
@@ -80,6 +88,7 @@ export const settingSpec = z
 		textSpec,
 		choiceSpec,
 		colorSpec,
+		keySpec,
 		listSpec,
 	])
 	.superRefine((spec, context) => {
@@ -150,6 +159,11 @@ export const colorSetting = (spec: Spec<"color">) =>
 		.default(spec.default)
 		.register(settingSpecs, { type: "color", ...spec });
 
+export const keySetting = (spec: Spec<"key">) =>
+	singleKey
+		.default(spec.default)
+		.register(settingSpecs, { type: "key", ...spec });
+
 export const listSetting = (spec: Spec<"list">) =>
 	z
 		.array(z.string())
@@ -169,6 +183,8 @@ export const settingSchema = (spec: SettingSpec) => {
 			return choiceSetting(spec);
 		case "color":
 			return colorSetting(spec);
+		case "key":
+			return keySetting(spec);
 		case "list":
 			return listSetting(spec);
 	}

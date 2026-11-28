@@ -1,6 +1,5 @@
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
 import { errorMessage } from "@yaa/contracts/errors";
-import type { Keybinding } from "@yaa/contracts/keybindings";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { Worktree } from "@yaa/contracts/projects";
 import type {
@@ -11,6 +10,7 @@ import type {
 import type { DockController, PanelKind } from "@yaa/ui/dock";
 import {
 	type Command,
+	type Contribution,
 	type ListViews,
 	overlayLayer,
 } from "../commands/index.ts";
@@ -259,14 +259,18 @@ export const createPlugins = ({
 			);
 		},
 		// A plugin's commands, which run in the plugin host or in one of its
-		// panels or overlays, and its keys.
-		contributions({ contributes }: PluginManifest): {
-			commands: Command[];
-			keybindings: readonly Keybinding[];
-		} {
+		// panels or overlays, its keys and its groups of the leader menu.
+		contributions({ id: plugin, contributes }: PluginManifest): Contribution {
+			const file = (path: string) => pluginFileUrl(plugin, path);
 			return {
 				commands: contributes.commands.map(
-					({ panel, overlay, reveal, ...command }) => {
+					({ panel, overlay, reveal, icon, ...listed }): Command => {
+						const shown =
+							icon ?? contributes.panels.find(({ id }) => id === panel)?.icon;
+						const command = {
+							...listed,
+							...(shown === undefined ? {} : { icon: file(shown) }),
+						};
 						if (panel !== undefined) {
 							// The open worktree, when the command can run there.
 							const target = () => {
@@ -328,7 +332,19 @@ export const createPlugins = ({
 						};
 					},
 				),
-				keybindings: contributes.keybindings,
+				keybindings: [
+					...contributes.keybindings,
+					...contributes.panels.flatMap(({ id, toggleKeys = [] }) =>
+						toggleKeys.map((key) => ({
+							key,
+							command: `panel.toggle.${id}`,
+						})),
+					),
+				],
+				keyGroups: contributes.keyGroups.map((group) => ({
+					...group,
+					icon: file(group.icon),
+				})),
 			};
 		},
 	};

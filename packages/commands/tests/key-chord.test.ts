@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { keyFromEvent, keyParts } from "../key-chord.ts";
+import {
+	keyFromEvent,
+	keyLabel,
+	keyParts,
+	normalizeKey,
+} from "../key-chord.ts";
 
 const event = (key: string, code: string, held: string[] = []) => ({
 	key,
@@ -36,5 +41,24 @@ describe("keyFromEvent", () => {
 describe("keyParts", () => {
 	it("splits the key and capitalizes each part", () => {
 		expect(keyParts("ctrl+shift+p")).toEqual(["Ctrl", "Shift", "P"]);
+		expect(keyParts("space g s")).toEqual(["Space", "G", "S"]);
+	});
+});
+
+describe("normalizeKey", () => {
+	it("orders the modifiers of each key of a sequence", () => {
+		expect(normalizeKey("leader shift+ctrl+p g")).toBe("leader ctrl+shift+p g");
+	});
+});
+
+describe("keyLabel", () => {
+	it("shows what the key types, or its short name", () => {
+		expect(["space", "g", "shift+g", "/", "escape"].map(keyLabel)).toEqual([
+			"␣",
+			"g",
+			"G",
+			"/",
+			"Escape",
+		]);
 	});
 });
