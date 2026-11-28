@@ -5,12 +5,10 @@
 	"type": "module",
 	"exports": {
 		"./ui": "./ui.ts",
-		"./double-escape": "./double-escape.ts",
 		"./plugin.json": "./plugin.json"
 	},
 	"scripts": {
-		"build": "yaa-plugin-build .",
-		"test": "vitest run"
+		"build": "yaa-plugin-build ."
 	},
 	"dependencies": {
 		"@lucide/svelte": "~1.79.0",

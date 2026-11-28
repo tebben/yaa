@@ -48,9 +48,9 @@ export const useLeaderInEditor = async (page: Connection) => {
 	await keys(page, "u");
 };
 
-// Two Escapes leave the terminal's insert mode, where Space then opens the
-// menu and typing does not reach the shell; I goes back in, and focus coming
-// back by key is in normal mode.
+// Escape leaves the terminal's insert mode, where Space then opens the menu
+// and typing does not reach the shell; I goes back in, Shift Escape reaches
+// the program, and focus coming back by key is in normal mode.
 export const useLeaderInTerminal = async (
 	page: Connection,
 	dataDir: string,
@@ -59,7 +59,7 @@ export const useLeaderInTerminal = async (
 	const normal = `document.activeElement === ${screen}`;
 	const insert = `document.activeElement === ${TERMINAL_INPUT}`;
 	await waitFor(page, insert);
-	await keys(page, "escape", "escape");
+	await keys(page, "escape");
 	await waitFor(page, normal);
 	await keys(page, "space");
 	await waitFor(page, rowNamed("+git"));
@@ -67,14 +67,21 @@ export const useLeaderInTerminal = async (
 	await waitFor(page, `!${MENU} && ${normal}`);
 	await keys(page, "x", "i");
 	await waitFor(page, insert);
-	// The first Escape reached the shell, which may take what follows as part
-	// of it; Ctrl C starts a clean line.
-	await keys(page, "ctrl+c");
+	// `cat -v` writes the Escape it reads as ^[.
 	const out = join(dataDir, "terminal-modes");
-	await type(page, `echo in > '${out}'`);
+	await type(page, `cat -v > '${out}'`);
 	await press(page, ENTER);
-	await poll("the command typed in insert mode", async () =>
-		(await readFile(out, "utf8")) === "in\n" ? true : undefined,
+	// The shell makes the file as it starts cat; keys sent before are the
+	// shell's.
+	await poll("cat to start", async () =>
+		(await readFile(out, "utf8")) === "" ? true : undefined,
+	);
+	await keys(page, "shift+escape");
+	await waitFor(page, insert);
+	await press(page, ENTER);
+	await keys(page, "ctrl+d");
+	await poll("the Escape sent to the program", async () =>
+		(await readFile(out, "utf8")) === "^[\n" ? true : undefined,
 	);
 	await keys(page, "ctrl+k");
 	await waitFor(page, `!(${normal}) && !(${insert})`);
