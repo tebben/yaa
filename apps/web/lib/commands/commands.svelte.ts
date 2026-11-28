@@ -23,6 +23,8 @@ export type Command = {
 	layer?(): Layer | undefined;
 	// The panel the command runs in, whose focus its keys wait for.
 	panel?: string;
+	// The overlay the command runs in, which has to be open for its keys.
+	overlay?: string;
 	run(): void;
 };
 
@@ -30,7 +32,9 @@ export type Command = {
 export type PaletteEntry = { id: string; title: string; category?: string };
 
 // Something open over the window that owns the keyboard while it is there.
-export type Layer = "palette";
+export type Layer = "palette" | `overlay:${string}`;
+
+export const overlayLayer = (overlay: string): Layer => `overlay:${overlay}`;
 
 // What one contributor, the app or a plugin, registers: its commands and
 // their default keys.

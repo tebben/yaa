@@ -241,7 +241,17 @@ export type PanelContext = ViewContext & {
 
 export type PanelProps = { panel: PanelContext };
 
+// What one overlay gets. It is mounted when opened and destroyed when closed.
+export type OverlayContext = ViewContext & {
+	// Closes the overlay and gives focus back to where it was before.
+	close(): void;
+};
+
+export type OverlayProps = { overlay: OverlayContext };
+
 export type PluginUi = {
 	// One component per panel the manifest contributes, keyed by panel id.
-	panels: Record<string, Component<PanelProps>>;
+	panels?: Record<string, Component<PanelProps>>;
+	// The same for overlays, keyed by overlay id.
+	overlays?: Record<string, Component<OverlayProps>>;
 };

@@ -35,12 +35,13 @@ describe("plugin manifest schema", () => {
 				commands: [],
 				keybindings: [],
 				panels: [],
+				overlays: [],
 				providers: [],
 			},
 		});
 	});
 
-	it("lets only a panel's command reveal its panel", () => {
+	it("lets only a panel's or overlay's command reveal it", () => {
 		const reveal = (command: object) => ({
 			...hello,
 			contributes: {
@@ -51,8 +52,51 @@ describe("plugin manifest schema", () => {
 		});
 		expect(messages(reveal({ panel: "hello", reveal: true }))).toEqual([]);
 		expect(messages(reveal({ reveal: true }))).toEqual([
-			"Only a panel's command can reveal its panel",
+			"Only a panel's or overlay's command can reveal it",
 		]);
+	});
+
+	it("accepts an overlay with commands that run in it", () => {
+		const search = {
+			...hello,
+			contributes: {
+				overlays: [{ id: "hello.search", title: "Search" }],
+				commands: [
+					{
+						id: "hello.search",
+						title: "Search",
+						overlay: "hello.search",
+						reveal: true,
+					},
+					{ id: "hello.next", overlay: "hello.search" },
+				],
+				keybindings: [
+					{ key: "ctrl+shift+s", command: "hello.search", global: true },
+					{ key: "enter", command: "hello.next" },
+				],
+			},
+		};
+		expect(messages(search)).toEqual([]);
+		const { ui, styles, ...headless } = search;
+		expect(messages(headless)).toContain("Overlays need a UI module");
+	});
+
+	it("rejects an overlay command of no overlay, or of a panel too", () => {
+		const command = (fields: object) => ({
+			...hello,
+			contributes: {
+				...hello.contributes,
+				overlays: [{ id: "hello.search", title: "Search" }],
+				keybindings: [],
+				commands: [{ id: "hello.greet", title: "Say hello", ...fields }],
+			},
+		});
+		expect(messages(command({ overlay: "hello.gone" }))).toEqual([
+			"Expected an overlay this plugin contributes",
+		]);
+		expect(
+			messages(command({ overlay: "hello.search", panel: "hello" })),
+		).toEqual(["A command runs in a panel or in an overlay"]);
 	});
 
 	it("rejects ids, versions and fields it does not know", () => {

@@ -8,9 +8,11 @@ import type {
 	PickSource,
 } from "@yaa/plugin-api/ui";
 import type { DockController, PanelKind } from "@yaa/ui/dock";
-import type { Command } from "../commands/index.ts";
+import { type Command, overlayLayer } from "../commands/index.ts";
 import type { CoreConnection } from "../core-connection.ts";
+import type { MountedOverlay } from "../overlays/index.ts";
 import type { TerminalLinks } from "../terminals/index.ts";
+import { createOverlayContext } from "./overlay-context.ts";
 import PluginPanel from "./PluginPanel.svelte";
 import { createPanelContext } from "./panel-context.ts";
 import { createPanelHandlers } from "./panel-handlers.ts";
@@ -30,6 +32,13 @@ type PluginsOptions = {
 	openWorktree(): string | undefined;
 	// A worktree's dock, once it is there.
 	dock(worktree: string): DockController | undefined;
+	overlays: {
+		// The overlay that is open, if one is.
+		openId(): string | undefined;
+		// The worktree whose grid is on screen, where an overlay can open.
+		onScreen(): string | undefined;
+		show(overlay: string): void;
+	};
 	// Opens the palette on a plugin's list.
 	pick(source: PickSource): void;
 	keysFor(command: string): readonly string[];
@@ -38,9 +47,9 @@ type PluginsOptions = {
 const message = (error: unknown) =>
 	error instanceof Error ? error.message : String(error);
 
-// The plugins core loaded, as the renderer uses them: their panel kinds,
-// their commands and keys, and their UI modules, each loaded when one of
-// its panels first renders (docs/spec/03-plugins.md).
+// The plugins core loaded, as the renderer uses them: their panel kinds and
+// overlays, their commands and keys, and their UI modules, each loaded when
+// one of its panels or overlays first renders (docs/spec/03-plugins.md).
 export const createPlugins = ({
 	core,
 	terminals,
@@ -49,6 +58,7 @@ export const createPlugins = ({
 	worktree,
 	openWorktree,
 	dock,
+	overlays,
 	pick,
 	keysFor,
 }: PluginsOptions) => {
@@ -65,15 +75,19 @@ export const createPlugins = ({
 	);
 	// A panel that asks for them reports a failure.
 	providers.catch(() => undefined);
-	// Which plugin contributes each panel; filled once core has answered,
-	// before any panel of theirs can render.
+	// Which plugin contributes each panel and overlay; filled once core has
+	// answered, before any of theirs can render.
 	const owners = new Map<string, PluginManifest>();
+	const overlayOwners = new Map<string, PluginManifest>();
 	manifests.then(
 		(plugins) => {
 			for (const plugin of plugins) {
 				for (const { id, opensFiles } of plugin.contributes.panels) {
 					owners.set(id, plugin);
 					if (opensFiles) opener ??= id;
+				}
+				for (const { id } of plugin.contributes.overlays) {
+					overlayOwners.set(id, plugin);
 				}
 			}
 		},
@@ -91,14 +105,6 @@ export const createPlugins = ({
 		return module;
 	};
 
-	const loadPanel = async (plugin: PluginManifest, kind: string) => {
-		const component = (await moduleOf(plugin)).panels[kind];
-		if (component === undefined) {
-			throw new Error(`Plugin ${plugin.id} exports no panel ${kind}`);
-		}
-		return component;
-	};
-
 	const openDocument = (worktree: string, file: OpenDocument) => {
 		const shown = dock(worktree);
 		if (opener === undefined || shown === undefined) {
@@ -109,45 +115,104 @@ export const createPlugins = ({
 		panelFiles.deliver(worktree, opener, file);
 	};
 
+	const listed = (id: string) => {
+		const found = worktree(id);
+		if (found === undefined) throw new Error(`No worktree ${id}`);
+		return found;
+	};
+
+	// The ids of the commands that run in the view.
+	const declared = (
+		{ contributes }: PluginManifest,
+		view: "panel" | "overlay",
+		id: string,
+	) =>
+		new Set(
+			contributes.commands.flatMap((command) =>
+				command[view] === id ? [command.id] : [],
+			),
+		);
+
+	// What a panel's and an overlay's context share.
+	const viewOptions = (plugin: PluginManifest, worktree: string) => {
+		const found = listed(worktree);
+		return {
+			core,
+			settings,
+			commands: viewCommands,
+			keysFor,
+			openDocument: (file: OpenDocument) => openDocument(found.id, file),
+			plugin: plugin.id,
+			worktree: found,
+		};
+	};
+
+	// A view hears the settings before it renders.
+	const load = <C>(
+		plugin: PluginManifest,
+		component: (module: PluginUiModule) => C,
+	) => settings.loaded.then(async () => component(await moduleOf(plugin)));
+
 	const panels: PluginPanels = {
 		mount(kind, id, frame) {
 			const plugin = owners.get(kind);
 			if (plugin === undefined) {
 				throw new Error(`No plugin contributes the panel ${kind}`);
 			}
-			const found = worktree(id);
-			if (found === undefined) throw new Error(`No worktree ${id}`);
+			const view = viewOptions(plugin, id);
 			const { context, dispose } = createPanelContext({
-				core,
+				...view,
 				terminals,
-				settings,
-				commands: viewCommands,
-				keysFor,
 				files: panelFiles,
-				openDocument: (file) => openDocument(found.id, file),
 				pick: (source) => {
-					if (openWorktree() === found.id) pick(source);
+					// An overlay owns the keyboard, so the palette waits for none.
+					if (openWorktree() === id && overlays.openId() === undefined) {
+						pick(source);
+					}
 				},
 				frame,
 				providers,
-				plugin: plugin.id,
 				kind,
-				declared: new Set(
-					plugin.contributes.commands.flatMap((command) =>
-						command.panel === kind ? [command.id] : [],
-					),
-				),
-				worktree: found,
+				declared: declared(plugin, "panel", kind),
 			});
-			// A panel hears the settings before it renders.
-			const component = settings.loaded.then(() => loadPanel(plugin, kind));
+			const component = load(plugin, (module) => module.panel(kind));
 			return { context, dispose, component };
 		},
+	};
+
+	const mountOverlay = (
+		overlay: string,
+		id: string,
+		close: () => void,
+	): MountedOverlay => {
+		const plugin = overlayOwners.get(overlay);
+		const title = plugin?.contributes.overlays.find(
+			(listed) => listed.id === overlay,
+		)?.title;
+		if (plugin === undefined || title === undefined) {
+			throw new Error(`No plugin contributes the overlay ${overlay}`);
+		}
+		const commandIds = declared(plugin, "overlay", overlay);
+		const { context, dispose } = createOverlayContext({
+			...viewOptions(plugin, id),
+			declared: commandIds,
+			close,
+		});
+		return {
+			title,
+			context,
+			component: load(plugin, (module) => module.overlay(overlay)),
+			dispose() {
+				viewCommands.drop(id, commandIds);
+				dispose();
+			},
+		};
 	};
 
 	return {
 		manifests,
 		panels,
+		mountOverlay,
 		// The panel kinds plugins contribute, in plugin and manifest order.
 		async kinds(): Promise<Map<string, PanelKind>> {
 			return new Map(
@@ -167,48 +232,75 @@ export const createPlugins = ({
 			);
 		},
 		// A plugin's commands, which run in the plugin host or in one of its
-		// panels, and its keys.
+		// panels or overlays, and its keys.
 		contributions({ contributes }: PluginManifest): {
 			commands: Command[];
 			keybindings: readonly Keybinding[];
 		} {
 			return {
-				commands: contributes.commands.map(({ panel, reveal, ...command }) => {
-					if (panel !== undefined) {
-						// The open worktree, when the command can run there.
-						const target = () => {
-							const open = openWorktree();
-							if (open === undefined) return undefined;
-							const there = reveal
-								? dock(open) !== undefined
-								: viewCommands.handles(open, command.id);
-							return there ? open : undefined;
-						};
+				commands: contributes.commands.map(
+					({ panel, overlay, reveal, ...command }) => {
+						if (panel !== undefined) {
+							// The open worktree, when the command can run there.
+							const target = () => {
+								const open = openWorktree();
+								if (open === undefined) return undefined;
+								const there = reveal
+									? dock(open) !== undefined
+									: viewCommands.handles(open, command.id);
+								return there ? open : undefined;
+							};
+							return {
+								...command,
+								panel,
+								enabled: () => target() !== undefined,
+								run: () => {
+									const open = target();
+									if (open === undefined) return;
+									if (reveal) dock(open)?.show(panel, true);
+									viewCommands.deliver(open, command.id);
+								},
+							};
+						}
+						if (overlay !== undefined) {
+							const target = () => {
+								const shown = overlays.onScreen();
+								if (shown === undefined) return undefined;
+								const there = reveal || viewCommands.handles(shown, command.id);
+								return there ? shown : undefined;
+							};
+							return {
+								...command,
+								overlay,
+								enabled: () => target() !== undefined,
+								// A command that reveals its overlay has keys under every
+								// layer until the overlay is open.
+								layer: () =>
+									overlays.openId() === overlay
+										? overlayLayer(overlay)
+										: undefined,
+								run: () => {
+									const shown = target();
+									if (shown === undefined) return;
+									if (reveal) overlays.show(overlay);
+									viewCommands.deliver(shown, command.id);
+								},
+							};
+						}
 						return {
 							...command,
-							panel,
-							enabled: () => target() !== undefined,
 							run: () => {
-								const open = target();
-								if (open === undefined) return;
-								if (reveal) dock(open)?.show(panel, true);
-								viewCommands.deliver(open, command.id);
+								client
+									.request("plugins.runCommand", { command: command.id })
+									.catch((error: unknown) =>
+										report(
+											`${command.title ?? command.id} failed: ${message(error)}`,
+										),
+									);
 							},
 						};
-					}
-					return {
-						...command,
-						run: () => {
-							client
-								.request("plugins.runCommand", { command: command.id })
-								.catch((error: unknown) =>
-									report(
-										`${command.title ?? command.id} failed: ${message(error)}`,
-									),
-								);
-						},
-					};
-				}),
+					},
+				),
 				keybindings: contributes.keybindings,
 			};
 		},

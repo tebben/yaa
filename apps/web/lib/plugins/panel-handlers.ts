@@ -1,7 +1,7 @@
 import type { Disposable } from "@yaa/contracts/protocol";
 
-// The handlers open panels registered, per worktree and name, such as for a
-// command. What is delivered to a panel that is not there yet waits for it,
+// The handlers open views registered, per worktree and name, such as for a
+// command. What is delivered to a view that is not there yet waits for it,
 // the latest only.
 export const createPanelHandlers = <T>() => {
 	const handlers = new Map<string, (value: T) => void>();
@@ -29,9 +29,13 @@ export const createPanelHandlers = <T>() => {
 				},
 			};
 		},
-		// Whether a panel there handles the name now.
+		// Whether a view there handles the name now.
 		handles(worktree: string, name: string) {
 			return handlers.has(key(worktree, name));
+		},
+		// Lets go of what still waits, as for a view closed before it was there.
+		drop(worktree: string, names: Iterable<string>) {
+			for (const name of names) waiting.delete(key(worktree, name));
 		},
 		deliver(worktree: string, name: string, value: T) {
 			const id = key(worktree, name);
