@@ -9,4 +9,6 @@ Decision: monaco-vim 0.4.4 with a pnpm patch (`patches/`):
 - The `browser` export, a UMD build, is removed, so the build takes the ES module.
 - Indenting passes `useTabStops: false` to Monaco's `ShiftCommand`. With tab stops, 0.58 needs a language configuration service the extension does not pass, and a line whose indent is not a multiple of the indent size would fail.
 
+The keys that reach vim are set by `0051-key-precedence-and-editor-keys.md`.
+
 Consequences: an update of Monaco or monaco-vim has to re-check the patch, since the extension uses Monaco internals. Switching vim keys off waits for plugin settings.

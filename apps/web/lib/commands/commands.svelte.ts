@@ -3,8 +3,11 @@ import { createKeymap } from "@yaa/commands/keymap";
 import { type Context, parseWhen } from "@yaa/commands/when";
 import type { Keybinding } from "@yaa/contracts/keybindings";
 import { coreSettings, type SettingsState } from "@yaa/contracts/settings";
+import type { CapturingWidget } from "@yaa/plugin-api/ui";
 import type { CoreClient } from "../core-connection.ts";
-import { capturesKeys } from "./capture-keys.ts";
+import { capturedBy } from "./capture-keys.ts";
+
+type AppKeysSetting = "keyboard.terminalAppKeys" | "keyboard.editorAppKeys";
 
 // An action with an id (docs/spec/01-ui-layout-theming.md). Keys reach it
 // through keybindings; the palette lists the ones with a title.
@@ -94,13 +97,19 @@ export const createCommands = ({
 		user = state.bindings;
 	});
 
-	// The keys that stay the app's where an element captures the keyboard.
-	let appKeys: ReadonlySet<string> = new Set();
+	// For each widget that captures the keyboard, the keys that stay the app's
+	// there.
+	let appKeys: Record<CapturingWidget, ReadonlySet<string>> = {
+		terminal: new Set(),
+		editor: new Set(),
+	};
 	const takeSettings = ({ values }: SettingsState) => {
-		const keys = coreSettings["keyboard.terminalAppKeys"].parse(
-			values["keyboard.terminalAppKeys"],
-		);
-		appKeys = new Set(keys.map(normalizeKey));
+		const keys = (setting: AppKeysSetting) =>
+			new Set(coreSettings[setting].parse(values[setting]).map(normalizeKey));
+		appKeys = {
+			terminal: keys("keyboard.terminalAppKeys"),
+			editor: keys("keyboard.editorAppKeys"),
+		};
 	};
 	client.request("settings.get", {}).then(takeSettings);
 	client.subscribe("settings.changed", takeSettings);
@@ -142,7 +151,8 @@ export const createCommands = ({
 		handleKey(event: KeyboardEvent) {
 			const key = keyFromEvent(event);
 			if (key === undefined) return;
-			if (!appKeys.has(key) && capturesKeys(event.target)) return;
+			const widget = capturedBy(event.target);
+			if (widget !== undefined && !appKeys[widget].has(key)) return;
 			const now = context();
 			const top = topLayer();
 			const id = keymap.resolve(key, now, (candidate) => {

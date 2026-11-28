@@ -152,6 +152,42 @@ export const coreSettings = {
 			"ctrl+pagedown",
 		],
 	}),
+	// The keys the code editor gives up to the app while it has focus; every
+	// other key goes to Monaco and its vim keys.
+	"keyboard.editorAppKeys": listSetting({
+		title: "Keys the editor gives up",
+		description:
+			"While the editor has focus, these keys go to the app; every other key goes to the editor.",
+		placeholder: "ctrl+shift+p",
+		mono: true,
+		default: [
+			"ctrl+shift+p",
+			"ctrl+,",
+			"ctrl+h",
+			"ctrl+j",
+			"ctrl+k",
+			"ctrl+l",
+			"ctrl+shift+f",
+			"ctrl+shift+n",
+			"ctrl+shift+s",
+			"alt+j",
+			"alt+k",
+			"alt+a",
+			"ctrl+`",
+			"ctrl+shift+~",
+			"escape",
+			"ctrl+p",
+			"ctrl+s",
+			"ctrl+w",
+			"ctrl+tab",
+			"ctrl+shift+tab",
+			"ctrl+pageup",
+			"ctrl+pagedown",
+			"ctrl+shift+t",
+			"ctrl+shift+v",
+			"ctrl+alt+o",
+		],
+	}),
 } satisfies SettingDefinitions;
 
 export type CoreSettings = z.infer<z.ZodObject<typeof coreSettings>>;
@@ -218,7 +254,10 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		title: "Keyboard",
 		description:
 			"Keys are bound in keybindings.json, next to settings.json in the app's config folder.",
-		groups: [{ title: "Terminal", keys: ["keyboard.terminalAppKeys"] }],
+		groups: [
+			{ title: "Editor", keys: ["keyboard.editorAppKeys"] },
+			{ title: "Terminal", keys: ["keyboard.terminalAppKeys"] },
+		],
 	},
 ];
 

@@ -1,4 +1,4 @@
-import type { OpenDocument } from "@yaa/plugin-api/ui";
+import type { OpenDocument, PanelContext } from "@yaa/plugin-api/ui";
 import type { editor } from "monaco-editor/editor";
 import type { VimAdapterInstance } from "monaco-vim";
 import { untrack } from "svelte";
@@ -16,11 +16,11 @@ type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
 
 // The panel's one Monaco editor, showing one file's model at a time and
 // coming back to each where it was left, set up by the editor's settings,
-// with vim keys whose `:w` calls `save` while they are on. `captureKeys`
-// gives the vim status line the keys typed after / and :.
+// with vim keys whose `:w` calls `save` while they are on. Through
+// `captureKeys` the editor takes the keys the app does not keep.
 export const createEditorView = (
 	save: () => void,
-	captureKeys: Attachment<HTMLElement>,
+	captureKeys: PanelContext["captureKeys"],
 ) => {
 	let view = $state.raw<editor.IStandaloneCodeEditor>();
 	const places = new Map<string, editor.ICodeEditorViewState | null>();
@@ -80,8 +80,8 @@ export const createEditorView = (
 				text.className = "text";
 				status = document.createElement("div");
 				status.className = "vim";
-				// What is typed after / and : is vim's, Escape included.
-				const released = captureKeys(status);
+				// Monaco and the vim status line take the keys typed in them.
+				const released = captureKeys("editor")(element);
 				element.replaceChildren(text, status);
 				const created = createEditor(text, settingsOptions(element, settings));
 				view = created;

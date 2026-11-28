@@ -106,18 +106,22 @@ export const createFilesPanel = (panel: PanelContext) => {
 		"files.rename": edits.rename,
 		"files.delete": edits.remove,
 		"files.toggleIgnored": files.toggleIgnored,
-		// Backs out of whatever is open: an edit, then the filter.
-		"files.cancel": () => {
-			if (edits.cancel()) return;
-			if (query !== "") {
-				query = "";
-				void focusPath(current);
-			}
-		},
 	};
 	for (const [command, run] of Object.entries(commands)) {
 		panel.commands.register(command, run);
 	}
+	// Backs out of whatever is open: an edit, then the filter. Registered only
+	// while one is, so Escape is free otherwise.
+	const cancellable = $derived(edits.edit !== undefined || query !== "");
+	$effect(() => {
+		if (!cancellable) return;
+		const cancel = panel.commands.register("files.cancel", () => {
+			if (edits.cancel()) return;
+			query = "";
+			void focusPath(current);
+		});
+		return () => cancel.dispose();
+	});
 
 	return {
 		files,

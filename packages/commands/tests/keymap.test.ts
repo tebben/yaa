@@ -44,6 +44,39 @@ describe("createKeymap", () => {
 		expect(keymap.resolve("ctrl+w", {}, runnable)).toBe("panel.close");
 	});
 
+	it("puts the focused panel's binding before the app's and a global one", () => {
+		const keymap = createKeymap(
+			[
+				{ key: "escape", command: "input.leave" },
+				{ key: "escape", command: "chat.dismiss" },
+				{ key: "ctrl+p", command: "editor.open", global: true },
+				{ key: "ctrl+p", command: "files.previous" },
+			],
+			[{ key: "ctrl+p", command: "user.own" }],
+		);
+		const runnable = (command: string) => {
+			const [owner] = command.split(".");
+			return owner === "chat" || owner === "files" ? { panel: owner } : {};
+		};
+		const at = (kind: string) => ({
+			"focus.region": "dock",
+			"panel.kind": kind,
+		});
+		expect(keymap.resolve("escape", at("chat"), runnable)).toBe("chat.dismiss");
+		expect(keymap.resolve("escape", at("git"), runnable)).toBe("input.leave");
+		expect(keymap.resolve("ctrl+p", at("files"), runnable)).toBe("user.own");
+		const defaults = createKeymap(
+			[
+				{ key: "ctrl+p", command: "editor.open", global: true },
+				{ key: "ctrl+p", command: "files.previous" },
+			],
+			[],
+		);
+		expect(defaults.resolve("ctrl+p", at("files"), runnable)).toBe(
+			"files.previous",
+		);
+	});
+
 	it("keeps a panel command's key to its focused panel unless global", () => {
 		const keymap = createKeymap(
 			[

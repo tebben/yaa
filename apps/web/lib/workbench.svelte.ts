@@ -1,12 +1,9 @@
+import { defaultKeybindings } from "@yaa/commands/default-keybindings";
 import type { Context } from "@yaa/commands/when";
 import { isParked, isTextEntry, isTextField } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import { appCommands, panelCommands } from "./app-commands.ts";
-import {
-	createCommands,
-	defaultKeybindings,
-	overlayLayer,
-} from "./commands/index.ts";
+import { createCommands, overlayLayer } from "./commands/index.ts";
 import type { CoreConnection } from "./core-connection.ts";
 import { createRegions } from "./focus/index.ts";
 import { createLayouts } from "./layout.svelte.ts";
