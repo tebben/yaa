@@ -37,6 +37,7 @@ A plugin is a folder with a manifest (`plugin.json`: id, version, activation eve
 
 - A typed context object gives access to commands, views, settings, storage, git, worktrees, agent sessions and the event bus.
 - **Worktrees** (backend): look one up by id; read git's files, ignored files, uncommitted changes and text from HEAD or the index; stage, unstage and discard changes, and commit. In its folder, read a folder, read text or bounded binary files, write a text file, create, rename and remove, and watch for changes. A write names the version it replaces and changes nothing if the file is at another. Core does the work and refuses a path that leaves the folder or touches `.git`.
+- **Search** (backend): the lines of a worktree's files that match a text or a regular expression, as they are on disk, through the bundled ripgrep (`07-editor-files-terminal.md`, `docs/decisions/0045-bundled-ripgrep.md`). A plugin has one search running per worktree: a newer one ends it, and it answers `superseded`. One that takes more than 10 seconds fails.
 - **Images** (backend): fetch a bounded HTTPS image after the user has agreed to load it. The response is limited to supported image types; redirects must also use HTTPS.
 - **Providers** (backend): register an agent for a contributed provider: detect it, read its sign-in state, list the MCP servers and skills its agent would load, and say how to start it with some switched off (`05-agents-chat.md`, `09-mcp-skills.md`).
 - **Programs** (backend): find a program on the PATH, and run one to its end for its output.

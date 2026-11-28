@@ -14,13 +14,15 @@
 		"./files": "./files.ts",
 		"./projects": "./projects.ts",
 		"./state": "./state.ts",
-		"./terminals": "./terminals.ts"
+		"./terminals": "./terminals.ts",
+		"./search": "./search.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"
 	},
 	"dependencies": {
 		"@agentclientprotocol/sdk": "^2.12.0",
+		"@vscode/ripgrep": "1.18.0",
 		"@xterm/addon-serialize": "0.14.0",
 		"@xterm/addon-unicode11": "0.9.0",
 		"@xterm/headless": "6.0.0",

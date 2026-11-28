@@ -78,6 +78,34 @@ describe("protocol", () => {
 		});
 	});
 
+	it("answers a request while an earlier one is still under way", async () => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const server = createServer(
+			testProtocol,
+			{
+				...handlers,
+				add: async ({ a, b }) => {
+					if (a === 0) await held;
+					return { sum: a + b };
+				},
+			},
+			{ onError: vi.fn() },
+		);
+		const client = createClient(testProtocol);
+		const [clientEnd, serverEnd] = createPortPair();
+		server.connect(serverEnd);
+		client.attach(clientEnd);
+		const slow = client.request("add", { a: 0, b: 1 });
+		await expect(client.request("add", { a: 1, b: 1 })).resolves.toEqual({
+			sum: 2,
+		});
+		release();
+		await expect(slow).resolves.toEqual({ sum: 1 });
+	});
+
 	it("rejects params the schema refuses and reports it on the server", async () => {
 		const { onError, connect } = setup();
 		const { client } = connect();
