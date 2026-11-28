@@ -50,6 +50,14 @@ export const createSearch = (overlay: OverlayContext) => {
 	const matches = $derived(results?.kind === "matches" ? results.matches : []);
 	const match = $derived(matches[selected]);
 
+	// Puts a search's outcome up. One without matches takes the list away, so
+	// the query gets its focus back first.
+	const show = (next: Results) => {
+		const listed = next.kind === "matches" && next.matches.length > 0;
+		if (!listed && document.activeElement === list) field?.focus();
+		results = next;
+	};
+
 	const search = () => {
 		clearTimeout(timer);
 		latest += 1;
@@ -61,14 +69,14 @@ export const createSearch = (overlay: OverlayContext) => {
 		server.request("search", { worktree, query: { text, ...toggles } }).then(
 			(answer) => {
 				if (sent !== latest || answer.kind === "superseded") return;
-				results = answer;
+				show(answer);
 				selected =
 					answer.kind === "matches" ? indexOfPlace(answer.matches, wanted) : 0;
 				wanted = null;
 			},
 			(reason: unknown) => {
 				if (sent !== latest) return;
-				results = { kind: "failed", message: describe(reason) };
+				show({ kind: "failed", message: describe(reason) });
 			},
 		);
 	};
@@ -202,12 +210,10 @@ export const createSearch = (overlay: OverlayContext) => {
 			field = element;
 		},
 		// The list of matches, which takes focus so plain keys move through it.
-		// Focus goes back to the query when the list goes.
 		attachList: (element: HTMLElement) => {
 			list = element;
 			return () => {
 				list = undefined;
-				if (document.activeElement === element) field?.focus();
 			};
 		},
 	};
