@@ -3,9 +3,11 @@
 import "monaco-editor/features/register.all";
 import "monaco-editor/languages/definitions/register.all";
 import "monaco-editor/languages/features/json/register";
+import { fontStack } from "@yaa/ui";
 import { editor, Uri } from "monaco-editor/editor";
 import startEditorWorker from "monaco-editor/editor/editor.worker?worker";
 import startJsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
+import { type EditorSettings, editorOptions } from "./editor-options.ts";
 import { themeFromTokens } from "./theme.svelte.ts";
 
 self.MonacoEnvironment = {
@@ -42,6 +44,17 @@ export const applyTheme = (element: Element) => {
 	editor.defineTheme(THEME, themeFromTokens(element));
 	editor.setTheme(THEME);
 };
+
+// Monaco's options from the editor's settings, for an editor in the element,
+// whose code font stands in where the settings name none.
+export const settingsOptions = (element: Element, settings: EditorSettings) =>
+	editorOptions(
+		settings,
+		fontStack(
+			settings["editor.fontFamily"],
+			getComputedStyle(element).getPropertyValue("--font-mono").trim(),
+		),
+	);
 
 // Measured before the font arrived, every column would be off.
 export const remeasureFonts = () =>

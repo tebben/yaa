@@ -1,10 +1,13 @@
-import { fontStack } from "@yaa/ui";
 import { editor } from "monaco-editor/editor";
 import type { VimAdapterInstance } from "monaco-vim";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
-import { type EditorSettings, editorOptions } from "./editor-options.ts";
-import { applyTheme, remeasureFonts } from "./monaco.svelte.ts";
+import type { EditorSettings } from "./editor-options.ts";
+import {
+	applyTheme,
+	remeasureFonts,
+	settingsOptions,
+} from "./monaco.svelte.ts";
 import { attachVim } from "./vim.svelte.ts";
 
 export const createDiffView = (
@@ -34,13 +37,9 @@ export const createDiffView = (
 		}
 	};
 	const configure = (element: HTMLElement, next: EditorSettings) => {
-		const font = fontStack(
-			next["editor.fontFamily"],
-			getComputedStyle(element).getPropertyValue("--font-mono").trim(),
-		);
 		applyTheme(element);
 		view?.updateOptions({
-			...editorOptions(next, font),
+			...settingsOptions(element, next),
 			readOnly: wanted?.readOnly ?? true,
 		});
 		useVim();

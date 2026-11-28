@@ -1,11 +1,15 @@
 import type { OpenDocument } from "@yaa/plugin-api/ui";
-import { fontStack } from "@yaa/ui";
 import type { editor } from "monaco-editor/editor";
 import type { VimAdapterInstance } from "monaco-vim";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
-import { type EditorSettings, editorOptions } from "./editor-options.ts";
-import { applyTheme, createEditor, remeasureFonts } from "./monaco.svelte.ts";
+import type { EditorSettings } from "./editor-options.ts";
+import {
+	applyTheme,
+	createEditor,
+	remeasureFonts,
+	settingsOptions,
+} from "./monaco.svelte.ts";
 import { attachVim } from "./vim.svelte.ts";
 
 type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
@@ -50,14 +54,6 @@ export const createEditorView = (
 	let status: HTMLElement | undefined;
 	let vim: VimAdapterInstance | undefined;
 
-	const options = (element: Element, next: EditorSettings) =>
-		editorOptions(
-			next,
-			fontStack(
-				next["editor.fontFamily"],
-				getComputedStyle(element).getPropertyValue("--font-mono").trim(),
-			),
-		);
 	const useVim = (on: boolean) => {
 		if (view === undefined || status === undefined) return;
 		status.hidden = !on;
@@ -84,7 +80,7 @@ export const createEditorView = (
 				// What is typed after / and : is vim's, Escape included.
 				const released = captureKeys(status);
 				element.replaceChildren(text, status);
-				const created = createEditor(text, options(element, settings));
+				const created = createEditor(text, settingsOptions(element, settings));
 				view = created;
 				useVim(settings["editor.vim"]);
 				return () => {
@@ -103,7 +99,7 @@ export const createEditorView = (
 			const element = view?.getContainerDomNode();
 			if (view === undefined || element === undefined) return;
 			applyTheme(element);
-			view.updateOptions(options(element, next));
+			view.updateOptions(settingsOptions(element, next));
 			remeasureFonts();
 			useVim(next["editor.vim"]);
 		},
