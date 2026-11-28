@@ -23,6 +23,7 @@
 		"@yaa/commands": "workspace:*",
 		"@yaa/contracts": "workspace:*",
 		"@yaa/plugin-api": "workspace:*",
+		"@yaa/syntax": "workspace:*",
 		"@yaa/ui": "workspace:*",
 		"dompurify": "^3.4.17",
 		"marked": "^18.3.0",

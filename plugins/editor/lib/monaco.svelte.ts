@@ -1,5 +1,6 @@
 // Monaco with highlighting for its languages and no language services but
-// JSON's, which highlights it (docs/decisions/0030-editor-monaco.md).
+// JSON's, which highlights it (docs/decisions/0030-editor-monaco.md,
+// docs/decisions/0056-textmate-highlighting.md).
 import "monaco-editor/features/register.all";
 import "monaco-editor/languages/definitions/register.all";
 import "monaco-editor/languages/features/json/register";
@@ -8,12 +9,15 @@ import { editor, Uri } from "monaco-editor/editor";
 import startEditorWorker from "monaco-editor/editor/editor.worker?worker";
 import startJsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
 import { type EditorSettings, editorOptions } from "./editor-options.ts";
+import { registerLanguages } from "./languages.ts";
 import { themeFromTokens } from "./theme.svelte.ts";
 
 self.MonacoEnvironment = {
 	getWorker: (_id, label) =>
 		label === "json" ? startJsonWorker() : startEditorWorker(),
 };
+
+registerLanguages();
 
 const THEME = "yaa";
 let models = 0;

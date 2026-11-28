@@ -1,3 +1,4 @@
+import { kindColors } from "@yaa/syntax/token-kind";
 import type { editor } from "monaco-editor/editor";
 import { hexColor } from "../css-color.ts";
 
@@ -40,20 +41,17 @@ const colors: Record<string, string> = {
 	"diffEditor.removedTextBackground": "diff-removed",
 };
 
-// The syntax token each of Monaco's token kinds takes; a kind covers the
+// The syntax token each kind of token takes: the kinds of the TextMate
+// grammars, then those of Monaco's own highlighting, where a kind covers the
 // longer names under it.
 const syntax: Record<string, string> = {
-	keyword: "syntax-keyword",
+	...kindColors,
 	tag: "syntax-keyword",
-	string: "syntax-string",
 	"attribute.value": "syntax-string",
 	regexp: "syntax-string",
 	"string.key.json": "syntax-type",
 	"string.value.json": "syntax-string",
-	number: "syntax-number",
 	"keyword.json": "syntax-number",
-	comment: "syntax-comment",
-	type: "syntax-type",
 	"attribute.name": "syntax-type",
 	annotation: "syntax-type",
 	delimiter: "text-soft",
