@@ -4,7 +4,7 @@ Read `docs/README.md` first; it says which doc wins and where each topic lives.
 
 ## Commands
 - Install: `pnpm install` (Node 24, pnpm from `packageManager`)
-- Full check, run before finishing: `pnpm run check` (lint, typecheck, boundaries, Svelte size, docs, tokens, tests of changed packages; `git add` new files first)
+- Full check, run before finishing: `pnpm run check` (lint, typecheck, boundaries, Svelte size, docs, tokens, key bindings, tests of changed packages; `git add` new files first)
 - Before pushing: install the repo hook as described in `README.md`; it runs `pnpm run prepush` with the full checks and smoke test.
 - One package's tests: `pnpm --filter @yaa/<name> test`
 - Format: `pnpm run format`
@@ -24,6 +24,7 @@ Read `docs/README.md` first; it says which doc wins and where each topic lives.
 
 ## Where to look
 - What to build: docs/spec/ (index in docs/README.md)
+- Which files a common change touches (new plugin, core request, command, setting, migration): docs/recipes.md
 - How it looks: docs/design/ui.md and tokens.json. Mockups are a guide, not a spec: look at the PNGs in docs/design/mockups/, do not copy the .dc.html markup.
 - What next: docs/plan.md. Each spec section has a "Lands in" milestone; do not build later-milestone items early. Open questions: docs/decisions/.
 

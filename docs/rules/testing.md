@@ -19,6 +19,7 @@ Source: `docs/spec/13-repo-conventions.md` and `docs/decisions/0008-lean-testing
 - No network, no real home directory, no sleeps. Fake time with Vitest's timers.
 
 ## Running
+- `check` always runs the key binding test (`check:keys`), since a plugin's manifest changes what it tests without changing the package that holds it.
 - `pnpm run check` runs unit tests for changed packages only: those changed against `origin/main` and the packages that depend on them. It sees committed, staged and modified files, but not new untracked files: `git add` new files before you run it.
 - `pnpm --filter @yaa/<name> test` runs one package. Prefer it while you work.
 - Use a package filter during development. CI and the pre-push hook run `check:all`.
