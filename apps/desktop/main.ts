@@ -1,8 +1,10 @@
 // Electron main: creates the window, forks the core, hands out ports and
 // shows the system dialogs the core asks for. No business logic lives here
 // (docs/spec/00-overview.md).
+
 import { join } from "node:path";
 import { appOrigin } from "@yaa/contracts/app-urls";
+import { devInstance } from "@yaa/contracts/dev-instance";
 import { ipcChannels } from "@yaa/contracts/process-control";
 import {
 	app,
@@ -30,8 +32,9 @@ const here = import.meta.dirname;
 const pluginsDir = process.env["YAA_PLUGINS_DIR"] ?? join(here, "plugins");
 
 // Dev mode keeps its own settings, database and logs, so a development
-// build never migrates the database the installed app uses.
-app.setName(dev ? "yaa-dev" : "yaa");
+// build never migrates the database the installed app uses. Each worktree of
+// this repository gets its own.
+app.setName(dev ? devInstance(process.env["YAA_WORKTREE_INDEX"]).name : "yaa");
 registerAppScheme();
 
 const givePort = (core: CoreProcess, contents: WebContents) => {

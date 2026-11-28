@@ -1,4 +1,4 @@
-# 0033 Dock sizing: proportional, by a dockview patch
+# 0046 Dock sizing: proportional, by a dockview patch
 
 Status: decided, 2026-11-26.
 

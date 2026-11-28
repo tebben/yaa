@@ -1,0 +1,170 @@
+// Projects and worktrees.
+import { execFileSync } from "node:child_process";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { createGitService } from "@yaa/core/git";
+import { createProjects } from "@yaa/core/projects";
+import { openDatabase } from "@yaa/core/storage";
+import type { Connection } from "../cdp.ts";
+import { poll } from "./app.ts";
+import {
+	clickElement,
+	ENTER,
+	ESCAPE,
+	NEW_WORKTREE,
+	OPEN_PALETTE,
+	PALETTE,
+	press,
+	SLASH,
+	type,
+	waitFor,
+} from "./page.ts";
+
+// A repository with one commit on main, added as a project to the data
+// folder the app is about to use, whose worktrees go into the data folder.
+// Its steps copy an ignored file into a new worktree, write the worktree's
+// index beside it, and copy that out again on teardown.
+export const addRepo = async (dataDir: string, dir: string) => {
+	await writeFile(
+		join(dataDir, "settings.json"),
+		JSON.stringify({ "worktree.directory": join(dataDir, "worktrees") }),
+	);
+	await mkdir(dir);
+	const git = (...args: string[]) =>
+		execFileSync("git", ["-C", dir, ...args], { stdio: "ignore" });
+	git("init", "--initial-branch=main");
+	git("config", "user.name", "yaa");
+	git("config", "user.email", "yaa@localhost");
+	git(
+		"-c",
+		"user.name=yaa",
+		"-c",
+		"user.email=yaa@localhost",
+		"commit",
+		"--allow-empty",
+		"--message=start",
+	);
+	await writeFile(join(dir, ".git", "info", "exclude"), ".env*\n.yaa\n");
+	await writeFile(join(dir, ".env"), "SMOKE=1\n");
+	await mkdir(join(dir, ".yaa"));
+	await writeFile(
+		join(dir, ".yaa", "worktree.json"),
+		JSON.stringify({
+			copy: [".env"],
+			setup: [
+				'cat .env > .env.setup && echo "$YAA_WORKTREE_INDEX" >> .env.setup',
+			],
+			teardown: [`cp .env.setup '${join(dataDir, "teardown")}'`],
+		}),
+	);
+	const db = openDatabase(join(dataDir, "yaa.db"));
+	const projects = createProjects({
+		db,
+		git: createGitService(),
+		home: homedir(),
+	});
+	const added = await projects.add(dir);
+	db.close();
+	if ("problem" in added) throw new Error(added.problem);
+};
+
+export const MENU = `document.querySelector('nav[aria-label="Projects"]')`;
+export const SEARCH = `document.querySelector('input[aria-label="Search projects"]')`;
+
+export const menuButton = (text: string) =>
+	`[...${MENU}.querySelectorAll("button")].find((button) => button.textContent.includes(${JSON.stringify(text)}))`;
+
+// Opens the project's overview, searches the tree, and opens the main
+// checkout, which shows the dock.
+export const openProject = async (page: Connection) => {
+	await clickElement(page, menuButton("repo"));
+	await waitFor(
+		page,
+		`document.querySelector('[aria-label="Project overview"]')`,
+	);
+	await press(page, SLASH);
+	await waitFor(page, `document.activeElement === ${SEARCH}`);
+	await type(page, "zzz");
+	await waitFor(page, `${MENU}.textContent.includes("Nothing matches")`);
+	await press(page, ESCAPE);
+	await waitFor(page, `${SEARCH}.value === ""`);
+	await clickElement(page, menuButton("main"));
+	await waitFor(page, `document.querySelector('[aria-label="Panels"]')`);
+};
+
+export const HEADER = `document.querySelector("header")`;
+
+// Creates a worktree from the palette, which opens its grid.
+export const createWorktree = async (page: Connection, name: string) => {
+	await press(page, NEW_WORKTREE);
+	await waitFor(
+		page,
+		`document.querySelector('[role="dialog"][aria-label="New worktree"]')`,
+	);
+	await type(page, name);
+	const branch = name.replaceAll(" ", "-");
+	await waitFor(
+		page,
+		`document.querySelector('[role="option"]')?.textContent.includes("${branch}")`,
+	);
+	await press(page, ENTER);
+	await waitFor(page, `${HEADER}.textContent.includes("${branch}")`);
+};
+
+// A new worktree is set up, then finished, which removes its folder and
+// branch and opens the main checkout again.
+export const createAndFinishWorktree = async (
+	page: Connection,
+	dataDir: string,
+) => {
+	await createWorktree(page, "1 smoke");
+	const folder = join(dataDir, "worktrees", "repo", "1-smoke");
+	await poll("the worktree's setup", async () =>
+		(await readFile(join(folder, ".env.setup"), "utf8").catch(() => "")) ===
+		"SMOKE=1\n1\n"
+			? true
+			: undefined,
+	);
+	const finish = async () => {
+		await press(page, OPEN_PALETTE);
+		await waitFor(page, PALETTE);
+		await type(page, "Finish worktree");
+		await press(page, ENTER);
+		await waitFor(
+			page,
+			`document.querySelector('[role="dialog"][aria-label="Finish 1-smoke"]')`,
+		);
+	};
+	// Settled, it folds away under the project and reopens from the palette.
+	await finish();
+	await type(page, "Settle");
+	await press(page, ENTER);
+	await waitFor(
+		page,
+		`${HEADER}.textContent.includes("main") && ${MENU}.textContent.includes("Settled") && !${MENU}.textContent.includes("1-smoke")`,
+	);
+	await press(page, OPEN_PALETTE);
+	await waitFor(page, PALETTE);
+	await type(page, "Reopen settled worktree");
+	await press(page, ENTER);
+	await waitFor(
+		page,
+		`document.querySelector('[role="option"]')?.textContent.includes("1-smoke")`,
+	);
+	await press(page, ENTER);
+	await waitFor(page, `${HEADER}.textContent.includes("1-smoke")`);
+	await finish();
+	await press(page, ENTER);
+	await waitFor(
+		page,
+		`${HEADER}.textContent.includes("main") && !${MENU}.textContent.includes("1-smoke")`,
+	);
+	await access(join(dataDir, "teardown"));
+	await access(folder).then(
+		() => {
+			throw new Error(`${folder} is still there after finishing`);
+		},
+		() => undefined,
+	);
+};

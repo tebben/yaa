@@ -174,7 +174,7 @@ export const createDock = ({
 
 	// Opens the kind's panel at the right edge of the grid, spanning its
 	// height, as wide as it was when it closed; the other panels give up
-	// room in proportion to their widths (docs/decisions/0033).
+	// room in proportion to their widths (docs/decisions/0046).
 	const addAtEdge = (dock: DockviewApi, kind: string) => {
 		const width = widths.get(kind);
 		add(dock, kind, {

@@ -1,0 +1,118 @@
+// What the smoke test does in a page: waiting, clicking and typing.
+import { z } from "zod";
+import { type Connection, evaluate } from "../cdp.ts";
+import { STEP_TIMEOUT_MS } from "./app.ts";
+
+// An expression that resolves to the condition's value once it is truthy,
+// checked every frame, or rejects after the step timeout.
+export const until = (condition: string) => `new Promise((resolve, reject) => {
+	const end = performance.now() + ${STEP_TIMEOUT_MS};
+	const check = () => {
+		const value = ${condition};
+		if (value) resolve(value);
+		else if (performance.now() > end) reject(new Error(${JSON.stringify(`Timed out waiting for ${condition}`)}));
+		else requestAnimationFrame(check);
+	};
+	check();
+})`;
+
+export const buttonNamed = (name: string) =>
+	`[...document.querySelectorAll("button")].find((button) => button.textContent.trim() === ${JSON.stringify(name)})`;
+
+export const PALETTE = `document.querySelector('[aria-label="Command palette"]')`;
+
+export const waitFor = (page: Connection, condition: string) =>
+	evaluate(page, until(`Boolean(${condition})`), z.literal(true));
+
+export const click = async (page: Connection, name: string) => {
+	await waitFor(page, buttonNamed(name));
+	await evaluate(page, `${buttonNamed(name)}.click()`, z.undefined());
+};
+
+// A key as CDP sends it. A key with text, such as Enter, also types it,
+// which is what submits a form.
+export type Key = {
+	key: string;
+	code: string;
+	keyCode: number;
+	modifiers?: number;
+	text?: string;
+};
+export const CTRL_SHIFT = 2 | 8;
+export const OPEN_PALETTE: Key = {
+	key: "P",
+	code: "KeyP",
+	keyCode: 80,
+	modifiers: CTRL_SHIFT,
+};
+export const ESCAPE: Key = { key: "Escape", code: "Escape", keyCode: 27 };
+export const SLASH: Key = { key: "/", code: "Slash", keyCode: 191, text: "/" };
+export const ENTER: Key = {
+	key: "Enter",
+	code: "Enter",
+	keyCode: 13,
+	text: "\r",
+};
+export const NEW_WORKTREE: Key = {
+	key: "N",
+	code: "KeyN",
+	keyCode: 78,
+	modifiers: CTRL_SHIFT,
+};
+
+export const press = async (
+	page: Connection,
+	{ key, code, keyCode, modifiers = 0, text }: Key,
+) => {
+	const event = { key, code, windowsVirtualKeyCode: keyCode, modifiers };
+	await page.send(
+		"Input.dispatchKeyEvent",
+		text === undefined
+			? { type: "rawKeyDown", ...event }
+			: { type: "keyDown", text, ...event },
+	);
+	await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+};
+
+export const type = (page: Connection, text: string) =>
+	page.send("Input.insertText", { text });
+
+export const clickElement = async (page: Connection, element: string) => {
+	await waitFor(page, element);
+	await evaluate(
+		page,
+		`void (${element}).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" })`,
+		z.undefined(),
+	);
+	await waitFor(
+		page,
+		`(() => {
+			const target = (${element});
+			const rect = target.getBoundingClientRect();
+			return target.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+		})()`,
+	);
+	const { x, y } = await evaluate(
+		page,
+		`(() => {
+			const rect = (${element}).getBoundingClientRect();
+			return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+		})()`,
+		z.object({ x: z.number(), y: z.number() }),
+	);
+	await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+	await page.send("Input.dispatchMouseEvent", {
+		type: "mousePressed",
+		x,
+		y,
+		button: "left",
+		clickCount: 1,
+	});
+	await page.send("Input.dispatchMouseEvent", {
+		type: "mouseReleased",
+		x,
+		y,
+		button: "left",
+		clickCount: 1,
+	});
+};

@@ -1,0 +1,62 @@
+// The terminal.
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import { type Connection, evaluate } from "../cdp.ts";
+import { poll } from "./app.ts";
+import { CTRL } from "./editor.ts";
+import { ENTER, type Key, press, type, waitFor } from "./page.ts";
+import { DOCK } from "./panels.ts";
+
+// Optional, as after a reload no dock is there for a moment.
+export const TERMINAL_INPUT = `(${DOCK})?.querySelector(".xterm textarea")`;
+export const CLOSE_WORD: Key = {
+	key: "w",
+	code: "KeyW",
+	keyCode: 87,
+	modifiers: CTRL,
+};
+
+// Types a command into the terminal and waits for what it writes to `file`.
+export const runInTerminal = async (
+	page: Connection,
+	command: string,
+	file: string,
+	expected: string,
+) => {
+	await waitFor(page, TERMINAL_INPUT);
+	await evaluate(page, `${TERMINAL_INPUT}.focus()`, z.undefined());
+	await type(page, `${command} > '${file}'`);
+	await press(page, ENTER);
+	await poll(`${file} to read ${JSON.stringify(expected)}`, async () =>
+		(await readFile(file, "utf8")) === expected ? true : undefined,
+	);
+};
+
+// The terminal's shell runs in the worktree with its index, gets Ctrl W,
+// which deletes a word, and is the same one after the page reloads.
+export const useTerminal = async (page: Connection, dataDir: string) => {
+	const out = (name: string) => join(dataDir, `terminal-${name}`);
+	await runInTerminal(page, 'echo "$YAA_WORKTREE_INDEX"', out("index"), "0\n");
+	await type(page, "echo kept dropped");
+	await press(page, CLOSE_WORD);
+	await type(page, `> '${out("word")}'`);
+	await press(page, ENTER);
+	await poll("the word Ctrl W deleted to be gone", async () =>
+		(await readFile(out("word"), "utf8")) === "kept\n" ? true : undefined,
+	);
+	await runInTerminal(
+		page,
+		'mkdir inner && cd inner && export SMOKE=same && basename "$PWD"',
+		out("cd"),
+		"inner\n",
+	);
+	await evaluate(page, "void (globalThis.reloading = true)", z.undefined());
+	await page.send("Page.reload");
+	await poll("the reloaded page", async () =>
+		(await evaluate(page, "!globalThis.reloading", z.boolean()))
+			? true
+			: undefined,
+	);
+	await runInTerminal(page, 'echo "$SMOKE"', out("same"), "same\n");
+};

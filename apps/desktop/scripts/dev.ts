@@ -4,8 +4,10 @@
 // from the repository; rebuilding them on change comes with hot reload in
 // M3 (docs/spec/03-plugins.md).
 // Arguments are passed to Electron: pnpm run dev --remote-debugging-port=9222
+
 import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
+import { devInstance } from "@yaa/contracts/dev-instance";
 import { buildPlugin } from "@yaa/plugin-build";
 import { context, type Plugin } from "esbuild";
 import { createServer } from "vite";
@@ -16,6 +18,7 @@ await Promise.all(pluginDirs().map(buildPlugin));
 const server = await createServer({
 	root: webRoot,
 	configFile: join(webRoot, "vite.config.ts"),
+	server: { port: devInstance(process.env["YAA_WORKTREE_INDEX"]).port },
 });
 await server.listen();
 const devServerUrl = server.resolvedUrls?.local[0];

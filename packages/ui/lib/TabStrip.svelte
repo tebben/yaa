@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
+import type { Attachment } from "svelte/attachments";
 import TabClose from "./TabClose.svelte";
 import type { Tab } from "./tab.ts";
 
@@ -27,20 +28,26 @@ let {
 	ondblclick?: (id: string) => void;
 	after?: Snippet;
 } = $props();
+
+const activeId = $derived(tabs.find((tab) => tab.active)?.id);
+// Only when another tab becomes the active one: any other change to the tabs,
+// such as one getting unsaved text, leaves the strip where it was scrolled.
+const revealActive: Attachment<HTMLElement> = (list) => {
+	if (activeId === undefined) return;
+	list
+		.querySelector(".active")
+		?.scrollIntoView({ block: "nearest", inline: "nearest" });
+};
 </script>
 
 <div class="strip">
-	<div class="tabs" role="tablist" aria-label={label}>
+	<div class="tabs" role="tablist" aria-label={label} {@attach revealActive}>
 		{#each tabs as tab (tab.id)}
 			<div
 				class={[
 					"tab yaa-tab",
 					{ active: tab.active, italic: tab.italic, struck: tab.struck },
 				]}
-				{@attach tab.active
-					? (node: Element) =>
-							node.scrollIntoView({ block: "nearest", inline: "nearest" })
-					: undefined}
 			>
 				<button
 					type="button"

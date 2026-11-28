@@ -1,6 +1,7 @@
 // Fails when the docs drift from their own rules (docs/rules/docs.md):
 // a spec `##` section without a `Lands in:` line, a `docs/` path that does
-// not exist, or a spec file missing from the index in docs/README.md.
+// not exist, a spec file missing from the index in docs/README.md, or two
+// decisions with the same number.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -49,10 +50,23 @@ const unindexed = specs
 	.filter((file) => !index.includes(`spec/${basename(file, ".md")}`))
 	.map((file) => `${file} is missing from the index in docs/README.md`);
 
+// Two decisions with one number make every reference to it ambiguous.
+const numbered = Map.groupBy(
+	tracked.filter((file) => /^docs\/decisions\/\d{4}-/.test(file)),
+	(file) => basename(file).slice(0, 4),
+);
+const duplicated = [...numbered]
+	.filter(([, files]) => files.length > 1)
+	.map(
+		([number, files]) =>
+			`decision number ${number} is used by ${files.join(" and ")}`,
+	);
+
 const problems = [
 	...specs.flatMap(missingLandsIn),
 	...tracked.flatMap(brokenPaths),
 	...unindexed,
+	...duplicated,
 ];
 
 if (problems.length > 0) {

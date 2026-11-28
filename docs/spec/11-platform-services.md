@@ -8,7 +8,7 @@ Lands in: M1 for the database, migrations and the event log; M2 for the rest.
 - A chat is stored with every event it sent and the agent's own session id. After a restart its agents are not running: a chat's agent starts again when the chat next needs one, for a prompt or an option change, and resumes the session, so starting yaa costs no agent processes. A chat that never had a prompt starts a new session, since the agent keeps none for it. Restarting a chat's agent ends it and starts it the same way. Core resumes with ACP `session/resume`, or with `session/load` for an agent that only replays, whose replayed history is dropped because the chat has it (`docs/decisions/0014-acp-coverage.md`). An agent that can do neither fails the prompt with the reason, and a new chat is the way on.
 - Schema changes go through numbered migrations from the first table on, tracked in `PRAGMA user_version`. Each migration runs in its own transaction; a failed one leaves the database at the last version that applied. Shipped migrations are never edited, and the core refuses to open a database from a newer app.
 - Every event in the event log has a schema in `contracts` and is validated when written and when read.
-- Dev mode uses its own data folder (`~/.config/yaa-dev`), so a development build never migrates the installed app's database.
+- Dev mode uses its own data folder (`~/.config/yaa-dev`), so a development build never migrates the installed app's database. In a worktree with `YAA_WORKTREE_INDEX` above 0 the folder is `yaa-dev-<index>` and the Vite port 5173 plus the index, so the dev apps of two worktrees run side by side.
 - A supervisor in core watches agent and plugin-host processes. A crashed agent sets the worktree to Error with the last output kept; the chat's next prompt, from the user or a workflow, starts the agent again and resumes the session the same way.
 - A turn that was running when the app closed is marked interrupted, not silently lost: the transcript says so, and the permission requests and questions it waited on show as unanswered.
 
@@ -58,7 +58,7 @@ Settings and keybindings are human-editable files with a schema, layered as app,
 
 ## Settings screen
 
-Lands in: M3 (moved ahead of M6 so features add their options as they land: `docs/decisions/0038-settings-screen.md`).
+Lands in: M3 (moved ahead of M6 so features add their options as they land: `docs/decisions/0048-settings-screen.md`).
 
 - Opened with Ctrl , or the settings button at the foot of the left menu, and closed with the same key or Back to app. While it is open the left menu lists its pages, core's (Appearance, Worktrees, Keyboard, Agents) and then one per plugin with settings, under a search field; the grid's place shows the page, the header's panel bar hides, and the header's path reads Settings, then the page. The grid keeps its state underneath.
 - A page has titled groups of settings. Each row shows the setting's title, description and control, and a reset button while the value is not the default. Controls follow the spec's type: a switch, a number with step buttons and its unit, a text field, side-by-side options for a choice of up to three and a list for more, a colour swatch with its hex value, or a grid of fields for a list of texts. A setting whose `enabledBy` switch is off is dimmed and disabled.

@@ -1,4 +1,4 @@
-# 0034 Panel bar in the header
+# 0047 Panel bar in the header
 
 Status: decided, 2026-11-26. Supersedes the rail in `docs/decisions/0026-lighter-grid.md`.
 
