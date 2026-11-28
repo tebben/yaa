@@ -44,7 +44,7 @@ const terminals = createTerminalPanel(context);
 	{/if}
 	<div
 		class="screen"
-		{@attach context.captureKeys}
+		{@attach context.captureKeys("terminal")}
 		{@attach terminals.attach}
 	></div>
 </div>

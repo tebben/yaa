@@ -6,6 +6,7 @@
 	"exports": {
 		"./when": "./when.ts",
 		"./keymap": "./keymap.ts",
+		"./default-keybindings": "./default-keybindings.ts",
 		"./key-chord": "./key-chord.ts",
 		"./fuzzy-match": "./fuzzy-match.ts"
 	},

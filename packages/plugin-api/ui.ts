@@ -32,6 +32,9 @@ export type PluginBackendClient<P extends ProtocolDefinition> = Pick<
 	onRestart(listener: () => void): Disposable;
 };
 
+// A widget that takes the keyboard for itself.
+export type CapturingWidget = "terminal" | "editor";
+
 // A file to show in the worktree's editor.
 export type OpenDocument = {
 	target: EditorTarget;
@@ -242,10 +245,11 @@ export type PanelContext = ViewContext & {
 	pick(source: PickSource): void;
 	readonly terminals: PanelTerminals;
 	readonly logs: PanelLogs;
-	// While focus is inside the element, keys go to it, except the ones the
-	// app keeps for itself (the `keyboard.terminalAppKeys` setting). For a
-	// terminal.
-	readonly captureKeys: Attachment<HTMLElement>;
+	// Marks an element as a widget that takes the keyboard, such as a terminal
+	// or a code editor: while focus is inside it, only the keys the app keeps
+	// there reach commands (the `keyboard.terminalAppKeys` or
+	// `keyboard.editorAppKeys` setting). Every other key goes to the widget.
+	captureKeys(widget: CapturingWidget): Attachment<HTMLElement>;
 };
 
 export type PanelProps = { panel: PanelContext };

@@ -329,9 +329,6 @@ export const createEditorPanel = (panel: PanelContext) => {
 		"editor.save": saveActive,
 		"editor.nextTab": () => select(cycleTab(tabs, 1)),
 		"editor.previousTab": () => select(cycleTab(tabs, -1)),
-		"editor.closeTab": () => {
-			if (tabs.active !== null) requestClose(tabs.active);
-		},
 		"editor.reopenTab": () => select(reopenTab(tabs)),
 		"editor.keepTab": () => {
 			if (tabs.active !== null) update(keepTab(tabs, tabs.active));
@@ -340,6 +337,16 @@ export const createEditorPanel = (panel: PanelContext) => {
 	for (const [command, run] of Object.entries(commands)) {
 		panel.commands.register(command, run);
 	}
+	// Registered only while there is a tab, so without one its key closes the
+	// panel.
+	const hasTab = $derived(tabs.active !== null);
+	$effect(() => {
+		if (!hasTab) return;
+		const closeTab = panel.commands.register("editor.closeTab", () => {
+			if (tabs.active !== null) requestClose(tabs.active);
+		});
+		return () => closeTab.dispose();
+	});
 	panel.handleClose(() => {
 		const { active: path } = tabs;
 		if (path === null) return false;

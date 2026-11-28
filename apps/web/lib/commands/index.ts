@@ -9,4 +9,3 @@ export {
 	overlayLayer,
 	type PaletteEntry,
 } from "./commands.svelte.ts";
-export { defaultKeybindings } from "./default-keybindings.ts";

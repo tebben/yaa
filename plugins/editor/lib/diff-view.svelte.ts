@@ -1,3 +1,4 @@
+import type { PanelContext } from "@yaa/plugin-api/ui";
 import { editor } from "monaco-editor/editor";
 import type { VimAdapterInstance } from "monaco-vim";
 import { untrack } from "svelte";
@@ -12,7 +13,7 @@ import { attachVim } from "./vim.svelte.ts";
 
 export const createDiffView = (
 	save: () => void,
-	captureKeys: Attachment<HTMLElement>,
+	captureKeys: PanelContext["captureKeys"],
 ) => {
 	let view: editor.IStandaloneDiffEditor | undefined;
 	let settings: EditorSettings | undefined;
@@ -54,7 +55,8 @@ export const createDiffView = (
 				text.className = "text";
 				status = document.createElement("div");
 				status.className = "vim";
-				const released = captureKeys(status);
+				// Monaco and the vim status line take the keys typed in them.
+				const released = captureKeys("editor")(element);
 				element.replaceChildren(text, status);
 				view = editor.createDiffEditor(text, {
 					automaticLayout: true,

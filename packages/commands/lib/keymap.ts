@@ -12,17 +12,21 @@ export type Runnable = {
 
 type Entry = {
 	command: string;
+	// From keybindings.json.
+	user: boolean;
 	global: boolean;
 	test(context: Context): boolean;
 };
 
 export type Keymap = {
-	// The command of the first binding for `key` whose condition holds and
-	// whose command can run now; a binding to a command that is missing,
-	// such as one from a removed plugin, does not take the key. `runnable`
-	// returns undefined for a command that cannot run. A binding of a panel's
-	// command holds only while that panel is focused, and one of an overlay's
-	// only while that overlay is open, unless it is global.
+	// The command `key` runs now, among the bindings whose condition holds and
+	// whose command can run; a binding to a command that is missing, such as
+	// one from a removed plugin, does not take the key. `runnable` returns
+	// undefined for a command that cannot run. A binding of a panel's command
+	// holds only while that panel is focused, and one of an overlay's only
+	// while that overlay is open, unless it is global. A user's binding comes
+	// first; then one of the focused panel's or open overlay's command; then
+	// the first of the rest.
 	resolve(
 		key: string,
 		context: Context,
@@ -45,10 +49,10 @@ const inReach = (context: Context, { panel, overlay }: Runnable) => {
 	return overlay === undefined || context["overlay.id"] === overlay;
 };
 
-const compile = (binding: Keybinding): Entry => {
+const compile = (binding: Keybinding, user: boolean): Entry => {
 	const { command, global = false } = binding;
 	if (binding.when === undefined) {
-		return { command, global, test: always };
+		return { command, user, global, test: always };
 	}
 	const when = parseWhen(binding.when);
 	// Core drops user bindings with a bad condition and the defaults are ours,
@@ -56,7 +60,7 @@ const compile = (binding: Keybinding): Entry => {
 	if (!when.ok) {
 		throw new Error(`Bad when “${binding.when}”: ${when.message}`);
 	}
-	return { command, global, test: when.test };
+	return { command, user, global, test: when.test };
 };
 
 // User bindings are checked before the defaults. A user binding whose
@@ -74,29 +78,41 @@ export const createKeymap = (
 			.map((binding) => `${binding.key} ${binding.command.slice(1)}`),
 	);
 	const bindings = [
-		...users.filter((binding) => !binding.command.startsWith(REMOVE)),
-		...normalized(defaults).filter(
-			(binding) => !removed.has(`${binding.key} ${binding.command}`),
-		),
+		...users
+			.filter((binding) => !binding.command.startsWith(REMOVE))
+			.map((binding) => ({ binding, user: true })),
+		...normalized(defaults)
+			.filter((binding) => !removed.has(`${binding.key} ${binding.command}`))
+			.map((binding) => ({ binding, user: false })),
 	];
 	const byKey = new Map<string, Entry[]>();
 	const byCommand = new Map<string, string[]>();
-	for (const binding of bindings) {
+	for (const { binding, user } of bindings) {
 		const entries = byKey.get(binding.key) ?? [];
-		entries.push(compile(binding));
+		entries.push(compile(binding, user));
 		byKey.set(binding.key, entries);
 		const keys = byCommand.get(binding.command) ?? [];
 		if (!keys.includes(binding.key)) keys.push(binding.key);
 		byCommand.set(binding.command, keys);
 	}
 	return {
-		resolve: (key, context, runnable) =>
-			byKey.get(key)?.find(({ command, global, test }) => {
-				if (!test(context)) return false;
-				const target = runnable(command);
-				if (target === undefined) return false;
-				return global || inReach(context, target);
-			})?.command,
+		resolve(key, context, runnable) {
+			// The first binding of the focused view, and the first of any.
+			let own: string | undefined;
+			let first: string | undefined;
+			for (const entry of byKey.get(key) ?? []) {
+				if (!entry.test(context)) continue;
+				const target = runnable(entry.command);
+				if (target === undefined) continue;
+				if (!entry.global && !inReach(context, target)) continue;
+				// The user's come first in the list.
+				if (entry.user) return entry.command;
+				const scoped = target.panel ?? target.overlay;
+				if (!entry.global && scoped !== undefined) own ??= entry.command;
+				first ??= entry.command;
+			}
+			return own ?? first;
+		},
 		keysFor: (command) => byCommand.get(command) ?? [],
 	};
 };

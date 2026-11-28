@@ -61,7 +61,7 @@ The chat is the `chat` plugin's panel (`docs/decisions/0034-chat-plugin.md`).
 - While a new chat starts, the provider list says which agent is starting.
 - A header that always shows the active agent, model, permission mode, effort and mode, and counts of loaded skills and MCP servers, so hidden state is never a surprise.
 - Several chats per worktree. The panel header names the chat on screen, switches between them and starts a new one, which asks for the provider. Chat events drive the worktree state badge (Running, Needs attention, Error).
-- Keys, while the chat panel is focused: Enter sends and Shift Enter breaks the line; Escape stops the turn; I writes a message and / a command; Alt H switches chat, Alt M, Alt E and Alt P pick model, effort and mode, Alt F attaches files, and Page Up and Page Down scroll. A command restarts the chat's agent on its session, refused while a turn runs. Suggestions move with the arrows or Ctrl N and P, Enter or Tab takes one and Escape dismisses them. Alt N starts a new chat from anywhere.
+- Keys, while the chat panel is focused: Enter sends and Shift Enter breaks the line; Escape stops the turn, after a first Escape that parks the prompt when typing in it; I writes a message and / a command; Alt H switches chat, Alt M, Alt E and Alt P pick model, effort and mode, Alt F attaches files, and Page Up and Page Down scroll. A command restarts the chat's agent on its session, refused while a turn runs. Suggestions move with the arrows or Ctrl N and P, Enter or Tab takes one and Escape dismisses them. Alt N starts a new chat from anywhere.
 
 **Chat view: our interface or the agent's CLI**
 
