@@ -18,6 +18,7 @@
 		"./plugin-host-protocol": "./plugin-host-protocol.ts",
 		"./plugin-ui": "./plugin-ui.ts",
 		"./app-urls": "./app-urls.ts",
+		"./dev-instance": "./dev-instance.ts",
 		"./agent-events": "./agent-events.ts",
 		"./agent-context": "./agent-context.ts",
 		"./projects": "./projects.ts",

@@ -19,7 +19,7 @@ packages/
   plugin-build/   the yaa plugin build: esbuild plus the Svelte compiler
   fake-agent/     the dev-only ACP agent that replays scripted turns
   ui/             design tokens and Bits UI wrappers
-plugins/          built-in plugins: git, chat, files, terminal, github, jira, pr
+plugins/          built-in plugins, one folder each; GitHub, Jira and PR plugins arrive in M4
 docs/             architecture notes and rules
 AGENTS.md  README.md
 ```
@@ -101,7 +101,7 @@ The repo's own `AGENTS.md` at the root is the current version; edit it there rat
 - Commits: conventional commit messages and small commits. A change is done when `check` passes: lint, typecheck (`tsc` for `.ts`, `svelte-check` for `.svelte`, since `tsc` does not read Svelte files), boundaries, Svelte size warning, unit tests.
 - Biome's support for `.svelte` files is partial and depends on the version; what the installed version lints and formats is in `docs/rules/svelte.md`.
 - Rules that agents tend to bend are enforced by `check`, not only written down. Lint fails on explicit `any`, on non-null assertions, and on suppression comments (`biome-ignore`, `@ts-ignore`, `@ts-expect-error`) that give no reason. The mapping to Biome, TypeScript and the repo scripts, and what stays review-only, is in `docs/rules/typescript.md`.
-- `check:docs`, a small script, fails when a spec `##` section has no `Lands in:` line, a `docs/` path mentioned in a doc does not exist, or a spec file is missing from the index in `docs/README.md`.
+- `check:docs`, a small script, fails when a spec `##` section has no `Lands in:` line, a `docs/` path mentioned in a doc does not exist, a spec file is missing from the index in `docs/README.md`, or two decision files share a number.
 
 ## Testing strategy: lean on purpose
 

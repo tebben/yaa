@@ -81,7 +81,7 @@ The plugin API is public from M1: built-in, third-party and agent-written plugin
 
 **Hot reload**
 
-- In dev mode only, a watcher on the plugin folders reloads a plugin on change: the backend module is deactivated (every registration is a disposable, so cleanup is automatic) and re-imported; the UI module is re-imported under a new version and swapped in place, with its new CSS loaded before the old is removed. Imported modules are never evicted, so a long dev session grows memory until the window reloads.
+- In dev mode only, a watcher on the plugin folders reloads a plugin on change. A backend change restarts the plugin host (`docs/decisions/0049-plugin-reload-restarts-the-host.md`); the UI module is re-imported under a new version and swapped in place, with its new CSS loaded before the old is removed, and what its manifest registered is replaced. Imported UI modules are never evicted, so a long dev session grows memory until the window reloads.
 - Plugin state lives in storage, not in module memory, so a reload is invisible to the user.
 - A failed load keeps the previous version running and shows the error in a plugin manager panel.
 - Plugin UI in Svelte needs a build step, so dev mode runs the plugin build as an incremental watcher in the plugin host. Production builds load prebuilt plugins, with no watcher and no compiler; installing or updating a plugin takes effect after a restart.

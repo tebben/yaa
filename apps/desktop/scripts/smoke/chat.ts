@@ -1,0 +1,66 @@
+// The chat and the worktree's state.
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Connection } from "../cdp.ts";
+import { editorShows } from "./editor.ts";
+import {
+	click,
+	clickElement,
+	ENTER,
+	type Key,
+	press,
+	type,
+	waitFor,
+} from "./page.ts";
+import { DOCK } from "./panels.ts";
+import { menuButton } from "./projects.ts";
+
+export const FOOTER = `document.querySelector("footer")`;
+export const ALT = 1;
+export const NEXT_ATTENTION: Key = {
+	key: "a",
+	code: "KeyA",
+	keyCode: 65,
+	modifiers: ALT,
+};
+
+export const CHAT = `(${DOCK}).querySelector('textarea[aria-label="Prompt"]')`;
+
+// The edit turn asks for a permission and a question; answering both lets
+// it end. While it waits, the worktree needs attention, and a key leads back
+// to it from the project's overview.
+export const playFakeTurn = async (page: Connection) => {
+	await click(page, "Start Fake agent");
+	await waitFor(page, `document.activeElement === ${CHAT}`);
+	await type(page, "Make the greeting friendlier");
+	await press(page, ENTER);
+	await waitFor(page, `${FOOTER}.textContent.includes("Needs attention")`);
+	await clickElement(page, menuButton("repo"));
+	await waitFor(page, `!${FOOTER}.textContent.includes("Needs attention")`);
+	await press(page, NEXT_ATTENTION);
+	await waitFor(page, `${FOOTER}.textContent.includes("Needs attention")`);
+	await click(page, "Allow");
+	await click(page, "Decline");
+	await waitFor(
+		page,
+		`(${DOCK}).textContent.includes("The greeting now says")`,
+	);
+	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+};
+
+// A slash command is picked by keys; its reply's code is highlighted, and a
+// file it names opens in the editor.
+export const readMarkdownTurn = async (page: Connection, repo: string) => {
+	await mkdir(join(repo, "src"), { recursive: true });
+	await writeFile(join(repo, "src", "greeting.ts"), "export const hi = 3;\n");
+	await clickElement(page, CHAT);
+	await type(page, "/mark");
+	await waitFor(page, `(${DOCK}).querySelector('[role="option"]')`);
+	await press(page, ENTER);
+	await waitFor(page, `${CHAT}.value === "/markdown "`);
+	await press(page, ENTER);
+	await waitFor(page, `(${DOCK}).querySelector("pre code span[style]")`);
+	await click(page, "src/greeting.ts:1");
+	await waitFor(page, editorShows("hi"));
+	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+};

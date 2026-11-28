@@ -1,0 +1,118 @@
+// Starts and quits the app under test.
+import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
+import { readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { appOrigin } from "@yaa/contracts/app-urls";
+import { z } from "zod";
+import { outDir } from "../bundle.ts";
+import { type Connection, connect, evaluate } from "../cdp.ts";
+
+export const STEP_TIMEOUT_MS = 15_000;
+// Longer than a step, whose own deadline runs in the page.
+export const COMMAND_TIMEOUT_MS = 20_000;
+
+export type App = {
+	child: ChildProcess;
+	page: Connection;
+	browser: Connection;
+	launchMs: number;
+};
+
+export const target = z.object({
+	type: z.string(),
+	url: z.string(),
+	webSocketDebuggerUrl: z.string(),
+});
+
+// Polls until `find` returns a value; the window and its DevTools endpoint
+// take a moment to appear.
+export const poll = async <T>(
+	what: string,
+	find: () => Promise<T | undefined>,
+): Promise<T> => {
+	const end = Date.now() + STEP_TIMEOUT_MS;
+	while (Date.now() < end) {
+		const found = await find().catch(() => undefined);
+		if (found !== undefined) return found;
+		await delay(50);
+	}
+	throw new Error(`Timed out waiting for ${what}`);
+};
+
+// Chromium writes the port it picked, and the browser's path, here.
+export const devToolsEndpoint = async (dataDir: string) => {
+	const [port, path] = (
+		await readFile(join(dataDir, "DevToolsActivePort"), "utf8")
+	).split("\n");
+	return port && path ? { port, path } : undefined;
+};
+
+// The app that is running, stopped if a step fails.
+export let running: ChildProcess | undefined;
+
+export const launch = async (dataDir: string): Promise<App> => {
+	await rm(join(dataDir, "DevToolsActivePort"), { force: true });
+	const launchedAt = Date.now();
+	const child = spawn(
+		"electron",
+		[
+			join(outDir, "main.js"),
+			`--user-data-dir=${dataDir}`,
+			"--remote-debugging-port=0",
+		],
+		// Dev mode echoes every log line; the log file is printed on failure.
+		{
+			stdio: ["ignore", "ignore", "inherit"],
+			env: { ...process.env, YAA_DEV: "1" },
+		},
+	);
+	running = child;
+	const { port, path } = await poll("the DevTools port", () =>
+		devToolsEndpoint(dataDir),
+	);
+	const browser = await connect(
+		`ws://127.0.0.1:${port}${path}`,
+		COMMAND_TIMEOUT_MS,
+	);
+	const pageUrl = await poll("the window", async () => {
+		const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
+			signal: AbortSignal.timeout(COMMAND_TIMEOUT_MS),
+		});
+		const targets = z.array(target).parse(await response.json());
+		// The window shows about:blank until it navigates to the app, which
+		// would destroy anything evaluated before.
+		return targets.find(
+			({ type, url }) => type === "page" && url.startsWith(appOrigin),
+		)?.webSocketDebuggerUrl;
+	});
+	const page = await connect(pageUrl, COMMAND_TIMEOUT_MS);
+	// The mark App sets once the dock is on screen, in epoch milliseconds.
+	// Polled from here: the mark keeps its time, and the page's first
+	// document may still be replaced by the app's.
+	const interactiveAt = await poll("the dock", () =>
+		evaluate(
+			page,
+			`(() => {
+				const [mark] = performance.getEntriesByName("yaa:interactive");
+				return mark && performance.timeOrigin + mark.startTime;
+			})()`,
+			z.number().optional(),
+		),
+	);
+	return { child, page, browser, launchMs: interactiveAt - launchedAt };
+};
+
+// Closing the browser quits the app as closing its window does. The reply
+// may never come, as the connection goes with the browser; the exit counts.
+export const quit = async ({ child, page, browser }: App) => {
+	const exited = once(child, "exit", {
+		signal: AbortSignal.timeout(COMMAND_TIMEOUT_MS),
+	});
+	page.close();
+	browser.send("Browser.close").catch(() => undefined);
+	await exited;
+	browser.close();
+	running = undefined;
+};

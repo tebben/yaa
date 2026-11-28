@@ -14,7 +14,7 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 
 **Annotations**
 
-Annotations turn review into a loop with the agent.
+Annotations turn review into a loop with the agent. Core stores them and knows each worktree's active chat; the editor draws them (`docs/decisions/0050-core-owns-annotations.md`).
 
 1. In a diff or a normal editor tab, select lines and add a comment from the gutter or a key. It appears as an inline widget.
 2. Each annotation stores the file, line range, side (old or new), a snippet of the surrounding code, the text, and a state (open, sent, resolved).

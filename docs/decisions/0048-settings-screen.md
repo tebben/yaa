@@ -1,4 +1,4 @@
-# 0038 Settings screen: specs core and plugins declare, written back to settings.json
+# 0048 Settings screen: specs core and plugins declare, written back to settings.json
 
 Status: decided, 2026-11-27.
 

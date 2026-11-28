@@ -3,7 +3,7 @@ import { IconButton } from "@yaa/ui";
 import type { PanelKind } from "@yaa/ui/dock";
 
 // One toggle per panel kind, at the end of the header
-// (docs/decisions/0034): open panels are pressed. Pointing at or focusing
+// (docs/decisions/0047): open panels are pressed. Pointing at or focusing
 // an open panel's toggle shows where that panel is (`onpeek`).
 let {
 	kinds,

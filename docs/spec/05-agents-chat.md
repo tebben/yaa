@@ -9,19 +9,20 @@ The chat is the app's own interface on top of an existing agent. A provider plug
 **Provider interface**
 
 - `detect()` finds the installed agent and its version.
-- `createSession({cwd, model, effort, mode, off})` starts a session in a worktree, without the MCP servers and skills named in `off`.
+- `authStatus()` reports whether it is signed in.
+- `spawn({cwd, off})` says how to start the agent for a session in a worktree, without the MCP servers and skills named in `off`.
 - `discover({cwd, repository})`, optional: the MCP servers and skills the agent would load (`09-mcp-skills.md`).
-- Sessions accept `send`, `cancel`, config changes (model, effort, mode), and answers to permission requests and agent questions, and emit normalized events.
+- Sessions, which core runs, accept `send`, `cancel`, config changes (model, effort, mode), and answers to permission requests and agent questions, and emit normalized events.
 - Models, effort levels and modes come from the session's ACP config options, grouped by category (`model`, `thought_level`, `mode`). Effort levels depend on the model, so the pickers follow every config update from the agent. A value an agent lists twice is offered once. Before a chat exists, for example in settings, core opens a session without a prompt to read them; neither agent persists such a session (`docs/decisions/0014-acp-coverage.md`).
 
 **Connected**
 
 A provider is connected when its agent is installed, not known to be signed out, and opens a session. Core checks this for the settings screen: it opens a session without a prompt in a folder of the app's own, reads the models from its config options, and ends the agent, giving up after 30 s. A session refused with `auth_required` reads as signed out, with the agent's own instructions.
 
-* `authStatus()` and `login()` report the sign-in state and start sign-in.
+* `login` is how to sign in: the agent's own command, which the app runs.
 * `complete(prompt, model)`, optional: a one-shot call without a chat, used for generated text. A provider that cannot do it is not offered for that setting.
 
-The provider plugin implements detection, auth and the spawn configuration for `createSession`: either a command on the machine or the plugin's own agent module (`docs/decisions/0032-agent-providers.md`). Core starts the agent process from that configuration in the worktree, with `YAA_WORKTREE_INDEX` set, holds the ACP connection and implements the session methods, so a plugin host crash does not end a session (see `00-overview.md`). Each provider also declares its capabilities in its manifest (resume, usage, effort levels, discovery, MCP server toggling and skill toggling), and the UI hides what a provider does not declare, and how its agent takes the worktree's permission mode (see `11-platform-services.md`). A provider is ready for a chat when its agent is installed and not known to be signed out; a sign-in state it cannot read does not block.
+The provider plugin implements detection, auth and the spawn configuration: either a command on the machine or the plugin's own agent module (`docs/decisions/0032-agent-providers.md`). Core starts the agent process from that configuration in the worktree, with `YAA_WORKTREE_INDEX` set, holds the ACP connection and implements the session methods, so a plugin host crash does not end a session (see `00-overview.md`). Each provider also declares its capabilities in its manifest (resume, usage, effort levels, discovery, MCP server toggling and skill toggling), and the UI hides what a provider does not declare, and how its agent takes the worktree's permission mode (see `11-platform-services.md`). A provider is ready for a chat when its agent is installed and not known to be signed out; a sign-in state it cannot read does not block.
 
 **Supervision**
 
