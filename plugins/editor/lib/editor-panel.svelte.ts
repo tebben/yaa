@@ -39,6 +39,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	// The last thing that failed, and why the worktree is not watched.
 	let failure = $state<string>();
 	let unwatched = $state<string>();
+	let wrapTabs = $state(false);
 	const fail = (reason: unknown) => {
 		failure = errorMessage(reason);
 	};
@@ -48,6 +49,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	const diffs = createDiffModels(panel, fail);
 	panel.settings.watch((values) => {
 		const settings = editorSettings.parse(values);
+		wrapTabs = settings["editor.wrapTabs"];
 		view.configure(settings);
 		diffView.configure(settings);
 	});
@@ -322,8 +324,6 @@ export const createEditorPanel = (panel: PanelContext) => {
 	const commands: Record<string, () => void> = {
 		"editor.quickOpen": () => whenRestored(() => quickOpen().catch(fail)),
 		"editor.save": saveActive,
-		"editor.nextTab": () => select(cycleTab(tabs, 1)),
-		"editor.previousTab": () => select(cycleTab(tabs, -1)),
 		"editor.reopenTab": () => select(reopenTab(tabs)),
 		"editor.keepTab": () => {
 			if (tabs.active !== null) update(keepTab(tabs, tabs.active));
@@ -332,6 +332,22 @@ export const createEditorPanel = (panel: PanelContext) => {
 	for (const [command, run] of Object.entries(commands)) {
 		panel.commands.register(command, run);
 	}
+	// Registered only while there is another tab to go to, so without one
+	// Shift H and L go to the panel's neighbours in its group.
+	const hasTabs = $derived(tabs.open.length > 1);
+	$effect(() => {
+		if (!hasTabs) return;
+		const next = panel.commands.register("editor.nextTab", () =>
+			select(cycleTab(tabs, 1)),
+		);
+		const previous = panel.commands.register("editor.previousTab", () =>
+			select(cycleTab(tabs, -1)),
+		);
+		return () => {
+			next.dispose();
+			previous.dispose();
+		};
+	});
 	// Registered only while there is a tab, so without one its key closes the
 	// panel.
 	const hasTab = $derived(tabs.active !== null);
@@ -365,6 +381,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 	return {
 		view,
 		diffView,
+		get wrapTabs() {
+			return wrapTabs;
+		},
 		get diffProblem() {
 			return diffs.problem;
 		},

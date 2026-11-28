@@ -9,7 +9,10 @@ import type { IconSource } from "@yaa/ui";
 import type { CoreClient } from "../core-connection.ts";
 import { capturedBy } from "./capture-keys.ts";
 
-type AppKeysSetting = "keyboard.terminalAppKeys" | "keyboard.editorAppKeys";
+type AppKeysSetting =
+	| "keyboard.terminalAppKeys"
+	| "keyboard.editorAppKeys"
+	| "keyboard.editorNormalKeys";
 
 // An action with an id (docs/spec/01-ui-layout-theming.md). Keys reach it
 // through keybindings; the palette lists the ones with a title.
@@ -127,6 +130,9 @@ export const createCommands = ({
 		terminal: new Set(),
 		editor: new Set(),
 	};
+	// And the ones that are too while the editor's keys are not text, the
+	// leader aside. A terminal then does not have the keyboard at all.
+	let editorNormalKeys: ReadonlySet<string> = new Set();
 	const takeSettings = ({ values }: SettingsState) => {
 		const keys = (setting: AppKeysSetting) =>
 			new Set(coreSettings[setting].parse(values[setting]).map(normalizeKey));
@@ -135,9 +141,25 @@ export const createCommands = ({
 			terminal: keys("keyboard.terminalAppKeys"),
 			editor: keys("keyboard.editorAppKeys"),
 		};
+		editorNormalKeys = keys("keyboard.editorNormalKeys");
 	};
 	client.request("settings.get", {}).then(takeSettings);
 	client.subscribe("settings.changed", takeSettings);
+
+	// The context a key in a captured widget runs in, or undefined where the
+	// widget keeps it. Where the widget's keys are not text, the leader and
+	// the editor's normal keys reach commands as outside a text input.
+	const capturedContext = (
+		{ widget, takesText }: NonNullable<ReturnType<typeof capturedBy>>,
+		key: string,
+	): Context | undefined => {
+		if (appKeys[widget].has(key)) return context();
+		const given =
+			key === normalizeKey(leader) ||
+			(widget === "editor" && editorNormalKeys.has(key));
+		if (!given || topLayer() !== undefined || takesText()) return undefined;
+		return { ...context(), inputFocus: false };
+	};
 
 	const run = (id: string) => {
 		const command = registry.get(id);
@@ -215,8 +237,8 @@ export const createCommands = ({
 		},
 		// The app's one key listener: a bound key runs its command and goes no
 		// further; every other key reaches the focused element. An element that
-		// captures the keyboard gets all but the keys the app keeps, and the
-		// leader while its keys are not text. The open leader menu takes every
+		// captures the keyboard gets all but the keys the app keeps, and a few
+		// more while its keys are not text. The open leader menu takes every
 		// key, wherever focus is.
 		handleKey(event: KeyboardEvent) {
 			const key = keyFromEvent(event);
@@ -224,16 +246,9 @@ export const createCommands = ({
 			const top = topLayer();
 			const inMenu = top === "leader";
 			const captured = inMenu ? undefined : capturedBy(event.target);
-			if (captured !== undefined && !appKeys[captured.widget].has(key)) {
-				const leads = top === undefined && key === normalizeKey(leader);
-				if (leads && !captured.takesText()) {
-					event.preventDefault();
-					event.stopPropagation();
-					run("leader.open");
-				}
-				return;
-			}
-			const now = context();
+			const now =
+				captured === undefined ? context() : capturedContext(captured, key);
+			if (now === undefined) return;
 			const id = keymap.resolve(key, now, runnable(now, top));
 			if (id === undefined && !inMenu) return;
 			event.preventDefault();

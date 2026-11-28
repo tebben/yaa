@@ -10,6 +10,7 @@
 		"./focus": "./focus.ts",
 		"./scroll": "./scroll.ts",
 		"./styles.css": "./styles.css",
+		"./tab-window": "./tab-window.ts",
 		"./tokens": "./tokens.ts",
 		"./token-codegen": "./token-codegen.ts"
 	},

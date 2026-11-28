@@ -357,8 +357,10 @@ export type PanelContext = ViewContext & {
 	// or a code editor: while focus is inside it, only the keys the app keeps
 	// there reach commands (the `keyboard.terminalAppKeys` or
 	// `keyboard.editorAppKeys` setting). Every other key goes to the widget,
-	// except the leader while `takesText`, always true when left out, says
-	// keys are not text, as in a vim editor's normal mode.
+	// except, while `takesText`, always true when left out, says keys are not
+	// text, as in a vim editor's normal mode: then the leader, and in an
+	// editor the `keyboard.editorNormalKeys` setting's, reach commands, which
+	// see no `inputFocus`.
 	captureKeys(
 		widget: CapturingWidget,
 		takesText?: () => boolean,

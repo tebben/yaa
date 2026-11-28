@@ -49,6 +49,8 @@ export type TokenName =
 	| "spacing-settings-page"
 	| "spacing-palette-offset"
 	| "spacing-modal-inset"
+	| "spacing-tab"
+	| "spacing-pager"
 	| "color-chrome"
 	| "color-grid"
 	| "color-menu"
@@ -154,6 +156,8 @@ export const tokenValues = {
 	"spacing-settings-page": "760px",
 	"spacing-palette-offset": "96px",
 	"spacing-modal-inset": "32px",
+	"spacing-tab": "240px",
+	"spacing-pager": "32px",
 	"color-chrome": "#0b0d12",
 	"color-grid": "#1a1e27",
 	"color-menu": "#0f1218",
