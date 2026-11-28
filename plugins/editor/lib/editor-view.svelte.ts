@@ -10,7 +10,7 @@ import {
 	remeasureFonts,
 	settingsOptions,
 } from "./monaco.svelte.ts";
-import { attachVim } from "./vim.svelte.ts";
+import { attachVim, editorTakesText } from "./vim.svelte.ts";
 
 type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
 
@@ -81,7 +81,9 @@ export const createEditorView = (
 				status = document.createElement("div");
 				status.className = "vim";
 				// Monaco and the vim status line take the keys typed in them.
-				const released = captureKeys("editor")(element);
+				const released = captureKeys("editor", () =>
+					editorTakesText(view, vim),
+				)(element);
 				element.replaceChildren(text, status);
 				const created = createEditor(text, settingsOptions(element, settings));
 				view = created;

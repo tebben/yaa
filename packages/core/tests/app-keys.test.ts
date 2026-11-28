@@ -90,8 +90,11 @@ describe("the built-in plugins' keys", () => {
 	for (const widget of ["editor", "terminal"] as const) {
 		it(`the ${widget} gives up the keys of its panel's commands`, () => {
 			const given = coreSettings[`keyboard.${widget}AppKeys`].parse(undefined);
+			// A binding for outside a text field applies where focus is not in
+			// the widget, as in a terminal's normal mode.
 			const own = bindings.filter(
-				({ command }) => commands.get(command)?.panel === widget,
+				({ command, when }) =>
+					commands.get(command)?.panel === widget && when !== "!inputFocus",
 			);
 			// Escape is the widget's. Its panel's own Escape applies where focus
 			// is outside it, as on the editor's question before closing.

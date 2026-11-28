@@ -42,6 +42,10 @@
 				"title": "Copy terminal selection",
 				"category": "Terminal",
 				"panel": "terminal"
+			},
+			{
+				"id": "terminal.insert",
+				"panel": "terminal"
 			}
 		],
 		"keybindings": [
@@ -105,6 +109,16 @@
 				"key": "leader t y",
 				"command": "terminal.copy",
 				"global": true
+			},
+			{
+				"key": "enter",
+				"command": "terminal.insert",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "i",
+				"command": "terminal.insert",
+				"when": "!inputFocus"
 			}
 		],
 		"panels": [

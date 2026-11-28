@@ -9,7 +9,7 @@ import {
 	remeasureFonts,
 	settingsOptions,
 } from "./monaco.svelte.ts";
-import { attachVim } from "./vim.svelte.ts";
+import { attachVim, editorTakesText } from "./vim.svelte.ts";
 
 export const createDiffView = (
 	save: () => void,
@@ -56,7 +56,18 @@ export const createDiffView = (
 				status = document.createElement("div");
 				status.className = "vim";
 				// Monaco and the vim status line take the keys typed in them.
-				const released = captureKeys("editor")(element);
+				const released = captureKeys("editor", () => {
+					const sides = view && [
+						view.getOriginalEditor(),
+						view.getModifiedEditor(),
+					];
+					const focused = sides?.find((side) => side.hasTextFocus());
+					// Vim keys are on the modified side only.
+					return editorTakesText(
+						focused,
+						focused === sides?.[1] ? vim : undefined,
+					);
+				})(element);
 				element.replaceChildren(text, status);
 				view = editor.createDiffEditor(text, {
 					automaticLayout: true,

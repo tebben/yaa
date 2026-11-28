@@ -3,6 +3,7 @@ import Plus from "@lucide/svelte/icons/plus";
 import SquareTerminal from "@lucide/svelte/icons/terminal";
 import type { PanelProps } from "@yaa/plugin-api/ui";
 import { Icon, IconButton, TabStrip } from "@yaa/ui";
+import { focusFrame } from "@yaa/ui/focus";
 import { untrack } from "svelte";
 import { createTerminalPanel } from "./terminal-panel.svelte.ts";
 
@@ -42,11 +43,15 @@ const terminals = createTerminalPanel(context);
 	{#if terminals.empty}
 		<p class="note">No terminal is open. Use New terminal.</p>
 	{/if}
-	<div
-		class="screen"
-		{@attach context.captureKeys("terminal")}
-		{@attach terminals.attach}
-	></div>
+	<div class="screen" {@attach focusFrame} {@attach terminals.attach}>
+		<!-- Only the terminal captures keys: on the screen around it they are
+		     the app's. -->
+		<div
+			class="captured"
+			{@attach context.captureKeys("terminal")}
+			{@attach terminals.mount}
+		></div>
+	</div>
 </div>
 
 <style>
@@ -65,6 +70,14 @@ const terminals = createTerminalPanel(context);
 	flex: 1;
 	min-height: 0;
 	padding: var(--spacing-2) 0 var(--spacing-1) var(--spacing-3);
+}
+
+.screen:focus {
+	outline: none;
+}
+
+.captured {
+	height: 100%;
 }
 
 .screen :global(.view) {
