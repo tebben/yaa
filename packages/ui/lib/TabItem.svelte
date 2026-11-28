@@ -59,6 +59,9 @@ let {
 	flex: none;
 	align-items: center;
 	gap: var(--spacing-1);
+	/* A strip narrower than one tab cuts its name short, not the tab. */
+	max-width: min(var(--spacing-tab), 100%);
+	box-shadow: inset 0 var(--spacing-0_5) 0 var(--yaa-tab-line, transparent);
 	padding-right: var(--spacing-1_5);
 	border-right: 1px solid var(--color-border);
 	color: var(--color-text-muted);
@@ -68,16 +71,21 @@ let {
 	color: var(--color-text-soft);
 }
 
+/* The shown tab has a line along its top, in the accent while its panel is
+   focused, which the grid says (dock.css). */
 .active,
 .active:hover {
+	--yaa-tab-line: var(--yaa-panel-line, var(--color-border-strong));
 	background: var(--color-surface);
 	color: var(--color-text);
 }
 
 .pick {
 	display: flex;
+	flex: 1;
 	align-items: center;
 	gap: var(--spacing-2);
+	min-width: 0;
 	height: 100%;
 	padding-left: var(--spacing-3);
 	font-family: var(--font-mono);
@@ -87,11 +95,31 @@ let {
 }
 
 .pick :global(svg) {
+	flex: none;
 	width: var(--spacing-3_5);
 	height: var(--spacing-3_5);
 }
 
+.name,
+.detail {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The folder gives way before the name does. */
+.name {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.detail {
+	flex: 0 1000 auto;
+	min-width: 0;
+}
+
+/* Italic letters lean past their box, which would clip them. */
 .italic .name {
+	padding-right: 1px;
 	font-style: italic;
 }
 

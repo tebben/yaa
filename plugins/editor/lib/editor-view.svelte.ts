@@ -85,7 +85,7 @@ export const createEditorView = (
 					editorTakesText(view, vim),
 				)(element);
 				element.replaceChildren(text, status);
-				const created = createEditor(text, settingsOptions(element, settings));
+				const created = createEditor(text, settingsOptions(settings));
 				view = created;
 				useVim(settings["editor.vim"]);
 				return () => {
@@ -101,10 +101,9 @@ export const createEditorView = (
 		// appearance settings may have changed.
 		configure(next: EditorSettings) {
 			settings = next;
-			const element = view?.getContainerDomNode();
-			if (view === undefined || element === undefined) return;
-			applyTheme(element);
-			view.updateOptions(settingsOptions(element, next));
+			if (view === undefined) return;
+			applyTheme();
+			view.updateOptions(settingsOptions(next));
 			remeasureFonts();
 			useVim(next["editor.vim"]);
 		},

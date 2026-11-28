@@ -44,19 +44,21 @@ export const createModel = (
 
 // Takes the app's tokens again, after a theme or a setting changed them.
 // Monaco has one theme for every editor on the page.
-export const applyTheme = (element: Element) => {
-	editor.defineTheme(THEME, themeFromTokens(element));
+export const applyTheme = () => {
+	editor.defineTheme(THEME, themeFromTokens());
 	editor.setTheme(THEME);
 };
 
-// Monaco's options from the editor's settings, for an editor in the element,
-// whose code font stands in where the settings name none.
-export const settingsOptions = (element: Element, settings: EditorSettings) =>
+// Monaco's options from the editor's settings, with the app's code font where
+// the settings name none.
+export const settingsOptions = (settings: EditorSettings) =>
 	editorOptions(
 		settings,
 		fontStack(
 			settings["editor.fontFamily"],
-			getComputedStyle(element).getPropertyValue("--font-mono").trim(),
+			getComputedStyle(document.documentElement)
+				.getPropertyValue("--font-mono")
+				.trim(),
 		),
 	);
 
@@ -66,10 +68,10 @@ export const remeasureFonts = () =>
 
 // The width of the app's thin scrollbar (packages/ui/styles.css), measured,
 // since CSS names it only as thin.
-const scrollbarWidth = (within: HTMLElement) => {
+const scrollbarWidth = () => {
 	const probe = document.createElement("div");
 	probe.style.cssText = "position: absolute; overflow: scroll; width: 50px";
-	within.append(probe);
+	document.body.append(probe);
 	const width = probe.offsetWidth - probe.clientWidth;
 	probe.remove();
 	return width;
@@ -79,8 +81,8 @@ export const createEditor = (
 	element: HTMLElement,
 	options: editor.IEditorOptions & editor.IGlobalEditorOptions,
 ): editor.IStandaloneCodeEditor => {
-	const scrollbar = scrollbarWidth(element);
-	applyTheme(element);
+	const scrollbar = scrollbarWidth();
+	applyTheme();
 	const created = editor.create(element, {
 		...options,
 		model: null,

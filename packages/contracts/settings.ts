@@ -198,6 +198,16 @@ export const coreSettings = {
 			"ctrl+alt+o",
 		],
 	}),
+	// What the code editor gives up besides, only while keys there are not
+	// text, as the leader is.
+	"keyboard.editorNormalKeys": listSetting({
+		title: "Keys the editor gives up outside text",
+		description:
+			"These go to the app only while keys in the editor are not text: in vim's normal and visual mode and in a read-only file.",
+		placeholder: "shift+h",
+		mono: true,
+		default: ["shift+h", "shift+l"],
+	}),
 } satisfies SettingDefinitions;
 
 export type CoreSettings = z.infer<z.ZodObject<typeof coreSettings>>;
@@ -266,7 +276,10 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 			"Keys are bound in keybindings.json, next to settings.json in the app's config folder.",
 		groups: [
 			{ title: "Leader menu", keys: ["keyboard.leader"] },
-			{ title: "Editor", keys: ["keyboard.editorAppKeys"] },
+			{
+				title: "Editor",
+				keys: ["keyboard.editorAppKeys", "keyboard.editorNormalKeys"],
+			},
 			{ title: "Terminal", keys: ["keyboard.terminalAppKeys"] },
 		],
 	},

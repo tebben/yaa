@@ -128,12 +128,22 @@
 				"command": "editor.nextTab"
 			},
 			{
+				"key": "shift+l",
+				"command": "editor.nextTab",
+				"when": "!inputFocus"
+			},
+			{
 				"key": "ctrl+pagedown",
 				"command": "editor.nextTab"
 			},
 			{
 				"key": "ctrl+shift+tab",
 				"command": "editor.previousTab"
+			},
+			{
+				"key": "shift+h",
+				"command": "editor.previousTab",
+				"when": "!inputFocus"
 			},
 			{
 				"key": "ctrl+pageup",
@@ -326,6 +336,17 @@
 							"type": "boolean",
 							"title": "Ligatures",
 							"description": "Join character pairs such as => into one glyph, where the font has them.",
+							"default": false
+						}
+					}
+				},
+				{
+					"title": "Tabs",
+					"settings": {
+						"editor.wrapTabs": {
+							"type": "boolean",
+							"title": "Wrap tabs",
+							"description": "Show open files in as many rows as they need, instead of one row that scrolls.",
 							"default": false
 						}
 					}

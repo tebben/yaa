@@ -9,6 +9,7 @@ let { editor }: { editor: EditorPanelController } = $props();
 	tabs={editor.tabs}
 	label="Open files"
 	empty="Editor"
+	wrap={editor.wrapTabs}
 	onselect={editor.select}
 	ondblclick={editor.keep}
 	onclose={editor.close}

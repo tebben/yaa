@@ -51,6 +51,30 @@
 	background-color: var(--color-panel-header-hover);
 }
 
+/* A header with wrapped tabs is as high as their rows, as far as the
+   panel's height allows (TabStrip). */
+.yaa-dock .dv-groupview:has(.yaa-tab-strip.wrap) {
+	container-type: size;
+}
+
+.yaa-dock .dv-tabs-and-actions-container:has(.yaa-tab-strip.wrap) {
+	height: auto;
+	min-height: var(--dv-tabs-and-actions-container-height);
+}
+
+.yaa-dock
+	.dv-tabs-and-actions-container:has(.yaa-tab-strip.wrap)
+	:is(.dv-scrollable, .dv-tabs-container) {
+	height: auto;
+}
+
+/* The panel's own buttons keep to the header's first row. */
+.yaa-dock .yaa-tab-controls {
+	align-self: flex-start;
+	align-items: center;
+	height: calc(var(--spacing-panel-header) - 1px);
+}
+
 /* DockTab sets the header's padding, so the icon lines up with the panel's
    content. */
 .yaa-dock .dv-tab {
@@ -62,6 +86,30 @@
 	overflow: hidden;
 	/* For the locating tint (below). */
 	position: relative;
+}
+
+/* A tab shows the panel's icon and title, or the header of its own in their
+   place while the panel is the shown one of its group. */
+.yaa-dock .yaa-tab-title {
+	display: flex;
+}
+
+.yaa-dock .yaa-tab-header {
+	display: none;
+}
+
+.yaa-dock
+	:is(.dv-single-tab .dv-tab, .dv-tab.dv-active-tab)
+	.yaa-own-header
+	.yaa-tab-title {
+	display: none;
+}
+
+.yaa-dock
+	:is(.dv-single-tab .dv-tab, .dv-tab.dv-active-tab)
+	.yaa-own-header
+	.yaa-tab-header {
+	display: block;
 }
 
 /* A lone panel's actions stay out of sight until its header is hovered;
@@ -83,6 +131,29 @@
 	.dv-tabs-and-actions-container:not(.dv-single-tab)
 	.dv-tab.dv-active-tab {
 	background-color: var(--color-surface);
+}
+
+/* The shown tab's line along its top, which a strip of the panel's own draws
+   on its tab instead. */
+.yaa-dock
+	.dv-tabs-and-actions-container:not(.dv-single-tab)
+	.dv-tab.dv-active-tab:not(:has(.yaa-tab-strip)) {
+	box-shadow: inset 0 var(--spacing-0_5) 0
+		var(--yaa-panel-line, var(--color-border-strong));
+}
+
+/* The focused panel's tab lines are in the accent (TabItem's too). */
+.yaa-dock .dv-active-group {
+	--yaa-panel-line: var(--color-accent);
+}
+
+/* A panel's own header gives way to the other panels' tabs beside it; a
+   strip of tabs in it takes what does not fit into its pager or further
+   rows. */
+.yaa-dock
+	.dv-tabs-and-actions-container:not(.dv-single-tab)
+	.dv-tab.dv-active-tab:has(.yaa-own-header) {
+	flex: 0 1 auto;
 }
 
 .yaa-dock

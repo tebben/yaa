@@ -8,8 +8,9 @@ import type { PanelKind } from "./dock.svelte.ts";
 // A panel's tab: the whole header while the panel is alone in its group, one
 // tab of a strip like the editor's file tabs when it shares it (dock.css).
 // dockview colours the text by focus. A panel with a header of its own fills
-// `header`, which takes the place of the icon and title. Its actions show
-// the panel full screen, or the grid again, and close it.
+// `header`, which takes the place of the icon and title while the panel is
+// the shown one of its group (dock.css). Its actions show the panel full
+// screen, or the grid again, and close it.
 let {
 	kind,
 	title,
@@ -32,23 +33,26 @@ let {
 <div
 	class={[
 		"flex h-full min-w-0 items-center gap-1 pr-1.5",
-		!ownHeader && "pl-3",
+		ownHeader && "yaa-own-header",
 	]}
 >
-	{#if !ownHeader}
-		<span class="flex min-w-0 items-center gap-2">
-			{#if kind}
-				<Icon icon={kind.icon} class="size-3.5 shrink-0" />
-			{/if}
-			<span class="truncate font-medium">{title}</span>
-		</span>
-	{/if}
+	<span class="yaa-tab-title min-w-0 items-center gap-2 pl-3">
+		{#if kind}
+			<Icon icon={kind.icon} class="size-3.5 shrink-0" />
+		{/if}
+		<span class="truncate font-medium">{title}</span>
+	</span>
 	<div
-		class={ownHeader ? "h-full min-w-0 flex-1" : "hidden"}
+		class="yaa-tab-header h-full min-w-0 flex-1"
 		{@attach (node) => node.append(header)}
 	></div>
 	<!-- A full-screen panel keeps its actions in sight, to go back. -->
-	<span class={["ml-auto flex gap-1", !fullScreen && "yaa-tab-actions"]}>
+	<span
+		class={[
+			"yaa-tab-controls ml-auto flex gap-1",
+			!fullScreen && "yaa-tab-actions",
+		]}
+	>
 		<TabButton
 			label={fullScreen ? "Show the grid again" : `Show ${title} full screen`}
 			onclick={ontogglefullscreen}
