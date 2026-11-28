@@ -7,7 +7,6 @@ import {
 	TERMINAL_UNICODE,
 } from "@yaa/contracts/terminals";
 import type { PanelTerminals, TerminalLink } from "@yaa/plugin-api/ui";
-import { createDoubleEscape } from "./double-escape.ts";
 import {
 	type TerminalSettings,
 	terminalOptions,
@@ -18,7 +17,7 @@ type ViewOptions = {
 	terminals: PanelTerminals;
 	settings: TerminalSettings;
 	fail(problem: string): void;
-	// Leaves insert mode, asked for with a double Escape.
+	// Leaves insert mode, asked for with Escape.
 	leave(): void;
 };
 
@@ -57,11 +56,15 @@ export const createTerminalView = ({
 	terminal.loadAddon(new Unicode11Addon());
 	terminal.unicode.activeVersion = TERMINAL_UNICODE;
 
-	const leaves = createDoubleEscape();
+	// Escape alone leaves insert mode. With Shift xterm sends the program an
+	// Escape, as it does for the key alone (docs/spec/07-editor-files-terminal.md).
 	terminal.attachCustomKeyEventHandler((event) => {
-		if (event.type !== "keydown" || event.isComposing || !leaves(event)) {
-			return true;
-		}
+		const leaves =
+			event.type === "keydown" &&
+			event.key === "Escape" &&
+			!event.isComposing &&
+			!(event.ctrlKey || event.shiftKey || event.altKey || event.metaKey);
+		if (!leaves) return true;
 		event.preventDefault();
 		leave();
 		return false;
