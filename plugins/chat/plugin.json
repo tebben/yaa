@@ -88,14 +88,6 @@
 				"panel": "chat"
 			},
 			{
-				"id": "chat.nextSuggestion",
-				"panel": "chat"
-			},
-			{
-				"id": "chat.previousSuggestion",
-				"panel": "chat"
-			},
-			{
 				"id": "chat.dismissSuggestions",
 				"panel": "chat"
 			}
@@ -109,26 +101,6 @@
 			{
 				"key": "tab",
 				"command": "chat.acceptSuggestion",
-				"when": "inputFocus"
-			},
-			{
-				"key": "arrowdown",
-				"command": "chat.nextSuggestion",
-				"when": "inputFocus"
-			},
-			{
-				"key": "ctrl+n",
-				"command": "chat.nextSuggestion",
-				"when": "inputFocus"
-			},
-			{
-				"key": "arrowup",
-				"command": "chat.previousSuggestion",
-				"when": "inputFocus"
-			},
-			{
-				"key": "ctrl+p",
-				"command": "chat.previousSuggestion",
 				"when": "inputFocus"
 			},
 			{

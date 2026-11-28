@@ -111,15 +111,21 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 			};
 		});
 	};
+	// While suggestions show, the list keys move through them.
+	const move = (step: 1 | -1) => {
+		selected = (current + suggestions.length + step) % suggestions.length;
+	};
+	$effect(() => {
+		if (!focused || suggestions.length === 0) return;
+		const list = panel.list({
+			next: () => move(1),
+			previous: () => move(-1),
+		});
+		return () => list.dispose();
+	});
 	bind(() => focused, { "chat.send": send });
 	bind(() => focused && suggestions.length > 0, {
 		"chat.acceptSuggestion": () => accept(),
-		"chat.nextSuggestion": () => {
-			selected = (current + 1) % suggestions.length;
-		},
-		"chat.previousSuggestion": () => {
-			selected = (current + suggestions.length - 1) % suggestions.length;
-		},
 		"chat.dismissSuggestions": () => {
 			dismissed = draft.text;
 		},

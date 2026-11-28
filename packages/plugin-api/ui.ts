@@ -35,6 +35,15 @@ export type PluginBackendClient<P extends ProtocolDefinition> = Pick<
 // A widget that takes the keyboard for itself.
 export type CapturingWidget = "terminal" | "editor";
 
+// A view's list or tree, which the app's list keys move through: J and K,
+// the arrows, and Ctrl N and P while typing.
+export type ListNavigation = {
+	next(): void;
+	previous(): void;
+	// Whether the keys are the list's now; they are when this is left out.
+	enabled?(): boolean;
+};
+
 // A file to show in the worktree's editor.
 export type OpenDocument = {
 	target: EditorTarget;
@@ -222,6 +231,9 @@ export type ViewContext = {
 	};
 	// Shows the panel that opens files, with the file in it.
 	openDocument(document: OpenDocument): void;
+	// Gives the app's list keys to the view's list while the view is in front:
+	// its panel focused or its overlay open. One list per view.
+	list(navigation: ListNavigation): Disposable;
 	readonly settings: PanelSettings;
 };
 

@@ -36,31 +36,20 @@
 				"category": "Files",
 				"panel": "files"
 			},
-			{ "id": "files.next", "panel": "files" },
-			{ "id": "files.previous", "panel": "files" },
-			{ "id": "files.expand", "panel": "files" },
-			{ "id": "files.collapse", "panel": "files" },
-			{ "id": "files.cancel", "panel": "files" }
+			{
+				"id": "files.expand",
+				"panel": "files"
+			},
+			{
+				"id": "files.collapse",
+				"panel": "files"
+			},
+			{
+				"id": "files.cancel",
+				"panel": "files"
+			}
 		],
 		"keybindings": [
-			{
-				"key": "arrowdown",
-				"command": "files.next"
-			},
-			{
-				"key": "arrowup",
-				"command": "files.previous"
-			},
-			{
-				"key": "j",
-				"command": "files.next",
-				"when": "!inputFocus"
-			},
-			{
-				"key": "k",
-				"command": "files.previous",
-				"when": "!inputFocus"
-			},
 			{
 				"key": "arrowright",
 				"command": "files.expand",
@@ -127,6 +116,12 @@
 				"when": "!inputFocus"
 			}
 		],
-		"panels": [{ "id": "files", "title": "Files", "icon": "icon.svg" }]
+		"panels": [
+			{
+				"id": "files",
+				"title": "Files",
+				"icon": "icon.svg"
+			}
+		]
 	}
 }

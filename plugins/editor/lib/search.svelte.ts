@@ -154,11 +154,11 @@ export const createSearch = (overlay: OverlayContext) => {
 		search();
 	};
 
+	overlay.list({ next: () => move(1), previous: () => move(-1) });
+
 	const commands: Record<string, () => void> = {
 		// Its key again, while the popup is open, starts the query over.
 		"editor.search": () => field?.select(),
-		"editor.search.next": () => move(1),
-		"editor.search.previous": () => move(-1),
 		"editor.search.open": () => open(),
 		"editor.search.toMatches": () => {
 			if (matches.length > 0) list?.focus();
