@@ -5,6 +5,7 @@ export {
 	type CommandsController,
 	type Contribution,
 	createCommands,
+	type Layer,
 	type PaletteEntry,
 } from "./commands.svelte.ts";
 export { defaultKeybindings } from "./default-keybindings.ts";

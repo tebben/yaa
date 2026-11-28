@@ -53,7 +53,7 @@ export const createPlugins = ({
 	keysFor,
 }: PluginsOptions) => {
 	const { client } = core;
-	const panelCommands = createPanelHandlers<void>();
+	const viewCommands = createPanelHandlers<void>();
 	const panelFiles = createPanelHandlers<OpenDocument>();
 	// The panel kind that opens files: the first a plugin declares.
 	let opener: string | undefined;
@@ -121,7 +121,7 @@ export const createPlugins = ({
 				core,
 				terminals,
 				settings,
-				commands: panelCommands,
+				commands: viewCommands,
 				keysFor,
 				files: panelFiles,
 				openDocument: (file) => openDocument(found.id, file),
@@ -181,7 +181,7 @@ export const createPlugins = ({
 							if (open === undefined) return undefined;
 							const there = reveal
 								? dock(open) !== undefined
-								: panelCommands.handles(open, command.id);
+								: viewCommands.handles(open, command.id);
 							return there ? open : undefined;
 						};
 						return {
@@ -192,7 +192,7 @@ export const createPlugins = ({
 								const open = target();
 								if (open === undefined) return;
 								if (reveal) dock(open)?.show(panel, true);
-								panelCommands.deliver(open, command.id);
+								viewCommands.deliver(open, command.id);
 							},
 						};
 					}

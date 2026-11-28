@@ -195,32 +195,37 @@ export type PanelAgentContext = {
 	}): Promise<void>;
 };
 
-// What one panel gets. Everything registered through it is disposed when the
-// panel closes.
-export type PanelContext = {
-	// The worktree whose grid the panel is in.
+// What every view a plugin draws gets, whatever shows it. Everything
+// registered through it is disposed when the view closes.
+export type ViewContext = {
+	// The worktree the view is for.
 	readonly worktree: Worktree;
 	backend<P extends ProtocolDefinition>(protocol: P): PluginBackendClient<P>;
+	readonly commands: {
+		// Runs `handler` for a command the manifest contributes to this view,
+		// while the view's worktree is the open one.
+		register(command: string, handler: () => void): Disposable;
+		// The current bindings for a command, including the user's overrides.
+		keysFor(command: string): readonly string[];
+	};
+	// Shows the panel that opens files, with the file in it.
+	openDocument(document: OpenDocument): void;
+	readonly settings: PanelSettings;
+};
+
+// What one panel gets, in the grid of the view's worktree.
+export type PanelContext = ViewContext & {
 	readonly agents: PanelAgents;
 	readonly agentContext: PanelAgentContext;
 	// The system's picker for files: their absolute paths, none when
 	// cancelled.
 	pickFiles(): Promise<readonly string[]>;
-	readonly commands: {
-		// Runs `handler` for a command the manifest contributes to this panel,
-		// while the panel's worktree is the open one.
-		register(command: string, handler: () => void): Disposable;
-		// The current bindings for a command, including the user's overrides.
-		keysFor(command: string): readonly string[];
-	};
 	// Shows an element in the panel's header in place of its title, such as
 	// tabs.
 	readonly header: Attachment<HTMLElement>;
 	// Closing the panel by command, as with Ctrl W, first asks `handler` to
 	// close something inside it; false lets the panel close.
 	handleClose(handler: () => boolean): Disposable;
-	// Shows the panel that opens files, with the file in it.
-	openDocument(document: OpenDocument): void;
 	// For a panel whose manifest entry has `opensFiles`: takes the files to
 	// open, the latest one asked for before it was there included.
 	handleOpenDocument(handler: (document: OpenDocument) => void): Disposable;
@@ -228,7 +233,6 @@ export type PanelContext = {
 	pick(source: PickSource): void;
 	readonly terminals: PanelTerminals;
 	readonly logs: PanelLogs;
-	readonly settings: PanelSettings;
 	// While focus is inside the element, keys go to it, except the ones the
 	// app keeps for itself (the `keyboard.terminalAppKeys` setting). For a
 	// terminal.

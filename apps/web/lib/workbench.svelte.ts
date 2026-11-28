@@ -104,7 +104,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	const commands = createCommands({
 		client,
 		context,
-		paletteOpen: () => palette.open,
+		topLayer: () => (palette.open ? "palette" : undefined),
 	});
 	const palette = createPalette({
 		commands: () => commands.listed(context()),

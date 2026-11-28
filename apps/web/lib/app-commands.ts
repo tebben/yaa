@@ -12,6 +12,9 @@ type AppCommandsOptions = {
 	toggleMenu(): void;
 };
 
+// The palette's own keys.
+const inPalette = () => "palette" as const;
+
 const directions: readonly DockDirection[] = ["left", "right", "up", "down"];
 
 // The shell's own commands. Plugins add theirs (plugins/index.ts).
@@ -27,10 +30,10 @@ export const appCommands = ({
 		category: "View",
 		run: palette.show,
 	},
-	{ id: "palette.close", inPalette: true, run: palette.hide },
-	{ id: "palette.next", inPalette: true, run: palette.next },
-	{ id: "palette.previous", inPalette: true, run: palette.previous },
-	{ id: "palette.run", inPalette: true, run: palette.runSelected },
+	{ id: "palette.close", layer: inPalette, run: palette.hide },
+	{ id: "palette.next", layer: inPalette, run: palette.next },
+	{ id: "palette.previous", layer: inPalette, run: palette.previous },
+	{ id: "palette.run", layer: inPalette, run: palette.runSelected },
 	{
 		id: "menu.toggle",
 		title: "Toggle left menu",
