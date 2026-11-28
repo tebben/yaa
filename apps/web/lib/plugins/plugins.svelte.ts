@@ -22,6 +22,7 @@ import { createPanelContext } from "./panel-context.ts";
 import { createPanelHandlers } from "./panel-handlers.ts";
 import type { PluginPanels } from "./plugin-panels.ts";
 import { loadPluginUi, type PluginUiModule } from "./plugin-ui.ts";
+import { createViewWorktrees } from "./view-worktree.ts";
 
 type PluginsOptions = {
 	core: CoreConnection;
@@ -70,6 +71,7 @@ export const createPlugins = ({
 	lists,
 }: PluginsOptions) => {
 	const { client } = core;
+	const worktrees = createViewWorktrees(core);
 	const viewCommands = createPanelHandlers<void>();
 	const panelFiles = createPanelHandlers<OpenDocument>();
 	// The panel kind that opens files: the first a plugin declares.
@@ -149,6 +151,7 @@ export const createPlugins = ({
 			commands: viewCommands,
 			keysFor,
 			lists,
+			worktrees,
 			openDocument: (file: OpenDocument) => openDocument(found.id, file),
 			plugin: plugin.id,
 			worktree: found,

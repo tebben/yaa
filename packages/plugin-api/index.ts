@@ -3,7 +3,6 @@
 // (docs/decisions/0011-plugin-api-unstable-until-m6.md): when a plugin
 // needs something it lacks, change it here, in contracts and in core.
 import type { Logger } from "@yaa/contracts/log";
-import type { Worktree } from "@yaa/contracts/projects";
 import type {
 	Disposable,
 	EventName,
@@ -19,23 +18,7 @@ import type {
 	SwitchedOff,
 } from "@yaa/contracts/providers";
 import type { Handlers } from "@yaa/contracts/server";
-import type {
-	TextMatch,
-	TextQuery,
-	TextSearchResult,
-} from "@yaa/contracts/text-search";
-import type {
-	DirEntry,
-	FileBytes,
-	FileContent,
-	FileWrite,
-	GitAction,
-	GitChange,
-	GitFiles,
-	GitSection,
-	GitSource,
-	RemoteImage,
-} from "@yaa/contracts/worktree-files";
+import type { DirEntry } from "@yaa/contracts/worktree-files";
 
 export type {
 	AgentSpawn,
@@ -46,9 +29,6 @@ export type {
 	Discovery,
 	Disposable,
 	SwitchedOff,
-	TextMatch,
-	TextQuery,
-	TextSearchResult,
 };
 
 export type CommandHandler = () => void | Promise<void>;
@@ -114,76 +94,6 @@ export type PluginContext = {
 		protocol: P,
 		handlers: Handlers<P>,
 	): PluginServer<P>;
-	readonly worktrees: {
-		get(id: string): Promise<Worktree>;
-	};
-	// Git as it sees a worktree, by the worktree's id.
-	readonly git: {
-		files(worktree: string): Promise<GitFiles>;
-		// The ignored files and folders; a folder ends with `/` and stands for
-		// everything in it.
-		ignored(worktree: string): Promise<string[]>;
-		changes(worktree: string): Promise<GitChange[]>;
-		read(
-			worktree: string,
-			source: GitSource,
-			path: string,
-		): Promise<FileContent>;
-		change(
-			worktree: string,
-			action: GitAction,
-			section: GitSection,
-			paths: readonly string[],
-		): Promise<void>;
-		commit(worktree: string, message: string): Promise<void>;
-	};
-	// A worktree's folder. Paths are relative to it, with `/`; one that
-	// leaves the folder or touches `.git` is refused.
-	readonly files: {
-		// The folder's entries; "" is the worktree's folder itself.
-		readDir(worktree: string, path: string): Promise<DirEntry[]>;
-		// A file's text; one that is not there, not UTF-8 text or too large to
-		// open says so.
-		read(worktree: string, path: string): Promise<FileContent>;
-		// A file's bytes, base64 encoded; missing and oversized files say so.
-		readBytes(worktree: string, path: string): Promise<FileBytes>;
-		// Fetches an HTTPS image after the user has agreed to load it.
-		fetchImage(url: string): Promise<RemoteImage>;
-		// Writes the text over the file at `version`, as `read` gave it, or
-		// makes the file when `version` is null. A file at another version is
-		// left alone and reported.
-		write(
-			worktree: string,
-			path: string,
-			text: string,
-			version: string | null,
-		): Promise<FileWrite>;
-		// A new empty file, with the folders its path needs.
-		create(worktree: string, path: string): Promise<void>;
-		// Moves a file or folder; never over something that exists.
-		rename(worktree: string, from: string, to: string): Promise<void>;
-		// Removes a file, or a folder with everything in it.
-		remove(worktree: string, path: string): Promise<void>;
-		// Calls `listener` after files change in the worktree, ignored folders
-		// aside, or after git's view of it does, as on staging.
-		watch(worktree: string, listener: () => void): Promise<Disposable>;
-	};
-	// Search across a worktree's files, as they are on disk.
-	readonly search: {
-		// The lines that match. The plugin has one search running per
-		// worktree: a newer one ends it, and it answers `superseded`. One that
-		// takes more than 10 seconds throws.
-		text(worktree: string, query: TextQuery): Promise<TextSearchResult>;
-	};
-	// JSON values the plugin keeps per worktree, across restarts, until the
-	// worktree is finished. State that must survive a reload goes here.
-	readonly storage: {
-		// Undefined when nothing is kept under the key. Check what comes back:
-		// an earlier version of the plugin may have stored it.
-		get(worktree: string, key: string): Promise<unknown>;
-		// Undefined removes the key.
-		set(worktree: string, key: string, value: unknown): Promise<void>;
-	};
 	// Lines go to the app's log file, tagged with the plugin's id.
 	readonly log: Logger;
 };

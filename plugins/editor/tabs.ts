@@ -1,3 +1,4 @@
+export type { TabsState } from "./lib/stored.ts";
 export {
 	activateTab,
 	closeTab,

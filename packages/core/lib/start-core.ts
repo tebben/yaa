@@ -10,11 +10,11 @@ import { createAgentContext } from "./agents/agent-context.ts";
 import { createAgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
 import { createCoreServer } from "./core-server.ts";
+import { createWorktreeRequests } from "./files/worktree-requests.ts";
 import { createWorktreeWatches } from "./files/worktree-watches.ts";
 import { createGitService } from "./git/git-service.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
-import { createPluginApiServer } from "./plugins/plugin-api-server.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
 import { createProjects } from "./projects/projects.ts";
 import { createWorktrees } from "./projects/worktrees.ts";
@@ -152,28 +152,16 @@ export const startCore = ({
 	};
 	projects.onChange(dropGone);
 	worktrees.onChange(dropGone);
-	const pluginApi = createPluginApiServer({
-		worktree,
-		git,
-		watches,
-		search: createTextSearch({ log }),
-		store: createPluginStore(db),
-		log,
-	});
 	const plugins = createPluginManager({
 		dir: pluginsDir,
 		dev,
 		log,
 		requestHost: requestPluginHost,
 		write,
-		serve: pluginApi.connect,
 		// A host runs only once a client or startup asks for a plugin, and
 		// `server` exists before either hears from it.
 		onEvent: (event) => server.emit("plugins.event", event),
-		onLost: () => {
-			watches.keep(new Set());
-			server.emit("plugins.reset", {});
-		},
+		onLost: () => server.emit("plugins.reset", {}),
 	});
 	// After the plugins, whose settings settings.json may hold too.
 	const settings = createAppSettings({
@@ -224,6 +212,14 @@ export const startCore = ({
 		worktrees,
 		states,
 		terminals,
+		watches,
+		worktreeRequests: createWorktreeRequests({
+			worktree,
+			git,
+			watches,
+			search: createTextSearch({ log }),
+			store: createPluginStore(db),
+		}),
 	});
 	log.info("core started", { pid: process.pid, dataDir });
 

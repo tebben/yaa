@@ -14,6 +14,7 @@ import type {
 import type { ListViews } from "../commands/index.ts";
 import type { CoreConnection } from "../core-connection.ts";
 import type { PanelHandlers } from "./panel-handlers.ts";
+import type { ViewWorktrees } from "./view-worktree.ts";
 
 export type ViewContextOptions = {
 	core: CoreConnection;
@@ -23,6 +24,7 @@ export type ViewContextOptions = {
 	keysFor(command: string): readonly string[];
 	openDocument(document: OpenDocument): void;
 	lists: ListViews;
+	worktrees: ViewWorktrees;
 	// The panel kind or overlay id of this view.
 	view: string;
 	plugin: string;
@@ -40,6 +42,7 @@ export const createViewContext = ({
 	keysFor,
 	openDocument,
 	lists,
+	worktrees,
 	view,
 	plugin,
 	declared,
@@ -56,6 +59,7 @@ export const createViewContext = ({
 	};
 
 	const context: ViewContext = {
+		...worktrees({ plugin, worktree: worktree.id, track }),
 		worktree,
 		backend: (protocol) => ({
 			async request(method, params) {

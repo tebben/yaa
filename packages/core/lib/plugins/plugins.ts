@@ -2,7 +2,6 @@ import { join } from "node:path";
 import { errorData, type Logger, type LogRecord } from "@yaa/contracts/log";
 import type { PluginEvent } from "@yaa/contracts/plugin-host-protocol";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
-import type { Port } from "@yaa/contracts/protocol";
 import type { SwitchedOff } from "@yaa/contracts/providers";
 import { type AgentLaunch, nodeLaunch } from "../agents/agent-launch.ts";
 import { createPluginHostSupervisor } from "./plugin-host-supervisor.ts";
@@ -20,7 +19,6 @@ export type PluginManagerOptions = {
 	// The host's log lines.
 	write(record: LogRecord): void;
 	// Serves the plugin API to a host.
-	serve(port: Port): void;
 	// An event a plugin's backend sends its UI.
 	onEvent(event: PluginEvent): void;
 	// The host went away, with everything its plugins held.
@@ -36,7 +34,6 @@ export const createPluginManager = ({
 	log,
 	requestHost,
 	write,
-	serve,
 	onEvent,
 	onLost,
 }: PluginManagerOptions) => {
@@ -66,7 +63,6 @@ export const createPluginManager = ({
 	const host = createPluginHostSupervisor({
 		requestHost,
 		write,
-		serve,
 		onEvent,
 		log,
 		// Everything the host had activated went with it.

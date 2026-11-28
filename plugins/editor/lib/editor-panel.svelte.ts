@@ -3,13 +3,14 @@ import type { Disposable } from "@yaa/contracts/protocol";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy, tick, untrack } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
-import { editorProtocol, type TabsState } from "../protocol.ts";
+import * as z from "zod";
 import { createDiffModels } from "./diff-models.svelte.ts";
 import { createDiffView } from "./diff-view.svelte.ts";
 import { createDocuments } from "./documents.svelte.ts";
 import { editorSettings } from "./editor-options.ts";
 import { createEditorView } from "./editor-view.svelte.ts";
 import { imageMime } from "./markdown-preview.svelte.ts";
+import { draft, readStored, storedTabs, type TabsState } from "./stored.ts";
 import {
 	activateTab,
 	closeTab,
@@ -31,8 +32,6 @@ const describe = (reason: unknown) =>
 // The editor panel: its tabs, which survive restarts, the file on screen and
 // the panel's commands. Call while the component sets up.
 export const createEditorPanel = (panel: PanelContext) => {
-	const server = panel.backend(editorProtocol);
-	const worktree = panel.worktree.id;
 	let tabs = $state.raw<TabsState>(NO_TABS);
 	const reading = new SvelteSet<string>();
 	const outlines = new SvelteSet<string>();
@@ -159,37 +158,24 @@ export const createEditorPanel = (panel: PanelContext) => {
 		const switched = next.active !== tabs.active;
 		if (switched) show(next);
 		else tabs = next;
-		server.request("saveTabs", { worktree, tabs: next }).catch(fail);
+		panel.storage.set("tabs", next).catch(fail);
 	};
 
-	const restored = server
-		.request("restore", { worktree })
-		.then(({ tabs: kept, drafts }) => {
-			documents.restore(drafts);
-			show(kept);
-			back = true;
-		});
+	const restored = Promise.all([
+		readStored(panel.storage, "tabs", storedTabs, NO_TABS),
+		readStored(panel.storage, "drafts", z.array(draft), []),
+	]).then(([kept, drafts]) => {
+		documents.restore(drafts);
+		show(kept);
+		back = true;
+	});
 	restored.catch(fail);
 	const whenRestored = (task: () => void) => {
 		restored.then(task).catch(fail);
 	};
 
-	const watch = () =>
-		server.request("watch", { worktree }).then((result) => {
-			unwatched = result.problem ?? undefined;
-		}, fail);
-	void watch();
-	server.subscribe("changed", (changed) => {
-		if (changed.worktree === worktree) {
-			documents.sync().catch(fail);
-			void diffs.load(
-				selectedTarget?.kind === "diff" ? selectedTarget : undefined,
-				diffModified,
-				active?.unreadable,
-			);
-		}
-	});
-	server.onRestart(() => {
+	// The disk changed, or may have.
+	const follow = () => {
 		void watch();
 		documents.sync().catch(fail);
 		void diffs.load(
@@ -197,7 +183,18 @@ export const createEditorPanel = (panel: PanelContext) => {
 			diffModified,
 			active?.unreadable,
 		);
-	});
+	};
+	const watching = panel.files.watch(follow);
+	const watch = () =>
+		watching.started().then(
+			() => {
+				unwatched = undefined;
+			},
+			(error: unknown) => {
+				unwatched = `Not updating on changes: ${describe(error)}`;
+			},
+		);
+	void watch();
 
 	$effect(() => {
 		view.display(
@@ -302,7 +299,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	};
 
 	const quickOpen = async () => {
-		const { files } = await server.request("list", { worktree });
+		const { files } = await panel.git.files();
 		panel.pick({
 			label: "Go to file",
 			placeholder: "Type a file name",
@@ -390,11 +387,11 @@ export const createEditorPanel = (panel: PanelContext) => {
 		async readImage(path: string) {
 			const mime = imageMime(path);
 			if (mime === undefined) throw new Error("Unsupported image type");
-			const result = await server.request("readBytes", { worktree, path });
+			const result = await panel.files.readBytes(path);
 			if (result.kind !== "bytes") throw new Error(result.kind);
 			return { data: result.data, mime };
 		},
-		fetchImage: (url: string) => server.request("fetchImage", { url }),
+		fetchImage: (url: string) => panel.files.fetchImage(url),
 		openMarkdownFile: (path: string) =>
 			select(openTab(tabs, { kind: "file", path }, false)),
 		get tabs() {

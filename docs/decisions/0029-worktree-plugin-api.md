@@ -4,7 +4,7 @@ Status: decided, 2026-11-26.
 
 Context: the files panel (M3 step 1) is the first plugin that works on a worktree. It needed a panel that knows its worktree, calls from a UI module to its backend, git and file access for the backend, keys for a tree inside a panel, and a file watcher that stays cheap beside `node_modules` (`docs/spec/03-plugins.md`, `docs/spec/07-editor-files-terminal.md`).
 
-Decision:
+Decision (the first two points superseded by `0052-views-ask-core-for-worktrees.md`):
 - **UI to backend.** A plugin defines its own protocol with `defineProtocol`; the backend serves it and a panel calls it. Core relays params, results and events without reading them, and each end checks them against the protocol. The protocol's events are the plugin's declared events, so the manifest lists none.
 - **Plugin API over core.** The plugin host asks core for worktrees, git and file operations over the port core already uses to call the host, in a second typed protocol. Plugins do not run git or touch the folder themselves, so git's queue, path checks and watching stay in one place.
 - **Panel commands.** A manifest command naming a `panel` runs in that panel's UI, for the open worktree, and can run only while that panel is there. Trees get their keys this way, so components still attach no key listeners.

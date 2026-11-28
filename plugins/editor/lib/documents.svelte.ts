@@ -2,9 +2,9 @@ import type { FileContent } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { editor } from "monaco-editor/editor";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
-import { type Draft, editorProtocol } from "../protocol.ts";
 import { diskChange } from "./disk.ts";
 import { createModel } from "./monaco.svelte.ts";
+import type { Draft } from "./stored.ts";
 
 // How long typing has to pause before unsaved text is stored.
 const DRAFT_DELAY_MS = 300;
@@ -36,7 +36,6 @@ const BOM = "\uFEFF";
 // The files the editor holds: their text, what is unsaved, and keeping them
 // in step with the disk.
 export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
-	const server = panel.backend(editorProtocol);
 	const worktree = panel.worktree.id;
 	const documents = new SvelteMap<string, Document>();
 	const dirty = new SvelteSet<string>();
@@ -74,7 +73,10 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		if (timer === undefined) return;
 		clearTimeout(timer);
 		timer = undefined;
-		server.request("saveDrafts", { worktree, drafts: unsaved() }).catch(fail);
+		const kept = unsaved();
+		panel.storage
+			.set("drafts", kept.length === 0 ? undefined : kept)
+			.catch(fail);
 	};
 	const persist = () => {
 		clearTimeout(timer);
@@ -142,7 +144,7 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		setDirty(path, false);
 	};
 
-	const read = (path: string) => server.request("read", { worktree, path });
+	const read = (path: string) => panel.files.read(path);
 
 	// Brings one file in step with the disk: loads it if it has no text yet.
 	const refresh = async (path: string) => {
@@ -198,7 +200,7 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		const saving = model.getAlternativeVersionId();
 		const text = textOf(model);
 		const send = (version: string | null) =>
-			server.request("write", { worktree, path, text, version });
+			panel.files.write(path, text, version);
 		let result = await send(deleted ? null : source.version);
 		if (result.kind === "changed" && overwrite) {
 			result = await send(result.version);

@@ -19,7 +19,20 @@ import type { Worktree } from "@yaa/contracts/projects";
 import type { Disposable, ProtocolDefinition } from "@yaa/contracts/protocol";
 import type { ProviderStatus } from "@yaa/contracts/providers";
 import type { Terminal, TerminalSize } from "@yaa/contracts/terminals";
-import type { EditorTarget } from "@yaa/contracts/worktree-files";
+import type { TextQuery, TextSearchResult } from "@yaa/contracts/text-search";
+import type {
+	DirEntry,
+	EditorTarget,
+	FileBytes,
+	FileContent,
+	FileWrite,
+	GitAction,
+	GitChange,
+	GitFiles,
+	GitSection,
+	GitSource,
+	RemoteImage,
+} from "@yaa/contracts/worktree-files";
 import type { Component } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
@@ -34,6 +47,74 @@ export type PluginBackendClient<P extends ProtocolDefinition> = Pick<
 
 // A widget that takes the keyboard for itself.
 export type CapturingWidget = "terminal" | "editor";
+
+// Git as it sees the view's worktree.
+export type ViewGit = {
+	files(): Promise<GitFiles>;
+	// The ignored files and folders; a folder ends with `/` and stands for
+	// everything in it.
+	ignored(): Promise<string[]>;
+	changes(): Promise<GitChange[]>;
+	read(source: GitSource, path: string): Promise<FileContent>;
+	change(
+		action: GitAction,
+		section: GitSection,
+		paths: readonly string[],
+	): Promise<void>;
+	commit(message: string): Promise<void>;
+};
+
+// A watch on the worktree's files.
+export type FileWatch = Disposable & {
+	// Resolves once changes are seen, and rejects with why they are not. After
+	// a rejection the next call tries again.
+	started(): Promise<void>;
+};
+
+// The folder of the view's worktree. Paths are relative to it, with `/`; one
+// that leaves the folder or touches `.git` is refused.
+export type ViewFiles = {
+	// The folder's entries; "" is the worktree's folder itself.
+	readDir(path: string): Promise<DirEntry[]>;
+	// A file's text; one that is not there, not UTF-8 text or too large to
+	// open says so.
+	read(path: string): Promise<FileContent>;
+	// A file's bytes, base64 encoded; missing and oversized files say so.
+	readBytes(path: string): Promise<FileBytes>;
+	// Fetches an HTTPS image after the user has agreed to load it.
+	fetchImage(url: string): Promise<RemoteImage>;
+	// Writes the text over the file at `version`, as `read` gave it, or makes
+	// the file when `version` is null. A file at another version is left alone
+	// and reported.
+	write(path: string, text: string, version: string | null): Promise<FileWrite>;
+	// A new empty file, with the folders its path needs.
+	create(path: string): Promise<void>;
+	// Moves a file or folder; never over something that exists.
+	rename(from: string, to: string): Promise<void>;
+	// Removes a file, or a folder with everything in it.
+	remove(path: string): Promise<void>;
+	// Calls `listener` after files change in the worktree, ignored folders
+	// aside, or after git's view of it does, as on staging; also after core
+	// started again, which may have missed changes.
+	watch(listener: () => void): FileWatch;
+};
+
+export type ViewSearch = {
+	// The lines of the worktree's files that match, as they are on disk. The
+	// plugin has one search running per worktree: a newer one ends it, and it
+	// answers `superseded`. One that takes more than 10 seconds fails.
+	text(query: TextQuery): Promise<TextSearchResult>;
+};
+
+// JSON values the plugin keeps for the view's worktree, across restarts,
+// until the worktree is finished. State that must survive a reload goes here.
+export type ViewStorage = {
+	// Undefined when nothing is kept under the key. Check what comes back: an
+	// earlier version of the plugin may have stored it.
+	get(key: string): Promise<unknown>;
+	// Undefined removes the key.
+	set(key: string, value: unknown): Promise<void>;
+};
 
 // A view's list or tree, which the app's list keys move through: J and K,
 // the arrows, and Ctrl N and P while typing.
@@ -234,6 +315,12 @@ export type ViewContext = {
 	// Gives the app's list keys to the view's list while the view is in front:
 	// its panel focused or its overlay open. One list per view.
 	list(navigation: ListNavigation): Disposable;
+	// The worktree's git, files and search, which core does, and what the
+	// plugin keeps for it. A plugin needs no backend for these.
+	readonly git: ViewGit;
+	readonly files: ViewFiles;
+	readonly search: ViewSearch;
+	readonly storage: ViewStorage;
 	readonly settings: PanelSettings;
 };
 

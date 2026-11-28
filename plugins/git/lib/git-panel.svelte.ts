@@ -5,7 +5,6 @@ import type {
 } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { tick } from "svelte";
-import { gitProtocol } from "../protocol.ts";
 import { changeRows } from "./change-rows.ts";
 
 const describe = (error: unknown) =>
@@ -14,8 +13,6 @@ const describe = (error: unknown) =>
 const SECTIONS: readonly GitSection[] = ["staged", "unstaged"];
 
 export const createGitPanel = (panel: PanelContext) => {
-	const server = panel.backend(gitProtocol);
-	const worktree = panel.worktree.id;
 	let changes = $state.raw<GitChange[]>([]);
 	let problem = $state<string>();
 	let message = $state("");
@@ -38,9 +35,12 @@ export const createGitPanel = (panel: PanelContext) => {
 			try {
 				do {
 					again = false;
-					const result = await server.request("list", { worktree });
-					changes = result.changes;
-					problem = result.problem ?? undefined;
+					const unwatched = await watching.started().then(
+						() => undefined,
+						(error: unknown) => `Not updating on changes: ${describe(error)}`,
+					);
+					changes = await panel.git.changes();
+					problem = unwatched;
 				} while (again);
 			} catch (error) {
 				problem = describe(error);
@@ -50,10 +50,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		})();
 		return reading;
 	};
-	server.subscribe("changed", (event) => {
-		if (event.worktree === worktree) void refresh();
-	});
-	server.onRestart(() => void refresh());
+	const watching = panel.files.watch(() => void refresh());
 	void refresh();
 
 	const run = async (task: () => Promise<void>) => {
@@ -103,7 +100,7 @@ export const createGitPanel = (panel: PanelContext) => {
 	const change = (action: GitAction, section: GitSection, paths: string[]) => {
 		const at = focused();
 		void run(async () => {
-			await server.request("change", { worktree, action, section, paths });
+			await panel.git.change(action, section, paths);
 		}).then(async () => {
 			if (at < 0) return;
 			await tick();
@@ -113,7 +110,7 @@ export const createGitPanel = (panel: PanelContext) => {
 	const commit = () => {
 		if (ofSection("staged").length === 0 || message.trim() === "") return;
 		void run(async () => {
-			await server.request("commit", { worktree, message });
+			await panel.git.commit(message);
 			message = "";
 		});
 	};

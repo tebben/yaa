@@ -6,6 +6,8 @@ import { createServer, type Server } from "@yaa/contracts/server";
 import type { AgentContext } from "./agents/agent-context.ts";
 import type { AgentInspector } from "./agents/agent-inspector.ts";
 import type { AgentSessions } from "./agents/agent-sessions.ts";
+import type { WorktreeRequestHandlers } from "./files/worktree-requests.ts";
+import type { WorktreeWatches } from "./files/worktree-watches.ts";
 import type { RecentLogs } from "./log/recent-logs.ts";
 import type { PluginManager } from "./plugins/plugins.ts";
 import type { Projects } from "./projects/projects.ts";
@@ -33,6 +35,8 @@ export type CoreServerOptions = {
 	states: StateTracker;
 	terminals: Terminals;
 	pick(target: PickTarget): Promise<string[]>;
+	worktreeRequests: WorktreeRequestHandlers;
+	watches: WorktreeWatches;
 };
 
 export const createCoreServer = ({
@@ -51,10 +55,13 @@ export const createCoreServer = ({
 	terminals,
 	pick,
 	recentLogs,
+	worktreeRequests,
+	watches,
 }: CoreServerOptions): Server<typeof coreProtocol> => {
 	const server = createServer(
 		coreProtocol,
 		{
+			...worktreeRequests,
 			"logs.recent": () => recentLogs.list(),
 			"settings.get": () => settings.current(),
 			"settings.set": (change) => {
@@ -179,6 +186,7 @@ export const createCoreServer = ({
 		},
 		{ onError: (error) => log.error("protocol error", errorData(error)) },
 	);
+	watches.onChange((worktree) => server.emit("files.changed", { worktree }));
 	agentContext.onChange(() => server.emit("context.changed", {}));
 	recentLogs.onAdd((line) => server.emit("logs.added", line));
 	settings.onChange((state) => server.emit("settings.changed", state));

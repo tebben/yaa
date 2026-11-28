@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { TabsState } from "../protocol.ts";
 import {
 	closeTab,
 	cycleTab,
@@ -7,6 +6,7 @@ import {
 	NO_TABS,
 	openTab,
 	reopenTab,
+	type TabsState,
 	tabLabels,
 	targetKey,
 } from "../tabs.ts";

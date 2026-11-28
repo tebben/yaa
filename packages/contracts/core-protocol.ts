@@ -36,6 +36,7 @@ import {
 	terminalSnapshot,
 	terminalView,
 } from "./terminals.ts";
+import { worktreeEvents, worktreeRequests } from "./worktree-protocol.ts";
 import { worktreeState } from "./worktree-state.ts";
 
 // The state of each worktree by its id; one that is not listed is idle.
@@ -182,6 +183,7 @@ export const coreProtocol = defineProtocol({
 			}),
 			result: z.object({ result: z.unknown() }),
 		},
+		...worktreeRequests,
 		// A worktree's terminals, oldest first; `terminals.changed` carries
 		// them again after each change.
 		"terminals.list": {
@@ -322,6 +324,7 @@ export const coreProtocol = defineProtocol({
 		},
 	},
 	events: {
+		...worktreeEvents,
 		"agent.event": sessionEvent,
 		"logs.added": numberedLogRecord,
 		"terminals.output": terminalOutput,
