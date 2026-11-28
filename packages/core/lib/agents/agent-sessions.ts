@@ -6,6 +6,7 @@ import type {
 	SessionEvent,
 } from "@yaa/contracts/agent-events";
 import type { CoreEvent } from "@yaa/contracts/core-events";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
 import {
 	applyPermissionMode,
@@ -56,9 +57,6 @@ type Chat = {
 	// agent has exited.
 	connection?: Connection;
 };
-
-const describe = (error: unknown) =>
-	error instanceof Error ? error.message : String(error);
 
 // The chats core holds, each with every event it has sent, so a client that
 // connects later reads the history (the renderer keeps no business state,
@@ -248,7 +246,7 @@ export const createAgentSessions = ({
 			(error: unknown) => {
 				// A chat forgotten meanwhile, with its worktree, keeps no events.
 				if (chats.get(id) === chat) {
-					push(id, chat, { type: "error", message: describe(error) });
+					push(id, chat, { type: "error", message: errorMessage(error) });
 				}
 				throw error;
 			},

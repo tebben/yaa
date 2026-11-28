@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { basename, isAbsolute } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { errorMessage } from "@yaa/contracts/errors";
 import type {
 	AddProjectResult,
 	Project,
 	Worktree,
 } from "@yaa/contracts/projects";
 import type { GitService } from "../git/git-service.ts";
+import { inTransaction } from "../storage/transaction.ts";
 import {
 	expandHome,
 	projectRow,
@@ -31,9 +33,6 @@ type ProjectsOptions = {
 	newId?: () => string;
 	now?: () => number;
 };
-
-const describe = (error: unknown) =>
-	error instanceof Error ? error.message : String(error);
 
 // The projects in the database (docs/spec/02-worktrees.md). A project is
 // stored by its main checkout, whichever of its folders was given, and the
@@ -96,7 +95,7 @@ export const createProjects = ({
 				checkout = await git.mainCheckout(path);
 				defaultBranch = await git.defaultBranch(checkout);
 			} catch (error) {
-				return { problem: describe(error) };
+				return { problem: errorMessage(error) };
 			}
 			if (selectByPath.get(checkout) !== undefined) {
 				return { problem: `${checkout} is already in the list` };
@@ -111,10 +110,10 @@ export const createProjects = ({
 				permissionMode: "ask",
 			};
 			const at = now();
-			db.exec("BEGIN");
-			insert.run(id, checkout, basename(checkout), defaultBranch, at);
-			insertMain.run(main.id, id, defaultBranch, checkout, at);
-			db.exec("COMMIT");
+			inTransaction(db, () => {
+				insert.run(id, checkout, basename(checkout), defaultBranch, at);
+				insertMain.run(main.id, id, defaultBranch, checkout, at);
+			});
 			changed();
 			return {
 				project: {

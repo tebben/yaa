@@ -1,11 +1,9 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import { type Disposable, ProtocolError } from "@yaa/contracts/protocol";
 import type { Terminal } from "@yaa/contracts/terminals";
 import type { TerminalLink, TerminalScreen } from "@yaa/plugin-api/ui";
 import type { CoreConnection } from "../core-connection.ts";
 import { createTerminalFeed } from "./terminal-feed.ts";
-
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
 
 // The renderer's side of core's terminals, for the panels that show them.
 export const createTerminalLinks = ({ client, onRestart }: CoreConnection) => {
@@ -23,7 +21,7 @@ export const createTerminalLinks = ({ client, onRestart }: CoreConnection) => {
 		};
 	};
 	const failed = (screen: TerminalScreen) =>
-		unlessLost((reason) => screen.fail(describe(reason)));
+		unlessLost((reason) => screen.fail(errorMessage(reason)));
 	const send = (request: Promise<unknown>, screen: TerminalScreen) => {
 		request.catch(failed(screen));
 	};

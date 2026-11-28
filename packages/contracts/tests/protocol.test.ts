@@ -1,9 +1,9 @@
+import { createPortPair } from "@yaa/contracts/port-pair";
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import { createClient } from "../client.ts";
 import { defineProtocol, ProtocolError } from "../protocol.ts";
 import { createServer, type Handlers } from "../server.ts";
-import { createPortPair } from "./port-pair.ts";
 
 const testProtocol = defineProtocol({
 	requests: {

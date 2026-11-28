@@ -1,0 +1,47 @@
+import type { CoreProtocol } from "@yaa/contracts/core-protocol";
+import type { projectRequests } from "@yaa/contracts/project-protocol";
+import type { Handlers } from "@yaa/contracts/server";
+import type { AgentSessions } from "../agents/agent-sessions.ts";
+import type { StateTracker } from "../state/state-tracker.ts";
+import type { Projects } from "./projects.ts";
+import type { Worktrees } from "./worktrees.ts";
+
+type Options = {
+	agents: AgentSessions;
+	projects: Projects;
+	worktrees: Worktrees;
+	states: StateTracker;
+};
+
+export const createProjectRequests = ({
+	agents,
+	projects,
+	worktrees,
+	states,
+}: Options): Pick<Handlers<CoreProtocol>, keyof typeof projectRequests> => ({
+	"projects.list": () => ({ projects: projects.list() }),
+	"projects.add": ({ path }) => projects.add(path),
+	"projects.remove": ({ id }) => {
+		projects.remove(id);
+		return {};
+	},
+	"projects.branches": async ({ id }) => ({
+		branches: await worktrees.branches(id),
+	}),
+	"worktrees.create": (params) => worktrees.create(params),
+	"worktrees.status": ({ id }) => worktrees.status(id),
+	"worktrees.finishCheck": ({ id }) => worktrees.finishCheck(id),
+	"worktrees.finish": ({ id, action, force }) =>
+		worktrees.finish(id, action, force),
+	"worktrees.reopen": ({ id }) => worktrees.reopen(id),
+	"worktrees.setPermissionMode": async ({ id, mode }) => {
+		worktrees.setPermissionMode(id, mode);
+		await agents.permissionModeChanged(id);
+		return {};
+	},
+	"worktrees.states": () => ({ states: states.states() }),
+	"worktrees.setDone": ({ id, done }) => {
+		states.append({ type: "worktree.done.set", worktree: id, done });
+		return {};
+	},
+});

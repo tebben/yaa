@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type { FileListing } from "./file-listing.svelte.ts";
 import { parentOf, type Row } from "./file-tree.ts";
 
@@ -18,9 +19,6 @@ type FileEditsOptions = {
 	// else on the row that had it.
 	leave(path?: string): void;
 };
-
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
 
 export const createFileEdits = ({
 	files,
@@ -47,7 +45,7 @@ export const createFileEdits = ({
 			await change();
 			return true;
 		} catch (error) {
-			refused = describe(error);
+			refused = errorMessage(error);
 			return false;
 		}
 	};

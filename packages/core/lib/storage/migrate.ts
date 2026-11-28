@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import * as z from "zod";
+import { inTransaction } from "./transaction.ts";
 
 // One SQL script per schema version: the first entry takes an empty database
 // to version 1, the second to 2, and so on. Append only: never edit or
@@ -22,13 +23,12 @@ export const migrate = (db: DatabaseSync, migrations: Migrations): void => {
 	}
 	migrations.slice(current).forEach((sql, index) => {
 		const version = current + index + 1;
-		db.exec("BEGIN");
 		try {
-			db.exec(sql);
-			db.exec(`PRAGMA user_version = ${version}`);
-			db.exec("COMMIT");
+			inTransaction(db, () => {
+				db.exec(sql);
+				db.exec(`PRAGMA user_version = ${version}`);
+			});
 		} catch (error) {
-			db.exec("ROLLBACK");
 			throw new Error(`Migration to schema version ${version} failed`, {
 				cause: error,
 			});

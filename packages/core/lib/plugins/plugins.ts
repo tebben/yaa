@@ -90,6 +90,13 @@ export const createPluginManager = ({
 				log.info(`plugin ${plugin.id} activated`);
 			})();
 			activations.set(plugin.id, activation);
+			// The next use tries again.
+			const started = activation;
+			started.catch(() => {
+				if (activations.get(plugin.id) === started) {
+					activations.delete(plugin.id);
+				}
+			});
 		}
 		return activation;
 	};

@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type { TextSearchResult } from "@yaa/contracts/text-search";
 import type { OverlayContext } from "@yaa/plugin-api/ui";
 import { onDestroy, tick } from "svelte";
@@ -21,9 +22,6 @@ const DEFAULT_TOGGLES: SearchToggles = {
 type Results =
 	| Exclude<TextSearchResult, { kind: "superseded" }>
 	| { kind: "failed"; message: string };
-
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
 
 // The search popup: the query and toggles, the search they run, the selected
 // match and the popup's keys. All three are kept per worktree. Call while the
@@ -74,7 +72,7 @@ export const createSearch = (overlay: OverlayContext) => {
 			},
 			(reason: unknown) => {
 				if (sent !== latest) return;
-				show({ kind: "failed", message: describe(reason) });
+				show({ kind: "failed", message: errorMessage(reason) });
 			},
 		);
 	};
@@ -96,7 +94,7 @@ export const createSearch = (overlay: OverlayContext) => {
 			void tick().then(() => field?.select());
 		},
 		(reason: unknown) => {
-			results = { kind: "failed", message: describe(reason) };
+			results = { kind: "failed", message: errorMessage(reason) };
 		},
 	);
 

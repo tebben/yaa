@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type { Worktree } from "@yaa/contracts/projects";
 import { coreSettings } from "@yaa/contracts/settings";
 import type { NamingRules } from "@yaa/contracts/worktree-name";
@@ -22,9 +23,6 @@ type WorktreesOptions = {
 
 const settings = z.object(coreSettings);
 
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
-
 // A worktree on its way: the branch it is making, under its project.
 export type Pending = { project: string; branch: string };
 
@@ -41,7 +39,8 @@ export const createWorktrees = ({
 	let creating = $state.raw<readonly Pending[]>([]);
 	let finishing = $state.raw<ReadonlySet<string>>(new Set());
 
-	const fail = (reason: unknown) => report(`Worktrees: ${describe(reason)}`);
+	const fail = (reason: unknown) =>
+		report(`Worktrees: ${errorMessage(reason)}`);
 	const readRules = (values: Record<string, unknown>) => {
 		const read = settings.parse(values);
 		rules = {

@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type { DiscoveredItem, Discovery, PluginContext } from "@yaa/plugin-api";
 import * as z from "zod";
 
@@ -43,7 +44,7 @@ const readJson = async <T extends z.ZodType>(
 	try {
 		return schema.parse(JSON.parse(text));
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
+		const reason = errorMessage(error);
 		throw new Error(`Cannot read ${path}: ${reason}`);
 	}
 };

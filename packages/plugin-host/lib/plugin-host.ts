@@ -13,6 +13,7 @@ import { createServer, type Handlers } from "@yaa/contracts/server";
 import type {
 	AgentProvider,
 	CommandHandler,
+	Disposable,
 	PluginContext,
 } from "@yaa/plugin-api";
 import { backendModule } from "./backend-module.ts";
@@ -48,6 +49,14 @@ const serviceOf = <P extends ProtocolDefinition>(
 // activation, calls the command handlers it registers and what it serves its
 // UI, and gives it the plugin API, which the core answers. Plugin state
 // lives in this process only, so the core can restart it after a crash.
+const track = (
+	registered: Set<Disposable>,
+	disposable: Disposable,
+): Disposable => {
+	registered.add(disposable);
+	return disposable;
+};
+
 export const startPluginHost = (port: Port) => {
 	const active = new Set<string>();
 	const handlers = new Map<string, CommandHandler>();
@@ -71,10 +80,19 @@ export const startPluginHost = (port: Port) => {
 				// Marked first: a plugin whose activate throws stays failed until
 				// the host restarts, rather than registering twice on a retry.
 				active.add(id);
-				const module = backendModule.parse(
-					await import(pathToFileURL(main).href),
-				);
-				await module.activate(context(id, declared));
+				// What this activation registers, undone when it fails, so the
+				// next one starts clean.
+				const registered = new Set<Disposable>();
+				try {
+					const module = backendModule.parse(
+						await import(pathToFileURL(main).href),
+					);
+					await module.activate(context(id, declared, registered));
+				} catch (error) {
+					active.delete(id);
+					for (const registration of registered) registration.dispose();
+					throw error;
+				}
 				return {};
 			},
 			"command.run": async ({ command }) => {
@@ -115,8 +133,13 @@ export const startPluginHost = (port: Port) => {
 
 	// Registers what a plugin's manifest declares, once.
 	const registrar =
-		<T>(plugin: string, declared: readonly string[], into: Map<string, T>) =>
-		(name: string, value: T) => {
+		<T>(
+			plugin: string,
+			declared: readonly string[],
+			into: Map<string, T>,
+			registered: Set<Disposable>,
+		) =>
+		(name: string, value: T): Disposable => {
 			if (!declared.includes(name)) {
 				throw new Error(
 					`Plugin ${plugin} registered ${name}, which its manifest does not contribute`,
@@ -124,33 +147,41 @@ export const startPluginHost = (port: Port) => {
 			}
 			if (into.has(name)) throw new Error(`${name} is registered twice`);
 			into.set(name, value);
-			return {
+			return track(registered, {
 				dispose() {
 					if (into.get(name) === value) into.delete(name);
 				},
-			};
+			});
 		};
 
 	const context = (
 		id: string,
 		declared: { commands: string[]; providers: string[] },
+		registered: Set<Disposable>,
 	): PluginContext => ({
 		id,
-		commands: { register: registrar(id, declared.commands, handlers) },
-		providers: { register: registrar(id, declared.providers, providers) },
+		commands: {
+			register: registrar(id, declared.commands, handlers, registered),
+		},
+		providers: {
+			register: registrar(id, declared.providers, providers, registered),
+		},
 		programs,
 		userFiles,
 		serve(protocol, served) {
 			if (services.has(id)) throw new Error(`Plugin ${id} serves twice`);
 			const service = serviceOf(id, protocol, served);
 			services.set(id, service);
+			const serving = track(registered, {
+				dispose() {
+					if (services.get(id) === service) services.delete(id);
+				},
+			});
 			return {
 				emit(event, payload) {
 					server.emit("plugin.event", { plugin: id, event, payload });
 				},
-				dispose() {
-					if (services.get(id) === service) services.delete(id);
-				},
+				dispose: serving.dispose,
 			};
 		},
 		log: createLogger(

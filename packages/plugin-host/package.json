@@ -4,7 +4,8 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		"./main": "./main.ts"
+		"./main": "./main.ts",
+		"./start": "./start.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

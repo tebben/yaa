@@ -1,4 +1,5 @@
-import type { Port } from "../protocol.ts";
+// Two connected in-memory ports, for tests that talk over a protocol.
+import type { Port } from "./protocol.ts";
 
 // Two connected in-memory ports. Delivery is asynchronous and cloned, like a
 // real MessagePort, so tests see the same ordering and copying.

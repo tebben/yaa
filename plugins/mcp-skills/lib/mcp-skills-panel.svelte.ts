@@ -1,9 +1,7 @@
 import type { ContextKind, ContextLayer } from "@yaa/contracts/agent-context";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { PanelContext, WorktreeAgentContext } from "@yaa/plugin-api/ui";
 import { LAYER_CHOICES, type ListedProvider, toggleList } from "./rows.ts";
-
-const describe = (reason: unknown) =>
-	reason instanceof Error ? reason.message : String(reason);
 
 const LISTS: readonly { kind: ContextKind; title: string }[] = [
 	{ kind: "mcpServers", title: "MCP servers" },
@@ -18,7 +16,7 @@ export const createMcpSkillsPanel = (panel: PanelContext) => {
 	let layer = $state<ContextLayer>("worktree");
 	let failure = $state<string>();
 	const failed = (reason: unknown) => {
-		failure = describe(reason);
+		failure = errorMessage(reason);
 	};
 
 	panel.agents.providers().then((listed) => {

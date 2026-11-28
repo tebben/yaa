@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type { EditorTarget, FileContent } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { editor } from "monaco-editor/editor";
@@ -101,7 +102,7 @@ export const createDiffModels = (
 				});
 			} catch (error) {
 				if (revision !== generation) return;
-				problem = error instanceof Error ? error.message : String(error);
+				problem = errorMessage(error);
 				replace(undefined);
 				fail(error);
 			}

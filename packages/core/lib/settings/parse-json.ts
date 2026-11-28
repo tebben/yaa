@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import type { FileProblem } from "@yaa/contracts/file-problem";
 
 export type ParsedJson =
@@ -11,7 +12,7 @@ export const parseJson = (text: string | undefined): ParsedJson => {
 	try {
 		return { kind: "json", data: JSON.parse(text) };
 	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
+		const message = errorMessage(error);
 		return { kind: "invalid", problem: { path: [], message } };
 	}
 };
