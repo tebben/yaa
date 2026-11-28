@@ -1,4 +1,5 @@
 import { defineProtocol } from "@yaa/contracts/protocol";
+import { textQuery, textSearchResult } from "@yaa/contracts/text-search";
 import {
 	editorTarget,
 	fileBytes,
@@ -29,7 +30,18 @@ export const draft = z.object({
 	version: z.string().nullable(),
 });
 
-// What the panel asks of the backend.
+const { text: _text, ...toggles } = textQuery.shape;
+export const searchToggles = z.object(toggles);
+
+// A worktree's search as it was left: what was typed, the toggles and the
+// selected match.
+export const searchMemory = z.object({
+	text: z.string(),
+	toggles: searchToggles,
+	selected: z.object({ path: z.string(), line: z.number() }).nullable(),
+});
+
+// What the panel and the search popup ask of the backend.
 export const editorProtocol = defineProtocol({
 	requests: {
 		// The worktree's files, to pick one from.
@@ -59,6 +71,19 @@ export const editorProtocol = defineProtocol({
 			}),
 			result: fileWrite,
 		},
+		search: {
+			params: z.object({ ...inWorktree, query: textQuery }),
+			result: textSearchResult,
+		},
+		// The worktree's search as it was left, null when there is none.
+		restoreSearch: {
+			params: z.object(inWorktree),
+			result: z.object({ search: searchMemory.nullable() }),
+		},
+		saveSearch: {
+			params: z.object({ ...inWorktree, search: searchMemory }),
+			result: done,
+		},
 		// What was open in the worktree.
 		restore: {
 			params: z.object(inWorktree),
@@ -86,3 +111,4 @@ export const editorProtocol = defineProtocol({
 
 export type TabsState = z.infer<typeof tabsState>;
 export type Draft = z.infer<typeof draft>;
+export type SearchToggles = z.infer<typeof searchToggles>;

@@ -140,6 +140,7 @@ export const coreSettings = {
 			"ctrl+shift+l",
 			"ctrl+shift+f",
 			"ctrl+shift+n",
+			"ctrl+shift+s",
 			"alt+j",
 			"alt+k",
 			"alt+a",

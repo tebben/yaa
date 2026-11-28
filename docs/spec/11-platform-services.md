@@ -30,7 +30,7 @@ An OS notification and a tray or dock badge when a worktree needs attention, a r
 
 Lands in: M3 for text search; search across transcripts, annotations and runs: Later.
 
-- Text search across the active worktree through ripgrep, with results as a panel and a key to open each hit.
+- Text search across the active worktree in a popup with a preview of each match (`07-editor-files-terminal.md`, Text search).
 - A search across chat transcripts, annotations and runs, backed by the local database.
 
 ## Conflicts, rebase and stash

@@ -19,6 +19,41 @@ Lands in: M3.
 - Line numbers count from the cursor's line by default, which shows its own number, so vim counts such as 5j read off the gutter; the `editor.lineNumbers` setting switches to absolute numbers or none.
 - The editor's settings page (`11-platform-services.md`) sets its font (empty follows the app's code font), font size, line height, ligatures, line wrap and its column, line numbers, whitespace, the current line's highlight, minimap, sticky scroll, indent guides, coloured bracket pairs, scrolling past the last line, indentation (detected, tab size, spaces), the cursor's style, blinking and movement, smooth scrolling and vim keys. A change applies to open editors at once.
 
+**Text search**
+
+A popup over the active worktree, part of the editor plugin, which owns Monaco (`03-plugins.md`, Overlays; look in `docs/design/ui.md`). It adds no panel and no panel bar icon.
+
+- Ctrl Shift S, or Search in files in the palette, opens it whenever a worktree's grid is on screen, with focus anywhere, Monaco and the terminal included. Escape or a click on the backdrop closes it and gives focus back to where it was.
+- Focus stays in the search field: clicking a row, a toggle or the preview does not take it.
+- Results follow typing after 150 ms; an empty field shows none. A new query cancels the search before it, and old results stay on screen until the new ones arrive.
+- The query is literal text with smart case: all lower case matches any case, a capital makes the search case-sensitive. Toggles beside the title, marked while on:
+
+| Toggle | Key | Default |
+| --- | --- | --- |
+| Match case | Alt C | off (smart case) |
+| Whole word | Alt W | off |
+| Regular expression | Alt R | off |
+| Hidden files | Alt H | on |
+| Ignored files | Alt I | off |
+
+- The search reads the disk through ripgrep, so unsaved editor text is not found. `.git` is never searched, binary files and files over 10 MB (which the editor does not open) are skipped, links are not followed, and a line or path that is not UTF-8 is left out. Multiline search is not offered.
+- At most 2,000 matching lines; with more, the counter beside the field reads `2000+`. An invalid regular expression shows ripgrep's message in place of the results, as does a search that fails or takes more than 10 seconds. Files ripgrep cannot read are left out and logged when others match; when none does, its message shows.
+- One row per matching line, sorted by path and line: file icon, path with its middle folders cut to `…` when long, `:line:column` of the first match, then the line in the mono font with its matches highlighted (the first 1,000 of them). A row never wraps, and a long line is cut to an excerpt around the first match. No matches shows "No matches". The list is virtualized.
+- The first row is selected after each new result, and the selected row stays in view. A click selects a row.
+- The preview, titled with the file name, shows the selected match's file in a read-only Monaco editor with the app theme and the editor's settings, but absolute line numbers, no minimap, no wrapping and no vim keys. Every match of that file in the results is highlighted, the selected line more strongly, and that line is scrolled to the centre on each change of selection. A file that is gone, binary or too large says so.
+- Keys while it is open:
+
+| Key | Does |
+| --- | --- |
+| Arrow down, Ctrl J, Ctrl N | next match, wrapping |
+| Arrow up, Ctrl K, Ctrl P | previous match, wrapping |
+| Enter, or a double click | close, open the file in a kept editor tab with the match selected, focus the editor |
+| Ctrl D, Ctrl U | scroll the preview half a page down, up |
+| Alt C, W, R, H, I | toggles |
+| Escape | close |
+
+- The query, the toggles and the selected match are kept per worktree in plugin storage. Reopening shows them with the query selected, so typing replaces it, runs the search again, and selects the same path and line if it is still there.
+
 **Files panel**
 
 - A tree of the active worktree, folders first, navigable with arrow or vim keys: Down or J and Up or K move, Right or L expands a folder and then steps into it, Left or H collapses it or steps out, and Enter opens: a folder expands or collapses, a file opens in the editor (see Editor above).

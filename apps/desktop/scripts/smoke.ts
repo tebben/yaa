@@ -6,7 +6,8 @@
 // which filters on /, follows the folder and makes and deletes a file, a file
 // opens from it in the editor, is edited and saved with vim keys, and another
 // by quick open, a command runs in the terminal, which keeps Ctrl W and is
-// still there after a reload, the palette runs the hello plugin's command, and
+// still there after a reload, text search opens from the terminal and opens a
+// match in the editor, the palette runs the hello plugin's command, and
 // the fake agent plays a turn into the chat panel, with the worktree's state
 // following it, then a turn of markdown picked as a slash command, whose file
 // link opens the editor. A second worktree is opened, where the fake agent
@@ -683,6 +684,48 @@ const useTerminal = async (page: Connection, dataDir: string) => {
 	await runInTerminal(page, 'echo "$SMOKE"', out("same"), "same\n");
 };
 
+const SEARCH_FILES: Key = {
+	key: "S",
+	code: "KeyS",
+	keyCode: 83,
+	modifiers: CTRL_SHIFT,
+};
+const SEARCH_POPUP = `document.querySelector('[role="dialog"][aria-label="Search"]')`;
+
+// From the terminal, a key opens the search popup, whose field takes what is
+// typed; the match shows highlighted in the preview, and Enter opens it in the
+// editor with the match selected.
+const useSearch = async (page: Connection, repo: string) => {
+	await writeFile(
+		join(repo, "haystack.ts"),
+		"export const hay = 1;\nexport const needle = 2;\n",
+	);
+	await waitFor(page, TERMINAL_INPUT);
+	await evaluate(page, `${TERMINAL_INPUT}.focus()`, z.undefined());
+	await press(page, SEARCH_FILES);
+	await waitFor(
+		page,
+		`document.activeElement === ${SEARCH_POPUP}?.querySelector("input")`,
+	);
+	await type(page, "needle");
+	await waitFor(
+		page,
+		`${SEARCH_POPUP}.querySelector('[role="option"][aria-selected="true"]')?.title === "haystack.ts:2:14"`,
+	);
+	await waitFor(
+		page,
+		`${SEARCH_POPUP}.querySelector(".monaco-editor .search-match.selected")`,
+	);
+	await press(page, ENTER);
+	await waitFor(page, `!${SEARCH_POPUP}`);
+	await waitFor(page, editorTab("haystack.ts"));
+	await waitFor(page, editorShows("needle"));
+	await waitFor(
+		page,
+		`document.activeElement?.closest(".monaco-editor") && (${DOCK}).querySelector(".monaco-editor .selected-text")`,
+	);
+};
+
 // A repository with one commit on main, added as a project to the data
 // folder the app is about to use, whose worktrees go into the data folder.
 // Its steps copy an ignored file into a new worktree, write the worktree's
@@ -1006,6 +1049,8 @@ try {
 	);
 	await useTerminal(first.page, dataDir);
 	console.log("The terminal ran commands and came back after a reload.");
+	await useSearch(first.page, join(dataDir, "repo"));
+	console.log("Text search found a line from the terminal and opened it.");
 	await runPluginCommand(first.page, logFile);
 	console.log("The palette ran the hello plugin's command.");
 	await playFakeTurn(first.page);

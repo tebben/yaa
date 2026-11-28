@@ -274,10 +274,17 @@ export const createEditorPanel = (panel: PanelContext) => {
 		const target = next.open.find(
 			(tab) => targetKey(tab.target) === next.active,
 		)?.target;
-		if (target !== undefined && to?.at !== undefined)
+		// Going to a place in a file leaves its read view.
+		const leftReading =
+			target !== undefined &&
+			to?.at !== undefined &&
 			reading.delete(target.path);
 		update(next);
-		if (target?.kind === "file") goTo(target.path, to);
+		// The text editor is hidden while the file is read, and takes focus only
+		// once it shows.
+		if (target?.kind === "file" && leftReading) {
+			void tick().then(() => goTo(target.path, to));
+		} else if (target?.kind === "file") goTo(target.path, to);
 		else if (target?.kind === "diff" && to?.focus !== false)
 			void tick().then(() => diffView.focus());
 	};

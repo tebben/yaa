@@ -3,7 +3,7 @@
 import type { Disposable, PluginBackend } from "@yaa/plugin-api";
 import * as z from "zod";
 import { targetKey } from "./lib/tabs.ts";
-import { draft, editorProtocol, tabsState } from "./protocol.ts";
+import { draft, editorProtocol, searchMemory, tabsState } from "./protocol.ts";
 
 const describe = (error: unknown) =>
 	error instanceof Error ? error.message : String(error);
@@ -29,6 +29,7 @@ export const activate: PluginBackend["activate"] = ({
 	git,
 	files,
 	storage,
+	search,
 	log,
 }) => {
 	const watches = new Map<string, Promise<Disposable>>();
@@ -62,6 +63,14 @@ export const activate: PluginBackend["activate"] = ({
 		fetchImage: ({ url }) => files.fetchImage(url),
 		write: ({ worktree, path, text, version }) =>
 			files.write(worktree, path, text, version),
+		search: ({ worktree, query }) => search.text(worktree, query),
+		restoreSearch: async ({ worktree }) => ({
+			search: await stored(worktree, "search", searchMemory.nullable(), null),
+		}),
+		async saveSearch({ worktree, search: kept }) {
+			await storage.set(worktree, "search", kept);
+			return {};
+		},
 		async restore({ worktree }) {
 			const [tabs, drafts] = await Promise.all([
 				stored(worktree, "tabs", z.union([tabsState, oldTabs]), NO_TABS),

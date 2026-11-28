@@ -64,6 +64,53 @@
 			{
 				"id": "editor.cancel",
 				"panel": "editor"
+			},
+			{
+				"id": "editor.search",
+				"title": "Search in files",
+				"category": "Editor",
+				"overlay": "editor.search",
+				"reveal": true
+			},
+			{
+				"id": "editor.search.next",
+				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.search.previous",
+				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.search.open",
+				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.search.scrollDown",
+				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.search.scrollUp",
+				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.search.matchCase",
+				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.search.wholeWord",
+				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.search.regex",
+				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.search.hidden",
+				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.search.ignored",
+				"overlay": "editor.search"
 			}
 		],
 		"keybindings": [
@@ -111,6 +158,67 @@
 			{
 				"key": "escape",
 				"command": "editor.cancel"
+			},
+			{
+				"key": "ctrl+shift+s",
+				"command": "editor.search",
+				"global": true
+			},
+			{
+				"key": "arrowdown",
+				"command": "editor.search.next"
+			},
+			{
+				"key": "ctrl+j",
+				"command": "editor.search.next"
+			},
+			{
+				"key": "ctrl+n",
+				"command": "editor.search.next"
+			},
+			{
+				"key": "arrowup",
+				"command": "editor.search.previous"
+			},
+			{
+				"key": "ctrl+k",
+				"command": "editor.search.previous"
+			},
+			{
+				"key": "ctrl+p",
+				"command": "editor.search.previous"
+			},
+			{
+				"key": "enter",
+				"command": "editor.search.open"
+			},
+			{
+				"key": "ctrl+d",
+				"command": "editor.search.scrollDown"
+			},
+			{
+				"key": "ctrl+u",
+				"command": "editor.search.scrollUp"
+			},
+			{
+				"key": "alt+c",
+				"command": "editor.search.matchCase"
+			},
+			{
+				"key": "alt+w",
+				"command": "editor.search.wholeWord"
+			},
+			{
+				"key": "alt+r",
+				"command": "editor.search.regex"
+			},
+			{
+				"key": "alt+h",
+				"command": "editor.search.hidden"
+			},
+			{
+				"key": "alt+i",
+				"command": "editor.search.ignored"
 			}
 		],
 		"panels": [
@@ -119,6 +227,12 @@
 				"title": "Editor",
 				"icon": "icon.svg",
 				"opensFiles": true
+			}
+		],
+		"overlays": [
+			{
+				"id": "editor.search",
+				"title": "Search"
 			}
 		],
 		"settings": {

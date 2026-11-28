@@ -43,6 +43,9 @@ export const createEditorView = (
 				endColumn: column + length,
 			};
 			view.setSelection(range);
+			// Shown only now, the editor has not measured itself yet, and would
+			// centre on the size it had while hidden.
+			view.layout();
 			view.revealRangeInCenter(range);
 		}
 		if (focus) view.focus();
