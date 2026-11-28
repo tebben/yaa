@@ -175,7 +175,6 @@ export const coreSettings = {
 			"alt+a",
 			"ctrl+`",
 			"ctrl+shift+~",
-			"escape",
 			"ctrl+p",
 			"ctrl+s",
 			"ctrl+w",

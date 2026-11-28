@@ -92,8 +92,12 @@ describe("the built-in plugins' keys", () => {
 			const own = bindings.filter(
 				({ command }) => commands.get(command)?.panel === widget,
 			);
+			// Escape is the widget's. Its panel's own Escape applies where focus
+			// is outside it, as on the editor's question before closing.
 			expect(
-				own.map(({ key }) => key).filter((k) => !given.includes(k)),
+				own
+					.map(({ key }) => key)
+					.filter((key) => key !== "escape" && !given.includes(key)),
 			).toEqual([]);
 		});
 	}
