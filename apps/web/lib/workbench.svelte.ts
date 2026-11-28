@@ -2,10 +2,15 @@ import type { Context } from "@yaa/commands/when";
 import { isParked, isTextEntry, isTextField } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import { appCommands, panelCommands } from "./app-commands.ts";
-import { createCommands, defaultKeybindings } from "./commands/index.ts";
+import {
+	createCommands,
+	defaultKeybindings,
+	overlayLayer,
+} from "./commands/index.ts";
 import type { CoreConnection } from "./core-connection.ts";
 import { createRegions } from "./focus/index.ts";
 import { createLayouts } from "./layout.svelte.ts";
+import { createOverlays } from "./overlays/index.ts";
 import { createPalette } from "./palette/index.ts";
 import { panelKinds } from "./panels/index.ts";
 import { createPlugins } from "./plugins/index.ts";
@@ -33,6 +38,12 @@ export const createWorkbench = (core: CoreConnection) => {
 	const unreachable = (reason: unknown) =>
 		report(`Core unreachable: ${describe(reason)}`);
 
+	// The grid is on screen in a worktree's view, under no settings screen.
+	const overlays = createOverlays({
+		onScreen: () =>
+			settings.open || dock() === undefined ? undefined : projects.worktree?.id,
+		mount: (id, worktree, close) => plugins.mountOverlay(id, worktree, close),
+	});
 	const plugins = createPlugins({
 		core,
 		terminals: createTerminalLinks(core),
@@ -53,6 +64,11 @@ export const createWorkbench = (core: CoreConnection) => {
 		// Docks and the palette come later; plugins reach for them only once a
 		// panel or command runs.
 		dock: (id) => layouts.docks.get(id),
+		overlays: {
+			openId: () => overlays.open?.id,
+			onScreen: overlays.onScreen,
+			show: overlays.show,
+		},
 		pick: (source) => palette.pick(source),
 		keysFor: (command) => commands.keysFor(command),
 	});
@@ -100,11 +116,15 @@ export const createWorkbench = (core: CoreConnection) => {
 		textField: isTextField(document.activeElement),
 		"focus.parked": isParked(document.activeElement),
 		"settings.open": settings.open,
+		"overlay.id": overlays.open?.id,
 	});
 	const commands = createCommands({
 		client,
 		context,
-		paletteOpen: () => palette.open,
+		topLayer: () => {
+			if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
+			return palette.open ? "palette" : undefined;
+		},
 	});
 	const palette = createPalette({
 		commands: () => commands.listed(context()),
@@ -116,6 +136,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		commands: appCommands({
 			dock,
 			palette,
+			overlays,
 			regions,
 			// Hiding the menu while it has focus hands focus to the grid.
 			toggleMenu: () => {
@@ -182,6 +203,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		regions,
 		commands,
 		palette,
+		overlays,
 		plugins,
 		get menuOpen() {
 			return menuOpen;

@@ -10,6 +10,7 @@ const HORIZONTAL_LIST = "focus.list == horizontal && !inputFocus";
 export const defaultKeybindings: readonly Keybinding[] = [
 	{ key: "ctrl+shift+p", command: "palette.open" },
 	{ key: "escape", command: "palette.close" },
+	{ key: "escape", command: "overlay.close" },
 	{
 		key: "escape",
 		command: "menu.leaveSearch",

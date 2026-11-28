@@ -9,6 +9,7 @@ import {
 	providerStatus,
 	switchedOff,
 } from "./providers.ts";
+import { textQuery, textSearchResult } from "./text-search.ts";
 import {
 	dirEntry,
 	fileBytes,
@@ -164,6 +165,11 @@ export const pluginCoreProtocol = defineProtocol({
 		// `files.changed` follows for a watched worktree until it is unwatched.
 		"files.watch": { params: z.object(inWorktree), result: done },
 		"files.unwatch": { params: z.object(inWorktree), result: done },
+		// One search runs for each plugin and worktree; a newer one ends it.
+		"search.text": {
+			params: z.object({ plugin: pluginId, ...inWorktree, query: textQuery }),
+			result: textSearchResult,
+		},
 		"storage.get": {
 			params: z.object(stored),
 			result: z.object({ value: z.string().nullable() }),

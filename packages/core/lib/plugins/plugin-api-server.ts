@@ -17,6 +17,7 @@ import {
 import { fetchImage } from "../files/remote-image.ts";
 import type { WorktreeWatches } from "../files/worktree-watches.ts";
 import type { GitService } from "../git/git-service.ts";
+import type { TextSearch } from "../search/text-search.ts";
 import type { PluginStore } from "../storage/plugin-store.ts";
 
 type PluginApiOptions = {
@@ -26,6 +27,7 @@ type PluginApiOptions = {
 		"files" | "ignored" | "changes" | "read" | "change" | "commit"
 	>;
 	watches: WorktreeWatches;
+	search: TextSearch;
 	store: PluginStore;
 	log: Logger;
 };
@@ -36,6 +38,7 @@ export const createPluginApiServer = ({
 	worktree,
 	git,
 	watches,
+	search,
 	store,
 	log,
 }: PluginApiOptions): Server<PluginCoreProtocol> => {
@@ -95,6 +98,8 @@ export const createPluginApiServer = ({
 				watches.unwatch(params.worktree);
 				return {};
 			},
+			"search.text": ({ plugin, worktree, query }) =>
+				search.search(`${plugin} ${worktree}`, pathOf(worktree), query),
 			"storage.get": (params) => ({ value: store.get(params) ?? null }),
 			"storage.set": ({ value, ...at }) => {
 				store.set(at, value);

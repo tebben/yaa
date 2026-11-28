@@ -40,8 +40,11 @@ const pluginCommand = z.strictObject({
 	// while the open worktree has the panel. Without it, it runs in the
 	// backend.
 	panel: z.string().exactOptional(),
-	// Opens the panel first when the open worktree does not have it, so the
-	// command can run whenever a worktree is open.
+	// A command of one of the plugin's overlays, in place of `panel`: it runs
+	// in that overlay's UI, while the overlay is open.
+	overlay: z.string().exactOptional(),
+	// Opens the panel or overlay first when it is not open, so the command can
+	// run whenever a worktree's grid is on screen.
 	reveal: z.boolean().exactOptional(),
 });
 
@@ -53,6 +56,13 @@ const pluginPanel = z.strictObject({
 	icon: pluginPath,
 	// Files opened from anywhere in the app go to this panel.
 	opensFiles: z.boolean().exactOptional(),
+});
+
+// A view over the whole window, such as a search popup, opened by a command
+// of its own.
+const pluginOverlay = z.strictObject({
+	id: z.string(),
+	title: z.string().min(1),
 });
 
 // An agent the plugin connects: its backend module registers how to detect,
@@ -89,6 +99,7 @@ const contributions = z.strictObject({
 	commands: z.array(pluginCommand).default([]),
 	keybindings: z.array(keybinding).default([]),
 	panels: z.array(pluginPanel).default([]),
+	overlays: z.array(pluginOverlay).default([]),
 	providers: z.array(pluginProvider).default([]),
 	settings: pluginSettings.exactOptional(),
 });
@@ -120,7 +131,8 @@ export const pluginManifest = z
 	.superRefine((manifest, context) => {
 		const issue = (path: (string | number)[], message: string) =>
 			context.addIssue({ code: "custom", path, message });
-		const { commands, keybindings, panels, providers } = manifest.contributes;
+		const { commands, keybindings, panels, overlays, providers } =
+			manifest.contributes;
 		const commandIds = new Set<string>();
 		commands.forEach(({ id }, index) => {
 			const path = ["contributes", "commands", index, "id"];
@@ -138,6 +150,15 @@ export const pluginManifest = z
 			}
 			if (panelIds.has(id)) issue(path, `Panel ${id} is listed twice`);
 			panelIds.add(id);
+		});
+		const overlayIds = new Set<string>();
+		overlays.forEach(({ id }, index) => {
+			const path = ["contributes", "overlays", index, "id"];
+			if (!ownId(manifest.id, id)) {
+				issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
+			}
+			if (overlayIds.has(id)) issue(path, `Overlay ${id} is listed twice`);
+			overlayIds.add(id);
 		});
 		const providerIds = new Set<string>();
 		providers.forEach(({ id }, index) => {
@@ -175,14 +196,17 @@ export const pluginManifest = z
 				}
 			}
 		});
+		// A command that runs in neither a panel nor an overlay.
+		const backend = ({ panel, overlay }: PluginCommand) =>
+			panel === undefined && overlay === undefined;
 		keybindings.forEach(({ command, global }, index) => {
 			if (
 				global !== undefined &&
-				commands.some(({ id, panel }) => id === command && panel === undefined)
+				commands.some((listed) => listed.id === command && backend(listed))
 			) {
 				issue(
 					["contributes", "keybindings", index, "global"],
-					"Only a panel's command has keys bound to its panel",
+					"Only a panel's or overlay's command has keys bound to it",
 				);
 			}
 			if (!commandIds.has(command)) {
@@ -192,28 +216,31 @@ export const pluginManifest = z
 				);
 			}
 		});
-		commands.forEach(({ panel, title, reveal }, index) => {
-			if (panel === undefined && reveal !== undefined) {
-				issue(
-					["contributes", "commands", index, "reveal"],
-					"Only a panel's command can reveal its panel",
-				);
+		commands.forEach((command, index) => {
+			const { panel, overlay, title, reveal } = command;
+			const path = (field: string) => ["contributes", "commands", index, field];
+			if (backend(command)) {
+				if (reveal !== undefined) {
+					issue(
+						path("reveal"),
+						"Only a panel's or overlay's command can reveal it",
+					);
+				}
+				if (title === undefined) {
+					issue(path("title"), "A backend command needs a title");
+				}
 			}
-			if (panel === undefined && title === undefined) {
-				issue(
-					["contributes", "commands", index, "title"],
-					"A backend command needs a title",
-				);
+			if (panel !== undefined && overlay !== undefined) {
+				issue(path("overlay"), "A command runs in a panel or in an overlay");
 			}
 			if (panel !== undefined && !panelIds.has(panel)) {
-				issue(
-					["contributes", "commands", index, "panel"],
-					"Expected a panel this plugin contributes",
-				);
+				issue(path("panel"), "Expected a panel this plugin contributes");
+			}
+			if (overlay !== undefined && !overlayIds.has(overlay)) {
+				issue(path("overlay"), "Expected an overlay this plugin contributes");
 			}
 		});
-		const inBackend = commands.some(({ panel }) => panel === undefined);
-		if (inBackend && manifest.main === undefined) {
+		if (commands.some(backend) && manifest.main === undefined) {
 			issue(["main"], "Commands need a backend module");
 		}
 		if (providers.length > 0 && manifest.main === undefined) {
@@ -225,6 +252,9 @@ export const pluginManifest = z
 		if (panels.length > 0 && manifest.ui === undefined) {
 			issue(["ui"], "Panels need a UI module");
 		}
+		if (overlays.length > 0 && manifest.ui === undefined) {
+			issue(["ui"], "Overlays need a UI module");
+		}
 		if (manifest.styles !== undefined && manifest.ui === undefined) {
 			issue(["styles"], "Styles belong to a UI module");
 		}
@@ -233,6 +263,7 @@ export const pluginManifest = z
 export type PluginManifest = z.infer<typeof pluginManifest>;
 export type PluginCommand = z.infer<typeof pluginCommand>;
 export type PluginPanel = z.infer<typeof pluginPanel>;
+export type PluginOverlay = z.infer<typeof pluginOverlay>;
 export type PluginProvider = z.infer<typeof pluginProvider>;
 export type PluginSettings = z.infer<typeof pluginSettings>;
 

@@ -1,16 +1,21 @@
 import type { DockController, DockDirection, PanelKind } from "@yaa/ui/dock";
 import { isParked, park, unpark } from "@yaa/ui/focus";
-import type { Command } from "./commands/index.ts";
+import { type Command, overlayLayer } from "./commands/index.ts";
 import type { RegionsController } from "./focus/index.ts";
+import type { OverlaysController } from "./overlays/index.ts";
 import type { PaletteController } from "./palette/index.ts";
 
 type AppCommandsOptions = {
 	// Undefined until core has returned the saved layout.
 	dock(): DockController | undefined;
 	palette: PaletteController;
+	overlays: OverlaysController;
 	regions: RegionsController;
 	toggleMenu(): void;
 };
+
+// The palette's own keys.
+const inPalette = () => "palette" as const;
 
 const directions: readonly DockDirection[] = ["left", "right", "up", "down"];
 
@@ -18,6 +23,7 @@ const directions: readonly DockDirection[] = ["left", "right", "up", "down"];
 export const appCommands = ({
 	dock,
 	palette,
+	overlays,
 	regions,
 	toggleMenu,
 }: AppCommandsOptions): Command[] => [
@@ -27,10 +33,18 @@ export const appCommands = ({
 		category: "View",
 		run: palette.show,
 	},
-	{ id: "palette.close", inPalette: true, run: palette.hide },
-	{ id: "palette.next", inPalette: true, run: palette.next },
-	{ id: "palette.previous", inPalette: true, run: palette.previous },
-	{ id: "palette.run", inPalette: true, run: palette.runSelected },
+	{ id: "palette.close", layer: inPalette, run: palette.hide },
+	{ id: "palette.next", layer: inPalette, run: palette.next },
+	{ id: "palette.previous", layer: inPalette, run: palette.previous },
+	{ id: "palette.run", layer: inPalette, run: palette.runSelected },
+	// The app's own, so an overlay that failed to load or threw still closes.
+	{
+		id: "overlay.close",
+		enabled: () => overlays.open !== undefined,
+		layer: () =>
+			overlays.open === undefined ? undefined : overlayLayer(overlays.open.id),
+		run: overlays.close,
+	},
 	{
 		id: "menu.toggle",
 		title: "Toggle left menu",

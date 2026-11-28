@@ -2,6 +2,7 @@
 import Settings from "@lucide/svelte/icons/settings";
 import { keyParts } from "@yaa/commands/key-chord";
 import { IconButton, TooltipProvider } from "@yaa/ui";
+import { OverlayHost } from "./overlays/index.ts";
 import { Palette } from "./palette/index.ts";
 import { setPluginPanels } from "./plugins/index.ts";
 import { ProjectMenu, ProjectOverview } from "./projects/index.ts";
@@ -11,8 +12,16 @@ import WorktreeDock from "./WorktreeDock.svelte";
 import type { Workbench } from "./workbench.svelte.ts";
 
 let { workbench }: { workbench: Workbench } = $props();
-const { layouts, regions, commands, palette, projects, worktrees, settings } =
-	$derived(workbench);
+const {
+	layouts,
+	regions,
+	commands,
+	palette,
+	overlays,
+	projects,
+	worktrees,
+	settings,
+} = $derived(workbench);
 setPluginPanels({
 	mount: (kind, worktree, frame) =>
 		workbench.plugins.panels.mount(kind, worktree, frame),
@@ -123,4 +132,5 @@ const shortcut = (id: string) => {
 		/>
 	</div>
 	<Palette {palette} />
+	<OverlayHost {overlays} />
 </TooltipProvider>

@@ -67,6 +67,24 @@ describe("createKeymap", () => {
 		);
 	});
 
+	it("keeps an overlay command's key to its open overlay unless global", () => {
+		const keymap = createKeymap(
+			[
+				{ key: "enter", command: "search.open" },
+				{ key: "ctrl+shift+s", command: "search.show", global: true },
+			],
+			[],
+		);
+		const inSearch = () => ({ overlay: "search" });
+		const open = { "overlay.id": "search" };
+		expect(keymap.resolve("enter", open, inSearch)).toBe("search.open");
+		expect(keymap.resolve("enter", {}, inSearch)).toBeUndefined();
+		expect(
+			keymap.resolve("enter", { "overlay.id": "other" }, inSearch),
+		).toBeUndefined();
+		expect(keymap.resolve("ctrl+shift+s", {}, inSearch)).toBe("search.show");
+	});
+
 	it("matches modifiers in any order", () => {
 		const keymap = createKeymap([], [{ key: "shift+ctrl+p", command: "a" }]);
 		expect(keymap.resolve("ctrl+shift+p", {}, all)).toBe("a");

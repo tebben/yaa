@@ -17,6 +17,7 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **State source:** one thing a worktree's state comes from: a chat, a workflow run, its setup and teardown steps, or the done mark.
 - **Event log:** the append-only record of core events in SQLite that state is derived from.
 - **Annotation:** a comment on a line range in a diff or file, sent to the agent as review.
+- **Overlay:** a plugin's view over the whole window, such as a search popup, one open at a time.
 - **Connector:** a plugin that implements the source-control or issue-tracker interface.
 - **Contribution point:** a registry a plugin adds to, such as panels, commands or chat renderers.
 - **Workflow:** a named definition of steps started by a trigger. A **run** is one execution of it.

@@ -35,8 +35,17 @@ export type PluginBackendClient<P extends ProtocolDefinition> = Pick<
 // A file to show in the worktree's editor.
 export type OpenDocument = {
 	target: EditorTarget;
-	// The line to put the cursor on, from 1.
-	line?: number | undefined;
+	// Where to go in it: the line and column, both from 1 and the column in
+	// UTF-16 units, and how much to select from there. Without a column the
+	// cursor goes to the line's start, and without a length nothing is
+	// selected.
+	at?:
+		| {
+				line: number;
+				column?: number | undefined;
+				length?: number | undefined;
+		  }
+		| undefined;
 	// Keeps its tab open; otherwise the next file opened may reuse it.
 	keep?: boolean | undefined;
 	// False leaves focus where it is, as a click in a list of files does.
@@ -195,32 +204,37 @@ export type PanelAgentContext = {
 	}): Promise<void>;
 };
 
-// What one panel gets. Everything registered through it is disposed when the
-// panel closes.
-export type PanelContext = {
-	// The worktree whose grid the panel is in.
+// What every view a plugin draws gets, whatever shows it. Everything
+// registered through it is disposed when the view closes.
+export type ViewContext = {
+	// The worktree the view is for.
 	readonly worktree: Worktree;
 	backend<P extends ProtocolDefinition>(protocol: P): PluginBackendClient<P>;
+	readonly commands: {
+		// Runs `handler` for a command the manifest contributes to this view,
+		// while the view's worktree is the open one.
+		register(command: string, handler: () => void): Disposable;
+		// The current bindings for a command, including the user's overrides.
+		keysFor(command: string): readonly string[];
+	};
+	// Shows the panel that opens files, with the file in it.
+	openDocument(document: OpenDocument): void;
+	readonly settings: PanelSettings;
+};
+
+// What one panel gets, in the grid of the view's worktree.
+export type PanelContext = ViewContext & {
 	readonly agents: PanelAgents;
 	readonly agentContext: PanelAgentContext;
 	// The system's picker for files: their absolute paths, none when
 	// cancelled.
 	pickFiles(): Promise<readonly string[]>;
-	readonly commands: {
-		// Runs `handler` for a command the manifest contributes to this panel,
-		// while the panel's worktree is the open one.
-		register(command: string, handler: () => void): Disposable;
-		// The current bindings for a command, including the user's overrides.
-		keysFor(command: string): readonly string[];
-	};
 	// Shows an element in the panel's header in place of its title, such as
 	// tabs.
 	readonly header: Attachment<HTMLElement>;
 	// Closing the panel by command, as with Ctrl W, first asks `handler` to
 	// close something inside it; false lets the panel close.
 	handleClose(handler: () => boolean): Disposable;
-	// Shows the panel that opens files, with the file in it.
-	openDocument(document: OpenDocument): void;
 	// For a panel whose manifest entry has `opensFiles`: takes the files to
 	// open, the latest one asked for before it was there included.
 	handleOpenDocument(handler: (document: OpenDocument) => void): Disposable;
@@ -228,7 +242,6 @@ export type PanelContext = {
 	pick(source: PickSource): void;
 	readonly terminals: PanelTerminals;
 	readonly logs: PanelLogs;
-	readonly settings: PanelSettings;
 	// While focus is inside the element, keys go to it, except the ones the
 	// app keeps for itself (the `keyboard.terminalAppKeys` setting). For a
 	// terminal.
@@ -237,7 +250,17 @@ export type PanelContext = {
 
 export type PanelProps = { panel: PanelContext };
 
+// What one overlay gets. It is mounted when opened and destroyed when closed.
+export type OverlayContext = ViewContext & {
+	// Closes the overlay and gives focus back to where it was before.
+	close(): void;
+};
+
+export type OverlayProps = { overlay: OverlayContext };
+
 export type PluginUi = {
 	// One component per panel the manifest contributes, keyed by panel id.
-	panels: Record<string, Component<PanelProps>>;
+	panels?: Record<string, Component<PanelProps>>;
+	// The same for overlays, keyed by overlay id.
+	overlays?: Record<string, Component<OverlayProps>>;
 };

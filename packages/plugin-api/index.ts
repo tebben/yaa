@@ -20,6 +20,11 @@ import type {
 } from "@yaa/contracts/providers";
 import type { Handlers } from "@yaa/contracts/server";
 import type {
+	TextMatch,
+	TextQuery,
+	TextSearchResult,
+} from "@yaa/contracts/text-search";
+import type {
 	DirEntry,
 	FileBytes,
 	FileContent,
@@ -41,6 +46,9 @@ export type {
 	Discovery,
 	Disposable,
 	SwitchedOff,
+	TextMatch,
+	TextQuery,
+	TextSearchResult,
 };
 
 export type CommandHandler = () => void | Promise<void>;
@@ -159,6 +167,13 @@ export type PluginContext = {
 		// Calls `listener` after files change in the worktree, ignored folders
 		// aside, or after git's view of it does, as on staging.
 		watch(worktree: string, listener: () => void): Promise<Disposable>;
+	};
+	// Search across a worktree's files, as they are on disk.
+	readonly search: {
+		// The lines that match. The plugin has one search running per
+		// worktree: a newer one ends it, and it answers `superseded`. One that
+		// takes more than 10 seconds throws.
+		text(worktree: string, query: TextQuery): Promise<TextSearchResult>;
 	};
 	// JSON values the plugin keeps per worktree, across restarts, until the
 	// worktree is finished. State that must survive a reload goes here.

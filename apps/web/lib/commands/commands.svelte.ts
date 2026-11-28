@@ -17,17 +17,24 @@ export type Command = {
 	// What `when` cannot say, such as whether the panel that runs the command
 	// is open.
 	enabled?(): boolean;
-	// A command of the palette's own. While the palette is open only these
-	// have keys, and every other key types in it; while it is closed they
-	// have none.
-	inPalette?: boolean;
+	// The layer the command's keys are in now: undefined, the default, for the
+	// window under every layer. While a layer is open only its commands have
+	// keys, and every other key types in it.
+	layer?(): Layer | undefined;
 	// The panel the command runs in, whose focus its keys wait for.
 	panel?: string;
+	// The overlay the command runs in, which has to be open for its keys.
+	overlay?: string;
 	run(): void;
 };
 
 // A command as the palette lists it.
 export type PaletteEntry = { id: string; title: string; category?: string };
+
+// Something open over the window that owns the keyboard while it is there.
+export type Layer = "palette" | `overlay:${string}`;
+
+export const overlayLayer = (overlay: string): Layer => `overlay:${overlay}`;
 
 // What one contributor, the app or a plugin, registers: its commands and
 // their default keys.
@@ -42,7 +49,8 @@ type CommandsOptions = {
 	client: CoreClient;
 	// The context keys as they are now.
 	context(): Context;
-	paletteOpen(): boolean;
+	// The layer open over the window, if one is.
+	topLayer(): Layer | undefined;
 };
 
 const always = () => true;
@@ -70,7 +78,7 @@ const compile = (command: Command): Registered => {
 export const createCommands = ({
 	client,
 	context,
-	paletteOpen,
+	topLayer,
 }: CommandsOptions) => {
 	// Read when a key is pressed or the palette opens, never by markup, so it
 	// need not be reactive.
@@ -136,11 +144,11 @@ export const createCommands = ({
 			if (key === undefined) return;
 			if (!appKeys.has(key) && capturesKeys(event.target)) return;
 			const now = context();
-			const inPalette = paletteOpen();
+			const top = topLayer();
 			const id = keymap.resolve(key, now, (candidate) => {
 				const command = registry.get(candidate);
 				return command !== undefined &&
-					(command.inPalette ?? false) === inPalette &&
+					command.layer?.() === top &&
 					command.holds(now)
 					? command
 					: undefined;

@@ -12,12 +12,49 @@ Lands in: M3.
 - Keys: Ctrl S saves; Ctrl Tab or Ctrl PageDown and Ctrl Shift Tab or Ctrl PageUp go to the next and previous tab; Ctrl W closes the tab, and the panel once no tab is open; Ctrl Shift T reopens the last closed tab; Ctrl P goes to a file by fuzzy path, opening the editor if needed. Closing a tab with unsaved text asks to save, discard or cancel.
 - Saving writes only over the version the text was made from. A file that changes on disk reloads when nothing is unsaved; otherwise the editor offers to overwrite it or discard the unsaved text. A deleted file can be saved again.
 - Tabs and unsaved text are kept in plugin storage, so both come back after the panel closes or the app restarts.
-- Files open from the files panel and, from the chat's rendering in M2, from file paths in chat, at the line given. A click previews and leaves focus where it is; Enter and a double click move into the editor, and a double click keeps the tab.
+- Files open from the files panel and, from the chat's rendering in M2, from file paths in chat, at the line given. Whoever opens a file may name a line, a column and a length: the editor selects that much, centred, and a Markdown file in its read view switches to editing. A click previews and leaves focus where it is; Enter and a double click move into the editor, and a double click keeps the tab.
 - Diffs open as tabs too.
 - Plugins can add decorations, gutter actions and widgets, and commands scoped to the editor.
 - Vim keys are on by default, from monaco-vim (`docs/decisions/0031-editor-vim-keys.md`): a status line under the text shows the mode and takes what is typed after / and :, and :w saves. The app's keys come first, so those it binds, such as Ctrl B, H, J, K, L, P, S and W, do not reach vim. The `editor.vim` setting turns them and the status line off.
 - Line numbers count from the cursor's line by default, which shows its own number, so vim counts such as 5j read off the gutter; the `editor.lineNumbers` setting switches to absolute numbers or none.
 - The editor's settings page (`11-platform-services.md`) sets its font (empty follows the app's code font), font size, line height, ligatures, line wrap and its column, line numbers, whitespace, the current line's highlight, minimap, sticky scroll, indent guides, coloured bracket pairs, scrolling past the last line, indentation (detected, tab size, spaces), the cursor's style, blinking and movement, smooth scrolling and vim keys. A change applies to open editors at once.
+
+**Text search**
+
+A popup over the active worktree, part of the editor plugin, which owns Monaco (`03-plugins.md`, Overlays; look in `docs/design/ui.md`). It adds no panel and no panel bar icon.
+
+- Ctrl Shift S, or Search in files in the palette, opens it whenever a worktree's grid is on screen, with focus anywhere, Monaco and the terminal included. Escape or a click on the backdrop closes it and gives focus back to where it was.
+- The popup opens with focus in the search field. Enter moves it to the matches, where J and K move the selection and typing does nothing; I or / moves it back. Clicking a row, a toggle or the preview leaves focus where it is. With no matches, focus stays in or returns to the field.
+- Results follow typing after 150 ms; an empty field shows none. A new query cancels the search before it, and old results stay on screen until the new ones arrive.
+- The query is literal text with smart case: all lower case matches any case, a capital makes the search case-sensitive. Toggles beside the title, marked while on:
+
+| Toggle | Key | Default |
+| --- | --- | --- |
+| Match case | Alt C | off (smart case) |
+| Whole word | Alt W | off |
+| Regular expression | Alt R | off |
+| Hidden files | Alt H | on |
+| Ignored files | Alt I | off |
+
+- The search reads the disk through ripgrep, so unsaved editor text is not found. `.git` is never searched, binary files and files over 10 MB (which the editor does not open) are skipped, links are not followed, and a line or path that is not UTF-8 is left out. Multiline search is not offered.
+- At most 2,000 matching lines; with more, the counter beside the field reads `2000+`. An invalid regular expression shows ripgrep's message in place of the results, as does a search that fails or takes more than 10 seconds. Files ripgrep cannot read are left out and logged when others match; when none does, its message shows.
+- One row per matching line, sorted by path and line: file icon, path with its middle folders cut to `…` when long, `:line:column` of the first match, then the line in the mono font with its matches highlighted (the first 1,000 of them). A row never wraps. A line whose first match is far in starts shortly before it, so the match shows, and a long line is cut to an excerpt around it. No matches shows "No matches". The list is virtualized.
+- The first row is selected after each new result, and the selected row stays in view. A click selects a row.
+- The preview, titled with the file name, shows the selected match's file in a read-only Monaco editor with the app theme and the editor's settings, but absolute line numbers, no minimap, no wrapping and no vim keys. Every match of that file in the results is highlighted, the selected line more strongly, and that line is scrolled to the centre on each change of selection. A file that is gone, binary or too large says so.
+- Keys while it is open:
+
+| Key | Does |
+| --- | --- |
+| Arrow down, Ctrl J, Ctrl N; J in the matches | next match, wrapping |
+| Arrow up, Ctrl K, Ctrl P; K in the matches | previous match, wrapping |
+| Enter in the field | move to the matches |
+| Enter in the matches, or a double click | close, open the file in a kept editor tab with the match selected, focus the editor |
+| I or / in the matches | back to the field |
+| Ctrl D, Ctrl U | scroll the preview half a page down, up |
+| Alt C, W, R, H, I | toggles |
+| Escape | close |
+
+- The query, the toggles and the selected match are kept per worktree in plugin storage, as they change. Reopening shows them with the query selected, so typing replaces it, runs the search again, and selects the same path and line if it is still there.
 
 **Files panel**
 

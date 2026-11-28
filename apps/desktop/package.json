@@ -12,6 +12,7 @@
 		"smoke": "node scripts/build.ts && node scripts/smoke.ts"
 	},
 	"dependencies": {
+		"@vscode/ripgrep": "1.18.0",
 		"@yaa/contracts": "workspace:*",
 		"@yaa/core": "workspace:*",
 		"@yaa/plugin-build": "workspace:*",

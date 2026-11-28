@@ -18,6 +18,7 @@ import { createPluginApiServer } from "./plugins/plugin-api-server.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
 import { createProjects } from "./projects/projects.ts";
 import { createWorktrees } from "./projects/worktrees.ts";
+import { createTextSearch } from "./search/text-search.ts";
 import { createAppSettings } from "./settings/app-settings.ts";
 import { resolveKeybindings } from "./settings/resolve-keybindings.ts";
 import { watchSettingsFile } from "./settings/watch-settings-file.ts";
@@ -155,6 +156,7 @@ export const startCore = ({
 		worktree,
 		git,
 		watches,
+		search: createTextSearch({ log }),
 		store: createPluginStore(db),
 		log,
 	});

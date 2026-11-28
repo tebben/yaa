@@ -79,6 +79,16 @@ export const createWorktreeApi = (
 	};
 };
 
+// A plugin's searches, which the core runs one at a time for each of its
+// worktrees.
+export const createSearchApi = (
+	core: Client<PluginCoreProtocol>,
+	plugin: string,
+): PluginContext["search"] => ({
+	text: (worktree, query) =>
+		core.request("search.text", { plugin, worktree, query }),
+});
+
 // A plugin's own storage, which the core keeps apart from other plugins'.
 export const createStorageApi = (
 	core: Client<PluginCoreProtocol>,

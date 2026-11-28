@@ -6,6 +6,8 @@ import { type Context, parseWhen } from "./when.ts";
 export type Runnable = {
 	// The panel a command runs in, if it runs in one.
 	panel?: string | undefined;
+	// The overlay a command runs in, if it runs in one.
+	overlay?: string | undefined;
 };
 
 type Entry = {
@@ -19,7 +21,8 @@ export type Keymap = {
 	// whose command can run now; a binding to a command that is missing,
 	// such as one from a removed plugin, does not take the key. `runnable`
 	// returns undefined for a command that cannot run. A binding of a panel's
-	// command holds only while that panel is focused, unless it is global.
+	// command holds only while that panel is focused, and one of an overlay's
+	// only while that overlay is open, unless it is global.
 	resolve(
 		key: string,
 		context: Context,
@@ -35,6 +38,12 @@ const always = () => true;
 
 const focused = (context: Context, panel: string) =>
 	context["focus.region"] === "dock" && context["panel.kind"] === panel;
+
+// Whether the binding of a command that runs somewhere reaches it from here.
+const inReach = (context: Context, { panel, overlay }: Runnable) => {
+	if (panel !== undefined) return focused(context, panel);
+	return overlay === undefined || context["overlay.id"] === overlay;
+};
 
 const compile = (binding: Keybinding): Entry => {
 	const { command, global = false } = binding;
@@ -86,8 +95,7 @@ export const createKeymap = (
 				if (!test(context)) return false;
 				const target = runnable(command);
 				if (target === undefined) return false;
-				const { panel } = target;
-				return global || panel === undefined || focused(context, panel);
+				return global || inReach(context, target);
 			})?.command,
 		keysFor: (command) => byCommand.get(command) ?? [],
 	};

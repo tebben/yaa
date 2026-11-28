@@ -8,6 +8,7 @@
 		"./ui": "./ui.ts",
 		"./protocol": "./protocol.ts",
 		"./tabs": "./tabs.ts",
+		"./search-rows": "./search-rows.ts",
 		"./disk": "./disk.ts",
 		"./css-color": "./css-color.ts",
 		"./editor-options": "./editor-options.ts",
@@ -29,6 +30,7 @@
 		"mermaid": "^11.17.2",
 		"monaco-editor": "0.58.0",
 		"monaco-vim": "0.4.4",
+		"virtua": "^0.56.0",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {

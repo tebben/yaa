@@ -24,7 +24,11 @@ import { backendModule } from "./backend-module.ts";
 import { createProgramsApi } from "./programs.ts";
 import { providerStatusOf } from "./provider-status.ts";
 import { createUserFilesApi } from "./user-files.ts";
-import { createStorageApi, createWorktreeApi } from "./worktree-api.ts";
+import {
+	createSearchApi,
+	createStorageApi,
+	createWorktreeApi,
+} from "./worktree-api.ts";
 
 type Service = (method: string, params: unknown) => Promise<unknown>;
 
@@ -163,6 +167,7 @@ export const startPluginHost = (port: Port) => {
 			};
 		},
 		...api,
+		search: createSearchApi(core, id),
 		storage: createStorageApi(core, id),
 		log: createLogger(
 			(record) =>
