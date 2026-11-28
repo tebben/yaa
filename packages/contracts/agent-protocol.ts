@@ -52,6 +52,11 @@ export const agentRequests = {
 		result: z.object({}),
 	},
 	// Starts the provider's agent in a worktree, with a session on it.
+	// Runs the provider's login command in a new terminal of the worktree.
+	"agent.signIn": {
+		params: z.object({ worktree: z.string(), provider: z.string() }),
+		result: z.object({ terminal: z.string() }),
+	},
 	"agent.start": {
 		params: z.object({ worktree: z.string(), provider: z.string() }),
 		result: z.object({ sessionId: z.string() }),

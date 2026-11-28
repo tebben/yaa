@@ -87,7 +87,13 @@ export const startCore = ({
 		log,
 	});
 	const git = createGitService();
-	const steps = createStepsRunner({ git, events: states, log });
+	const steps = createStepsRunner({
+		git,
+		// Used only once steps run, after `terminals` exists.
+		terminals: { task: (id, title) => terminals.task(id, title) },
+		events: states,
+		log,
+	});
 	const worktrees = createWorktrees({
 		db,
 		git,
@@ -111,6 +117,7 @@ export const startCore = ({
 	});
 	const agentInspector = createAgentInspector({
 		status: (provider) => plugins.providerStatus(provider),
+		login: (provider) => plugins.login(provider),
 		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
 		dir: join(dataDir, "agent-scratch"),
 		log,
@@ -148,7 +155,7 @@ export const startCore = ({
 		);
 		watches.keep(inUse);
 		agents.keep({ listed, inUse });
-		terminals.keep(inUse);
+		terminals.keep({ listed, inUse });
 	};
 	projects.onChange(dropGone);
 	worktrees.onChange(dropGone);

@@ -28,8 +28,7 @@ export const authStatus = z.discriminatedUnion("state", [
 		state: z.literal("signed-in"),
 		account: z.string().optional(),
 	}),
-	// `login` is the agent's own command that signs in.
-	z.strictObject({ state: z.literal("signed-out"), login: z.string() }),
+	z.strictObject({ state: z.literal("signed-out") }),
 	// The agent cannot say; a session may still work.
 	z.strictObject({ state: z.literal("unknown") }),
 ]);
@@ -86,7 +85,6 @@ export const providerStatus = z.discriminatedUnion("state", [
 	z.object({
 		state: z.literal("signed-out"),
 		version: z.string(),
-		login: z.string(),
 	}),
 	z.object({
 		state: z.literal("ready"),

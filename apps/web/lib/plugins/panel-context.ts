@@ -17,6 +17,9 @@ type PanelContextOptions = Omit<ViewContextOptions, "view"> & {
 	terminals: TerminalLinks;
 	// What panels registered for files to open.
 	files: PanelHandlers<OpenDocument>;
+	// What panels registered for terminals to show.
+	shownTerminals: PanelHandlers<string>;
+	showTerminal(id: string): void;
 	pick(source: PickSource): void;
 	providers: Promise<readonly PluginProvider[]>;
 	frame: PanelFrame;
@@ -28,6 +31,8 @@ type PanelContextOptions = Omit<ViewContextOptions, "view"> & {
 export const createPanelContext = ({
 	terminals,
 	files,
+	shownTerminals,
+	showTerminal,
 	pick,
 	providers,
 	frame,
@@ -63,12 +68,15 @@ export const createPanelContext = ({
 		},
 		header: frame.header,
 		handleClose: (handler) => track({ dispose: frame.handleClose(handler) }),
+		handleShowTerminal: (handler) =>
+			track(shownTerminals.register(worktree.id, kind, handler)),
 		handleOpenDocument: (handler) =>
 			track(files.register(worktree.id, kind, handler)),
 		pick,
 		terminals: {
 			watch: (listener) => track(terminals.watch(worktree.id, listener)),
 			create: () => terminals.create(worktree.id),
+			show: showTerminal,
 			close: terminals.close,
 			connect(id, screen) {
 				const link = terminals.connect(id, screen);

@@ -7,6 +7,7 @@ import type { AgentContext } from "./agents/agent-context.ts";
 import type { AgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentRequests } from "./agents/agent-requests.ts";
 import type { AgentSessions } from "./agents/agent-sessions.ts";
+import { createSignIn } from "./agents/sign-in.ts";
 import type { WorktreeRequestHandlers } from "./files/worktree-requests.ts";
 import type { WorktreeWatches } from "./files/worktree-watches.ts";
 import type { RecentLogs } from "./log/recent-logs.ts";
@@ -71,6 +72,7 @@ export const createCoreServer = ({
 				agentContext,
 				agentInspector,
 				plugins,
+				signIn: createSignIn({ login: plugins.login, terminals }),
 			}),
 			...worktreeRequests,
 			"logs.recent": () => recentLogs.list(),

@@ -16,7 +16,7 @@ const SIZE = { cols: 80, rows: 24 };
 
 const createFakePty = () => {
 	let data = (_: string) => {};
-	let exit = () => {};
+	let exit = (_: { code: number; signal: undefined }) => {};
 	const state = {
 		written: [] as string[],
 		paused: false,
@@ -35,6 +35,7 @@ const createFakePty = () => {
 		kill: () => {
 			state.killed = true;
 		},
+		signal: () => {},
 		onData: (listener) => {
 			data = listener;
 		},
@@ -48,7 +49,7 @@ const createFakePty = () => {
 		pty,
 		state,
 		print: (text: string) => data(text),
-		exit: () => exit(),
+		exit: () => exit({ code: 0, signal: undefined }),
 	};
 };
 

@@ -140,6 +140,10 @@ export const createPluginManager = ({
 		},
 		// How the provider's agent takes the worktree's permission mode, if it
 		// does.
+		login: (provider: string) =>
+			providers
+				.get(provider)
+				?.contributes.providers.find(({ id }) => id === provider)?.login,
 		permissionModes(provider: string) {
 			return providers
 				.get(provider)

@@ -11,6 +11,7 @@ type Options = {
 	agents: AgentSessions;
 	agentContext: AgentContext;
 	agentInspector: AgentInspector;
+	signIn(worktree: string, provider: string): { terminal: string };
 };
 
 export const createAgentRequests = ({
@@ -18,6 +19,7 @@ export const createAgentRequests = ({
 	agents,
 	agentContext,
 	agentInspector,
+	signIn,
 }: Options): Pick<Handlers<CoreProtocol>, keyof typeof agentRequests> => ({
 	"providers.status": ({ provider }) => plugins.providerStatus(provider),
 	"providers.inspect": ({ provider }) => agentInspector.inspect(provider),
@@ -33,6 +35,7 @@ export const createAgentRequests = ({
 		await agents.restart(sessionId);
 		return {};
 	},
+	"agent.signIn": ({ worktree, provider }) => signIn(worktree, provider),
 	"agent.start": async ({ worktree, provider }) => ({
 		sessionId: await agents.start(worktree, provider),
 	}),

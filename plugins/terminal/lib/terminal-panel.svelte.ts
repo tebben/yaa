@@ -104,6 +104,8 @@ export const createTerminalPanel = (panel: PanelContext) => {
 		}
 	});
 
+	panel.handleShowTerminal(select);
+
 	// Runs `task` for the terminal on screen.
 	const onSelected = (task: (id: string) => void) => () => {
 		if (selected !== undefined) task(selected);

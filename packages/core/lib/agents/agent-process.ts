@@ -71,11 +71,14 @@ export const startAgentProcess = ({
 		exited,
 		stop() {
 			if (ended) return;
-			signalGroup(child, "SIGTERM");
-			killing = setTimeout(() => signalGroup(child, "SIGKILL"), KILL_AFTER_MS);
+			signalGroup(child.pid, "SIGTERM");
+			killing = setTimeout(
+				() => signalGroup(child.pid, "SIGKILL"),
+				KILL_AFTER_MS,
+			);
 		},
 		kill() {
-			if (!ended) signalGroup(child, "SIGKILL");
+			if (!ended) signalGroup(child.pid, "SIGKILL");
 		},
 	};
 };

@@ -50,6 +50,8 @@ export const createPanelAgents = ({
 			},
 		});
 	},
+	signIn: async (provider) =>
+		(await client.request("agent.signIn", { worktree, provider })).terminal,
 	async start(provider) {
 		const { sessionId } = await client.request("agent.start", {
 			worktree,

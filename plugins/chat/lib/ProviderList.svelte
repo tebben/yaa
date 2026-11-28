@@ -3,18 +3,23 @@ import { Button } from "@yaa/ui";
 import { onMount } from "svelte";
 import type { Providers } from "./providers.svelte.ts";
 
-// Each provider with what stands between it and a chat: a start button, the
-// command that signs in, or what is missing
-// (docs/decisions/0023-setup-output-and-sign-in-before-the-terminal.md).
+// Each provider with what stands between it and a chat: a start button, a
+// sign-in button, or what is missing. An agent that cannot say whether it is
+// signed in offers to sign in once it refused a chat.
 let {
 	providers,
 	starting,
+	refused,
 	onstart,
+	onsignin,
 }: {
 	providers: Providers;
 	// The provider whose chat is starting.
 	starting: string | undefined;
+	// The provider whose last start failed.
+	refused: string | undefined;
 	onstart: (provider: string) => void;
+	onsignin: (provider: string) => void;
 } = $props();
 
 onMount(() => providers.checkAll());
@@ -40,8 +45,7 @@ onMount(() => providers.checkAll());
 				{/if}
 			{:else}
 				{#if status?.state === "signed-out"}
-					<span class="detail">Signed out. Run this in your terminal:</span>
-					<code>{status.login}</code>
+					<span class="detail">Signed out.</span>
 				{:else if status}
 					<span class="detail">{status.problem}</span>
 				{:else if providers.checking(provider.id)}
@@ -52,6 +56,12 @@ onMount(() => providers.checkAll());
 					onclick={() => providers.check(provider.id)}
 				>
 					Check {provider.title} again
+				</Button>
+			{/if}
+			{#if provider.login &&
+				(status?.state === "signed-out" || refused === provider.id)}
+				<Button onclick={() => onsignin(provider.id)}>
+					Sign in to {provider.title}
 				</Button>
 			{/if}
 		</li>
@@ -81,11 +91,5 @@ li {
 .detail {
 	color: var(--color-text-muted);
 	font-size: var(--text-sm);
-}
-
-code {
-	color: var(--color-text-soft);
-	font-family: var(--font-mono);
-	user-select: text;
 }
 </style>

@@ -76,7 +76,8 @@
 			{
 				"id": "terminal",
 				"title": "Terminal",
-				"icon": "icon.svg"
+				"icon": "icon.svg",
+				"showsTerminals": true
 			}
 		],
 		"settings": {

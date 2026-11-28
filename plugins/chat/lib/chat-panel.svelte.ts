@@ -35,6 +35,8 @@ export const createChatPanel = (panel: PanelContext) => {
 	let asking = $state(false);
 	// The provider whose chat is starting.
 	let starting = $state<string>();
+	// The provider whose last start failed, which may need a sign-in.
+	let refused = $state<string>();
 
 	const shown = $derived(
 		asking ? undefined : (sessions.get(chosen ?? "") ?? sessions.all.at(-1)),
@@ -54,11 +56,13 @@ export const createChatPanel = (panel: PanelContext) => {
 		if (starting !== undefined) return;
 		starting = provider;
 		failure = undefined;
+		refused = undefined;
 		try {
 			const id = await panel.agents.start(provider);
 			sessions.started(id, provider);
 			show(id);
 		} catch (reason) {
+			refused = provider;
 			failed(reason);
 		} finally {
 			starting = undefined;
@@ -117,6 +121,12 @@ export const createChatPanel = (panel: PanelContext) => {
 	const newChat = () => {
 		failure = undefined;
 		asking = true;
+	};
+
+	// The agent's login command runs in a terminal, which comes on screen.
+	const signIn = (provider: string) => {
+		failure = undefined;
+		panel.agents.signIn(provider).then(panel.terminals.show, failed);
 	};
 
 	const restart = () => {
@@ -200,6 +210,10 @@ export const createChatPanel = (panel: PanelContext) => {
 			return failure;
 		},
 		start: (provider: string) => void start(provider),
+		signIn,
+		get refused() {
+			return refused;
+		},
 		newChat,
 		// Back to a chat from the choice of an agent.
 		back() {
