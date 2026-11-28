@@ -1,17 +1,12 @@
 import { pathToFileURL } from "node:url";
-import { createClient } from "@yaa/contracts/client";
 import { createLogger, errorData } from "@yaa/contracts/log";
-import {
-	pluginCoreProtocol,
-	pluginHostProtocol,
-} from "@yaa/contracts/plugin-host-protocol";
+import { pluginHostProtocol } from "@yaa/contracts/plugin-host-protocol";
 import {
 	type Port,
 	type ProtocolDefinition,
 	paramsSchema,
 	type RequestName,
 	safeParse,
-	splitPort,
 } from "@yaa/contracts/protocol";
 import { discovery } from "@yaa/contracts/providers";
 import { createServer, type Handlers } from "@yaa/contracts/server";
@@ -24,11 +19,6 @@ import { backendModule } from "./backend-module.ts";
 import { createProgramsApi } from "./programs.ts";
 import { providerStatusOf } from "./provider-status.ts";
 import { createUserFilesApi } from "./user-files.ts";
-import {
-	createSearchApi,
-	createStorageApi,
-	createWorktreeApi,
-} from "./worktree-api.ts";
 
 type Service = (method: string, params: unknown) => Promise<unknown>;
 
@@ -72,9 +62,6 @@ export const startPluginHost = (port: Port) => {
 	};
 	const programs = createProgramsApi();
 	const userFiles = createUserFilesApi();
-	const { serving, calling } = splitPort(port);
-	const core = createClient(pluginCoreProtocol);
-	const api = createWorktreeApi(core);
 
 	const server = createServer(
 		pluginHostProtocol,
@@ -166,9 +153,6 @@ export const startPluginHost = (port: Port) => {
 				},
 			};
 		},
-		...api,
-		search: createSearchApi(core, id),
-		storage: createStorageApi(core, id),
 		log: createLogger(
 			(record) =>
 				server.emit("log", {
@@ -187,6 +171,5 @@ export const startPluginHost = (port: Port) => {
 		setImmediate(() => process.exit(1));
 	});
 
-	server.connect(serving);
-	core.attach(calling);
+	server.connect(port);
 };

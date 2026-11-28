@@ -1,5 +1,5 @@
 import type { EditorTarget } from "@yaa/contracts/worktree-files";
-import type { TabsState } from "../protocol.ts";
+import type { TabsState } from "./stored.ts";
 
 const CLOSED_LIMIT = 20;
 export const NO_TABS: TabsState = { open: [], active: null, closed: [] };

@@ -4,9 +4,7 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		"./main": "./main.ts",
 		"./ui": "./ui.ts",
-		"./protocol": "./protocol.ts",
 		"./rows": "./rows.ts",
 		"./plugin.json": "./plugin.json"
 	},

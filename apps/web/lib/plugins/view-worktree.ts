@@ -1,0 +1,162 @@
+import type { Disposable } from "@yaa/contracts/protocol";
+import type {
+	ViewFiles,
+	ViewGit,
+	ViewSearch,
+	ViewStorage,
+} from "@yaa/plugin-api/ui";
+import type { CoreConnection } from "../core-connection.ts";
+
+type ViewWorktreeOptions = {
+	plugin: string;
+	worktree: string;
+	// Disposes what the view leaves registered when it closes.
+	track(disposable: Disposable): Disposable;
+};
+
+export type ViewWorktree = {
+	git: ViewGit;
+	files: ViewFiles;
+	search: ViewSearch;
+	storage: ViewStorage;
+};
+
+// What views ask core about their worktrees: git, files, search and the
+// plugin's storage. Core watches a worktree once, however many views listen.
+export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
+	const listeners = new Map<string, Set<() => void>>();
+	const changed = (worktree: string) => {
+		for (const listener of listeners.get(worktree) ?? []) listener();
+	};
+	client.subscribe("files.changed", ({ worktree }) => changed(worktree));
+	// A core that started again watches nothing and may have missed changes.
+	onRestart(() => {
+		for (const worktree of listeners.keys()) {
+			client.request("files.watch", { worktree }).then(
+				() => changed(worktree),
+				// The view's next read says what is wrong with the worktree.
+				() => changed(worktree),
+			);
+		}
+	});
+
+	// Resolves once core watches the worktree for the listener.
+	const watch = async (
+		worktree: string,
+		listener: () => void,
+	): Promise<Disposable> => {
+		const watching = listeners.get(worktree) ?? new Set();
+		listeners.set(worktree, watching);
+		// Its own function, so one listener passed twice counts twice.
+		const entry = () => listener();
+		watching.add(entry);
+		const dispose = () => {
+			if (!watching.delete(entry) || watching.size > 0) return;
+			listeners.delete(worktree);
+			client.request("files.unwatch", { worktree }).catch(() => {
+				// The core went away, and its watches with it.
+			});
+		};
+		try {
+			await client.request("files.watch", { worktree });
+		} catch (error) {
+			dispose();
+			throw error;
+		}
+		return { dispose };
+	};
+
+	return ({ plugin, worktree, track }: ViewWorktreeOptions): ViewWorktree => {
+		const at = { worktree };
+		return {
+			git: {
+				files: () => client.request("git.files", at),
+				ignored: async () => (await client.request("git.ignored", at)).paths,
+				changes: async () => (await client.request("git.changes", at)).changes,
+				read: (source, path) =>
+					client.request("git.read", { worktree, source, path }),
+				async change(action, section, paths) {
+					await client.request("git.change", {
+						worktree,
+						action,
+						section,
+						paths: [...paths],
+					});
+				},
+				async commit(message) {
+					await client.request("git.commit", { worktree, message });
+				},
+			},
+			files: {
+				readDir: async (path) =>
+					(await client.request("files.readDir", { worktree, path })).entries,
+				read: (path) => client.request("files.read", { worktree, path }),
+				readBytes: (path) =>
+					client.request("files.readBytes", { worktree, path }),
+				fetchImage: (url) => client.request("files.fetchImage", { url }),
+				write: (path, text, version) =>
+					client.request("files.write", { worktree, path, text, version }),
+				async create(path) {
+					await client.request("files.create", { worktree, path });
+				},
+				async rename(from, to) {
+					await client.request("files.rename", { worktree, from, to });
+				},
+				async remove(path) {
+					await client.request("files.remove", { worktree, path });
+				},
+				watch(listener) {
+					let held: Disposable | undefined;
+					let starting: Promise<void> | undefined;
+					let disposed = false;
+					const registration = track({
+						dispose() {
+							disposed = true;
+							held?.dispose();
+						},
+					});
+					return {
+						dispose: () => registration.dispose(),
+						started() {
+							starting ??= watch(worktree, listener).then(
+								(watching) => {
+									if (disposed) watching.dispose();
+									else held = watching;
+								},
+								(error: unknown) => {
+									starting = undefined;
+									throw error;
+								},
+							);
+							return starting;
+						},
+					};
+				},
+			},
+			search: {
+				text: (query) =>
+					client.request("search.text", { plugin, worktree, query }),
+			},
+			storage: {
+				async get(key) {
+					const { value } = await client.request("storage.get", {
+						plugin,
+						worktree,
+						key,
+					});
+					return value === null ? undefined : JSON.parse(value);
+				},
+				async set(key, value) {
+					await client.request("storage.set", {
+						plugin,
+						worktree,
+						key,
+						value: value === undefined ? null : JSON.stringify(value),
+					});
+				},
+			},
+		};
+	};
+};
+
+export type ViewWorktrees = ReturnType<typeof createViewWorktrees>;

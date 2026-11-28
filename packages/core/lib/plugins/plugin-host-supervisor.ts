@@ -5,7 +5,7 @@ import {
 	type PluginHostProtocol,
 	pluginHostProtocol,
 } from "@yaa/contracts/plugin-host-protocol";
-import { type Port, splitPort } from "@yaa/contracts/protocol";
+import type { Port } from "@yaa/contracts/protocol";
 import { CRASH_LIMIT, recordCrash } from "./crash-budget.ts";
 
 export type PluginHostClient = Client<PluginHostProtocol>;
@@ -17,8 +17,6 @@ export type PluginHostSupervisorOptions = {
 	write(record: LogRecord): void;
 	// An event a plugin's backend sends its UI.
 	onEvent(event: PluginEvent): void;
-	// Serves the plugin API to a host on its half of the port.
-	serve(port: Port): void;
 	log: Logger;
 	// The host went away. Whatever it had activated is gone with it.
 	onLost(): void;
@@ -32,7 +30,6 @@ export const createPluginHostSupervisor = ({
 	requestHost,
 	write,
 	onEvent,
-	serve,
 	log,
 	onLost,
 	now = Date.now,
@@ -84,9 +81,7 @@ export const createPluginHostSupervisor = ({
 				port.close();
 				return;
 			}
-			const { serving, calling } = splitPort(port);
-			serve(serving);
-			current.attach(calling);
+			current.attach(port);
 			port.onClose(lost);
 		},
 	};

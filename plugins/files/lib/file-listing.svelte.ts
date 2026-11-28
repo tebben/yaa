@@ -1,16 +1,12 @@
 import type { DirEntry } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { filesProtocol } from "../protocol.ts";
 import { buildTree, type Listing } from "./file-tree.ts";
 
 const describe = (reason: unknown) =>
 	reason instanceof Error ? reason.message : String(reason);
 
 // A worktree's files as the backend last listed them, kept up to date.
-export const createFileListing = ({ worktree, backend }: PanelContext) => {
-	const server = backend(filesProtocol);
-	const target = { worktree: worktree.id };
-
+export const createFileListing = ({ git, files }: PanelContext) => {
 	let listing = $state.raw<Listing>();
 	// The entries of the lazy folders opened so far.
 	let loaded = $state.raw<ReadonlyMap<string, readonly DirEntry[]>>(new Map());
@@ -19,19 +15,23 @@ export const createFileListing = ({ worktree, backend }: PanelContext) => {
 	let problem = $state<string>();
 	const tree = $derived(listing && buildTree(listing, loaded));
 
-	const readDir = async (path: string) =>
-		(await server.request("readDir", { ...target, path })).entries;
-
 	const read = async () => {
-		const next = await server.request("list", {
-			...target,
-			ignored: showIgnored,
-		});
+		// Watching first, so a change while listing is not missed.
+		const unwatched = await watching.started().then(
+			() => undefined,
+			(error: unknown) => `Not updating on changes: ${describe(error)}`,
+		);
+		const [listed, changes, ignored] = await Promise.all([
+			git.files(),
+			git.changes(),
+			showIgnored ? git.ignored() : [],
+		]);
+		const next = { ...listed, changes, ignored };
 		// A folder that is gone since it was opened drops out.
 		const opened = new Set(loaded.keys());
 		const folders = await Promise.all(
 			[...opened].map((path) =>
-				readDir(path).then(
+				files.readDir(path).then(
 					(entries) => [[path, entries] as const],
 					() => [],
 				),
@@ -43,7 +43,7 @@ export const createFileListing = ({ worktree, backend }: PanelContext) => {
 			...[...loaded].filter(([path]) => !opened.has(path)),
 			...folders.flat(),
 		]);
-		problem = next.problem ?? undefined;
+		problem = unwatched;
 	};
 
 	// One read at a time; changes during it lead to one more.
@@ -69,10 +69,7 @@ export const createFileListing = ({ worktree, backend }: PanelContext) => {
 		return reading;
 	};
 
-	server.subscribe("changed", (changed) => {
-		if (changed.worktree === worktree.id) void refresh();
-	});
-	server.onRestart(() => void refresh());
+	const watching = files.watch(() => void refresh());
 	void refresh();
 
 	return {
@@ -94,7 +91,7 @@ export const createFileListing = ({ worktree, backend }: PanelContext) => {
 		// Reads a lazy folder that is being opened.
 		async load(path: string) {
 			try {
-				const entries = await readDir(path);
+				const entries = await files.readDir(path);
 				loaded = new Map(loaded).set(path, entries);
 			} catch (error) {
 				problem = describe(error);
@@ -103,15 +100,15 @@ export const createFileListing = ({ worktree, backend }: PanelContext) => {
 		// Each resolves once the list shows the change, or rejects with why it
 		// was refused.
 		async create(path: string) {
-			await server.request("create", { ...target, path });
+			await files.create(path);
 			await refresh();
 		},
 		async rename(from: string, to: string) {
-			await server.request("rename", { ...target, from, to });
+			await files.rename(from, to);
 			await refresh();
 		},
 		async remove(path: string) {
-			await server.request("remove", { ...target, path });
+			await files.remove(path);
 			await refresh();
 		},
 	};

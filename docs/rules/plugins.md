@@ -3,12 +3,18 @@
 Source: `docs/spec/03-plugins.md`. The plugin API lands in M1 and stays unstable (`0.x`) until M6 (`docs/decisions/0011-plugin-api-unstable-until-m6.md`).
 
 ## Package
-- A plugin is a folder in `plugins/` with a manifest (`plugin.json`) and up to three entry modules: `main.ts`, the backend (plugin host), exporting `activate(context)`; `ui.ts`, the UI (Svelte, renderer), exporting `panels`, `overlays` or both; and `agent.ts`, a program core runs as an agent process. `plugins/hello` is the example; `plugins/claude` is a provider with its own agent module, `plugins/copilot` one that starts a command on the machine.
+- A plugin is a folder in `plugins/` with a manifest (`plugin.json`) and up to three entry modules: `main.ts`, the backend (plugin host), exporting `activate(context)`; `ui.ts`, the UI (Svelte, renderer), exporting `panels`, `overlays` or both; and `agent.ts`, a program core runs as an agent process. `plugins/hello` is the example of all three of manifest, backend and view, `plugins/git` of a view alone; `plugins/claude` is a provider with its own agent module, `plugins/copilot` one that starts a command on the machine.
 - Manifest fields: id (the folder's name), version, activation events, `main`, `ui` and `styles` (the built files), contributions, `agent` and `devOnly`. Dependencies on other plugins arrive with services. The schema is in `contracts` (`plugin-manifest.ts`).
 - A command that acts on what a panel or overlay shows names it in `panel` or `overlay` and is registered by the component (`panel.commands.register`, `overlay.commands.register`); a panel's keys work while that panel is focused, an overlay's while it is open, so add `when: !inputFocus` for keys that type or move in text, and `global: true` only for a key that must work anywhere. Never attach a key listener.
 - Command, panel, overlay and provider ids are `<plugin id>` or `<plugin id>.<name>`. A panel's icon is an SVG file in the plugin folder.
 - Build with `pnpm run plugins:build` (all built-in plugins) or `yaa-plugin-build <folder>`; the output goes to the paths the manifest names.
 - A plugin is a deep module: other code sees only its manifest and entry modules (`packages/README.md`).
+
+## Where code goes
+- **Core** holds state, processes, git and the file system, and anything two features need.
+- **The app and `ui`** hold how the window behaves: focus, keys, lists, tabs, popups. A plugin that needs behaviour another plugin has gets it moved there.
+- **A plugin** holds its feature's views and logic, and what it knows about an outside program, such as an agent's CLI.
+- A view asks core for git, files, search and storage through its context. Write a backend only for work no view does; never one that passes requests on.
 
 ## Using the API
 - Import only `plugin-api`, `contracts`, `ui` and the pure helpers of `commands` (such as the fuzzy matcher). Never core, never another plugin's internals, never Electron, Node or the transport behind the API's back. `lint:boundaries` fails on plugin imports of core. `agent.ts` is its own process, not code on the API, and imports whatever that program is made of.

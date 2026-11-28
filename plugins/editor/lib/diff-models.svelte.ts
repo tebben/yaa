@@ -2,7 +2,6 @@ import type { EditorTarget, FileContent } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { editor } from "monaco-editor/editor";
 import { tick } from "svelte";
-import { editorProtocol } from "../protocol.ts";
 import { createModel } from "./monaco.svelte.ts";
 
 type DiffTarget = Extract<EditorTarget, { kind: "diff" }>;
@@ -24,7 +23,6 @@ export const createDiffModels = (
 	panel: PanelContext,
 	fail: (reason: unknown) => void,
 ) => {
-	const server = panel.backend(editorProtocol);
 	const worktree = panel.worktree.id;
 	let current = $state.raw<DiffModels>();
 	let problem = $state<string>();
@@ -64,24 +62,19 @@ export const createDiffModels = (
 				return;
 			}
 			try {
-				const { changes } = await server.request("changes", { worktree });
+				const changes = await panel.git.changes();
 				const change = changes.find((item) => item.path === target.path);
 				const originalPath =
 					target.section === "staged"
 						? (change?.originalPath ?? target.path)
 						: target.path;
 				const [before, after] = await Promise.all([
-					server.request("readGit", {
-						worktree,
-						path: originalPath,
-						source: target.section === "staged" ? "head" : "index",
-					}),
+					panel.git.read(
+						target.section === "staged" ? "head" : "index",
+						originalPath,
+					),
 					target.section === "staged"
-						? server.request("readGit", {
-								worktree,
-								path: target.path,
-								source: "index",
-							})
+						? panel.git.read("index", target.path)
 						: Promise.resolve(undefined),
 				]);
 				if (revision !== generation) return;

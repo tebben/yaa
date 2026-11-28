@@ -1,8 +1,8 @@
 import type { TextSearchResult } from "@yaa/contracts/text-search";
 import type { OverlayContext } from "@yaa/plugin-api/ui";
 import { onDestroy, tick } from "svelte";
-import { editorProtocol, type SearchToggles } from "../protocol.ts";
 import { indexOfPlace, type MatchPlace } from "./search-rows.ts";
+import { readStored, type SearchToggles, searchMemory } from "./stored.ts";
 
 // How long typing rests before a search starts.
 const DEBOUNCE_MS = 150;
@@ -29,8 +29,6 @@ const describe = (reason: unknown) =>
 // match and the popup's keys. All three are kept per worktree. Call while the
 // component sets up.
 export const createSearch = (overlay: OverlayContext) => {
-	const server = overlay.backend(editorProtocol);
-	const worktree = overlay.worktree.id;
 	let text = $state("");
 	let toggles = $state.raw(DEFAULT_TOGGLES);
 	let results = $state.raw<Results>();
@@ -66,7 +64,7 @@ export const createSearch = (overlay: OverlayContext) => {
 			results = undefined;
 			return;
 		}
-		server.request("search", { worktree, query: { text, ...toggles } }).then(
+		overlay.search.text({ text, ...toggles }).then(
 			(answer) => {
 				if (sent !== latest || answer.kind === "superseded") return;
 				show(answer);
@@ -86,8 +84,8 @@ export const createSearch = (overlay: OverlayContext) => {
 		wanted = null;
 	};
 
-	server.request("restoreSearch", { worktree }).then(
-		({ search: kept }) => {
+	readStored(overlay.storage, "search", searchMemory.nullable(), null).then(
+		(kept) => {
 			back = true;
 			if (kept === null || touched) return;
 			text = kept.text;
@@ -105,11 +103,8 @@ export const createSearch = (overlay: OverlayContext) => {
 	const keep = () => {
 		if (!back) return;
 		const place = match ? { path: match.path, line: match.line } : wanted;
-		server
-			.request("saveSearch", {
-				worktree,
-				search: { text, toggles, selected: place },
-			})
+		overlay.storage
+			.set("search", { text, toggles, selected: place })
 			// Often sent as the popup closes, so there is nowhere to show it.
 			.catch((reason: unknown) => {
 				console.warn("The search could not be kept", reason);

@@ -3,7 +3,6 @@ import type { OverlayContext } from "@yaa/plugin-api/ui";
 import type { editor } from "monaco-editor/editor";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
-import { editorProtocol } from "../protocol.ts";
 import { type EditorSettings, editorSettings } from "./editor-options.ts";
 import {
 	applyTheme,
@@ -43,7 +42,6 @@ export const createSearchPreview = (
 	overlay: OverlayContext,
 	search: SearchController,
 ) => {
-	const server = overlay.backend(editorProtocol);
 	const worktree = overlay.worktree.id;
 	let view = $state.raw<editor.IStandaloneCodeEditor>();
 	let marks: editor.IEditorDecorationsCollection | undefined;
@@ -79,7 +77,7 @@ export const createSearchPreview = (
 					: { path, problem: unreadable[content.kind] },
 			);
 		};
-		server.request("read", { worktree, path }).then(take, (reason) => {
+		overlay.files.read(path).then(take, (reason) => {
 			if (asked === latest) show({ path, problem: describe(reason) });
 		});
 	};
