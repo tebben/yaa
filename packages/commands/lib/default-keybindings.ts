@@ -2,7 +2,9 @@ import type { Keybinding } from "@yaa/contracts/keybindings";
 
 // A letter, with or without Shift, types in an input.
 const IN_DOCK = "focus.region == dock && !inputFocus";
-const VERTICAL_LIST = "focus.list == vertical && !inputFocus";
+const VERTICAL_LIST = "focus.list != horizontal && !inputFocus";
+// Where a letter would type, and in an overlay's list of matches.
+const TYPING_OR_OVERLAY = "inputFocus || overlay.id";
 const HORIZONTAL_LIST = "focus.list == horizontal && !inputFocus";
 
 // The app's default keys; keybindings.json overrides them
@@ -34,12 +36,6 @@ export const defaultKeybindings: readonly Keybinding[] = [
 		command: "focus.hideHighlight",
 		when: "focus.highlight",
 	},
-	{ key: "arrowdown", command: "palette.next" },
-	{ key: "arrowup", command: "palette.previous" },
-	{ key: "ctrl+j", command: "palette.next" },
-	{ key: "ctrl+k", command: "palette.previous" },
-	{ key: "ctrl+n", command: "palette.next" },
-	{ key: "ctrl+p", command: "palette.previous" },
 	{ key: "enter", command: "palette.run" },
 	{ key: "ctrl+b", command: "menu.toggle" },
 	{ key: "ctrl+,", command: "settings.open" },
@@ -58,10 +54,18 @@ export const defaultKeybindings: readonly Keybinding[] = [
 	{ key: "ctrl+j", command: "focus.down" },
 	{ key: "ctrl+k", command: "focus.up" },
 	{ key: "ctrl+l", command: "focus.right" },
+	// The list in front: the palette's, an overlay's, a panel's or a region's.
 	{ key: "j", command: "list.next", when: VERTICAL_LIST },
 	{ key: "k", command: "list.previous", when: VERTICAL_LIST },
 	{ key: "l", command: "list.next", when: HORIZONTAL_LIST },
 	{ key: "h", command: "list.previous", when: HORIZONTAL_LIST },
+	{ key: "arrowdown", command: "list.next" },
+	{ key: "arrowup", command: "list.previous" },
+	{ key: "ctrl+n", command: "list.next", when: TYPING_OR_OVERLAY },
+	{ key: "ctrl+p", command: "list.previous", when: TYPING_OR_OVERLAY },
+	// After the focus keys, so these reach a list only under a layer.
+	{ key: "ctrl+j", command: "list.next" },
+	{ key: "ctrl+k", command: "list.previous" },
 	{ key: "shift+h", command: "tab.previous", when: IN_DOCK },
 	{ key: "shift+k", command: "tab.previous", when: IN_DOCK },
 	{ key: "shift+l", command: "tab.next", when: IN_DOCK },

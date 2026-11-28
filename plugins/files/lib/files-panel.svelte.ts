@@ -70,17 +70,17 @@ export const createFilesPanel = (panel: PanelContext) => {
 		leave: (path) => void focusPath(path ?? current),
 	});
 
-	const commands: Record<string, () => void> = {
-		"files.next": () => {
-			const next = focused() + 1;
-			focusRow(Math.min(next, rows.length - 1));
-		},
+	panel.list({
+		next: () => focusRow(Math.min(focused() + 1, rows.length - 1)),
 		// Above the first row is the filter field.
-		"files.previous": () => {
+		previous() {
 			const at = focused();
 			if (at > 0) focusRow(at - 1);
 			else if (field !== undefined) arrive(field, { focusVisible: true });
 		},
+	});
+
+	const commands: Record<string, () => void> = {
 		// Opens a folder, then steps into it.
 		"files.expand": () => {
 			const row = rows[focused()];

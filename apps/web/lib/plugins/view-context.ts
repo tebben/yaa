@@ -11,6 +11,7 @@ import type {
 	PanelSettings,
 	ViewContext,
 } from "@yaa/plugin-api/ui";
+import type { ListViews } from "../commands/index.ts";
 import type { CoreConnection } from "../core-connection.ts";
 import type { PanelHandlers } from "./panel-handlers.ts";
 
@@ -21,6 +22,9 @@ export type ViewContextOptions = {
 	commands: PanelHandlers<void>;
 	keysFor(command: string): readonly string[];
 	openDocument(document: OpenDocument): void;
+	lists: ListViews;
+	// The panel kind or overlay id of this view.
+	view: string;
 	plugin: string;
 	// The commands the plugin contributes to this view.
 	declared: ReadonlySet<string>;
@@ -35,6 +39,8 @@ export const createViewContext = ({
 	commands,
 	keysFor,
 	openDocument,
+	lists,
+	view,
 	plugin,
 	declared,
 	worktree,
@@ -92,6 +98,7 @@ export const createViewContext = ({
 			},
 		},
 		openDocument,
+		list: (navigation) => track(lists.register(worktree.id, view, navigation)),
 		settings: {
 			watch: (listener) => track(settings.watch(listener)),
 		},

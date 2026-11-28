@@ -5,6 +5,79 @@
 	"ui": "dist/ui.js",
 	"styles": "dist/ui.css",
 	"contributes": {
-		"panels": [{ "id": "git", "title": "Git", "icon": "icon.svg" }]
+		"panels": [
+			{
+				"id": "git",
+				"title": "Git",
+				"icon": "icon.svg"
+			}
+		],
+		"commands": [
+			{
+				"id": "git.stage",
+				"title": "Stage or unstage the selected change",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.discard",
+				"title": "Discard the selected change",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.stageAll",
+				"title": "Stage all changes",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.commit",
+				"title": "Commit staged changes",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.toggleView",
+				"title": "Show changes as a list or a tree",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.cancel",
+				"panel": "git"
+			}
+		],
+		"keybindings": [
+			{
+				"key": "s",
+				"command": "git.stage",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "d",
+				"command": "git.discard",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "a",
+				"command": "git.stageAll",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "t",
+				"command": "git.toggleView",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "ctrl+enter",
+				"command": "git.commit"
+			},
+			{
+				"key": "escape",
+				"command": "git.cancel",
+				"when": "!inputFocus"
+			}
+		]
 	}
 }

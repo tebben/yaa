@@ -2,10 +2,19 @@
 import { execFileSync } from "node:child_process";
 import { access, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Connection } from "../cdp.ts";
+import { z } from "zod";
+import { type Connection, evaluate } from "../cdp.ts";
 import { poll } from "./app.ts";
 import { CTRL, VIM_INSERT } from "./editor.ts";
-import { clickElement, ENTER, ESCAPE, press, type, waitFor } from "./page.ts";
+import {
+	clickElement,
+	ENTER,
+	ESCAPE,
+	type Key,
+	press,
+	type,
+	waitFor,
+} from "./page.ts";
 import { DOCK } from "./panels.ts";
 
 export const useGit = async (page: Connection, repo: string) => {
@@ -72,11 +81,20 @@ export const useGit = async (page: Connection, repo: string) => {
 		page,
 		`(${section("Unstaged")})?.querySelector('button[title="git-smoke.txt"]')`,
 	);
-	await clickElement(page, action("Unstaged", "Stage"));
-	await waitFor(
+	// By keys: S stages and unstages the selected change, and focus follows it.
+	await evaluate(
 		page,
-		`(${section("Staged")})?.querySelector('button[title="git-smoke.txt"]')`,
+		`void ${section("Unstaged")}.querySelector('button[title="git-smoke.txt"]').focus()`,
+		z.undefined(),
 	);
+	const stage: Key = { key: "s", code: "KeyS", keyCode: 83, text: "s" };
+	for (const name of ["Staged", "Unstaged", "Staged"]) {
+		await press(page, stage);
+		await waitFor(
+			page,
+			`document.activeElement?.title === "git-smoke.txt" && (${section(name)})?.contains(document.activeElement)`,
+		);
+	}
 	await clickElement(page, `${gitPanel}.querySelector("textarea")`);
 	await type(page, "Git smoke");
 	await clickElement(

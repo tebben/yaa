@@ -3,7 +3,11 @@ import type { Context } from "@yaa/commands/when";
 import { isParked, isTextEntry, isTextField } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import { appCommands, panelCommands } from "./app-commands.ts";
-import { createCommands, overlayLayer } from "./commands/index.ts";
+import {
+	createCommands,
+	createListViews,
+	overlayLayer,
+} from "./commands/index.ts";
 import type { CoreConnection } from "./core-connection.ts";
 import { createRegions } from "./focus/index.ts";
 import { createLayouts } from "./layout.svelte.ts";
@@ -41,8 +45,10 @@ export const createWorkbench = (core: CoreConnection) => {
 			settings.open || dock() === undefined ? undefined : projects.worktree?.id,
 		mount: (id, worktree, close) => plugins.mountOverlay(id, worktree, close),
 	});
+	const lists = createListViews();
 	const plugins = createPlugins({
 		core,
+		lists,
 		terminals: createTerminalLinks(core),
 		// Panels render only after `settings` exists.
 		settings: {
@@ -69,6 +75,13 @@ export const createWorkbench = (core: CoreConnection) => {
 		pick: (source) => palette.pick(source),
 		keysFor: (command) => commands.keysFor(command),
 	});
+	// The list a view of the open worktree registered.
+	const listOf = (view: string | undefined) => {
+		const { worktree } = projects;
+		return worktree && view !== undefined
+			? lists.of(worktree.id, view)
+			: undefined;
+	};
 	// The app's kinds in panel bar order, then the plugins'; a plugin's kind with
 	// an app kind's id replaces that placeholder where it stands.
 	const kinds = plugins
@@ -135,6 +148,11 @@ export const createWorkbench = (core: CoreConnection) => {
 			palette,
 			overlays,
 			regions,
+			overlayList: () => listOf(overlays.open?.id),
+			panelList: () =>
+				!settings.open && regions.current() === "dock"
+					? listOf(dock()?.activeKind)
+					: undefined,
 			// Hiding the menu while it has focus hands focus to the grid.
 			toggleMenu: () => {
 				const leaving = regions.current() === "menu";

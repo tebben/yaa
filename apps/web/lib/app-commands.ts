@@ -1,3 +1,4 @@
+import type { ListNavigation } from "@yaa/plugin-api/ui";
 import type { DockController, DockDirection, PanelKind } from "@yaa/ui/dock";
 import { isParked, park, unpark } from "@yaa/ui/focus";
 import { type Command, overlayLayer } from "./commands/index.ts";
@@ -12,12 +13,56 @@ type AppCommandsOptions = {
 	overlays: OverlaysController;
 	regions: RegionsController;
 	toggleMenu(): void;
+	// The list of the view in front, if it has one: the focused panel's.
+	panelList(): ListNavigation | undefined;
+	// The open overlay's list, if it has one.
+	overlayList(): ListNavigation | undefined;
 };
 
 // The palette's own keys.
 const inPalette = () => "palette" as const;
 
 const directions: readonly DockDirection[] = ["left", "right", "up", "down"];
+
+type ListCommandsOptions = Pick<
+	AppCommandsOptions,
+	"palette" | "overlays" | "regions" | "panelList" | "overlayList"
+>;
+
+// One pair of commands moves through whichever list is in front: the
+// palette's, the open overlay's, the focused panel's, or else the items of
+// the focused shell region.
+const listCommands = ({
+	palette,
+	overlays,
+	regions,
+	panelList,
+	overlayList,
+}: ListCommandsOptions): Command[] => {
+	const layer = () => {
+		if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
+		return palette.open ? "palette" : undefined;
+	};
+	const front = (): ListNavigation | undefined => {
+		if (overlays.open !== undefined) return overlayList();
+		return palette.open ? palette : panelList();
+	};
+	const command = (id: "next" | "previous", step: 1 | -1): Command => ({
+		id: `list.${id}`,
+		layer,
+		enabled: () => {
+			const list = front();
+			if (list !== undefined) return list.enabled?.() ?? true;
+			return layer() === undefined && regions.list() !== undefined;
+		},
+		run: () => {
+			const list = front();
+			if (list === undefined) regions.step(step);
+			else list[id]();
+		},
+	});
+	return [command("next", 1), command("previous", -1)];
+};
 
 // The shell's own commands. Plugins add theirs (plugins/index.ts).
 export const appCommands = ({
@@ -26,6 +71,8 @@ export const appCommands = ({
 	overlays,
 	regions,
 	toggleMenu,
+	panelList,
+	overlayList,
 }: AppCommandsOptions): Command[] => [
 	{
 		id: "palette.open",
@@ -34,8 +81,6 @@ export const appCommands = ({
 		run: palette.show,
 	},
 	{ id: "palette.close", layer: inPalette, run: palette.hide },
-	{ id: "palette.next", layer: inPalette, run: palette.next },
-	{ id: "palette.previous", layer: inPalette, run: palette.previous },
 	{ id: "palette.run", layer: inPalette, run: palette.runSelected },
 	// The app's own, so an overlay that failed to load or threw still closes.
 	{
@@ -82,8 +127,7 @@ export const appCommands = ({
 		when: "focus.highlight",
 		run: regions.hideHighlight,
 	},
-	{ id: "list.next", when: "focus.list", run: () => regions.step(1) },
-	{ id: "list.previous", when: "focus.list", run: () => regions.step(-1) },
+	...listCommands({ palette, overlays, regions, panelList, overlayList }),
 	{
 		id: "tab.previous",
 		title: "Previous tab",

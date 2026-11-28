@@ -8,7 +8,11 @@ import type {
 	PickSource,
 } from "@yaa/plugin-api/ui";
 import type { DockController, PanelKind } from "@yaa/ui/dock";
-import { type Command, overlayLayer } from "../commands/index.ts";
+import {
+	type Command,
+	type ListViews,
+	overlayLayer,
+} from "../commands/index.ts";
 import type { CoreConnection } from "../core-connection.ts";
 import type { MountedOverlay } from "../overlays/index.ts";
 import type { TerminalLinks } from "../terminals/index.ts";
@@ -42,6 +46,8 @@ type PluginsOptions = {
 	// Opens the palette on a plugin's list.
 	pick(source: PickSource): void;
 	keysFor(command: string): readonly string[];
+	// Where views register their lists for the app's list keys.
+	lists: ListViews;
 };
 
 const message = (error: unknown) =>
@@ -61,6 +67,7 @@ export const createPlugins = ({
 	overlays,
 	pick,
 	keysFor,
+	lists,
 }: PluginsOptions) => {
 	const { client } = core;
 	const viewCommands = createPanelHandlers<void>();
@@ -141,6 +148,7 @@ export const createPlugins = ({
 			settings,
 			commands: viewCommands,
 			keysFor,
+			lists,
 			openDocument: (file: OpenDocument) => openDocument(found.id, file),
 			plugin: plugin.id,
 			worktree: found,
@@ -195,6 +203,7 @@ export const createPlugins = ({
 		const commandIds = declared(plugin, "overlay", overlay);
 		const { context, dispose } = createOverlayContext({
 			...viewOptions(plugin, id),
+			view: overlay,
 			declared: commandIds,
 			close,
 		});

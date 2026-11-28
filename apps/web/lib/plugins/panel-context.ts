@@ -13,7 +13,7 @@ import type { PanelHandlers } from "./panel-handlers.ts";
 import { createPanelLogs } from "./panel-logs.ts";
 import { createViewContext, type ViewContextOptions } from "./view-context.ts";
 
-type PanelContextOptions = ViewContextOptions & {
+type PanelContextOptions = Omit<ViewContextOptions, "view"> & {
 	terminals: TerminalLinks;
 	// What panels registered for files to open.
 	files: PanelHandlers<OpenDocument>;
@@ -35,7 +35,14 @@ export const createPanelContext = ({
 	...view
 }: PanelContextOptions): { context: PanelContext; dispose(): void } => {
 	const { core, worktree } = view;
-	const { context: shared, track, dispose } = createViewContext(view);
+	const {
+		context: shared,
+		track,
+		dispose,
+	} = createViewContext({
+		...view,
+		view: kind,
+	});
 	const { client } = core;
 
 	const context: PanelContext = {

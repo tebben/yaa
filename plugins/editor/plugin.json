@@ -73,14 +73,6 @@
 				"reveal": true
 			},
 			{
-				"id": "editor.search.next",
-				"overlay": "editor.search"
-			},
-			{
-				"id": "editor.search.previous",
-				"overlay": "editor.search"
-			},
-			{
 				"id": "editor.search.open",
 				"overlay": "editor.search"
 			},
@@ -173,30 +165,6 @@
 				"global": true
 			},
 			{
-				"key": "arrowdown",
-				"command": "editor.search.next"
-			},
-			{
-				"key": "ctrl+j",
-				"command": "editor.search.next"
-			},
-			{
-				"key": "ctrl+n",
-				"command": "editor.search.next"
-			},
-			{
-				"key": "arrowup",
-				"command": "editor.search.previous"
-			},
-			{
-				"key": "ctrl+k",
-				"command": "editor.search.previous"
-			},
-			{
-				"key": "ctrl+p",
-				"command": "editor.search.previous"
-			},
-			{
 				"key": "enter",
 				"command": "editor.search.toMatches",
 				"when": "inputFocus"
@@ -204,16 +172,6 @@
 			{
 				"key": "enter",
 				"command": "editor.search.open",
-				"when": "!inputFocus"
-			},
-			{
-				"key": "j",
-				"command": "editor.search.next",
-				"when": "!inputFocus"
-			},
-			{
-				"key": "k",
-				"command": "editor.search.previous",
 				"when": "!inputFocus"
 			},
 			{
@@ -301,7 +259,7 @@
 							"min": 1,
 							"max": 2.5,
 							"step": 0.1,
-							"unit": "×"
+							"unit": "\u00d7"
 						},
 						"editor.fontLigatures": {
 							"type": "boolean",
@@ -319,9 +277,18 @@
 							"title": "Line wrap",
 							"default": "off",
 							"options": [
-								{ "value": "off", "label": "Off" },
-								{ "value": "on", "label": "Panel edge" },
-								{ "value": "wordWrapColumn", "label": "Column" }
+								{
+									"value": "off",
+									"label": "Off"
+								},
+								{
+									"value": "on",
+									"label": "Panel edge"
+								},
+								{
+									"value": "wordWrapColumn",
+									"label": "Column"
+								}
 							]
 						},
 						"editor.wordWrapColumn": {
@@ -338,9 +305,18 @@
 							"title": "Line numbers",
 							"default": "relative",
 							"options": [
-								{ "value": "on", "label": "On" },
-								{ "value": "relative", "label": "Relative" },
-								{ "value": "off", "label": "Off" }
+								{
+									"value": "on",
+									"label": "On"
+								},
+								{
+									"value": "relative",
+									"label": "Relative"
+								},
+								{
+									"value": "off",
+									"label": "Off"
+								}
 							]
 						},
 						"editor.renderWhitespace": {
@@ -348,14 +324,26 @@
 							"title": "Show whitespace",
 							"default": "selection",
 							"options": [
-								{ "value": "none", "label": "Never" },
-								{ "value": "selection", "label": "In the selection" },
+								{
+									"value": "none",
+									"label": "Never"
+								},
+								{
+									"value": "selection",
+									"label": "In the selection"
+								},
 								{
 									"value": "boundary",
 									"label": "Between words, not single spaces"
 								},
-								{ "value": "trailing", "label": "At line ends" },
-								{ "value": "all", "label": "Always" }
+								{
+									"value": "trailing",
+									"label": "At line ends"
+								},
+								{
+									"value": "all",
+									"label": "Always"
+								}
 							]
 						},
 						"editor.renderLineHighlight": {
@@ -363,10 +351,22 @@
 							"title": "Current line",
 							"default": "line",
 							"options": [
-								{ "value": "none", "label": "Not marked" },
-								{ "value": "gutter", "label": "In the gutter" },
-								{ "value": "line", "label": "Across the text" },
-								{ "value": "all", "label": "Gutter and text" }
+								{
+									"value": "none",
+									"label": "Not marked"
+								},
+								{
+									"value": "gutter",
+									"label": "In the gutter"
+								},
+								{
+									"value": "line",
+									"label": "Across the text"
+								},
+								{
+									"value": "all",
+									"label": "Gutter and text"
+								}
 							]
 						},
 						"editor.minimap": {
@@ -430,9 +430,18 @@
 							"title": "Cursor style",
 							"default": "line",
 							"options": [
-								{ "value": "line", "label": "Line" },
-								{ "value": "block", "label": "Block" },
-								{ "value": "underline", "label": "Underline" }
+								{
+									"value": "line",
+									"label": "Line"
+								},
+								{
+									"value": "block",
+									"label": "Block"
+								},
+								{
+									"value": "underline",
+									"label": "Underline"
+								}
 							]
 						},
 						"editor.cursorBlinking": {
@@ -440,11 +449,26 @@
 							"title": "Cursor blinking",
 							"default": "blink",
 							"options": [
-								{ "value": "blink", "label": "Blink" },
-								{ "value": "smooth", "label": "Smooth" },
-								{ "value": "phase", "label": "Phase" },
-								{ "value": "expand", "label": "Expand" },
-								{ "value": "solid", "label": "Solid" }
+								{
+									"value": "blink",
+									"label": "Blink"
+								},
+								{
+									"value": "smooth",
+									"label": "Smooth"
+								},
+								{
+									"value": "phase",
+									"label": "Phase"
+								},
+								{
+									"value": "expand",
+									"label": "Expand"
+								},
+								{
+									"value": "solid",
+									"label": "Solid"
+								}
 							]
 						},
 						"editor.smoothCaret": {
