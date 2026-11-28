@@ -21,6 +21,11 @@ const takesText = (element: Element | null) =>
 	element instanceof HTMLTextAreaElement ||
 	(element instanceof HTMLElement && element.isContentEditable);
 
+// A checkbox or radio button, which Space toggles.
+export const isCheckable = (element: Element | null) =>
+	element instanceof HTMLInputElement &&
+	(element.type === "checkbox" || element.type === "radio");
+
 export const isParked = (element: Element | null) =>
 	element?.hasAttribute(PARKED) === true;
 

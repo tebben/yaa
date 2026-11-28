@@ -2,8 +2,10 @@ import { keyFromEvent, normalizeKey } from "@yaa/commands/key-chord";
 import { createKeymap } from "@yaa/commands/keymap";
 import { type Context, parseWhen } from "@yaa/commands/when";
 import type { Keybinding } from "@yaa/contracts/keybindings";
+import type { KeyTone } from "@yaa/contracts/plugin-manifest";
 import { coreSettings, type SettingsState } from "@yaa/contracts/settings";
 import type { CapturingWidget } from "@yaa/plugin-api/ui";
+import type { IconSource } from "@yaa/ui";
 import type { CoreClient } from "../core-connection.ts";
 import { capturedBy } from "./capture-keys.ts";
 
@@ -15,6 +17,8 @@ export type Command = {
 	id: string;
 	title?: string;
 	category?: string;
+	// Its row's icon in the leader menu, in place of its group's.
+	icon?: IconSource;
 	// When the command can run, and so whether the palette lists it.
 	when?: string;
 	// What `when` cannot say, such as whether the panel that runs the command
@@ -35,16 +39,31 @@ export type Command = {
 export type PaletteEntry = { id: string; title: string; category?: string };
 
 // Something open over the window that owns the keyboard while it is there.
-export type Layer = "palette" | `overlay:${string}`;
+export type Layer = "palette" | "leader" | `overlay:${string}`;
 
 export const overlayLayer = (overlay: string): Layer => `overlay:${overlay}`;
 
-// What one contributor, the app or a plugin, registers: its commands and
-// their default keys.
+// A named group of the leader menu, such as `leader g`.
+export type KeyGroup = {
+	key: string;
+	title: string;
+	icon: IconSource;
+	tone: KeyTone;
+};
+
+// What one contributor, the app or a plugin, registers: its commands, their
+// default keys and the leader menu's groups it names.
 export type Contribution = {
 	commands: readonly Command[];
 	keybindings: readonly Keybinding[];
+	keyGroups?: readonly KeyGroup[];
 };
+
+// What the leader menu lists after a sequence: a command, or a group with the
+// number of commands in it.
+export type LeaderEntry =
+	| { key: string; command: { id: string; title: string; icon?: IconSource } }
+	| { key: string; sequence: string; count: number };
 
 type Registered = Command & { holds(context: Context): boolean };
 
@@ -54,6 +73,8 @@ type CommandsOptions = {
 	context(): Context;
 	// The layer open over the window, if one is.
 	topLayer(): Layer | undefined;
+	// A key typed in the open leader menu that none of its commands takes.
+	typedInMenu(key: string): void;
 };
 
 const always = () => true;
@@ -82,13 +103,16 @@ export const createCommands = ({
 	client,
 	context,
 	topLayer,
+	typedInMenu,
 }: CommandsOptions) => {
 	// Read when a key is pressed or the palette opens, never by markup, so it
 	// need not be reactive.
 	const registry = new Map<string, Registered>();
 	let defaults = $state.raw<readonly Keybinding[]>([]);
 	let user = $state.raw<readonly Keybinding[]>([]);
-	const keymap = $derived(createKeymap(defaults, user));
+	let leader = $state(coreSettings["keyboard.leader"].parse(undefined));
+	const keymap = $derived(createKeymap(defaults, user, leader));
+	const groups = new Map<string, KeyGroup>();
 
 	client.request("keybindings.get", {}).then((state) => {
 		user = state.bindings;
@@ -106,6 +130,7 @@ export const createCommands = ({
 	const takeSettings = ({ values }: SettingsState) => {
 		const keys = (setting: AppKeysSetting) =>
 			new Set(coreSettings[setting].parse(values[setting]).map(normalizeKey));
+		leader = coreSettings["keyboard.leader"].parse(values["keyboard.leader"]);
 		appKeys = {
 			terminal: keys("keyboard.terminalAppKeys"),
 			editor: keys("keyboard.editorAppKeys"),
@@ -119,9 +144,19 @@ export const createCommands = ({
 		if (command?.holds(context())) command.run();
 	};
 
+	// The command, if it can run now under the layer, the window's by default.
+	const runnable = (now: Context, layer?: Layer) => (id: string) => {
+		const command = registry.get(id);
+		return command !== undefined &&
+			command.layer?.() === layer &&
+			command.holds(now)
+			? command
+			: undefined;
+	};
+
 	return {
 		// All or nothing: a clash or a bad `when` registers none of them.
-		register({ commands, keybindings }: Contribution) {
+		register({ commands, keybindings, keyGroups = [] }: Contribution) {
 			const compiled = commands.map(compile);
 			const ids = new Set<string>();
 			for (const { id } of compiled) {
@@ -132,6 +167,10 @@ export const createCommands = ({
 			}
 			for (const command of compiled) registry.set(command.id, command);
 			defaults = [...defaults, ...keybindings];
+			// The first to name a group keeps it.
+			for (const group of keyGroups) {
+				if (!groups.has(group.key)) groups.set(group.key, group);
+			}
 		},
 		run,
 		// The commands the palette lists in this context, in registration order.
@@ -145,28 +184,56 @@ export const createCommands = ({
 		keysFor(id: string): readonly string[] {
 			return keymap.keysFor(id);
 		},
+		// The key `leader` stands for.
+		get leader() {
+			return leader;
+		},
+		group: (sequence: string) => groups.get(sequence),
+		// What the leader menu lists after `sequence`: what can run from the
+		// window as it is now.
+		following(sequence: string): LeaderEntry[] {
+			const now = context();
+			return keymap
+				.following(sequence, now, runnable(now))
+				.map((next): LeaderEntry => {
+					const { key } = next;
+					if ("count" in next) {
+						const { count } = next;
+						return { key, count, sequence: `${sequence} ${key}` };
+					}
+					const found = registry.get(next.command);
+					const { icon, title = next.command } = found ?? {};
+					return {
+						key,
+						command: {
+							id: next.command,
+							title,
+							...(icon === undefined ? {} : { icon }),
+						},
+					};
+				});
+		},
 		// The app's one key listener: a bound key runs its command and goes no
 		// further; every other key reaches the focused element. An element that
-		// captures the keyboard gets all but the keys the app keeps.
+		// captures the keyboard gets all but the keys the app keeps. The open
+		// leader menu takes every key, wherever focus is.
 		handleKey(event: KeyboardEvent) {
 			const key = keyFromEvent(event);
-			if (key === undefined) return;
-			const widget = capturedBy(event.target);
-			if (widget !== undefined && !appKeys[widget].has(key)) return;
-			const now = context();
+			if (key === undefined || event.isComposing) return;
 			const top = topLayer();
-			const id = keymap.resolve(key, now, (candidate) => {
-				const command = registry.get(candidate);
-				return command !== undefined &&
-					command.layer?.() === top &&
-					command.holds(now)
-					? command
-					: undefined;
-			});
-			if (id === undefined) return;
+			const inMenu = top === "leader";
+			const widget = capturedBy(event.target);
+			if (!inMenu && widget !== undefined && !appKeys[widget].has(key)) {
+				return;
+			}
+			const now = context();
+			const id = keymap.resolve(key, now, runnable(now, top));
+			if (id === undefined && !inMenu) return;
 			event.preventDefault();
 			event.stopPropagation();
-			run(id);
+			if (id !== undefined) run(id);
+			// A held key, the leader's own too, types in the menu once.
+			else if (!event.repeat) typedInMenu(key);
 		},
 	};
 };

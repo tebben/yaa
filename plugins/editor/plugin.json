@@ -66,6 +66,7 @@
 			},
 			{
 				"id": "editor.search",
+				"icon": "search.svg",
 				"title": "Search in files",
 				"category": "Editor",
 				"overlay": "editor.search",
@@ -210,6 +211,66 @@
 			{
 				"key": "alt+i",
 				"command": "editor.search.ignored"
+			},
+			{
+				"key": "leader space",
+				"command": "editor.quickOpen",
+				"global": true
+			},
+			{
+				"key": "leader /",
+				"command": "editor.search",
+				"global": true
+			},
+			{
+				"key": "leader f f",
+				"command": "editor.quickOpen",
+				"global": true
+			},
+			{
+				"key": "leader f s",
+				"command": "editor.save",
+				"global": true
+			},
+			{
+				"key": "leader s s",
+				"command": "editor.search",
+				"global": true
+			},
+			{
+				"key": "leader b n",
+				"command": "editor.nextTab",
+				"global": true
+			},
+			{
+				"key": "leader b p",
+				"command": "editor.previousTab",
+				"global": true
+			},
+			{
+				"key": "leader b d",
+				"command": "editor.closeTab",
+				"global": true
+			},
+			{
+				"key": "leader b u",
+				"command": "editor.reopenTab",
+				"global": true
+			},
+			{
+				"key": "leader b k",
+				"command": "editor.keepTab",
+				"global": true
+			},
+			{
+				"key": "leader c m",
+				"command": "editor.toggleMarkdown",
+				"global": true
+			},
+			{
+				"key": "leader c o",
+				"command": "editor.toggleMarkdownToc",
+				"global": true
 			}
 		],
 		"panels": [
@@ -217,7 +278,8 @@
 				"id": "editor",
 				"title": "Editor",
 				"icon": "icon.svg",
-				"opensFiles": true
+				"opensFiles": true,
+				"toggleKeys": ["leader v e"]
 			}
 		],
 		"overlays": [
@@ -258,7 +320,7 @@
 							"min": 1,
 							"max": 2.5,
 							"step": 0.1,
-							"unit": "\u00d7"
+							"unit": "×"
 						},
 						"editor.fontLigatures": {
 							"type": "boolean",

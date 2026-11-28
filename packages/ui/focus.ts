@@ -7,6 +7,7 @@ export {
 export {
 	arrive,
 	editField,
+	isCheckable,
 	isParked,
 	isTextEntry,
 	isTextField,

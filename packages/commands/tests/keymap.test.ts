@@ -11,7 +11,7 @@ describe("createKeymap", () => {
 	];
 
 	it("resolves to the first binding whose condition holds", () => {
-		const keymap = createKeymap(defaults, []);
+		const keymap = createKeymap(defaults, [], "space");
 		expect(keymap.resolve("escape", { "focus.parked": true }, all)).toBe(
 			"input.edit",
 		);
@@ -20,25 +20,31 @@ describe("createKeymap", () => {
 	});
 
 	it("checks user bindings before the defaults", () => {
-		const keymap = createKeymap(defaults, [
-			{ key: "ctrl+w", command: "tab.close" },
-		]);
+		const keymap = createKeymap(
+			defaults,
+			[{ key: "ctrl+w", command: "tab.close" }],
+			"space",
+		);
 		expect(keymap.resolve("ctrl+w", {}, all)).toBe("tab.close");
 		expect(keymap.keysFor("panel.close")).toEqual(["ctrl+w"]);
 	});
 
 	it("removes a default with a - binding of the same key and command", () => {
-		const keymap = createKeymap(defaults, [
-			{ key: "ctrl+w", command: "-panel.close" },
-		]);
+		const keymap = createKeymap(
+			defaults,
+			[{ key: "ctrl+w", command: "-panel.close" }],
+			"space",
+		);
 		expect(keymap.resolve("ctrl+w", {}, all)).toBeUndefined();
 		expect(keymap.keysFor("panel.close")).toEqual([]);
 	});
 
 	it("skips a binding whose command cannot run", () => {
-		const keymap = createKeymap(defaults, [
-			{ key: "ctrl+w", command: "plugin.gone" },
-		]);
+		const keymap = createKeymap(
+			defaults,
+			[{ key: "ctrl+w", command: "plugin.gone" }],
+			"space",
+		);
 		const runnable = (command: string) =>
 			command === "plugin.gone" ? undefined : {};
 		expect(keymap.resolve("ctrl+w", {}, runnable)).toBe("panel.close");
@@ -53,6 +59,7 @@ describe("createKeymap", () => {
 				{ key: "ctrl+p", command: "files.previous" },
 			],
 			[{ key: "ctrl+p", command: "user.own" }],
+			"space",
 		);
 		const runnable = (command: string) => {
 			const [owner] = command.split(".");
@@ -71,6 +78,7 @@ describe("createKeymap", () => {
 				{ key: "ctrl+p", command: "files.previous" },
 			],
 			[],
+			"space",
 		);
 		expect(defaults.resolve("ctrl+p", at("files"), runnable)).toBe(
 			"files.previous",
@@ -84,6 +92,7 @@ describe("createKeymap", () => {
 				{ key: "alt+n", command: "chat.new", global: true },
 			],
 			[],
+			"space",
 		);
 		const inFiles = () => ({ panel: "files" });
 		const at = (region: string, kind: string) => ({
@@ -107,6 +116,7 @@ describe("createKeymap", () => {
 				{ key: "ctrl+shift+s", command: "search.show", global: true },
 			],
 			[],
+			"space",
 		);
 		const inSearch = () => ({ overlay: "search" });
 		const open = { "overlay.id": "search" };
@@ -119,7 +129,82 @@ describe("createKeymap", () => {
 	});
 
 	it("matches modifiers in any order", () => {
-		const keymap = createKeymap([], [{ key: "shift+ctrl+p", command: "a" }]);
+		const keymap = createKeymap(
+			[],
+			[{ key: "shift+ctrl+p", command: "a" }],
+			"space",
+		);
 		expect(keymap.resolve("ctrl+shift+p", {}, all)).toBe("a");
+	});
+
+	it("stands the leader in for a single key and for display", () => {
+		const keymap = createKeymap(
+			[
+				{ key: "leader", command: "leader.open" },
+				{ key: "leader g s", command: "git.stage" },
+			],
+			[],
+			",",
+		);
+		expect(keymap.resolve(",", {}, all)).toBe("leader.open");
+		expect(keymap.resolve("space", {}, all)).toBeUndefined();
+		expect(keymap.keysFor("leader.open")).toEqual([","]);
+		expect(keymap.keysFor("git.stage")).toEqual([", g s"]);
+	});
+});
+
+describe("following", () => {
+	const keymap = createKeymap(
+		[
+			{ key: "leader g s", command: "git.stage" },
+			{ key: "leader g g", command: "git.toggle", global: true },
+			{ key: "leader f n", command: "files.new" },
+			{ key: "leader shift+e", command: "b" },
+			{ key: "leader e", command: "a" },
+			{ key: "leader space", command: "open" },
+			{ key: "leader /", command: "search" },
+			{ key: "leader x", command: "gone" },
+		],
+		[],
+		"space",
+	);
+	const runnable = (command: string) => {
+		if (command === "gone") return undefined;
+		const [owner] = command.split(".");
+		return owner === "git" || owner === "files" ? { panel: owner } : {};
+	};
+	const inGit = { "focus.region": "dock", "panel.kind": "git" };
+
+	it("lists commands before groups, lower case before its capital", () => {
+		expect(keymap.following("leader", inGit, runnable)).toEqual([
+			{ key: "/", command: "search" },
+			{ key: "space", command: "open" },
+			{ key: "e", command: "a" },
+			{ key: "shift+e", command: "b" },
+			{ key: "g", count: 2 },
+		]);
+	});
+
+	it("lists only what can run from here", () => {
+		expect(keymap.following("leader g", inGit, runnable)).toEqual([
+			{ key: "g", command: "git.toggle" },
+			{ key: "s", command: "git.stage" },
+		]);
+		expect(keymap.following("leader g", {}, runnable)).toEqual([
+			{ key: "g", command: "git.toggle" },
+		]);
+		expect(keymap.following("leader f", inGit, runnable)).toEqual([]);
+	});
+
+	it("takes a key that also starts longer sequences as a group", () => {
+		const both = createKeymap(
+			[
+				{ key: "leader g", command: "a" },
+				{ key: "leader g s", command: "b" },
+			],
+			[],
+			"space",
+		);
+		expect(both.following("leader", {}, all)).toEqual([{ key: "g", count: 1 }]);
 	});
 });

@@ -34,6 +34,7 @@ describe("plugin manifest schema", () => {
 			contributes: {
 				commands: [],
 				keybindings: [],
+				keyGroups: [],
 				panels: [],
 				overlays: [],
 				providers: [],

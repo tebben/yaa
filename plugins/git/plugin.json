@@ -8,7 +8,8 @@
 			{
 				"id": "git",
 				"title": "Git",
-				"icon": "icon.svg"
+				"icon": "icon.svg",
+				"toggleKeys": ["leader g g", "leader v g"]
 			}
 		],
 		"commands": [
@@ -76,6 +77,27 @@
 				"key": "escape",
 				"command": "git.cancel",
 				"when": "!inputFocus"
+			},
+			{
+				"key": "leader g a",
+				"command": "git.stageAll",
+				"global": true
+			},
+			{
+				"key": "leader g s",
+				"command": "git.stage"
+			},
+			{
+				"key": "leader g x",
+				"command": "git.discard"
+			},
+			{
+				"key": "leader g c",
+				"command": "git.commit"
+			},
+			{
+				"key": "leader g t",
+				"command": "git.toggleView"
 			}
 		]
 	}

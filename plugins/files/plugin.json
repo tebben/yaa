@@ -113,13 +113,34 @@
 				"key": "escape",
 				"command": "files.cancel",
 				"when": "!inputFocus"
+			},
+			{
+				"key": "leader f n",
+				"command": "files.new"
+			},
+			{
+				"key": "leader f r",
+				"command": "files.rename"
+			},
+			{
+				"key": "leader f d",
+				"command": "files.delete"
+			},
+			{
+				"key": "leader f /",
+				"command": "files.filter"
+			},
+			{
+				"key": "leader f i",
+				"command": "files.toggleIgnored"
 			}
 		],
 		"panels": [
 			{
 				"id": "files",
 				"title": "Files",
-				"icon": "icon.svg"
+				"icon": "icon.svg",
+				"toggleKeys": ["leader v f"]
 			}
 		]
 	}

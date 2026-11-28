@@ -1,4 +1,5 @@
 <script lang="ts">
+import { singleKey } from "@yaa/contracts/keybindings";
 import type { SettingSpec } from "@yaa/contracts/settings";
 import {
 	ColorField,
@@ -79,6 +80,23 @@ const text = (fallback: string) =>
 				const typed = event.currentTarget.value;
 				// A required setting cannot be emptied; the field shows it again.
 				if (spec.required && typed.trim() === "") {
+					event.currentTarget.value = text(spec.default);
+					return;
+				}
+				onchange(typed);
+			}}
+		/>
+	</div>
+{:else if spec.type === "key"}
+	<div class="w-field font-mono text-sm">
+		<TextField
+			value={text(spec.default)}
+			aria-label={spec.title}
+			{disabled}
+			onchange={(event) => {
+				const typed = event.currentTarget.value.trim();
+				// Not a key, such as an empty field: it shows the one in use again.
+				if (!singleKey.safeParse(typed).success) {
 					event.currentTarget.value = text(spec.default);
 					return;
 				}

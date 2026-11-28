@@ -32,13 +32,40 @@ export type Keymap = {
 		context: Context,
 		runnable: (command: string) => Runnable | undefined,
 	): string | undefined;
-	// The keys bound to a command, user bindings first, for display.
+	// The keys bound to a command, user bindings first, for display, with the
+	// leader as the key it stands for.
 	keysFor(command: string): readonly string[];
+	// What the leader menu lists after `prefix`, which is `leader` or a
+	// sequence: each next key that leads to a command that can run, commands
+	// first, then groups. A key that is both a command and the start of longer
+	// sequences is a group.
+	following(
+		prefix: string,
+		context: Context,
+		runnable: (command: string) => Runnable | undefined,
+	): Following[];
 };
+
+export type Following =
+	| { key: string; command: string }
+	// `count` sequences under the group can run.
+	| { key: string; count: number };
 
 const REMOVE = "-";
 
 const always = () => true;
+
+// Other keys before letters, each letter's lower case before its capital.
+const rank = (key: string) => {
+	const shifted = key.startsWith("shift+");
+	const name = shifted ? key.slice("shift+".length) : key;
+	return `${/^[a-z]$/.test(name) ? 1 : 0} ${name} ${shifted ? 1 : 0}`;
+};
+
+const isGroup = (item: Following) => ("count" in item ? 1 : 0);
+
+const menuOrder = (a: Following, b: Following) =>
+	isGroup(a) - isGroup(b) || (rank(a.key) < rank(b.key) ? -1 : 1);
 
 const focused = (context: Context, panel: string) =>
 	context["focus.region"] === "dock" && context["panel.kind"] === panel;
@@ -65,10 +92,20 @@ const compile = (binding: Keybinding, user: boolean): Entry => {
 
 // User bindings are checked before the defaults. A user binding whose
 // command starts with `-` removes the default with that key and command.
+// `leader` is the key that a binding of `leader` alone stands for.
 export const createKeymap = (
 	defaults: readonly Keybinding[],
 	user: readonly Keybinding[],
+	leader: string,
 ): Keymap => {
+	const leaderKey = normalizeKey(leader);
+	// Sequences keep the word, so the menu walks them whatever the key is.
+	const pressed = (key: string) => (key === "leader" ? leaderKey : key);
+	const shown = (key: string) =>
+		key
+			.split(" ")
+			.map((part) => (part === "leader" ? leaderKey : part))
+			.join(" ");
 	const normalized = (bindings: readonly Keybinding[]) =>
 		bindings.map((binding) => ({ ...binding, key: normalizeKey(binding.key) }));
 	const users = normalized(user);
@@ -88,14 +125,16 @@ export const createKeymap = (
 	const byKey = new Map<string, Entry[]>();
 	const byCommand = new Map<string, string[]>();
 	for (const { binding, user } of bindings) {
-		const entries = byKey.get(binding.key) ?? [];
+		const at = pressed(binding.key);
+		const entries = byKey.get(at) ?? [];
 		entries.push(compile(binding, user));
-		byKey.set(binding.key, entries);
+		byKey.set(at, entries);
 		const keys = byCommand.get(binding.command) ?? [];
-		if (!keys.includes(binding.key)) keys.push(binding.key);
+		const display = shown(binding.key);
+		if (!keys.includes(display)) keys.push(display);
 		byCommand.set(binding.command, keys);
 	}
-	return {
+	const keymap: Keymap = {
 		resolve(key, context, runnable) {
 			// The first binding of the focused view, and the first of any.
 			let own: string | undefined;
@@ -114,5 +153,30 @@ export const createKeymap = (
 			return own ?? first;
 		},
 		keysFor: (command) => byCommand.get(command) ?? [],
+		following(prefix, context, runnable) {
+			// For each next key, its command and how many longer sequences run.
+			const next = new Map<string, { command?: string; count: number }>();
+			for (const sequence of byKey.keys()) {
+				if (!sequence.startsWith(`${prefix} `)) continue;
+				const command = keymap.resolve(sequence, context, runnable);
+				if (command === undefined) continue;
+				const [key = "", ...rest] = sequence
+					.slice(prefix.length + 1)
+					.split(" ");
+				const found = next.get(key) ?? { count: 0 };
+				if (rest.length === 0) found.command = command;
+				else found.count += 1;
+				next.set(key, found);
+			}
+			return [...next]
+				.map(
+					([key, { command, count }]): Following =>
+						count === 0 && command !== undefined
+							? { key, command }
+							: { key, count },
+				)
+				.sort(menuOrder);
+		},
 	};
+	return keymap;
 };

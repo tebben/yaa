@@ -11,6 +11,17 @@ const HORIZONTAL_LIST = "focus.list == horizontal && !inputFocus";
 // (docs/spec/11-platform-services.md).
 export const defaultKeybindings: readonly Keybinding[] = [
 	{ key: "ctrl+shift+p", command: "palette.open" },
+	// A checkbox or radio button keeps the leader, which may be Space.
+	{
+		key: "leader",
+		command: "leader.open",
+		when: "!inputFocus && !focus.checkable",
+	},
+	{ key: "alt+space", command: "leader.open" },
+	{ key: "escape", command: "leader.close" },
+	{ key: "backspace", command: "leader.back" },
+	{ key: "ctrl+d", command: "leader.scrollDown" },
+	{ key: "ctrl+u", command: "leader.scrollUp" },
 	{ key: "escape", command: "palette.close" },
 	{ key: "escape", command: "overlay.close" },
 	{
@@ -80,4 +91,46 @@ export const defaultKeybindings: readonly Keybinding[] = [
 		command: "panel.fullScreen",
 		when: "focus.region == dock",
 	},
+	// The app's sequences in the leader menu; plugins add theirs
+	// (docs/spec/01-ui-layout-theming.md).
+	...(
+		[
+			["leader ;", "palette.open"],
+			["leader e", "panel.toggle.files"],
+			["leader p a", "project.add"],
+			["leader p d", "project.remove"],
+			["leader p s", "menu.search"],
+			["leader s p", "menu.search"],
+			["leader s c", "palette.open"],
+			["leader u s", "settings.open"],
+			["leader u s", "settings.close"],
+			["leader u m", "menu.toggle"],
+			["leader v r", "panel.toggle.review"],
+			["leader v u", "panel.toggle.usage"],
+			["leader v w", "panel.toggle.workflows"],
+			["leader v h", "focus.left"],
+			["leader v j", "focus.down"],
+			["leader v k", "focus.up"],
+			["leader v l", "focus.right"],
+			["leader v shift+h", "panel.narrower"],
+			["leader v shift+j", "panel.taller"],
+			["leader v shift+k", "panel.shorter"],
+			["leader v shift+l", "panel.wider"],
+			["leader v n", "tab.next"],
+			["leader v p", "tab.previous"],
+			["leader v z", "panel.fullScreen"],
+			["leader v x", "panel.close"],
+			["leader v 0", "layout.reset"],
+			["leader w n", "worktree.new"],
+			["leader w b", "worktree.newFrom"],
+			["leader w f", "worktree.finish"],
+			["leader w o", "worktree.reopen"],
+			["leader w d", "worktree.markDone"],
+			["leader w d", "worktree.unmarkDone"],
+			["leader w m", "worktree.permissionMode"],
+			["leader w a", "worktree.nextAttention"],
+			["leader w j", "worktree.next"],
+			["leader w k", "worktree.previous"],
+		] as const
+	).map(([key, command]) => ({ key, command })),
 ];

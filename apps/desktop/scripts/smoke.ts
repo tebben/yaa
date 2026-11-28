@@ -1,7 +1,8 @@
 // The smoke test: runs the built app in dev mode, with a fresh data folder,
 // and drives its window over the DevTools protocol. The app starts with a
 // project (added beforehand: the system's folder picker cannot be driven),
-// its overview opens, search finds it, its main checkout opens, a worktree
+// its overview opens, search finds it, its main checkout opens, the leader
+// menu runs a command, a worktree
 // is created and finished, the panel bar opens the files panel at the right edge,
 // which filters on /, follows the folder and makes and deletes a file, a file
 // opens from it in the editor, is edited and saved with vim keys, and another
@@ -27,6 +28,7 @@ import { playFakeTurn, readMarkdownTurn } from "./smoke/chat.ts";
 import { editorShows, editorTab, useEditor } from "./smoke/editor.ts";
 import { useFilesPanel } from "./smoke/files.ts";
 import { useGit } from "./smoke/git.ts";
+import { useLeaderMenu } from "./smoke/leader.ts";
 import { useMarkdownPreview } from "./smoke/markdown.ts";
 import { waitFor } from "./smoke/page.ts";
 import { paletteOpenMs, runPluginCommand } from "./smoke/palette.ts";
@@ -64,6 +66,8 @@ try {
 	console.log("The app started.");
 	await openProject(first.page);
 	console.log("The project's overview, search and main checkout opened.");
+	await useLeaderMenu(first.page);
+	console.log("The leader menu walked its groups and ran a command.");
 	await useGit(first.page, join(dataDir, "repo"));
 	console.log(
 		"The Git panel opened a diff, staged, unstaged, discarded and committed a file.",

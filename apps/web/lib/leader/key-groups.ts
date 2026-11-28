@@ -1,0 +1,43 @@
+import {
+	Bot,
+	Bug,
+	Code,
+	File,
+	Files,
+	Folder,
+	GitBranch,
+	GitFork,
+	PanelsTopLeft,
+	Plug,
+	Puzzle,
+	Search,
+	Settings,
+	SquareTerminal,
+} from "@lucide/svelte";
+import { appKeyGroups } from "@yaa/commands/app-key-groups";
+import type { IconSource } from "@yaa/ui";
+import type { KeyGroup } from "../commands/index.ts";
+
+const icons = {
+	"leader a": Bot,
+	"leader b": Files,
+	"leader c": Code,
+	"leader d": Bug,
+	"leader f": File,
+	"leader g": GitBranch,
+	"leader m": Plug,
+	"leader p": Folder,
+	"leader s": Search,
+	"leader t": SquareTerminal,
+	"leader u": Settings,
+	"leader v": PanelsTopLeft,
+	"leader w": GitFork,
+	"leader x": Puzzle,
+} satisfies Record<keyof typeof appKeyGroups, IconSource>;
+
+const byKey = new Map<string, IconSource>(Object.entries(icons));
+
+// The app's groups of the leader menu with their icons.
+export const keyGroups: readonly KeyGroup[] = Object.entries(appKeyGroups).map(
+	([key, group]) => ({ key, ...group, icon: byKey.get(key) ?? Puzzle }),
+);

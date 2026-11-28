@@ -2,6 +2,7 @@
 import Settings from "@lucide/svelte/icons/settings";
 import { keyParts } from "@yaa/commands/key-chord";
 import { IconButton, TooltipProvider } from "@yaa/ui";
+import { LeaderMenu } from "./leader/index.ts";
 import { OverlayHost } from "./overlays/index.ts";
 import { Palette } from "./palette/index.ts";
 import { setPluginPanels } from "./plugins/index.ts";
@@ -17,6 +18,7 @@ const {
 	regions,
 	commands,
 	palette,
+	leader,
 	overlays,
 	projects,
 	worktrees,
@@ -133,4 +135,10 @@ const shortcut = (id: string) => {
 	</div>
 	<Palette {palette} />
 	<OverlayHost {overlays} />
+	<LeaderMenu
+		menu={leader}
+		keysFor={commands.keysFor}
+		place={`${projects.worktree?.id} ${settings.open}`}
+		covered={palette.open || overlays.open !== undefined}
+	/>
 </TooltipProvider>

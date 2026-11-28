@@ -27,6 +27,30 @@
 				"reveal": true
 			}
 		],
-		"panels": [{ "id": "debug", "title": "Debug", "icon": "icon.svg" }]
+		"panels": [
+			{
+				"id": "debug",
+				"title": "Debug",
+				"icon": "icon.svg",
+				"toggleKeys": ["leader d d", "leader v d"]
+			}
+		],
+		"keybindings": [
+			{
+				"key": "leader d l",
+				"command": "debug.level",
+				"global": true
+			},
+			{
+				"key": "leader d s",
+				"command": "debug.source",
+				"global": true
+			},
+			{
+				"key": "leader d w",
+				"command": "debug.worktree",
+				"global": true
+			}
+		]
 	}
 }

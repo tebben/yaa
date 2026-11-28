@@ -2,6 +2,7 @@
 // app's keys and the other plugins', in the order the app registers them.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appKeyGroups } from "@yaa/commands/app-key-groups";
 import { defaultKeybindings } from "@yaa/commands/default-keybindings";
 import { createKeymap, type Runnable } from "@yaa/commands/keymap";
 import { parseWhen } from "@yaa/commands/when";
@@ -29,7 +30,7 @@ const commands = new Map(
 const bindings = manifests.flatMap(
 	({ contributes }) => contributes.keybindings,
 );
-const keymap = createKeymap([...defaultKeybindings, ...bindings], []);
+const keymap = createKeymap([...defaultKeybindings, ...bindings], [], "space");
 
 // The app's commands can all run, the worst case for a plugin's key. A panel
 // or overlay registers some of its commands only while they can act, so of the
@@ -97,8 +98,93 @@ describe("the built-in plugins' keys", () => {
 			expect(
 				own
 					.map(({ key }) => key)
+					// A sequence is typed in the leader menu, not in the widget.
+					.filter((key) => !key.startsWith("leader "))
 					.filter((key) => key !== "escape" && !given.includes(key)),
 			).toEqual([]);
 		});
 	}
+});
+
+// Commands that share a sequence because only one of the two can ever run.
+const eitherOr = [
+	["settings.close", "settings.open"],
+	["worktree.markDone", "worktree.unmarkDone"],
+];
+
+// Every sequence of the leader menu, with the panel it needs focus on, if any.
+const sequences = [
+	...defaultKeybindings.map(({ key, command }) => ({
+		key,
+		command,
+		panel: undefined,
+	})),
+	...bindings.map(({ key, command, global }) => ({
+		key,
+		command,
+		panel: global ? undefined : commands.get(command)?.panel,
+	})),
+	...manifests.flatMap(({ contributes }) =>
+		contributes.panels.flatMap(({ id, toggleKeys = [] }) =>
+			toggleKeys.map((key) => ({
+				key,
+				command: `panel.toggle.${id}`,
+				panel: undefined,
+			})),
+		),
+	),
+].filter(({ key }) => key.startsWith("leader "));
+
+type Sequence = (typeof sequences)[number];
+
+// Whether both can show in the menu at once.
+const together = (one: Sequence, other: Sequence) =>
+	(one.panel === undefined ||
+		other.panel === undefined ||
+		one.panel === other.panel) &&
+	!eitherOr.some(
+		(pair) => pair.includes(one.command) && pair.includes(other.command),
+	);
+
+describe("the leader menu's sequences", () => {
+	it("each run one command wherever they show", () => {
+		const clashes = sequences.flatMap((one, index) =>
+			sequences
+				.slice(index + 1)
+				.filter(
+					(other) =>
+						other.key === one.key &&
+						other.command !== one.command &&
+						together(one, other),
+				)
+				.map((other) => `${one.key}: ${one.command}, ${other.command}`),
+		);
+		expect(clashes).toEqual([]);
+	});
+
+	it("are never the start of a longer one", () => {
+		const shadowed = sequences
+			.filter(({ key }) =>
+				sequences.some((other) => other.key.startsWith(`${key} `)),
+			)
+			.map(({ key }) => key);
+		expect(shadowed).toEqual([]);
+	});
+
+	it("are in named groups", () => {
+		const declared = new Set([
+			...Object.keys(appKeyGroups),
+			...manifests.flatMap(({ contributes }) =>
+				contributes.keyGroups.map(({ key }) => key),
+			),
+		]);
+		const unnamed = sequences.flatMap(({ key }) => {
+			const parts = key.split(" ");
+			return parts
+				.slice(2)
+				.map((_, index) => parts.slice(0, index + 2).join(" "))
+				.filter((group) => !declared.has(group));
+		});
+		expect(unnamed).toEqual([]);
+	});
 });

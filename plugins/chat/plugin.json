@@ -160,13 +160,64 @@
 			{
 				"key": "pagedown",
 				"command": "chat.pageDown"
+			},
+			{
+				"key": "leader ,",
+				"command": "chat.switch",
+				"global": true
+			},
+			{
+				"key": "leader a n",
+				"command": "chat.new",
+				"global": true
+			},
+			{
+				"key": "leader a s",
+				"command": "chat.switch",
+				"global": true
+			},
+			{
+				"key": "leader a i",
+				"command": "chat.compose",
+				"global": true
+			},
+			{
+				"key": "leader a m",
+				"command": "chat.model",
+				"global": true
+			},
+			{
+				"key": "leader a e",
+				"command": "chat.effort",
+				"global": true
+			},
+			{
+				"key": "leader a o",
+				"command": "chat.mode",
+				"global": true
+			},
+			{
+				"key": "leader a f",
+				"command": "chat.attach",
+				"global": true
+			},
+			{
+				"key": "leader a x",
+				"command": "chat.stop",
+				"global": true
+			},
+			{
+				"key": "leader a r",
+				"command": "chat.restart",
+				"global": true
 			}
 		],
 		"panels": [
 			{
 				"id": "chat",
 				"title": "Chat",
-				"icon": "icon.svg"
+				"icon": "icon.svg",
+				"toggleKeys": ["leader v c"]
 			}
 		]
 	}

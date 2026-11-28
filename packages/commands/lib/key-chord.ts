@@ -31,19 +31,31 @@ export const keyFromEvent = (event: KeyEvent): string | undefined => {
 	return [...modifiers, keyName(event)].join("+");
 };
 
-// The modifiers of a keybindings.json key in the order keyFromEvent gives
-// them, so `shift+ctrl+p` matches too.
-export const normalizeKey = (key: string): string => {
+const normalizeOne = (key: string): string => {
 	const parts = key.split("+");
 	const name = parts.slice(-1);
 	const modifiers = MODIFIERS.filter((modifier) => parts.includes(modifier));
 	return [...modifiers, ...name].join("+");
 };
 
+// The modifiers of a keybindings.json key, each key of a sequence included,
+// in the order keyFromEvent gives them, so `shift+ctrl+p` matches too.
+export const normalizeKey = (key: string): string =>
+	key.split(" ").map(normalizeOne).join(" ");
+
+// A key as a row of the leader menu shows it: what it types, such as `g`,
+// `G` or `/`, or the key's short name.
+export const keyLabel = (key: string): string => {
+	if (key === "space") return "␣";
+	const letter = /^shift\+([a-z])$/.exec(key)?.[1];
+	if (letter !== undefined) return letter.toUpperCase();
+	return key.length === 1 ? key : keyParts(key).join(" ");
+};
+
 const capitalize = (part: string) =>
 	part.charAt(0).toUpperCase() + part.slice(1);
 
 // `ctrl+shift+p` as the keys to show, `["Ctrl", "Shift", "P"]`, for
-// tooltips and the palette.
+// tooltips and the palette; a sequence shows its keys one after another.
 export const keyParts = (key: string): string[] =>
-	key.split("+").map(capitalize);
+	key.split(/[+ ]/).map(capitalize);

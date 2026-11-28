@@ -1,3 +1,4 @@
+import { List } from "@lucide/svelte";
 import type { ListNavigation } from "@yaa/plugin-api/ui";
 import type { DockController, DockDirection, PanelKind } from "@yaa/ui/dock";
 import { isParked, park, unpark } from "@yaa/ui/focus";
@@ -78,6 +79,7 @@ export const appCommands = ({
 		id: "palette.open",
 		title: "Show all commands",
 		category: "View",
+		icon: List,
 		run: palette.show,
 	},
 	{ id: "palette.close", layer: inPalette, run: palette.hide },
@@ -195,9 +197,10 @@ export const panelCommands = (
 	kinds: ReadonlyMap<string, PanelKind>,
 	dock: () => DockController | undefined,
 ): Command[] =>
-	[...kinds].map(([kind, { title }]) => ({
+	[...kinds].map(([kind, { title, icon }]) => ({
 		id: `panel.toggle.${kind}`,
 		title: `Toggle ${title} panel`,
 		category: "Panel",
+		icon,
 		run: () => dock()?.toggle(kind),
 	}));
