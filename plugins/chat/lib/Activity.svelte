@@ -70,7 +70,7 @@ const took = $derived(formatDuration(duration(block.items)));
 	gap: var(--spacing-2);
 	min-width: 0;
 	color: var(--color-text-muted);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 	outline-color: var(--color-focus);
 }
 

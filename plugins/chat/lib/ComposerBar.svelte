@@ -48,11 +48,10 @@ let {
 	<div class="end">
 		{#if transcript.context}
 			{@const { mcpServers, skills } = transcript.context}
-			<span
-				class="counts"
-				title={`${mcpServers.length} MCP servers and ${skills.length} skills loaded`}
-			>
+			<span class="counts" title={`${mcpServers.length} MCP servers loaded`}>
 				<Icon icon={Plug} />{mcpServers.length}
+			</span>
+			<span class="counts" title={`${skills.length} skills loaded`}>
 				<Icon icon={Sparkles} />{skills.length}
 			</span>
 		{/if}
@@ -78,8 +77,9 @@ let {
 
 .end {
 	display: flex;
+	flex: none;
 	align-items: center;
-	gap: var(--spacing-2);
+	gap: var(--spacing-3);
 	margin-left: auto;
 }
 
@@ -88,7 +88,7 @@ let {
 	align-items: center;
 	gap: var(--spacing-1);
 	color: var(--color-text-muted);
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 }
 
 /* What the context holds gives way when the panel is narrow. */
@@ -99,11 +99,7 @@ let {
 }
 
 .counts :global(svg) {
-	width: var(--spacing-3_5);
-	height: var(--spacing-3_5);
-}
-
-.counts :global(svg:not(:first-child)) {
-	margin-left: var(--spacing-1);
+	width: var(--spacing-3);
+	height: var(--spacing-3);
 }
 </style>

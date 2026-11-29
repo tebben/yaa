@@ -93,7 +93,7 @@ const changed = $derived(changeSize(item));
 	gap: var(--spacing-2);
 	min-height: var(--spacing-row);
 	color: var(--color-text-soft);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 }
 
 .row :global(svg) {
@@ -117,7 +117,7 @@ const changed = $derived(changeSize(item));
 	flex: none;
 	color: var(--color-text-muted);
 	font-family: var(--font-mono);
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 }
 
 .added {

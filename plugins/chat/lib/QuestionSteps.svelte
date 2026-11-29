@@ -45,7 +45,7 @@ let {
 	gap: var(--spacing-2_5);
 	padding-bottom: var(--spacing-3);
 	border-bottom: 1px solid var(--color-border);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 }
 
 li {
@@ -81,7 +81,7 @@ button:disabled {
 	height: var(--spacing-row);
 	border: 1.5px solid var(--color-border-strong);
 	border-radius: 50%;
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 }
 
 .dot :global(svg) {

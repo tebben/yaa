@@ -38,12 +38,12 @@ const detail = $derived(
 	align-items: center;
 	gap: var(--spacing-1);
 	color: var(--color-text-muted);
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 }
 
 svg {
-	width: var(--spacing-3_5);
-	height: var(--spacing-3_5);
+	width: var(--spacing-3);
+	height: var(--spacing-3);
 	/* The arc starts at the top. */
 	transform: rotate(-90deg);
 }

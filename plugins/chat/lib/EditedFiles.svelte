@@ -62,7 +62,7 @@ const removed = $derived(files.reduce((sum, file) => sum + file.removed, 0));
 	border-bottom: 0;
 	border-radius: var(--radius-overlay) var(--radius-overlay) 0 0;
 	background: var(--color-menu);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 }
 
 .head {
@@ -119,7 +119,7 @@ li button:hover {
 	min-width: 0;
 	overflow: hidden;
 	font-family: var(--font-mono);
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -127,12 +127,12 @@ li button:hover {
 .added {
 	color: var(--color-state-done);
 	font-family: var(--font-mono);
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 }
 
 .removed {
 	color: var(--color-state-error);
 	font-family: var(--font-mono);
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 }
 </style>

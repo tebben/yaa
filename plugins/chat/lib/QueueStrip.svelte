@@ -65,7 +65,7 @@ const firstLine = (message: Draft) =>
 	border-bottom: 0;
 	border-radius: var(--radius-overlay) var(--radius-overlay) 0 0;
 	background: var(--color-menu);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 }
 
 .queued + .queued {

@@ -78,6 +78,8 @@ const header = panel.header;
 	display: flex;
 	flex-direction: column;
 	height: 100%;
+	font-size: var(--text-sm);
+	line-height: var(--leading-tight);
 }
 
 .start {

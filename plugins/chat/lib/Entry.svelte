@@ -68,7 +68,7 @@ let {
 <style>
 .note {
 	color: var(--color-text-muted);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 }
 
 .error {

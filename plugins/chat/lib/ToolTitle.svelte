@@ -50,7 +50,7 @@ const around = $derived(file && splitTitle(item.title, file.path));
 button {
 	color: var(--color-text);
 	font-family: var(--font-mono);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 	outline-color: var(--color-focus);
 	user-select: text;
 }
