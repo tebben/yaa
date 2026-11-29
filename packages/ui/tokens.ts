@@ -17,6 +17,7 @@ export type TokenName =
 	| "leading-prose"
 	| "font-weight-medium"
 	| "font-weight-semibold"
+	| "radius-composer"
 	| "radius-bubble"
 	| "radius-overlay"
 	| "radius-panel"
@@ -128,6 +129,7 @@ export const tokenValues = {
 	"leading-prose": "25px",
 	"font-weight-medium": "500",
 	"font-weight-semibold": "600",
+	"radius-composer": "16px",
 	"radius-bubble": "18px",
 	"radius-overlay": "10px",
 	"radius-panel": "8px",

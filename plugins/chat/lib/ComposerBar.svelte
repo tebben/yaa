@@ -1,71 +1,110 @@
 <script lang="ts">
-import ArrowUp from "@lucide/svelte/icons/arrow-up";
-import Paperclip from "@lucide/svelte/icons/paperclip";
-import Slash from "@lucide/svelte/icons/slash";
-import Square from "@lucide/svelte/icons/square";
-import { Button, IconButton } from "@yaa/ui";
+import Plug from "@lucide/svelte/icons/plug";
+import Plus from "@lucide/svelte/icons/plus";
+import Sparkles from "@lucide/svelte/icons/sparkles";
+import { Icon, IconButton } from "@yaa/ui";
 import ContextMeter from "./ContextMeter.svelte";
-import type { ChatPanelController } from "./chat-panel.svelte.ts";
+import type {
+	ChatPanelController,
+	PickerCategory,
+} from "./chat-panel.svelte.ts";
 import type { Composer } from "./composer.svelte.ts";
+import OptionMenus from "./OptionMenus.svelte";
+import SendButton from "./SendButton.svelte";
 import type { Transcript } from "./transcript.ts";
 
-// Under the prompt: attaching and commands, the options the agent runs with,
-// how full its context is, and send, which is stop while a turn runs.
+// Under the prompt: attaching, the options the agent runs with as menus that
+// open from their buttons, what its context holds and how full it is, and
+// send, which is stop while a turn runs.
 let {
 	composer,
 	transcript,
 	pickers,
-	onpick,
+	keys,
+	onmenu,
+	onselect,
 	onstop,
 }: {
 	composer: Composer;
 	transcript: Transcript;
 	pickers: ChatPanelController["pickers"];
-	onpick: ChatPanelController["pickOption"];
+	// A command's first key, for the tooltips.
+	keys: (command: string) => string | undefined;
+	onmenu: (category: PickerCategory, open: boolean) => void;
+	onselect: (category: PickerCategory, value: string) => void;
 	onstop: () => void;
 } = $props();
 </script>
 
 <div class="bar">
-	<IconButton
-		icon={Paperclip}
-		label="Attach files"
-		onclick={composer.pickFiles}
+	<IconButton icon={Plus} label="Attach files" onclick={composer.pickFiles} />
+	<OptionMenus
+		{pickers}
+		{keys}
+		{onmenu}
+		{onselect}
+		restoreFocus={composer.focus}
 	/>
-	<IconButton icon={Slash} label="Commands" onclick={composer.slash} />
-	{#each pickers as picker (picker.category)}
-		<Button
-			variant="ghost"
-			title={picker.name}
-			onclick={() => onpick(picker.category)}
-		>
-			{picker.label}
-		</Button>
-	{/each}
 	<div class="end">
+		{#if transcript.context}
+			{@const { mcpServers, skills } = transcript.context}
+			<span
+				class="counts"
+				title={`${mcpServers.length} MCP servers and ${skills.length} skills loaded`}
+			>
+				<Icon icon={Plug} />{mcpServers.length}
+				<Icon icon={Sparkles} />{skills.length}
+			</span>
+		{/if}
 		{#if transcript.usage}
 			<ContextMeter usage={transcript.usage} />
 		{/if}
-		{#if transcript.running}
-			<IconButton icon={Square} label="Stop" onclick={onstop} />
-		{:else}
-			<IconButton icon={ArrowUp} label="Send" onclick={composer.send} />
-		{/if}
+		<SendButton
+			running={transcript.running}
+			hint={keys("chat.send")}
+			onsend={composer.send}
+			{onstop}
+		/>
 	</div>
 </div>
 
 <style>
 .bar {
+	container-type: inline-size;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--spacing-1);
+	gap: var(--spacing-0_5);
 }
 
 .end {
 	display: flex;
 	align-items: center;
-	gap: var(--spacing-1);
+	gap: var(--spacing-2);
 	margin-left: auto;
+}
+
+.counts {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-1);
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
+}
+
+/* What the context holds gives way when the panel is narrow. */
+@container (max-width: 28rem) {
+	.counts {
+		display: none;
+	}
+}
+
+.counts :global(svg) {
+	width: var(--spacing-3_5);
+	height: var(--spacing-3_5);
+}
+
+.counts :global(svg:not(:first-child)) {
+	margin-left: var(--spacing-1);
 }
 </style>

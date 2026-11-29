@@ -46,17 +46,27 @@ type SelectOptions = Extract<
 	{ type: "select" }
 >["options"];
 
+// What Copilot CLI says in a model's `_meta` about what using it costs, such
+// as `15x` for a model that counts as fifteen premium requests.
+const usageNote = (meta: Record<string, unknown> | null | undefined) =>
+	typeof meta?.["copilotUsage"] === "string" ? meta["copilotUsage"] : undefined;
+
 // The values an option offers, each once, as its first entry names it: a value
 // is what picks a choice, and Copilot CLI lists the model `auto` twice.
 const choices = (options: SelectOptions) => {
 	const entries = options.flatMap((entry) =>
 		"group" in entry ? entry.options : [entry],
 	);
-	const labels = new Map<string, string>();
-	for (const { value, name } of entries) {
-		if (!labels.has(value)) labels.set(value, name);
+	const offered = new Map<string, (typeof entries)[number]>();
+	for (const entry of entries) {
+		if (!offered.has(entry.value)) offered.set(entry.value, entry);
 	}
-	return Array.from(labels, ([value, label]) => ({ value, label }));
+	return Array.from(offered.values(), (entry) => ({
+		value: entry.value,
+		label: entry.name,
+		description: present(entry.description) || undefined,
+		detail: usageNote(entry._meta),
+	}));
 };
 
 const configOption = (option: SessionConfigOption) => ({

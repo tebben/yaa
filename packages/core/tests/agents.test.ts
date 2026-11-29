@@ -302,7 +302,12 @@ describe("openAcpSession with a value listed twice", () => {
 						options: [
 							{ value: "auto", name: "Auto" },
 							{ value: "auto", name: "Auto" },
-							{ value: "small", name: "Small" },
+							{
+								value: "small",
+								name: "Small",
+								description: "Lightweight",
+								_meta: { copilotUsage: "0.33x" },
+							},
 						],
 					},
 				],
@@ -311,7 +316,7 @@ describe("openAcpSession with a value listed twice", () => {
 		return ndJsonStream(toAgent.writable, toClient.readable);
 	};
 
-	it("offers it once", async () => {
+	it("offers it once, with what the agent says about each", async () => {
 		const events: AgentEvent[] = [];
 		await openAcpSession({
 			agent: { stream: listsTwice(), exited: new Promise(() => {}) },
@@ -322,7 +327,12 @@ describe("openAcpSession with a value listed twice", () => {
 		const config = events.find(({ type }) => type === "config");
 		expect(config?.type === "config" && config.options[0]?.choices).toEqual([
 			{ value: "auto", label: "Auto" },
-			{ value: "small", label: "Small" },
+			{
+				value: "small",
+				label: "Small",
+				description: "Lightweight",
+				detail: "0.33x",
+			},
 		]);
 	});
 });

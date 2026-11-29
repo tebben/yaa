@@ -17,18 +17,17 @@ const header = panel.header;
 </script>
 
 <div class="header" {@attach header}>
-	<ChatTitle title={chat.title} onswitch={chat.pickChat} onnew={chat.newChat} />
+	<ChatTitle
+		title={chat.title}
+		agent={chat.agent}
+		onswitch={chat.pickChat}
+		onnew={chat.newChat}
+	/>
 </div>
 
 <div class="chat">
 	{#if chat.shown}
 		{@const { id, transcript } = chat.shown}
-		<p class="agent">
-			<span class="options">{chat.agent.join(" · ")}</span>
-			{#if chat.counts}
-				<span class="counts">{chat.counts}</span>
-			{/if}
-		</p>
 		{#if transcript.plan.length > 0}
 			<Plan entries={transcript.plan} />
 		{/if}
@@ -59,7 +58,9 @@ const header = panel.header;
 			composer={chat.composer}
 			transcript={chat.shown.transcript}
 			pickers={chat.pickers}
-			onpick={chat.pickOption}
+			keys={(command) => panel.commands.keysFor(command)[0]}
+			onmenu={chat.menuChange}
+			onselect={chat.selectOption}
 			onstop={chat.stop}
 		/>
 	{/if}
@@ -75,25 +76,6 @@ const header = panel.header;
 	display: flex;
 	flex-direction: column;
 	height: 100%;
-}
-
-.agent {
-	display: flex;
-	flex: none;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	column-gap: var(--spacing-3);
-	padding: var(--spacing-1_5) var(--spacing-3);
-	border-bottom: 1px solid var(--color-border);
-	color: var(--color-text-muted);
-	font-size: var(--text-sm);
-	white-space: nowrap;
-}
-
-.options {
-	overflow: hidden;
-	min-width: 0;
-	text-overflow: ellipsis;
 }
 
 .start {

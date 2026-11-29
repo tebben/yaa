@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { ComponentProps } from "svelte";
 import AttachmentChip from "./AttachmentChip.svelte";
 import ComposerBar from "./ComposerBar.svelte";
 import type { ChatPanelController } from "./chat-panel.svelte.ts";
@@ -12,13 +13,17 @@ let {
 	composer,
 	transcript,
 	pickers,
-	onpick,
+	keys,
+	onmenu,
+	onselect,
 	onstop,
 }: {
 	composer: Composer;
 	transcript: Transcript;
 	pickers: ChatPanelController["pickers"];
-	onpick: ChatPanelController["pickOption"];
+	keys: ComponentProps<typeof ComposerBar>["keys"];
+	onmenu: ChatPanelController["menuChange"];
+	onselect: ChatPanelController["selectOption"];
 	onstop: () => void;
 } = $props();
 </script>
@@ -52,7 +57,7 @@ let {
 					</div>
 				{/if}
 				<textarea
-					rows="2"
+					rows="1"
 					placeholder="Message the agent. / for commands."
 					aria-label="Prompt"
 					bind:value={() => composer.draft.text, composer.setText}
@@ -65,7 +70,15 @@ let {
 						}
 					}}
 				></textarea>
-				<ComposerBar {composer} {transcript} {pickers} {onpick} {onstop} />
+				<ComposerBar
+					{composer}
+					{transcript}
+					{pickers}
+					{keys}
+					{onmenu}
+					{onselect}
+					{onstop}
+				/>
 			</div>
 		</div>
 	</div>
@@ -101,10 +114,11 @@ form {
 .box {
 	display: flex;
 	flex-direction: column;
-	gap: var(--spacing-1_5);
-	padding: var(--spacing-2);
+	gap: var(--spacing-2);
+	padding: var(--spacing-3) var(--spacing-2_5) var(--spacing-2);
 	border: 1px solid var(--color-border-strong);
-	border-radius: var(--radius-panel);
+	border-radius: var(--radius-composer);
+	background: var(--color-raised);
 }
 
 .box:focus-within {
@@ -118,6 +132,7 @@ form {
 }
 
 textarea {
+	padding-inline: var(--spacing-1_5);
 	field-sizing: content;
 	max-height: calc(var(--spacing-row) * 8);
 	resize: none;
