@@ -7,8 +7,13 @@ export type ConfigOption = Event<"config">["options"][number];
 export type ToolOutput = NonNullable<ToolEvent["output"]>[number];
 
 // `key` is the index of the event that started the item, stable while
-// later events extend it.
-export type TranscriptItem = { key: number } & (
+// later events extend it. `at` is when it started and `until` when it was
+// last extended, in epoch milliseconds, for an item of events core stamped.
+export type TranscriptItem = {
+	key: number;
+	at: number | undefined;
+	until: number | undefined;
+} & (
 	| {
 			kind: "prompt";
 			text: string;
@@ -20,6 +25,9 @@ export type TranscriptItem = { key: number } & (
 			toolCallId: string;
 			title: string;
 			tool: NonNullable<ToolEvent["kind"]>;
+			// The agent's name for the tool and its short arguments, when it says.
+			name: string | undefined;
+			input: NonNullable<ToolEvent["input"]>;
 			// `stopped` when the turn ended before the call did.
 			status: Event<"tool.start">["status"] | "stopped";
 			locations: NonNullable<ToolEvent["locations"]>;
@@ -94,17 +102,27 @@ const appendText = (
 	key: number,
 	kind: "message" | "thinking",
 	text: string,
+	at: number | undefined,
 ) => {
 	const last = items.at(-1);
 	if (last?.kind === kind) {
-		items[items.length - 1] = { ...last, text: last.text + text };
-	} else items.push({ key, kind, text });
+		items[items.length - 1] = {
+			...last,
+			text: last.text + text,
+			until: at ?? last.until,
+		};
+	} else items.push({ key, at, until: at, kind, text });
 };
 
 // A start is a new call, even under an id an earlier turn used. An update
 // names what changed; what it names replaces what was there, the output
 // included (ACP's tool call update).
-const applyTool = (items: TranscriptItem[], key: number, event: ToolEvent) => {
+const applyTool = (
+	items: TranscriptItem[],
+	key: number,
+	event: ToolEvent,
+	at: number | undefined,
+) => {
 	const index =
 		event.type === "tool.start"
 			? -1
@@ -116,10 +134,14 @@ const applyTool = (items: TranscriptItem[], key: number, event: ToolEvent) => {
 	if (tool?.kind !== "tool") {
 		items.push({
 			key,
+			at,
+			until: at,
 			kind: "tool",
 			toolCallId: event.toolCallId,
 			title: event.title ?? event.toolCallId,
 			tool: event.kind ?? "other",
+			name: event.name,
+			input: event.input ?? {},
 			status: event.status ?? "pending",
 			locations: event.locations ?? [],
 			output: event.output ?? [],
@@ -130,6 +152,9 @@ const applyTool = (items: TranscriptItem[], key: number, event: ToolEvent) => {
 		...tool,
 		title: event.title ?? tool.title,
 		tool: event.kind ?? tool.tool,
+		name: event.name ?? tool.name,
+		input: event.input ?? tool.input,
+		until: at ?? tool.until,
 		status: event.status ?? tool.status,
 		locations: event.locations ?? tool.locations,
 		output: event.output ?? tool.output,
@@ -184,6 +209,7 @@ const resolve = (
 
 const apply = (draft: Draft, event: AgentEvent) => {
 	const { items, count: key } = draft;
+	const { at } = event;
 	switch (event.type) {
 		// Sent when the session opens, which ends a resume.
 		case "capabilities":
@@ -191,16 +217,24 @@ const apply = (draft: Draft, event: AgentEvent) => {
 			draft.running = false;
 			break;
 		case "resuming":
-			items.push({ key, kind: "resumed" });
+			items.push({ key, at, until: at, kind: "resumed" });
 			draft.running = true;
 			break;
 		case "interrupted":
 			interrupt(draft);
-			items.push({ key, kind: "stopped", reason: "interrupted" });
+			items.push({
+				key,
+				at,
+				until: at,
+				kind: "stopped",
+				reason: "interrupted",
+			});
 			break;
 		case "prompt":
 			items.push({
 				key,
+				at,
+				until: at,
 				kind: "prompt",
 				text: event.text,
 				attachments: event.attachments,
@@ -209,16 +243,18 @@ const apply = (draft: Draft, event: AgentEvent) => {
 			break;
 		case "message":
 		case "thinking":
-			appendText(items, key, event.type, event.text);
+			appendText(items, key, event.type, event.text, at);
 			break;
 		case "tool.start":
 		case "tool.update":
 		case "tool.end":
-			applyTool(items, key, event);
+			applyTool(items, key, event, at);
 			break;
 		case "permission":
 			items.push({
 				key,
+				at,
+				until: at,
 				kind: "permission",
 				requestId: event.requestId,
 				title: event.title ?? toolTitle(items, event.toolCallId),
@@ -234,6 +270,8 @@ const apply = (draft: Draft, event: AgentEvent) => {
 		case "question":
 			items.push({
 				key,
+				at,
+				until: at,
 				kind: "question",
 				requestId: event.requestId,
 				message: event.message,
@@ -249,12 +287,18 @@ const apply = (draft: Draft, event: AgentEvent) => {
 		case "turn.end":
 			endTurn(draft);
 			if (event.stopReason !== "end_turn") {
-				items.push({ key, kind: "stopped", reason: event.stopReason });
+				items.push({
+					key,
+					at,
+					until: at,
+					kind: "stopped",
+					reason: event.stopReason,
+				});
 			}
 			break;
 		case "error":
 			endTurn(draft);
-			items.push({ key, kind: "error", message: event.message });
+			items.push({ key, at, until: at, kind: "error", message: event.message });
 			break;
 		case "title":
 			draft.title = event.title;

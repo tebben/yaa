@@ -1,6 +1,7 @@
 <script lang="ts">
 import { followEnd } from "@yaa/ui/scroll";
 import { VList, type VListHandle } from "virtua/svelte";
+import { blocks } from "./activity.ts";
 import Entry from "./Entry.svelte";
 import type { Transcript } from "./transcript.ts";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
@@ -11,6 +12,7 @@ let { transcript, view }: { transcript: Transcript; view: TranscriptView } =
 	$props();
 
 let list = $state<VListHandle>();
+const laidOut = $derived(blocks(transcript.items));
 const follow = followEnd(
 	() => list,
 	() => transcript.items,
@@ -18,25 +20,24 @@ const follow = followEnd(
 $effect(() => view.scrolls(follow.page));
 </script>
 
-<div class="transcript">
+<div class="transcript" {@attach view.holds}>
 	{#if transcript.items.length === 0}
 		<p class="empty">Message the agent. Type / for commands.</p>
 	{:else}
 		<VList
 			bind:this={list}
-			data={transcript.items}
+			data={laidOut}
 			getKey={(item) => item.key}
 			style="height: 100%; scrollbar-gutter: stable both-edges"
 			onscroll={follow.scrolled}
 			onresize={follow.resized}
 		>
-			{#snippet children(item, index)}
+			{#snippet children(block, index)}
 				<div class="entry">
 					<Entry
-						{item}
+						{block}
 						{view}
-						streaming={transcript.running &&
-							index === transcript.items.length - 1}
+						streaming={transcript.running && index === laidOut.length - 1}
 					/>
 				</div>
 			{/snippet}

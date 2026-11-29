@@ -1,4 +1,17 @@
 export {
+	type ActivityItem,
+	type Block,
+	blocks,
+	changeSize,
+	duration,
+	formatDuration,
+	summarize,
+	type ToolFace,
+	thoughtHeadline,
+	toolFace,
+	toolState,
+} from "./lib/activity.ts";
+export {
 	type ChatStatus,
 	chatStatus,
 	chatTitle,

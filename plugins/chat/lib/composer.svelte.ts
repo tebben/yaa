@@ -111,18 +111,10 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 			};
 		});
 	};
-	// While suggestions show, the list keys move through them.
+	// The list keys move through the suggestions while they show.
 	const move = (step: 1 | -1) => {
 		selected = (current + suggestions.length + step) % suggestions.length;
 	};
-	$effect(() => {
-		if (!focused || suggestions.length === 0) return;
-		const list = panel.list({
-			next: () => move(1),
-			previous: () => move(-1),
-		});
-		return () => list.dispose();
-	});
 	bind(() => focused, { "chat.send": send });
 	bind(() => focused && suggestions.length > 0, {
 		"chat.acceptSuggestion": () => accept(),
@@ -141,6 +133,11 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 		get selected() {
 			return current;
 		},
+		// Whether the list keys move through the suggestions now.
+		get suggesting() {
+			return focused && suggestions.length > 0;
+		},
+		move,
 		setText,
 		send,
 		accept,

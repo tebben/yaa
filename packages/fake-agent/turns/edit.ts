@@ -18,6 +18,48 @@ const think = (after: number, value: string) => ({
 
 const file = "/fake/project/src/greeting.ts";
 
+// A tool call that runs for a moment and ends well, as agents report them:
+// its arguments in `rawInput` and, from Claude Code's adapter, its tool's
+// name in `_meta`.
+const call = (
+	id: string,
+	call: {
+		title: string;
+		kind: "search" | "execute" | "other";
+		rawInput: Record<string, string>;
+		toolName?: string;
+		output?: string;
+	},
+) => [
+	{
+		after: 150,
+		update: {
+			sessionUpdate: "tool_call" as const,
+			toolCallId: id,
+			title: call.title,
+			kind: call.kind,
+			status: "in_progress" as const,
+			rawInput: call.rawInput,
+			...(call.toolName === undefined
+				? {}
+				: { _meta: { claudeCode: { toolName: call.toolName } } }),
+		},
+	},
+	{
+		after: 500,
+		update: {
+			sessionUpdate: "tool_call_update" as const,
+			toolCallId: id,
+			status: "completed" as const,
+			...(call.output === undefined
+				? {}
+				: {
+						content: [{ type: "content" as const, content: text(call.output) }],
+					}),
+		},
+	},
+];
+
 // A turn that reads a file, asks to edit it, asks a question and ends with
 // usage: every update kind core normalizes, with an agent's pacing.
 export const editTurn: TurnScript = {
@@ -74,6 +116,31 @@ export const editTurn: TurnScript = {
 				],
 			},
 		},
+		...call("search-1", {
+			title: "Search greeting",
+			kind: "search",
+			rawInput: { pattern: "greeting" },
+			toolName: "Grep",
+		}),
+		...call("skill-1", {
+			title: "Load skill: greeting-style",
+			kind: "other",
+			rawInput: { skill: "greeting-style" },
+			toolName: "Skill",
+		}),
+		...call("mcp-1", {
+			title: "list_issues",
+			kind: "other",
+			rawInput: { state: "open" },
+			toolName: "mcp__github__list_issues",
+		}),
+		...call("run-1", {
+			title: "pnpm test",
+			kind: "execute",
+			rawInput: { command: "pnpm test" },
+			toolName: "Bash",
+			output: "Tests  4 passed (4)",
+		}),
 		{
 			after: 200,
 			update: {

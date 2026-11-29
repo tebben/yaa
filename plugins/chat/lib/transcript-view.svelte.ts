@@ -22,6 +22,7 @@ export const createTranscriptView = ({
 	const toggled = new SvelteMap<string, boolean>();
 	const answers = new SvelteMap<string, FieldValues>();
 	let scroller: ((pages: number) => void) | undefined;
+	let transcript: HTMLElement | undefined;
 
 	const entry = (key: number) => `${session()?.id} ${key}`;
 	const send = (action: (sessionId: string) => Promise<void>) => {
@@ -67,6 +68,28 @@ export const createTranscriptView = ({
 			};
 		},
 		scroll: (pages: number) => scroller?.(pages),
+		// The element around the transcript, which the keys move through.
+		holds(element: HTMLElement) {
+			transcript = element;
+			return () => {
+				if (transcript === element) transcript = undefined;
+			};
+		},
+		// Moves focus to the next or previous thing in the transcript that opens
+		// or closes, from the one focus is on; from outside it, to the first or
+		// the last. At either end the list scrolls a page, for what is out of
+		// sight.
+		step(direction: 1 | -1) {
+			const found = transcript?.querySelectorAll<HTMLElement>("[data-nav]");
+			if (found === undefined) return;
+			const rows = [...found];
+			const at = rows.findIndex((row) => row === document.activeElement);
+			const next =
+				at < 0 ? (direction > 0 ? 0 : rows.length - 1) : at + direction;
+			const row = rows[next];
+			if (row === undefined) scroller?.(direction);
+			else row.focus({ preventScroll: false });
+		},
 	};
 };
 
