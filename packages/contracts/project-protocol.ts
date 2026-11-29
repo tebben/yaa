@@ -43,6 +43,13 @@ export const projectRequests = {
 	// Creates a worktree from `base`. With a name, `text` goes through the
 	// naming strategy into a new branch; empty, the worktree checks out
 	// `base` itself, a remote branch as a local one that tracks it.
+	// A name for a new worktree from a description, by the model in
+	// settings, to type into the name step; a ticket id at the start of the
+	// description stays in front.
+	"worktrees.generateName": {
+		params: z.object({ description: z.string().min(1) }),
+		result: z.object({ name: z.string() }),
+	},
 	"worktrees.create": {
 		params: z.object({
 			project: z.string(),

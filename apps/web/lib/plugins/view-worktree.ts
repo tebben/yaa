@@ -86,6 +86,9 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 				async commit(message) {
 					await client.request("git.commit", { worktree, message });
 				},
+				generateMessage: async (hint) =>
+					(await client.request("git.generateMessage", { worktree, hint }))
+						.message,
 			},
 			files: {
 				readDir: async (path) =>

@@ -41,6 +41,10 @@ export type GitService = {
 		paths: readonly string[],
 	): Promise<void>;
 	commit(dir: string, message: string): Promise<void>;
+	// The changes of a section as a patch, untracked files left out.
+	diff(dir: string, section: GitSection): Promise<string>;
+	// The subjects of the latest commits, newest first.
+	subjects(dir: string, count: number): Promise<string[]>;
 	// Tracked and untracked files, ignored ones left out.
 	files(dir: string): Promise<GitFiles>;
 	// The ignored files and folders; a folder ends with `/` and stands for
@@ -79,6 +83,16 @@ export const createGitService = (run: RunGit = runGit): GitService => {
 				"--untracked-files=all",
 			]),
 		);
+	// Whether the checked out branch has no commit yet.
+	const unborn = async (dir: string) =>
+		(
+			await run(dir, [
+				"--no-optional-locks",
+				"status",
+				"--porcelain=v2",
+				"--branch",
+			])
+		).includes("# branch.oid (initial)");
 	const mainCheckout = async (dir: string) => {
 		const main = mainWorktree(
 			await run(dir, ["worktree", "list", "--porcelain"]),
@@ -122,16 +136,7 @@ export const createGitService = (run: RunGit = runGit): GitService => {
 					.some((part) => ["", ".", "..", ".git"].includes(part.toLowerCase()))
 			)
 				throw new Error(`Not a path in the worktree: ${path}`);
-			if (source === "head") {
-				const status = await run(dir, [
-					"--no-optional-locks",
-					"status",
-					"--porcelain=v2",
-					"--branch",
-				]);
-				if (status.includes("# branch.oid (initial)"))
-					return { kind: "missing" };
-			}
+			if (source === "head" && (await unborn(dir))) return { kind: "missing" };
 			const output = await run(dir, [
 				"--literal-pathspecs",
 				...(source === "head"
@@ -199,8 +204,7 @@ export const createGitService = (run: RunGit = runGit): GitService => {
 				if (action === "stage") {
 					await git(["add", "-A", "--", ...names]);
 				} else if (action === "unstage") {
-					const status = await git(["status", "--porcelain=v2", "--branch"]);
-					if (status.includes("# branch.oid (initial)")) {
+					if (await unborn(dir)) {
 						await git([
 							"rm",
 							"-r",
@@ -272,6 +276,20 @@ export const createGitService = (run: RunGit = runGit): GitService => {
 				}),
 			);
 		},
+		diff: (dir, section) =>
+			run(dir, [
+				"--no-optional-locks",
+				"diff",
+				...(section === "staged" ? ["--cached"] : []),
+				"--no-ext-diff",
+				"--no-color",
+			]),
+		subjects: async (dir, count) =>
+			(await unborn(dir))
+				? []
+				: (await run(dir, ["log", `--max-count=${count}`, "--format=%s"]))
+						.split("\n")
+						.filter(Boolean),
 		async files(dir) {
 			const [tracked, others] = await Promise.all([
 				run(dir, ["ls-files", "-z", "--stage"]),

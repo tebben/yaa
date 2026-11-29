@@ -85,6 +85,9 @@ export const createWorktrees = ({
 				base: start,
 				defaultBranch: found.defaultBranch,
 				rules,
+				generate: async (description) =>
+					(await client.request("worktrees.generateName", { description }))
+						.name,
 				accept: (text, branch) => create(project, text, start, branch),
 			}),
 		);

@@ -10,9 +10,12 @@ import type { UpdateState } from "@yaa/contracts/updates";
 import { createAgentContext } from "./agents/agent-context.ts";
 import { createAgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
+import { createOneShot } from "./agents/one-shot.ts";
+import { createScratchAgents } from "./agents/scratch-agents.ts";
 import { createCoreServer } from "./core-server.ts";
 import { createWorktreeRequests } from "./files/worktree-requests.ts";
 import { createWorktreeWatches } from "./files/worktree-watches.ts";
+import { createGeneratedText } from "./generate/generated-text.ts";
 import { createGitService } from "./git/git-service.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
@@ -127,19 +130,31 @@ export const startCore = ({
 		// Sessions emit only after a client starts one, once `server` exists.
 		emit: (event) => server.emit("agent.event", event),
 	});
-	const agentInspector = createAgentInspector({
-		status: (provider) => plugins.providerStatus(provider),
-		login: (provider) => plugins.login(provider),
+	const scratchAgents = createScratchAgents({
 		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
 		dir: join(dataDir, "agent-scratch"),
 		log,
 		agentLog: createLogger(write, "agent"),
 	});
+	const agentInspector = createAgentInspector({
+		status: (provider) => plugins.providerStatus(provider),
+		login: (provider) => plugins.login(provider),
+		agents: scratchAgents,
+	});
+	const generate = createGeneratedText({
+		// Read only once a client asks for text, after `settings` exists.
+		settings: () => settings.current().values,
+		complete: createOneShot({
+			agents: scratchAgents,
+			permissionModes: (provider) => plugins.permissionModes(provider),
+		}),
+		git,
+	});
 	// Setup and teardown commands do not outlive the core. Main stops it with
 	// SIGTERM, which would end it without the exit handlers.
 	process.on("exit", steps.shutdown);
 	process.on("exit", () => agents.shutdown());
-	process.on("exit", agentInspector.shutdown);
+	process.on("exit", scratchAgents.shutdown);
 	process.on("SIGTERM", () => process.exit(0));
 	const projects = createProjects({ db, git, home: homedir() });
 	const allWorktrees = () =>
@@ -226,6 +241,7 @@ export const startCore = ({
 	const server = createCoreServer({
 		updates,
 		agentInspector,
+		generate,
 		agentContext,
 		log,
 		recentLogs,
@@ -247,6 +263,7 @@ export const startCore = ({
 			watches,
 			search: createTextSearch({ rgPath: ripgrepPath, log }),
 			store: createPluginStore(db),
+			generate,
 		}),
 	});
 	log.info("core started", { pid: process.pid, dataDir });

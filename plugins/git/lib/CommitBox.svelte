@@ -1,23 +1,40 @@
 <script lang="ts">
 import Check from "@lucide/svelte/icons/check";
-import { Button, Icon } from "@yaa/ui";
+import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+import Sparkles from "@lucide/svelte/icons/sparkles";
+import { Button, Icon, TextArea } from "@yaa/ui";
 import type { GitPanelController } from "./git-panel.svelte.ts";
 
-// The commit message and its button, at the panel's foot.
+// The commit message with its buttons, at the panel's foot.
 let { git }: { git: GitPanelController } = $props();
 </script>
 
 <div class="commit">
-	<textarea
+	<TextArea
 		aria-label="Commit message"
 		placeholder="Commit message"
-		rows="2"
-		bind:value={() => git.message, (value) => (git.message = value)}
-	></textarea>
-	<Button variant="primary" disabled={!git.canCommit} onclick={git.commit}>
-		<Icon icon={Check} class="size-3.5" />
-		Commit
-	</Button>
+		readonly={git.generating}
+		bind:value={() => git.message, (value) => (git.message = value ?? "")}
+	/>
+	<div class="buttons">
+		<Button
+			disabled={!git.canGenerate}
+			onclick={git.generate}
+			title="Write the message from the changes"
+		>
+			{#if git.generating}
+				<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
+				Generating
+			{:else}
+				<Icon icon={Sparkles} class="size-3.5" />
+				Generate
+			{/if}
+		</Button>
+		<Button variant="primary" disabled={!git.canCommit} onclick={git.commit}>
+			<Icon icon={Check} class="size-3.5" />
+			Commit
+		</Button>
+	</div>
 </div>
 
 <style>
@@ -30,23 +47,9 @@ let { git }: { git: GitPanelController } = $props();
 	border-top: 1px solid var(--color-border);
 }
 
-/* Grows with the message, up to eight lines. */
-textarea {
-	field-sizing: content;
-	min-height: calc(2lh + var(--spacing-3) + 2px);
-	max-height: calc(8lh + var(--spacing-3) + 2px);
-	padding: var(--spacing-1_5) var(--spacing-2);
-	border: 1px solid var(--color-border-strong);
-	border-radius: var(--radius-control);
-	background: var(--color-raised);
-	color: var(--color-text);
-	font-size: var(--text-sm);
-	line-height: var(--leading-tight);
-	resize: none;
-	outline-color: var(--color-focus);
-}
-
-textarea::placeholder {
-	color: var(--color-text-muted);
+.buttons {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: var(--spacing-2);
 }
 </style>

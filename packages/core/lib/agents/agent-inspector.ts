@@ -1,17 +1,8 @@
-import { mkdir } from "node:fs/promises";
-import { setTimeout as delay } from "node:timers/promises";
 import type { AgentEvent } from "@yaa/contracts/agent-events";
 import { errorMessage } from "@yaa/contracts/errors";
-import type { Logger } from "@yaa/contracts/log";
-import type {
-	AgentReport,
-	ProviderStatus,
-	SwitchedOff,
-} from "@yaa/contracts/providers";
-import { openAcpSession, SignInRequired } from "./acp-session.ts";
-import type { AgentLaunch } from "./agent-launch.ts";
-import { type AgentProcess, startAgentProcess } from "./agent-process.ts";
-import { UNLISTED } from "./session-context.ts";
+import type { AgentReport, ProviderStatus } from "@yaa/contracts/providers";
+import { SignInRequired } from "./acp-session.ts";
+import type { ScratchAgents } from "./scratch-agents.ts";
 
 const OPEN_TIMEOUT_MS = 30_000;
 
@@ -19,12 +10,7 @@ export type AgentInspectorOptions = {
 	status(provider: string): Promise<ProviderStatus>;
 	// The command that signs the provider's agent in, if its plugin names one.
 	login(provider: string): string | undefined;
-	launch(provider: string, cwd: string, off: SwitchedOff): Promise<AgentLaunch>;
-	// The app's own folder to open sessions in, so none is a worktree's.
-	dir: string;
-	log: Logger;
-	agentLog: Logger;
-	start?: typeof startAgentProcess;
+	agents: ScratchAgents;
 };
 
 const models = (events: readonly AgentEvent[]) => {
@@ -43,44 +29,15 @@ const models = (events: readonly AgentEvent[]) => {
 export const createAgentInspector = ({
 	status,
 	login,
-	launch,
-	dir,
-	log,
-	agentLog,
-	start = startAgentProcess,
+	agents,
 }: AgentInspectorOptions) => {
-	const running = new Set<AgentProcess>();
-
-	const open = async (provider: string, events: AgentEvent[]) => {
-		await mkdir(dir, { recursive: true });
-		const how = await launch(provider, dir, UNLISTED.off);
-		const agent = start({ launch: how, cwd: dir, log: agentLog });
-		running.add(agent);
-		const timeout = new AbortController();
-		try {
-			const session = await Promise.race([
-				openAcpSession({
-					agent,
-					cwd: dir,
-					meta: how.sessionMeta,
-					log,
-					emit: (event) => events.push(event),
-				}),
-				delay(OPEN_TIMEOUT_MS, undefined, { signal: timeout.signal }).then(
-					() => {
-						throw new Error(
-							`The agent opened no session in ${OPEN_TIMEOUT_MS / 1000} s`,
-						);
-					},
-				),
-			]);
-			session.close();
-		} finally {
-			timeout.abort();
-			running.delete(agent);
-			agent.stop();
-		}
-	};
+	const open = (provider: string, events: AgentEvent[]) =>
+		agents.run(provider, {
+			emit: (event) => events.push(event),
+			use: async () => {},
+			timeoutMs: OPEN_TIMEOUT_MS,
+			late: `The agent opened no session in ${OPEN_TIMEOUT_MS / 1000} s`,
+		});
 
 	return {
 		async inspect(provider: string): Promise<AgentReport> {
@@ -113,10 +70,6 @@ export const createAgentInspector = ({
 			} catch (error) {
 				return { state: "failed", problem: errorMessage(error) };
 			}
-		},
-		// For when core exits.
-		shutdown() {
-			for (const agent of running) agent.kill();
 		},
 	};
 };

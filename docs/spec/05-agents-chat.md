@@ -20,7 +20,6 @@ The chat is the app's own interface on top of an existing agent. A provider plug
 A provider is connected when its agent is installed, not known to be signed out, and opens a session. Core checks this for the settings screen: it opens a session without a prompt in a folder of the app's own, reads the models from its config options, and ends the agent, giving up after 30 s. A session refused with `auth_required` reads as signed out, with the agent's own instructions.
 
 * `login` in the manifest is how to sign in: the agent's own command, which core runs.
-* `complete(prompt, model)`, optional: a one-shot call without a chat, used for generated text. A provider that cannot do it is not offered for that setting.
 
 The provider plugin implements detection, auth and the spawn configuration: either a command on the machine or the plugin's own agent module (`docs/decisions/0032-agent-providers.md`). Core starts the agent process from that configuration in the worktree, with `YAA_WORKTREE_INDEX` set, holds the ACP connection and implements the session methods, so a plugin host crash does not end a session (see `00-overview.md`). Each provider also declares its capabilities in its manifest (resume, usage, effort levels, discovery, MCP server toggling and skill toggling), and the UI hides what a provider does not declare, and how its agent takes the worktree's permission mode (see `11-platform-services.md`). A provider is ready for a chat when its agent is installed and not known to be signed out; a sign-in state it cannot read does not block.
 
@@ -30,7 +29,7 @@ Core logs what an agent writes to stderr. An agent that ends while its session i
 
 **Fake agent**
 
-A fake ACP agent ships as a dev-only provider (the `fake-agent` plugin over `packages/fake-agent`). It replays scripted turn files (message and thinking chunks, markdown with code split across chunks, a plan, tool calls with output and a diff, a permission request, a question, the session title, usage, a long reply in small fast pieces, and a turn that fails), offers a model, effort and mode to pick, of which the small model has no effort levels and the modes include one for each permission mode, takes images, lists a fixed set of MCP servers and skills and resumes any session, keeping no context, each step with its own delay. The scripts are TypeScript typed against the ACP SDK's types, and each is a slash command: a prompt naming one plays it, any other prompt plays the default. Core runs it as a process over stdio, as a real agent runs; tests connect to it in-process with the delays scaled to zero. Developers use it to build the chat, state and workflow UI without a login or token cost.
+A fake ACP agent ships as a dev-only provider (the `fake-agent` plugin over `packages/fake-agent`). It replays scripted turn files (message and thinking chunks, markdown with code split across chunks, a plan, tool calls with output and a diff, a permission request, a question, the session title, usage, a long reply in small fast pieces, a short one-line reply, and a turn that fails), offers a model, effort and mode to pick, of which the small model has no effort levels and the modes include one for each permission mode, takes images, lists a fixed set of MCP servers and skills and resumes any session, keeping no context, each step with its own delay. The scripts are TypeScript typed against the ACP SDK's types, and each is a slash command: a prompt whose first line names one plays it, any other prompt plays the default. Core runs it as a process over stdio, as a real agent runs; tests connect to it in-process with the delays scaled to zero. Developers use it to build the chat, state and workflow UI without a login or token cost.
 
 **Transport**
 
@@ -45,7 +44,12 @@ Prefer the Agent Client Protocol (ACP), which the first target agents support: [
 
 **Generated text**
 
-Commit messages, PR descriptions and branch names come from a model the user picks per task in settings, from any added provider that supports `complete()`; both Claude Code and Copilot CLI do. Each task has its own editable prompt. A one-shot is a session with one prompt, run in a scratch directory owned by the app so it does not show in a worktree's sessions, and deleted afterwards where the agent supports it.
+Commit messages, PR descriptions (M4) and branch names come from a model the user picks per task in settings, from any provider. Each task has its own editable prompt, and no model until one is picked: asking for text then says where to pick it.
+
+- **Settings:** the Generated text page has, for each task, a list of the models of every connected agent and the prompt (`generate.commitModel`, `generate.commitPrompt`, `generate.branchModel`, `generate.branchPrompt`). Core adds what the task is about below the prompt.
+- **Commit message:** the prompt, the latest 20 commit subjects, what is typed in the commit box, and the changes: the staged ones, or all of them, untracked files included, when nothing is staged. Changes are cut to 60,000 characters, the long files sharing what the short ones leave.
+- **Branch name:** the prompt and the description without its leading ticket id, which is put in front of the reply's first line (`02-worktrees.md`).
+- **One-shot:** core runs it over ACP, so every provider can (`docs/decisions/0061-generated-text.md`): a session with one prompt on the picked model, in the strictest permission mode, with every permission request refused and every question declined. It runs in a scratch directory owned by the app, so it does not show in a worktree's sessions, is deleted afterwards where the agent supports that, and fails after 90 s. A code fence or quotes around the reply are taken off.
 
 **Normalized events**
 

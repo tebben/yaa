@@ -10,12 +10,15 @@ let {
 	value,
 	options,
 	label,
+	placeholder,
 	disabled = false,
 	onchange,
 }: {
 	value: string;
 	options: readonly Option[];
 	label: string;
+	// Shown while the value is none of the options.
+	placeholder?: string | undefined;
 	disabled?: boolean;
 	onchange: (value: string) => void;
 } = $props();
@@ -34,13 +37,15 @@ const selected = $derived(options.find((option) => option.value === value));
 		aria-label={label}
 		class="inline-flex h-control w-field items-center justify-between gap-2 rounded-control border border-border-strong bg-raised px-2 text-text outline-focus hover:bg-hover focus-visible:outline-1 disabled:opacity-50"
 	>
-		<span class="truncate">{selected?.label ?? value}</span>
+		<span class={["truncate", !selected && placeholder && "text-text-muted"]}
+			>{selected?.label ?? placeholder ?? value}</span
+		>
 		<Icon icon={ChevronsUpDown} class="size-3.5 text-text-muted" />
 	</Select.Trigger>
 	<Select.Portal>
 		<Select.Content
 			sideOffset={4}
-			class="z-50 w-(--bits-select-anchor-width) rounded-control border border-border-strong bg-overlay p-1 shadow-overlay"
+			class="z-50 max-h-(--bits-select-content-available-height) w-(--bits-select-anchor-width) overflow-y-auto rounded-control border border-border-strong bg-overlay p-1 shadow-overlay"
 		>
 			<Select.Viewport>
 				{#each options as option (option.value)}

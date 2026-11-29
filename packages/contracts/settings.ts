@@ -6,11 +6,14 @@ import {
 	colorSetting,
 	keySetting,
 	listSetting,
+	modelSetting,
 	numberSetting,
 	textSetting,
 } from "./lib/settings/setting-spec.ts";
 
 export {
+	type ModelChoice,
+	modelChoice,
 	type SettingSpec,
 	settingSchema,
 	settingSpec,
@@ -120,6 +123,33 @@ export const coreSettings = {
 		default: "",
 		placeholder: "None",
 		mono: true,
+	}),
+	// Generated text (docs/spec/05-agents-chat.md): the model and the
+	// instructions of each task. Core adds what the task is about below them.
+	"generate.commitModel": modelSetting({
+		title: "Model",
+		description: "Writes the commit message from the changes.",
+	}),
+	"generate.commitPrompt": textSetting({
+		title: "Prompt",
+		description:
+			"The changes, the latest commit subjects and what you typed follow it.",
+		default:
+			"Write a git commit message for the changes below. Match the style of the recent commit subjects. Keep the first line under 72 characters, and add a short body only when the change needs explaining. Reply with the commit message only, without signature or co-author lines.",
+		required: true,
+		multiline: true,
+	}),
+	"generate.branchModel": modelSetting({
+		title: "Model",
+		description: "Names a new worktree from your description.",
+	}),
+	"generate.branchPrompt": textSetting({
+		title: "Prompt",
+		description: "Your description follows it.",
+		default:
+			"Name a git branch for the task described below, in two to five lower case words joined by hyphens. Reply with the name only.",
+		required: true,
+		multiline: true,
 	}),
 	// The key `leader` stands for in keybindings
 	// (docs/spec/01-ui-layout-theming.md, Leader menu).
@@ -272,6 +302,22 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 					"worktree.branchTemplate",
 					"worktree.ticketPrefix",
 				],
+			},
+		],
+	},
+	{
+		id: "generate",
+		title: "Generated text",
+		description:
+			"Commit messages and branch names, written by a model of one of your agents.",
+		groups: [
+			{
+				title: "Commit message",
+				keys: ["generate.commitModel", "generate.commitPrompt"],
+			},
+			{
+				title: "Branch name",
+				keys: ["generate.branchModel", "generate.branchPrompt"],
 			},
 		],
 	},

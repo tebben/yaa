@@ -1,0 +1,82 @@
+import { coreSettings, type ModelChoice } from "@yaa/contracts/settings";
+import * as z from "zod";
+import { readText } from "../files/file-operations.ts";
+import type { GitService } from "../git/git-service.ts";
+import {
+	branchPrompt,
+	commitPrompt,
+	generatedName,
+	splitPatch,
+	unwrapReply,
+} from "./prompt-text.ts";
+
+const SUBJECTS = 20;
+
+const settings = z.object(coreSettings).pick({
+	"generate.commitModel": true,
+	"generate.commitPrompt": true,
+	"generate.branchModel": true,
+	"generate.branchPrompt": true,
+});
+
+type Options = {
+	settings(): Record<string, unknown>;
+	complete(choice: ModelChoice, prompt: string): Promise<string>;
+	git: Pick<GitService, "changes" | "diff" | "subjects">;
+};
+
+const unpicked = (task: string) =>
+	new Error(`Pick a model for ${task} in Settings, under Generated text`);
+
+// The text core has a model write (docs/spec/05-agents-chat.md): what each
+// task sends along, and what it takes from the reply.
+export const createGeneratedText = ({
+	settings: values,
+	complete,
+	git,
+}: Options) => {
+	// An untracked file has no patch of git's, so its text stands for one.
+	const untracked = async (dir: string, path: string) => {
+		const file = await readText(dir, path);
+		const content = file.kind === "text" ? file.text : `[${file.kind}]`;
+		return `new file ${path}\n${content}\n`;
+	};
+
+	// The staged changes, or all of them when nothing is staged.
+	const changed = async (dir: string) => {
+		const changes = await git.changes(dir);
+		if (changes.some((change) => change.staged !== null)) {
+			return splitPatch(await git.diff(dir, "staged"));
+		}
+		if (changes.length === 0) throw new Error("There are no changes");
+		const added = await Promise.all(
+			changes
+				.filter((change) => change.unstaged === "untracked")
+				.map(({ path }) => untracked(dir, path)),
+		);
+		return [...splitPatch(await git.diff(dir, "unstaged")), ...added];
+	};
+
+	return {
+		async commitMessage(dir: string, hint: string) {
+			const read = settings.parse(values());
+			const choice = read["generate.commitModel"];
+			if (choice === null) throw unpicked("commit messages");
+			const prompt = commitPrompt(read["generate.commitPrompt"], {
+				patches: await changed(dir),
+				subjects: await git.subjects(dir, SUBJECTS),
+				hint,
+			});
+			return unwrapReply(await complete(choice, prompt));
+		},
+		async worktreeName(description: string) {
+			const read = settings.parse(values());
+			const choice = read["generate.branchModel"];
+			if (choice === null) throw unpicked("branch names");
+			const prompt = branchPrompt(read["generate.branchPrompt"], description);
+			return generatedName(description, await complete(choice, prompt));
+		},
+	};
+};
+
+export type GeneratedText = ReturnType<typeof createGeneratedText>;

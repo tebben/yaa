@@ -135,7 +135,7 @@ const shortcut = (id: string) => {
 			region={regions.region("footer", "horizontal")}
 		/>
 	</div>
-	<Palette {palette} />
+	<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
 	<OverlayHost {overlays} />
 	<LeaderMenu
 		menu={leader}

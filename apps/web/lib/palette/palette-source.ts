@@ -23,4 +23,7 @@ export type PaletteSource = {
 	// Runs after the palette has closed and given focus back, so a command
 	// runs where the user was, and may open the palette again.
 	accept(item: PaletteItem, query: string): void;
+	// For a step whose typed text can be rewritten before it is accepted,
+	// such as a description into a name; `label` says what into.
+	rewrite?: { label: string; run(query: string): Promise<string> };
 };

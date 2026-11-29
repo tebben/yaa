@@ -17,6 +17,13 @@ const MAX_SLUG = 48;
 // A ticket id at the start: a number, or a key, a dash and a number.
 const leadingTicket = /^(?:([A-Za-z][A-Za-z0-9]*)-)?(\d+)(?=$|[\s:_-])/;
 
+// The ticket id as typed at the start of a name, and the text after it.
+export const splitTicket = (text: string) => {
+	const typed = text.trim();
+	const ticket = leadingTicket.exec(typed)?.[0] ?? "";
+	return { ticket, rest: typed.slice(ticket.length) };
+};
+
 const slugOf = (text: string) => {
 	const slug = text
 		.normalize("NFD")

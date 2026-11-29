@@ -84,6 +84,12 @@ export const appCommands = ({
 	},
 	{ id: "palette.close", layer: inPalette, run: palette.hide },
 	{ id: "palette.run", layer: inPalette, run: palette.runSelected },
+	{
+		id: "palette.rewrite",
+		layer: inPalette,
+		enabled: () => palette.canRewrite,
+		run: () => void palette.rewrite(),
+	},
 	// The app's own, so an overlay that failed to load or threw still closes.
 	{
 		id: "overlay.close",

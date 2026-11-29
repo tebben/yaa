@@ -5,6 +5,7 @@ import Keyboard from "@lucide/svelte/icons/keyboard";
 import Palette from "@lucide/svelte/icons/palette";
 import Search from "@lucide/svelte/icons/search";
 import Settings from "@lucide/svelte/icons/settings";
+import Sparkles from "@lucide/svelte/icons/sparkles";
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
@@ -58,6 +59,7 @@ const coreIcons: Record<string, IconSource> = {
 	worktrees: FolderGit2,
 	keyboard: Keyboard,
 	updates: Download,
+	generate: Sparkles,
 };
 
 // The settings: what settings.json resolves to, with the changes on their

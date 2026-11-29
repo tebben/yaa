@@ -17,7 +17,9 @@ export {
 	type NormalizedQuestion,
 	normalizeQuestion,
 } from "./lib/agents/normalize-question.ts";
+export { createOneShot } from "./lib/agents/one-shot.ts";
 export { promptContent } from "./lib/agents/prompt-content.ts";
+export { createScratchAgents } from "./lib/agents/scratch-agents.ts";
 export {
 	maySwitchOff,
 	sessionContext,

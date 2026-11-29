@@ -16,6 +16,7 @@
 		"./state": "./state.ts",
 		"./terminals": "./terminals.ts",
 		"./search": "./search.ts",
+		"./generate": "./generate.ts",
 		"./updates": "./updates.ts"
 	},
 	"scripts": {

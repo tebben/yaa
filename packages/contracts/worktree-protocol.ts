@@ -48,6 +48,13 @@ export const worktreeRequests = {
 		params: z.object({ ...inWorktree, message: z.string().min(1) }),
 		result: done,
 	},
+	// A commit message from the staged changes, or from all of them when
+	// nothing is staged, by the model in settings; takes seconds. `hint` is
+	// what the user typed already.
+	"git.generateMessage": {
+		params: z.object({ ...inWorktree, hint: z.string() }),
+		result: z.object({ message: z.string() }),
+	},
 	"files.readDir": {
 		params: z.object(atPath),
 		result: z.object({ entries: z.array(dirEntry) }),

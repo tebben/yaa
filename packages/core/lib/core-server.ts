@@ -10,6 +10,7 @@ import type { AgentSessions } from "./agents/agent-sessions.ts";
 import { createSignIn } from "./agents/sign-in.ts";
 import type { WorktreeRequestHandlers } from "./files/worktree-requests.ts";
 import type { WorktreeWatches } from "./files/worktree-watches.ts";
+import type { GeneratedText } from "./generate/generated-text.ts";
 import type { RecentLogs } from "./log/recent-logs.ts";
 import type { PluginManager } from "./plugins/plugins.ts";
 import { createProjectRequests } from "./projects/project-requests.ts";
@@ -35,6 +36,7 @@ export type CoreServerOptions = {
 	agents: AgentSessions;
 	agentContext: AgentContext;
 	agentInspector: AgentInspector;
+	generate: Pick<GeneratedText, "worktreeName">;
 	projects: Projects;
 	worktrees: Worktrees;
 	states: StateTracker;
@@ -55,6 +57,7 @@ export const createCoreServer = ({
 	agents,
 	agentContext,
 	agentInspector,
+	generate,
 	projects,
 	worktrees,
 	states,
@@ -68,7 +71,13 @@ export const createCoreServer = ({
 	const server = createServer(
 		coreProtocol,
 		{
-			...createProjectRequests({ projects, worktrees, states, agents }),
+			...createProjectRequests({
+				projects,
+				worktrees,
+				states,
+				agents,
+				generate,
+			}),
 			...createTerminalRequests({ terminals }),
 			...createAgentRequests({
 				agents,

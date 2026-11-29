@@ -52,6 +52,8 @@ export type AcpSession = {
 	cancel(): void;
 	answerPermission(requestId: string, optionId: string): void;
 	answerQuestion(requestId: string, answer: QuestionAnswer): void;
+	// Removes the session from the agent's history, where the agent can.
+	delete(): Promise<void>;
 	close(): void;
 };
 
@@ -197,6 +199,7 @@ export const openAcpSession = async ({
 		sessionId: string;
 		configOptions?: SessionConfigOption[] | null;
 		images: boolean;
+		deletes: boolean;
 	}> => {
 		const { agentCapabilities, authMethods = [] } = await agent.request(
 			"initialize",
@@ -213,11 +216,12 @@ export const openAcpSession = async ({
 				: error;
 		};
 		const images = agentCapabilities?.promptCapabilities?.image === true;
+		const deletes = agentCapabilities?.sessionCapabilities?.delete != null;
 		if (resume === undefined) {
 			const session = await agent
 				.request("session/new", setup)
 				.catch(explained);
-			return { ...session, images };
+			return { ...session, images, deletes };
 		}
 		// Resuming keeps the agent's context without replaying it; an agent that
 		// can only load replays it, and the chat has it already
@@ -226,7 +230,7 @@ export const openAcpSession = async ({
 			const session = await agent
 				.request("session/resume", { ...setup, sessionId: resume })
 				.catch(explained);
-			return { ...session, sessionId: resume, images };
+			return { ...session, sessionId: resume, images, deletes };
 		}
 		if (agentCapabilities?.loadSession === true) {
 			replaying = true;
@@ -236,7 +240,7 @@ export const openAcpSession = async ({
 				.finally(() => {
 					replaying = false;
 				});
-			return { ...session, sessionId: resume, images };
+			return { ...session, sessionId: resume, images, deletes };
 		}
 		throw new Error("The agent cannot resume a session: start a new chat");
 	};
@@ -246,7 +250,7 @@ export const openAcpSession = async ({
 		// why.
 		throw new Error(`The agent ${await exited}`);
 	});
-	const { sessionId, images } = created;
+	const { sessionId, images, deletes } = created;
 	emit({ type: "capabilities", images });
 	if (created.configOptions != null) emit(configEvent(created.configOptions));
 
@@ -311,6 +315,9 @@ export const openAcpSession = async ({
 		},
 		answerQuestion(requestId, response) {
 			answer(questions, requestId, elicitationResponse(response));
+		},
+		async delete() {
+			if (deletes) await agent.request("session/delete", { sessionId });
 		},
 		close() {
 			closed = true;
