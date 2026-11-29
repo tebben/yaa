@@ -19,7 +19,8 @@
 
 @layer base {
 	html {
-		color-scheme: dark;
+		/* The theme's kind, set by the app with its tokens. */
+		color-scheme: var(--theme-scheme, dark);
 		/* One thin scrollbar everywhere; the colour is inherited. */
 		scrollbar-color: var(--color-border-strong) transparent;
 	}

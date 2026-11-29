@@ -12,6 +12,7 @@
 		"./scroll": "./scroll.ts",
 		"./styles.css": "./styles.css",
 		"./tab-window": "./tab-window.ts",
+		"./themes": "./themes.ts",
 		"./tokens": "./tokens.ts",
 		"./token-codegen": "./token-codegen.ts"
 	},

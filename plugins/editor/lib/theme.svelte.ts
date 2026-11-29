@@ -66,7 +66,7 @@ export const themeFromTokens = (): editor.IStandaloneThemeData => {
 	const token = (name: string) =>
 		hexColor(styles.getPropertyValue(`--color-${name}`));
 	return {
-		base: "vs-dark",
+		base: styles.colorScheme === "light" ? "vs" : "vs-dark",
 		inherit: true,
 		rules: Object.entries(syntax).map(([kind, name]) => ({
 			token: kind,

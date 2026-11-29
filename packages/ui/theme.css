@@ -111,4 +111,20 @@
 	--color-diff-added: rgba(112, 191, 86, 0.13);
 	--color-diff-removed: rgba(242, 109, 120, 0.13);
 	--color-diff-changed: rgba(115, 184, 255, 0.13);
+	--color-file-icon-text: #cad3f5;
+	--color-file-icon-mauve: #c6a0f6;
+	--color-file-icon-peach: #f5a97f;
+	--color-file-icon-red: #ed8796;
+	--color-file-icon-blue: #8aadf4;
+	--color-file-icon-pink: #f5bde6;
+	--color-file-icon-lavender: #b7bdf8;
+	--color-file-icon-green: #a6da95;
+	--color-file-icon-teal: #8bd5ca;
+	--color-file-icon-yellow: #eed49f;
+	--color-file-icon-sapphire: #7dc4e4;
+	--color-file-icon-overlay: #8087a2;
+	--color-file-icon-maroon: #ee99a0;
+	--color-file-icon-sky: #91d7e3;
+	--color-file-icon-rosewater: #f4dbd6;
+	--color-file-icon-flamingo: #f0c6c6;
 }

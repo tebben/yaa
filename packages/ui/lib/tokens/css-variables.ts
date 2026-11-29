@@ -7,7 +7,7 @@ export type CssVariable = { name: string; value: string };
 const cssName = (key: string): string =>
 	key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`).replaceAll(".", "_");
 
-const inGroup = (
+export const inGroup = (
 	prefix: string,
 	group: Record<string, string>,
 ): CssVariable[] =>
@@ -15,6 +15,13 @@ const inGroup = (
 		name: `${prefix}-${cssName(key)}`,
 		value,
 	}));
+
+export const colorVariables = (color: TokenFile["color"]): CssVariable[] =>
+	Object.entries(color).flatMap(([key, value]) =>
+		typeof value === "string"
+			? [{ name: `color-${cssName(key)}`, value }]
+			: inGroup(`color-${cssName(key)}`, value),
+	);
 
 // Each token group lands in the Tailwind theme namespace that makes its
 // utilities: font sizes in `text`, line heights in `leading`, weights in
@@ -31,11 +38,7 @@ export const cssVariables = (tokens: TokenFile): CssVariable[] => {
 		...inGroup("shadow", tokens.shadow),
 		...inGroup("spacing", tokens.space),
 		...inGroup("spacing", tokens.size),
-		...Object.entries(tokens.color).flatMap(([key, value]) =>
-			typeof value === "string"
-				? [{ name: `color-${cssName(key)}`, value }]
-				: inGroup(`color-${cssName(key)}`, value),
-		),
+		...colorVariables(tokens.color),
 	];
 	const seen = new Set<string>();
 	for (const { name } of variables) {
