@@ -37,6 +37,7 @@ parent.on("message", (event) => {
 				dataDir: message.dataDir,
 				logDir: message.logDir,
 				pluginsDir: message.pluginsDir,
+				ripgrepPath: message.ripgrepPath,
 				dev: message.dev,
 				requestPluginHost: () => send({ kind: "start-plugin-host" }),
 				pick,

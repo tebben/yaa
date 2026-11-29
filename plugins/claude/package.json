@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		"./main": "./main.ts",
+		"./adapter": "./adapter.ts",
 		"./cli": "./cli.ts",
 		"./discovery": "./discovery.ts",
 		"./plugin.json": "./plugin.json"
@@ -14,7 +15,6 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@agentclientprotocol/claude-agent-acp": "0.112.0",
 		"@yaa/contracts": "workspace:*",
 		"@yaa/plugin-api": "workspace:*",
 		"zod": "^4.6.7"

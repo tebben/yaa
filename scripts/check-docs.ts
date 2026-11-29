@@ -12,7 +12,9 @@ const tracked = execFileSync(
 	{ encoding: "utf8" },
 )
 	.split("\n")
-	.filter((file) => file.endsWith(".md") && !file.startsWith(".claude/"));
+	.filter((file) => file.endsWith(".md") && !file.startsWith(".claude/"))
+	// release-please writes it from commit messages, which name old paths too.
+	.filter((file) => file !== "CHANGELOG.md");
 
 const specs = tracked.filter((file) => /^docs\/spec\/[^/]+\.md$/.test(file));
 

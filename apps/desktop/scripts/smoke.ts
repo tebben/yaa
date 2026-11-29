@@ -18,7 +18,8 @@
 // It prints the launch, palette open and worktree switch times and the frames
 // of the streamed reply against the targets in docs/spec/12-stack-packaging.md,
 // and fails only when a step fails (docs/decisions/0022-smoke-test.md). Run
-// `pnpm run smoke`, which builds first.
+// `pnpm run smoke`, which builds first, or `pnpm run smoke:package <program>`
+// to run a packaged app.
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

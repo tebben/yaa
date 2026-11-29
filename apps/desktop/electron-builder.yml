@@ -1,0 +1,79 @@
+# The Linux packages (docs/spec/12-stack-packaging.md). Run
+# `pnpm run package:linux`, which builds first.
+appId: io.github.tebben.yaa
+productName: yaa
+copyright: Copyright © 2026 Tim Ebben
+directories:
+  buildResources: build
+  output: release
+# The bundles in dist; electron-builder adds the production dependencies.
+files:
+  - dist/**
+  - "!dist/plugins/**"
+  - "!dist/third-party-licences.txt"
+  - package.json
+  # What node-pty is built from, and its programs for other systems.
+  - "!**/node_modules/node-pty/{deps,prebuilds,scripts,src,third_party}/**"
+  - "!**/node_modules/node-addon-api/**"
+# Core and the plugin host load plugins from files, and agent processes run
+# them, so they stay outside the archive.
+extraResources:
+  - from: dist/plugins
+    to: plugins
+  - from: dist/third-party-licences.txt
+    to: third-party-licences.txt
+  - from: ../../LICENSE
+    to: LICENSE
+# Programs are not run from inside the archive.
+asarUnpack:
+  - node_modules/@vscode/ripgrep*/**
+# node-pty is built when it is installed and is N-API
+# (docs/decisions/0019-native-modules-node-sqlite.md).
+npmRebuild: false
+# The runtime that starts without libfuse2.
+toolsets:
+  appimage: "1.0.3"
+linux:
+  target:
+    - AppImage
+    - deb
+    - rpm
+  executableName: yaa
+  # No version in the name: an update keeps the AppImage's path, and the
+  # latest release has fixed download addresses.
+  artifactName: yaa-linux-${arch}.${ext}
+  category: Development
+  icon: build/icon.png
+  synopsis: Parallel coding agents in git worktrees
+  maintainer: tebben <tebben@users.noreply.github.com>
+deb:
+  depends:
+    - git
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - libgbm1
+    - libasound2t64 | libasound2
+rpm:
+  depends:
+    - git
+    - gtk3
+    - libnotify
+    - nss
+    - libXScrnSaver
+    - libXtst
+    - xdg-utils
+    - at-spi2-core
+    - libuuid
+    - mesa-libgbm
+    - alsa-lib
+publish:
+  provider: github
+  owner: tebben
+  repo: yaa

@@ -18,7 +18,7 @@ The UI stack is decided; the rest is proposed and confirmed in milestones 0 and 
 | Storage | JSON settings files (`docs/decisions/0020-settings-files-json.md`); one SQLite database for the event log, transcripts, runs, annotations, layouts and the usage ledger, with migrations | decided |
 | Runtime validation | Zod 4 in `contracts` for protocol messages, manifests and settings (`docs/decisions/0013-zod-schemas.md`) | decided |
 | Build | Vite for the renderer; esbuild bundles main, the preload, the core and the plugin host; the yaa plugin build (esbuild plus the Svelte compiler) builds plugins; `pnpm run dev` drives them all | in use since M1 |
-| Packaging | electron-builder | proposed |
+| Packaging | electron-builder, released through GitHub Actions and release-please | decided |
 | Lint, format, tests | Biome, `tsc` (TypeScript 6, since `svelte-check` 4 does not support 7), `svelte-check`, Vitest | in use since the repo foundation |
 
 **Tooling and assets (proposed)**
@@ -53,18 +53,20 @@ These are proposed targets, measured from milestone 1 on. The smoke test (`docs/
 
 ## Packaging and distribution (Linux first)
 
-Lands in: M6.
+Lands in: M3, ahead of M6 (`docs/decisions/0059-packages-and-releases.md`); the URL scheme handler: M6.
 
 Linux is the first supported platform. The code carries no Linux-only assumptions, so macOS and Windows follow without a rewrite.
 
 - **Tooling:** electron-builder, which [supports AppImage, deb, rpm, snap, flatpak and pacman on Linux](https://www.electron.build/docs/targets).
-- **First targets:** AppImage (one file, no install, runs across distros, not sandboxed), plus deb and rpm for apt and dnf users. Flatpak, Snap and pacman come later, driven by demand.
+- **First targets:** AppImage (one file, no install, runs across distros), plus deb and rpm for apt and dnf users. Flatpak, Snap and pacman come later, driven by demand. File names carry no version, so the latest release has fixed download addresses.
 - **Architectures:** x64 only. arm64 is out of scope.
 - **Updates:** none in the first release. Users download the new AppImage, deb or rpm from the release page, and the app can show a notice when a newer version exists. Auto-update through electron-updater comes later.
 - **Desktop integration:** a desktop entry with icon and categories, and a URL scheme handler for deep links, for example opening a worktree from a link.
-- **Bundled binaries:** the ripgrep binary has to be outside the asar archive to be run, and core has to be given its path there.
-- **Runtime dependencies:** `git` on the PATH is required. Agent CLIs, `gh` and `glab` are detected at runtime and never bundled, and the app says what is missing and how to install it.
-- **Display servers:** Electron uses Wayland natively when available and X11 otherwise. Test both from the first build, and the AppImage on a real Ubuntu 24.04 host before the first release.
+- **Outside the archive:** programs cannot run from inside the asar archive, so ripgrep and node-pty are unpacked beside it and core is given ripgrep's path. The built-in plugins are plain folders in the app's resources.
+- **Environment:** an app started from a desktop launcher may lack what the user's shell adds to `PATH`, so a packaged app runs core and the plugin host with the login shell's environment, and without the variables an AppImage's launcher adds. A shell that cannot be asked is logged, and the app keeps its own environment.
+- **Runtime dependencies:** `git` on the PATH is required. Agent CLIs, `gh` and `glab` are detected at runtime and never bundled, and the app says what is missing and how to install it. Claude chats also need `npm` (see `05-agents-chat.md`).
+- **Licences:** each package carries the licences of what it ships. Nothing is shipped whose licence does not allow redistribution.
+- **Display servers:** Electron uses Wayland natively when available and X11 otherwise. Test both from the first build, and the AppImage on a real Ubuntu 24.04 host (unverified).
 - **Chromium sandbox:** the AppImage's launcher adds `--no-sandbox` where unprivileged user namespaces are blocked, as on stock Ubuntu 23.10 and later; the deb installs an AppArmor profile that keeps the sandbox on. The app never adds `--no-sandbox` itself, and the doctor reports when it runs without the sandbox (`docs/spec/11-platform-services.md`).
-- **glibc:** releases run on Ubuntu 22.04 (glibc 2.35) and later. Artifacts are built in a container with glibc 2.36 or older, because node-pty links against the build machine's glibc, and the release job fails if a bundled `.node` file needs a newer glibc than 2.35.
-- **CI and releases:** GitHub Actions. From the repo foundation on, every push and pull request runs `pnpm run check:all` on a Linux runner, and a red check blocks merging to `main`. From M6, a version tag also builds the Linux artifacts, writes SHA256 checksums and attaches both to a GitHub release.
+- **glibc:** releases run on Ubuntu 22.04 (glibc 2.35) and later. Artifacts are built in an Ubuntu 22.04 container, because node-pty links against the build machine's glibc, and the build fails if a bundled binary needs a newer glibc than 2.35.
+- **CI and releases:** GitHub Actions. Every push and pull request runs `pnpm run check:all` on a Linux runner, and a red check blocks merging to `main`. Pull requests and `main` also build the packages and run the smoke test on the AppImage. release-please keeps a pull request with the next version and its changelog; merging it tags the version, builds the packages, attaches them with SHA256 checksums and a build provenance attestation to a draft GitHub release, and publishes it.

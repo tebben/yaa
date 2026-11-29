@@ -25,15 +25,16 @@ export const bundles: BuildOptions[] = [
 		entryPoints: { main: join(desktop, "main.ts") },
 		format: "esm",
 		outdir: outDir,
+		// Finds its binary beside itself, in node_modules
+		// (docs/decisions/0045-bundled-ripgrep.md).
+		external: ["electron", "@vscode/ripgrep"],
 	},
 	{
 		...common,
 		entryPoints: { core: fileURLToPath(import.meta.resolve("@yaa/core/main")) },
 		// Loaded from node_modules at run time: node-pty is a native module
-		// (docs/decisions/0019-native-modules-node-sqlite.md), and
-		// @vscode/ripgrep finds its binary beside itself
-		// (docs/decisions/0045-bundled-ripgrep.md).
-		external: ["electron", "node-pty", "@vscode/ripgrep"],
+		// (docs/decisions/0019-native-modules-node-sqlite.md).
+		external: ["electron", "node-pty"],
 		format: "esm",
 		outdir: outDir,
 	},

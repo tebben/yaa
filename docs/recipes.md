@@ -30,3 +30,11 @@ The files each common change touches, in the order to write them. The rules in `
 
 ## A step in the smoke test
 - The flow's module in `apps/desktop/scripts/smoke/`, with the shared actions from `page.ts`, called from `apps/desktop/scripts/smoke.ts`.
+
+## A release
+1. Merge release-please's pull request, "chore(main): release X.Y.Z". The version and `CHANGELOG.md` come from the squash titles since the last release, so write them as conventional commits.
+2. Its checks start only with a `RELEASE_PLEASE_TOKEN` secret; without one, close and reopen the pull request.
+3. `release.yml` builds, attaches and publishes. If a job fails, rerun the failed jobs: the draft release waits.
+
+## A new Claude Code adapter version
+1. Change it in `plugins/claude/adapter/package.json`, then `npm install --package-lock-only --ignore-scripts` in that folder (`docs/decisions/0058-claude-adapter-download.md`).

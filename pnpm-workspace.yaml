@@ -4,12 +4,10 @@ packages:
   - plugins/*
 allowBuilds:
   electron: true
+  # Windows installers only, which yaa does not build.
+  electron-winstaller: false
   esbuild: true
   node-pty: true
 patchedDependencies:
   dockview-core@8.9.1: patches/dockview-core@8.9.1.patch
   monaco-vim@0.4.4: patches/monaco-vim@0.4.4.patch
-# The Claude CLI is the user's own: the SDK's platform binaries are never
-# used (docs/decisions/0032-agent-providers.md).
-ignoredOptionalDependencies:
-  - "@anthropic-ai/claude-agent-sdk-*"
