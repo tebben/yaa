@@ -43,7 +43,7 @@ figure {
 	border-radius: var(--radius-control);
 	background: var(--color-chrome);
 	font-family: var(--font-mono);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 }
 
 figcaption {

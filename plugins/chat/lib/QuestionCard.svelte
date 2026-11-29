@@ -152,7 +152,7 @@ header {
 	display: flex;
 	justify-content: space-between;
 	color: var(--color-state-attention);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 }
 
 .count {
@@ -166,7 +166,7 @@ header {
 }
 
 .question {
-	font-size: var(--text-lg);
+	font-size: var(--text-base);
 	font-weight: var(--font-weight-medium);
 }
 
@@ -182,7 +182,7 @@ footer {
 
 .skip {
 	color: var(--color-text-muted);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 	outline-color: var(--color-focus);
 }
 
@@ -192,6 +192,6 @@ footer {
 
 .outcome {
 	color: var(--color-text-muted);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 }
 </style>

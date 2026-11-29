@@ -66,7 +66,7 @@ let {
 .steered {
 	margin-top: var(--spacing-0_5);
 	color: var(--color-text-muted);
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 	text-align: right;
 }
 

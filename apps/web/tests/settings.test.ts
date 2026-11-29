@@ -55,6 +55,9 @@ describe("appearanceVariables", () => {
 			"appearance.focusEdge": "top",
 		});
 		expect(variables["text-sm"]).toBe("15.4px");
+		expect(variables["leading-tight"]).toBe("22px");
+		// A ratio is not a length to scale: the theme's stays.
+		expect(variables["leading-prose"]).toBeUndefined();
 		expect(variables["font-mono"]).toBe(
 			`"JetBrains Mono", ${tokenValues["font-mono"]}`,
 		);

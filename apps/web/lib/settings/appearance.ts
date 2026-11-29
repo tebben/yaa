@@ -34,8 +34,12 @@ export const mixColors = (color: string, base: string, amount: number) =>
 const SOFT = 0.11;
 const FOCUS = 0.59;
 
+// The tokens the text size scales: the type's lengths. A line height that is
+// a ratio, such as prose's, follows its text's size by itself.
 const scaled = Object.entries(tokenValues).filter(
-	([name]) => name.startsWith("text-") || name.startsWith("leading-"),
+	([name, value]) =>
+		(name.startsWith("text-") || name.startsWith("leading-")) &&
+		value.endsWith("px"),
 );
 
 const px = (value: number) => `${Number(value.toFixed(2))}px`;

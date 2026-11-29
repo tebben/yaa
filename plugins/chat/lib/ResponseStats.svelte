@@ -44,7 +44,7 @@ const line = $derived(statsLine(stats));
 	gap: var(--spacing-3);
 	margin-top: var(--spacing-1);
 	color: var(--color-text-muted);
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 	opacity: 0;
 }
 

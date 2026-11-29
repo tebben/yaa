@@ -69,6 +69,9 @@ Drawn as a **branch graph**: the project's trunk runs down from under its chevro
 ## Reading text
 Rendered markdown, in the chat and the editor's read view, is one style, `yaa-prose` in `packages/ui`: line height `leading.prose`, 12px between blocks and more above a heading, headings in semibold (`heading`, `title`, `lg`, then body size), inline code and quotes on `raised`, code blocks on `chrome` with a hairline. It sits in a column at most `size.reading` wide.
 
+## Chat type
+The chat is set a step below the rest of the app: text at `sm` with `leading.tight`, the agent's markdown at `leading.prose`, activity rows, strips and the composer's menu buttons at `2xs`, and figures and notes at `3xs`, with 12px icons beside them. At the composer's bottom right each figure (MCP servers, skills, context) is an icon with its value 4px apart, and the figures and send are 12px apart.
+
 ## Chat transcript
 What the user sent is a bubble at the right of the column: `selection` background, `radius.bubble` with the corner at its lower right `radius.control`, at most 80% of the column. The agent's text has no background.
 

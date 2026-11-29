@@ -45,7 +45,7 @@ section {
 	overflow-y: auto;
 	padding: var(--spacing-1_5) var(--spacing-3);
 	border-bottom: 1px solid var(--color-border);
-	font-size: var(--text-sm);
+	font-size: var(--text-2xs);
 }
 
 section :global(svg) {

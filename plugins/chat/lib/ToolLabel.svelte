@@ -52,6 +52,6 @@ code {
 	border-radius: var(--radius-chip);
 	color: var(--color-tone-cyan);
 	font-family: var(--font-mono);
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 }
 </style>

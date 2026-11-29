@@ -52,7 +52,7 @@ const name = $derived(
 	border: 1px solid var(--color-border-strong);
 	border-radius: var(--radius-chip);
 	font-family: var(--font-mono);
-	font-size: var(--text-xs);
+	font-size: var(--text-3xs);
 }
 
 .chip :global(svg) {

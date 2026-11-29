@@ -4,6 +4,8 @@
 export type TokenName =
 	| "font-sans"
 	| "font-mono"
+	| "text-3xs"
+	| "text-2xs"
 	| "text-xs"
 	| "text-sm"
 	| "text-md"
@@ -116,6 +118,8 @@ export type TokenName =
 export const tokenValues = {
 	"font-sans": '"Geist Variable", sans-serif',
 	"font-mono": '"Geist Mono Variable", "Symbols Nerd Font Mono", monospace',
+	"text-3xs": "12px",
+	"text-2xs": "13px",
 	"text-xs": "13.5px",
 	"text-sm": "14px",
 	"text-md": "14.5px",
@@ -126,7 +130,7 @@ export const tokenValues = {
 	"text-wordmark": "20px",
 	"leading-tight": "20px",
 	"leading-base": "22px",
-	"leading-prose": "25px",
+	"leading-prose": "1.65",
 	"font-weight-medium": "500",
 	"font-weight-semibold": "600",
 	"radius-composer": "16px",
