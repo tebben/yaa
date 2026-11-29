@@ -256,6 +256,9 @@ const events = z.discriminatedUnion("type", [
 		type: z.literal("usage"),
 		used: z.number(),
 		size: z.number(),
+		// The model the usage is of, from an agent that says: it can differ
+		// from the one picked, as when that is `default` or `auto`.
+		model: z.string().optional(),
 		cost: z.object({ amount: z.number(), currency: z.string() }).optional(),
 	}),
 	z.object({

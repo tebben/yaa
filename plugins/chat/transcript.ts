@@ -26,3 +26,11 @@ export {
 	type Transcript,
 	type TranscriptItem,
 } from "./lib/transcript.ts";
+export {
+	formatCost,
+	formatTokens,
+	modelName,
+	statsLine,
+	type TurnStats,
+	tokenDetail,
+} from "./lib/turn-stats.ts";
