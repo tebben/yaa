@@ -24,6 +24,7 @@ import {
 } from "./projects/index.ts";
 import { createSettings, settingsCommands } from "./settings/index.ts";
 import { createTerminalLinks } from "./terminals/index.ts";
+import { createUpdates, updateCommands } from "./updates/index.ts";
 
 // The app's composition root: the plugins, the projects and their
 // worktrees, a dock grid per worktree, the left menu, focus across the
@@ -100,6 +101,17 @@ export const createWorkbench = (core: CoreConnection) => {
 		report,
 		opening: layouts.open,
 		listed: layouts.keep,
+	});
+	const updates = createUpdates({
+		client,
+		report,
+		working: () =>
+			projects.projects.some(({ worktrees }) =>
+				worktrees.some(({ id }) => {
+					const state = projects.stateOf(id);
+					return state === "running" || state === "attention";
+				}),
+			),
 	});
 	// The open worktree's dock; an overview has none, and the dock's keys do
 	// nothing there.
@@ -194,6 +206,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		}),
 		keybindings: [],
 	});
+	commands.register({ commands: updateCommands(updates), keybindings: [] });
 	kinds.then((all) => {
 		commands.register({
 			commands: panelCommands(all, dock),
@@ -220,6 +233,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		projects,
 		worktrees,
 		settings,
+		updates,
 		regions,
 		commands,
 		palette,

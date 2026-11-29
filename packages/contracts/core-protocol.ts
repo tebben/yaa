@@ -9,6 +9,7 @@ import { projectEvents, projectRequests } from "./project-protocol.ts";
 import { place } from "./projects.ts";
 import { settingChange, settingsState } from "./settings.ts";
 import { terminalEvents, terminalRequests } from "./terminal-protocol.ts";
+import { updateEvents, updateRequests } from "./updates.ts";
 import { worktreeEvents, worktreeRequests } from "./worktree-protocol.ts";
 
 // Requests and events between the core and the renderer. The app's own are
@@ -20,6 +21,7 @@ export const coreProtocol = defineProtocol({
 		...terminalRequests,
 		...agentRequests,
 		...worktreeRequests,
+		...updateRequests,
 		// The lines core keeps, of every process and level, oldest first;
 		// `logs.added` carries each line from `next` on.
 		"logs.recent": {
@@ -89,6 +91,7 @@ export const coreProtocol = defineProtocol({
 		...terminalEvents,
 		...agentEvents,
 		...worktreeEvents,
+		...updateEvents,
 		"logs.added": numberedLogRecord,
 		"plugins.event": pluginEvent,
 		// The plugin host went away: what plugin backends held, such as file

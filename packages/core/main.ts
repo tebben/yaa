@@ -41,6 +41,8 @@ parent.on("message", (event) => {
 				dev: message.dev,
 				requestPluginHost: () => send({ kind: "start-plugin-host" }),
 				pick,
+				checkForUpdate: () => send({ kind: "check-for-update" }),
+				installUpdate: () => send({ kind: "install-update" }),
 			});
 			send({ kind: "ready" });
 			return;
@@ -59,6 +61,9 @@ parent.on("message", (event) => {
 		}
 		case "log":
 			started().log(message.record);
+			return;
+		case "update":
+			started().reportUpdate(message.state);
 			return;
 		case "picked":
 			picks.get(message.id)?.(message.paths);

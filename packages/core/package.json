@@ -15,7 +15,8 @@
 		"./projects": "./projects.ts",
 		"./state": "./state.ts",
 		"./terminals": "./terminals.ts",
-		"./search": "./search.ts"
+		"./search": "./search.ts",
+		"./updates": "./updates.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

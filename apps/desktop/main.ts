@@ -22,6 +22,7 @@ import { contentSecurityPolicy } from "./lib/content-security-policy.ts";
 import { type CoreProcess, startCoreProcess } from "./lib/core-process.ts";
 import { createPluginHostProcess } from "./lib/plugin-host-process.ts";
 import { childEnvironment } from "./lib/shell-environment.ts";
+import { createUpdater } from "./lib/updater.ts";
 import { hardenSession, openWindow } from "./lib/window.ts";
 
 // Dev mode, set by scripts/dev.ts and scripts/smoke.ts: its own data
@@ -68,6 +69,11 @@ app.whenReady().then(() => {
 		packaged: app.isPackaged,
 		log: (record) => core.log(record),
 	});
+	const updater = createUpdater({
+		enabled: app.isPackaged && !dev,
+		onState: (state) => core.update(state),
+		log: (record) => core.log(record),
+	});
 	const pluginHost = createPluginHostProcess({
 		entry: join(here, "plugin-host.js"),
 		environment,
@@ -86,6 +92,8 @@ app.whenReady().then(() => {
 		},
 		environment,
 		onStartPluginHost: () => void pluginHost.start(),
+		onUpdateCheck: updater.check,
+		onUpdateInstall: updater.install,
 		onPick: async (target) => {
 			const options: OpenDialogOptions = {
 				properties:
@@ -108,7 +116,9 @@ app.whenReady().then(() => {
 			app.quit();
 		},
 	});
+	core.update(updater.state());
 	core.onRestart(() => {
+		core.update(updater.state());
 		// The host's port went with the old core; the new core asks for a
 		// host of its own.
 		pluginHost.stop();
