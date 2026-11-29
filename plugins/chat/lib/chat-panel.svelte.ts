@@ -9,6 +9,7 @@ import {
 	optionLabel,
 } from "./chat-summary.ts";
 import { createComposer } from "./composer.svelte.ts";
+import { editedFiles } from "./edited-files.ts";
 import { createProviders } from "./providers.svelte.ts";
 import { createSessions, type Session } from "./sessions.svelte.ts";
 import { createTranscriptView } from "./transcript-view.svelte.ts";
@@ -145,6 +146,15 @@ export const createChatPanel = (panel: PanelContext) => {
 		enabled: () => composer.suggesting || !isTextEntry(document.activeElement),
 	});
 
+	// The files the agent changed in the chat on screen.
+	const edited = $derived(
+		shown ? editedFiles(shown.transcript.items, panel.worktree.path) : [],
+	);
+	// Opens a changed file's diff, or the first one's.
+	const review = (path = edited[0]?.path) => {
+		if (path !== undefined) view.review(path);
+	};
+
 	const commands: Record<string, () => void> = {
 		"chat.new": newChat,
 		"chat.switch": pickChat,
@@ -156,6 +166,7 @@ export const createChatPanel = (panel: PanelContext) => {
 		"chat.mode": () => openMenu("mode"),
 		"chat.model": () => openMenu("model"),
 		"chat.effort": () => openMenu("thought_level"),
+		"chat.review": () => review(),
 		"chat.pageUp": () => view.scroll(-1),
 		"chat.pageDown": () => view.scroll(1),
 	};
@@ -180,6 +191,10 @@ export const createChatPanel = (panel: PanelContext) => {
 		get title() {
 			return shown && chatTitle(shown.transcript);
 		},
+		get edited() {
+			return edited;
+		},
+		review,
 		// The agent the chat is with.
 		get agent() {
 			return shown && providers.title(shown.provider);

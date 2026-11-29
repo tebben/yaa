@@ -4,6 +4,7 @@ import AttachmentChip from "./AttachmentChip.svelte";
 import ComposerBar from "./ComposerBar.svelte";
 import type { ChatPanelController } from "./chat-panel.svelte.ts";
 import type { Composer } from "./composer.svelte.ts";
+import EditedFiles from "./EditedFiles.svelte";
 import QueueStrip from "./QueueStrip.svelte";
 import Suggestions from "./Suggestions.svelte";
 import type { Transcript } from "./transcript.ts";
@@ -13,6 +14,8 @@ import type { Transcript } from "./transcript.ts";
 let {
 	composer,
 	transcript,
+	edited,
+	onreview,
 	pickers,
 	keys,
 	onmenu,
@@ -21,6 +24,8 @@ let {
 }: {
 	composer: Composer;
 	transcript: Transcript;
+	edited: ChatPanelController["edited"];
+	onreview: ChatPanelController["review"];
 	pickers: ChatPanelController["pickers"];
 	keys: ComponentProps<typeof ComposerBar>["keys"];
 	onmenu: ChatPanelController["menuChange"];
@@ -46,6 +51,7 @@ let {
 	{/if}
 	<div class="frame">
 		<div class="column">
+			<EditedFiles files={edited} {onreview} />
 			<QueueStrip
 				queued={composer.queued}
 				steering={transcript.steering && transcript.running}
