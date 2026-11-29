@@ -1,7 +1,8 @@
 // The chat and the worktree's state.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Connection } from "../cdp.ts";
+import { z } from "zod";
+import { type Connection, evaluate } from "../cdp.ts";
 import { editorShows } from "./editor.ts";
 import {
 	click,
@@ -60,10 +61,10 @@ export const readMarkdownTurn = async (page: Connection, repo: string) => {
 	await waitFor(page, `${CHAT}.value === "/markdown "`);
 	await press(page, ENTER);
 	await waitFor(page, `(${DOCK}).querySelector("pre code span[style]")`);
-	await clickElement(
-		page,
-		`(${DOCK}).querySelector('a[href="src/greeting.ts"]')`,
-	);
+	// A link that wraps over two lines has no centre to point at.
+	const path = `(${DOCK}).querySelector('a[href="src/greeting.ts"]')`;
+	await waitFor(page, path);
+	await evaluate(page, `${path}.click()`, z.undefined());
 	await waitFor(page, editorShows("hi"));
 	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
 };
