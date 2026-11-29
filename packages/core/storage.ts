@@ -23,6 +23,7 @@ export {
 	migrate,
 	schemaVersion,
 } from "./lib/storage/migrate.ts";
+export { migrations } from "./lib/storage/migrations.ts";
 export {
 	createPlaceStore,
 	type PlaceStore,

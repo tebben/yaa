@@ -98,4 +98,24 @@ export const migrations: Migrations = [
 		worktree_id TEXT REFERENCES worktrees (id) ON DELETE CASCADE,
 		toggles TEXT NOT NULL
 	) STRICT;`,
+	// 11: a config option offers each value once. Chats stored before core saw
+	// to that (docs/spec/05-agents-chat.md) list some twice, as Copilot CLI
+	// does its model `auto`; the first entry stays, as it does for new events.
+	`UPDATE chat_events SET event = json_set(event, '$.options', json((
+		SELECT json_group_array(json(
+			CASE WHEN json_type(o.value, '$.choices') IS NULL THEN o.value
+			ELSE json_set(o.value, '$.choices', json((
+				SELECT json_group_array(json(c.value) ORDER BY c.key)
+				FROM json_each(o.value, '$.choices') AS c
+				WHERE NOT EXISTS (
+					SELECT 1 FROM json_each(o.value, '$.choices') AS earlier
+					WHERE earlier.key < c.key
+						AND earlier.value ->> 'value' = c.value ->> 'value'
+				)
+			)))
+			END
+		) ORDER BY o.key)
+		FROM json_each(chat_events.event, '$.options') AS o
+	)))
+	WHERE event ->> 'type' = 'config';`,
 ];

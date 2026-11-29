@@ -10,6 +10,7 @@ import {
 	createPlaceStore,
 	createPluginStore,
 	migrate,
+	migrations,
 	openDatabase,
 	schemaVersion,
 } from "../storage.ts";
@@ -210,5 +211,64 @@ describe("place store", () => {
 		places.save({ project: "p" });
 		places.save({ project: "p", worktree: "a" });
 		expect(places.get()).toEqual({ project: "p", worktree: "a" });
+	});
+});
+
+describe("migration 11, repeated config values", () => {
+	it("keeps each value of a stored config once, and every other event", () => {
+		const db = new DatabaseSync(":memory:");
+		migrate(db, migrations.slice(0, 10));
+		db.exec(`
+			INSERT INTO projects VALUES ('p', '/repo', 'repo', 'main', 0);
+			INSERT INTO worktrees (id, project_id, branch, path, idx, created_at)
+				VALUES ('w', 'p', 'main', '/repo', 0, 0);
+			INSERT INTO chats VALUES ('c', 'w', 'copilot', 's', 0);
+		`);
+		const config = {
+			type: "config",
+			options: [
+				{
+					id: "model",
+					name: "Model",
+					category: "model",
+					value: "auto",
+					choices: [
+						{ value: "auto", label: "Auto" },
+						{ value: "auto", label: "Auto again" },
+						{ value: "small", label: "Small" },
+					],
+				},
+				{ id: "fast", name: "Fast", value: true },
+			],
+		};
+		const message = { type: "message", text: "auto auto" };
+		const insert = db.prepare(
+			"INSERT INTO chat_events (chat_id, seq, event) VALUES ('c', ?, ?)",
+		);
+		insert.run(0, JSON.stringify(config));
+		insert.run(1, JSON.stringify(message));
+
+		migrate(db, migrations);
+
+		const [chat] = createChatStore(db).all();
+		expect(chat?.events).toEqual([
+			{
+				type: "config",
+				options: [
+					{
+						id: "model",
+						name: "Model",
+						category: "model",
+						value: "auto",
+						choices: [
+							{ value: "auto", label: "Auto" },
+							{ value: "small", label: "Small" },
+						],
+					},
+					{ id: "fast", name: "Fast", value: true },
+				],
+			},
+			message,
+		]);
 	});
 });
