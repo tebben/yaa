@@ -62,6 +62,11 @@ export type ViewGit = {
 		paths: readonly string[],
 	): Promise<void>;
 	commit(message: string): Promise<void>;
+	// A commit message from the staged changes, or from all of them when
+	// nothing is staged, by the model the user picked in settings; takes
+	// seconds. `hint` is what is typed already. Rejects with what is wrong,
+	// such as that no model is picked.
+	generateMessage(hint: string): Promise<string>;
 };
 
 // A watch on the worktree's files.

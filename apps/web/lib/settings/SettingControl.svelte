@@ -7,19 +7,25 @@ import {
 	Segmented,
 	Select,
 	Switch,
+	TextArea,
 	TextField,
 } from "@yaa/ui";
+import type { AgentsController } from "./agents.svelte.ts";
 import ListControl from "./ListControl.svelte";
+import ModelControl from "./ModelControl.svelte";
 
 // The control for a setting's type. A choice of up to three options shows
 // them side by side; more go in a list.
 let {
+	agents,
 	spec,
 	value,
 	disabled,
 	onchange,
 	onpreview,
 }: {
+	// The agents a model setting picks from.
+	agents: AgentsController;
 	spec: SettingSpec;
 	value: unknown;
 	disabled: boolean;
@@ -69,6 +75,25 @@ const text = (fallback: string) =>
 		oninput={onpreview}
 		{onchange}
 	/>
+{:else if spec.type === "model"}
+	<ModelControl {agents} {value} label={spec.title} {disabled} {onchange} />
+{:else if spec.type === "text" && spec.multiline}
+	<div class={[spec.mono && "font-mono"]}>
+		<TextArea
+			value={text(spec.default)}
+			placeholder={spec.placeholder}
+			aria-label={spec.title}
+			{disabled}
+			onchange={(event) => {
+				const typed = event.currentTarget.value;
+				if (spec.required && typed.trim() === "") {
+					event.currentTarget.value = text(spec.default);
+					return;
+				}
+				onchange(typed);
+			}}
+		/>
+	</div>
 {:else if spec.type === "text"}
 	<div class={["w-field", spec.mono && "font-mono text-sm"]}>
 		<TextField

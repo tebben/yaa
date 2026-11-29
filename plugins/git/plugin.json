@@ -38,6 +38,12 @@
 				"panel": "git"
 			},
 			{
+				"id": "git.generate",
+				"title": "Generate commit message",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
 				"id": "git.toggleView",
 				"title": "Show changes as a list or a tree",
 				"category": "Git",
@@ -74,6 +80,10 @@
 				"command": "git.commit"
 			},
 			{
+				"key": "ctrl+g",
+				"command": "git.generate"
+			},
+			{
 				"key": "escape",
 				"command": "git.cancel",
 				"when": "!inputFocus"
@@ -94,6 +104,10 @@
 			{
 				"key": "leader g c",
 				"command": "git.commit"
+			},
+			{
+				"key": "leader g m",
+				"command": "git.generate"
 			},
 			{
 				"key": "leader g t",

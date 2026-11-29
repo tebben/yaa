@@ -2,6 +2,7 @@ import type { CoreProtocol } from "@yaa/contracts/core-protocol";
 import type { projectRequests } from "@yaa/contracts/project-protocol";
 import type { Handlers } from "@yaa/contracts/server";
 import type { AgentSessions } from "../agents/agent-sessions.ts";
+import type { GeneratedText } from "../generate/generated-text.ts";
 import type { StateTracker } from "../state/state-tracker.ts";
 import type { Projects } from "./projects.ts";
 import type { Worktrees } from "./worktrees.ts";
@@ -11,6 +12,7 @@ type Options = {
 	projects: Projects;
 	worktrees: Worktrees;
 	states: StateTracker;
+	generate: Pick<GeneratedText, "worktreeName">;
 };
 
 export const createProjectRequests = ({
@@ -18,6 +20,7 @@ export const createProjectRequests = ({
 	projects,
 	worktrees,
 	states,
+	generate,
 }: Options): Pick<Handlers<CoreProtocol>, keyof typeof projectRequests> => ({
 	"projects.list": () => ({ projects: projects.list() }),
 	"projects.add": ({ path }) => projects.add(path),
@@ -27,6 +30,9 @@ export const createProjectRequests = ({
 	},
 	"projects.branches": async ({ id }) => ({
 		branches: await worktrees.branches(id),
+	}),
+	"worktrees.generateName": async ({ description }) => ({
+		name: await generate.worktreeName(description),
 	}),
 	"worktrees.create": (params) => worktrees.create(params),
 	"worktrees.status": ({ id }) => worktrees.status(id),

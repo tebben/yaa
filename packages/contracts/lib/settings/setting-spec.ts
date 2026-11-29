@@ -50,6 +50,8 @@ const textSpec = z.strictObject({
 	required: z.boolean().exactOptional(),
 	// Set in the mono font, for paths and templates.
 	mono: z.boolean().exactOptional(),
+	// Shown as a box of several lines, such as a prompt.
+	multiline: z.boolean().exactOptional(),
 	...shared,
 });
 
@@ -81,6 +83,21 @@ const listSpec = z.strictObject({
 	...shared,
 });
 
+// An agent provider and one of the models its sessions offer.
+export const modelChoice = z.strictObject({
+	provider: z.string().min(1),
+	model: z.string().min(1),
+});
+
+export type ModelChoice = z.infer<typeof modelChoice>;
+
+// Null until the user picks one.
+const modelSpec = z.strictObject({
+	type: z.literal("model"),
+	default: z.null(),
+	...shared,
+});
+
 export const settingSpec = z
 	.discriminatedUnion("type", [
 		booleanSpec,
@@ -90,6 +107,7 @@ export const settingSpec = z
 		colorSpec,
 		keySpec,
 		listSpec,
+		modelSpec,
 	])
 	.superRefine((spec, context) => {
 		const issue = (path: string, message: string) =>
@@ -170,6 +188,12 @@ export const listSetting = (spec: Spec<"list">) =>
 		.default(spec.default)
 		.register(settingSpecs, { type: "list", ...spec });
 
+export const modelSetting = (spec: Omit<Spec<"model">, "default">) =>
+	modelChoice
+		.nullable()
+		.default(null)
+		.register(settingSpecs, { type: "model", default: null, ...spec });
+
 // The schema of a setting a plugin declares.
 export const settingSchema = (spec: SettingSpec) => {
 	switch (spec.type) {
@@ -187,5 +211,7 @@ export const settingSchema = (spec: SettingSpec) => {
 			return keySetting(spec);
 		case "list":
 			return listSetting(spec);
+		case "model":
+			return modelSetting(spec);
 	}
 };

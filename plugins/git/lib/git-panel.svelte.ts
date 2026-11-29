@@ -17,6 +17,7 @@ export const createGitPanel = (panel: PanelContext) => {
 	let problem = $state<string>();
 	let message = $state("");
 	let busy = $state(false);
+	let generating = $state(false);
 	let tree = $state(true);
 	// The sections and folders that are folded, as `section` or `section/path`.
 	const closed = new SvelteSet<string>();
@@ -127,6 +128,21 @@ export const createGitPanel = (panel: PanelContext) => {
 			message = "";
 		});
 	};
+	const hasChanges = () => (changes?.length ?? 0) > 0;
+	// Writes the message from the changes, with what is typed as a hint. The
+	// panel stays usable meanwhile: a model takes seconds.
+	const generate = async () => {
+		if (generating || !hasChanges()) return;
+		generating = true;
+		problem = undefined;
+		try {
+			message = await panel.git.generateMessage(message);
+		} catch (error) {
+			problem = errorMessage(error);
+		} finally {
+			generating = false;
+		}
+	};
 	const allPaths = (section: GitSection) =>
 		ofSection(section).map((change) => change.path);
 	// Moves every change of a section to the other one.
@@ -161,6 +177,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		},
 		"git.stageAll": stageAll,
 		"git.commit": commit,
+		"git.generate": () => void generate(),
 		"git.toggleView": toggleTree,
 	};
 	for (const [command, run] of Object.entries(commands)) {
@@ -187,6 +204,13 @@ export const createGitPanel = (panel: PanelContext) => {
 		get canCommit() {
 			return !busy && ofSection("staged").length > 0 && message.trim() !== "";
 		},
+		get generating() {
+			return generating;
+		},
+		get canGenerate() {
+			return !generating && hasChanges();
+		},
+		generate: () => void generate(),
 		get problem() {
 			return problem;
 		},

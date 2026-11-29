@@ -15,6 +15,7 @@ import {
 import { editTurn } from "../turns/edit.ts";
 import { failingTurn } from "../turns/failing.ts";
 import { markdownTurn } from "../turns/markdown.ts";
+import { replyTurn } from "../turns/reply.ts";
 import { streamTurn } from "../turns/stream.ts";
 import type { TurnScript, TurnStep } from "./turn-script.ts";
 
@@ -29,13 +30,17 @@ const scripts: readonly TurnScript[] = [
 	markdownTurn,
 	streamTurn,
 	failingTurn,
+	replyTurn,
 ];
 
 // A prompt that is a script's slash command plays that script.
 const scriptFor = (prompt: PromptRequest["prompt"]): TurnScript => {
 	const [first] = prompt;
 	const text = first?.type === "text" ? first.text.trim() : "";
-	return scripts.find(({ name }) => text === `/${name}`) ?? editTurn;
+	// The command may be followed by more on the lines below it, as in a
+	// prompt for generated text.
+	const [command = ""] = text.split("\n");
+	return scripts.find(({ name }) => command === `/${name}`) ?? editTurn;
 };
 
 type Choice = { value: string; name: string };

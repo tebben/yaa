@@ -1,9 +1,17 @@
 <script lang="ts">
-import { Kbd } from "@yaa/ui";
+import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+import { Icon, Kbd } from "@yaa/ui";
 import type { Attachment } from "svelte/attachments";
 import type { PaletteController } from "./palette.svelte.ts";
 
-let { palette }: { palette: PaletteController } = $props();
+let {
+	palette,
+	rewriteKeys,
+}: {
+	palette: PaletteController;
+	// The key that rewrites the typed text, in the steps that can.
+	rewriteKeys: readonly string[];
+} = $props();
 
 const focus: Attachment<HTMLElement> = (node) => node.focus();
 const intoView: Attachment<HTMLElement> = (node) =>
@@ -89,6 +97,22 @@ const optionId = (index: number) => `palette-option-${index}`;
 					</p>
 				{/each}
 			</div>
+			{#if source.rewrite}
+				<div
+					class="flex items-center gap-2 border-t border-border px-4 py-2 text-sm text-text-muted"
+					aria-live="polite"
+				>
+					{#if palette.rewriting}
+						<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
+						Generating {source.rewrite.label}
+					{:else if palette.problem}
+						<span class="text-state-error">{palette.problem}</span>
+					{:else}
+						<Kbd keys={rewriteKeys} />
+						Generate {source.rewrite.label} from what you typed
+					{/if}
+				</div>
+			{/if}
 		</div>
 	</div>
 {/if}

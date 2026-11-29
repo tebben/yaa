@@ -1,0 +1,80 @@
+import { splitTicket } from "@yaa/contracts/worktree-name";
+
+// What a one-shot is asked and what is taken from its reply.
+
+// The most characters of changes sent along, about 15,000 tokens.
+const MAX_CHANGES = 60_000;
+
+const CUT = "\n[cut]\n";
+
+// Fits the files' patches into the budget: short ones are kept whole, and
+// the longer ones share what is left, so every file is seen.
+export const fitPatches = (
+	patches: readonly string[],
+	budget = MAX_CHANGES,
+): string => {
+	const shares = new Map<number, number>();
+	let left = budget;
+	const shortest = patches
+		.map((patch, index) => ({ index, length: patch.length }))
+		.sort((a, b) => a.length - b.length);
+	shortest.forEach(({ index, length }, taken) => {
+		const share = Math.min(length, Math.floor(left / (patches.length - taken)));
+		shares.set(index, share);
+		left -= share;
+	});
+	return patches
+		.map((patch, index) => {
+			const share = shares.get(index) ?? 0;
+			return share < patch.length ? `${patch.slice(0, share)}${CUT}` : patch;
+		})
+		.join("");
+};
+
+// A patch of several files, one string per file.
+export const splitPatch = (patch: string) =>
+	patch.split(/^(?=diff --git )/m).filter(Boolean);
+
+const section = (title: string, text: string) =>
+	text.trim() === "" ? [] : [`## ${title}\n${text.trimEnd()}`];
+
+export const commitPrompt = (
+	instructions: string,
+	{
+		patches,
+		subjects,
+		hint,
+	}: {
+		patches: readonly string[];
+		subjects: readonly string[];
+		hint: string;
+	},
+) =>
+	[
+		instructions,
+		...section("Recent commit subjects", subjects.join("\n")),
+		...section("What the author typed so far", hint),
+		...section("Changes", fitPatches(patches)),
+	].join("\n\n");
+
+// The model does not see the ticket id, so it does not work it into the
+// name: `generatedName` puts it in front.
+export const branchPrompt = (instructions: string, description: string) =>
+	[
+		instructions,
+		...section("Task", splitTicket(description).rest.replace(/^[\s:_-]+/, "")),
+	].join("\n\n");
+
+// The reply without the code fence or quotes a model may wrap it in.
+export const unwrapReply = (reply: string) => {
+	const text = reply.trim();
+	const fenced = /^```[^\n]*\n([\s\S]*?)\n?```$/.exec(text)?.[1] ?? text;
+	return /^(["'`])([\s\S]*)\1$/.exec(fenced.trim())?.[2] ?? fenced.trim();
+};
+
+// The name to type into the new worktree's name step: the reply's first
+// line, after the ticket id the description starts with.
+export const generatedName = (description: string, reply: string) => {
+	const [name = ""] = unwrapReply(reply).split("\n");
+	return `${splitTicket(description).ticket} ${name.trim()}`.trim();
+};

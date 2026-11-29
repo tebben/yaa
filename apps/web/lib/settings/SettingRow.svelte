@@ -6,7 +6,8 @@ import type { SettingsController } from "./settings.svelte.ts";
 import { isDefault, type ListedSetting } from "./settings-pages.ts";
 
 // One setting: its title and description, a reset button while it is not
-// the default, and its control. A list takes the row's width under them.
+// the default, and its control. A list or a text of several lines takes the
+// row's width under them.
 let {
 	settings,
 	setting,
@@ -18,7 +19,9 @@ const enabled = $derived(
 	spec.enabledBy === undefined || settings.values?.[spec.enabledBy] === true,
 );
 const changed = $derived(!isDefault(spec, value));
-const wide = $derived(spec.type === "list");
+const wide = $derived(
+	spec.type === "list" || (spec.type === "text" && spec.multiline === true),
+);
 </script>
 
 <div
@@ -45,6 +48,7 @@ const wide = $derived(spec.type === "list");
 	</div>
 	<div class="shrink-0">
 		<SettingControl
+			agents={settings.agents}
 			{spec}
 			{value}
 			disabled={!enabled}

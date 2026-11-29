@@ -50,11 +50,14 @@ export const namePick = ({
 	base,
 	defaultBranch,
 	rules,
+	generate,
 	accept,
 }: {
 	base: string;
 	defaultBranch: string;
 	rules: NamingRules;
+	// A name from a description of the work.
+	generate: (description: string) => Promise<string>;
 	accept: (text: string, branch: string) => void;
 }): PaletteSource => {
 	const checkout = base !== defaultBranch;
@@ -64,6 +67,7 @@ export const namePick = ({
 		placeholder: checkout
 			? `Name or ticket id, or nothing to check out ${base}`
 			: "Name or ticket id",
+		rewrite: { label: "a name", run: generate },
 		items(query) {
 			if (query.trim() === "") {
 				return checkout

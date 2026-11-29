@@ -48,6 +48,7 @@ export const defaultKeybindings: readonly Keybinding[] = [
 		when: "focus.highlight",
 	},
 	{ key: "enter", command: "palette.run" },
+	{ key: "ctrl+g", command: "palette.rewrite" },
 	{ key: "ctrl+b", command: "menu.toggle" },
 	{ key: "ctrl+,", command: "settings.open" },
 	{ key: "ctrl+,", command: "settings.close" },

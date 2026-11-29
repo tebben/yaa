@@ -13,6 +13,8 @@ import { connectFakeAgent } from "@yaa/fake-agent";
 import { describe, expect, it } from "vitest";
 import {
 	createAgentInspector,
+	createOneShot,
+	createScratchAgents,
 	normalizeQuestion,
 	openAcpSession,
 	promptContent,
@@ -198,21 +200,59 @@ describe("openAcpSession with a signed-out agent", () => {
 	});
 });
 
+// Scratch agents that talk to `stream` in this process.
+const scratch = (stream: () => Stream) =>
+	createScratchAgents({
+		launch: async () => ({ command: "agent", args: [], env: {} }),
+		dir: tmpdir(),
+		log,
+		agentLog: log,
+		start: () => ({
+			stream: stream(),
+			exited: new Promise(() => {}),
+			stop() {},
+			kill() {},
+		}),
+	});
+
+describe("createOneShot", () => {
+	const complete = (model: string, prompt: string) =>
+		createOneShot({
+			agents: scratch(() => connectFakeAgent({ delayScale: 0 })),
+			permissionModes: () => ({
+				option: "mode",
+				values: { ask: ["default"], risky: ["auto"], allow: ["all"] },
+			}),
+		})({ provider: "fake", model }, prompt);
+
+	it("gives the whole reply of one turn on the chosen model", async () => {
+		await expect(complete("fake-small", "/reply\n\nmore")).resolves.toBe(
+			"Add generated text",
+		);
+	});
+
+	it("refuses what the agent asks permission for", async () => {
+		// The default turn edits a file once allowed, and goes on when not.
+		await expect(complete("fake-large", "edit")).resolves.not.toBe("");
+	});
+
+	it("says when the agent offers no such model", async () => {
+		await expect(complete("gone", "/reply")).rejects.toThrow("no model gone");
+	});
+
+	it("fails when the turn fails", async () => {
+		await expect(complete("fake-large", "/fail")).rejects.toThrow(
+			"lost its connection",
+		);
+	});
+});
+
 describe("createAgentInspector", () => {
 	const inspect = (status: ProviderStatus, stream: () => Stream) =>
 		createAgentInspector({
 			status: async () => status,
 			login: () => "agent login",
-			launch: async () => ({ command: "agent", args: [], env: {} }),
-			dir: tmpdir(),
-			log,
-			agentLog: log,
-			start: () => ({
-				stream: stream(),
-				exited: new Promise(() => {}),
-				stop() {},
-				kill() {},
-			}),
+			agents: scratch(stream),
 		}).inspect("agent");
 	const ready: ProviderStatus = { state: "ready", version: "1.0" };
 
