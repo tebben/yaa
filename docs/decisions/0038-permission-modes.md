@@ -1,6 +1,6 @@
 # 0038 Permission modes per worktree, applied through a config option
 
-Status: decided, 2026-11-27.
+Status: decided, 2026-11-27. Where the mode is shown changed in `0062-chat-composer-menus.md`.
 
 Context: M2 step 8 gives each worktree a permission mode (ask for everything, ask for risky actions, allow all), applied through the provider where the agent supports it and shown in the chat header (`docs/spec/11-platform-services.md`). Neither agent has a permission setting of its own in ACP: both carry it in session config options, and they name it differently (`docs/decisions/0014-acp-coverage.md`). The Claude adapter's `mode` option is its permission mode (`default` "Manual", `acceptEdits`, `plan`, `auto`, `bypassPermissions`); `auto` falls back to `acceptEdits` on a model without it, and `bypassPermissions` is offered only where the adapter allows it, not when run as root. Copilot CLI has a separate `allow_all` option (`off`, `auto`, `on`) beside its `mode`.
 

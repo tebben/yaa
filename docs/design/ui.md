@@ -76,7 +76,7 @@ What the user sent is a bubble at the right of the column: `selection` backgroun
 - Context chips (files, issues), `@` autocomplete, `/` for commands and skills.
 - Queued messages with a Steer action. Hints: Enter queues, Ctrl+Enter steers, Esc stops.
 - Edited-files bar with a Review action.
-- Chips for mode, model and thinking effort; context meter ring; send turns into stop while running.
+- Rounded (`radius.composer`) on `raised`. Under the text: attach, a menu button for each of permissions, mode, model and effort (a ghost button with its value and a chevron, whose menu opens upward from it as an overlay: the description under each value, the agent's note at its right, the current one checked), the counts of MCP servers and skills, the context meter ring, and a round send button in `accent`, which turns into stop while running.
 - Drafts survive switching worktrees.
 
 ## State colours

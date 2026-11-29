@@ -8,10 +8,13 @@ import { Icon, IconButton } from "@yaa/ui";
 // the new chat button.
 let {
 	title,
+	agent,
 	onswitch,
 	onnew,
 }: {
 	title: string | undefined;
+	// Who the chat is with.
+	agent: string | undefined;
 	onswitch: () => void;
 	onnew: () => void;
 } = $props();
@@ -28,6 +31,9 @@ let {
 		<span class="name">{title ?? "Chat"}</span>
 		<Icon icon={ChevronDown} />
 	</button>
+	{#if agent}
+		<span class="agent">{agent}</span>
+	{/if}
 	<IconButton icon={Plus} label="New chat" onclick={onnew} />
 </div>
 
@@ -53,7 +59,6 @@ let {
 	align-items: center;
 	gap: var(--spacing-1);
 	min-width: 0;
-	margin-right: auto;
 	padding: var(--spacing-0_5) var(--spacing-1);
 	border-radius: var(--radius-control);
 	font-weight: var(--font-weight-medium);
@@ -63,6 +68,14 @@ let {
 .switch:hover,
 .switch:focus-visible {
 	background: var(--color-hover);
+}
+
+.agent {
+	flex: none;
+	margin-right: auto;
+	margin-left: var(--spacing-1_5);
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
 }
 
 .name {

@@ -41,6 +41,13 @@
 				"reveal": true
 			},
 			{
+				"id": "chat.permissions",
+				"title": "Choose permissions",
+				"category": "Chat",
+				"panel": "chat",
+				"reveal": true
+			},
+			{
 				"id": "chat.mode",
 				"title": "Choose mode",
 				"category": "Chat",
@@ -189,6 +196,11 @@
 			{
 				"key": "leader a e",
 				"command": "chat.effort",
+				"global": true
+			},
+			{
+				"key": "leader a p",
+				"command": "chat.permissions",
 				"global": true
 			},
 			{

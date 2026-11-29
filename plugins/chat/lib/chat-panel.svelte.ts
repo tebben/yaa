@@ -5,9 +5,7 @@ import {
 	chatStatus,
 	chatTitle,
 	configOption,
-	contextSummary,
 	optionLabel,
-	optionsSummary,
 } from "./chat-summary.ts";
 import { createComposer } from "./composer.svelte.ts";
 import { createProviders } from "./providers.svelte.ts";
@@ -15,8 +13,9 @@ import { createSessions, type Session } from "./sessions.svelte.ts";
 import { createTranscriptView } from "./transcript-view.svelte.ts";
 
 // The config option categories the app has pickers for, in the order they
-// show.
-const CATEGORIES = ["mode", "model", "thought_level"] as const;
+// show: how much the agent may do, what it works as, the model and its
+// effort.
+const CATEGORIES = ["permissions", "mode", "model", "thought_level"] as const;
 type Category = (typeof CATEGORIES)[number];
 
 // The chat panel: the worktree's chats, the one on screen, and the panel's
@@ -96,26 +95,18 @@ export const createChatPanel = (panel: PanelContext) => {
 	const optionOf = (category: Category) =>
 		shown && configOption(shown.transcript, category);
 
-	const pickOption = (category: Category) => {
+	// The picker whose menu is open.
+	let menu = $state<Category>();
+	const openMenu = (category: Category) => {
+		if (optionOf(category)?.choices !== undefined) menu = category;
+	};
+	const selectOption = (category: Category, value: string) => {
 		const id = shown?.id;
 		const option = optionOf(category);
-		if (id === undefined || option?.choices === undefined) return;
-		const { choices, value } = option;
-		panel.pick({
-			label: option.name,
-			placeholder: option.name,
-			items: (query) =>
-				fuzzyMatch(query, choices, ({ label }) => label).map((choice) => ({
-					id: choice.value,
-					label: choice.label,
-					...(choice.value === value ? { detail: "current" } : {}),
-				})),
-			empty: () => "No such choice",
-			accept(item) {
-				panel.agents.setConfig(id, option.id, item.id).catch(failed);
-				composer.focus();
-			},
-		});
+		menu = undefined;
+		if (id !== undefined && option !== undefined) {
+			panel.agents.setConfig(id, option.id, value).catch(failed);
+		}
 	};
 
 	const newChat = () => {
@@ -152,9 +143,10 @@ export const createChatPanel = (panel: PanelContext) => {
 		"chat.slash": () => composer.slash(),
 		"chat.attach": () => void composer.pickFiles(),
 		"chat.restart": restart,
-		"chat.mode": () => pickOption("mode"),
-		"chat.model": () => pickOption("model"),
-		"chat.effort": () => pickOption("thought_level"),
+		"chat.permissions": () => openMenu("permissions"),
+		"chat.mode": () => openMenu("mode"),
+		"chat.model": () => openMenu("model"),
+		"chat.effort": () => openMenu("thought_level"),
 		"chat.pageUp": () => view.scroll(-1),
 		"chat.pageDown": () => view.scroll(1),
 	};
@@ -179,30 +171,33 @@ export const createChatPanel = (panel: PanelContext) => {
 		get title() {
 			return shown && chatTitle(shown.transcript);
 		},
-		// The agent and the options it runs with, as the header shows them.
+		// The agent the chat is with.
 		get agent() {
-			if (shown === undefined) return [];
-			return [
-				providers.title(shown.provider),
-				...optionsSummary(
-					shown.transcript.config,
-					providers.permissionModes(shown.provider),
-				),
-			];
+			return shown && providers.title(shown.provider);
 		},
-		// How many MCP servers and skills the agent started with.
-		get counts() {
-			return shown && contextSummary(shown.transcript);
-		},
-		// The pickers the agent's options allow.
+		// The pickers the agent's options allow, with the menu that is open.
 		get pickers() {
 			return CATEGORIES.flatMap((category) => {
 				const option = optionOf(category);
 				return option?.choices === undefined
 					? []
-					: [{ category, name: option.name, label: optionLabel(option) }];
+					: [
+							{
+								category,
+								name: option.name,
+								label: optionLabel(option),
+								value: String(option.value),
+								items: option.choices,
+								open: menu === category,
+							},
+						];
 			});
 		},
+		menuChange(category: Category, open: boolean) {
+			if (open) openMenu(category);
+			else if (menu === category) menu = undefined;
+		},
+		selectOption,
 		get starting() {
 			return starting;
 		},
@@ -220,11 +215,12 @@ export const createChatPanel = (panel: PanelContext) => {
 			asking = false;
 		},
 		pickChat,
-		pickOption,
 		stop() {
 			if (shown) panel.agents.cancel(shown.id).catch(failed);
 		},
 	};
 };
+
+export type PickerCategory = Category;
 
 export type ChatPanelController = ReturnType<typeof createChatPanel>;

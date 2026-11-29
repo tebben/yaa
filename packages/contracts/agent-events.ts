@@ -45,6 +45,14 @@ const tool = {
 
 const choice = z.object({ value: z.string(), label: z.string() });
 
+// A value of a config option, with what the agent says about it: a line of
+// description, and a short note to show beside it, such as the cost of a
+// model.
+const configChoice = choice.extend({
+	description: z.string().optional(),
+	detail: z.string().optional(),
+});
+
 // One field of an agent question, from the JSON Schema of an ACP form
 // elicitation. A choice with `multiple` takes several values.
 export const questionField = z.discriminatedUnion("kind", [
@@ -219,7 +227,7 @@ export const agentEvent = z.discriminatedUnion("type", [
 				name: z.string(),
 				category: z.string().optional(),
 				value: z.union([z.string(), z.boolean()]),
-				choices: z.array(choice).optional(),
+				choices: z.array(configChoice).optional(),
 			}),
 		),
 	}),
