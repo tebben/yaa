@@ -41,7 +41,7 @@ const follow = followEnd(
 				data={debug.shown}
 				style="height: 100%"
 				onscroll={follow.scrolled}
-				onresize={follow.toEnd}
+				onresize={follow.resized}
 			>
 				{#snippet children(record)}
 					<LogLine {record} />

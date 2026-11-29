@@ -26,9 +26,9 @@ $effect(() => view.scrolls(follow.page));
 			bind:this={list}
 			data={transcript.items}
 			getKey={(item) => item.key}
-			style="height: 100%"
+			style="height: 100%; scrollbar-gutter: stable both-edges"
 			onscroll={follow.scrolled}
-			onresize={follow.toEnd}
+			onresize={follow.resized}
 		>
 			{#snippet children(item, index)}
 				<div class="entry">
@@ -50,13 +50,19 @@ $effect(() => view.scrolls(follow.page));
 	min-height: 0;
 }
 
+.empty,
+.entry {
+	max-width: var(--spacing-reading);
+	margin-inline: auto;
+}
+
 .empty {
-	padding: var(--spacing-3);
+	padding: var(--spacing-3) var(--spacing-4);
 	color: var(--color-text-muted);
 }
 
 .entry {
-	padding: var(--spacing-1) var(--spacing-3);
+	padding: var(--spacing-1_5) var(--spacing-4);
 	user-select: text;
 }
 </style>

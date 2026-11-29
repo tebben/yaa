@@ -1,0 +1,141 @@
+/* Rendered markdown meant to be read: an agent's reply and the editor's read
+   view. Styled by element, since markdown makes them. */
+.yaa-prose {
+	line-height: var(--leading-prose);
+	overflow-wrap: anywhere;
+
+	& > * + *,
+	& :is(li, blockquote) > * + * {
+		margin-top: var(--spacing-3);
+	}
+
+	& :is(h1, h2, h3, h4, h5, h6) {
+		font-weight: var(--font-weight-semibold);
+		line-height: var(--leading-base);
+		text-wrap: balance;
+	}
+
+	& h1 {
+		font-size: var(--text-heading);
+		line-height: var(--leading-prose);
+	}
+
+	& h2 {
+		font-size: var(--text-title);
+	}
+
+	& h3 {
+		font-size: var(--text-lg);
+	}
+
+	/* A heading starts a section, so it stands clear of what is above it. */
+	& > * + :is(h1, h2, h3, h4, h5, h6) {
+		margin-top: var(--spacing-4_5);
+	}
+
+	& :is(ul, ol) {
+		padding-left: var(--spacing-4_5);
+	}
+
+	& ul {
+		list-style: disc;
+	}
+
+	& ol {
+		list-style: decimal;
+	}
+
+	& li + li,
+	& li > :is(ul, ol) {
+		margin-top: var(--spacing-1_5);
+	}
+
+	& li::marker {
+		color: var(--color-text-muted);
+	}
+
+	& li:has(> input[type="checkbox"]) {
+		list-style: none;
+	}
+
+	& a {
+		color: var(--color-accent);
+		text-decoration: underline;
+		outline-color: var(--color-focus);
+	}
+
+	& code {
+		font-family: var(--font-mono);
+		font-size: 0.9em;
+	}
+
+	& :not(pre) > code {
+		padding: var(--spacing-0_5);
+		border-radius: var(--radius-chip);
+		background: var(--color-raised);
+	}
+
+	/* A path of the worktree, which opens in the editor. */
+	& a.file {
+		text-decoration: none;
+	}
+
+	& a.file:hover {
+		text-decoration: underline;
+	}
+
+	& pre {
+		overflow-x: auto;
+		padding: var(--spacing-2_5) var(--spacing-3);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-panel);
+		background: var(--color-chrome);
+		line-height: var(--leading-tight);
+		overflow-wrap: normal;
+	}
+
+	& blockquote {
+		padding: var(--spacing-2) var(--spacing-3);
+		border-radius: var(--radius-control);
+		background: var(--color-raised);
+		color: var(--color-text-soft);
+	}
+
+	& hr {
+		margin-block: var(--spacing-4);
+		border: 0;
+		border-top: 1px solid var(--color-border);
+	}
+
+	& img {
+		max-width: 100%;
+	}
+
+	/* A table wider than the column scrolls on its own. */
+	& table {
+		display: block;
+		overflow-x: auto;
+		border-collapse: collapse;
+	}
+
+	& :is(th, td) {
+		padding: var(--spacing-1) var(--spacing-2_5);
+		border: 1px solid var(--color-border);
+		overflow-wrap: normal;
+	}
+
+	/* A path or name in a cell stays whole; the table scrolls instead. */
+	& td code {
+		white-space: nowrap;
+	}
+
+	& th {
+		background: var(--color-raised);
+		font-weight: var(--font-weight-medium);
+	}
+
+	/* A column marked down as centred or right keeps that. */
+	& th:not([align]) {
+		text-align: left;
+	}
+}

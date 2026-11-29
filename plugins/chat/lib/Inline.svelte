@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Token } from "marked";
+import FileLink from "./FileLink.svelte";
 import { mentionedFile } from "./file-reference.ts";
 import Link from "./Link.svelte";
 import { markedTokens } from "./markdown-tokens.ts";
@@ -22,13 +23,7 @@ let { tokens, view }: { tokens: Token[]; view: TranscriptView } = $props();
 		{:else if token.type === "codespan"}
 			{@const file = mentionedFile(token.text, view.root)}
 			{#if file}
-				<button
-					type="button"
-					class="file"
-					onclick={() => view.openFile(file.path, file.line)}
-				>
-					<code>{token.text}</code>
-				</button>
+				<FileLink {file} {view}><code>{token.text}</code></FileLink>
 			{:else}
 				<code>{token.text}</code>
 			{/if}
@@ -49,26 +44,3 @@ let { tokens, view }: { tokens: Token[]; view: TranscriptView } = $props();
 {/snippet}
 
 {@render inline(tokens)}
-
-<style>
-code {
-	padding: 0 var(--spacing-0_5);
-	border-radius: var(--radius-chip);
-	background: var(--color-raised);
-	font-family: var(--font-mono);
-	font-size: var(--text-sm);
-}
-
-.file code {
-	color: var(--color-accent);
-}
-
-.file {
-	outline-color: var(--color-focus);
-	user-select: text;
-}
-
-.file:hover code {
-	text-decoration: underline;
-}
-</style>

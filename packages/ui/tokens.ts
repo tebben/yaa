@@ -10,11 +10,14 @@ export type TokenName =
 	| "text-base"
 	| "text-lg"
 	| "text-title"
+	| "text-heading"
 	| "text-wordmark"
 	| "leading-tight"
 	| "leading-base"
+	| "leading-prose"
 	| "font-weight-medium"
 	| "font-weight-semibold"
+	| "radius-bubble"
 	| "radius-overlay"
 	| "radius-panel"
 	| "radius-control"
@@ -51,6 +54,7 @@ export type TokenName =
 	| "spacing-modal-inset"
 	| "spacing-tab"
 	| "spacing-pager"
+	| "spacing-reading"
 	| "color-chrome"
 	| "color-grid"
 	| "color-menu"
@@ -117,11 +121,14 @@ export const tokenValues = {
 	"text-base": "15px",
 	"text-lg": "16px",
 	"text-title": "18px",
+	"text-heading": "22px",
 	"text-wordmark": "20px",
 	"leading-tight": "20px",
 	"leading-base": "22px",
+	"leading-prose": "25px",
 	"font-weight-medium": "500",
 	"font-weight-semibold": "600",
+	"radius-bubble": "18px",
 	"radius-overlay": "10px",
 	"radius-panel": "8px",
 	"radius-control": "6px",
@@ -158,6 +165,7 @@ export const tokenValues = {
 	"spacing-modal-inset": "32px",
 	"spacing-tab": "240px",
 	"spacing-pager": "32px",
+	"spacing-reading": "768px",
 	"color-chrome": "#0b0d12",
 	"color-grid": "#1a1e27",
 	"color-menu": "#0f1218",

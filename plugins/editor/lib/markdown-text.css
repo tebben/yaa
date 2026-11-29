@@ -1,54 +1,7 @@
-/* The rendered text of the markdown read view, which marked makes, so it is
-   styled by element. */
+/* The read view's column; the text itself is styled by `yaa-prose`. */
 .yaa-markdown {
 	display: flow-root;
+	max-width: var(--spacing-reading);
+	margin-inline: auto;
 	padding: var(--spacing-4);
-	overflow-wrap: anywhere;
-}
-.yaa-markdown :is(h1, h2, h3, h4, h5, h6) {
-	margin: var(--spacing-3) 0;
-	font-weight: var(--font-weight-semibold);
-}
-.yaa-markdown :is(h1, h2) {
-	font-size: var(--text-title);
-}
-.yaa-markdown :is(p, pre, blockquote, ul, ol, table) {
-	margin: var(--spacing-2) 0;
-}
-.yaa-markdown :is(ul, ol) {
-	padding-left: var(--spacing-4_5);
-}
-.yaa-markdown ul {
-	list-style: disc;
-}
-.yaa-markdown ol {
-	list-style: decimal;
-}
-.yaa-markdown a {
-	color: var(--color-accent);
-	text-decoration: underline;
-}
-.yaa-markdown img {
-	max-width: 100%;
-}
-.yaa-markdown pre {
-	overflow: auto;
-	padding: var(--spacing-2);
-	background: var(--color-raised);
-	font-family: var(--font-mono);
-}
-.yaa-markdown code {
-	font-family: var(--font-mono);
-}
-.yaa-markdown blockquote {
-	padding-left: var(--spacing-3);
-	border-left: var(--spacing-1) solid var(--color-border-strong);
-	color: var(--color-text-soft);
-}
-.yaa-markdown :is(th, td) {
-	padding: var(--spacing-1) var(--spacing-2);
-	border: 1px solid var(--color-border);
-}
-.yaa-markdown table {
-	border-collapse: collapse;
 }

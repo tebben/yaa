@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
+import FileLink from "./FileLink.svelte";
 import { linkedFile } from "./file-reference.ts";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
 
@@ -20,26 +21,7 @@ const file = $derived(web ? undefined : linkedFile(href, view.root));
 		{@render children()}
 	</a>
 {:else if file}
-	<button
-		type="button"
-		title={href}
-		onclick={() => view.openFile(file.path, file.line)}
-	>
-		{@render children()}
-	</button>
+	<FileLink {file} {view} title={href}>{@render children()}</FileLink>
 {:else}
 	{@render children()}
 {/if}
-
-<style>
-a,
-button {
-	color: var(--color-accent);
-	text-decoration: underline;
-	outline-color: var(--color-focus);
-}
-
-button {
-	user-select: text;
-}
-</style>

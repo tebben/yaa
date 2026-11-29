@@ -20,6 +20,13 @@ export const followEnd = (
 	items: () => readonly unknown[],
 ) => {
 	let atEnd = true;
+	// Where the last scroll left the list.
+	let at = 0;
+	const judge = () => {
+		const shown = list();
+		if (shown === undefined) return;
+		atEnd = at + shown.getViewportSize() >= shown.getScrollSize() - SLACK;
+	};
 	const toEnd = () => {
 		if (atEnd) list()?.scrollToIndex(items().length - 1, { align: "end" });
 	};
@@ -30,11 +37,16 @@ export const followEnd = (
 		void tick().then(toEnd);
 	});
 	return {
-		toEnd,
+		// The list's or its items' sizes changed. A viewport that grew moves the
+		// scroll position before the list knows its new size, so a scroll away
+		// from the end is judged again.
+		resized() {
+			if (!atEnd) judge();
+			toEnd();
+		},
 		scrolled(offset: number) {
-			const shown = list();
-			if (shown === undefined) return;
-			atEnd = offset + shown.getViewportSize() >= shown.getScrollSize() - SLACK;
+			at = offset;
+			judge();
 		},
 		page(pages: number) {
 			const shown = list();

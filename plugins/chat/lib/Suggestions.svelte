@@ -34,9 +34,9 @@ let {
 <style>
 .suggestions {
 	position: absolute;
-	right: var(--spacing-3);
+	right: var(--spacing-4);
 	bottom: 100%;
-	left: var(--spacing-3);
+	left: var(--spacing-4);
 	z-index: 1;
 	max-height: calc(var(--spacing-row) * 9);
 	overflow-y: auto;
