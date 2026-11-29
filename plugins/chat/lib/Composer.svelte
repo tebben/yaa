@@ -30,46 +30,72 @@ let {
 	}}
 >
 	{#if composer.suggestions.length > 0}
-		<Suggestions
-			commands={composer.suggestions}
-			selected={composer.selected}
-			onaccept={composer.accept}
-		/>
+		<div class="anchor">
+			<Suggestions
+				commands={composer.suggestions}
+				selected={composer.selected}
+				onaccept={composer.accept}
+			/>
+		</div>
 	{/if}
-	<div class="box">
-		{#if composer.draft.attachments.length > 0}
-			<div class="attachments">
-				{#each composer.draft.attachments as attachment, index (index)}
-					<AttachmentChip
-						{attachment}
-						onremove={() => composer.remove(index)}
-					/>
-				{/each}
+	<div class="frame">
+		<div class="column">
+			<div class="box">
+				{#if composer.draft.attachments.length > 0}
+					<div class="attachments">
+						{#each composer.draft.attachments as attachment, index (index)}
+							<AttachmentChip
+								{attachment}
+								onremove={() => composer.remove(index)}
+							/>
+						{/each}
+					</div>
+				{/if}
+				<textarea
+					rows="2"
+					placeholder="Message the agent. / for commands."
+					aria-label="Prompt"
+					bind:value={() => composer.draft.text, composer.setText}
+					{@attach composer.input}
+					onfocus={() => composer.focused(true)}
+					onblur={() => composer.focused(false)}
+					onpaste={(event) => {
+						if (composer.paste(event.clipboardData?.files ?? [])) {
+							event.preventDefault();
+						}
+					}}
+				></textarea>
+				<ComposerBar {composer} {transcript} {pickers} {onpick} {onstop} />
 			</div>
-		{/if}
-		<textarea
-			rows="2"
-			placeholder="Message the agent. / for commands."
-			aria-label="Prompt"
-			bind:value={() => composer.draft.text, composer.setText}
-			{@attach composer.input}
-			onfocus={() => composer.focused(true)}
-			onblur={() => composer.focused(false)}
-			onpaste={(event) => {
-				if (composer.paste(event.clipboardData?.files ?? [])) {
-					event.preventDefault();
-				}
-			}}
-		></textarea>
-		<ComposerBar {composer} {transcript} {pickers} {onpick} {onstop} />
+		</div>
 	</div>
 </form>
 
 <style>
 form {
-	position: relative;
 	flex: none;
-	padding: var(--spacing-2) var(--spacing-3) var(--spacing-3);
+	padding-block: var(--spacing-2) var(--spacing-3);
+}
+
+/* In line with the transcript's column, which keeps room for its scrollbar on
+   both sides. */
+.frame {
+	overflow: hidden;
+	scrollbar-gutter: stable both-edges;
+}
+
+.column,
+.anchor {
+	max-width: var(--spacing-reading);
+	margin-inline: auto;
+}
+
+.column {
+	padding-inline: var(--spacing-4);
+}
+
+.anchor {
+	position: relative;
 }
 
 .box {

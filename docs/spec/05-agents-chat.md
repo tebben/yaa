@@ -60,6 +60,7 @@ Capabilities (whether the agent takes images, sent when the session opens), prom
 The chat is the `chat` plugin's panel (`docs/decisions/0034-chat-plugin.md`).
 
 - A virtualized transcript that renders markdown, code blocks (Shiki, highlighted when on screen and complete), collapsible thinking output, tool calls with status, inline diffs and output, and the latest plan above it. Output opens on demand, at once for a failed call. A call still open when its turn ends shows as stopped. Events that arrive between two frames render together. The transcript stays at its end while it streams, unless scrolled up.
+- The transcript and the composer share one centred column at most 768px wide. What the user sent is a bubble at its right; the agent's text takes the column's width, with no background.
 - File paths and links are clickable: a path in the worktree opens the file in the editor at the line, a web URL opens in the browser. A code span counts as a path when it has an extension and a folder or a line.
 - A composer with model picker, thinking-effort selector, mode, slash commands and skills list, attachments and a context meter, whose tooltip shows the cost. The pickers open in the palette and show only the options the agent reports. Typing `/` suggests commands. Attachments are files, sent as links the agent reads, and pasted images, for an agent that takes them. Each chat keeps its own draft, also across worktree switches; while a turn runs the draft waits, and send is stop.
 - While a new chat starts, the provider list says which agent is starting.

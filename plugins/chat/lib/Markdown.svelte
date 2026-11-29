@@ -47,7 +47,7 @@ const tokens = $derived(parseMarkdown(text));
 				start={token.start === "" ? undefined : token.start}
 			>
 				{#each token.items as item, at (at)}
-					<li class={{ task: item.task }}>
+					<li>
 						{@render blocks(markedTokens(item.tokens), false)}
 					</li>
 				{/each}
@@ -64,63 +64,4 @@ const tokens = $derived(parseMarkdown(text));
 	{/each}
 {/snippet}
 
-<div class="markdown">{@render blocks(tokens, streaming)}</div>
-
-<style>
-.markdown {
-	display: flex;
-	flex-direction: column;
-	gap: var(--spacing-2);
-	overflow-wrap: anywhere;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-	font-size: var(--text-base);
-	font-weight: var(--font-weight-semibold);
-}
-
-h1,
-h2 {
-	font-size: var(--text-lg);
-}
-
-ul,
-ol {
-	display: flex;
-	flex-direction: column;
-	gap: var(--spacing-0_5);
-	padding-left: var(--spacing-4_5);
-}
-
-ul {
-	list-style: disc;
-}
-
-ol {
-	list-style: decimal;
-}
-
-.task {
-	list-style: none;
-}
-
-blockquote {
-	display: flex;
-	flex-direction: column;
-	gap: var(--spacing-2);
-	padding: var(--spacing-1) var(--spacing-2_5);
-	border-radius: var(--radius-control);
-	background: var(--color-raised);
-	color: var(--color-text-soft);
-}
-
-hr {
-	border: 0;
-	border-top: 1px solid var(--color-border);
-}
-</style>
+<div class="yaa-prose">{@render blocks(tokens, streaming)}</div>

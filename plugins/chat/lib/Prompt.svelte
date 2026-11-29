@@ -35,13 +35,20 @@ let {
 </div>
 
 <style>
+/* The user's side of the conversation: a bubble at the right, as wide as its
+   text up to most of the column, with a tighter corner toward its sender. */
 .prompt {
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-1_5);
-	padding: var(--spacing-2) var(--spacing-2_5);
-	border-radius: var(--radius-control);
-	background: var(--color-raised);
+	width: fit-content;
+	max-width: 80%;
+	margin-left: auto;
+	padding: var(--spacing-2_5) var(--spacing-4);
+	border-radius: var(--radius-bubble);
+	border-bottom-right-radius: var(--radius-control);
+	background: var(--color-selection);
+	line-height: var(--leading-prose);
 }
 
 .attachments {

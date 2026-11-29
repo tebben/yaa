@@ -29,16 +29,3 @@ const lines = $derived(
 	<!-- A grammar that fails leaves the code readable. -->
 	<pre><code>{code}</code></pre>
 {/await}
-
-<style>
-pre {
-	overflow-x: auto;
-	padding: var(--spacing-2) var(--spacing-2_5);
-	border-radius: var(--radius-control);
-	background: var(--color-chrome);
-	font-family: var(--font-mono);
-	font-size: var(--text-sm);
-	line-height: var(--leading-tight);
-	overflow-wrap: normal;
-}
-</style>

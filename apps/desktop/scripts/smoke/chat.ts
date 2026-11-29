@@ -60,7 +60,10 @@ export const readMarkdownTurn = async (page: Connection, repo: string) => {
 	await waitFor(page, `${CHAT}.value === "/markdown "`);
 	await press(page, ENTER);
 	await waitFor(page, `(${DOCK}).querySelector("pre code span[style]")`);
-	await click(page, "src/greeting.ts:1");
+	await clickElement(
+		page,
+		`(${DOCK}).querySelector('a[href="src/greeting.ts"]')`,
+	);
 	await waitFor(page, editorShows("hi"));
 	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
 };

@@ -66,6 +66,12 @@ A box at the bottom right of the window, above the footer: `overlay` colour, rad
 ## Project tree
 Drawn as a **branch graph**: the project's trunk runs down from under its chevron and ends at the last worktree, and a tick leads from it to each worktree's node, which sits under the project's folder icon. A node has its state's colour. The main checkout's node is filled, as is a done worktree's; any other is an open ring. A worktree being created or finished pulses. Branch names are Geist Mono at `sm`, in `textSoft`, `text` when selected, and line up with the project name. Selection = tint `selection` across the full row, no side border. The footer shows the open worktree's state at its right, as a dot and its name in the state colour. Projects are 8px apart; hover actions (new worktree, remove, finish) are small icon buttons at the row's right edge that replace its detail while hovered. Below the graph, a muted Settled row (archive icon, count) folds the settled worktrees, which sit outside the graph in `textMuted`, aligned with the branch names, with reopen and remove as their hover actions.
 
+## Reading text
+Rendered markdown, in the chat and the editor's read view, is one style, `yaa-prose` in `packages/ui`: line height `leading.prose`, 12px between blocks and more above a heading, headings in semibold (`heading`, `title`, `lg`, then body size), inline code and quotes on `raised`, code blocks on `chrome` with a hairline. It sits in a column at most `size.reading` wide.
+
+## Chat transcript
+What the user sent is a bubble at the right of the column: `selection` background, `radius.bubble` with the corner at its lower right `radius.control`, at most 80% of the column. The agent's text has no background.
+
 ## Composer (chat input)
 - Context chips (files, issues), `@` autocomplete, `/` for commands and skills.
 - Queued messages with a Steer action. Hints: Enter queues, Ctrl+Enter steers, Esc stops.

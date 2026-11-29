@@ -51,7 +51,7 @@ const goTo = (id: string) =>
 		<div class="scroll">
 			{#key document}
 				<div
-					class="yaa-markdown"
+					class="yaa-prose yaa-markdown"
 					{@attach (element) => {
 						content = element;
 						return () => {
