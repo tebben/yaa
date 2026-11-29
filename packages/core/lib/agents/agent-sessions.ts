@@ -39,6 +39,8 @@ export type AgentSessionsOptions = {
 	// For the lines agents write to stderr.
 	agentLog: Logger;
 	emit(event: SessionEvent): void;
+	// Stamps each event; epoch milliseconds.
+	now?: () => number;
 };
 
 type Opened = { acp: AcpSession; agent: AgentProcess };
@@ -74,6 +76,7 @@ export const createAgentSessions = ({
 	log,
 	agentLog,
 	emit,
+	now = Date.now,
 }: AgentSessionsOptions) => {
 	const chats = new Map<string, Chat>();
 	// The worktree of every agent still wanted, those of sessions being opened
@@ -82,7 +85,13 @@ export const createAgentSessions = ({
 
 	// Sends and logs the chat's next event; `stored` is false for a new chat
 	// whose session is still opening, which is stored once it opens.
-	const push = (id: string, chat: Chat, event: AgentEvent, stored = true) => {
+	const push = (
+		id: string,
+		chat: Chat,
+		unstamped: AgentEvent,
+		stored = true,
+	) => {
+		const event = { ...unstamped, at: now() };
 		const seq = chat.events.length;
 		chat.events.push(event);
 		if (stored) store.append(id, seq, event);
@@ -102,8 +111,9 @@ export const createAgentSessions = ({
 	// worktree's state (docs/decisions/0028-worktree-state-sources.md).
 	for (const { id, events, ...rest } of store.all()) {
 		if (workUnderWay(events)) {
-			store.append(id, events.length, { type: "interrupted" });
-			events.push({ type: "interrupted" });
+			const interrupted: AgentEvent = { type: "interrupted", at: now() };
+			store.append(id, events.length, interrupted);
+			events.push(interrupted);
 		}
 		chats.set(id, { ...rest, events });
 	}

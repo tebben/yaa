@@ -38,6 +38,38 @@ const output = (content: ToolCallContent): ToolOutput | undefined => {
 const outputs = (content: ToolCallContent[] | null | undefined) =>
 	content?.flatMap((item) => output(item) ?? []);
 
+// The longest text kept of a tool call's argument.
+const INPUT_TEXT_MAX = 300;
+
+// A tool call's short arguments by name: text, numbers and flags. Nested
+// values are left out, as are the long ones an edit carries.
+const toolInput = (raw: unknown) => {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		return undefined;
+	}
+	const input: Record<string, string | number | boolean> = {};
+	for (const [name, value] of Object.entries(raw)) {
+		if (typeof value === "string") {
+			input[name] =
+				value.length > INPUT_TEXT_MAX
+					? `${value.slice(0, INPUT_TEXT_MAX)}…`
+					: value;
+		} else if (typeof value === "number" || typeof value === "boolean") {
+			input[name] = value;
+		}
+	}
+	return Object.keys(input).length === 0 ? undefined : input;
+};
+
+// What Claude Code's adapter says in `_meta` about the call: the tool's name,
+// such as `Grep` or `mcp__github__list_issues`.
+const toolName = (meta: Record<string, unknown> | null | undefined) => {
+	const claude = meta?.["claudeCode"];
+	if (typeof claude !== "object" || claude === null) return undefined;
+	const name = (claude as Record<string, unknown>)["toolName"];
+	return typeof name === "string" ? name : undefined;
+};
+
 const locations = (list: ToolCallLocation[] | null | undefined) =>
 	list?.map(({ path, line }) => ({ path, line: present(line) }));
 
@@ -118,6 +150,8 @@ export const normalizeUpdate = (
 				toolCallId: update.toolCallId,
 				title: update.title,
 				kind: update.kind,
+				name: toolName(update._meta),
+				input: toolInput(update.rawInput),
 				status: update.status ?? "pending",
 				locations: locations(update.locations),
 				output: outputs(update.content),
@@ -127,6 +161,8 @@ export const normalizeUpdate = (
 				toolCallId: update.toolCallId,
 				title: present(update.title),
 				kind: present(update.kind),
+				name: toolName(update._meta),
+				input: toolInput(update.rawInput),
 				locations: locations(update.locations),
 				output: outputs(update.content),
 			};

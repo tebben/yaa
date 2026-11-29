@@ -1,6 +1,7 @@
 import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { isTextEntry } from "@yaa/ui/focus";
 import {
 	chatStatus,
 	chatTitle,
@@ -134,6 +135,14 @@ export const createChatPanel = (panel: PanelContext) => {
 			panel.agents.cancel(id).catch(failed);
 		});
 		return () => stop.dispose();
+	});
+
+	// The list keys move through the suggestions while they show, and else
+	// through what the transcript opens, unless text is being typed.
+	panel.list({
+		next: () => (composer.suggesting ? composer.move(1) : view.step(1)),
+		previous: () => (composer.suggesting ? composer.move(-1) : view.step(-1)),
+		enabled: () => composer.suggesting || !isTextEntry(document.activeElement),
 	});
 
 	const commands: Record<string, () => void> = {

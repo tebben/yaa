@@ -72,7 +72,6 @@ let {
 .bar {
 	container-type: inline-size;
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-0_5);
 }

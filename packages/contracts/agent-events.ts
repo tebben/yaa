@@ -35,8 +35,19 @@ const toolOutput = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("terminal"), terminalId: z.string() }),
 ]);
 
+// What a tool call was given: its short text and number arguments by name,
+// such as a search's pattern or a skill's name. Long text is cut and nested
+// values are left out, so an edit's file contents are not sent twice.
+const toolInput = z.record(
+	z.string(),
+	z.union([z.string(), z.number(), z.boolean()]),
+);
+
 const tool = {
 	toolCallId: z.string(),
+	// The agent's own name for the tool, from an agent that says it.
+	name: z.string().optional(),
+	input: toolInput.optional(),
 	title: z.string().optional(),
 	kind: toolKind.optional(),
 	locations: z.array(location).optional(),
@@ -123,7 +134,7 @@ const sentAttachment = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("image"), name: z.string() }),
 ]);
 
-export const agentEvent = z.discriminatedUnion("type", [
+const events = z.discriminatedUnion("type", [
 	// What the agent takes in a prompt, sent once when the session opens.
 	z.object({ type: z.literal("capabilities"), images: z.boolean() }),
 	// What the user sent, which starts a turn.
@@ -261,6 +272,10 @@ export const agentEvent = z.discriminatedUnion("type", [
 	// waited on was never answered.
 	z.object({ type: z.literal("interrupted") }),
 ]);
+
+// Core stamps each event with when it got it, in epoch milliseconds; the
+// events of chats stored before that carry none.
+export const agentEvent = events.and(z.object({ at: z.number().optional() }));
 
 // An event as core sends it: numbered per session from 0, so a client that
 // read the session's history can skip events it already has.
