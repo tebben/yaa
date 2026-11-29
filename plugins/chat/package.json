@@ -8,6 +8,7 @@
 		"./transcript": "./transcript.ts",
 		"./composing": "./composing.ts",
 		"./files": "./files.ts",
+		"./question": "./question.ts",
 		"./plugin.json": "./plugin.json"
 	},
 	"scripts": {

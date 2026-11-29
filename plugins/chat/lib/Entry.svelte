@@ -5,7 +5,7 @@ import { stoppedText } from "./chat-summary.ts";
 import Markdown from "./Markdown.svelte";
 import Permission from "./Permission.svelte";
 import Prompt from "./Prompt.svelte";
-import QuestionForm from "./QuestionForm.svelte";
+import QuestionCard from "./QuestionCard.svelte";
 import ToolRow from "./ToolRow.svelte";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
 
@@ -35,11 +35,13 @@ let {
 			onanswer={(option) => view.answerPermission(item.requestId, option)}
 		/>
 	{:else if item.kind === "question"}
-		<QuestionForm
+		<QuestionCard
 			message={item.message}
 			fields={item.fields}
 			answered={item.answer}
 			values={view.values(item.key)}
+			step={view.stepOf(item.key)}
+			onstep={(step) => view.setStep(item.key, step)}
 			onset={(name, value) => view.setValue(item.key, name, value)}
 			onanswer={(answer) => view.answerQuestion(item.requestId, answer)}
 		/>

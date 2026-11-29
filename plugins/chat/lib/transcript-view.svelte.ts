@@ -21,6 +21,8 @@ export const createTranscriptView = ({
 	// The entries opened or closed by hand.
 	const toggled = new SvelteMap<string, boolean>();
 	const answers = new SvelteMap<string, FieldValues>();
+	// The step each question is at.
+	const steps = new SvelteMap<string, number>();
 	let scroller: ((pages: number) => void) | undefined;
 	let transcript: HTMLElement | undefined;
 
@@ -53,6 +55,10 @@ export const createTranscriptView = ({
 		setValue(key: number, name: string, value: FieldValues[string]) {
 			const id = entry(key);
 			answers.set(id, { ...answers.get(id), [name]: value });
+		},
+		stepOf: (key: number) => steps.get(entry(key)) ?? 0,
+		setStep(key: number, step: number) {
+			steps.set(entry(key), step);
 		},
 		answerPermission(requestId: string, optionId: string) {
 			send((id) => panel.agents.answerPermission(id, requestId, optionId));

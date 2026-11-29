@@ -41,7 +41,7 @@ export const playFakeTurn = async (page: Connection) => {
 	await press(page, NEXT_ATTENTION);
 	await waitFor(page, `${FOOTER}.textContent.includes("Needs attention")`);
 	await click(page, "Allow");
-	await click(page, "Decline");
+	await click(page, "Skip all");
 	await waitFor(
 		page,
 		`(${DOCK}).textContent.includes("The greeting now says")`,
