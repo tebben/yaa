@@ -71,7 +71,6 @@ export type DockSlot = {
 const theme = {
 	name: "yaa",
 	className: "yaa-dock",
-	colorScheme: "dark",
 } as const;
 
 export const createDock = ({

@@ -22,7 +22,10 @@ const optionId = (index: number) => `palette-option-${index}`;
 {#if palette.source}
 	{@const source = palette.source}
 	<div
-		class="fixed inset-0 z-50 flex justify-center bg-chrome/60 pt-palette-offset"
+		class={[
+			"fixed inset-0 z-50 flex justify-center pt-palette-offset",
+			!source.preview && "bg-chrome/60",
+		]}
 		role="presentation"
 		onpointerdown={(event) => {
 			if (event.target === event.currentTarget) palette.hide();

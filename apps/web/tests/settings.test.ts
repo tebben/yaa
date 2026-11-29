@@ -47,6 +47,21 @@ describe("appearanceVariables", () => {
 		expect(variables["color-focus"]).toMatch(/^#[0-9a-f]{6}$/);
 	});
 
+	it("sets the chosen theme's tokens, and mixes the accent over its surface", () => {
+		const variables = appearanceVariables({
+			...defaults,
+			"appearance.theme": "catppuccin-latte",
+			"appearance.customAccent": true,
+			"appearance.accent": "#000000",
+		});
+		expect(variables["theme-scheme"]).toBe("light");
+		expect(variables["color-surface"]).toBe("#eff1f5");
+		expect(variables["color-accent"]).toBe("#000000");
+		expect(variables["color-focus"]).toBe(
+			mixColors("#000000", "#eff1f5", 0.59),
+		);
+	});
+
 	it("scales the text, sets fonts before the theme's and drops the side edges", () => {
 		const variables = appearanceVariables({
 			...defaults,

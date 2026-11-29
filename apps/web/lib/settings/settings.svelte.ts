@@ -42,6 +42,7 @@ type SettingsOptions = {
 };
 
 const appearance = z.object(coreSettings).pick({
+	"appearance.theme": true,
 	"appearance.customAccent": true,
 	"appearance.accent": true,
 	"appearance.textSize": true,
@@ -73,11 +74,16 @@ export const createSettings = ({
 	restyle,
 }: SettingsOptions) => {
 	let state = $state<SettingsState>();
-	// Changes sent to core, shown until core has written them, and colours
-	// previewed while the picker moves.
+	// Changes sent to core, shown until core has written them.
 	const pending = new SvelteMap<string, unknown>();
-	const values = $derived<SettingsValues | undefined>(
+	// Values shown without writing them, such as the theme selected in the
+	// theme picker.
+	const previews = new SvelteMap<string, unknown>();
+	const saved = $derived<SettingsValues | undefined>(
 		state && { ...state.values, ...Object.fromEntries(pending) },
+	);
+	const values = $derived<SettingsValues | undefined>(
+		saved && { ...saved, ...Object.fromEntries(previews) },
 	);
 	const listeners = new Set<(values: SettingsValues) => void>();
 	// The variables set the last time, to take out the ones no longer set.
@@ -138,6 +144,10 @@ export const createSettings = ({
 		get values() {
 			return values;
 		},
+		// The values without the previews: what is chosen.
+		get saved() {
+			return saved;
+		},
 		get problems() {
 			return state?.problems ?? [];
 		},
@@ -180,6 +190,7 @@ export const createSettings = ({
 		},
 		// Writes a setting; the page shows it at once.
 		set(key: string, value: unknown) {
+			previews.delete(key);
 			pending.set(key, value);
 			apply();
 			// Core sends the written file's state before it answers, so the
@@ -197,10 +208,15 @@ export const createSettings = ({
 					report(`Setting not saved: ${errorMessage(reason)}`);
 				});
 		},
-		// Shows a value without writing it, such as a colour while it is picked.
+		// Shows a value without writing it, such as a colour while it is picked,
+		// until the setting is set or the preview ends.
 		preview(key: string, value: unknown) {
-			pending.set(key, value);
+			if (values?.[key] === value) return;
+			previews.set(key, value);
 			apply();
+		},
+		endPreview(key: string) {
+			if (previews.delete(key)) apply();
 		},
 		// Calls `listener` with every setting's value, now when they are read
 		// and after each change.

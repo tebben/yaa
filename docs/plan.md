@@ -4,7 +4,7 @@ Order matters. Each milestone ends on something usable and has an exit check: wh
 
 ## Where we stand
 
-Before M0, M0, M1 and M2 are done. In M3, steps 1 to 6, 8, 12, 13, 15 and 16 are done; 7, 9, 10, 11 and 14 are open. M4 to M6 are not started, apart from packaging and releases, which M3 step 15 brought forward.
+Before M0, M0, M1 and M2 are done. In M3, steps 1 to 6, 8, 12, 13 and 15 to 17 are done; 7, 9, 10, 11 and 14 are open. M4 to M6 are not started, apart from packaging and releases, which M3 step 15 brought forward.
 
 Next: M3 step 7, annotations. Steps 9 and 10 can be built beside it, 11 follows 10, and 14 comes last.
 
@@ -90,6 +90,7 @@ Build order, one pull request each. M3 starts when M2 has met its exit check, ex
 14. Exit check, after all the others: the smoke test opens a file, a diff and a terminal, runs a command from the leader menu, and the worktree switch time is measured again with tabs and terminals open.
 15. **Done.** Packages and releases, ahead of M6 (`docs/spec/12-stack-packaging.md`, `docs/decisions/0059-packages-and-releases.md`): AppImage, deb and rpm, releases from GitHub Actions, and auto-update (`docs/decisions/0060-auto-update.md`).
 16. **Done.** Chat panel redesign (`docs/spec/05-agents-chat.md`), keyboard use included, in eight pull requests: the column, the user's bubble and one markdown style; the composer and menus on its buttons; the agent's activity as rows that fold; questions one step at a time; model and tokens per response; queued messages and steering; `@` file mentions; the edited-files bar.
+17. **Done.** Built-in themes and the theme picker, ahead of M6 (`docs/spec/01-ui-layout-theming.md`, `docs/decisions/0067-built-in-themes.md`).
 
 Exit: review an agent's change in the diff, annotate two lines, send them, and see the agent fix them. An agent writes a small plugin in yaa and sees it reload.
 
@@ -104,7 +105,7 @@ Workflow engine in core with durable state, manual triggers and the runs panel f
 Exit: the "review a PR" example workflow runs from a manual trigger and survives an app restart while waiting for approval.
 
 ## M6: polish and packaging
-Plugin API review and freeze as `1.0`, with version checks in the plugin manager. Light theme and user themes, first-run doctor, project and worktree settings layers, the URL scheme handler, and the licence allow-list in CI.
+Plugin API review and freeze as `1.0`, with version checks in the plugin manager. yaa's light theme, following the operating system and user themes, first-run doctor, project and worktree settings layers, the URL scheme handler, and the licence allow-list in CI.
 
 Exit: the AppImage starts on Wayland and X11 on a recent Ubuntu, and the doctor reports every missing tool.
 

@@ -26,4 +26,15 @@ export type PaletteSource = {
 	// For a step whose typed text can be rewritten before it is accepted,
 	// such as a description into a name; `label` says what into.
 	rewrite?: { label: string; run(query: string): Promise<string> };
+	// For a step that shows its selection in the app before it is accepted,
+	// such as a theme; the window is then not dimmed.
+	preview?: {
+		// The id of the item selected as the step opens; the first when left out.
+		initial?: string;
+		// Called with the selected item as it changes; undefined while nothing
+		// matches.
+		show(item: PaletteItem | undefined): void;
+		// The step closed or gave way to another. Runs before `accept`.
+		end(): void;
+	};
 };

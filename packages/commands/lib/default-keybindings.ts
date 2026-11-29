@@ -105,6 +105,7 @@ export const defaultKeybindings: readonly Keybinding[] = [
 			["leader s c", "palette.open"],
 			["leader u s", "settings.open"],
 			["leader u s", "settings.close"],
+			["leader u t", "theme.select"],
 			["leader u m", "menu.toggle"],
 			["leader u u", "updates.check"],
 			["leader u r", "updates.install"],

@@ -24,11 +24,32 @@ export {
 // default, which a missing or rejected value falls back to.
 export type SettingDefinitions = Record<string, z.ZodDefault>;
 
+// The themes yaa ships; packages/ui has each one's colours.
+export const themeChoices = [
+	{ value: "yaa", label: "yaa" },
+	{ value: "ayu-dark", label: "Ayu Dark" },
+	{ value: "catppuccin-latte", label: "Catppuccin Latte" },
+	{ value: "catppuccin-frappe", label: "Catppuccin Frappé" },
+	{ value: "catppuccin-macchiato", label: "Catppuccin Macchiato" },
+	{ value: "catppuccin-mocha", label: "Catppuccin Mocha" },
+	{ value: "everforest-dark", label: "Everforest Dark" },
+	{ value: "gruvbox-dark", label: "Gruvbox Dark" },
+	{ value: "one-dark-pro", label: "One Dark Pro" },
+	{ value: "rose-pine", label: "Rosé Pine" },
+	{ value: "tokyo-night", label: "Tokyo Night" },
+] as const;
+
 // The settings core defines; plugin settings join these with the settings
 // contribution point. The worktree settings are app-wide until the project
 // layer arrives (M6, docs/spec/11-platform-services.md). The appearance
-// defaults are the dark theme's tokens (docs/design/tokens.json).
+// defaults are the yaa theme's tokens (docs/design/tokens.json).
 export const coreSettings = {
+	"appearance.theme": choiceSetting({
+		title: "Theme",
+		description: "The colours of the whole app.",
+		default: "yaa",
+		options: themeChoices,
+	}),
 	"appearance.customAccent": booleanSetting({
 		title: "Custom accent colour",
 		description: "Use your own colour in place of the theme's accent.",
@@ -269,7 +290,11 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		groups: [
 			{
 				title: "Colour",
-				keys: ["appearance.customAccent", "appearance.accent"],
+				keys: [
+					"appearance.theme",
+					"appearance.customAccent",
+					"appearance.accent",
+				],
 			},
 			{
 				title: "Text",

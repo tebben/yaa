@@ -194,6 +194,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	commands.register({
 		commands: settingsCommands({
 			settings,
+			pick: palette.pick,
 			enterMenu: () => {
 				menuOpen = true;
 				tick().then(() => regions.enter("menu"));

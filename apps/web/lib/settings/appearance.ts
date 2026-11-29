@@ -1,9 +1,11 @@
 import type { CoreSettings } from "@yaa/contracts/settings";
 import { fontStack } from "@yaa/ui";
+import { type Theme, themes } from "@yaa/ui/themes";
 import { tokenValues } from "@yaa/ui/tokens";
 
 export type AppearanceSettings = Pick<
 	CoreSettings,
+	| "appearance.theme"
 	| "appearance.customAccent"
 	| "appearance.accent"
 	| "appearance.textSize"
@@ -29,7 +31,7 @@ export const mixColors = (color: string, base: string, amount: number) =>
 		})
 		.join("")}`;
 
-// How much of the accent the dark theme's accent-soft and focus colours
+// How much of the accent the yaa theme's accent-soft and focus colours
 // hold over the surface; a custom accent gets its own at the same strength.
 const SOFT = 0.11;
 const FOCUS = 0.59;
@@ -44,13 +46,18 @@ const scaled = Object.entries(tokenValues).filter(
 
 const px = (value: number) => `${Number(value.toFixed(2))}px`;
 
-// The CSS variables the appearance settings set over the theme's tokens
-// (docs/spec/01-ui-layout-theming.md), by name without the leading `--`.
-// A setting left at "the theme's", such as an empty font, sets none.
+// The CSS variables the appearance settings set over the base tokens
+// (docs/spec/01-ui-layout-theming.md), by name without the leading `--`: the
+// chosen theme's, then the other settings' over those. A setting left at
+// "the theme's", such as an empty font, sets none.
 export const appearanceVariables = (
 	settings: AppearanceSettings,
 ): Record<string, string> => {
+	const theme: Theme = themes[settings["appearance.theme"]];
 	const variables: Record<string, string> = {
+		...theme.variables,
+		// Not a token: styles.css gives the page the theme's colour scheme.
+		"theme-scheme": theme.kind,
 		"spacing-panel-gap": px(settings["appearance.panelGap"]),
 		// Not a token: dock.css draws a line between panels with no gap.
 		"dock-separator":
@@ -82,7 +89,8 @@ export const appearanceVariables = (
 	}
 	if (settings["appearance.customAccent"]) {
 		const accent = settings["appearance.accent"];
-		const surface = tokenValues["color-surface"];
+		const surface =
+			theme.variables["color-surface"] ?? tokenValues["color-surface"];
 		variables["color-accent"] = accent;
 		variables["color-accent-soft"] = mixColors(accent, surface, SOFT);
 		variables["color-focus"] = mixColors(accent, surface, FOCUS);

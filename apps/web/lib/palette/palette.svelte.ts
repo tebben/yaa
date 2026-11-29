@@ -58,8 +58,11 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 		};
 	};
 
+	const showPreview = () => source?.preview?.show(items[selected]);
+
 	const hide = () => {
 		if (source === undefined) return;
+		source.preview?.end();
 		source = undefined;
 		reset();
 		returnFocus?.focus();
@@ -71,15 +74,30 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 			const active = document.activeElement;
 			returnFocus = active instanceof HTMLElement ? active : undefined;
 		}
+		source?.preview?.end();
 		source = next;
 		query = "";
-		selected = 0;
+		const initial = next.preview?.initial;
+		selected = Math.max(
+			items.findIndex(({ id }) => id === initial),
+			0,
+		);
 		reset();
+		showPreview();
+	};
+
+	// Replaces the typed text, which selects the first match.
+	const type = (text: string) => {
+		query = text;
+		selected = 0;
+		showPreview();
 	};
 
 	const move = (step: 1 | -1) => {
 		const count = items.length;
-		if (count > 0) selected = (selected + step + count) % count;
+		if (count === 0) return;
+		selected = (selected + step + count) % count;
+		showPreview();
 	};
 
 	return {
@@ -93,8 +111,7 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 			return query;
 		},
 		set query(text: string) {
-			query = text;
-			selected = 0;
+			type(text);
 			// Typing drops a rewrite under way: its text is gone.
 			reset();
 		},
@@ -117,8 +134,7 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 			try {
 				const text = await step.run(query);
 				if (rewriting !== call) return;
-				query = text;
-				selected = 0;
+				type(text);
 				rewriting = undefined;
 			} catch (error) {
 				if (rewriting !== call) return;
@@ -141,6 +157,7 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 		previous: () => move(-1),
 		select(index: number) {
 			selected = index;
+			showPreview();
 		},
 		// Closes first, so what the item does happens where the user was.
 		runSelected() {

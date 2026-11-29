@@ -1,4 +1,5 @@
 import { fileIconName } from "./file-icon-name.ts";
+import { themedIcon } from "./icon-colors.ts";
 
 type IconSet = {
 	icons: Readonly<
@@ -38,5 +39,5 @@ export const fileIconSvg = (path: string): FileIconSvg | undefined => {
 	const icon = icons[name];
 	if (icon === undefined) return undefined;
 	const { body, width = DEFAULT_SIZE, height = DEFAULT_SIZE } = icon;
-	return { body, viewBox: `0 0 ${width} ${height}` };
+	return { body: themedIcon(body), viewBox: `0 0 ${width} ${height}` };
 };

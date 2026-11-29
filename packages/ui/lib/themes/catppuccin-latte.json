@@ -1,0 +1,91 @@
+{
+	"kind": "light",
+	"shadow": {
+		"overlay": "0 16px 48px rgba(76, 79, 105, 0.2)"
+	},
+	"color": {
+		"chrome": "#dce0e8",
+		"grid": "#ccd0da",
+		"menu": "#e6e9ef",
+		"surface": "#eff1f5",
+		"panelHeader": "#e6e9ef",
+		"panelHeaderHover": "#eaedf2",
+		"raised": "#e6e9ef",
+		"overlay": "#eff1f5",
+		"hover": "#dce0e8",
+		"pressed": "#d4d8e1",
+		"selection": "#ccd0da",
+		"border": "#ccd0da",
+		"borderStrong": "#bcc0cc",
+		"text": "#4c4f69",
+		"textSoft": "#5c5f77",
+		"textMuted": "#6c6f85",
+		"accent": "#8839ef",
+		"accentSoft": "#e0d5f4",
+		"focus": "#b284f1",
+		"tone": {
+			"blue": "#1e66f5",
+			"green": "#40a02b",
+			"orange": "#fe640b",
+			"red": "#d20f39",
+			"purple": "#8839ef",
+			"cyan": "#179299",
+			"neutral": "#5c5f77"
+		},
+		"state": {
+			"idle": "#6c6f85",
+			"running": "#1e66f5",
+			"attention": "#fe640b",
+			"error": "#d20f39",
+			"done": "#40a02b"
+		},
+		"syntax": {
+			"keyword": "#8839ef",
+			"string": "#40a02b",
+			"number": "#fe640b",
+			"comment": "#7c7f93",
+			"type": "#df8e1d"
+		},
+		"terminal": {
+			"black": "#5c5f77",
+			"red": "#d20f39",
+			"green": "#40a02b",
+			"yellow": "#df8e1d",
+			"blue": "#1e66f5",
+			"magenta": "#ea76cb",
+			"cyan": "#179299",
+			"white": "#acb0be",
+			"brightBlack": "#6c6f85",
+			"brightRed": "#de293e",
+			"brightGreen": "#49af3d",
+			"brightYellow": "#eea02d",
+			"brightBlue": "#456eff",
+			"brightMagenta": "#fe85d8",
+			"brightCyan": "#2d9fa8",
+			"brightWhite": "#bcc0cc"
+		},
+		"diff": {
+			"added": "rgba(64, 160, 43, 0.16)",
+			"removed": "rgba(210, 15, 57, 0.13)",
+			"changed": "rgba(30, 102, 245, 0.13)"
+		},
+		"fileIcon": {
+			"text": "#4c4f69",
+			"mauve": "#8839ef",
+			"peach": "#fe640b",
+			"red": "#d20f39",
+			"blue": "#1e66f5",
+			"pink": "#ea76cb",
+			"lavender": "#7287fd",
+			"green": "#40a02b",
+			"teal": "#179299",
+			"yellow": "#df8e1d",
+			"sapphire": "#209fb5",
+			"overlay": "#8c8fa1",
+			"maroon": "#e64553",
+			"sky": "#04a5e5",
+			"rosewater": "#dc8a78",
+			"flamingo": "#dd7878"
+		}
+	}
+}
