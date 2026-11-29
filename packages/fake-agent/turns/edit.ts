@@ -16,7 +16,8 @@ const think = (after: number, value: string) => ({
 	},
 });
 
-const file = "/fake/project/src/greeting.ts";
+// Relative to the worktree, so the chat can open it and list it as changed.
+const file = "src/greeting.ts";
 
 // A tool call that runs for a moment and ends well, as agents report them:
 // its arguments in `rawInput` and, from Claude Code's adapter, its tool's

@@ -18,6 +18,7 @@ export {
 	configOption,
 	optionLabel,
 } from "./lib/chat-summary.ts";
+export { type EditedFile, editedFiles } from "./lib/edited-files.ts";
 export {
 	appendEvents,
 	type ConfigOption,

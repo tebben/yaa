@@ -57,6 +57,8 @@ const header = panel.header;
 		<Composer
 			composer={chat.composer}
 			transcript={chat.shown.transcript}
+			edited={chat.edited}
+			onreview={chat.review}
 			pickers={chat.pickers}
 			keys={(command) => panel.commands.keysFor(command)[0]}
 			onmenu={chat.menuChange}

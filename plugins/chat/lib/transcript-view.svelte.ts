@@ -45,6 +45,12 @@ export const createTranscriptView = ({
 					at: line === undefined ? undefined : { line },
 				});
 		},
+		// Opens a changed file's diff in the editor.
+		review(path: string) {
+			panel.openDocument({
+				target: { kind: "diff", path, section: "unstaged" },
+			});
+		},
 		isOpen: (key: number, otherwise: boolean) =>
 			toggled.get(entry(key)) ?? otherwise,
 		toggle(key: number, otherwise: boolean) {
