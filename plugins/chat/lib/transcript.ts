@@ -1,4 +1,6 @@
 import type { AgentEvent, QuestionField } from "@yaa/contracts/agent-events";
+import { optionLabel } from "./chat-summary.ts";
+import type { TurnStats } from "./turn-stats.ts";
 
 type Event<T extends AgentEvent["type"]> = Extract<AgentEvent, { type: T }>;
 type ToolEvent = Event<"tool.start" | "tool.update" | "tool.end">;
@@ -19,7 +21,12 @@ export type TranscriptItem = {
 			text: string;
 			attachments: Event<"prompt">["attachments"];
 	  }
-	| { kind: "message" | "thinking"; text: string }
+	| {
+			kind: "message" | "thinking";
+			text: string;
+			// What the response used, on the last message of a turn.
+			stats?: TurnStats | undefined;
+	  }
 	| {
 			kind: "tool";
 			toolCallId: string;
@@ -79,6 +86,8 @@ export type Transcript = {
 	// From the turn's start to its end or error, and while the agent starts
 	// again to resume the session.
 	running: boolean;
+	// Where the running turn started: when, and what the session had cost.
+	turnStart: { at: number | undefined; cost: number | undefined } | undefined;
 };
 
 export const EMPTY_TRANSCRIPT: Transcript = {
@@ -92,6 +101,7 @@ export const EMPTY_TRANSCRIPT: Transcript = {
 	config: [],
 	images: false,
 	running: false,
+	turnStart: undefined,
 };
 
 // A transcript being extended.
@@ -174,6 +184,49 @@ const endTurn = (draft: Draft) => {
 	draft.running = false;
 };
 
+// Puts what the turn used on its last message. The cost is what the session
+// had cost by then less what it had at the start, for an agent that reports
+// the total; a total that fell, as after the agent started again, says nothing
+// of this turn.
+const statTurn = (
+	draft: Draft,
+	event: Event<"turn.end">,
+	at: number | undefined,
+) => {
+	const { items, usage, turnStart } = draft;
+	const prompted = items.findLastIndex(({ kind }) => kind === "prompt");
+	const index = items.findLastIndex(({ kind }) => kind === "message");
+	const message = items[index];
+	if (index < prompted || message?.kind !== "message") return;
+	const model = draft.config.find(({ category }) => category === "model");
+	const spent =
+		usage?.cost === undefined
+			? undefined
+			: usage.cost.amount - (turnStart?.cost ?? 0);
+	items[index] = {
+		...message,
+		stats: {
+			model: usage?.model ?? (model && optionLabel(model)),
+			tokens: event.tokens && {
+				total: event.tokens.total,
+				input: event.tokens.input,
+				output: event.tokens.output,
+				thought: event.tokens.thought,
+				cacheRead: event.tokens.cacheRead,
+				cacheWrite: event.tokens.cacheWrite,
+			},
+			took:
+				at === undefined || turnStart?.at === undefined
+					? undefined
+					: at - turnStart.at,
+			cost:
+				usage?.cost !== undefined && spent !== undefined && spent >= 0
+					? { amount: spent, currency: usage.cost.currency }
+					: undefined,
+		},
+	};
+};
+
 // What the turn waited on goes unanswered.
 const interrupt = (draft: Draft) => {
 	endTurn(draft);
@@ -240,6 +293,7 @@ const apply = (draft: Draft, event: AgentEvent) => {
 				attachments: event.attachments,
 			});
 			draft.running = true;
+			draft.turnStart = { at, cost: draft.usage?.cost?.amount };
 			break;
 		case "message":
 		case "thinking":
@@ -286,6 +340,7 @@ const apply = (draft: Draft, event: AgentEvent) => {
 			break;
 		case "turn.end":
 			endTurn(draft);
+			statTurn(draft, event, at);
 			if (event.stopReason !== "end_turn") {
 				items.push({
 					key,
@@ -307,7 +362,12 @@ const apply = (draft: Draft, event: AgentEvent) => {
 			draft.plan = event.entries;
 			break;
 		case "usage":
-			draft.usage = { used: event.used, size: event.size, cost: event.cost };
+			draft.usage = {
+				used: event.used,
+				size: event.size,
+				model: event.model,
+				cost: event.cost,
+			};
 			break;
 		case "context":
 			draft.context = {

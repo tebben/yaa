@@ -70,6 +70,12 @@ const toolName = (meta: Record<string, unknown> | null | undefined) => {
 	return typeof name === "string" ? name : undefined;
 };
 
+// The model Claude Code's adapter says a usage update belongs to.
+const usageModel = (meta: Record<string, unknown> | null | undefined) =>
+	typeof meta?.["_claude/model"] === "string"
+		? meta["_claude/model"]
+		: undefined;
+
 const locations = (list: ToolCallLocation[] | null | undefined) =>
 	list?.map(({ path, line }) => ({ path, line: present(line) }));
 
@@ -202,6 +208,7 @@ export const normalizeUpdate = (
 				type: "usage",
 				used: update.used,
 				size: update.size,
+				model: usageModel(update._meta),
 				cost:
 					update.cost == null
 						? undefined

@@ -6,6 +6,7 @@ import Markdown from "./Markdown.svelte";
 import Permission from "./Permission.svelte";
 import Prompt from "./Prompt.svelte";
 import QuestionCard from "./QuestionCard.svelte";
+import ResponseStats from "./ResponseStats.svelte";
 import ToolRow from "./ToolRow.svelte";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
 
@@ -24,7 +25,12 @@ let {
 	{#if item.kind === "prompt"}
 		<Prompt text={item.text} attachments={item.attachments} {view} />
 	{:else if item.kind === "message"}
-		<Markdown text={item.text} {view} {streaming} />
+		<div class="response">
+			<Markdown text={item.text} {view} {streaming} />
+			{#if item.stats && !streaming}
+				<ResponseStats stats={item.stats} key={item.key} {view} />
+			{/if}
+		</div>
 	{:else if item.kind === "tool"}
 		<ToolRow {item} {view} />
 	{:else if item.kind === "permission"}
