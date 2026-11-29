@@ -25,9 +25,10 @@ export const bundles: BuildOptions[] = [
 		entryPoints: { main: join(desktop, "main.ts") },
 		format: "esm",
 		outdir: outDir,
-		// Finds its binary beside itself, in node_modules
-		// (docs/decisions/0045-bundled-ripgrep.md).
-		external: ["electron", "@vscode/ripgrep"],
+		// Loaded from node_modules at run time: ripgrep's package finds its
+		// binary beside itself (docs/decisions/0045-bundled-ripgrep.md), and
+		// electron-updater is CommonJS.
+		external: ["electron", "@vscode/ripgrep", "electron-updater"],
 	},
 	{
 		...common,

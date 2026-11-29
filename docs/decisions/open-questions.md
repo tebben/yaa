@@ -13,7 +13,7 @@ Each open question becomes a spike or a decision file in this folder. When one i
 
 - ~~Licence~~: `0001-licence-mit.md`
 - ~~Package manager and runtime~~: `0002-pnpm-and-node.md`
-- ~~Linux updates~~: `0003-v1-scope.md`
+- ~~Linux updates~~: `0060-auto-update.md`
 - ~~Plugin trust~~: `0004-plugin-trust.md`
 - ~~Generated text model~~: `0007-generated-text-model.md`
 - ~~Worktree location~~: `0010-worktree-location.md`

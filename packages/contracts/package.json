@@ -35,7 +35,8 @@
 		"./worktree-files": "./worktree-files.ts",
 		"./text-search": "./text-search.ts",
 		"./providers": "./providers.ts",
-		"./terminals": "./terminals.ts"
+		"./terminals": "./terminals.ts",
+		"./updates": "./updates.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

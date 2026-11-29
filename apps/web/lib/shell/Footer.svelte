@@ -2,24 +2,29 @@
 import GitBranch from "@lucide/svelte/icons/git-branch";
 import type { BranchStatus } from "@yaa/contracts/projects";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
-import { Icon } from "@yaa/ui";
+import { Button, Icon } from "@yaa/ui";
 import type { Attachment } from "svelte/attachments";
+import type { UpdateNotice } from "../../update-notice.ts";
 import { stateBadges } from "../worktree-state.ts";
 
 // Core info for the selected project: the branch checked out, how far it is
 // ahead of and behind its upstream, and the uncommitted changes. At the
 // right, the last failure, such as an unreachable core or a command that
-// failed, then the open worktree's state. Plugin chips arrive with the
+// failed, then news of an update and the open worktree's state. Plugin chips arrive with the
 // footer slots.
 let {
 	status,
 	state,
 	message,
+	update,
+	onaction,
 	region,
 }: {
 	status: BranchStatus | undefined;
 	state: WorktreeState | undefined;
 	message: string | undefined;
+	update: UpdateNotice | undefined;
+	onaction: (command: string) => void;
 	region: Attachment<HTMLElement>;
 } = $props();
 </script>
@@ -45,6 +50,17 @@ let {
 		</span>
 	{/if}
 	<span class="ml-auto truncate text-state-error">{message}</span>
+	{#if update}
+		{@const action = update.action}
+		<span class="flex min-w-0 items-center gap-1.5">
+			<span class="truncate" title={update.text}>{update.text}</span>
+			{#if action}
+				<Button variant="ghost" onclick={() => onaction(action.command)}>
+					{action.label}
+				</Button>
+			{/if}
+		</span>
+	{/if}
 	{#if state}
 		{@const badge = stateBadges[state]}
 		<span class={["flex shrink-0 items-center gap-1.5", badge.text]}>

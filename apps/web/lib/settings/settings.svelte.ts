@@ -1,4 +1,5 @@
 import Bot from "@lucide/svelte/icons/bot";
+import Download from "@lucide/svelte/icons/download";
 import FolderGit2 from "@lucide/svelte/icons/folder-git-2";
 import Keyboard from "@lucide/svelte/icons/keyboard";
 import Palette from "@lucide/svelte/icons/palette";
@@ -56,6 +57,7 @@ const coreIcons: Record<string, IconSource> = {
 	appearance: Palette,
 	worktrees: FolderGit2,
 	keyboard: Keyboard,
+	updates: Download,
 };
 
 // The settings: what settings.json resolves to, with the changes on their

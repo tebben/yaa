@@ -208,6 +208,12 @@ export const coreSettings = {
 		mono: true,
 		default: ["shift+h", "shift+l"],
 	}),
+	"updates.automatic": booleanSetting({
+		title: "Check for updates automatically",
+		description:
+			"Looks for a new release after the start and every four hours, and downloads it. Installing waits until you restart or quit.",
+		default: true,
+	}),
 } satisfies SettingDefinitions;
 
 export type CoreSettings = z.infer<z.ZodObject<typeof coreSettings>>;
@@ -282,6 +288,13 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 			},
 			{ title: "Terminal", keys: ["keyboard.terminalAppKeys"] },
 		],
+	},
+	{
+		id: "updates",
+		title: "Updates",
+		description:
+			"New releases of yaa. A deb or rpm asks for your password to install one, and only when you choose to restart.",
+		groups: [{ title: "Releases", keys: ["updates.automatic"] }],
 	},
 ];
 

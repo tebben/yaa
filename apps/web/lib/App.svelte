@@ -130,6 +130,8 @@ const shortcut = (id: string) => {
 			status={projects.status}
 			state={projects.worktree && projects.stateOf(projects.worktree.id)}
 			message={workbench.failure}
+			update={workbench.updates.notice}
+			onaction={commands.run}
 			region={regions.region("footer", "horizontal")}
 		/>
 	</div>

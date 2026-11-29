@@ -4,6 +4,7 @@ import {
 	type PickTarget,
 	type ToCoreMessage,
 } from "@yaa/contracts/process-control";
+import type { UpdateState } from "@yaa/contracts/updates";
 import {
 	type MessagePortMain,
 	type UtilityProcess,
@@ -15,6 +16,8 @@ export type CoreProcess = {
 	connect(port: MessagePortMain): void;
 	// Hands the core its end of the channel to a new plugin host.
 	connectPluginHost(port: MessagePortMain): void;
+	// How the app's own update stands; it reaches the core once it is ready.
+	update(state: UpdateState): void;
 	// A line main logs; it reaches the core once it is ready.
 	log(record: LogRecord): void;
 	// Called after the core exited and a new one was forked, so every open
@@ -36,6 +39,9 @@ type StartOptions = {
 	// The core asked for the system's picker: the paths chosen, none when
 	// cancelled.
 	onPick(target: PickTarget): Promise<string[]>;
+	// The core asked to look for a release of the app, or to install it.
+	onUpdateCheck(): void;
+	onUpdateInstall(): void;
 };
 
 // Forks the core and forks it again whenever it exits. Main stays out of the
@@ -47,6 +53,8 @@ export const startCoreProcess = ({
 	onStartupFailure,
 	onStartPluginHost,
 	onPick,
+	onUpdateCheck,
+	onUpdateInstall,
 }: StartOptions): CoreProcess => {
 	// Undefined until the environment is known.
 	let child: UtilityProcess | undefined;
@@ -81,6 +89,12 @@ export const startCoreProcess = ({
 					return;
 				case "start-plugin-host":
 					onStartPluginHost();
+					return;
+				case "check-for-update":
+					onUpdateCheck();
+					return;
+				case "install-update":
+					onUpdateInstall();
 					return;
 				case "pick":
 					void onPick(message.target).then((paths) =>
@@ -126,6 +140,9 @@ export const startCoreProcess = ({
 		},
 		connectPluginHost(port) {
 			send({ kind: "plugin-host" }, port);
+		},
+		update(state) {
+			send({ kind: "update", state });
 		},
 		log(record) {
 			send({ kind: "log", record });

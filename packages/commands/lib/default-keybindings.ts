@@ -105,6 +105,8 @@ export const defaultKeybindings: readonly Keybinding[] = [
 			["leader u s", "settings.open"],
 			["leader u s", "settings.close"],
 			["leader u m", "menu.toggle"],
+			["leader u u", "updates.check"],
+			["leader u r", "updates.install"],
 			["leader v r", "panel.toggle.review"],
 			["leader v u", "panel.toggle.usage"],
 			["leader v w", "panel.toggle.workflows"],

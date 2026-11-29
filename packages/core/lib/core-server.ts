@@ -22,6 +22,7 @@ import type { LayoutStore } from "./storage/layout-store.ts";
 import type { PlaceStore } from "./storage/place-store.ts";
 import { createTerminalRequests } from "./terminals/terminal-requests.ts";
 import type { Terminals } from "./terminals/terminals.ts";
+import type { Updates } from "./updates/updates.ts";
 
 export type CoreServerOptions = {
 	log: Logger;
@@ -41,6 +42,7 @@ export type CoreServerOptions = {
 	pick(target: PickTarget): Promise<string[]>;
 	worktreeRequests: WorktreeRequestHandlers;
 	watches: WorktreeWatches;
+	updates: Updates;
 };
 
 export const createCoreServer = ({
@@ -61,6 +63,7 @@ export const createCoreServer = ({
 	recentLogs,
 	worktreeRequests,
 	watches,
+	updates,
 }: CoreServerOptions): Server<typeof coreProtocol> => {
 	const server = createServer(
 		coreProtocol,
@@ -76,6 +79,15 @@ export const createCoreServer = ({
 			}),
 			...worktreeRequests,
 			"logs.recent": () => recentLogs.list(),
+			"updates.get": () => ({ state: updates.state() }),
+			"updates.check": () => {
+				updates.check();
+				return {};
+			},
+			"updates.install": () => {
+				updates.install();
+				return {};
+			},
 			"settings.get": () => settings.current(),
 			"settings.set": (change) => {
 				settings.set(change);
@@ -127,5 +139,6 @@ export const createCoreServer = ({
 			terminals: terminals.list(worktree),
 		}),
 	);
+	updates.onChange((state) => server.emit("updates.changed", { state }));
 	return server;
 };

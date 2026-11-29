@@ -6,6 +6,7 @@ import { pluginSettingDefinitions } from "@yaa/contracts/plugin-manifest";
 import type { PickTarget } from "@yaa/contracts/process-control";
 import type { Port } from "@yaa/contracts/protocol";
 import { coreSettings } from "@yaa/contracts/settings";
+import type { UpdateState } from "@yaa/contracts/updates";
 import { createAgentContext } from "./agents/agent-context.ts";
 import { createAgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
@@ -32,6 +33,7 @@ import { createLayoutStore } from "./storage/layout-store.ts";
 import { createPlaceStore } from "./storage/place-store.ts";
 import { createPluginStore } from "./storage/plugin-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
+import { createUpdates } from "./updates/updates.ts";
 
 export type CoreOptions = {
 	dataDir: string;
@@ -45,11 +47,16 @@ export type CoreOptions = {
 	requestPluginHost(): void;
 	// Shows the system's folder picker through main.
 	pick(target: PickTarget): Promise<string[]>;
+	// Ask main to look for a release of the app, and to restart into it.
+	checkForUpdate(): void;
+	installUpdate(): void;
 };
 
 export type Core = {
 	connect(port: Port): void;
 	attachPluginHost(port: Port): void;
+	// How main says the app's own update stands.
+	reportUpdate(state: UpdateState): void;
 	// A line logged by another process.
 	log(record: LogRecord): void;
 };
@@ -62,6 +69,8 @@ export const startCore = ({
 	dev,
 	requestPluginHost,
 	pick,
+	checkForUpdate,
+	installUpdate,
 }: CoreOptions): Core => {
 	const logFile = openLogFile({
 		dir: logDir,
@@ -206,7 +215,16 @@ export const startCore = ({
 		),
 		discover: (provider, folders) => plugins.discover(provider, folders),
 	});
+	const updates = createUpdates({
+		automatic: () =>
+			coreSettings["updates.automatic"].parse(
+				settings.current().values["updates.automatic"],
+			),
+		check: checkForUpdate,
+		install: installUpdate,
+	});
 	const server = createCoreServer({
+		updates,
 		agentInspector,
 		agentContext,
 		log,
@@ -236,6 +254,7 @@ export const startCore = ({
 	return {
 		connect: server.connect,
 		attachPluginHost: plugins.attachHost,
+		reportUpdate: updates.report,
 		log: write,
 	};
 };
