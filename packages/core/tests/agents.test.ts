@@ -185,6 +185,32 @@ const signedOut = (): Stream => {
 	return ndJsonStream(toAgent.writable, toClient.readable);
 };
 
+describe("steering a running turn", () => {
+	it("sends the message into the turn and records it as steered", async () => {
+		const { events, turn } = await fakeSession((event, session) => {
+			if (event.type === "permission") {
+				void session()
+					.steer("be brief", [])
+					.then(() => session().cancel());
+			}
+		});
+		await turn("/edit");
+		expect(events.find(({ type }) => type === "capabilities")).toMatchObject({
+			steering: true,
+		});
+		expect(events).toContainEqual({
+			type: "prompt",
+			text: "be brief",
+			attachments: [],
+			steered: true,
+		});
+		expect(events).toContainEqual({
+			type: "message",
+			text: "Steered: be brief\n\n",
+		});
+	});
+});
+
 describe("openAcpSession with a signed-out agent", () => {
 	it("fails the start with how to sign in", async () => {
 		await expect(

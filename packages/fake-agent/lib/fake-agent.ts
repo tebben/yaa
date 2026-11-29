@@ -20,6 +20,21 @@ import { replyTurn } from "../turns/reply.ts";
 import { streamTurn } from "../turns/stream.ts";
 import type { TurnScript, TurnStep } from "./turn-script.ts";
 
+// The part of a steering request the fake reads: the session, and the text of
+// the first block.
+const steerParams = (raw: unknown) => {
+	const params = typeof raw === "object" && raw !== null ? raw : {};
+	const sessionId = "sessionId" in params ? String(params.sessionId) : "";
+	const prompt =
+		"prompt" in params && Array.isArray(params.prompt) ? params.prompt : [];
+	const [first] = prompt;
+	const text =
+		typeof first === "object" && first !== null && "text" in first
+			? String(first.text)
+			: "";
+	return { sessionId, text };
+};
+
 export type FakeAgentOptions = {
 	// Multiplies every step's delay; 0 plays a turn without waiting, for
 	// tests.
@@ -210,6 +225,8 @@ export const createFakeAgent = ({
 				capabilities = params.clientCapabilities ?? {};
 				return {
 					protocolVersion: PROTOCOL_VERSION,
+					// As Claude Code's adapter says it takes steering.
+					_meta: { steering: { supported: true } },
 					agentCapabilities: {
 						promptCapabilities: { image: true },
 						sessionCapabilities: { resume: {} },
@@ -245,6 +262,22 @@ export const createFakeAgent = ({
 			})
 			.onRequest("session/prompt", ({ client, params }) =>
 				prompt(client, params),
+			)
+			// Claude Code's adapter takes this extension, which the SDK has no
+			// name for; the fake plays the steered message back as text.
+			.onRequest(
+				"_session/steering",
+				steerParams,
+				async ({ client, params }) => {
+					await client.notify("session/update", {
+						sessionId: params.sessionId,
+						update: {
+							sessionUpdate: "agent_message_chunk",
+							content: { type: "text", text: `Steered: ${params.text}\n\n` },
+						},
+					});
+					return { outcome: "injected" };
+				},
 			)
 			.onNotification("session/cancel", ({ params }) => {
 				turns.get(params.sessionId)?.abort();

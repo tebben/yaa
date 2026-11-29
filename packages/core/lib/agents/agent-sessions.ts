@@ -323,6 +323,9 @@ export const createAgentSessions = ({
 		async prompt(id: string, text: string, attachments: PromptAttachment[]) {
 			(await session(id)).prompt(text, attachments);
 		},
+		async steer(id: string, text: string, attachments: PromptAttachment[]) {
+			await (await session(id)).steer(text, attachments);
+		},
 		// Ends the chat's agent and starts it again on its session, so it picks
 		// up what changed, such as the MCP servers switched off.
 		async restart(id: string) {

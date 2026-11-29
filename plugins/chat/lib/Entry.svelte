@@ -23,7 +23,12 @@ let {
 {:else}
 	{@const item = block.item}
 	{#if item.kind === "prompt"}
-		<Prompt text={item.text} attachments={item.attachments} {view} />
+		<Prompt
+			text={item.text}
+			attachments={item.attachments}
+			steered={item.steered}
+			{view}
+		/>
 	{:else if item.kind === "message"}
 		<div class="response">
 			<Markdown text={item.text} {view} {streaming} />

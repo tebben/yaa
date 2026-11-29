@@ -48,6 +48,9 @@ export type AcpSession = {
 	readonly id: string;
 	// Starts a turn.
 	prompt(text: string, attachments: readonly PromptAttachment[]): void;
+	// Sends a message into the turn that is running, which the agent reads at
+	// its next step. Where the agent has no turn running, starts one.
+	steer(text: string, attachments: readonly PromptAttachment[]): Promise<void>;
 	setConfig(configId: string, value: string): Promise<void>;
 	cancel(): void;
 	answerPermission(requestId: string, optionId: string): void;
@@ -55,6 +58,19 @@ export type AcpSession = {
 	// Removes the session from the agent's history, where the agent can.
 	delete(): Promise<void>;
 	close(): void;
+};
+
+// Whether the agent says, in the `_meta` of its `initialize` answer, that it
+// takes a message into a running turn.
+const steeringSupported = (
+	meta: Record<string, unknown> | null | undefined,
+) => {
+	const steering = meta?.["steering"];
+	return (
+		typeof steering === "object" &&
+		steering !== null &&
+		(steering as Record<string, unknown>)["supported"] === true
+	);
 };
 
 // ACP's error for a session the agent opens only once the user signs in.
@@ -200,28 +216,33 @@ export const openAcpSession = async ({
 		configOptions?: SessionConfigOption[] | null;
 		images: boolean;
 		deletes: boolean;
+		steering: boolean;
 	}> => {
-		const { agentCapabilities, authMethods = [] } = await agent.request(
-			"initialize",
-			{
-				protocolVersion: PROTOCOL_VERSION,
-				clientCapabilities: { elicitation: { form: {} } },
-				clientInfo: { name: "yaa", version: "0.0.0" },
-			},
-		);
+		const {
+			agentCapabilities,
+			authMethods = [],
+			_meta: initialized,
+		} = await agent.request("initialize", {
+			protocolVersion: PROTOCOL_VERSION,
+			clientCapabilities: { elicitation: { form: {} } },
+			clientInfo: { name: "yaa", version: "0.0.0" },
+		});
 		// A session refused for want of a sign-in fails with how to sign in.
 		const explained = (error: unknown): never => {
 			throw error instanceof RequestError && error.code === AUTH_REQUIRED
 				? signInNeeded(authMethods)
 				: error;
 		};
+		// Claude Code's adapter says it takes `_session/steering` here, an
+		// extension of ACP that sends a message into the running turn.
+		const steering = steeringSupported(initialized);
 		const images = agentCapabilities?.promptCapabilities?.image === true;
 		const deletes = agentCapabilities?.sessionCapabilities?.delete != null;
 		if (resume === undefined) {
 			const session = await agent
 				.request("session/new", setup)
 				.catch(explained);
-			return { ...session, images, deletes };
+			return { ...session, images, deletes, steering };
 		}
 		// Resuming keeps the agent's context without replaying it; an agent that
 		// can only load replays it, and the chat has it already
@@ -230,7 +251,7 @@ export const openAcpSession = async ({
 			const session = await agent
 				.request("session/resume", { ...setup, sessionId: resume })
 				.catch(explained);
-			return { ...session, sessionId: resume, images, deletes };
+			return { ...session, sessionId: resume, images, deletes, steering };
 		}
 		if (agentCapabilities?.loadSession === true) {
 			replaying = true;
@@ -240,7 +261,7 @@ export const openAcpSession = async ({
 				.finally(() => {
 					replaying = false;
 				});
-			return { ...session, sessionId: resume, images, deletes };
+			return { ...session, sessionId: resume, images, deletes, steering };
 		}
 		throw new Error("The agent cannot resume a session: start a new chat");
 	};
@@ -250,8 +271,8 @@ export const openAcpSession = async ({
 		// why.
 		throw new Error(`The agent ${await exited}`);
 	});
-	const { sessionId, images, deletes } = created;
-	emit({ type: "capabilities", images });
+	const { sessionId, images, deletes, steering } = created;
+	emit({ type: "capabilities", images, steering });
 	if (created.configOptions != null) emit(configEvent(created.configOptions));
 
 	const cancelPending = () => {
@@ -273,27 +294,53 @@ export const openAcpSession = async ({
 		emit({ type: "error", message: `The agent ${reason}` });
 	});
 
+	const startTurn = (
+		text: string,
+		attachments: readonly PromptAttachment[],
+	) => {
+		if (gone) throw new Error("The agent has exited");
+		if (running) throw new Error("A turn is already running");
+		const { blocks, sent } = promptContent(text, attachments, { images });
+		running = true;
+		emit({ type: "prompt", text, attachments: sent });
+		agent
+			.request("session/prompt", { sessionId, prompt: blocks })
+			.then(
+				({ stopReason, usage }) =>
+					emit({ type: "turn.end", stopReason, tokens: turnTokens(usage) }),
+				(error: unknown) => {
+					if (connection.signal.aborted) return;
+					emit({ type: "error", message: errorMessage(error) });
+				},
+			)
+			.finally(() => {
+				running = false;
+			});
+	};
+
 	return {
 		id: sessionId,
-		prompt(text, attachments) {
+		prompt: startTurn,
+		async steer(text, attachments) {
 			if (gone) throw new Error("The agent has exited");
-			if (running) throw new Error("A turn is already running");
+			if (!steering)
+				throw new Error("The agent cannot take a message into a running turn");
+			if (!running) {
+				startTurn(text, attachments);
+				return;
+			}
 			const { blocks, sent } = promptContent(text, attachments, { images });
-			running = true;
-			emit({ type: "prompt", text, attachments: sent });
-			agent
-				.request("session/prompt", { sessionId, prompt: blocks })
-				.then(
-					({ stopReason, usage }) =>
-						emit({ type: "turn.end", stopReason, tokens: turnTokens(usage) }),
-					(error: unknown) => {
-						if (connection.signal.aborted) return;
-						emit({ type: "error", message: errorMessage(error) });
-					},
-				)
-				.finally(() => {
-					running = false;
-				});
+			const { outcome } = await agent.request<{ outcome?: string }>(
+				"_session/steering",
+				{
+					sessionId,
+					prompt: blocks,
+					_meta: { steering: { idleBehavior: "promptRequired" } },
+				},
+			);
+			// The turn ended on the way: the message starts the next one.
+			if (outcome === "promptRequired") startTurn(text, attachments);
+			else emit({ type: "prompt", text, attachments: sent, steered: true });
 		},
 		async setConfig(configId, value) {
 			if (gone) throw new Error("The agent has exited");

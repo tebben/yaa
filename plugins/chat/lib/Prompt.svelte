@@ -7,9 +7,12 @@ import type { TranscriptView } from "./transcript-view.svelte.ts";
 let {
 	text,
 	attachments,
+	steered,
 	view,
 }: {
 	text: string;
+	// Sent into a turn that was running.
+	steered: boolean;
 	attachments: Extract<TranscriptItem, { kind: "prompt" }>["attachments"];
 	view: TranscriptView;
 } = $props();
@@ -33,6 +36,9 @@ let {
 		<p>{text}</p>
 	{/if}
 </div>
+{#if steered}
+	<p class="steered">Sent into the running turn</p>
+{/if}
 
 <style>
 /* The user's side of the conversation: a bubble at the right, as wide as its
@@ -55,6 +61,13 @@ let {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--spacing-1);
+}
+
+.steered {
+	margin-top: var(--spacing-0_5);
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
+	text-align: right;
 }
 
 p {

@@ -44,6 +44,10 @@ export const createAgentRequests = ({
 		agents.prompt(sessionId, text, attachments);
 		return {};
 	},
+	"agent.steer": async ({ sessionId, text, attachments }) => {
+		await agents.steer(sessionId, text, attachments);
+		return {};
+	},
 	"agent.setConfig": async ({ sessionId, configId, value }) => {
 		await agents.setConfig(sessionId, configId, value);
 		return {};

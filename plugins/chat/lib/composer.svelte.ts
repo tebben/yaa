@@ -39,6 +39,9 @@ type ComposerOptions = {
 // sets up.
 export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 	const drafts = new SvelteMap<string, Draft>();
+	// What was sent while a turn ran, in order, per chat: it goes out as the
+	// turn ends.
+	const queues = new SvelteMap<string, readonly Draft[]>();
 	let input: HTMLTextAreaElement | undefined;
 	// The next input to mount takes focus.
 	let wanted = false;
@@ -48,6 +51,7 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 	let selected = $state(0);
 
 	const draft = $derived(drafts.get(session()?.id ?? "") ?? EMPTY);
+	const queued = $derived(queues.get(session()?.id ?? "") ?? []);
 	const suggestions = $derived(
 		draft.text === dismissed
 			? []
@@ -78,20 +82,89 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 		else editField(input);
 	};
 
-	// While a turn runs the draft stays, to be sent after it.
-	const send = () => {
-		const shown = session();
-		if (shown === undefined || shown.transcript.running) return;
-		const sent = draft;
-		if (sent.text.trim() === "" && sent.attachments.length === 0) return;
-		drafts.delete(shown.id);
+	const post = (id: string, sent: Draft) => {
 		panel.agents
-			.prompt(shown.id, sent.text, sent.attachments)
+			.prompt(id, sent.text, sent.attachments)
 			.catch((reason: unknown) => {
-				if (!drafts.has(shown.id)) drafts.set(shown.id, sent);
+				// What could not go goes back first, to be sent again.
+				queues.set(id, [sent, ...(queues.get(id) ?? [])]);
 				failed(reason);
 			});
 	};
+
+	// Sends the draft, or while a turn runs queues it, to go out when the turn
+	// ends.
+	const send = () => {
+		const shown = session();
+		if (shown === undefined) return;
+		const sent = draft;
+		if (sent.text.trim() === "" && sent.attachments.length === 0) return;
+		drafts.delete(shown.id);
+		if (shown.transcript.running) {
+			queues.set(shown.id, [...(queues.get(shown.id) ?? []), sent]);
+		} else post(shown.id, sent);
+	};
+
+	// Sends a message into the turn that is running: the queued one at `index`,
+	// or without one the draft or, with none written, the first of the queue.
+	const steer = (index?: number) => {
+		const shown = session();
+		if (shown === undefined || !shown.transcript.steering) return;
+		const queue = queues.get(shown.id) ?? [];
+		const writing = draft.text.trim() !== "" || draft.attachments.length > 0;
+		const at = index ?? (writing ? undefined : 0);
+		const sent = at === undefined ? draft : queue[at];
+		if (sent === undefined) return;
+		if (at === undefined) drafts.delete(shown.id);
+		else
+			queues.set(
+				shown.id,
+				queue.filter((_, place) => place !== at),
+			);
+		panel.agents
+			.steer(shown.id, sent.text, sent.attachments)
+			.catch((reason: unknown) => {
+				queues.set(shown.id, [sent, ...(queues.get(shown.id) ?? [])]);
+				failed(reason);
+			});
+	};
+
+	// A queued message goes back into the prompt to be changed, in front of
+	// what is written.
+	const recall = (index: number) => {
+		const shown = session();
+		const queue = shown && queues.get(shown.id);
+		const recalled = queue?.[index];
+		if (shown === undefined || queue === undefined || recalled === undefined) {
+			return;
+		}
+		queues.set(
+			shown.id,
+			queue.filter((_, at) => at !== index),
+		);
+		write(shown.id, {
+			text: [recalled.text, draft.text]
+				.filter((part) => part !== "")
+				.join("\n"),
+			attachments: [...recalled.attachments, ...draft.attachments],
+		});
+		focus();
+	};
+
+	// The queue goes out one message at a time as turns end, unless the turn
+	// was stopped or failed: then what was queued waits for a word.
+	$effect(() => {
+		for (const [id, queue] of queues) {
+			const chat = session();
+			if (chat?.id !== id || chat.transcript.running) continue;
+			const last = chat.transcript.items.at(-1)?.kind;
+			const [next, ...rest] = queue;
+			if (next === undefined || last === "stopped" || last === "error")
+				continue;
+			queues.set(id, rest);
+			post(id, next);
+		}
+	});
 
 	const accept = (name = suggestions[current]?.name) => {
 		if (name === undefined) return;
@@ -116,6 +189,12 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 		selected = (current + suggestions.length + step) % suggestions.length;
 	};
 	bind(() => focused, { "chat.send": send });
+	bind(() => focused && (session()?.transcript.steering ?? false), {
+		"chat.steer": steer,
+	});
+	bind(() => focused && draft.text === "" && queued.length > 0, {
+		"chat.recallQueued": () => recall(queued.length - 1),
+	});
 	bind(() => focused && suggestions.length > 0, {
 		"chat.acceptSuggestion": () => accept(),
 		"chat.dismissSuggestions": () => {
@@ -126,6 +205,22 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 	return {
 		get draft() {
 			return draft;
+		},
+		// What waits for the turn to end.
+		get queued() {
+			return queued;
+		},
+		steer,
+		recall,
+		unqueue(index: number) {
+			const shown = session();
+			const queue = shown && queues.get(shown.id);
+			if (shown && queue) {
+				queues.set(
+					shown.id,
+					queue.filter((_, at) => at !== index),
+				);
+			}
 		},
 		get suggestions() {
 			return suggestions;

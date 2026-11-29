@@ -66,6 +66,13 @@ export const createPanelAgents = ({
 			attachments: [...attachments],
 		});
 	},
+	async steer(sessionId, text, attachments) {
+		await client.request("agent.steer", {
+			sessionId,
+			text,
+			attachments: [...attachments],
+		});
+	},
 	async cancel(sessionId) {
 		await client.request("agent.cancel", { sessionId });
 	},

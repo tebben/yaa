@@ -80,7 +80,7 @@ A line under the last message of a response in `textMuted` at `xs`, hidden until
 
 ## Composer (chat input)
 - Context chips (files, issues), `@` autocomplete, `/` for commands and skills.
-- Queued messages with a Steer action. Hints: Enter queues, Ctrl+Enter steers, Esc stops.
+- Queued messages as strips joined to the top of the composer, `menu` coloured with a hairline, each with its first line, Steer now (where the agent takes it), change and remove. The prompt's placeholder says Enter queues and, where it steers, Ctrl+Enter steers. A steered message is a bubble with a muted line under it.
 - Edited-files bar with a Review action.
 - Rounded (`radius.composer`) on `raised`. Under the text: attach, a menu button for each of permissions, mode, model and effort (a ghost button with its value and a chevron, whose menu opens upward from it as an overlay: the description under each value, the agent's note at its right, the current one checked), the counts of MCP servers and skills, the context meter ring, and a round send button in `accent`, which turns into stop while running.
 - Drafts survive switching worktrees.
