@@ -83,6 +83,14 @@
 				"panel": "chat"
 			},
 			{
+				"id": "chat.steer",
+				"panel": "chat"
+			},
+			{
+				"id": "chat.recallQueued",
+				"panel": "chat"
+			},
+			{
 				"id": "chat.pageUp",
 				"panel": "chat"
 			},
@@ -118,6 +126,16 @@
 			{
 				"key": "enter",
 				"command": "chat.send",
+				"when": "inputFocus"
+			},
+			{
+				"key": "ctrl+enter",
+				"command": "chat.steer",
+				"when": "inputFocus"
+			},
+			{
+				"key": "alt+arrowup",
+				"command": "chat.recallQueued",
 				"when": "inputFocus"
 			},
 			{

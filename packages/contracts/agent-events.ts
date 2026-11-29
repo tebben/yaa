@@ -146,12 +146,19 @@ const sentAttachment = z.discriminatedUnion("type", [
 
 const events = z.discriminatedUnion("type", [
 	// What the agent takes in a prompt, sent once when the session opens.
-	z.object({ type: z.literal("capabilities"), images: z.boolean() }),
+	z.object({
+		type: z.literal("capabilities"),
+		images: z.boolean(),
+		// Whether a message can be sent into a running turn.
+		steering: z.boolean().optional(),
+	}),
 	// What the user sent, which starts a turn.
 	z.object({
 		type: z.literal("prompt"),
 		text: z.string(),
 		attachments: z.array(sentAttachment),
+		// Sent into a turn that was running, not as the start of one.
+		steered: z.boolean().optional(),
 	}),
 	z.object({ type: z.literal("message"), text: z.string() }),
 	z.object({ type: z.literal("thinking"), text: z.string() }),

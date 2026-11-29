@@ -4,6 +4,7 @@ import AttachmentChip from "./AttachmentChip.svelte";
 import ComposerBar from "./ComposerBar.svelte";
 import type { ChatPanelController } from "./chat-panel.svelte.ts";
 import type { Composer } from "./composer.svelte.ts";
+import QueueStrip from "./QueueStrip.svelte";
 import Suggestions from "./Suggestions.svelte";
 import type { Transcript } from "./transcript.ts";
 
@@ -45,6 +46,13 @@ let {
 	{/if}
 	<div class="frame">
 		<div class="column">
+			<QueueStrip
+				queued={composer.queued}
+				steering={transcript.steering && transcript.running}
+				onsteer={composer.steer}
+				onrecall={composer.recall}
+				onremove={composer.unqueue}
+			/>
 			<div class="box">
 				{#if composer.draft.attachments.length > 0}
 					<div class="attachments">
@@ -58,7 +66,11 @@ let {
 				{/if}
 				<textarea
 					rows="1"
-					placeholder="Message the agent. / for commands."
+					placeholder={transcript.running
+						? transcript.steering
+							? "Queue a follow-up. Ctrl Enter sends it into the turn."
+							: "Queue a follow-up for when the turn ends."
+						: "Message the agent. / for commands."}
 					aria-label="Prompt"
 					bind:value={() => composer.draft.text, composer.setText}
 					{@attach composer.input}

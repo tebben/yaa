@@ -203,6 +203,14 @@ export type PanelAgents = {
 		text: string,
 		attachments: readonly PromptAttachment[],
 	): Promise<void>;
+	// Sends a message into the turn that is running, for an agent that takes
+	// one (`capabilities.steering` of its events); rejects for one that does
+	// not.
+	steer(
+		sessionId: string,
+		text: string,
+		attachments: readonly PromptAttachment[],
+	): Promise<void>;
 	cancel(sessionId: string): Promise<void>;
 	// Ends the chat's agent and starts it again on the same session, so it
 	// picks up what changed. Refused while a turn runs.

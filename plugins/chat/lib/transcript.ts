@@ -20,6 +20,8 @@ export type TranscriptItem = {
 			kind: "prompt";
 			text: string;
 			attachments: Event<"prompt">["attachments"];
+			// Sent into a turn that was running.
+			steered: boolean;
 	  }
 	| {
 			kind: "message" | "thinking";
@@ -83,6 +85,8 @@ export type Transcript = {
 	config: readonly ConfigOption[];
 	// Whether the agent takes images in a prompt.
 	images: boolean;
+	// Whether it takes a message into a running turn.
+	steering: boolean;
 	// From the turn's start to its end or error, and while the agent starts
 	// again to resume the session.
 	running: boolean;
@@ -100,6 +104,7 @@ export const EMPTY_TRANSCRIPT: Transcript = {
 	commands: [],
 	config: [],
 	images: false,
+	steering: false,
 	running: false,
 	turnStart: undefined,
 };
@@ -267,6 +272,7 @@ const apply = (draft: Draft, event: AgentEvent) => {
 		// Sent when the session opens, which ends a resume.
 		case "capabilities":
 			draft.images = event.images;
+			draft.steering = event.steering === true;
 			draft.running = false;
 			break;
 		case "resuming":
@@ -291,9 +297,13 @@ const apply = (draft: Draft, event: AgentEvent) => {
 				kind: "prompt",
 				text: event.text,
 				attachments: event.attachments,
+				steered: event.steered === true,
 			});
+			// A message sent into a turn starts nothing.
+			if (!draft.running) {
+				draft.turnStart = { at, cost: draft.usage?.cost?.amount };
+			}
 			draft.running = true;
-			draft.turnStart = { at, cost: draft.usage?.cost?.amount };
 			break;
 		case "message":
 		case "thinking":

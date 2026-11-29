@@ -85,6 +85,16 @@ export const agentRequests = {
 		}),
 		result: z.object({}),
 	},
+	// Sends a message into the turn that is running, where the agent takes
+	// one (`capabilities.steering`); refused where it does not.
+	"agent.steer": {
+		params: z.object({
+			sessionId: z.string(),
+			text: z.string(),
+			attachments: z.array(promptAttachment),
+		}),
+		result: z.object({}),
+	},
 	// Sets one of the session's config options, such as its model; the
 	// options as they are then arrive as a `config` event.
 	"agent.setConfig": {
