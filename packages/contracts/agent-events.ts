@@ -65,18 +65,25 @@ const configChoice = choice.extend({
 });
 
 // One field of an agent question, from the JSON Schema of an ACP form
-// elicitation. A choice with `multiple` takes several values.
+// elicitation. `description` says more than the title does, as Claude Code
+// puts the question itself there when it asks several. A choice with
+// `multiple` takes several values; `other` names the text field that lets
+// the user answer in words instead, which the agent sends beside a choice.
+const described = { description: z.string().optional() };
+
 export const questionField = z.discriminatedUnion("kind", [
 	z.object({
 		kind: z.literal("text"),
 		name: z.string(),
 		title: z.string(),
+		...described,
 		required: z.boolean(),
 	}),
 	z.object({
 		kind: z.literal("number"),
 		name: z.string(),
 		title: z.string(),
+		...described,
 		required: z.boolean(),
 		integer: z.boolean(),
 	}),
@@ -84,15 +91,18 @@ export const questionField = z.discriminatedUnion("kind", [
 		kind: z.literal("boolean"),
 		name: z.string(),
 		title: z.string(),
+		...described,
 		required: z.boolean(),
 	}),
 	z.object({
 		kind: z.literal("choice"),
 		name: z.string(),
 		title: z.string(),
+		...described,
 		required: z.boolean(),
 		multiple: z.boolean(),
-		choices: z.array(choice),
+		choices: z.array(choice.extend(described)),
+		other: z.object({ name: z.string(), ...described }).optional(),
 	}),
 ]);
 

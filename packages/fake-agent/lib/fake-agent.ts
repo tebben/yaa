@@ -12,6 +12,7 @@ import {
 	type SessionConfigOption,
 	type Stream,
 } from "@agentclientprotocol/sdk/unstable";
+import { askTurn } from "../turns/ask.ts";
 import { editTurn } from "../turns/edit.ts";
 import { failingTurn } from "../turns/failing.ts";
 import { markdownTurn } from "../turns/markdown.ts";
@@ -27,6 +28,7 @@ export type FakeAgentOptions = {
 
 const scripts: readonly TurnScript[] = [
 	editTurn,
+	askTurn,
 	markdownTurn,
 	streamTurn,
 	failingTurn,

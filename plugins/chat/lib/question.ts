@@ -46,5 +46,68 @@ export const answerValues = (
 			answer[field.name] = chosen(value);
 		} else answer[field.name] = value;
 	}
+	// The words that go with a choice, in a field of their own.
+	for (const field of fields) {
+		const other = field.kind === "choice" ? field.other : undefined;
+		const words = other && values[other.name];
+		if (other && typeof words === "string" && words !== "") {
+			answer[other.name] = words;
+		}
+	}
 	return answer;
+};
+
+// What a step of the question asks: the field's own description when it has
+// one, as Claude Code writes its question there when it asks several; the
+// message when there is one field; else the field's title.
+export const stepText = (
+	message: string,
+	fields: readonly QuestionField[],
+	index: number,
+): string => {
+	const field = fields[index];
+	if (field?.description) return field.description;
+	return fields.length === 1 ? message : (field?.title ?? message);
+};
+
+const filled = (value: FieldValues[string] | undefined) =>
+	value !== undefined &&
+	value !== "" &&
+	!(Array.isArray(value) && value.length === 0);
+
+// Whether the field has what it needs: nothing, unless it is required, then
+// a value or, for a choice that takes words too, the words.
+export const hasAnswer = (field: QuestionField, values: FieldValues): boolean =>
+	!field.required ||
+	filled(values[field.name]) ||
+	(field.kind === "choice" &&
+		field.other !== undefined &&
+		filled(values[field.other.name]));
+
+// What was chosen or written for a field, as words, for the line that says
+// what was answered.
+export const answerWords = (
+	field: QuestionField,
+	values: FieldValues,
+): string[] => {
+	const value = values[field.name];
+	const words =
+		field.kind === "choice"
+			? chosen(value).map(
+					(choice) =>
+						field.choices.find((option) => option.value === choice)?.label ??
+						choice,
+				)
+			: field.kind === "boolean"
+				? value === undefined
+					? []
+					: [value === true ? "Yes" : "No"]
+				: typeof value === "string" && value !== ""
+					? [value]
+					: [];
+	const other =
+		field.kind === "choice" && field.other !== undefined
+			? values[field.other.name]
+			: undefined;
+	return typeof other === "string" && other !== "" ? [...words, other] : words;
 };

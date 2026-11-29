@@ -441,6 +441,48 @@ describe("normalizeQuestion", () => {
 		]);
 	});
 
+	it("keeps descriptions and folds the free-text field that follows a choice into it", () => {
+		const { fields } = normalizeQuestion({
+			type: "object",
+			properties: {
+				question_0: {
+					type: "string",
+					title: "Library",
+					description: "Which library should we use?",
+					oneOf: [
+						{ const: "dayjs", title: "dayjs", description: "Small" },
+						{ const: "luxon", title: "luxon" },
+					],
+				},
+				question_0_custom: {
+					type: "string",
+					title: "Other",
+					description: "Type your own answer",
+				},
+				note: { type: "string", title: "Note" },
+			},
+		});
+		expect(fields).toEqual([
+			{
+				kind: "choice",
+				name: "question_0",
+				title: "Library",
+				description: "Which library should we use?",
+				required: false,
+				multiple: false,
+				choices: [
+					{ value: "dayjs", label: "dayjs", description: "Small" },
+					{ value: "luxon", label: "luxon" },
+				],
+				other: {
+					name: "question_0_custom",
+					description: "Type your own answer",
+				},
+			},
+			{ kind: "text", name: "note", title: "Note", required: false },
+		]);
+	});
+
 	it("names the properties it cannot show", () => {
 		const { fields, unsupported } = normalizeQuestion({
 			properties: { when: { type: "object" } },
