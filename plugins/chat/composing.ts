@@ -1,1 +1,7 @@
-export { commandQuery, suggestCommands } from "./lib/suggestions.ts";
+export {
+	commandQuery,
+	mentionQuery,
+	suggestCommands,
+	suggestFiles,
+	withoutMention,
+} from "./lib/suggestions.ts";

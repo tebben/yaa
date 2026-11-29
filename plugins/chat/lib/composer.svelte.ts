@@ -3,7 +3,15 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import { editField } from "@yaa/ui/focus";
 import { SvelteMap } from "svelte/reactivity";
 import type { Session } from "./sessions.svelte.ts";
-import { suggestCommands } from "./suggestions.ts";
+import {
+	mentionQuery,
+	suggestCommands,
+	suggestFiles,
+	withoutMention,
+} from "./suggestions.ts";
+
+// One line of the list that opens over the prompt: a command or a file.
+export type Suggestion = { name: string; label: string; description: string };
 
 export type Draft = { text: string; attachments: PromptAttachment[] };
 
@@ -52,10 +60,29 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 
 	const draft = $derived(drafts.get(session()?.id ?? "") ?? EMPTY);
 	const queued = $derived(queues.get(session()?.id ?? "") ?? []);
-	const suggestions = $derived(
+	// The files of the worktree, read each time a mention is started.
+	let files = $state.raw<readonly string[]>([]);
+	let mentioning = false;
+	const mention = $derived(mentionQuery(draft.text));
+	const suggestions = $derived<readonly Suggestion[]>(
 		draft.text === dismissed
 			? []
-			: suggestCommands(draft.text, session()?.transcript.commands ?? []),
+			: mention !== undefined
+				? suggestFiles(mention, files).map((path) => {
+						const at = path.lastIndexOf("/");
+						return {
+							name: path,
+							label: path.slice(at + 1),
+							description: at < 0 ? "" : path.slice(0, at),
+						};
+					})
+				: suggestCommands(draft.text, session()?.transcript.commands ?? []).map(
+						({ name, description }) => ({
+							name,
+							label: `/${name}`,
+							description,
+						}),
+					),
 	);
 	// The list can shrink under the selection.
 	const current = $derived(Math.min(selected, suggestions.length - 1));
@@ -67,6 +94,13 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 		const id = session()?.id;
 		if (id === undefined) return;
 		selected = 0;
+		const starting = mentionQuery(text) !== undefined;
+		if (starting && !mentioning) {
+			panel.git.files().then((found) => {
+				files = found.files;
+			}, failed);
+		}
+		mentioning = starting;
 		write(id, { text });
 	};
 	const attach = (attachments: readonly PromptAttachment[]) => {
@@ -166,9 +200,15 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 		}
 	});
 
+	// Takes the suggestion: a command goes into the prompt, and a file the
+	// user mentioned becomes an attachment, with the mention taken out.
 	const accept = (name = suggestions[current]?.name) => {
 		if (name === undefined) return;
-		setText(`/${name} `);
+		if (mention === undefined) setText(`/${name} `);
+		else {
+			setText(withoutMention(draft.text));
+			attach([{ type: "file", path: `${panel.worktree.path}/${name}` }]);
+		}
 		focus();
 	};
 

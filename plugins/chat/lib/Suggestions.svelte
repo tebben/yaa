@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { Suggestion } from "./composer.svelte.ts";
+
 // The slash commands and skills that match what is typed, over the composer.
 // Keys move and accept; the list takes no focus, so typing goes on.
 let {
@@ -6,13 +8,13 @@ let {
 	selected,
 	onaccept,
 }: {
-	commands: readonly { name: string; description: string }[];
+	commands: readonly Suggestion[];
 	selected: number;
 	onaccept: (name: string) => void;
 } = $props();
 </script>
 
-<div class="suggestions" role="listbox" aria-label="Commands">
+<div class="suggestions" role="listbox" aria-label="Suggestions">
 	{#each commands as command, index (command.name)}
 		<button
 			type="button"
@@ -25,7 +27,7 @@ let {
 				? (node: Element) => node.scrollIntoView({ block: "nearest" })
 				: undefined}
 		>
-			<span class="name">/{command.name}</span>
+			<span class="name">{command.label}</span>
 			<span class="description">{command.description}</span>
 		</button>
 	{/each}

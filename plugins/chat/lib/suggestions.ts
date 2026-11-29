@@ -17,3 +17,21 @@ export const suggestCommands = <C extends SlashCommand>(
 	const matches = fuzzyMatch(query, commands, ({ name }) => name);
 	return matches.length === 1 && matches[0]?.name === query ? [] : matches;
 };
+
+// What is typed of a file mention: an `@` that starts a word at the end of
+// the draft, and what follows it.
+export const mentionQuery = (draft: string): string | undefined =>
+	/(?:^|\s)@(\S*)$/.exec(draft)?.[1];
+
+// The draft without the mention being typed at its end.
+export const withoutMention = (draft: string): string =>
+	draft.replace(/(^|\s)@\S*$/, "$1");
+
+// The most files a mention lists.
+const MENTION_LIMIT = 50;
+
+// The files to suggest for what is typed after `@`, best first.
+export const suggestFiles = (
+	query: string,
+	files: readonly string[],
+): string[] => fuzzyMatch(query, files, (path) => path).slice(0, MENTION_LIMIT);
