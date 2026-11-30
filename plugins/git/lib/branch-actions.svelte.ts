@@ -36,7 +36,7 @@ export const createBranchActions = ({
 		}
 		ask({
 			title: `Force push over ${upstream.name}?`,
-			detail: `Its ${upstream.behind === 1 ? "commit that is" : `${upstream.behind} commits that are`} not here ${upstream.behind === 1 ? "was" : "were"} on this branch before, as before a rebase. The push is refused if someone has pushed since the last fetch.`,
+			detail: `Commits only it has: ${upstream.behind}. This branch had them before, as before a rebase. The push is refused if someone has pushed since the last fetch.`,
 			action: "Force push",
 			run: () => void repo.run(...step.runs),
 		});

@@ -9,6 +9,7 @@ import { tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import { createBranchActions, type Question } from "./branch-actions.svelte.ts";
 import { changeRows } from "./change-rows.ts";
+import { coalesce } from "./coalesce.ts";
 import { createConflictActions } from "./conflict-actions.svelte.ts";
 import { createRepo } from "./repo.svelte.ts";
 import { createStashes } from "./stashes.svelte.ts";
@@ -27,42 +28,30 @@ export const createGitPanel = (panel: PanelContext) => {
 	const closed = new SvelteSet<string>();
 	// What waits for an answer, and the row it was asked from.
 	let question = $state.raw<Question & { from: number }>();
-	let reading: Promise<void> | undefined;
-	let again = false;
-	const refresh = () => {
-		if (reading !== undefined) {
-			again = true;
-			return reading;
-		}
-		reading = (async () => {
-			try {
-				do {
-					again = false;
-					const unwatched = await watching.started().then(
-						() => undefined,
-						(error: unknown) =>
-							`Not updating on changes: ${errorMessage(error)}`,
-					);
-					const [found, state, list] = await Promise.all([
-						panel.git.changes(),
-						panel.git.state(),
-						panel.git.stashes(),
-					]);
-					changes = found;
-					repo.read(state);
-					stashes.read(list);
-					problem = unwatched;
-				} while (again);
-			} catch (error) {
-				problem = errorMessage(error);
-			} finally {
-				reading = undefined;
-			}
-		})();
-		return reading;
-	};
 	const fail = (reason: string) => {
 		problem = reason;
+	};
+	const unread = (error: unknown) => fail(errorMessage(error));
+	const readChanges = coalesce(async () => {
+		const unwatched = await watching.started().then(
+			() => undefined,
+			(error: unknown) => `Not updating on changes: ${errorMessage(error)}`,
+		);
+		changes = await panel.git.changes();
+		problem = unwatched;
+	}, unread);
+	// Apart from the changes, which staging waits for and this takes longer
+	// than.
+	const readRepo = coalesce(async () => {
+		const [state, list] = await Promise.all([
+			panel.git.state(),
+			panel.git.stashes(),
+		]);
+		repo.read(state);
+		stashes.read(list);
+	}, unread);
+	const refresh = async () => {
+		await Promise.all([readChanges(), readRepo()]);
 	};
 	// The changes' rows, which the list keys move between.
 	let list: HTMLElement | undefined;
@@ -104,7 +93,8 @@ export const createGitPanel = (panel: PanelContext) => {
 		problem = undefined;
 		try {
 			await task();
-			await refresh();
+			void readRepo();
+			await readChanges();
 		} catch (error) {
 			problem = errorMessage(error);
 		} finally {
@@ -283,8 +273,9 @@ export const createGitPanel = (panel: PanelContext) => {
 		get problem() {
 			return problem ?? repo.problem;
 		},
+		// Staging goes on while a fetch or push does.
 		get busy() {
-			return busy || repo.busy;
+			return busy;
 		},
 		get tree() {
 			return tree;

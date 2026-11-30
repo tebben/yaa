@@ -19,7 +19,6 @@ export type Conflicted = {
 	sides: RepoState["sides"];
 	// Undefined once the file is no longer conflicted.
 	change: GitChange | undefined;
-	state: RepoState;
 	texts: Record<"base" | "current" | "incoming", string | undefined>;
 };
 
@@ -58,6 +57,11 @@ export const createMerge = ({
 		chat = sessionId;
 	}, fail);
 	let generation = 0;
+	// The checkout's state as last read, for what the agent is told. Beside
+	// `file`, which a fetch must not change.
+	let state: RepoState | undefined;
+	// Each editor's command behind the buttons over its conflicts.
+	const commands = new WeakMap<editor.IStandaloneCodeEditor, string | null>();
 
 	const load = async () => {
 		const wanted = untrack(path);
@@ -67,7 +71,7 @@ export const createMerge = ({
 			return;
 		}
 		try {
-			const [changes, state, ...texts] = await Promise.all([
+			const [changes, found, ...texts] = await Promise.all([
 				panel.git.changes(),
 				panel.git.state(),
 				panel.git.read("base", wanted),
@@ -76,13 +80,13 @@ export const createMerge = ({
 			]);
 			if (revision !== generation) return;
 			const [from, current, incoming] = texts.map(textOf);
+			state = found;
 			const next: Conflicted = {
 				path: wanted,
-				sides: state.sides,
+				sides: found.sides,
 				change: changes.find(
 					(change) => change.path === wanted && change.unstaged === "unmerged",
 				),
-				state,
 				texts: { base: from, current, incoming },
 			};
 			// An unchanged one keeps the panes as they are scrolled.
@@ -151,10 +155,13 @@ export const createMerge = ({
 			return;
 		}
 		const { current, incoming } = shown.sides;
-		const command = target.addCommand(
-			0,
-			(_accessor, index: number, which: Take) => take(index, which),
-		);
+		let command = commands.get(target);
+		if (command === undefined) {
+			command = target.addCommand(0, (_accessor, index: number, which: Take) =>
+				take(index, which),
+			);
+			commands.set(target, command);
+		}
 		const marks = target.createDecorationsCollection();
 		const whole = (from: number, to: number, className: string) =>
 			from > to
@@ -284,13 +291,13 @@ export const createMerge = ({
 		},
 		async askAgent() {
 			const shown = file;
-			if (shown?.change === undefined) return;
+			if (shown?.change === undefined || state === undefined) return;
 			if (chat === undefined) {
 				fail(new Error("Start a chat to resolve conflicts with an agent"));
 				return;
 			}
 			await panel.agents
-				.prompt(chat, resolveRequest(shown.state, [shown.change]), [])
+				.prompt(chat, resolveRequest(state, [shown.change]), [])
 				.catch(fail);
 		},
 	};

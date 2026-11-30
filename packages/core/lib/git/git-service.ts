@@ -125,14 +125,15 @@ export const createGitService = (
 		// Without optional locks, status leaves the index alone, so a watcher
 		// that reads it after a change does not cause the next one.
 		async status(dir) {
-			const output = await run(dir, [
-				"--no-optional-locks",
-				"status",
-				"--porcelain=v2",
-				"--branch",
+			const [output, stopped] = await Promise.all([
+				run(dir, [
+					"--no-optional-locks",
+					"status",
+					"--porcelain=v2",
+					"--branch",
+				]),
+				gitDirs(dir).then(({ own }) => readOperation(repository, dir, own)),
 			]);
-			const { own } = await gitDirs(dir);
-			const stopped = await readOperation(repository, dir, own);
 			return {
 				...parseStatus(output),
 				operation: stopped?.operation ?? null,

@@ -43,7 +43,7 @@ const count = $derived(git.count(section));
 			icon={Archive}
 			label="Stash all changes, named by the typed message"
 			shortcut={git.keysFor("git.stash")}
-			disabled={git.busy || !git.hasChanges}
+			disabled={git.repo.busy || !git.hasChanges}
 			onclick={git.stash}
 		/>
 		<IconButton

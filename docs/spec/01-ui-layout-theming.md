@@ -106,7 +106,7 @@ Each follows the leader. A capital is the letter with Shift. A panel's own keys 
 | c code (editor) | m Markdown read view, o table of contents; in the merge view: n next conflict, p previous, h take current, l take incoming, b take both, r mark resolved |
 | d debug | d go to panel, l filter by level, s by source, w by worktree |
 | f file | f go to file, s save; in the files panel: n new, r rename, d delete, / filter, i show ignored |
-| g git | g go to panel, a stage all; in the git panel: s stage or unstage, x discard, c commit, m generate the message, t list or tree, f fetch, p publish, push or pull, u update from the default branch, M merge a branch, R rebase onto one, z stash, v mark resolved, r resolve with agent, o continue, q abort |
+| g git | g go to panel, h go to the graph, a stage all; in the graph: i the commit's card, y copy its hash, w open it on the web, b this branch or all, f fetch; in the git panel: s stage or unstage, x discard, c commit, m generate the message, t list or tree, f fetch, p publish, push or pull, u update from the default branch, M merge a branch, R rebase onto one, z stash, v mark resolved, r resolve with agent, o continue, q abort |
 | l layout | a add panel, g go to panel, s then h j k l add a panel on that side; h j k l focus; H J K L resize; n next tab, p previous tab; z full screen, x close panel |
 | m MCP and skills | m go to panel, r read again, l choose where to switch |
 | p project | a add, d remove from the list, s search |

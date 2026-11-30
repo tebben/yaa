@@ -31,15 +31,19 @@ const waiting = $derived(git.conflicts.files.length);
 			<div class="actions">
 				<Button
 					variant="primary"
-					disabled={git.busy || waiting > 0}
+					disabled={git.repo.busy || waiting > 0}
 					onclick={git.conflicts.proceed}
 				>
 					Continue
 				</Button>
 				{#if operation.kind !== "merge"}
-					<Button disabled={git.busy} onclick={git.conflicts.skip}>Skip</Button>
+					<Button disabled={git.repo.busy} onclick={git.conflicts.skip}>
+						Skip
+					</Button>
 				{/if}
-				<Button disabled={git.busy} onclick={git.conflicts.abort}>Abort</Button>
+				<Button disabled={git.repo.busy} onclick={git.conflicts.abort}>
+					Abort
+				</Button>
 			</div>
 		{/if}
 		{#if waiting > 0}

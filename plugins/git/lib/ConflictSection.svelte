@@ -53,7 +53,7 @@ const open = $derived(git.isOpen("conflicts"));
 									icon={Check}
 									label={`Mark ${file.path} resolved`}
 									shortcut={git.keysFor("git.markResolved")}
-									disabled={git.busy}
+									disabled={git.repo.busy}
 									onclick={() => git.conflicts.markResolved(file.path)}
 								/>
 							{/snippet}

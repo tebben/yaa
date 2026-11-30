@@ -1,5 +1,7 @@
 <script lang="ts">
+import ArrowDown from "@lucide/svelte/icons/arrow-down";
 import ArrowUp from "@lucide/svelte/icons/arrow-up";
+import CloudUpload from "@lucide/svelte/icons/cloud-upload";
 import GitBranch from "@lucide/svelte/icons/git-branch";
 import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 import { Button, Icon, IconButton } from "@yaa/ui";
@@ -9,10 +11,8 @@ import type { GitPanelController } from "./git-panel.svelte.ts";
 let { git }: { git: GitPanelController } = $props();
 const state = $derived(git.repo.state);
 const upstream = $derived(state?.upstream);
-// With changes to commit the foot's button commits, so pushing is here.
-const pushHere = $derived(
-	git.hasChanges && git.branch.step?.kind === "push" && upstream,
-);
+// With changes to commit the foot's button commits, so syncing is here.
+const syncHere = $derived(git.hasChanges ? git.branch.step : undefined);
 </script>
 
 {#if state}
@@ -27,14 +27,23 @@ const pushHere = $derived(
 				<span class="upstream">→ {upstream.name}</span>
 			{/if}
 		</span>
-		{#if pushHere}
+		{#if syncHere}
 			<Button
 				disabled={git.repo.busy}
-				title={`Push to ${pushHere.name}`}
+				title={syncHere.label}
 				onclick={git.branch.syncNow}
 			>
-				<Icon icon={ArrowUp} class="size-3.5" />
-				{pushHere.ahead}
+				{#if upstream}
+					<Icon icon={ArrowUp} class="size-3.5" />
+					{upstream.ahead}
+					{#if upstream.behind > 0}
+						<Icon icon={ArrowDown} class="size-3.5" />
+						{upstream.behind}
+					{/if}
+				{:else}
+					<Icon icon={CloudUpload} class="size-3.5" />
+					Publish
+				{/if}
 			</Button>
 		{:else if upstream && (upstream.ahead > 0 || upstream.behind > 0)}
 			<span class="counts" title={`Ahead of and behind ${upstream.name}`}>

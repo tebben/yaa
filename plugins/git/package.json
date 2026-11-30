@@ -6,6 +6,7 @@
 	"exports": {
 		"./ui": "./ui.ts",
 		"./rows": "./rows.ts",
+		"./graph": "./graph.ts",
 		"./sync": "./sync.ts",
 		"./plugin.json": "./plugin.json"
 	},

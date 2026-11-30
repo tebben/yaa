@@ -79,12 +79,6 @@ const showsText = $derived(
 	container-type: inline-size;
 }
 
-/* Under the merge view's sides, which take two thirds as much again. */
-.result {
-	flex-basis: 0;
-	flex-grow: 3;
-}
-
 .header {
 	height: 100%;
 }
@@ -94,6 +88,11 @@ const showsText = $derived(
 	flex: 1;
 	flex-direction: column;
 	min-height: 0;
+}
+
+/* The merged text gets more room than the sides above it. */
+.code.result {
+	flex: 3;
 }
 
 .code :global(.text) {

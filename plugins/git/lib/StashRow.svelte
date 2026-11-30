@@ -42,21 +42,21 @@ const askDrop = () =>
 			size="row"
 			icon={ArrowDownToLine}
 			label="Apply, and keep the stash"
-			disabled={git.busy}
+			disabled={git.repo.busy}
 			onclick={() => apply(false)}
 		/>
 		<IconButton
 			size="row"
 			icon={ArrowUpFromLine}
 			label="Pop: apply, and drop the stash"
-			disabled={git.busy}
+			disabled={git.repo.busy}
 			onclick={() => apply(true)}
 		/>
 		<IconButton
 			size="row"
 			icon={Trash}
 			label="Drop the stash"
-			disabled={git.busy}
+			disabled={git.repo.busy}
 			onclick={askDrop}
 		/>
 	{/snippet}

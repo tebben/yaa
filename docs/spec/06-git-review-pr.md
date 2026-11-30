@@ -18,7 +18,7 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 **Remotes and branches** (`docs/decisions/0072-sync-conflicts-and-the-commit-graph.md`)
 
 - A line at the top names the branch and its upstream, how far it is ahead and behind, and fetches (F). Fetch runs by itself every three minutes while a git panel is on screen, unless `git.autofetch` is off.
-- With nothing to commit, the button at the foot syncs instead: Publish branch without an upstream, Push, Pull (fast-forward), or, when both sides have new commits, Pull with rebase and then push. When the upstream's extra commits were on the branch before, as after a rebase, it offers Force push, which asks first, is refused if the remote moved since the last fetch, and never targets the default branch. With changes to commit, a button in the top line pushes. P runs it, and publishes or pulls.
+- With nothing to commit, the button at the foot syncs instead: Publish branch without an upstream, Push, Pull (fast-forward), or, when both sides have new commits, Pull with rebase and then push. When the upstream's extra commits were on the branch before, as after a rebase, it offers Force push, which asks first, is refused if the remote moved since the last fetch, and never targets the default branch. With changes to commit, a button in the top line does the same. P runs it.
 - While the branch lacks commits of the default branch, a line says how many and its Update menu merges them in or rebases onto them. The default branch is the local one or the remote's, whichever holds the other, else the remote's. On its own the default (U) merges into a branch that has an upstream and rebases one that does not; `git.updateMethod` fixes it. The menu and the palette also merge, or rebase onto, any other branch.
 - While core fetches or pushes, the panel shows the end of git's and its hooks' output, with Cancel (Escape). A failure shows what git said and offers a terminal, since git run by yaa cannot ask for a password or passphrase.
 - Pull, update, stash and applying a stash are refused while an agent is in a turn in the worktree.
@@ -33,6 +33,17 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 
 - A button on the unstaged heading (Z) stashes the staged, unstaged and untracked changes, named by the typed commit message if there is one.
 - A folded Stashes section lists the stashes made on this branch, or on every branch: the repository's worktrees share one list. A stash unfolds to its files, which open as diffs, and can be applied, popped, or dropped after asking. One that applies with conflicts is kept.
+
+**Commit graph**
+
+A second panel of the git plugin, Git graph.
+
+- Commits in date order, children first, each with its lines to its parents. This branch shows the checked out branch, its upstream and the default branch; All branches (B) shows every branch and tag. The choice is kept per worktree. 200 commits load, and a button loads more. A row for the uncommitted changes leads to HEAD.
+- Local and remote differ by shape and icon, not colour alone: a commit on no remote is a ring with an up arrow, one on no local branch a dashed ring with dashed lines, a down arrow and muted text, one on both is filled, and the checked out commit is a double ring. In a repository without remotes every commit is filled. Branches carry a laptop or cloud icon. The top line says when the remotes were last fetched, and fetches (F); a legend explains the nodes.
+- A row has the subject, its branches and tags, the author, the age and the short hash. As the panel narrows the hash, the author and then the age go, and branches show as icons alone; lanes beyond a quarter of the width share the last one. The panel never scrolls sideways.
+- A click or Enter unfolds one commit: its message and files with lines added and removed, against the first parent. A file opens as a read-only diff. The uncommitted row unfolds to the changes.
+- Resting the pointer on a row, or I, shows a card: the message, author, committer when another, date and age, change totals, branches and tags, parents, whether it is pushed, a button that copies the hash (Y), and for a pushed commit on GitHub, GitLab or Bitbucket a link to its page (O). Escape closes it.
+- The graph changes nothing: checkout, reset, cherry-pick and branch actions are not part of it.
 
 **Annotations**
 

@@ -1,7 +1,7 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { GitRun, GitTask, RepoState } from "@yaa/contracts/git";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { onDestroy, untrack } from "svelte";
+import { onDestroy } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import * as z from "zod";
 import { fetchDue } from "./autofetch.ts";
@@ -60,15 +60,11 @@ export const createRepo = (panel: PanelContext, done: () => Promise<void>) => {
 	const timer = setInterval(() => {
 		const now = Date.now();
 		// Only while the panel is on screen.
-		if (!autofetch || running || view?.checkVisibility() !== true) return;
-		if (
-			!fetchDue(
-				untrack(() => state),
-				tried,
-				now,
-			)
-		)
+		// Another panel's fetch or push may be under way.
+		if (!autofetch || running || task !== null) return;
+		if (view?.checkVisibility() !== true || !fetchDue(state, tried, now)) {
 			return;
+		}
 		tried = now;
 		void run({ kind: "fetch" });
 	}, CHECK_MS);

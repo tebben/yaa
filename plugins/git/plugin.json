@@ -11,6 +11,13 @@
 				"category": "Git",
 				"icon": "icon.svg",
 				"goToKeys": ["leader g g"]
+			},
+			{
+				"id": "git.graph",
+				"title": "Git graph",
+				"category": "Git",
+				"icon": "graph.svg",
+				"goToKeys": ["leader g h"]
 			}
 		],
 		"commands": [
@@ -113,6 +120,40 @@
 			{
 				"id": "git.cancel",
 				"panel": "git"
+			},
+			{
+				"id": "git.graph.info",
+				"title": "Show the selected commit's card",
+				"category": "Git",
+				"panel": "git.graph"
+			},
+			{
+				"id": "git.graph.copy",
+				"title": "Copy the selected commit's hash",
+				"category": "Git",
+				"panel": "git.graph"
+			},
+			{
+				"id": "git.graph.open",
+				"title": "Open the selected commit on the web",
+				"category": "Git",
+				"panel": "git.graph"
+			},
+			{
+				"id": "git.graph.scope",
+				"title": "Show this branch or all branches",
+				"category": "Git",
+				"panel": "git.graph"
+			},
+			{
+				"id": "git.graph.fetch",
+				"title": "Fetch from the remotes",
+				"category": "Git",
+				"panel": "git.graph"
+			},
+			{
+				"id": "git.graph.cancel",
+				"panel": "git.graph"
 			}
 		],
 		"settings": {
@@ -239,6 +280,56 @@
 			{
 				"key": "leader g q",
 				"command": "git.abort"
+			},
+			{
+				"key": "i",
+				"command": "git.graph.info",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "y",
+				"command": "git.graph.copy",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "o",
+				"command": "git.graph.open",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "b",
+				"command": "git.graph.scope",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "f",
+				"command": "git.graph.fetch",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "escape",
+				"command": "git.graph.cancel",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "leader g i",
+				"command": "git.graph.info"
+			},
+			{
+				"key": "leader g y",
+				"command": "git.graph.copy"
+			},
+			{
+				"key": "leader g w",
+				"command": "git.graph.open"
+			},
+			{
+				"key": "leader g b",
+				"command": "git.graph.scope"
+			},
+			{
+				"key": "leader g f",
+				"command": "git.graph.fetch"
 			},
 			{
 				"key": "ctrl+enter",
