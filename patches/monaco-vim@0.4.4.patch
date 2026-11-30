@@ -1,5 +1,5 @@
 diff --git a/dist/index.mjs b/dist/index.mjs
-index bb2e8e00e0fb7ece8fb1d946d3aa25077ffac64b..30bca4d39c0118f7987cda8d716b2008aa402653 100644
+index bb2e8e00e0fb7ece8fb1d946d3aa25077ffac64b..0b4e1b47038b50ee18af21cd1a7ceb53ea3bf54b 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -1,5 +1,5 @@
@@ -19,6 +19,22 @@ index bb2e8e00e0fb7ece8fb1d946d3aa25077ffac64b..30bca4d39c0118f7987cda8d716b2008
  			autoIndent: cursorConfig.autoIndent
  		}));
  	}
+@@ -3525,6 +3525,7 @@ var Vim = function() {
+ 	*/
+ 	var operators = {
+ 		change: function(cm, args, ranges) {
++			if (cm.getOption("readOnly")) return;
+ 			var finalHead, text;
+ 			var vim = cm.state.vim;
+ 			var anchor = ranges[0].anchor, head = ranges[0].head;
+@@ -3567,6 +3568,7 @@ var Vim = function() {
+ 			actions.enterInsertMode(cm, { head: finalHead }, cm.state.vim);
+ 		},
+ 		delete: function(cm, args, ranges) {
++			if (cm.getOption("readOnly")) return;
+ 			cm.pushUndoStop();
+ 			var finalHead, text;
+ 			var vim = cm.state.vim;
 diff --git a/package.json b/package.json
 index 13ee86eb5d51b72fb646651a1c28e42f5bf03485..28542aa16680eaa925c0c00ec3056cd18a5c08a0 100644
 --- a/package.json

@@ -164,7 +164,7 @@ settings:
 
 patchedDependencies:
   dockview-core@8.9.1: d549196597e2e28826b04c25fd41f849aa019d502314bf648b73f2152c5d9dbb
-  monaco-vim@0.4.4: 6cd9f5ac792c601999f8a151581550b1ca63cf6c2e53f20e499bb84155867968
+  monaco-vim@0.4.4: 79ec7cff5cf529e47f8dbcd7b328b818342cfa9ab5c2e17d1f672ce7edfaab80
 
 importers:
 
@@ -535,7 +535,7 @@ importers:
         version: 0.58.0
       monaco-vim:
         specifier: 0.4.4
-        version: 0.4.4(patch_hash=6cd9f5ac792c601999f8a151581550b1ca63cf6c2e53f20e499bb84155867968)(monaco-editor@0.58.0)
+        version: 0.4.4(patch_hash=79ec7cff5cf529e47f8dbcd7b328b818342cfa9ab5c2e17d1f672ce7edfaab80)(monaco-editor@0.58.0)
       virtua:
         specifier: ^0.56.0
         version: 0.56.0(svelte@5.59.1)
@@ -5475,7 +5475,7 @@ snapshots:
       dompurify: 3.4.17
       marked: 14.0.0
 
-  monaco-vim@0.4.4(patch_hash=6cd9f5ac792c601999f8a151581550b1ca63cf6c2e53f20e499bb84155867968)(monaco-editor@0.58.0):
+  monaco-vim@0.4.4(patch_hash=79ec7cff5cf529e47f8dbcd7b328b818342cfa9ab5c2e17d1f672ce7edfaab80)(monaco-editor@0.58.0):
     dependencies:
       monaco-editor: 0.58.0
 
