@@ -36,7 +36,7 @@ export const createProviders = (
 		},
 		title: (provider: string) =>
 			listed.find(({ id }) => id === provider)?.title ?? provider,
-		// How the provider applies the worktree's permission mode, if it does.
+		// How the provider applies permission modes, if it does.
 		permissionModes: (provider: string) =>
 			listed.find(({ id }) => id === provider)?.permissionModes,
 		status: (provider: string) => statuses.get(provider),

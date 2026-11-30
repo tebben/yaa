@@ -19,11 +19,11 @@ export const worktreeRow = z
 		path: z.string(),
 		idx: z.number(),
 		settled_at: z.number().nullable(),
-		permission_mode: permissionMode,
+		permission_mode: permissionMode.nullable(),
 	})
 	.transform(({ project_id, idx, settled_at, permission_mode, ...rest }) => ({
 		...rest,
-		permissionMode: permission_mode,
+		...(permission_mode === null ? {} : { permissionMode: permission_mode }),
 		projectId: project_id,
 		index: idx,
 		settled: settled_at !== null,
@@ -34,21 +34,8 @@ export type WorktreeRow = z.infer<typeof worktreeRow>;
 export const WORKTREE_COLUMNS =
 	"id, project_id, branch, path, idx, settled_at, permission_mode";
 
-export const toWorktree = ({
-	id,
-	branch,
-	path,
-	index,
-	settled,
-	permissionMode,
-}: WorktreeRow): Worktree => ({
-	id,
-	branch,
-	path,
-	index,
-	settled,
-	permissionMode,
-});
+export const toWorktree = ({ projectId, ...worktree }: WorktreeRow): Worktree =>
+	worktree;
 
 // A leading ~ is the home folder.
 export const expandHome = (path: string, home: string) =>

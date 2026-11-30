@@ -42,7 +42,8 @@ export type Worktrees = {
 	): Promise<{ problem?: string }>;
 	// Puts a settled worktree back in use.
 	reopen(id: string): { problem?: string };
-	setPermissionMode(id: string, mode: PermissionMode): void;
+	// Without a mode the worktree follows the default.
+	setPermissionMode(id: string, mode: PermissionMode | undefined): void;
 	onChange(listener: () => void): void;
 };
 
@@ -213,7 +214,6 @@ export const createWorktrees = ({
 				path,
 				index: nextIndex(repo.id),
 				settled: false,
-				permissionMode: "ask",
 			};
 			insert.run(added.id, repo.id, added.branch, path, added.index, now());
 			changed();
@@ -326,7 +326,7 @@ export const createWorktrees = ({
 			return {};
 		},
 		setPermissionMode(id, mode) {
-			if (Number(setMode.run(mode, id).changes) === 0) {
+			if (Number(setMode.run(mode ?? null, id).changes) === 0) {
 				throw new Error(`No worktree ${id}`);
 			}
 			changed();

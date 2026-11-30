@@ -127,6 +127,9 @@ export const startCore = ({
 		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
 		permissionModes: (provider) => plugins.permissionModes(provider),
 		worktree: (id) => worktree(id),
+		// Read only once an agent starts, after `settings` exists.
+		defaultPermissionMode: () =>
+			settings.current().values["agents.permissionMode"],
 		store: createChatStore(db),
 		record: states.append,
 		log,

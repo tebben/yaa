@@ -134,17 +134,20 @@ export const settledPick = (
 	};
 };
 
-// What finishing this way loses; empty when nothing. Removing the folder
-// loses its uncommitted changes, deleting the branch its unpushed commits.
-// How far the worktree's agents go without asking, strictest first.
+// How far the worktree's agents go without asking: the default, then each
+// mode of its own, strictest first. `accept` gets no mode for the default.
 export const permissionModePick = (
-	current: PermissionMode,
-	accept: (mode: PermissionMode) => void,
+	current: PermissionMode | undefined,
+	fallback: PermissionMode,
+	accept: (mode: PermissionMode | undefined) => void,
 ): PaletteSource => {
-	const items = permissionMode.options.map(
+	const items = [undefined, ...permissionMode.options].map(
 		(mode): PaletteItem => ({
-			id: mode,
-			label: PERMISSION_MODE_LABELS[mode],
+			id: mode ?? "default",
+			label:
+				mode === undefined
+					? `Default (${PERMISSION_MODE_LABELS[fallback]})`
+					: PERMISSION_MODE_LABELS[mode],
 			...(mode === current ? { detail: "current" } : {}),
 		}),
 	);
@@ -153,10 +156,12 @@ export const permissionModePick = (
 		placeholder: "How far the worktree's agents go without asking",
 		items: (query) => fuzzyMatch(query, items, ({ label }) => label),
 		empty: () => "No such mode",
-		accept: ({ id }) => accept(permissionMode.parse(id)),
+		accept: ({ id }) => accept(permissionMode.safeParse(id).data),
 	};
 };
 
+// What finishing this way loses; empty when nothing. Removing the folder
+// loses its uncommitted changes, deleting the branch its unpushed commits.
 const losses = (action: FinishAction, check: FinishCheck) => [
 	...(action !== "settle" && check.changes > 0 ? ["uncommitted changes"] : []),
 	...(action !== "settle" && action !== "remove" && check.unpushed > 0

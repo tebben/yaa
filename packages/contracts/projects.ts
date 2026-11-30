@@ -7,14 +7,15 @@ import { permissionMode } from "./permission-modes.ts";
 // worktree yaa created the lowest number from 1 up that no other worktree
 // of the project held when it was created. A settled worktree is put away:
 // nothing runs in it, and its folder, branch, chats and layout are kept
-// until it is reopened or removed. Its agents run in its permission mode.
+// until it is reopened or removed. Its agents run in its permission mode,
+// or without one in the default of the `agents.permissionMode` setting.
 export const worktree = z.object({
 	id: z.string(),
 	branch: z.string(),
 	path: z.string(),
 	index: z.number().int().nonnegative(),
 	settled: z.boolean(),
-	permissionMode,
+	permissionMode: permissionMode.exactOptional(),
 });
 
 // A git repository added by folder (docs/spec/02-worktrees.md). `path` is

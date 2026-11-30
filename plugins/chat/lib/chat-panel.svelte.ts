@@ -1,5 +1,6 @@
 import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
 import { errorMessage } from "@yaa/contracts/errors";
+import { withShortNames } from "@yaa/contracts/permission-modes";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { isWorking } from "./agent-status.ts";
@@ -103,8 +104,15 @@ export const createChatPanel = (panel: PanelContext) => {
 		});
 	};
 
-	const optionOf = (category: Category) =>
-		shown && configOption(shown.transcript, category);
+	// The session's option of a category, under the names its provider gives.
+	const optionOf = (category: Category) => {
+		if (shown === undefined) return undefined;
+		const option = configOption(shown.transcript, category);
+		return (
+			option &&
+			withShortNames(providers.permissionModes(shown.provider), option)
+		);
+	};
 
 	// The picker whose menu is open.
 	let menu = $state<Category>();

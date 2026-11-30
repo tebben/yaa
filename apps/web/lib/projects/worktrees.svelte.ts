@@ -36,22 +36,24 @@ export const createWorktrees = ({
 	report,
 }: WorktreesOptions) => {
 	let rules = $state.raw<NamingRules>({ template: "", ticketPrefix: "" });
+	let defaultMode = coreSettings["agents.permissionMode"].parse(undefined);
 	let creating = $state.raw<readonly Pending[]>([]);
 	let finishing = $state.raw<ReadonlySet<string>>(new Set());
 
 	const fail = (reason: unknown) =>
 		report(`Worktrees: ${errorMessage(reason)}`);
-	const readRules = (values: Record<string, unknown>) => {
+	const readSettings = (values: Record<string, unknown>) => {
 		const read = settings.parse(values);
 		rules = {
 			template: read["worktree.branchTemplate"],
 			ticketPrefix: read["worktree.ticketPrefix"],
 		};
+		defaultMode = read["agents.permissionMode"];
 	};
 	client
 		.request("settings.get", {})
-		.then(({ values }) => readRules(values), fail);
-	client.subscribe("settings.changed", ({ values }) => readRules(values));
+		.then(({ values }) => readSettings(values), fail);
+	client.subscribe("settings.changed", ({ values }) => readSettings(values));
 
 	const find = (id: string) =>
 		projects.projects.find((project) => project.id === id);
@@ -112,9 +114,12 @@ export const createWorktrees = ({
 		},
 		pickPermissionMode({ id, permissionMode }: Worktree) {
 			palette.pick(
-				permissionModePick(permissionMode, (mode) => {
+				permissionModePick(permissionMode, defaultMode, (mode) => {
 					client
-						.request("worktrees.setPermissionMode", { id, mode })
+						.request("worktrees.setPermissionMode", {
+							id,
+							...(mode === undefined ? {} : { mode }),
+						})
 						.catch(fail);
 				}),
 			);

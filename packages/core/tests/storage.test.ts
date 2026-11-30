@@ -240,6 +240,28 @@ describe("place store", () => {
 	});
 });
 
+describe("migration 15, the default permission mode", () => {
+	it("keeps a worktree's own mode, and has one that asked follow the default", () => {
+		const db = new DatabaseSync(":memory:");
+		migrate(db, migrations.slice(0, 14));
+		db.exec(`
+			INSERT INTO projects VALUES ('p', '/repo', 'repo', 'main', 0);
+			INSERT INTO worktrees (id, project_id, branch, path, idx, created_at)
+				VALUES ('a', 'p', 'main', '/repo', 0, 0), ('b', 'p', 'b', '/b', 1, 0);
+			UPDATE worktrees SET permission_mode = 'allow' WHERE id = 'b';
+		`);
+
+		migrate(db, migrations);
+
+		expect(
+			db.prepare("SELECT id, permission_mode FROM worktrees ORDER BY id").all(),
+		).toEqual([
+			{ id: "a", permission_mode: null },
+			{ id: "b", permission_mode: "allow" },
+		]);
+	});
+});
+
 describe("migration 11, repeated config values", () => {
 	it("keeps each value of a stored config once, and every other event", () => {
 		const db = new DatabaseSync(":memory:");

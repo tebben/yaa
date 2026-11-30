@@ -107,7 +107,6 @@ export const createProjects = ({
 				path: checkout,
 				index: 0,
 				settled: false,
-				permissionMode: "ask",
 			};
 			const at = now();
 			inTransaction(db, () => {
