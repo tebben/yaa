@@ -1,7 +1,9 @@
 import { errorMessage } from "@yaa/contracts/errors";
-import type { TextSearchResult } from "@yaa/contracts/text-search";
+import type { TextMatch, TextSearchResult } from "@yaa/contracts/text-search";
 import type { OverlayContext } from "@yaa/plugin-api/ui";
+import type { editor } from "monaco-editor/editor";
 import { onDestroy, tick } from "svelte";
+import type { Previewed } from "./file-preview.svelte.ts";
 import { indexOfPlace, type MatchPlace } from "./search-rows.ts";
 import { readStored, type SearchToggles, searchMemory } from "./stored.ts";
 
@@ -22,6 +24,58 @@ const DEFAULT_TOGGLES: SearchToggles = {
 type Results =
 	| Exclude<TextSearchResult, { kind: "superseded" }>
 	| { kind: "failed"; message: string };
+
+// The selected match's file, with every match of it marked and the selected
+// line centred.
+const searchPreview = (
+	matches: readonly TextMatch[],
+	selected: TextMatch | undefined,
+): Previewed | undefined => {
+	if (selected === undefined) return undefined;
+	const { path, line, column, length } = selected;
+	const marks = matches
+		.filter((match) => match.path === path)
+		.flatMap((match) => {
+			const current = match.line === line;
+			const marked: editor.IModelDeltaDecoration[] = match.ranges.map(
+				({ start, end }) => ({
+					range: {
+						startLineNumber: match.line,
+						startColumn: start + 1,
+						endLineNumber: match.line,
+						endColumn: end + 1,
+					},
+					options: {
+						inlineClassName: current ? "search-match selected" : "search-match",
+					},
+				}),
+			);
+			if (current) {
+				marked.push({
+					range: {
+						startLineNumber: line,
+						startColumn: 1,
+						endLineNumber: line,
+						endColumn: 1,
+					},
+					options: { isWholeLine: true, className: "search-line" },
+				});
+			}
+			return marked;
+		});
+	return {
+		path,
+		// A new result reads the file anew.
+		version: matches,
+		marks,
+		reveal: {
+			startLineNumber: line,
+			startColumn: column,
+			endLineNumber: line,
+			endColumn: column + length,
+		},
+	};
+};
 
 // The search popup: the query and toggles, the search they run, the selected
 // match and the popup's keys. All three are kept per worktree. Call while the
@@ -191,9 +245,9 @@ export const createSearch = (overlay: OverlayContext) => {
 		get selected() {
 			return selected;
 		},
-		// The selected match, when there is one.
-		get match() {
-			return match;
+		// What the preview shows: the selected match, when there is one.
+		get previewed() {
+			return searchPreview(matches, match);
 		},
 		select(index: number) {
 			selected = index;

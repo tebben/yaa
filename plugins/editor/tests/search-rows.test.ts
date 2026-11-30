@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { highlightParts, indexOfPlace, shortPath } from "../search-rows.ts";
+import { indexOfPlace, shortPath } from "../search-rows.ts";
 
 describe("shortPath", () => {
 	const path = "plugins/editor/lib/search/search-rows.ts";
@@ -14,25 +14,6 @@ describe("shortPath", () => {
 	it("cuts middle folders, keeping what fits before the file name", () => {
 		expect(shortPath(path, 34)).toBe("plugins/…/search/search-rows.ts");
 		expect(shortPath(path, 10)).toBe("plugins/…/search-rows.ts");
-	});
-});
-
-describe("highlightParts", () => {
-	it("splits an excerpt around its highlights", () => {
-		expect(
-			highlightParts("a foo b foo", [
-				{ start: 2, end: 5 },
-				{ start: 8, end: 11 },
-			]),
-		).toEqual([
-			{ text: "a ", marked: false },
-			{ text: "foo", marked: true },
-			{ text: " b ", marked: false },
-			{ text: "foo", marked: true },
-		]);
-		expect(highlightParts("plain", [])).toEqual([
-			{ text: "plain", marked: false },
-		]);
 	});
 });
 
