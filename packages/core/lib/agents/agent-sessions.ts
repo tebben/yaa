@@ -20,7 +20,7 @@ import { type AcpSession, openAcpSession } from "./acp-session.ts";
 import type { SessionOpening } from "./agent-context.ts";
 import type { AgentLaunch } from "./agent-launch.ts";
 import { type AgentProcess, startAgentProcess } from "./agent-process.ts";
-import { WORK_EVENTS, workUnderWay } from "./work-under-way.ts";
+import { gone, WORK_EVENTS, workUnderWay } from "./work-under-way.ts";
 
 export type AgentSessionsOptions = {
 	// What a session of the provider's agent in the worktree opens with.
@@ -126,12 +126,15 @@ export const createAgentSessions = ({
 	// connected yet, and the event log's restart says the same for the
 	// worktree's state (docs/decisions/0028-worktree-state-sources.md).
 	for (const stored of store.all()) {
-		const last = store.last(stored.id, WORK_EVENTS);
-		if (last !== undefined && workUnderWay([last])) {
-			store.append(stored.id, store.count(stored.id), {
-				type: "interrupted",
-				at: now(),
-			});
+		const last = WORK_EVENTS.flatMap(
+			(types) => store.last(stored.id, types) ?? [],
+		);
+		const over: AgentEvent[] = [
+			...(workUnderWay(last) ? [{ type: "interrupted" as const }] : []),
+			...gone(last),
+		];
+		for (const event of over) {
+			store.append(stored.id, store.count(stored.id), { ...event, at: now() });
 		}
 		chats.set(stored.id, restore(stored));
 	}
@@ -239,7 +242,8 @@ export const createAgentSessions = ({
 	};
 
 	// Ends the chat's agent, so the next need starts one again.
-	const disconnect = (chat: Chat) => {
+	const disconnect = (id: string, chat: Chat) => {
+		for (const event of gone(chat.events)) push(id, chat, event);
 		const opened = chat.connection?.opened;
 		delete chat.connection;
 		if (opened === undefined) return;
@@ -339,7 +343,7 @@ export const createAgentSessions = ({
 		}) {
 			for (const [id, chat] of chats) {
 				if (inUse.has(chat.worktree)) continue;
-				disconnect(chat);
+				disconnect(id, chat);
 				if (!kept.has(chat.worktree)) chats.delete(id);
 			}
 			for (const [agent, worktree] of agents) {
@@ -376,7 +380,7 @@ export const createAgentSessions = ({
 			}
 			// One still starting is let finish, then ended.
 			await chat.connection?.ready;
-			disconnect(chat);
+			disconnect(id, chat);
 			await session(id);
 		},
 		async setConfig(id: string, configId: string, value: string) {

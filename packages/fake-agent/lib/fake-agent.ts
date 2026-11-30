@@ -13,6 +13,7 @@ import {
 	type Stream,
 } from "@agentclientprotocol/sdk/unstable";
 import { askTurn } from "../turns/ask.ts";
+import { backgroundTurn, quiet } from "../turns/background.ts";
 import { editTurn } from "../turns/edit.ts";
 import { failingTurn } from "../turns/failing.ts";
 import { markdownTurn } from "../turns/markdown.ts";
@@ -44,6 +45,7 @@ export type FakeAgentOptions = {
 const scripts: readonly TurnScript[] = [
 	editTurn,
 	askTurn,
+	backgroundTurn,
 	markdownTurn,
 	streamTurn,
 	failingTurn,
@@ -151,7 +153,12 @@ export const createFakeAgent = ({
 		signal: AbortSignal,
 	) => {
 		await wait(step.after * delayScale, signal);
-		if ("update" in step) {
+		if ("claude" in step) {
+			await client.notify("_claude/sdkMessage", {
+				sessionId,
+				message: step.claude,
+			});
+		} else if ("update" in step) {
 			await client.notify("session/update", { sessionId, update: step.update });
 		} else if ("permission" in step) {
 			await client.request("session/request_permission", {
@@ -174,6 +181,29 @@ export const createFakeAgent = ({
 		if (signal.aborted) throw new Cancelled();
 	};
 
+	// Plays what the script does after its turn, and says it is quiet again
+	// when that is cancelled.
+	const goOn = async (
+		client: AgentContext,
+		sessionId: string,
+		steps: readonly TurnStep[],
+		signal: AbortSignal,
+	) => {
+		try {
+			for (const step of steps) await play(client, sessionId, step, signal);
+		} catch (error) {
+			if (!(error instanceof Cancelled)) throw error;
+			for (const claude of quiet) {
+				await play(
+					client,
+					sessionId,
+					{ after: 0, claude },
+					new AbortController().signal,
+				);
+			}
+		}
+	};
+
 	const prompt = async (
 		client: AgentContext,
 		{ sessionId, prompt }: PromptRequest,
@@ -182,9 +212,20 @@ export const createFakeAgent = ({
 		const turn = new AbortController();
 		turns.set(sessionId, turn);
 		const script = scriptFor(prompt);
+		const done = () => {
+			if (turns.get(sessionId) === turn) turns.delete(sessionId);
+		};
+		let goesOn = false;
 		try {
 			for (const step of script.steps) {
 				await play(client, sessionId, step, turn.signal);
+			}
+			if (script.later !== undefined) {
+				goesOn = true;
+				// Ends with the connection when it fails, which nothing waits for.
+				void goOn(client, sessionId, script.later, turn.signal)
+					.catch(() => undefined)
+					.finally(done);
 			}
 			return {
 				stopReason: script.stop.reason,
@@ -194,7 +235,7 @@ export const createFakeAgent = ({
 			if (error instanceof Cancelled) return { stopReason: "cancelled" };
 			throw error;
 		} finally {
-			if (turns.get(sessionId) === turn) turns.delete(sessionId);
+			if (!goesOn) done();
 		}
 	};
 

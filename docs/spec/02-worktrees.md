@@ -25,7 +25,7 @@ State is derived from events, not polled, and shown as a badge in the left menu 
 | State | Set by | Meaning |
 | --- | --- | --- |
 | Idle | no running turn | nothing is happening |
-| Running | agent turn started, setup or teardown steps running, or a workflow step running | an agent or a run is working |
+| Running | agent turn started, an agent working on its own or waiting on a background task, setup or teardown steps running, or a workflow step running | an agent or a run is working, or will go on by itself |
 | Needs attention | agent question or permission request, or a run waiting for approval | the agent or run is blocked on the user |
 | Error | provider or tool failure, crashed agent, failed setup step | the last turn or step failed |
 | Done | user, or PR merged (M4) | ready to finish |
@@ -35,8 +35,9 @@ A worktree can have several chats and workflow runs. Each chat, each run, the se
 How long a source keeps its state (`docs/decisions/0028-worktree-state-sources.md`):
 
 - A chat needs attention while a request waits. An ended turn, a cancelled one included, leaves it Idle; a failed one leaves it in Error until its next turn.
+- An agent that says what it does keeps its chat Running after a turn while it works on its own or a background task runs, so a wait never looks like nothing running (`docs/decisions/0074-agent-activity.md`). Both end when its agent exits or is ended.
 - Failed steps stay in Error until a turn starts in the worktree or steps run again.
-- The user marks a worktree other than the main checkout done, or not done, from the palette (Mark worktree done). A turn or steps starting take the mark off.
+- The user marks a worktree other than the main checkout done, or not done, from the palette (Mark worktree done). A turn, an agent starting to work on its own or steps starting take the mark off.
 - When core starts, a turn that was under way counts as over, and steps that were running count as failed.
 
 Alt A (Next worktree that needs attention) opens the next one in the left menu's order, across projects, wrapping around.

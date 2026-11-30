@@ -14,6 +14,18 @@ export const chatEvent = (
 			return { type: "chat.turn.ended", ...source };
 		case "error":
 			return { type: "chat.turn.failed", ...source, reason: event.message };
+		case "agent.working":
+			return {
+				type: "chat.agent.working",
+				...source,
+				working: event.working,
+			};
+		case "agent.waiting":
+			return {
+				type: "chat.agent.waiting",
+				...source,
+				waiting: event.tasks.length > 0,
+			};
 		case "permission":
 		case "question":
 			return {

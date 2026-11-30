@@ -12,9 +12,11 @@ import type { ProviderStatus } from "@yaa/contracts/providers";
 import { connectFakeAgent } from "@yaa/fake-agent";
 import { describe, expect, it } from "vitest";
 import {
+	claudeActivity,
 	createAgentInspector,
 	createOneShot,
 	createScratchAgents,
+	gone,
 	normalizeQuestion,
 	openAcpSession,
 	promptContent,
@@ -184,6 +186,51 @@ const signedOut = (): Stream => {
 		.connect(ndJsonStream(toClient.writable, toAgent.readable));
 	return ndJsonStream(toAgent.writable, toClient.readable);
 };
+
+describe("an agent that goes on by itself", () => {
+	it("says what it waits on and works on, each change once", async () => {
+		const { events, turn } = await fakeSession();
+		await turn("/background");
+		await expect
+			.poll(() =>
+				events.flatMap((event) =>
+					event.type === "agent.working"
+						? [event.working ? "works" : "rests"]
+						: event.type === "agent.waiting"
+							? [event.tasks.map((task) => task.description).join()]
+							: [],
+				),
+			)
+			.toEqual(["works", "Run the smoke test", "rests", "", "works", "rests"]);
+	});
+});
+
+describe("claudeActivity", () => {
+	it("leaves out tasks that are no activity, and other messages", () => {
+		const task = (task_id: string, ambient?: boolean) => ({
+			task_id,
+			description: task_id,
+			ambient,
+		});
+		expect(
+			claudeActivity({
+				message: {
+					subtype: "background_tasks_changed",
+					tasks: [task("a"), task("watch", true)],
+				},
+			}),
+		).toEqual({
+			type: "agent.waiting",
+			tasks: [{ id: "a", description: "a" }],
+		});
+		expect(
+			claudeActivity({
+				message: { subtype: "session_state_changed", state: "requires_action" },
+			}),
+		).toEqual({ type: "agent.working", working: true });
+		expect(claudeActivity({ message: { subtype: "init" } })).toBeUndefined();
+	});
+});
 
 describe("steering a running turn", () => {
 	it("sends the message into the turn and records it as steered", async () => {
@@ -532,5 +579,20 @@ describe("workUnderWay", () => {
 		expect(workUnderWay([prompt, { type: "interrupted" }])).toBe(false);
 		expect(workUnderWay([prompt, ended, { type: "resuming" }])).toBe(true);
 		expect(workUnderWay([ended, { type: "resuming" }, opened])).toBe(false);
+	});
+
+	it("sees an agent working on its own, not one that only waits", () => {
+		const working: AgentEvent = { type: "agent.working", working: true };
+		const waiting: AgentEvent = {
+			type: "agent.waiting",
+			tasks: [{ id: "a", description: "Run the tests" }],
+		};
+		expect(workUnderWay([prompt, ended, working])).toBe(true);
+		expect(workUnderWay([prompt, ended, waiting])).toBe(false);
+		expect(gone([working, waiting])).toEqual([
+			{ type: "agent.working", working: false },
+			{ type: "agent.waiting", tasks: [] },
+		]);
+		expect(gone([prompt, ended])).toEqual([]);
 	});
 });

@@ -11,6 +11,7 @@ export {
 	toolFace,
 	toolState,
 } from "./lib/activity.ts";
+export { activityLabel, isWorking } from "./lib/agent-status.ts";
 export {
 	type ChatStatus,
 	chatStatus,

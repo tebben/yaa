@@ -108,6 +108,34 @@ describe("reduceState", () => {
 	});
 });
 
+describe("an agent's own work", () => {
+	const working = (on: boolean): CoreEvent => ({
+		type: "chat.agent.working",
+		...first,
+		working: on,
+	});
+	const waiting = (on: boolean): CoreEvent => ({
+		type: "chat.agent.waiting",
+		...first,
+		waiting: on,
+	});
+	const ended: CoreEvent = { type: "chat.turn.ended", ...first };
+
+	it("is running while it works or waits, after the turn too", () => {
+		expect(after(turn, waiting(true), ended)).toBe("running");
+		expect(after(turn, ended, working(true))).toBe("running");
+		expect(after(turn, waiting(true), ended, waiting(false))).toBe("idle");
+		expect(after(working(true), working(false))).toBe("idle");
+	});
+
+	it("takes the done mark off, and is over after a restart", () => {
+		expect(after(done, working(true), working(false))).toBe("idle");
+		expect(
+			after(waiting(true), working(true), { type: "core.started", pid: 1 }),
+		).toBe("idle");
+	});
+});
+
 describe("chatEvent", () => {
 	it("keeps only what changes state", () => {
 		expect(chatEvent(first, { type: "message", text: "hi" })).toBeUndefined();

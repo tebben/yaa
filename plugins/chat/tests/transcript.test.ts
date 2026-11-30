@@ -1,6 +1,7 @@
 import type { AgentEvent } from "@yaa/contracts/agent-events";
 import { describe, expect, it } from "vitest";
 import {
+	activityLabel,
 	appendEvents,
 	chatStatus,
 	chatTitle,
@@ -79,6 +80,35 @@ describe("appendEvents", () => {
 			kind: "stopped",
 			reason: "cancelled",
 		});
+	});
+});
+
+describe("activityLabel", () => {
+	const ended: AgentEvent = { type: "turn.end", stopReason: "end_turn" };
+	const waiting: AgentEvent = {
+		type: "agent.waiting",
+		tasks: [
+			{ id: "a", description: "Run the tests" },
+			{ id: "b", description: "Build" },
+		],
+	};
+	const working: AgentEvent = { type: "agent.working", working: true };
+
+	it("says that the agent works, and what it waits on", () => {
+		expect(activityLabel(read([prompt]))).toBe("Working");
+		expect(activityLabel(read([prompt, ended]))).toBeUndefined();
+		expect(activityLabel(read([prompt, waiting, ended]))).toBe(
+			"Waiting on Run the tests and 1 more",
+		);
+		expect(activityLabel(read([prompt, ended, working, waiting]))).toBe(
+			"Working, with Run the tests and 1 more in the background",
+		);
+	});
+
+	it("starts a new message for what follows a turn", () => {
+		const said: AgentEvent = { type: "message", text: "a" };
+		const { items } = read([prompt, said, ended, working, said]);
+		expect(items.filter(({ kind }) => kind === "message")).toHaveLength(2);
 	});
 });
 

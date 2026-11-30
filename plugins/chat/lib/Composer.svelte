@@ -1,6 +1,8 @@
 <script lang="ts">
 import type { ComponentProps } from "svelte";
+import ActivityLine from "./ActivityLine.svelte";
 import AttachmentChip from "./AttachmentChip.svelte";
+import { activityLabel } from "./agent-status.ts";
 import ComposerBar from "./ComposerBar.svelte";
 import type { ChatPanelController } from "./chat-panel.svelte.ts";
 import type { Composer } from "./composer.svelte.ts";
@@ -32,6 +34,8 @@ let {
 	onselect: ChatPanelController["selectOption"];
 	onstop: () => void;
 } = $props();
+
+const activity = $derived(activityLabel(transcript));
 </script>
 
 <form
@@ -51,6 +55,9 @@ let {
 	{/if}
 	<div class="frame">
 		<div class="column">
+			{#if activity !== undefined}
+				<ActivityLine label={activity} />
+			{/if}
 			<EditedFiles files={edited} {onreview} />
 			<QueueStrip
 				queued={composer.queued}

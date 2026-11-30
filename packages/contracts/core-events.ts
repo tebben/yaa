@@ -32,6 +32,18 @@ export const coreEvent = z.discriminatedUnion("type", [
 		...chat,
 		reason: z.string(),
 	}),
+	// The agent reports working, or no longer, apart from its turns.
+	z.object({
+		type: z.literal("chat.agent.working"),
+		...chat,
+		working: z.boolean(),
+	}),
+	// Background tasks the agent goes on after run, or none are left.
+	z.object({
+		type: z.literal("chat.agent.waiting"),
+		...chat,
+		waiting: z.boolean(),
+	}),
 	// A permission request or question the agent waits on, until resolved.
 	z.object({ type: z.literal("chat.request.opened"), ...chatRequest }),
 	z.object({ type: z.literal("chat.request.resolved"), ...chatRequest }),

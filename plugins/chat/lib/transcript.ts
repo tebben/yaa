@@ -90,6 +90,10 @@ export type Transcript = {
 	// From the turn's start to its end or error, and while the agent starts
 	// again to resume the session.
 	running: boolean;
+	// Whether the agent says it works, which it also does on its own, and the
+	// background tasks it goes on after.
+	working: boolean;
+	waiting: Event<"agent.waiting">["tasks"];
 	// Where the running turn started: when, and what the session had cost.
 	turnStart: { at: number | undefined; cost: number | undefined } | undefined;
 };
@@ -106,6 +110,8 @@ export const EMPTY_TRANSCRIPT: Transcript = {
 	images: false,
 	steering: false,
 	running: false,
+	working: false,
+	waiting: [],
 	turnStart: undefined,
 };
 
@@ -120,7 +126,8 @@ const appendText = (
 	at: number | undefined,
 ) => {
 	const last = items.at(-1);
-	if (last?.kind === kind) {
+	// A message with what its turn used is whole: what follows is another.
+	if (last?.kind === kind && !(last.kind === "message" && last.stats)) {
 		items[items.length - 1] = {
 			...last,
 			text: last.text + text,
@@ -288,6 +295,12 @@ const apply = (draft: Draft, event: AgentEvent) => {
 				kind: "stopped",
 				reason: "interrupted",
 			});
+			break;
+		case "agent.working":
+			draft.working = event.working;
+			break;
+		case "agent.waiting":
+			draft.waiting = event.tasks;
 			break;
 		case "prompt":
 			items.push({

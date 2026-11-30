@@ -3,7 +3,7 @@ import ArrowUp from "@lucide/svelte/icons/arrow-up";
 import Square from "@lucide/svelte/icons/square";
 import { Icon } from "@yaa/ui";
 
-// Send, which is stop while a turn runs.
+// Send, which is stop while the agent works.
 let {
 	running,
 	hint,
