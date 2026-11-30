@@ -2,6 +2,7 @@ import type { DockDirection, PanelKind } from "@yaa/ui/dock";
 import type { Command } from "../commands/index.ts";
 import type { PaletteSource } from "../palette/index.ts";
 import { panelPicker } from "./panel-picker.ts";
+import type { ViewActions } from "./view-actions.ts";
 import type { ViewsController } from "./views.svelte.ts";
 
 // How many views have a key of their own.
@@ -13,6 +14,7 @@ type ViewCommandsOptions = {
 	onScreen(): string | undefined;
 	// Opens the palette on a list to pick from.
 	pick(source: PaletteSource): void;
+	actions: ViewActions;
 };
 
 const sides: readonly DockDirection[] = ["left", "right", "up", "down"];
@@ -30,6 +32,7 @@ export const viewCommands = ({
 	views,
 	onScreen,
 	pick,
+	actions,
 }: ViewCommandsOptions): Command[] => {
 	const command = (
 		id: string,
@@ -45,6 +48,17 @@ export const viewCommands = ({
 			if (worktree !== undefined) run(worktree);
 		},
 	});
+	// A command on the view on screen, told its id and position.
+	const onView = (
+		id: string,
+		title: string,
+		run: (worktree: string, view: string, position: number) => void,
+	) =>
+		command(id, title, (worktree) => {
+			const view = views.current(worktree);
+			if (view === undefined) return;
+			run(worktree, view.id, views.of(worktree).indexOf(view));
+		});
 	const nameAt = (position: number) => {
 		const worktree = onScreen();
 		return worktree === undefined
@@ -113,7 +127,26 @@ export const viewCommands = ({
 			};
 		}),
 		command("view.back", "Show the previous view", views.back),
-		command("layout.reset", "Reset view layout", views.reset),
+		command("view.new", "New view", actions.create),
+		onView("view.rename", "Rename view", (worktree, id) =>
+			actions.rename(worktree, id),
+		),
+		onView("view.duplicate", "Duplicate view", actions.duplicate),
+		onView("view.moveLeft", "Move view left", (worktree, id, at) => {
+			if (at > 0) actions.move(worktree, id, at - 1);
+		}),
+		onView("view.moveRight", "Move view right", (worktree, id, at) =>
+			actions.move(worktree, id, at + 1),
+		),
+		onView("view.delete", "Delete view", actions.remove),
+		{
+			id: "view.restore",
+			title: "Undo deleting the view",
+			category: "View",
+			enabled: () => views.deleted !== undefined,
+			run: views.restore,
+		},
+		onView("layout.reset", "Reset view layout", actions.reset),
 	];
 };
 

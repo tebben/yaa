@@ -23,7 +23,12 @@ import {
 import { createSettings, settingsCommands } from "./settings/index.ts";
 import { createTerminalLinks } from "./terminals/index.ts";
 import { createUpdates, updateCommands } from "./updates/index.ts";
-import { createViews, panelCommands, viewCommands } from "./views/index.ts";
+import {
+	createViewActions,
+	createViews,
+	panelCommands,
+	viewCommands,
+} from "./views/index.ts";
 
 // The app's composition root: the plugins, the projects and their
 // worktrees, their views, the left menu, focus across the
@@ -213,8 +218,14 @@ export const createWorkbench = (core: CoreConnection) => {
 	commands.register({ commands: updateCommands(updates), keybindings: [] });
 	// The worktree whose grid is on screen.
 	const onScreen = () => (settings.open ? undefined : projects.worktree?.id);
+	const viewActions = createViewActions({ views, pick: palette.pick });
 	commands.register({
-		commands: viewCommands({ views, onScreen, pick: palette.pick }),
+		commands: viewCommands({
+			views,
+			onScreen,
+			pick: palette.pick,
+			actions: viewActions,
+		}),
 		keybindings: [],
 	});
 	kinds.then((all) => {
@@ -237,13 +248,27 @@ export const createWorkbench = (core: CoreConnection) => {
 
 	return {
 		views,
+		viewActions,
+		// The worktree whose grid is on screen.
+		get onScreen() {
+			return onScreen();
+		},
+		// The footer's news, and what can be done about it.
+		get notice() {
+			const deleted = views.deleted;
+			return deleted === undefined
+				? updates.notice
+				: {
+						text: `Deleted view ${deleted}`,
+						action: { label: "Undo", command: "view.restore" },
+					};
+		},
 		get dock() {
 			return dock();
 		},
 		projects,
 		worktrees,
 		settings,
-		updates,
 		regions,
 		commands,
 		palette,

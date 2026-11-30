@@ -39,6 +39,17 @@ export const themeChoices = [
 	{ value: "tokyo-night", label: "Tokyo Night" },
 ] as const;
 
+// Where the header shows view names: nowhere, on every view, on the one on
+// screen, or the current name before the numbers, which then never move.
+export const viewNameChoices = [
+	{ value: "numbers", label: "Numbers only" },
+	{ value: "all", label: "All names" },
+	{ value: "current", label: "Name on current view" },
+	{ value: "before", label: "Name before numbers" },
+] as const;
+
+export type ViewNames = (typeof viewNameChoices)[number]["value"];
+
 // The settings core defines; plugin settings join these with the settings
 // contribution point. The worktree settings are app-wide until the project
 // layer arrives (M6, docs/spec/11-platform-services.md). The appearance
@@ -117,6 +128,13 @@ export const coreSettings = {
 		max: 400,
 		step: 8,
 		unit: "px",
+	}),
+	"appearance.viewNames": choiceSetting({
+		title: "View names",
+		description:
+			"Which views show their name in the header, beside their number.",
+		default: "numbers",
+		options: viewNameChoices,
 	}),
 	// Where new worktrees go, as <directory>/<project>/<worktree>; a leading
 	// ~ is the home folder (docs/decisions/0010-worktree-location.md).
@@ -341,6 +359,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 					"appearance.menuWidth",
 				],
 			},
+			{ title: "Header", keys: ["appearance.viewNames"] },
 		],
 	},
 	{

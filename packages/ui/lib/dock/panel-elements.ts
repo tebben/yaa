@@ -28,9 +28,17 @@ export const createPanelElements = ({
 		else to.appendChild(element);
 	};
 
+	// A parked panel keeps the size it had, so nothing in it lays out again,
+	// such as a terminal, whose program would see it change.
 	const park = (kind: string) => {
 		const element = elements.get(kind);
-		if (element && parkingPlace) move(element, parkingPlace);
+		if (element === undefined || parkingPlace === undefined) return;
+		const { offsetWidth, offsetHeight, parentElement } = element;
+		if (parentElement !== parkingPlace && offsetWidth > 0) {
+			element.style.width = `${offsetWidth}px`;
+			element.style.height = `${offsetHeight}px`;
+		}
+		move(element, parkingPlace);
 	};
 
 	// Puts each panel's element in its place once dockview has the place in the
@@ -38,7 +46,10 @@ export const createPanelElements = ({
 	const fill = () => {
 		for (const [kind, place] of places) {
 			const element = elements.get(kind);
-			if (element !== undefined && place.isConnected) move(element, place);
+			if (element === undefined || !place.isConnected) continue;
+			element.style.width = "";
+			element.style.height = "";
+			move(element, place);
 		}
 	};
 
@@ -78,7 +89,6 @@ export const createPanelElements = ({
 			};
 		},
 		element: (kind: string) => elements.get(kind),
-		kinds: (): string[] => [...elements.keys()],
 		fill,
 		park,
 		parkAll() {

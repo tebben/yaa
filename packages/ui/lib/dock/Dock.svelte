@@ -18,7 +18,7 @@ let { dock, empty }: { dock: DockController; empty: Snippet } = $props();
 	></div>
 {/if}
 <div class="relative size-full">
-	<!-- Panels that are not in the view wait here, laid out but unseen. -->
+	<!-- Panels that are not in the view wait here, unseen. -->
 	<div
 		class="invisible absolute inset-0 overflow-hidden"
 		{@attach dock.parking}

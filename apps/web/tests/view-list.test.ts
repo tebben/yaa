@@ -1,8 +1,11 @@
 import {
 	activeView,
+	besideDeleted,
+	duplicated,
 	firstViews,
 	kindsInViews,
 	kindsOf,
+	moved,
 	withLayout,
 } from "@yaa/web/view-list";
 import { describe, expect, it } from "vitest";
@@ -63,5 +66,28 @@ describe("active view", () => {
 			view("a"),
 			view("b", { layout: "text" }),
 		]);
+	});
+});
+
+describe("managing views", () => {
+	const views = [view("a"), view("b"), view("c")];
+	const ids = (list: readonly { id: string }[]) => list.map(({ id }) => id);
+
+	it("moves one to a position, keeping the others in order", () => {
+		expect(ids(moved(views, "a", 2))).toEqual(["b", "c", "a"]);
+		expect(ids(moved(views, "c", 0))).toEqual(["c", "a", "b"]);
+		expect(ids(moved(views, "gone", 0))).toEqual(["a", "b", "c"]);
+	});
+
+	it("puts a copy after the one copied", () => {
+		const list = duplicated(views, "b", "d");
+		expect(ids(list)).toEqual(["a", "b", "d", "c"]);
+		expect(list[2]?.name).toBe("b copy");
+	});
+
+	it("shows a neighbour of a deleted view, and keeps the last one", () => {
+		expect(besideDeleted(views, "b")?.id).toBe("a");
+		expect(besideDeleted(views, "a")?.id).toBe("b");
+		expect(besideDeleted([view("a")], "a")).toBeUndefined();
 	});
 });

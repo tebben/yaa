@@ -6,17 +6,24 @@ import type { CoreClient } from "../core-connection.ts";
 import { migratePanelLayout } from "./panel-layout.ts";
 import {
 	activeView,
+	besideDeleted,
+	duplicated,
 	firstViews,
 	firstViewWith,
 	kindsInViews,
+	kindsOf,
+	moved,
 	type Preset,
 	placementsOf,
+	renamed,
 	withLayout,
 	withPreset,
 } from "./view-list.ts";
 
 // Dragging a sash changes the layout on every frame; save once it settles.
 const SAVE_DELAY_MS = 500;
+// How long deleting a view can be undone from the footer.
+const UNDO_MS = 10_000;
 
 type ViewsOptions = {
 	client: CoreClient;
@@ -45,6 +52,14 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 		available = all;
 	}, fail);
 	const timers = new Map<string, ReturnType<typeof setTimeout>>();
+	// The view deleted last, while that can be undone.
+	let deleted = $state.raw<{
+		worktree: string;
+		view: View;
+		position: number;
+		shown: boolean;
+	}>();
+	let forget: ReturnType<typeof setTimeout> | undefined;
 
 	const load = (project: string) => {
 		let request = loading.get(project);
@@ -108,10 +123,24 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 		});
 	};
 
-	// Lets the worktree's panels that no view has any more go.
-	const release = (worktree: string) => {
+	// Lets go of the panels the user took out of the worktree's views, once no
+	// view has them. Panels another worktree took out only wait, so nothing
+	// unsaved in them is lost.
+	const release = (worktree: string, taken: readonly string[]) => {
 		const list = listOf(worktree);
-		if (list) docks.get(worktree)?.prune(kindsInViews(list.views));
+		if (list === undefined) return;
+		const kept = kindsInViews(list.views);
+		docks.get(worktree)?.release(taken.filter((kind) => !kept.has(kind)));
+	};
+
+	// Starts the view over with another list entry for it, and lets go of the
+	// panels that leaves in no view.
+	const restart = (worktree: string, id: string, next: readonly View[]) => {
+		const view = listOf(worktree)?.views.find((view) => view.id === id);
+		if (view === undefined) return;
+		change(worktree, next);
+		sync(worktree);
+		release(worktree, kindsOf(view));
 	};
 
 	const show = (worktree: string, id: string) => {
@@ -158,9 +187,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 			const list = listOf(worktree);
 			const view = current(worktree);
 			if (list === undefined || view === undefined) return;
-			change(worktree, withPreset(list.views, view.id, preset));
-			sync(worktree);
-			release(worktree);
+			restart(worktree, view.id, withPreset(list.views, view.id, preset));
 		},
 		// Created docks by worktree id.
 		get docks(): ReadonlyMap<string, DockController> {
@@ -182,7 +209,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 								if (list)
 									change(worktree, withLayout(list.views, view, layout));
 							},
-							onClosed: () => release(worktree),
+							onClosed: (kind) => release(worktree, [kind]),
 							onSplit,
 						}),
 					);
@@ -210,14 +237,68 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 			const id = previous.get(worktree);
 			if (id !== undefined) show(worktree, id);
 		},
-		// Gives the view on screen its preset's layout again, or empties it.
-		reset(worktree: string) {
+		// Gives a view its preset's layout again, or empties it.
+		reset(worktree: string, id: string) {
 			const list = listOf(worktree);
-			const view = current(worktree);
-			if (list === undefined || view === undefined) return;
-			change(worktree, withLayout(list.views, view.id, null));
-			sync(worktree);
-			release(worktree);
+			if (list) restart(worktree, id, withLayout(list.views, id, null));
+		},
+		// Adds a view at the end and shows it.
+		create(worktree: string, name: string, preset: string | null) {
+			const list = listOf(worktree);
+			if (list === undefined) return;
+			const id = crypto.randomUUID();
+			change(worktree, [...list.views, { id, name, preset, layout: null }]);
+			show(worktree, id);
+		},
+		rename(worktree: string, id: string, name: string) {
+			const list = listOf(worktree);
+			if (list) change(worktree, renamed(list.views, id, name));
+		},
+		move(worktree: string, id: string, position: number) {
+			const list = listOf(worktree);
+			if (list) change(worktree, moved(list.views, id, position));
+		},
+		duplicate(worktree: string, id: string) {
+			const list = listOf(worktree);
+			if (list === undefined) return;
+			const copy = crypto.randomUUID();
+			change(worktree, duplicated(list.views, id, copy));
+			show(worktree, copy);
+		},
+		// Deletes a view, unless it is the project's only one. Its panels wait,
+		// for undoing to find them as they were.
+		remove(worktree: string, id: string) {
+			const next = besideDeleted(listOf(worktree)?.views ?? [], id);
+			if (next === undefined) return;
+			const shown = current(worktree)?.id === id;
+			if (shown) show(worktree, next.id);
+			// Read again: leaving the view may have saved its latest layout.
+			const views = listOf(worktree)?.views ?? [];
+			const position = views.findIndex((view) => view.id === id);
+			const view = views[position];
+			if (view === undefined) return;
+			change(
+				worktree,
+				views.filter((other) => other !== view),
+			);
+			deleted = { worktree, view, position, shown };
+			clearTimeout(forget);
+			forget = setTimeout(() => {
+				deleted = undefined;
+			}, UNDO_MS);
+		},
+		// The name of the view that deleting can be undone for, if one can.
+		get deleted(): string | undefined {
+			return deleted?.view.name;
+		},
+		restore() {
+			if (deleted === undefined) return;
+			const { worktree, view, position, shown } = deleted;
+			deleted = undefined;
+			const list = listOf(worktree);
+			if (list === undefined) return;
+			change(worktree, list.views.toSpliced(position, 0, view));
+			if (shown) show(worktree, view.id);
 		},
 		// Drops the docks of worktrees that are gone or settled, and the views
 		// of projects that are gone, with any save still to come: core dropped

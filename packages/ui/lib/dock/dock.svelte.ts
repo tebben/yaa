@@ -63,8 +63,8 @@ export type DockOptions = {
 	kinds: ReadonlyMap<string, PanelKind>;
 	// The layout of the view on screen changed.
 	onChange(view: string, layout: string): void;
-	// The user closed a panel.
-	onClosed(): void;
+	// The user closed the panel of the kind.
+	onClosed(kind: string): void;
 	// The user asked to add a panel beside the focused one.
 	onSplit(): void;
 };
@@ -343,6 +343,13 @@ export const createDock = ({
 		root.append(ghost);
 	};
 
+	// Moves focus into the active panel, or to the first button of what shows
+	// in place of an empty view's panels.
+	const focusShown = () => {
+		if (empty) emptyElement?.querySelector("button")?.focus();
+		else activate(api?.activePanel);
+	};
+
 	// Opening or closing a panel moves focus only when it was in the grid.
 	const settle = (panel: IDockviewPanel | undefined, hadFocus: boolean) => {
 		if (hadFocus) activate(panel);
@@ -354,10 +361,11 @@ export const createDock = ({
 			widths.set(panel.id, panel.group.api.width);
 		}
 		panels.park(panel.id);
+		const kind = panel.id;
 		panel.api.close();
 		panels.fill();
 		commit();
-		onClosed();
+		onClosed(kind);
 	};
 
 	// dockview lays out its gaps itself, from the panel gap token.
@@ -427,7 +435,7 @@ export const createDock = ({
 			return slots;
 		},
 		attach,
-		// Attached to a hidden element the size of the grid, before `attach`.
+		// Attached to a hidden element, before `attach`.
 		parking: panels.parking,
 		// Shows a view in the grid, which must be on screen.
 		load(view: DockView) {
@@ -441,14 +449,15 @@ export const createDock = ({
 				const hadFocus = root?.contains(document.activeElement) === true;
 				api.exitMaximizedGroup();
 				restore(api);
-				// New panels render on the next tick.
-				if (hadFocus) void tick().then(() => activate(api?.activePanel));
+				// What the view shows renders on the next tick.
+				if (hadFocus) void tick().then(focusShown);
 			});
 		},
-		// Lets go of the panels that are neither open nor in `keep`.
-		prune(keep: ReadonlySet<string>) {
-			for (const kind of panels.kinds()) {
-				if (keep.has(kind) || api?.getPanel(kind) !== undefined) continue;
+		// Lets go of the panels among `kinds` that are not open: what they hold
+		// goes with them.
+		release(kinds: Iterable<string>) {
+			for (const kind of kinds) {
+				if (api?.getPanel(kind) !== undefined) continue;
 				panels.remove(kind);
 				headerHosts.delete(kind);
 				ownHeaders.delete(kind);
@@ -488,10 +497,7 @@ export const createDock = ({
 			}
 		},
 		// Moves focus into the active panel, as it was when focus left the grid.
-		focusActive() {
-			if (empty) emptyElement?.querySelector("button")?.focus();
-			else activate(api?.activePanel);
-		},
+		focusActive: focusShown,
 		// Whether the active panel has a text field to go back to.
 		hasField() {
 			const root = content(api?.activePanel);

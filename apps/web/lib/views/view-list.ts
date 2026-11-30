@@ -103,3 +103,45 @@ export const withPreset = (
 				}
 			: view,
 	);
+
+export const renamed = (
+	views: readonly View[],
+	id: string,
+	name: string,
+): readonly View[] =>
+	views.map((view) => (view.id === id ? { ...view, name } : view));
+
+// The view moved to the position, the others keeping their order.
+export const moved = (
+	views: readonly View[],
+	id: string,
+	position: number,
+): readonly View[] => {
+	const view = views.find((view) => view.id === id);
+	if (view === undefined) return views;
+	const rest = views.filter((other) => other !== view);
+	return rest.toSpliced(position, 0, view);
+};
+
+// The list with a copy of the view after it, under the id.
+export const duplicated = (
+	views: readonly View[],
+	id: string,
+	copy: string,
+): readonly View[] =>
+	views.flatMap((view) =>
+		view.id === id
+			? [view, { ...view, id: copy, name: `${view.name} copy` }]
+			: [view],
+	);
+
+// The view to show in place of one being deleted: the one before it, else the
+// one after. None for a project's only view, which stays.
+export const besideDeleted = (
+	views: readonly View[],
+	id: string,
+): View | undefined => {
+	const at = views.findIndex((view) => view.id === id);
+	if (at < 0) return undefined;
+	return views[at - 1] ?? views[at + 1];
+};
