@@ -10,7 +10,7 @@ export type Orientation = "vertical" | "horizontal";
 type Region = { element: HTMLElement; orientation: Orientation };
 
 // Which region lies in each direction, after the grid in App.svelte: the
-// header, with the panel toggles at its end, runs across the top and the
+// header, with the views at its end, runs across the top and the
 // footer across the bottom; between them are the menu and the dock.
 const neighbours: Record<
 	RegionName,

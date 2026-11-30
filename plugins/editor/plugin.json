@@ -288,8 +288,7 @@
 				"id": "editor",
 				"title": "Editor",
 				"icon": "icon.svg",
-				"opensFiles": true,
-				"toggleKeys": ["leader v e"]
+				"opensFiles": true
 			}
 		],
 		"overlays": [

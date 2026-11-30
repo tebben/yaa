@@ -19,9 +19,9 @@ type ProjectsOptions = {
 	client: CoreClient;
 	report(message: string): void;
 	// A worktree is about to show, so its dock can load.
-	opening(worktree: string): void;
-	// The worktrees in use now; the others' docks can go.
-	listed(worktrees: ReadonlySet<string>): void;
+	opening(worktree: string, project: string): void;
+	// The projects there are now; docks of what is gone can go.
+	listed(projects: readonly Project[]): void;
 };
 
 // The project list core keeps, with each project's worktrees and their
@@ -68,22 +68,15 @@ export const createProjects = ({
 		client.request("place.save", next).catch(fail);
 		const id = next.worktree;
 		if (id === undefined) return;
-		opening(id);
+		opening(id, next.project);
 		client.request("worktrees.status", { id }).then((value) => {
 			if (place?.worktree === id) status = { id, value };
 		}, fail);
 	};
 
-	// A settled worktree's dock goes too: it opens again when reopened.
 	const update = (next: readonly Project[]) => {
 		projects = next;
-		listed(
-			new Set(
-				next.flatMap(({ worktrees }) =>
-					worktrees.flatMap(({ id, settled }) => (settled ? [] : [id])),
-				),
-			),
-		);
+		listed(next);
 	};
 
 	const stateOf = (worktree: string): WorktreeState =>

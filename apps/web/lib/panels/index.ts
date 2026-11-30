@@ -7,11 +7,11 @@ import {
 	Terminal,
 	Zap,
 } from "@lucide/svelte";
-import type { DockPlacement, PanelKind } from "@yaa/ui/dock";
+import type { PanelKind } from "@yaa/ui/dock";
 import Placeholder from "./Placeholder.svelte";
 
-// The app's panel kinds, in panel bar order: placeholders until the plugins that
-// own them arrive. A plugin's panel with the same id takes its place.
+// The app's panel kinds: placeholders until the plugins that own them
+// arrive. A plugin's panel with the same id takes its place.
 export const panelKinds: ReadonlyMap<string, PanelKind> = new Map([
 	["files", { title: "Files", icon: ListTree, component: Placeholder }],
 	["git", { title: "Git", icon: Diff, component: Placeholder }],
@@ -21,12 +21,3 @@ export const panelKinds: ReadonlyMap<string, PanelKind> = new Map([
 	["usage", { title: "Usage", icon: DollarSign, component: Placeholder }],
 	["workflows", { title: "Workflows", icon: Zap, component: Placeholder }],
 ]);
-
-// Git on the left, the editor with the terminal under it, chat on the
-// right, after docs/design/mockups/Main.png.
-export const defaultLayout: readonly DockPlacement[] = [
-	{ kind: "git" },
-	{ kind: "editor", beside: { kind: "git", direction: "right" } },
-	{ kind: "chat", beside: { kind: "editor", direction: "right" } },
-	{ kind: "terminal", beside: { kind: "editor", direction: "below" } },
-];

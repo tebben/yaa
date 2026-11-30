@@ -11,7 +11,6 @@ import {
 } from "./commands/index.ts";
 import type { CoreConnection } from "./core-connection.ts";
 import { createRegions } from "./focus/index.ts";
-import { createLayouts } from "./layout.svelte.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
 import { createOverlays } from "./overlays/index.ts";
 import { createPalette } from "./palette/index.ts";
@@ -25,9 +24,10 @@ import {
 import { createSettings, settingsCommands } from "./settings/index.ts";
 import { createTerminalLinks } from "./terminals/index.ts";
 import { createUpdates, updateCommands } from "./updates/index.ts";
+import { createViews, viewCommands } from "./views/index.ts";
 
 // The app's composition root: the plugins, the projects and their
-// worktrees, a dock grid per worktree, the left menu, focus across the
+// worktrees, their views, the left menu, focus across the
 // shell's regions, the commands with their keys, and the palette.
 export const createWorkbench = (core: CoreConnection) => {
 	const { client } = core;
@@ -66,7 +66,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		openWorktree: () => projects.worktree?.id,
 		// Docks and the palette come later; plugins reach for them only once a
 		// panel or command runs.
-		dock: (id) => layouts.docks.get(id),
+		dock: (id) => views.docks.get(id),
 		overlays: {
 			openId: () => overlays.open?.id,
 			onScreen: overlays.onScreen,
@@ -82,25 +82,25 @@ export const createWorkbench = (core: CoreConnection) => {
 			? lists.of(worktree.id, view)
 			: undefined;
 	};
-	// The app's kinds in panel bar order, then the plugins'; a plugin's kind with
-	// an app kind's id replaces that placeholder where it stands.
+	// The app's kinds, then the plugins'; a plugin's kind with an app kind's
+	// id replaces that placeholder.
 	const kinds = plugins
 		.kinds()
 		.then((contributed) => new Map([...panelKinds, ...contributed]));
-	const layouts = createLayouts({ client, kinds, fail: unreachable });
+	const views = createViews({ client, kinds, fail: unreachable });
 	const settings = createSettings({
 		client,
 		manifests: plugins.manifests,
 		report,
 		restyle: () => {
-			for (const dock of layouts.docks.values()) dock.restyle();
+			for (const dock of views.docks.values()) dock.restyle();
 		},
 	});
 	const projects = createProjects({
 		client,
 		report,
-		opening: layouts.open,
-		listed: layouts.keep,
+		opening: views.open,
+		listed: views.keep,
 	});
 	const updates = createUpdates({
 		client,
@@ -117,7 +117,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	// nothing there.
 	const dock = () => {
 		const { worktree } = projects;
-		return worktree && layouts.docks.get(worktree.id);
+		return worktree && views.docks.get(worktree.id);
 	};
 	let menuOpen = $state(true);
 	const regions = createRegions({ dock, menuOpen: () => menuOpen });
@@ -208,6 +208,13 @@ export const createWorkbench = (core: CoreConnection) => {
 		keybindings: [],
 	});
 	commands.register({ commands: updateCommands(updates), keybindings: [] });
+	commands.register({
+		commands: viewCommands({
+			views,
+			onScreen: () => (settings.open ? undefined : projects.worktree?.id),
+		}),
+		keybindings: [],
+	});
 	kinds.then((all) => {
 		commands.register({
 			commands: panelCommands(all, dock),
@@ -227,7 +234,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	}, unreachable);
 
 	return {
-		layouts,
+		views,
 		get dock() {
 			return dock();
 		},

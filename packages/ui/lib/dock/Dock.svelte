@@ -15,12 +15,19 @@ let { dock }: { dock: DockController } = $props();
 		onpointerdown={dock.exitFullScreen}
 	></div>
 {/if}
-<div
-	class={dock.fullScreen
-		? "fixed inset-modal-inset z-40 overflow-hidden rounded-overlay border border-border-strong shadow-overlay"
-		: "size-full"}
-	{@attach dock.attach}
-></div>
+<div class="relative size-full">
+	<!-- Panels that are not in the view wait here, laid out but unseen. -->
+	<div
+		class="invisible absolute inset-0 overflow-hidden"
+		{@attach dock.parking}
+	></div>
+	<div
+		class={dock.fullScreen
+			? "fixed inset-modal-inset z-40 overflow-hidden rounded-overlay border border-border-strong shadow-overlay"
+			: "absolute inset-0"}
+		{@attach dock.attach}
+	></div>
+</div>
 
 <!-- dockview focuses a group when focus enters its content, so the content
      root takes focus from a click anywhere in the panel. -->

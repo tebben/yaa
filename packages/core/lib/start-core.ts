@@ -32,9 +32,9 @@ import { createChatStore } from "./storage/chat-store.ts";
 import { createContextStore } from "./storage/context-store.ts";
 import { openDatabase } from "./storage/database.ts";
 import { createEventLog } from "./storage/event-log.ts";
-import { createLayoutStore } from "./storage/layout-store.ts";
 import { createPlaceStore } from "./storage/place-store.ts";
 import { createPluginStore } from "./storage/plugin-store.ts";
+import { createViewStore } from "./storage/view-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
 import { createUpdates } from "./updates/updates.ts";
 
@@ -247,7 +247,7 @@ export const startCore = ({
 		recentLogs,
 		settings,
 		keybindings,
-		layouts: createLayoutStore(db),
+		views: createViewStore(db),
 		place: createPlaceStore(db),
 		plugins,
 		agents,

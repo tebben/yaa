@@ -8,13 +8,14 @@ import { Palette } from "./palette/index.ts";
 import { setPluginPanels } from "./plugins/index.ts";
 import { ProjectMenu, ProjectOverview } from "./projects/index.ts";
 import { SettingsMenu, SettingsScreen } from "./settings/index.ts";
-import { Footer, Header, LeftMenu, PanelBar } from "./shell/index.ts";
+import { Footer, Header, LeftMenu } from "./shell/index.ts";
+import { ViewBar } from "./views/index.ts";
 import WorktreeDock from "./WorktreeDock.svelte";
 import type { Workbench } from "./workbench.svelte.ts";
 
 let { workbench }: { workbench: Workbench } = $props();
 const {
-	layouts,
+	views,
 	regions,
 	commands,
 	palette,
@@ -87,13 +88,13 @@ const shortcut = (id: string) => {
 			crumbs={settings.open ? settings.crumbs : projects.crumbs}
 		>
 			{#snippet end()}
-				{#if projects.view === "worktree" && !settings.open}
-					<PanelBar
-						kinds={layouts.kinds}
-						open={workbench.dock?.open ?? []}
-						shortcut={(kind) => shortcut(`panel.toggle.${kind}`)}
-						ontoggle={(kind) => commands.run(`panel.toggle.${kind}`)}
-						onpeek={(kind) => workbench.dock?.peek(kind)}
+				{@const worktree = projects.worktree?.id}
+				{#if worktree !== undefined && !settings.open}
+					<ViewBar
+						views={views.of(worktree)}
+						current={views.current(worktree)?.id}
+						shortcut={(position) => shortcut(`view.show.${position + 1}`)}
+						onshow={(id) => views.show(worktree, id)}
 					/>
 				{/if}
 			{/snippet}
@@ -115,14 +116,10 @@ const shortcut = (id: string) => {
 			{/if}
 			<!-- Every opened worktree keeps its dock while hidden, so its panels
 			     keep their state. -->
-			{#each layouts.docks as [id, dock] (id)}
-				<div
-					class={[
-						"size-full",
-						(settings.open || projects.worktree?.id !== id) && "hidden",
-					]}
-				>
-					<WorktreeDock worktree={id} {dock} />
+			{#each views.docks as [id, dock] (id)}
+				{@const visible = !settings.open && projects.worktree?.id === id}
+				<div class={["size-full", !visible && "hidden"]}>
+					<WorktreeDock worktree={id} {dock} {visible} {views} />
 				</div>
 			{/each}
 		</main>

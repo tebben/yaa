@@ -139,8 +139,7 @@
 			{
 				"id": "files",
 				"title": "Files",
-				"icon": "icon.svg",
-				"toggleKeys": ["leader v f"]
+				"icon": "icon.svg"
 			}
 		]
 	}

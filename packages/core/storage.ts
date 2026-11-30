@@ -15,10 +15,6 @@ export {
 	type StoredEvent,
 } from "./lib/storage/event-log.ts";
 export {
-	createLayoutStore,
-	type LayoutStore,
-} from "./lib/storage/layout-store.ts";
-export {
 	type Migrations,
 	migrate,
 	schemaVersion,
@@ -33,3 +29,4 @@ export {
 	type PluginKey,
 	type PluginStore,
 } from "./lib/storage/plugin-store.ts";
+export { createViewStore, type ViewStore } from "./lib/storage/view-store.ts";

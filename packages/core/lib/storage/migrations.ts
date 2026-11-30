@@ -118,4 +118,28 @@ export const migrations: Migrations = [
 		FROM json_each(chat_events.event, '$.options') AS o
 	)))
 	WHERE event ->> 'type' = 'config';`,
+	// 12: views, shared by a project's worktrees, and the view each worktree
+	// shows (docs/decisions/0069-views.md). The layout a project's worktrees
+	// saved last becomes its first view.
+	`CREATE TABLE project_views (
+		project_id TEXT PRIMARY KEY REFERENCES projects (id) ON DELETE CASCADE,
+		views TEXT NOT NULL
+	) STRICT;
+	CREATE TABLE worktree_views (
+		worktree_id TEXT PRIMARY KEY REFERENCES worktrees (id) ON DELETE CASCADE,
+		view_id TEXT NOT NULL
+	) STRICT;
+	INSERT INTO project_views (project_id, views)
+		SELECT w.project_id, json_array(json_object(
+			'id', 'code', 'name', 'Code', 'preset', 'code', 'layout', l.layout
+		))
+		FROM layouts AS l
+		JOIN worktrees AS w ON w.id = l.worktree_id
+		WHERE l.worktree_id = (
+			SELECT newest.worktree_id FROM layouts AS newest
+			JOIN worktrees AS other ON other.id = newest.worktree_id
+			WHERE other.project_id = w.project_id
+			ORDER BY newest.saved_at DESC, newest.worktree_id LIMIT 1
+		);
+	DROP TABLE layouts;`,
 ];

@@ -9,9 +9,10 @@ export {
 	type DockDirection,
 	type DockOptions,
 	type DockPlacement,
+	type DockView,
 	type PanelFrame,
 	type PanelKind,
 	type PanelProps,
 } from "./lib/dock/dock.svelte.ts";
-export { parseDockLayout } from "./lib/dock/dock-layout.ts";
+export { layoutKinds, parseDockLayout } from "./lib/dock/dock-layout.ts";
 export { type Box, neighbour } from "./lib/dock/neighbour.ts";

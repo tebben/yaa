@@ -126,8 +126,7 @@
 				"id": "terminal",
 				"title": "Terminal",
 				"icon": "icon.svg",
-				"showsTerminals": true,
-				"toggleKeys": ["leader v t"]
+				"showsTerminals": true
 			}
 		],
 		"settings": {

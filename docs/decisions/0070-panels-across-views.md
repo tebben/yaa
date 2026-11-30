@@ -20,7 +20,7 @@ Not tried: Monaco, xterm and the chat's virtualized list, which the build checks
 Decision:
 - A worktree's dock owns one element per panel kind, mounted when the kind first shows and kept while it is in a view. dockview's content renderer is only a place to put it.
 - The element moves only with `moveBefore`, between that place and a hidden parking element of the grid's size, so a parked panel keeps its component, DOM, scroll positions and size.
-- dockview renders content with its `always` renderer, so a place stays in the document while its tab is hidden.
+- Tabs behind others keep dockview's default renderer, which takes their place out of the document, as before.
 - A panel's element is removed when the user closes it and no view of the project has its kind. A change made from another worktree only parks it, so that never discards unsaved text there.
 
 Consequences: switching views mounts nothing that has been mounted before. Parked panels keep their subscriptions; their commands cannot run while they are not in the view.

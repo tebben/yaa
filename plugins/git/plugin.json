@@ -9,7 +9,7 @@
 				"id": "git",
 				"title": "Git",
 				"icon": "icon.svg",
-				"toggleKeys": ["leader g g", "leader v g"]
+				"toggleKeys": ["leader g g"]
 			}
 		],
 		"commands": [

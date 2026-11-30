@@ -84,7 +84,7 @@
 	flex-shrink: 1;
 	min-width: 0;
 	overflow: hidden;
-	/* For the locating tint (below). */
+	/* For the flash's tint (below). */
 	position: relative;
 }
 
@@ -170,11 +170,10 @@
 	opacity: 0;
 }
 
-/* Locating a panel: while its toggle in the panel bar is hovered or
-   focused, its group gets an accent edge over a faint accent tint, and its
-   tab the tint too. A panel that opens flashes the same once. */
-.yaa-dock .dv-groupview:is(.yaa-peek, .yaa-flash)::after,
-.yaa-dock .dv-tab:is(.yaa-peek, .yaa-flash)::after {
+/* A panel that opens flashes once: an accent edge over a faint accent tint on
+   its group, and the tint on its tab. */
+.yaa-dock .dv-groupview.yaa-flash::after,
+.yaa-dock .dv-tab.yaa-flash::after {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -183,14 +182,11 @@
 	pointer-events: none;
 	/* Above the focus edge (styles.css). */
 	z-index: 7;
-}
-
-.yaa-dock .dv-groupview:is(.yaa-peek, .yaa-flash)::after {
-	border: 1px solid var(--color-accent);
-}
-
-.yaa-dock .yaa-flash::after {
 	animation: yaa-flash 800ms ease-out forwards;
+}
+
+.yaa-dock .dv-groupview.yaa-flash::after {
+	border: 1px solid var(--color-accent);
 }
 
 @keyframes yaa-flash {
@@ -203,7 +199,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.yaa-dock .yaa-flash::after {
+	.yaa-dock .dv-groupview.yaa-flash::after,
+	.yaa-dock .dv-tab.yaa-flash::after {
 		animation-duration: 1ms;
 	}
 }

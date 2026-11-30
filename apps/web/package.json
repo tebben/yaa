@@ -4,7 +4,8 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		"./update-notice": "./update-notice.ts"
+		"./update-notice": "./update-notice.ts",
+		"./view-list": "./view-list.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

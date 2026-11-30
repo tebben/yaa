@@ -19,8 +19,8 @@ import type { Worktrees } from "./projects/worktrees.ts";
 import type { AppSettings } from "./settings/app-settings.ts";
 import type { SettingsFile } from "./settings/watch-settings-file.ts";
 import type { StateTracker } from "./state/state-tracker.ts";
-import type { LayoutStore } from "./storage/layout-store.ts";
 import type { PlaceStore } from "./storage/place-store.ts";
+import type { ViewStore } from "./storage/view-store.ts";
 import { createTerminalRequests } from "./terminals/terminal-requests.ts";
 import type { Terminals } from "./terminals/terminals.ts";
 import type { Updates } from "./updates/updates.ts";
@@ -30,7 +30,7 @@ export type CoreServerOptions = {
 	recentLogs: RecentLogs;
 	settings: AppSettings;
 	keybindings: SettingsFile<KeybindingsState>;
-	layouts: LayoutStore;
+	views: ViewStore;
 	place: PlaceStore;
 	plugins: PluginManager;
 	agents: AgentSessions;
@@ -51,7 +51,7 @@ export const createCoreServer = ({
 	log,
 	settings,
 	keybindings,
-	layouts,
+	views,
 	place,
 	plugins,
 	agents,
@@ -103,11 +103,13 @@ export const createCoreServer = ({
 				return {};
 			},
 			"keybindings.get": () => keybindings.current(),
-			"layout.get": ({ worktree }) => ({
-				layout: layouts.get(worktree) ?? null,
-			}),
-			"layout.save": ({ worktree, layout }) => {
-				layouts.save(worktree, layout);
+			"views.get": ({ project }) => views.get(project),
+			"views.save": (next) => {
+				views.save(next.project, next.views);
+				return {};
+			},
+			"views.activate": ({ worktree, view }) => {
+				views.activate(worktree, view);
 				return {};
 			},
 			"place.get": () => ({ place: place.get() ?? null }),

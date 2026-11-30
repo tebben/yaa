@@ -25,7 +25,7 @@
 				"id": "mcp-skills",
 				"title": "MCP and skills",
 				"icon": "icon.svg",
-				"toggleKeys": ["leader m m", "leader v s"]
+				"toggleKeys": ["leader m m"]
 			}
 		],
 		"keybindings": [

@@ -10,6 +10,7 @@ import { place } from "./projects.ts";
 import { settingChange, settingsState } from "./settings.ts";
 import { terminalEvents, terminalRequests } from "./terminal-protocol.ts";
 import { updateEvents, updateRequests } from "./updates.ts";
+import { projectViews, view } from "./views.ts";
 import { worktreeEvents, worktreeRequests } from "./worktree-protocol.ts";
 
 // Requests and events between the core and the renderer. The app's own are
@@ -37,14 +38,19 @@ export const coreProtocol = defineProtocol({
 		// leaves for the user to fix.
 		"settings.set": { params: settingChange, result: z.object({}) },
 		"keybindings.get": { params: z.object({}), result: keybindingsState },
-		// A worktree's dock layout as the renderer serialized it. Core stores
-		// it as opaque text; the renderer validates it before restoring it.
-		"layout.get": {
-			params: z.object({ worktree: z.string() }),
-			result: z.object({ layout: z.string().nullable() }),
+		// A project's views, which all its worktrees share.
+		"views.get": {
+			params: z.object({ project: z.string() }),
+			result: projectViews,
 		},
-		"layout.save": {
-			params: z.object({ worktree: z.string(), layout: z.string() }),
+		// Replaces the project's list of views.
+		"views.save": {
+			params: z.object({ project: z.string(), views: z.array(view) }),
+			result: z.object({}),
+		},
+		// The view a worktree shows, to show it again.
+		"views.activate": {
+			params: z.object({ worktree: z.string(), view: z.string() }),
 			result: z.object({}),
 		},
 		// Where the window was when it last moved, to open there again; null

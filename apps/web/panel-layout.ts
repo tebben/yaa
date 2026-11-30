@@ -1,1 +1,1 @@
-export { migratePanelLayout } from "./lib/panels/layout.ts";
+export { migratePanelLayout } from "./lib/views/panel-layout.ts";

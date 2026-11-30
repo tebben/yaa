@@ -1,16 +1,27 @@
-// The dock grid and the panel bar.
+// The dock grid and its panels.
 import type { Connection } from "../cdp.ts";
-import { clickElement, waitFor } from "./page.ts";
+import {
+	clickElement,
+	ENTER,
+	OPEN_PALETTE,
+	PALETTE,
+	press,
+	type,
+	waitFor,
+} from "./page.ts";
 
 // The open worktree's dock; the docks of other worktrees stay, hidden.
 export const DOCK = `[...document.querySelectorAll(".yaa-dock")].find((dock) => dock.offsetParent !== null)`;
 
-export const checkPanelBarPlacement = async (page: Connection) => {
+// The palette opens the files panel at the right edge of the grid.
+export const checkPanelPlacement = async (page: Connection) => {
 	const git = `[...(${DOCK}).querySelectorAll(".dv-tab")].find((tab) => tab.textContent.trim() === "Git")`;
-	const files = `document.querySelector('[aria-label="Panels"] button[aria-label="Files"]')`;
 	const filesTab = `[...(${DOCK}).querySelectorAll(".dv-tab")].find((tab) => tab.textContent.trim() === "Files")`;
 	await clickElement(page, git);
-	await clickElement(page, files);
+	await press(page, OPEN_PALETTE);
+	await waitFor(page, PALETTE);
+	await type(page, "Toggle Files panel");
+	await press(page, ENTER);
 	await waitFor(page, filesTab);
 	await waitFor(
 		page,

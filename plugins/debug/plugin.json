@@ -32,7 +32,7 @@
 				"id": "debug",
 				"title": "Debug",
 				"icon": "icon.svg",
-				"toggleKeys": ["leader d d", "leader v d"]
+				"toggleKeys": ["leader d d"]
 			}
 		],
 		"keybindings": [

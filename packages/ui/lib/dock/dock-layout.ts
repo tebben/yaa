@@ -78,3 +78,10 @@ const json = (text: string): unknown => {
 // format fails the typecheck.
 export const parseDockLayout = (text: string): DockLayout | undefined =>
 	dockLayout.safeParse(json(text)).data;
+
+// The kinds of a saved layout's panels, which are their ids; undefined when
+// the text is not a layout.
+export const layoutKinds = (text: string): string[] | undefined => {
+	const layout = parseDockLayout(text);
+	return layout && Object.keys(layout.panels);
+};

@@ -258,8 +258,7 @@
 			{
 				"id": "chat",
 				"title": "Chat",
-				"icon": "icon.svg",
-				"toggleKeys": ["leader v c"]
+				"icon": "icon.svg"
 			}
 		]
 	}

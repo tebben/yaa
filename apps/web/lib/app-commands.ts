@@ -8,7 +8,7 @@ import type { OverlaysController } from "./overlays/index.ts";
 import type { PaletteController } from "./palette/index.ts";
 
 type AppCommandsOptions = {
-	// Undefined until core has returned the saved layout.
+	// Undefined until core has returned the project's views.
 	dock(): DockController | undefined;
 	palette: PaletteController;
 	overlays: OverlaysController;
@@ -189,12 +189,6 @@ export const appCommands = ({
 		title: "Toggle full-screen panel",
 		category: "Panel",
 		run: () => dock()?.toggleActiveFullScreen(),
-	},
-	{
-		id: "layout.reset",
-		title: "Reset layout",
-		category: "Layout",
-		run: () => dock()?.reset(),
 	},
 ];
 

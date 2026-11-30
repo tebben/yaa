@@ -23,3 +23,4 @@ export { default as TextArea } from "./lib/TextArea.svelte";
 export { default as TextField } from "./lib/TextField.svelte";
 export { default as TooltipProvider } from "./lib/TooltipProvider.svelte";
 export type { Tab } from "./lib/tab.ts";
+export { default as ViewButton } from "./lib/ViewButton.svelte";

@@ -3,7 +3,7 @@
 // project (added beforehand: the system's folder picker cannot be driven),
 // its overview opens, search finds it, its main checkout opens, the leader
 // menu runs a command, a worktree
-// is created and finished, the panel bar opens the files panel at the right edge,
+// is created and finished, the palette opens the files panel at the right edge,
 // which filters on /, follows the folder and makes and deletes a file, a file
 // opens from it in the editor, is edited and saved with vim keys, and another
 // by quick open, Space opens the leader menu in vim's normal mode and in the
@@ -38,7 +38,7 @@ import {
 import { useMarkdownPreview } from "./smoke/markdown.ts";
 import { waitFor } from "./smoke/page.ts";
 import { paletteOpenMs, runPluginCommand } from "./smoke/palette.ts";
-import { checkPanelBarPlacement } from "./smoke/panels.ts";
+import { checkPanelPlacement } from "./smoke/panels.ts";
 import {
 	addRepo,
 	createAndFinishWorktree,
@@ -82,8 +82,8 @@ try {
 	console.log(
 		"A worktree was created, set up, settled, reopened, torn down and finished.",
 	);
-	await checkPanelBarPlacement(first.page);
-	console.log("The panel bar opened a panel at the right edge.");
+	await checkPanelPlacement(first.page);
+	console.log("The palette opened a panel at the right edge.");
 	await useSettings(first.page, dataDir);
 	console.log(
 		"A setting changed the page and settings.json, and reset; the agents showed.",
