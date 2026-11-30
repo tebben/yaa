@@ -45,13 +45,13 @@ let {
 	<DropdownMenu.Trigger
 		aria-label={label}
 		{title}
-		class="inline-flex h-control min-w-0 items-center gap-1.5 rounded-control px-2 text-2xs text-text-soft outline-focus hover:bg-hover hover:text-text focus-visible:outline-1 data-[state=open]:bg-selection data-[state=open]:text-text"
+		class="inline-flex h-control min-w-0 items-center gap-1 rounded-control px-1.5 text-2xs text-text-muted outline-focus hover:bg-hover hover:text-text focus-visible:outline-1 data-[state=open]:bg-selection data-[state=open]:text-text"
 	>
 		{#if icon}
 			<Icon {icon} class="size-3 shrink-0" />
 		{/if}
 		<span class="truncate">{text}</span>
-		<Icon icon={ChevronDown} class="size-3 shrink-0 text-text-muted" />
+		<Icon icon={ChevronDown} class="size-3 shrink-0 opacity-65" />
 	</DropdownMenu.Trigger>
 	<DropdownMenu.Portal>
 		<DropdownMenu.Content

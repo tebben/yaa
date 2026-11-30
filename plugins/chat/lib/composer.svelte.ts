@@ -59,6 +59,9 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 	let selected = $state(0);
 
 	const draft = $derived(drafts.get(session()?.id ?? "") ?? EMPTY);
+	const hasDraft = $derived(
+		draft.text.trim() !== "" || draft.attachments.length > 0,
+	);
 	const queued = $derived(queues.get(session()?.id ?? "") ?? []);
 	// The files of the worktree, read each time a mention is started.
 	let files = $state.raw<readonly string[]>([]);
@@ -130,9 +133,8 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 	// ends.
 	const send = () => {
 		const shown = session();
-		if (shown === undefined) return;
+		if (shown === undefined || !hasDraft) return;
 		const sent = draft;
-		if (sent.text.trim() === "" && sent.attachments.length === 0) return;
 		drafts.delete(shown.id);
 		if (shown.transcript.running) {
 			queues.set(shown.id, [...(queues.get(shown.id) ?? []), sent]);
@@ -145,8 +147,7 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 		const shown = session();
 		if (shown === undefined || !shown.transcript.steering) return;
 		const queue = queues.get(shown.id) ?? [];
-		const writing = draft.text.trim() !== "" || draft.attachments.length > 0;
-		const at = index ?? (writing ? undefined : 0);
+		const at = index ?? (hasDraft ? undefined : 0);
 		const sent = at === undefined ? draft : queue[at];
 		if (sent === undefined) return;
 		if (at === undefined) drafts.delete(shown.id);
@@ -245,6 +246,9 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 	return {
 		get draft() {
 			return draft;
+		},
+		get hasDraft() {
+			return hasDraft;
 		},
 		// What waits for the turn to end.
 		get queued() {

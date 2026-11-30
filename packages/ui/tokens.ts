@@ -149,7 +149,7 @@ export const tokenValues = {
 	"leading-prose": "1.65",
 	"font-weight-medium": "500",
 	"font-weight-semibold": "600",
-	"radius-composer": "16px",
+	"radius-composer": "12px",
 	"radius-bubble": "18px",
 	"radius-overlay": "10px",
 	"radius-panel": "8px",
