@@ -1,4 +1,4 @@
-import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
+import { fuzzyMatch, matchPaths } from "@yaa/commands/fuzzy-match";
 
 type SlashCommand = { name: string };
 
@@ -34,4 +34,7 @@ const MENTION_LIMIT = 50;
 export const suggestFiles = (
 	query: string,
 	files: readonly string[],
-): string[] => fuzzyMatch(query, files, (path) => path).slice(0, MENTION_LIMIT);
+): string[] =>
+	matchPaths(query, files, (path) => path)
+		.slice(0, MENTION_LIMIT)
+		.map(({ item }) => item);

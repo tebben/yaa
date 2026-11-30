@@ -1,4 +1,4 @@
-import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
+import { matchPaths } from "@yaa/commands/fuzzy-match";
 import type {
 	DirEntry,
 	GitChange,
@@ -174,10 +174,15 @@ export const filterFiles = (
 	query: string,
 	limit: number,
 ): Row[] =>
-	fuzzyMatch(
+	matchPaths(
 		query,
 		[...tree.values()].flat().filter((node) => !node.folder),
 		(node) => node.path,
 	)
 		.slice(0, limit)
-		.map((node) => ({ ...node, label: node.path, depth: 0, expanded: false }));
+		.map(({ item }) => ({
+			...item,
+			label: item.path,
+			depth: 0,
+			expanded: false,
+		}));

@@ -20,6 +20,10 @@ Lands in: M3.
 - Line numbers count from the cursor's line by default, which shows its own number, so vim counts such as 5j read off the gutter; the `editor.lineNumbers` setting switches to absolute numbers or none.
 - The editor's settings page (`11-platform-services.md`) sets its font (empty follows the app's code font), font size, line height, ligatures, line wrap and its column, line numbers, whitespace, whether tabs wrap, the current line's highlight, minimap, sticky scroll, indent guides, coloured bracket pairs, scrolling past the last line, indentation (detected, tab size, spaces), the cursor's style, blinking and movement, smooth scrolling and vim keys. A change applies to open editors at once.
 
+**File path matching**
+
+Go to file, the files filter and chat's file mentions rank paths the same way. The typed characters must appear in order in the path, case and spaces ignored. Best first: the file name, with or without its extension; the start of the name; an unbroken piece of the name; of the path; characters spread over the name; over the path. Among spread matches, runs and word starts (after `/`, `.`, `-`, `_`, a space or a capital) rank higher. Equals go shorter path first.
+
 **Text search**
 
 A popup over the active worktree, part of the editor plugin, which owns Monaco (`03-plugins.md`, Overlays; look in `docs/design/ui.md`). It adds no panel.
@@ -60,7 +64,7 @@ A popup over the active worktree, part of the editor plugin, which owns Monaco (
 **Files panel**
 
 - A tree of the active worktree, folders first, navigable with arrow or vim keys: Down or J and Up or K move, Right or L expands a folder and then steps into it, Left or H collapses it or steps out, and Enter opens: a folder expands or collapses, a file opens in the editor (see Editor above).
-- A filter box narrows the tree to the files whose path matches, with the palette's matching, as a flat list of at most 100, best first. F or / focuses it, Enter or Down moves to the matches. Escape parks the box with the matches still shown, so J and K move through them, and a second Escape clears it.
+- A filter box narrows the tree to the files whose path matches, by File path matching above, as a flat list of at most 100, best first. F or / focuses it, Enter or Down moves to the matches. Escape parks the box with the matches still shown, so J and K move through them, and a second Escape clears it.
 - The file list comes from `git ls-files` plus untracked files and is kept fresh by a file watcher (`docs/decisions/0029-worktree-plugin-api.md`, `docs/decisions/0052-views-ask-core-for-worktrees.md`), so large repositories list quickly and ignored files stay hidden unless toggled on with `.`. An ignored folder, a submodule and a repository inside the worktree are read when expanded, and the filter finds only the files read so far.
 - Files carry git status decorations: M modified, A added, R renamed, U untracked, ! conflicted, and a dot on a folder with changes in it. Deleted files are not listed.
 - New file (N), rename (R or F2) and delete (D or Delete) are in the panel's toolbar and the palette. New file and rename ask for the path in the worktree, so a rename can move; folders the path needs are made. Delete asks for confirmation and removes a folder with everything in it. Nothing is written over, and a path that leaves the worktree or touches `.git` is refused.
