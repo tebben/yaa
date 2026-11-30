@@ -39,6 +39,8 @@ export type AgentSessionsOptions = {
 	// For the lines agents write to stderr.
 	agentLog: Logger;
 	emit(event: SessionEvent): void;
+	// A worktree has another active chat.
+	activated(worktree: string, sessionId: string): void;
 	// Stamps each event; epoch milliseconds.
 	now?: () => number;
 };
@@ -76,6 +78,7 @@ export const createAgentSessions = ({
 	log,
 	agentLog,
 	emit,
+	activated,
 	now = Date.now,
 }: AgentSessionsOptions) => {
 	const chats = new Map<string, Chat>();
@@ -285,7 +288,21 @@ export const createAgentSessions = ({
 		return acp;
 	};
 
+	const activate = (id: string) => {
+		const { worktree } = found(id);
+		store.activate(worktree, id);
+		activated(worktree, id);
+	};
+
 	return {
+		activate,
+		// The chat views send to: the one made active, or the latest.
+		active(worktree: string): string | undefined {
+			return (
+				store.active(worktree) ??
+				[...chats].findLast(([, chat]) => chat.worktree === worktree)?.[0]
+			);
+		},
 		// Core starts the agent and holds its connection, so a plugin host
 		// crash does not end a session (docs/spec/00-overview.md).
 		async start(worktree: string, provider: string): Promise<string> {
@@ -299,6 +316,7 @@ export const createAgentSessions = ({
 				store.append(id, seq, event);
 			}
 			chats.set(id, chat);
+			activate(id);
 			log
 				.forWorktree(worktree)
 				.info("agent session started", { sessionId: id, provider });

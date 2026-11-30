@@ -142,4 +142,10 @@ export const migrations: Migrations = [
 			ORDER BY newest.saved_at DESC, newest.worktree_id LIMIT 1
 		);
 	DROP TABLE layouts;`,
+	// 13: the chat each worktree has active, which views send to
+	// (docs/spec/05-agents-chat.md).
+	`CREATE TABLE active_chats (
+		worktree_id TEXT PRIMARY KEY REFERENCES worktrees (id) ON DELETE CASCADE,
+		chat_id TEXT NOT NULL REFERENCES chats (id) ON DELETE CASCADE
+	) STRICT;`,
 ];

@@ -193,6 +193,15 @@ export type PanelAgents = {
 		listener: (news: readonly SessionNews[]) => void,
 		failed: (reason: unknown) => void,
 	): Disposable;
+	// Calls the listener with the worktree's active chat, undefined while it
+	// has none, as it is and after each change. A new chat becomes active.
+	// `failed` is called when it cannot be read.
+	watchActive(
+		listener: (sessionId: string | undefined) => void,
+		failed: (reason: unknown) => void,
+	): Disposable;
+	// Makes the chat the active one, which other views send to.
+	activate(sessionId: string): Promise<void>;
 	// Runs the provider's login command in a new terminal of the worktree; the
 	// terminal's id, for `terminals.show`.
 	signIn(provider: string): Promise<string>;

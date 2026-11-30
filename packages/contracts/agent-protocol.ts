@@ -76,6 +76,17 @@ export const agentRequests = {
 			),
 		}),
 	},
+	// The worktree's active chat, which a view sends to: the one made active
+	// or started last, null while it has none. `agent.activated` follows each
+	// change.
+	"agent.active": {
+		params: z.object({ worktree: z.string() }),
+		result: z.object({ sessionId: z.string().nullable() }),
+	},
+	"agent.activate": {
+		params: z.object({ sessionId: z.string() }),
+		result: z.object({}),
+	},
 	// Starts a turn; its events arrive as `agent.event`.
 	"agent.prompt": {
 		params: z.object({
@@ -136,5 +147,6 @@ export const agentRequests = {
 
 export const agentEvents = {
 	"agent.event": sessionEvent,
+	"agent.activated": z.object({ worktree: z.string(), sessionId: z.string() }),
 	"context.changed": z.object({}),
 };

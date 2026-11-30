@@ -26,6 +26,9 @@ export type ChatStore = {
 	// How many events the chat has, which is the next one's number.
 	count(chat: string): number;
 	add(chat: StoredChat): void;
+	// The chat made active in the worktree, if one was.
+	active(worktree: string): string | undefined;
+	activate(worktree: string, chat: string): void;
 	// The agent's id for the chat's session, once it is another one.
 	setAgentSession(chat: string, agentSession: string): void;
 	// The event numbered `seq`, which is how many the chat had before it.
@@ -40,6 +43,7 @@ const chatRow = z.object({
 });
 const eventRow = z.object({ event: z.string() });
 const countRow = z.object({ count: z.number() });
+const activeRow = z.object({ chat_id: z.string() });
 
 const parseEvent = (raw: unknown) =>
 	agentEvent.parse(JSON.parse(eventRow.parse(raw).event));
@@ -70,7 +74,21 @@ export const createChatStore = (
 	const updateSession = db.prepare(
 		"UPDATE chats SET agent_session = ? WHERE id = ?",
 	);
+	const selectActive = db.prepare(
+		"SELECT chat_id FROM active_chats WHERE worktree_id = ?",
+	);
+	const upsertActive = db.prepare(
+		`INSERT INTO active_chats (worktree_id, chat_id) VALUES (?, ?)
+		ON CONFLICT (worktree_id) DO UPDATE SET chat_id = excluded.chat_id`,
+	);
 	return {
+		active(worktree) {
+			const found = selectActive.get(worktree);
+			return found === undefined ? undefined : activeRow.parse(found).chat_id;
+		},
+		activate(worktree, chat) {
+			upsertActive.run(worktree, chat);
+		},
 		setAgentSession(chat, agentSession) {
 			updateSession.run(agentSession, chat);
 		},

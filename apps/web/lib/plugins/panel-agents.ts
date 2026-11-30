@@ -47,6 +47,28 @@ export const createPanelAgents = ({
 			},
 		});
 	},
+	watchActive(listener, failed) {
+		// A change that arrives before the first answer is newer than it.
+		let changed = false;
+		let disposed = false;
+		const live = client.subscribe("agent.activated", (next) => {
+			if (next.worktree !== worktree) return;
+			changed = true;
+			listener(next.sessionId);
+		});
+		client.request("agent.active", { worktree }).then(({ sessionId }) => {
+			if (!disposed && !changed) listener(sessionId ?? undefined);
+		}, failed);
+		return track({
+			dispose() {
+				disposed = true;
+				live.dispose();
+			},
+		});
+	},
+	async activate(sessionId) {
+		await client.request("agent.activate", { sessionId });
+	},
 	signIn: async (provider) =>
 		(await client.request("agent.signIn", { worktree, provider })).terminal,
 	async start(provider) {

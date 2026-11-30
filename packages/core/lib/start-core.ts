@@ -129,6 +129,8 @@ export const startCore = ({
 		agentLog: createLogger(write, "agent"),
 		// Sessions emit only after a client starts one, once `server` exists.
 		emit: (event) => server.emit("agent.event", event),
+		activated: (worktree, sessionId) =>
+			server.emit("agent.activated", { worktree, sessionId }),
 	});
 	const scratchAgents = createScratchAgents({
 		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
