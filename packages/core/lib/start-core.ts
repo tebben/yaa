@@ -18,6 +18,7 @@ import { readText } from "./files/file-operations.ts";
 import { createWorktreeRequests } from "./files/worktree-requests.ts";
 import { createWorktreeWatches } from "./files/worktree-watches.ts";
 import { createGeneratedText } from "./generate/generated-text.ts";
+import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
@@ -296,12 +297,11 @@ export const startCore = ({
 		watches,
 		worktreeRequests: createWorktreeRequests({
 			worktree,
-			git,
 			watches,
 			search: createTextSearch({ rgPath: ripgrepPath, log }),
 			store: createPluginStore(db),
-			generate,
 		}),
+		gitRequests: createGitRequests({ worktree, git, generate }),
 	});
 	log.info("core started", { pid: process.pid, dataDir });
 

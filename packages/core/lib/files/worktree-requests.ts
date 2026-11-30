@@ -2,8 +2,6 @@ import type { CoreProtocol } from "@yaa/contracts/core-protocol";
 import type { Worktree } from "@yaa/contracts/projects";
 import type { Caller, Handlers } from "@yaa/contracts/server";
 import type { worktreeRequests } from "@yaa/contracts/worktree-protocol";
-import type { GeneratedText } from "../generate/generated-text.ts";
-import type { GitService } from "../git/git-service.ts";
 import type { TextSearch } from "../search/text-search.ts";
 import type { PluginStore } from "../storage/plugin-store.ts";
 import {
@@ -20,14 +18,9 @@ import type { WorktreeWatches } from "./worktree-watches.ts";
 
 export type WorktreeRequestsOptions = {
 	worktree(id: string): Pick<Worktree, "path">;
-	git: Pick<
-		GitService,
-		"files" | "ignored" | "changes" | "read" | "change" | "commit"
-	>;
 	watches: WorktreeWatches;
 	search: TextSearch;
 	store: PluginStore;
-	generate: Pick<GeneratedText, "commitMessage">;
 };
 
 export type WorktreeRequestHandlers = Pick<
@@ -40,11 +33,9 @@ export type WorktreeRequestHandlers = Pick<
 // asked for it is there.
 export const createWorktreeRequests = ({
 	worktree,
-	git,
 	watches,
 	search,
 	store,
-	generate,
 }: WorktreeRequestsOptions): WorktreeRequestHandlers => {
 	const pathOf = (id: string) => worktree(id).path;
 	const watchers = new Map<string, Set<Caller>>();
@@ -56,26 +47,6 @@ export const createWorktreeRequests = ({
 	};
 
 	return {
-		"git.files": (params) => git.files(pathOf(params.worktree)),
-		"git.ignored": async (params) => ({
-			paths: await git.ignored(pathOf(params.worktree)),
-		}),
-		"git.changes": async (params) => ({
-			changes: await git.changes(pathOf(params.worktree)),
-		}),
-		"git.read": ({ worktree, source, path }) =>
-			git.read(pathOf(worktree), source, path),
-		"git.change": async ({ worktree, action, section, paths }) => {
-			await git.change(pathOf(worktree), action, section, paths);
-			return {};
-		},
-		"git.commit": async ({ worktree, message }) => {
-			await git.commit(pathOf(worktree), message);
-			return {};
-		},
-		"git.generateMessage": async ({ worktree, hint }) => ({
-			message: await generate.commitMessage(pathOf(worktree), hint),
-		}),
 		"files.readDir": async (params) => ({
 			entries: await readFolder(pathOf(params.worktree), params.path),
 		}),
