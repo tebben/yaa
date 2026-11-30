@@ -1,4 +1,8 @@
 export {
+	type AnnotationStore,
+	createAnnotationStore,
+} from "./lib/storage/annotation-store.ts";
+export {
 	type ChatStore,
 	createChatStore,
 	type StoredChat,

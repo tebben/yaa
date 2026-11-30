@@ -8,6 +8,8 @@ import type { AgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentRequests } from "./agents/agent-requests.ts";
 import type { AgentSessions } from "./agents/agent-sessions.ts";
 import { createSignIn } from "./agents/sign-in.ts";
+import { createAnnotationRequests } from "./annotations/annotation-requests.ts";
+import type { Annotations } from "./annotations/annotations.ts";
 import type { WorktreeRequestHandlers } from "./files/worktree-requests.ts";
 import type { WorktreeWatches } from "./files/worktree-watches.ts";
 import type { GeneratedText } from "./generate/generated-text.ts";
@@ -36,6 +38,7 @@ export type CoreServerOptions = {
 	agents: AgentSessions;
 	agentContext: AgentContext;
 	agentInspector: AgentInspector;
+	annotations: Annotations;
 	generate: Pick<GeneratedText, "worktreeName">;
 	projects: Projects;
 	worktrees: Worktrees;
@@ -57,6 +60,7 @@ export const createCoreServer = ({
 	agents,
 	agentContext,
 	agentInspector,
+	annotations,
 	generate,
 	projects,
 	worktrees,
@@ -86,6 +90,7 @@ export const createCoreServer = ({
 				plugins,
 				signIn: createSignIn({ login: plugins.login, terminals }),
 			}),
+			...createAnnotationRequests(annotations),
 			...worktreeRequests,
 			"logs.recent": () => recentLogs.list(),
 			"updates.get": () => ({ state: updates.state() }),

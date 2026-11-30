@@ -12,6 +12,11 @@ import type {
 	PromptAttachment,
 	QuestionAnswer,
 } from "@yaa/contracts/agent-events";
+import type {
+	Annotation,
+	AnnotationChange,
+	AnnotationDraft,
+} from "@yaa/contracts/annotations";
 import type { Client } from "@yaa/contracts/client";
 import type { LogRecord } from "@yaa/contracts/log";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
@@ -325,6 +330,24 @@ export type PanelAgentContext = {
 	}): Promise<void>;
 };
 
+// The annotations of the panel's worktree, which core holds and keeps
+// anchored (docs/spec/06-git-review-pr.md). The calls reject with core's
+// reason.
+export type PanelAnnotations = {
+	// Calls the listener with them, oldest first, as they are and after each
+	// change, ones that follow the worktree's files included. `failed` is
+	// called when they cannot be read or the files cannot be watched.
+	watch(
+		listener: (annotations: readonly Annotation[]) => void,
+		failed: (reason: unknown) => void,
+	): Disposable;
+	add(draft: AnnotationDraft): Promise<void>;
+	update(id: string, change: AnnotationChange): Promise<void>;
+	remove(id: string): Promise<void>;
+	// Sends the open ones to the worktree's active chat as one message.
+	send(): Promise<void>;
+};
+
 // What every view a plugin draws gets, whatever shows it. Everything
 // registered through it is disposed when the view closes.
 export type ViewContext = {
@@ -356,6 +379,7 @@ export type ViewContext = {
 export type PanelContext = ViewContext & {
 	readonly agents: PanelAgents;
 	readonly agentContext: PanelAgentContext;
+	readonly annotations: PanelAnnotations;
 	// The system's picker for files: their absolute paths, none when
 	// cancelled.
 	pickFiles(): Promise<readonly string[]>;

@@ -20,9 +20,9 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 Annotations turn review into a loop with the agent. Core stores them and knows each worktree's active chat; the editor draws them (`docs/decisions/0050-core-owns-annotations.md`).
 
 1. In a diff or a normal editor tab, select lines and add a comment from the gutter or a key. It appears as an inline widget.
-2. Each annotation stores the file, line range, side (old or new), a snippet of the surrounding code, the text, and a state (open, sent, resolved).
-3. A review panel lists all annotations for the worktree. A key sends the open ones to the active chat as one structured message: file and lines, the snippet, and the comment.
-4. When the agent edits the file, annotations are re-anchored by matching the stored snippet. When that fails, the annotation is marked stale instead of silently moving.
+2. Each annotation stores the file, line range, side (old or new), a snippet of the surrounding code, the text, and a state (open, sent, resolved). The old side also names where its text is, HEAD or the index (`docs/decisions/0071-annotations.md`).
+3. A review panel lists all annotations for the worktree. A key sends the open ones, stale ones included and marked so, to the active chat as one structured message: file and lines, the snippet, and the comment. They become sent once the chat takes it; without a chat, or while its turn runs, nothing is sent and the panel says why.
+4. When the agent edits the file, annotations are re-anchored by matching the stored snippet. When that fails, the annotation is marked stale instead of silently moving, and found again if its lines come back. Core does this while a panel that shows annotations is open, and whenever it reads or sends them.
 
 **Commit**
 

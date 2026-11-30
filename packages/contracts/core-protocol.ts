@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { agentEvents, agentRequests } from "./agent-protocol.ts";
+import { annotationEvents, annotationRequests } from "./annotations.ts";
 import { keybindingsState } from "./keybindings.ts";
 import { defineProtocol } from "./lib/define.ts";
 import { numberedLogRecord } from "./log.ts";
@@ -21,6 +22,7 @@ export const coreProtocol = defineProtocol({
 		...projectRequests,
 		...terminalRequests,
 		...agentRequests,
+		...annotationRequests,
 		...worktreeRequests,
 		...updateRequests,
 		// The lines core keeps, of every process and level, oldest first;
@@ -96,6 +98,7 @@ export const coreProtocol = defineProtocol({
 		...projectEvents,
 		...terminalEvents,
 		...agentEvents,
+		...annotationEvents,
 		...worktreeEvents,
 		...updateEvents,
 		"logs.added": numberedLogRecord,

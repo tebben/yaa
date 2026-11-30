@@ -12,7 +12,9 @@ import { createAgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
 import { createOneShot } from "./agents/one-shot.ts";
 import { createScratchAgents } from "./agents/scratch-agents.ts";
+import { createAnnotations } from "./annotations/annotations.ts";
 import { createCoreServer } from "./core-server.ts";
+import { readText } from "./files/file-operations.ts";
 import { createWorktreeRequests } from "./files/worktree-requests.ts";
 import { createWorktreeWatches } from "./files/worktree-watches.ts";
 import { createGeneratedText } from "./generate/generated-text.ts";
@@ -28,6 +30,7 @@ import { resolveKeybindings } from "./settings/resolve-keybindings.ts";
 import { watchSettingsFile } from "./settings/watch-settings-file.ts";
 import { createStateTracker } from "./state/state-tracker.ts";
 import { createStepsRunner } from "./steps/worktree-steps.ts";
+import { createAnnotationStore } from "./storage/annotation-store.ts";
 import { createChatStore } from "./storage/chat-store.ts";
 import { createContextStore } from "./storage/context-store.ts";
 import { openDatabase } from "./storage/database.ts";
@@ -171,6 +174,37 @@ export const startCore = ({
 		git,
 		log,
 	});
+	const annotations = createAnnotations({
+		store: createAnnotationStore(db),
+		async read(id, source, path) {
+			const root = worktree(id).path;
+			const content = await (source === "worktree"
+				? readText(root, path)
+				: git.read(root, source, path));
+			return content.kind === "text" ? content.text : undefined;
+		},
+		async send(id, text) {
+			const chat = agents.active(id);
+			if (chat === undefined) {
+				throw new Error("Start a chat to send the annotations to");
+			}
+			await agents.prompt(chat, text, []);
+		},
+		// Changes only follow a client's request or watch, once `server`
+		// exists.
+		changed: (id, list) =>
+			server.emit("annotations.changed", {
+				worktree: id,
+				annotations: [...list],
+			}),
+	});
+	watches.onChange((id) => {
+		annotations.refresh(id).catch((error: unknown) => {
+			log
+				.forWorktree(id)
+				.warn("re-anchoring annotations failed", errorData(error));
+		});
+	});
 	const terminals = createTerminals({ db, worktree, log });
 	process.on("exit", terminals.shutdown);
 	// A finished or settled worktree, or one of a removed project, is watched
@@ -243,6 +277,7 @@ export const startCore = ({
 	const server = createCoreServer({
 		updates,
 		agentInspector,
+		annotations,
 		generate,
 		agentContext,
 		log,

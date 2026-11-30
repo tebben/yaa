@@ -148,4 +148,12 @@ export const migrations: Migrations = [
 		worktree_id TEXT PRIMARY KEY REFERENCES worktrees (id) ON DELETE CASCADE,
 		chat_id TEXT NOT NULL REFERENCES chats (id) ON DELETE CASCADE
 	) STRICT;`,
+	// 14: comments on a worktree's lines (docs/spec/06-git-review-pr.md).
+	// `annotation` holds the whole of one as JSON.
+	`CREATE TABLE annotations (
+		id TEXT PRIMARY KEY,
+		worktree_id TEXT NOT NULL REFERENCES worktrees (id) ON DELETE CASCADE,
+		annotation TEXT NOT NULL
+	) STRICT;
+	CREATE INDEX annotations_by_worktree ON annotations (worktree_id);`,
 ];
