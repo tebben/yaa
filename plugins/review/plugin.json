@@ -75,7 +75,8 @@
 			},
 			{
 				"key": "escape",
-				"command": "review.cancel"
+				"command": "review.cancel",
+				"when": "!inputFocus"
 			},
 			{
 				"key": "leader r s",

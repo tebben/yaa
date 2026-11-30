@@ -193,7 +193,8 @@
 			},
 			{
 				"key": "escape",
-				"command": "editor.annotation.cancel"
+				"command": "editor.annotation.cancel",
+				"when": "!inputFocus"
 			},
 			{
 				"key": "ctrl+shift+s",

@@ -23,6 +23,11 @@ const focus: Attachment<HTMLElement> = (node) => {
 </div>
 
 <style>
+.question p {
+	/* On a line of its own, above the buttons. */
+	flex-basis: 100%;
+}
+
 .question {
 	display: flex;
 	flex-wrap: wrap;
