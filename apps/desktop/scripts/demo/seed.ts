@@ -1,0 +1,94 @@
+// Fills a dev app's new data folder with the demo project and its worktrees,
+// made through core as the app would.
+import { existsSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { coreSettings } from "@yaa/contracts/settings";
+import { createGitService } from "@yaa/core/git";
+import { createProjects, createWorktrees } from "@yaa/core/projects";
+import { openDatabase } from "@yaa/core/storage";
+import { createRepository, pushTeammate } from "./repository.ts";
+import { scenarios } from "./scenarios.ts";
+
+const addToDatabase = async (
+	dataDir: string,
+	root: string,
+	repository: Awaited<ReturnType<typeof createRepository>>,
+) => {
+	// Worktrees stay in the data folder, apart from the real ones, those made
+	// from the dev app later too.
+	const worktreeFolder = join(root, "worktrees");
+	await writeFile(
+		join(dataDir, "settings.json"),
+		`${JSON.stringify({ "worktree.directory": worktreeFolder }, null, "\t")}\n`,
+	);
+	const db = openDatabase(join(dataDir, "yaa.db"));
+	try {
+		const git = createGitService();
+		const projects = createProjects({ db, git, home: homedir() });
+		const added = await projects.add(repository.project);
+		if ("problem" in added) throw new Error(added.problem);
+		const worktrees = createWorktrees({
+			db,
+			git,
+			home: homedir(),
+			settings: () => ({
+				"worktree.directory": worktreeFolder,
+				"worktree.branchTemplate":
+					coreSettings["worktree.branchTemplate"].parse(undefined),
+				"worktree.ticketPrefix":
+					coreSettings["worktree.ticketPrefix"].parse(undefined),
+			}),
+			// The seeded worktrees run no steps; ones made in the app do.
+			steps: {
+				setup: async () => ({}),
+				teardown: async () => ({}),
+				stop: async () => {},
+			},
+		});
+		// Worktrees start from main before the teammate's commits arrive.
+		const made = [];
+		for (const scenario of scenarios) {
+			const result = await worktrees.create({
+				project: added.project.id,
+				text: scenario.name,
+				base: "main",
+			});
+			if ("problem" in result) throw new Error(result.problem);
+			made.push({ scenario, worktree: result.worktree });
+		}
+		await pushTeammate(repository);
+		for (const { scenario, worktree } of made) {
+			await scenario.prepare(worktree.path);
+			if (scenario.settled) {
+				await worktrees.finish(worktree.id, "settle", false);
+			}
+		}
+	} finally {
+		db.close();
+	}
+};
+
+// Seeds a data folder that has no database yet. A failure leaves the folder
+// without one, so the next start tries again.
+export const seedDemo = async (dataDir: string) => {
+	const database = join(dataDir, "yaa.db");
+	const root = join(dataDir, "demo");
+	if (existsSync(database)) return false;
+	if (existsSync(root)) {
+		throw new Error(
+			`${root} is in the way of the demo: remove it, or start with --fresh`,
+		);
+	}
+	await mkdir(root, { recursive: true });
+	try {
+		await addToDatabase(dataDir, root, await createRepository(root));
+	} catch (error) {
+		for (const path of [root, database, `${database}-wal`, `${database}-shm`]) {
+			await rm(path, { recursive: true, force: true });
+		}
+		throw error;
+	}
+	return true;
+};

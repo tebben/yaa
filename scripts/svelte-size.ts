@@ -12,7 +12,12 @@ const files = execFileSync(
 	{ encoding: "utf8" },
 )
 	.split("\n")
-	.filter((file) => file.endsWith(".svelte") && !file.startsWith(".claude/"));
+	.filter(
+		(file) =>
+			file.endsWith(".svelte") &&
+			!file.startsWith(".claude/") &&
+			!file.startsWith("apps/desktop/demo/"),
+	);
 
 const scriptLines = (source: string): number => {
 	const match = /<script[^>]*>([\s\S]*?)<\/script>/.exec(source);

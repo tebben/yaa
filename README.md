@@ -88,6 +88,11 @@ This replaces any existing hooks path. The hook requires a clean checkout and
 tests the checked-out commit before pushing. Linux needs `xvfb-run`, Xvfb and
 `xauth`. CI still runs independently.
 
+Each worktree's dev app keeps its own data. The first start fills it with a demo
+project: a made-up repository with a remote, a few worktrees, changes, a stash
+and a merge stopped on conflicts. `pnpm run dev --fresh` removes that worktree's
+dev data and makes the demo again; close its dev app first.
+
 `pnpm run package:linux` builds the Linux packages.
 
 ## Docs

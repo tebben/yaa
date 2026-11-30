@@ -13,6 +13,7 @@ import type { Annotations } from "./annotations/annotations.ts";
 import type { WorktreeRequestHandlers } from "./files/worktree-requests.ts";
 import type { WorktreeWatches } from "./files/worktree-watches.ts";
 import type { GeneratedText } from "./generate/generated-text.ts";
+import type { GitRequestHandlers } from "./git/git-requests.ts";
 import type { RecentLogs } from "./log/recent-logs.ts";
 import type { PluginManager } from "./plugins/plugins.ts";
 import { createProjectRequests } from "./projects/project-requests.ts";
@@ -46,6 +47,7 @@ export type CoreServerOptions = {
 	terminals: Terminals;
 	pick(target: PickTarget): Promise<string[]>;
 	worktreeRequests: WorktreeRequestHandlers;
+	gitRequests: GitRequestHandlers;
 	watches: WorktreeWatches;
 	updates: Updates;
 };
@@ -69,6 +71,7 @@ export const createCoreServer = ({
 	pick,
 	recentLogs,
 	worktreeRequests,
+	gitRequests,
 	watches,
 	updates,
 }: CoreServerOptions): Server<typeof coreProtocol> => {
@@ -92,6 +95,7 @@ export const createCoreServer = ({
 			}),
 			...createAnnotationRequests(annotations),
 			...worktreeRequests,
+			...gitRequests,
 			"logs.recent": () => recentLogs.list(),
 			"updates.get": () => ({ state: updates.state() }),
 			"updates.check": () => {

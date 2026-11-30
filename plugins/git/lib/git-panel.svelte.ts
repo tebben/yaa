@@ -7,7 +7,12 @@ import type {
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
+import { createBranchActions, type Question } from "./branch-actions.svelte.ts";
 import { changeRows } from "./change-rows.ts";
+import { coalesce } from "./coalesce.ts";
+import { createConflictActions } from "./conflict-actions.svelte.ts";
+import { createRepo } from "./repo.svelte.ts";
+import { createStashes } from "./stashes.svelte.ts";
 
 const SECTIONS: readonly GitSection[] = ["staged", "unstaged"];
 
@@ -21,54 +26,32 @@ export const createGitPanel = (panel: PanelContext) => {
 	let tree = $state(true);
 	// The sections and folders that are folded, as `section` or `section/path`.
 	const closed = new SvelteSet<string>();
-	// The discard that waits for an answer, and the row it was asked from.
-	let confirm = $state.raw<{
-		section: GitSection;
-		paths: string[];
-		from: number;
-	}>();
-	let reading: Promise<void> | undefined;
-	let again = false;
-	const refresh = () => {
-		if (reading !== undefined) {
-			again = true;
-			return reading;
-		}
-		reading = (async () => {
-			try {
-				do {
-					again = false;
-					const unwatched = await watching.started().then(
-						() => undefined,
-						(error: unknown) =>
-							`Not updating on changes: ${errorMessage(error)}`,
-					);
-					changes = await panel.git.changes();
-					problem = unwatched;
-				} while (again);
-			} catch (error) {
-				problem = errorMessage(error);
-			} finally {
-				reading = undefined;
-			}
-		})();
-		return reading;
+	// What waits for an answer, and the row it was asked from.
+	let question = $state.raw<Question & { from: number }>();
+	const fail = (reason: string) => {
+		problem = reason;
 	};
-	const watching = panel.files.watch(() => void refresh());
-	void refresh();
-
-	const run = async (task: () => Promise<void>) => {
-		if (busy) return;
-		busy = true;
-		problem = undefined;
-		try {
-			await task();
-			await refresh();
-		} catch (error) {
-			problem = errorMessage(error);
-		} finally {
-			busy = false;
-		}
+	const unread = (error: unknown) => fail(errorMessage(error));
+	const readChanges = coalesce(async () => {
+		const unwatched = await watching.started().then(
+			() => undefined,
+			(error: unknown) => `Not updating on changes: ${errorMessage(error)}`,
+		);
+		changes = await panel.git.changes();
+		problem = unwatched;
+	}, unread);
+	// Apart from the changes, which staging waits for and this takes longer
+	// than.
+	const readRepo = coalesce(async () => {
+		const [state, list] = await Promise.all([
+			panel.git.state(),
+			panel.git.stashes(),
+		]);
+		repo.read(state);
+		stashes.read(list);
+	}, unread);
+	const refresh = async () => {
+		await Promise.all([readChanges(), readRepo()]);
 	};
 	// The changes' rows, which the list keys move between.
 	let list: HTMLElement | undefined;
@@ -82,6 +65,42 @@ export const createGitPanel = (panel: PanelContext) => {
 		buttons()[Math.min(Math.max(index, 0), buttons().length - 1)]?.focus({
 			focusVisible: true,
 		});
+	const ask = (asked: Question) => {
+		question = { ...asked, from: focused() };
+	};
+	const cancelQuestion = () => {
+		const at = question?.from ?? 0;
+		question = undefined;
+		void tick().then(() => focusRow(at));
+	};
+
+	const repo = createRepo(panel, refresh);
+	const stashes = createStashes(panel, () => repo.state?.branch, fail);
+	const branch = createBranchActions({ panel, repo, ask, fail });
+	const conflicts = createConflictActions({
+		panel,
+		repo,
+		changes: () => changes ?? [],
+		ask,
+		fail,
+	});
+	const watching = panel.files.watch(() => void refresh());
+	void refresh();
+
+	const run = async (task: () => Promise<void>) => {
+		if (busy) return;
+		busy = true;
+		problem = undefined;
+		try {
+			await task();
+			void readRepo();
+			await readChanges();
+		} catch (error) {
+			problem = errorMessage(error);
+		} finally {
+			busy = false;
+		}
+	};
 	panel.list({
 		next: () => focusRow(focused() + 1),
 		previous: () => focusRow(focused() - 1),
@@ -90,7 +109,9 @@ export const createGitPanel = (panel: PanelContext) => {
 	});
 
 	const ofSection = (section: GitSection) =>
-		(changes ?? []).filter((change) => change[section] !== null);
+		(changes ?? []).filter(
+			(change) => change[section] !== null && change[section] !== "unmerged",
+		);
 	const rows = (section: GitSection) =>
 		changeRows(
 			changes ?? [],
@@ -101,13 +122,19 @@ export const createGitPanel = (panel: PanelContext) => {
 	const toggle = (key: string) => {
 		if (!closed.delete(key)) closed.add(key);
 	};
-	// The row with focus, and the section it is in.
+	const focusedData = () => buttons()[focused()]?.dataset ?? {};
+	// The change row with focus, and the section it is in.
 	const current = () => {
-		const { section, path } = buttons()[focused()]?.dataset ?? {};
+		const { section, path } = focusedData();
 		const of = SECTIONS.find((known) => known === section);
 		if (of === undefined) return undefined;
 		const row = rows(of).find((row) => row.path === path);
 		return row && { section: of, row };
+	};
+	// The conflicted file with focus.
+	const currentConflict = () => {
+		const { section, path } = focusedData();
+		return section === "conflicts" ? path : undefined;
 	};
 
 	// Focus stays where it was in the list as rows move between sections.
@@ -127,6 +154,10 @@ export const createGitPanel = (panel: PanelContext) => {
 			await panel.git.commit(message);
 			message = "";
 		});
+	};
+	// The typed message, if any, names the stash.
+	const stash = async () => {
+		if (await repo.run({ kind: "stash", message })) message = "";
 	};
 	const hasChanges = () => (changes?.length ?? 0) > 0;
 	// Writes the message from the changes, with what is typed as a hint. The
@@ -152,13 +183,13 @@ export const createGitPanel = (panel: PanelContext) => {
 		if (paths.length > 0) change(action, section, paths);
 	};
 	const stageAll = () => moveAll("stage");
-	const cancelDiscard = () => {
-		const at = confirm?.from ?? 0;
-		confirm = undefined;
-		void tick().then(() => focusRow(at));
-	};
 	const askDiscard = (section: GitSection, paths: string[]) => {
-		confirm = { section, paths, from: focused() };
+		const what = paths.length === 1 ? paths[0] : `${paths.length} files`;
+		ask({
+			title: `Discard ${section} changes to ${what}?`,
+			action: "Discard",
+			run: () => change("discard", section, paths),
+		});
 	};
 	const toggleTree = () => {
 		tree = !tree;
@@ -179,18 +210,43 @@ export const createGitPanel = (panel: PanelContext) => {
 		"git.commit": commit,
 		"git.generate": () => void generate(),
 		"git.toggleView": toggleTree,
+		"git.fetch": branch.fetch,
+		"git.sync": branch.syncNow,
+		"git.update": branch.updateFromBase,
+		"git.merge": () => branch.pick("merge"),
+		"git.rebase": () => branch.pick("rebase"),
+		"git.stash": () => void stash(),
+		"git.continue": conflicts.proceed,
+		"git.abort": conflicts.abort,
+		"git.markResolved": () => {
+			const path = currentConflict();
+			if (path !== undefined) conflicts.markResolved(path);
+		},
+		"git.resolveWithAgent": () => {
+			const path = currentConflict();
+			conflicts.resolveWithAgent(path === undefined ? undefined : [path]);
+		},
 	};
 	for (const [command, run] of Object.entries(commands)) {
 		panel.commands.register(command, run);
 	}
-	// Registered only while the question shows, so Escape is free otherwise.
+	// Registered only while there is a question or a task to cancel, so Escape
+	// is free otherwise.
+	const cancellable = $derived(question !== undefined || repo.task !== null);
 	$effect(() => {
-		if (confirm === undefined) return;
-		const cancel = panel.commands.register("git.cancel", cancelDiscard);
+		if (!cancellable) return;
+		const cancel = panel.commands.register("git.cancel", () => {
+			if (question === undefined) repo.cancel();
+			else cancelQuestion();
+		});
 		return () => cancel.dispose();
 	});
 
 	return {
+		repo,
+		branch,
+		conflicts,
+		stashes,
 		get loaded() {
 			return changes !== undefined;
 		},
@@ -201,6 +257,9 @@ export const createGitPanel = (panel: PanelContext) => {
 			};
 		},
 		count: (section: GitSection) => ofSection(section).length,
+		get hasChanges() {
+			return hasChanges();
+		},
 		get canCommit() {
 			return !busy && ofSection("staged").length > 0 && message.trim() !== "";
 		},
@@ -212,8 +271,9 @@ export const createGitPanel = (panel: PanelContext) => {
 		},
 		generate: () => void generate(),
 		get problem() {
-			return problem;
+			return problem ?? repo.problem;
 		},
+		// Staging goes on while a fetch or push does.
 		get busy() {
 			return busy;
 		},
@@ -221,8 +281,8 @@ export const createGitPanel = (panel: PanelContext) => {
 			return tree;
 		},
 		rows,
-		isOpen: (section: GitSection) => !closed.has(section),
-		toggleSection: (section: GitSection) => toggle(section),
+		isOpen: (section: GitSection | "conflicts") => !closed.has(section),
+		toggleSection: (section: GitSection | "conflicts") => toggle(section),
 		toggleFolder: (section: GitSection, path: string) =>
 			toggle(`${section}/${path}`),
 		toggleTree,
@@ -233,15 +293,24 @@ export const createGitPanel = (panel: PanelContext) => {
 				focus,
 			});
 		},
+		openDocument: panel.openDocument,
+		keysFor: panel.commands.keysFor,
 		get message() {
 			return message;
 		},
 		set message(value: string) {
 			message = value;
 		},
-		get confirm() {
-			return confirm;
+		get question() {
+			return question;
 		},
+		answer() {
+			const asked = question;
+			question = undefined;
+			asked?.run();
+		},
+		cancelQuestion,
+		ask,
 		stage(paths: string[]) {
 			change("stage", "unstaged", paths);
 		},
@@ -251,16 +320,10 @@ export const createGitPanel = (panel: PanelContext) => {
 		askDiscard,
 		askDiscardAll: (section: GitSection) =>
 			askDiscard(section, allPaths(section)),
-		cancelDiscard,
 		stageAll,
 		unstageAll: () => moveAll("unstage"),
-		discard() {
-			if (confirm === undefined) return;
-			const { section, paths } = confirm;
-			confirm = undefined;
-			change("discard", section, paths);
-		},
 		commit,
+		stash: () => void stash(),
 	};
 };
 

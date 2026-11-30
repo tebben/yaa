@@ -65,6 +65,42 @@
 				"panel": "editor"
 			},
 			{
+				"id": "editor.merge.next",
+				"title": "Next conflict",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.merge.previous",
+				"title": "Previous conflict",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.merge.current",
+				"title": "Take the current side of the conflict",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.merge.incoming",
+				"title": "Take the incoming side of the conflict",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.merge.both",
+				"title": "Take both sides of the conflict",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.merge.resolve",
+				"title": "Mark the file resolved",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
 				"id": "editor.annotate",
 				"title": "Annotate the selected lines",
 				"category": "Review",
@@ -313,6 +349,30 @@
 				"key": "leader c o",
 				"command": "editor.toggleMarkdownToc",
 				"global": true
+			},
+			{
+				"key": "leader c n",
+				"command": "editor.merge.next"
+			},
+			{
+				"key": "leader c p",
+				"command": "editor.merge.previous"
+			},
+			{
+				"key": "leader c h",
+				"command": "editor.merge.current"
+			},
+			{
+				"key": "leader c l",
+				"command": "editor.merge.incoming"
+			},
+			{
+				"key": "leader c b",
+				"command": "editor.merge.both"
+			},
+			{
+				"key": "leader c r",
+				"command": "editor.merge.resolve"
 			}
 		],
 		"panels": [

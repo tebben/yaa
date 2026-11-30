@@ -1,5 +1,5 @@
-// What a view asks core about its worktree's files, git and search, and what
-// its plugin keeps there. Part of the core protocol.
+// What a view asks core about its worktree's files and search, and what its
+// plugin keeps there. Part of the core protocol.
 import * as z from "zod";
 import { pluginId } from "./plugin-manifest.ts";
 import { textQuery, textSearchResult } from "./text-search.ts";
@@ -8,11 +8,6 @@ import {
 	fileBytes,
 	fileContent,
 	fileWrite,
-	gitAction,
-	gitChange,
-	gitFiles,
-	gitSection,
-	gitSource,
 	remoteImage,
 } from "./worktree-files.ts";
 
@@ -22,39 +17,6 @@ const done = z.object({});
 const stored = { plugin: pluginId, ...inWorktree, key: z.string().min(1) };
 
 export const worktreeRequests = {
-	"git.files": { params: z.object(inWorktree), result: gitFiles },
-	"git.ignored": {
-		params: z.object(inWorktree),
-		result: z.object({ paths: z.array(z.string()) }),
-	},
-	"git.changes": {
-		params: z.object(inWorktree),
-		result: z.object({ changes: z.array(gitChange) }),
-	},
-	"git.read": {
-		params: z.object({ ...atPath, source: gitSource }),
-		result: fileContent,
-	},
-	"git.change": {
-		params: z.object({
-			...inWorktree,
-			action: gitAction,
-			section: gitSection,
-			paths: z.array(z.string()).min(1),
-		}),
-		result: done,
-	},
-	"git.commit": {
-		params: z.object({ ...inWorktree, message: z.string().min(1) }),
-		result: done,
-	},
-	// A commit message from the staged changes, or from all of them when
-	// nothing is staged, by the model in settings; takes seconds. `hint` is
-	// what the user typed already.
-	"git.generateMessage": {
-		params: z.object({ ...inWorktree, hint: z.string() }),
-		result: z.object({ message: z.string() }),
-	},
 	"files.readDir": {
 		params: z.object(atPath),
 		result: z.object({ entries: z.array(dirEntry) }),

@@ -22,6 +22,7 @@ let {
 	onopenchange,
 	onselect,
 	restoreFocus,
+	side = "top",
 }: {
 	icon?: IconSource | undefined;
 	// What the button shows: the chosen value.
@@ -35,6 +36,8 @@ let {
 	onopenchange: (open: boolean) => void;
 	onselect: (value: string) => void;
 	restoreFocus?: (() => void) | undefined;
+	// Which way the menu opens from its button.
+	side?: "top" | "bottom";
 } = $props();
 </script>
 
@@ -52,7 +55,7 @@ let {
 	</DropdownMenu.Trigger>
 	<DropdownMenu.Portal>
 		<DropdownMenu.Content
-			side="top"
+			{side}
 			align="start"
 			sideOffset={6}
 			aria-label={label}

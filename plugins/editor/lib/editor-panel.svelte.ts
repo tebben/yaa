@@ -6,12 +6,13 @@ import { onDestroy, tick, untrack } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import * as z from "zod";
 import { createAnnotations } from "./annotations.svelte.ts";
-import { createDiffModels } from "./diff-models.svelte.ts";
+import { createDiffModels, isDiff } from "./diff-models.svelte.ts";
 import { createDiffView } from "./diff-view.svelte.ts";
 import { createDocuments } from "./documents.svelte.ts";
-import { editorSettings } from "./editor-options.ts";
+import { type EditorSettings, editorSettings } from "./editor-options.ts";
 import { createEditorView } from "./editor-view.svelte.ts";
 import { imageMime } from "./markdown-preview.svelte.ts";
+import { createMerge } from "./merge.svelte.ts";
 import { draft, readStored, storedTabs, type TabsState } from "./stored.ts";
 import {
 	activateTab,
@@ -21,8 +22,11 @@ import {
 	NO_TABS,
 	openTab,
 	reopenTab,
+	tabDetail,
 	tabLabels,
 	targetKey,
+	usesFile,
+	writable,
 } from "./tabs.ts";
 
 // How many files quick open lists.
@@ -48,11 +52,13 @@ export const createEditorPanel = (panel: PanelContext) => {
 	const view = createEditorView(() => saveActive(), panel.captureKeys);
 	const diffView = createDiffView(() => saveActive(), panel.captureKeys);
 	const diffs = createDiffModels(panel, fail);
+	// The latest settings, which come before the panel renders.
+	let latest: EditorSettings | undefined;
 	panel.settings.watch((values) => {
-		const settings = editorSettings.parse(values);
-		wrapTabs = settings["editor.wrapTabs"];
-		view.configure(settings);
-		diffView.configure(settings);
+		latest = editorSettings.parse(values);
+		wrapTabs = latest["editor.wrapTabs"];
+		view.configure(latest);
+		diffView.configure(latest);
 	});
 	const documents = createDocuments({
 		panel,
@@ -70,10 +76,19 @@ export const createEditorPanel = (panel: PanelContext) => {
 		tabs.open.find((tab) => targetKey(tab.target) === tabs.active)?.target,
 	);
 	const active = $derived(
-		selectedTarget === undefined
+		selectedTarget === undefined || !usesFile(selectedTarget)
 			? undefined
 			: documents.get(selectedTarget.path),
 	);
+	const merge = createMerge({
+		panel,
+		path: () =>
+			selectedTarget?.kind === "merge" ? selectedTarget.path : undefined,
+		model: () => active?.model,
+		view: () => view.editor,
+		save: (path) => save(path),
+		fail,
+	});
 	const diffModified = $derived(
 		selectedTarget !== undefined &&
 			active?.disk === "deleted" &&
@@ -127,7 +142,11 @@ export const createEditorPanel = (panel: PanelContext) => {
 	const show = (next: TabsState) => {
 		for (const { target } of tabs.open) {
 			const { path } = target;
-			if (!next.open.some((tab) => tab.target.path === path)) {
+			if (
+				!next.open.some(
+					(tab) => usesFile(tab.target) && tab.target.path === path,
+				)
+			) {
 				documents.discard(path);
 				reading.delete(path);
 				outlines.delete(path);
@@ -137,10 +156,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		const target = next.open.find(
 			(tab) => targetKey(tab.target) === next.active,
 		)?.target;
-		if (
-			target !== undefined &&
-			(target.kind === "file" || target.section === "unstaged")
-		) {
+		if (target !== undefined && writable(target)) {
 			documents
 				.open(target.path)
 				.then(() => {
@@ -179,8 +195,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 	const follow = () => {
 		void watch();
 		documents.sync().catch(fail);
+		merge.reload();
 		void diffs.load(
-			selectedTarget?.kind === "diff" ? selectedTarget : undefined,
+			isDiff(selectedTarget) ? selectedTarget : undefined,
 			diffModified,
 			active?.unreadable,
 		);
@@ -198,10 +215,12 @@ export const createEditorPanel = (panel: PanelContext) => {
 	void watch();
 
 	$effect(() => {
-		view.display(
-			selectedTarget?.kind === "file" ? selectedTarget.path : undefined,
-			selectedTarget?.kind === "file" ? active?.model : undefined,
-		);
+		// The merge view settles conflicts in the file's own text.
+		const text =
+			selectedTarget?.kind === "file" || selectedTarget?.kind === "merge"
+				? selectedTarget
+				: undefined;
+		view.display(text?.path, text && active?.model);
 	});
 	$effect(() => {
 		const target = selectedTarget;
@@ -209,11 +228,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		const unreadable = active?.unreadable;
 		untrack(
 			() =>
-				void diffs.load(
-					target?.kind === "diff" ? target : undefined,
-					model,
-					unreadable,
-				),
+				void diffs.load(isDiff(target) ? target : undefined, model, unreadable),
 		);
 	});
 	$effect(() => diffView.display(diffs.models));
@@ -244,12 +259,13 @@ export const createEditorPanel = (panel: PanelContext) => {
 				editor: () => diffView.modified,
 				text: () => {
 					const shown = diffs.models;
+					// Not on a commit's diff, whose texts annotations do not name.
 					return selectedTarget?.kind === "diff" && shown
 						? {
 								model: shown.modified,
-								path: shown.target.path,
+								path: selectedTarget.path,
 								source: "worktree",
-								exact: shown.target.section === "unstaged",
+								exact: selectedTarget.section === "unstaged",
 							}
 						: undefined;
 				},
@@ -262,7 +278,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 						? {
 								model: shown.original,
 								path: shown.originalPath,
-								source: shown.target.section === "staged" ? "head" : "index",
+								source: selectedTarget.section === "staged" ? "head" : "index",
 								exact: true,
 							}
 						: undefined;
@@ -300,9 +316,13 @@ export const createEditorPanel = (panel: PanelContext) => {
 		if (target === undefined) return;
 		const { path } = target;
 		if (
+			!usesFile(target) ||
 			!documents.isDirty(path) ||
 			tabs.open.some(
-				(tab) => tab.target.path === path && targetKey(tab.target) !== id,
+				(tab) =>
+					usesFile(tab.target) &&
+					tab.target.path === path &&
+					targetKey(tab.target) !== id,
 			)
 		) {
 			close(id);
@@ -334,10 +354,11 @@ export const createEditorPanel = (panel: PanelContext) => {
 		if (target?.kind === "file" && leftReading) {
 			void tick().then(() => goTo(target.path, to));
 		} else if (target?.kind === "file") goTo(target.path, to);
-		else if (target?.kind === "diff") diffView.goTo(targetKey(target), to);
+		else if (target?.kind === "merge") view.goTo(target.path, to);
+		else if (isDiff(target)) diffView.goTo(targetKey(target), to);
 	};
 
-	const save = async (path: string, overwrite = false) => {
+	const save = async (path: string, overwrite = false): Promise<boolean> => {
 		failure = undefined;
 		try {
 			// A restored file that was never shown has no text to write yet.
@@ -365,13 +386,31 @@ export const createEditorPanel = (panel: PanelContext) => {
 	};
 
 	const saveActive = () => {
-		if (
-			selectedTarget !== undefined &&
-			(selectedTarget.kind === "file" || selectedTarget.section === "unstaged")
-		) {
+		if (selectedTarget !== undefined && writable(selectedTarget)) {
 			void save(selectedTarget.path);
 		}
 	};
+	// Registered only while the merge view shows.
+	const merging = $derived(selectedTarget?.kind === "merge");
+	$effect(() => {
+		if (!merging) return;
+		const handlers: Record<string, () => void> = {
+			"editor.merge.next": merge.next,
+			"editor.merge.previous": merge.previous,
+			"editor.merge.current": () => merge.take("current"),
+			"editor.merge.incoming": () => merge.take("incoming"),
+			"editor.merge.both": () => merge.take("both"),
+			"editor.merge.resolve": () => {
+				void merge.resolve();
+			},
+		};
+		const registered = Object.entries(handlers).map(([command, run]) =>
+			panel.commands.register(command, run),
+		);
+		return () => {
+			for (const command of registered) command.dispose();
+		};
+	});
 	const commands: Record<string, () => void> = {
 		"editor.quickOpen": () => whenRestored(() => quickOpen().catch(fail)),
 		"editor.save": saveActive,
@@ -422,7 +461,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 					tabs,
 					target,
 					keep === true ||
-						(target.kind === "diff" && tabs.active === targetKey(target)),
+						(isDiff(target) && tabs.active === targetKey(target)),
 				),
 				{ at, focus },
 			),
@@ -432,6 +471,17 @@ export const createEditorPanel = (panel: PanelContext) => {
 	return {
 		view,
 		diffView,
+		merge,
+		worktree: panel.worktree.id,
+		// For editors the panel's views make themselves.
+		settings(): EditorSettings {
+			if (latest === undefined) {
+				throw new Error("The editor renders before its settings");
+			}
+			return latest;
+		},
+		openFile: (path: string) =>
+			select(openTab(tabs, { kind: "file", path }, true)),
 		annotations,
 		get wrapTabs() {
 			return wrapTabs;
@@ -468,15 +518,17 @@ export const createEditorPanel = (panel: PanelContext) => {
 			return tabs.open.map((tab, index) => ({
 				id: targetKey(tab.target),
 				name: labels[index]?.name ?? tab.target.path,
-				detail:
-					tab.target.kind === "diff"
-						? tab.target.section
-						: labels[index]?.folder,
+				detail: tabDetail(tab.target) ?? labels[index]?.folder,
 				title: tab.target.path,
 				active: targetKey(tab.target) === tabs.active,
 				italic: tab.preview,
-				struck: documents.get(tab.target.path)?.disk === "deleted",
-				dot: documents.isDirty(tab.target.path) ? "unsaved" : undefined,
+				struck:
+					usesFile(tab.target) &&
+					documents.get(tab.target.path)?.disk === "deleted",
+				dot:
+					usesFile(tab.target) && documents.isDirty(tab.target.path)
+						? "unsaved"
+						: undefined,
 			}));
 		},
 		// The file on screen, if a tab is open.

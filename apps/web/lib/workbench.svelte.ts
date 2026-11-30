@@ -172,8 +172,12 @@ export const createWorkbench = (core: CoreConnection) => {
 			overlays,
 			regions,
 			overlayList: () => listOf(overlays.open?.id),
+			// An open menu moves through its own items, though it is drawn
+			// outside the panel it belongs to.
 			panelList: () =>
-				!settings.open && regions.current() === "dock"
+				!settings.open &&
+				regions.current() === "dock" &&
+				!document.activeElement?.closest('[role="menu"]')
 					? listOf(dock()?.activeKind)
 					: undefined,
 			// Hiding the menu while it has focus hands focus to the grid.

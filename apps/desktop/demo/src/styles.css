@@ -1,0 +1,15 @@
+:root {
+	--accent: rebeccapurple;
+	--gap: 0.75rem;
+}
+
+body {
+	font-family: system-ui, sans-serif;
+	line-height: 1.5;
+}
+
+button {
+	border: 1px solid var(--accent);
+	border-radius: 4px;
+	padding: 0.25rem var(--gap);
+}

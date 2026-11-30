@@ -24,7 +24,10 @@ const files = execFileSync(
 )
 	.split("\n")
 	.filter((file) => /\.(svelte|svelte\.ts|css)$/.test(file))
-	.filter((file) => file !== GENERATED);
+	// The demo project's files are not the app's.
+	.filter(
+		(file) => file !== GENERATED && !file.startsWith("apps/desktop/demo/"),
+	);
 
 const problems = files.flatMap((file) =>
 	readFileSync(file, "utf8")

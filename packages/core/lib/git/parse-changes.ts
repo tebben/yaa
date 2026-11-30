@@ -1,12 +1,28 @@
-import type { GitChange, GitChangeKind } from "@yaa/contracts/worktree-files";
+import type {
+	GitChange,
+	GitChangeKind,
+	GitConflict,
+} from "@yaa/contracts/worktree-files";
 
-const kinds: Record<string, GitChangeKind> = {
+export const changeKinds: Record<string, GitChangeKind> = {
 	M: "modified",
 	A: "added",
 	D: "deleted",
 	R: "renamed",
 	C: "copied",
 	T: "typeChanged",
+};
+
+// The two letters of an unmerged entry: ours, which is the current side,
+// then theirs.
+const conflicts: Record<string, GitConflict> = {
+	UU: "bothModified",
+	AA: "bothAdded",
+	DD: "bothDeleted",
+	AU: "addedByCurrent",
+	UA: "addedByIncoming",
+	DU: "deletedByCurrent",
+	UD: "deletedByIncoming",
 };
 
 // The fields before the path in each kind of porcelain v2 entry.
@@ -36,12 +52,19 @@ export const parseChanges = (output: string): GitChange[] => {
 		const originalPath = type === "2" ? entries[++at] : undefined;
 		changes.push(
 			type === "u"
-				? { path, staged: null, unstaged: "unmerged" }
+				? {
+						path,
+						staged: null,
+						unstaged: "unmerged",
+						...(conflicts[codes] === undefined
+							? {}
+							: { conflict: conflicts[codes] }),
+					}
 				: {
 						path,
 						...(originalPath === undefined ? {} : { originalPath }),
-						staged: kinds[codes.charAt(0)] ?? null,
-						unstaged: kinds[codes.charAt(1)] ?? null,
+						staged: changeKinds[codes.charAt(0)] ?? null,
+						unstaged: changeKinds[codes.charAt(1)] ?? null,
 					},
 		);
 	}

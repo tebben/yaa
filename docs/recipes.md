@@ -28,6 +28,11 @@ The files each common change touches, in the order to write them. The rules in `
 - Append one SQL script to `packages/core/lib/storage/migrations.ts`. Never edit one that has shipped.
 - Read and write it in a store in `packages/core/lib/storage/`, with a Zod schema per row; use `inTransaction` for writes that belong together.
 
+## Something to try in the dev app
+- A file: add it to `apps/desktop/demo/`, which the demo project's first commit holds. A name that starts with a dot is stored with `_` instead and listed in `scripts/demo/repository.ts`.
+- A state of a worktree, such as changes or a conflict: a scenario in `apps/desktop/scripts/demo/scenarios.ts`.
+- See it with `pnpm run dev --fresh`.
+
 ## A step in the smoke test
 - The flow's module in `apps/desktop/scripts/smoke/`, with the shared actions from `page.ts`, called from `apps/desktop/scripts/smoke.ts`.
 

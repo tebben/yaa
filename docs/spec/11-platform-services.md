@@ -8,7 +8,7 @@ Lands in: M1 for the database, migrations and the event log; M2 for the rest.
 - A chat is stored with every event it sent and the agent's own session id. Its events are read when something first needs them, such as a panel showing its worktree. After a restart its agents are not running: a chat's agent starts again when the chat next needs one, for a prompt or an option change, and resumes the session, so starting yaa costs no agent processes. A chat that never had a prompt starts a new session, since the agent keeps none for it. Restarting a chat's agent ends it and starts it the same way. Core resumes with ACP `session/resume`, or with `session/load` for an agent that only replays, whose replayed history is dropped because the chat has it (`docs/decisions/0014-acp-coverage.md`). An agent that can do neither fails the prompt with the reason, and a new chat is the way on.
 - Schema changes go through numbered migrations from the first table on, tracked in `PRAGMA user_version`. Each migration runs in its own transaction; a failed one leaves the database at the last version that applied. Shipped migrations are never edited, and the core refuses to open a database from a newer app.
 - Every event in the event log has a schema in `contracts` and is validated when written and when read.
-- Dev mode uses its own data folder (`~/.config/yaa-dev`), so a development build never migrates the installed app's database. In a worktree with `YAA_WORKTREE_INDEX` above 0 the folder is `yaa-dev-<index>` and the Vite port 5173 plus the index, so the dev apps of two worktrees run side by side.
+- Dev mode uses its own data folder (`~/.config/yaa-dev`), so a development build never migrates the installed app's database. In a worktree with `YAA_WORKTREE_INDEX` above 0 the folder is `yaa-dev-<index>` and the Vite port 5173 plus the index, so the dev apps of two worktrees run side by side. `pnpm run dev` gives a folder without a database a demo project, with its repository, remote and worktrees inside the folder, so there is something to try features on without touching a real repository; `--fresh` removes the folder first.
 - A supervisor in core watches agent and plugin-host processes. A crashed agent sets the worktree to Error with the last output kept; the chat's next prompt, from the user or a workflow, starts the agent again and resumes the session the same way.
 - A turn that was running when the app closed is marked interrupted, not silently lost: the transcript says so, and the permission requests and questions it waited on show as unanswered.
 
@@ -37,7 +37,7 @@ Lands in: M3 for text search; search across transcripts, annotations and runs: L
 
 Lands in: M3.
 
-Parallel worktrees will conflict. The git plugin lists conflicted files, opens a three-way merge in the editor, and supports abort, continue, rebase onto the default branch and stash. A "resolve with agent" action sends the conflict context to the active chat, with the result still reviewed in the diff.
+Parallel worktrees will conflict. The git plugin handles them, with merge, rebase, stash and resolving with an agent (`06-git-review-pr.md`), and the editor merges the files (`07-editor-files-terminal.md`).
 
 ## First run and environment check
 

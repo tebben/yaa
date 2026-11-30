@@ -22,6 +22,8 @@ const fakeGit = (failing: readonly string[] = []) => {
 				ahead: 0,
 				behind: 0,
 				changes: 3,
+				conflicts: 0,
+				operation: null,
 			}),
 			branches: async () => ({
 				local: ["feature", "main"],

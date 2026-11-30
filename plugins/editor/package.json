@@ -13,6 +13,7 @@
 		"./editor-options": "./editor-options.ts",
 		"./markdown": "./markdown.ts",
 		"./vim-idle": "./vim-idle.ts",
+		"./merge": "./merge.ts",
 		"./plugin.json": "./plugin.json"
 	},
 	"scripts": {

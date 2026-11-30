@@ -82,6 +82,12 @@ export const useGit = async (page: Connection, repo: string) => {
 			() => true,
 		),
 	);
+	// The row of the discarded file goes before the next one is made, so the
+	// wait below finds the new one.
+	await waitFor(
+		page,
+		`!(${section("Unstaged")})?.querySelector('button[title="git-smoke.txt"]')`,
+	);
 	await writeFile(file, "ready to commit\n");
 	await waitFor(
 		page,

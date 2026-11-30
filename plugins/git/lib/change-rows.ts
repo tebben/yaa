@@ -50,7 +50,8 @@ const fileRows = (
 ): FileChangeRow[] =>
 	changes.flatMap((change) => {
 		const status = change[section];
-		if (status === null) return [];
+		// Conflicted files are listed apart, with what can settle them.
+		if (status === null || status === "unmerged") return [];
 		const parts = names(change.path);
 		return {
 			folder: false,

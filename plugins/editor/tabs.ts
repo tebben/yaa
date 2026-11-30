@@ -7,6 +7,9 @@ export {
 	NO_TABS,
 	openTab,
 	reopenTab,
+	tabDetail,
 	tabLabels,
 	targetKey,
+	usesFile,
+	writable,
 } from "./lib/tabs.ts";

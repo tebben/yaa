@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { gitOperation } from "./git.ts";
 import { permissionMode } from "./permission-modes.ts";
 
 // A git worktree of a project (docs/spec/02-worktrees.md). `index` is its
@@ -41,14 +42,17 @@ export const createWorktreeResult = z.union([
 
 // What `git status` says about a checkout: the branch checked out (null
 // when detached), its upstream if any, how far it is ahead of and behind
-// the upstream, and how many files have uncommitted changes, untracked ones
-// included.
+// the upstream, how many files have uncommitted changes, untracked and
+// conflicted ones included, how many of those are conflicted, and what git
+// stopped in the middle of.
 export const branchStatus = z.object({
 	branch: z.string().nullable(),
 	upstream: z.string().nullable(),
 	ahead: z.number().int().nonnegative(),
 	behind: z.number().int().nonnegative(),
 	changes: z.number().int().nonnegative(),
+	conflicts: z.number().int().nonnegative(),
+	operation: gitOperation.nullable(),
 });
 
 // What finishing a worktree would lose: uncommitted changes, and commits on

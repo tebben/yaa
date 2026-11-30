@@ -25,9 +25,39 @@ export const gitChangeKind = z.enum([
 export const gitSection = z.enum(["staged", "unstaged"]);
 export const gitAction = z.enum(["stage", "unstage", "discard"]);
 export const gitSource = z.enum(["head", "index"]);
+export const commitHash = z.string().regex(/^[0-9a-f]{4,64}$/);
+// Where a file's text is read from: HEAD, the index, one of the three sides
+// of a conflict in it, or a commit.
+export const gitRevision = z.union([
+	gitSource,
+	z.enum(["base", "current", "incoming"]),
+	z.object({ commit: commitHash }),
+]);
 export const editorTarget = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("file"), path: z.string() }),
 	z.object({ kind: z.literal("diff"), path: z.string(), section: gitSection }),
+	// A conflicted file, to resolve.
+	z.object({ kind: z.literal("merge"), path: z.string() }),
+	// What a commit did to a file, against its parent; read-only.
+	z.object({
+		kind: z.literal("commit"),
+		path: z.string(),
+		originalPath: z.string().optional(),
+		commit: commitHash,
+		parent: commitHash.nullable(),
+	}),
+]);
+
+// How the two sides of a conflict clash; `current` and `incoming` are the
+// sides, as in `RepoState`.
+export const gitConflict = z.enum([
+	"bothModified",
+	"bothAdded",
+	"bothDeleted",
+	"addedByCurrent",
+	"addedByIncoming",
+	"deletedByCurrent",
+	"deletedByIncoming",
 ]);
 
 // A file with uncommitted changes: what is staged, and what is not. An
@@ -38,6 +68,8 @@ export const gitChange = z.object({
 	originalPath: z.string().optional(),
 	staged: gitChangeKind.nullable(),
 	unstaged: gitChangeKind.nullable(),
+	// For an unmerged file.
+	conflict: gitConflict.optional(),
 });
 
 export const dirEntry = z.object({
@@ -83,6 +115,8 @@ export type GitChange = z.infer<typeof gitChange>;
 export type GitSection = z.infer<typeof gitSection>;
 export type GitAction = z.infer<typeof gitAction>;
 export type GitSource = z.infer<typeof gitSource>;
+export type GitRevision = z.infer<typeof gitRevision>;
+export type GitConflict = z.infer<typeof gitConflict>;
 export type EditorTarget = z.infer<typeof editorTarget>;
 export type DirEntry = z.infer<typeof dirEntry>;
 export type FileContent = z.infer<typeof fileContent>;

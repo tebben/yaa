@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
 	createGitService,
 	mainWorktree,
+	outputTail,
 	parseBranches,
+	parseCommitFiles,
+	parseLog,
+	parseStashes,
 	parseStatus,
 } from "../git.ts";
 
@@ -25,6 +29,7 @@ describe("parseStatus", () => {
 			ahead: 2,
 			behind: 1,
 			changes: 4,
+			conflicts: 1,
 		});
 	});
 
@@ -37,7 +42,102 @@ describe("parseStatus", () => {
 			ahead: 0,
 			behind: 0,
 			changes: 0,
+			conflicts: 0,
 		});
+	});
+});
+
+describe("parseLog", () => {
+	it("reads commits with their refs, and says which side only has them", () => {
+		const commit = (hash: string, parents: string, refs: string) =>
+			[hash, parents, "Ann", "60", refs, ""].join("\0");
+		const output = [
+			commit("aa", "bb cc", "HEAD -> refs/heads/feat/a, tag: refs/tags/v1"),
+			commit("bb", "", "refs/remotes/origin/main, refs/remotes/origin/HEAD"),
+			commit("cc", "", "refs/stash"),
+		].join("\0");
+		const commits = parseLog(`${output}\0`, {
+			head: "aa",
+			unpushed: new Set(["aa"]),
+			unpulled: new Set(["bb"]),
+		});
+		expect(commits.map(({ place, refs }) => ({ place, refs }))).toEqual([
+			{
+				place: "local",
+				refs: [
+					{ kind: "local", name: "feat/a", head: true },
+					{ kind: "tag", name: "v1", head: false },
+				],
+			},
+			{
+				place: "remote",
+				refs: [{ kind: "remote", name: "origin/main", head: false }],
+			},
+			{ place: "shared", refs: [] },
+		]);
+		expect(commits[0]).toMatchObject({
+			parents: ["bb", "cc"],
+			authoredAt: 60_000,
+			subject: "",
+			head: true,
+		});
+	});
+});
+
+describe("parseCommitFiles", () => {
+	it("joins each file's status with its line counts, renames and binaries too", () => {
+		const output = [
+			":100644 100644 aa bb M",
+			"a.ts",
+			":100644 100644 aa bb R087",
+			"old.ts",
+			"new.ts",
+			":000000 100644 00 bb A",
+			"logo.png",
+			"3\t1\ta.ts",
+			"2\t0\t",
+			"old.ts",
+			"new.ts",
+			"-\t-\tlogo.png",
+			"",
+		].join("\0");
+		expect(parseCommitFiles(output)).toEqual([
+			{ path: "a.ts", status: "modified", added: 3, removed: 1 },
+			{
+				path: "new.ts",
+				originalPath: "old.ts",
+				status: "renamed",
+				added: 2,
+				removed: 0,
+			},
+			{ path: "logo.png", status: "added", added: null, removed: null },
+		]);
+	});
+});
+
+describe("parseStashes", () => {
+	it("takes the branch out of git's subject", () => {
+		const output = [
+			"aa",
+			"1",
+			"On feat/a: try it: again",
+			"bb",
+			"2",
+			"WIP on (no branch): 1234 subject",
+			"",
+		].join("\0");
+		expect(parseStashes(output)).toEqual([
+			{ hash: "aa", at: 1000, branch: "feat/a", message: "try it: again" },
+			{ hash: "bb", at: 2000, branch: null, message: "1234 subject" },
+		]);
+	});
+});
+
+describe("outputTail", () => {
+	it("keeps the last drawing of a redrawn line", () => {
+		expect(outputTail("remote: a\r\nWriting 1%\rWriting 100%\r\n")).toBe(
+			"remote: a\nWriting 100%",
+		);
 	});
 });
 

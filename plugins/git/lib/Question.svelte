@@ -3,7 +3,7 @@ import { Button } from "@yaa/ui";
 import type { Attachment } from "svelte/attachments";
 import type { GitPanelController } from "./git-panel.svelte.ts";
 
-// The question before changes are thrown away.
+// The question before something that cannot be undone.
 let { git }: { git: GitPanelController } = $props();
 
 const focus: Attachment<HTMLElement> = (node) => {
@@ -11,21 +11,16 @@ const focus: Attachment<HTMLElement> = (node) => {
 };
 </script>
 
-{#if git.confirm}
-	{@const { section, paths } = git.confirm}
-	<div
-		class="question"
-		role="alertdialog"
-		aria-label="Discard changes"
-		{@attach focus}
-	>
-		<p title={paths.join("\n")}>
-			Discard {section} changes to
-			{paths.length === 1 ? paths[0] : `${paths.length} files`}?
-		</p>
+{#if git.question}
+	{@const { title, detail, action } = git.question}
+	<div class="question" role="alertdialog" aria-label={action} {@attach focus}>
+		<p>{title}</p>
+		{#if detail}
+			<p class="detail">{detail}</p>
+		{/if}
 		<div class="answers">
-			<Button onclick={git.discard}>Discard</Button>
-			<Button variant="ghost" onclick={git.cancelDiscard}>Cancel</Button>
+			<Button onclick={git.answer}>{action}</Button>
+			<Button variant="ghost" onclick={git.cancelQuestion}>Cancel</Button>
 		</div>
 	</div>
 {/if}
@@ -43,6 +38,11 @@ const focus: Attachment<HTMLElement> = (node) => {
 
 p {
 	overflow-wrap: anywhere;
+}
+
+.detail {
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
 }
 
 .answers {

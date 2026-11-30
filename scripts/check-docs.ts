@@ -14,6 +14,8 @@ const tracked = execFileSync(
 	.split("\n")
 	.filter((file) => file.endsWith(".md") && !file.startsWith(".claude/"))
 	// release-please writes it from commit messages, which name old paths too.
+	// The demo project's documents link within that project.
+	.filter((file) => !file.startsWith("apps/desktop/demo/"))
 	.filter((file) => file !== "CHANGELOG.md");
 
 const specs = tracked.filter((file) => /^docs\/spec\/[^/]+\.md$/.test(file));

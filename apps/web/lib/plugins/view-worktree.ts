@@ -75,6 +75,25 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 				changes: async () => (await client.request("git.changes", at)).changes,
 				read: (source, path) =>
 					client.request("git.read", { worktree, source, path }),
+				state: () => client.request("git.state", at),
+				run: (run) => client.request("git.run", { worktree, run }),
+				async cancel() {
+					await client.request("git.cancel", at);
+				},
+				watchTask: (listener) =>
+					track(
+						client.subscribe("git.task", (sent) => {
+							if (sent.worktree === worktree) listener(sent.task);
+						}),
+					),
+				branches: () => client.request("git.branches", at),
+				stashes: async () => (await client.request("git.stashes", at)).stashes,
+				stashFiles: async (stash) =>
+					(await client.request("git.stashFiles", { worktree, stash })).files,
+				log: (scope, limit) =>
+					client.request("git.log", { worktree, scope, limit }),
+				details: (commit) =>
+					client.request("git.details", { worktree, commit }),
 				async change(action, section, paths) {
 					await client.request("git.change", {
 						worktree,

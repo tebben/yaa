@@ -18,6 +18,7 @@ import { readText } from "./files/file-operations.ts";
 import { createWorktreeRequests } from "./files/worktree-requests.ts";
 import { createWorktreeWatches } from "./files/worktree-watches.ts";
 import { createGeneratedText } from "./generate/generated-text.ts";
+import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
@@ -160,6 +161,7 @@ export const startCore = ({
 	process.on("exit", steps.shutdown);
 	process.on("exit", () => agents.shutdown());
 	process.on("exit", scratchAgents.shutdown);
+	process.on("exit", git.shutdown);
 	process.on("SIGTERM", () => process.exit(0));
 	const projects = createProjects({ db, git, home: homedir() });
 	const allWorktrees = () =>
@@ -296,11 +298,24 @@ export const startCore = ({
 		watches,
 		worktreeRequests: createWorktreeRequests({
 			worktree,
-			git,
 			watches,
 			search: createTextSearch({ rgPath: ripgrepPath, log }),
 			store: createPluginStore(db),
+		}),
+		gitRequests: createGitRequests({
+			worktree,
+			defaultBranch(id) {
+				const project = projects
+					.list()
+					.find(({ worktrees }) => worktrees.some((one) => one.id === id));
+				if (project === undefined) throw new Error(`No worktree ${id}`);
+				return project.defaultBranch;
+			},
+			busy: agents.busy,
+			git,
 			generate,
+			// Sent only for a client's request, once `server` exists.
+			task: (worktree, task) => server.emit("git.task", { worktree, task }),
 		}),
 	});
 	log.info("core started", { pid: process.pid, dataDir });

@@ -62,6 +62,12 @@ It covers the window to `modalInset` from its edges, over the window dimmed as b
 ## Annotations
 In the editor, annotated lines are tinted `accentSoft` with an `accent` dot in the gutter, and the line under the pointer shows an `accent` square with a `+` there. Under the lines sits a box, `raised` with a `borderStrong` line, with the state in its colour and the comment at `sm`: open in the attention colour, sent in running, resolved in done, stale in error. The comment box under the code names the file and lines in Geist Mono, muted. The review panel lists a card per annotation, the file and line in `accent` Geist Mono with the state at the right, its actions over the card's lower corner while pointed at, and the primary send button across the foot.
 
+## Git panel and merge view
+Mockups `GitSync.png` and `GitConflicts.png`. The branch line and the update line are `panelHeader` high over hairlines, branch names in Geist Mono. What git is stopped in sits at the top of the list as a card, `raised` with a `borderStrong` line, an attention triangle, the operation in medium, the commit muted in Geist Mono, then Continue (primary), Skip and Abort in equal columns. The foot has one primary button: Commit, or what there is to publish, push or pull. In the merge view the sides are headed by a square in the side's colour and its branch name; conflicting lines are tinted with the `diff.changed` colour on the current side and `diff.added` on the incoming one, `hover` for the common ancestor.
+
+## Git graph
+Mockup `GitGraph.png`. Rows are `control` high at `sm`, the lanes `2px` lines in `accent`, then the `tone` green, orange, purple and cyan. Branch chips are Geist Mono at `3xs` with a `borderStrong` line, the checked out one in `accent` on `accentSoft`. Author, age and hash are columns at `xs`, muted; the unfolded commit sits on `raised` under its row, which is tinted `selection`. The card is an overlay box beside its row.
+
 ## Command palette
 An overlay with rounded corners and a shadow, over the window dimmed except while a step previews its selection, such as the theme picker. The query and the rows share one text edge; the selected row is a rounded `selection` tint. Each row shows the command's first key as key caps and its category.
 

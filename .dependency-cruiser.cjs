@@ -103,7 +103,8 @@ module.exports = {
 	],
 	options: {
 		includeOnly: `^(${ROOTS}|scripts)/`,
-		exclude: { path: "/dist/" },
+		// The demo project's files are data the dev app is given, not our code.
+		exclude: { path: "/dist/|^apps/desktop/demo/" },
 		doNotFollow: { path: "node_modules" },
 		tsConfig: { fileName: "tsconfig.json" },
 		enhancedResolveOptions: {

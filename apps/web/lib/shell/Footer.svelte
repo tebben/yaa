@@ -6,6 +6,7 @@ import { Button, Icon } from "@yaa/ui";
 import type { Attachment } from "svelte/attachments";
 import type { UpdateNotice } from "../../update-notice.ts";
 import { stateBadges } from "../worktree-state.ts";
+import { stoppedText } from "./stopped-text.ts";
 
 // Core info for the selected project: the branch checked out, how far it is
 // ahead of and behind its upstream, and the uncommitted changes. At the
@@ -42,6 +43,9 @@ let {
 			<span class="font-mono" title="Ahead of and behind {status.upstream}"
 				>↑{status.ahead} ↓{status.behind}</span
 			>
+		{/if}
+		{#if status.operation || status.conflicts > 0}
+			<span class="text-state-attention">{stoppedText(status)}</span>
 		{/if}
 		<span>
 			{status.changes === 0
