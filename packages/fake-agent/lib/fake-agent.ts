@@ -16,6 +16,7 @@ import { askTurn } from "../turns/ask.ts";
 import { backgroundTurn, quiet } from "../turns/background.ts";
 import { editTurn } from "../turns/edit.ts";
 import { failingTurn } from "../turns/failing.ts";
+import { imagesTurn } from "../turns/images.ts";
 import { markdownTurn } from "../turns/markdown.ts";
 import { replyTurn } from "../turns/reply.ts";
 import { streamTurn } from "../turns/stream.ts";
@@ -47,6 +48,7 @@ const scripts: readonly TurnScript[] = [
 	askTurn,
 	backgroundTurn,
 	markdownTurn,
+	imagesTurn,
 	streamTurn,
 	failingTurn,
 	replyTurn,

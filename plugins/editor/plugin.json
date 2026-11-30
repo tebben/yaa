@@ -69,8 +69,8 @@
 				"panel": "editor"
 			},
 			{
-				"id": "editor.toggleMarkdown",
-				"title": "Toggle Markdown read view",
+				"id": "editor.togglePreview",
+				"title": "Toggle Markdown read view or SVG image",
 				"category": "Editor",
 				"panel": "editor"
 			},
@@ -229,7 +229,7 @@
 			},
 			{
 				"key": "ctrl+shift+v",
-				"command": "editor.toggleMarkdown"
+				"command": "editor.togglePreview"
 			},
 			{
 				"key": "ctrl+alt+o",
@@ -382,7 +382,7 @@
 			},
 			{
 				"key": "leader c m",
-				"command": "editor.toggleMarkdown",
+				"command": "editor.togglePreview",
 				"global": true
 			},
 			{

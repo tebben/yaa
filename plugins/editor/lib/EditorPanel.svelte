@@ -5,9 +5,10 @@ import AnnotationComposer from "./AnnotationComposer.svelte";
 import EditorNotice from "./EditorNotice.svelte";
 import EditorTabs from "./EditorTabs.svelte";
 import { createEditorPanel } from "./editor-panel.svelte.ts";
+import ImagePane from "./ImagePane.svelte";
 import MarkdownPane from "./MarkdownPane.svelte";
-import MarkdownRibbon from "./MarkdownRibbon.svelte";
 import MergePane from "./MergePane.svelte";
+import PreviewRibbon from "./PreviewRibbon.svelte";
 
 let { panel }: PanelProps = $props();
 // A panel keeps its context for as long as it is open.
@@ -26,7 +27,7 @@ const kind = $derived(editor.active?.target.kind);
 // settled in it.
 const showsText = $derived(
 	hasText &&
-		((kind === "file" && !editor.readMode) ||
+		((kind === "file" && !editor.read.current) ||
 			(kind === "merge" && editor.merge.mergeable)),
 );
 </script>
@@ -37,8 +38,12 @@ const showsText = $derived(
 		<div class="header" {@attach context.header}>
 			<EditorTabs {editor} />
 		</div>
-		{#if editor.markdown}
-			<MarkdownRibbon {editor} keysFor={context.commands.keysFor} />
+		{#if editor.read.toggleable}
+			<PreviewRibbon
+				read={editor.read}
+				kind={editor.read.toggleable}
+				keysFor={context.commands.keysFor}
+			/>
 		{/if}
 	</div>
 	{#if editor.problem}
@@ -59,11 +64,12 @@ const showsText = $derived(
 		{/if}
 	{/if}
 	<MarkdownPane {editor} />
+	<ImagePane {editor} />
 	{#if editor.active === undefined}
 		<p class="note">
 			No file is open. Pick one in the files panel, or use Go to file.
 		</p>
-	{:else if reason && editor.active.target.kind === "file"}
+	{:else if reason && kind === "file" && editor.read.current !== "image"}
 		<p class="note">{unreadable[reason]}</p>
 	{/if}
 	<AnnotationComposer annotations={editor.annotations} />

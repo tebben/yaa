@@ -1,7 +1,9 @@
 <script lang="ts">
 import type { MarkedToken } from "marked";
+import ChatImage from "./ChatImage.svelte";
 import CodeBlock from "./CodeBlock.svelte";
 import Inline from "./Inline.svelte";
+import { namedImages } from "./image-references.ts";
 import { markedTokens, parseMarkdown } from "./markdown-tokens.ts";
 import Table from "./Table.svelte";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
@@ -15,9 +17,11 @@ let {
 }: { text: string; view: TranscriptView; streaming: boolean } = $props();
 
 const tokens = $derived(parseMarkdown(text));
+const images = $derived(namedImages(tokens, view.root));
 </script>
 
-{#snippet blocks(list: MarkedToken[], open: boolean)}
+<!-- At the top level, the images a block names follow it. -->
+{#snippet blocks(list: MarkedToken[], open: boolean, named: string[][] = [])}
 	{#each list as token, index (index)}
 		{#if token.type === "paragraph"}
 			<p><Inline tokens={token.tokens} {view} /></p>
@@ -61,7 +65,10 @@ const tokens = $derived(parseMarkdown(text));
 		{:else if token.type === "html"}
 			<p>{token.text}</p>
 		{/if}
+		{#each named[index] ?? [] as path (path)}
+			<ChatImage {path} alt={path} {view} />
+		{/each}
 	{/each}
 {/snippet}
 
-<div class="yaa-prose">{@render blocks(tokens, streaming)}</div>
+<div class="yaa-prose">{@render blocks(tokens, streaming, images)}</div>

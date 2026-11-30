@@ -1,5 +1,6 @@
 import type { QuestionAnswer } from "@yaa/contracts/agent-events";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { createWorktreeImages } from "@yaa/ui/images";
 import { SvelteMap } from "svelte/reactivity";
 import { worktreeFile } from "./file-reference.ts";
 import type { FieldValues } from "./question.ts";
@@ -44,6 +45,8 @@ export const createTranscriptView = ({
 
 	return {
 		root,
+		// The worktree's images the transcript shows.
+		images: createWorktreeImages(panel.files, failed),
 		// Opens a file of the worktree in the editor; a relative path or one
 		// under its folder.
 		openFile(path: string, line?: number) {

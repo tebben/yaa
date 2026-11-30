@@ -1,7 +1,9 @@
 <script lang="ts">
 import type { Token } from "marked";
+import ChatImage from "./ChatImage.svelte";
 import FileLink from "./FileLink.svelte";
 import { mentionedFile } from "./file-reference.ts";
+import { linkedImage } from "./image-references.ts";
 import Link from "./Link.svelte";
 import { markedTokens } from "./markdown-tokens.ts";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
@@ -30,7 +32,15 @@ let { tokens, view }: { tokens: Token[]; view: TranscriptView } = $props();
 		{:else if token.type === "link"}
 			<Link href={token.href} {view}>{@render inline(token.tokens)}</Link>
 		{:else if token.type === "image"}
-			<Link href={token.href} {view}>{token.text || token.href}</Link>
+			{@const path = linkedImage(token.href, view.root)}
+			{#snippet link()}
+				<Link href={token.href} {view}>{token.text || token.href}</Link>
+			{/snippet}
+			{#if path}
+				<ChatImage {path} alt={token.text || path} {view} fallback={link} />
+			{:else}
+				{@render link()}
+			{/if}
 		{:else if token.type === "text" && token.tokens}
 			{@render inline(token.tokens)}
 		{:else if token.type === "checkbox"}

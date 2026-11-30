@@ -24,6 +24,7 @@ export const sharedModules = [
 	"svelte/internal/init-operations",
 	"@yaa/ui",
 	"@yaa/ui/focus",
+	"@yaa/ui/images",
 	"@yaa/ui/scroll",
 ] as const;
 
