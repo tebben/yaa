@@ -6,6 +6,8 @@ export {
 	keepTab,
 	NO_TABS,
 	openTab,
+	type PreviewKind,
+	previewKind,
 	reopenTab,
 	tabDetail,
 	tabLabels,

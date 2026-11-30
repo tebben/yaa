@@ -1,4 +1,4 @@
-import type { EditorTarget } from "@yaa/contracts/worktree-files";
+import { type EditorTarget, imageMime } from "@yaa/contracts/worktree-files";
 import type { TabsState } from "./stored.ts";
 
 const CLOSED_LIMIT = 20;
@@ -21,9 +21,21 @@ export const targetKey = (target: EditorTarget): string => {
 // may save; a commit's diff shows git's copies.
 export const usesFile = (target: EditorTarget) => target.kind !== "commit";
 
-// Whether saving applies: a staged diff and a commit's are read-only.
+// What a file can show besides its text: `markdown` its read view, `svg` the
+// image it draws, and `image` is one with no text to show.
+export type PreviewKind = "markdown" | "svg" | "image";
+
+export const previewKind = (path: string): PreviewKind | undefined => {
+	if (/\.md$/i.test(path)) return "markdown";
+	const mime = imageMime(path);
+	if (mime === undefined) return undefined;
+	return mime === "image/svg+xml" ? "svg" : "image";
+};
+
+// Whether saving applies: a staged diff and a commit's are read-only, and an
+// image shown as one has no text.
 export const writable = (target: EditorTarget) =>
-	target.kind === "file" ||
+	(target.kind === "file" && previewKind(target.path) !== "image") ||
 	target.kind === "merge" ||
 	(target.kind === "diff" && target.section === "unstaged");
 

@@ -5,10 +5,12 @@ import {
 	keepTab,
 	NO_TABS,
 	openTab,
+	previewKind,
 	reopenTab,
 	type TabsState,
 	tabLabels,
 	targetKey,
+	writable,
 } from "../tabs.ts";
 
 const file = (path: string) => ({ kind: "file" as const, path });
@@ -85,6 +87,15 @@ describe("tabs", () => {
 		expect(reopenTab(closeTab(tabs, targetKey(staged))).active).toBe(
 			targetKey(staged),
 		);
+	});
+
+	it("has no text to save for an image, but for the SVG that draws one", () => {
+		expect(previewKind("docs/a.MD")).toBe("markdown");
+		expect(previewKind("logo.svg")).toBe("svg");
+		expect(previewKind("shot.PNG")).toBe("image");
+		expect(previewKind("src/a.ts")).toBeUndefined();
+		expect(writable(file("shot.png"))).toBe(false);
+		expect(writable(file("logo.svg"))).toBe(true);
 	});
 
 	it("names a folder only where file names clash", () => {

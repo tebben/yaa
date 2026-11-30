@@ -14,6 +14,7 @@ features on. Break it as you like: `pnpm run dev --fresh` makes it again.
 | `server/`, `config.toml`, `data/` | other languages |
 | `docs/guide.md` | the Markdown read view and its outline |
 | `assets/pixel.png` | a binary file |
+| `assets/tree.png`, `assets/logo.svg` | images in the editor, and in a chat with the fake agent's `/images` |
 
 ## Flow
 

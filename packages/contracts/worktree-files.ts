@@ -3,6 +3,21 @@ import * as z from "zod";
 // A worktree's files as core reads them for plugins. Paths are relative to
 // the worktree's folder, with `/` between names.
 
+const IMAGE_TYPES: Record<string, string> = {
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	gif: "image/gif",
+	webp: "image/webp",
+	avif: "image/avif",
+	svg: "image/svg+xml",
+};
+
+// The type of the image a path names, by its extension; undefined for a file
+// the app does not show as one.
+export const imageMime = (path: string): string | undefined =>
+	IMAGE_TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()];
+
 // What `git ls-files` knows of: tracked and untracked files, ignored ones
 // left out, and the folders git does not look into, such as a submodule or a
 // repository inside the worktree.

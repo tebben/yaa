@@ -1,8 +1,8 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { Disposable } from "@yaa/contracts/protocol";
+import { imageMime } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy, tick, untrack } from "svelte";
-import { SvelteSet } from "svelte/reactivity";
 import * as z from "zod";
 import { createAnnotations } from "./annotations.svelte.ts";
 import { createDiffModels, isDiff } from "./diff-models.svelte.ts";
@@ -10,8 +10,8 @@ import { createDiffView } from "./diff-view.svelte.ts";
 import { createDocuments } from "./documents.svelte.ts";
 import { type EditorSettings, editorSettings } from "./editor-options.ts";
 import { createEditorView } from "./editor-view.svelte.ts";
-import { imageMime } from "./markdown-preview.svelte.ts";
 import { createMerge } from "./merge.svelte.ts";
+import { createReadView } from "./read-view.svelte.ts";
 import { draft, readStored, storedTabs, type TabsState } from "./stored.ts";
 import {
 	activateTab,
@@ -32,8 +32,6 @@ import {
 // the panel's commands. Call while the component sets up.
 export const createEditorPanel = (panel: PanelContext) => {
 	let tabs = $state.raw<TabsState>(NO_TABS);
-	const reading = new SvelteSet<string>();
-	const outlines = new SvelteSet<string>();
 	// The tab waiting for an answer on its unsaved text before it closes.
 	let closing = $state<string>();
 	let cancel: Disposable | undefined;
@@ -92,45 +90,13 @@ export const createEditorPanel = (panel: PanelContext) => {
 			? undefined
 			: active?.model,
 	);
-	const markdown = $derived(
-		selectedTarget?.kind === "file" &&
-			/\.md$/i.test(selectedTarget.path) &&
-			active?.model !== undefined,
-	);
-	const readMode = $derived(
-		selectedTarget?.kind === "file" && reading.has(selectedTarget.path),
-	);
-	let preview: HTMLElement | undefined;
-	const toggleMarkdown = () => {
-		const path = selectedTarget?.path;
-		if (!markdown || path === undefined) return;
-		if (reading.has(path)) {
-			reading.delete(path);
-			void tick().then(() => view.focus());
-		} else {
-			reading.add(path);
-			void tick().then(() => preview?.focus());
-		}
-	};
-	const toggleToc = () => {
-		const path = selectedTarget?.path;
-		if (path === undefined || !markdown || !readMode) return;
-		if (outlines.has(path)) outlines.delete(path);
-		else outlines.add(path);
-	};
-	$effect(() => {
-		if (!markdown) return;
-		const mode = panel.commands.register(
-			"editor.toggleMarkdown",
-			toggleMarkdown,
-		);
-		const toc = readMode
-			? panel.commands.register("editor.toggleMarkdownToc", toggleToc)
-			: undefined;
-		return () => {
-			mode.dispose();
-			toc?.dispose();
-		};
+	const read = createReadView({
+		panel,
+		path: () =>
+			selectedTarget?.kind === "file" ? selectedTarget.path : undefined,
+		model: () => active?.model,
+		focusEditor: () => view.focus(),
+		fail,
 	});
 
 	// Takes the tabs, lets go of the files no tab shows, loads the active one
@@ -144,8 +110,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 				)
 			) {
 				documents.discard(path);
-				reading.delete(path);
-				outlines.delete(path);
+				read.forget(path);
 			}
 		}
 		tabs = next;
@@ -242,7 +207,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 				editor: () => view.editor,
 				text: () => {
 					const model = active?.model;
-					return selectedTarget?.kind === "file" && !readMode && model
+					return selectedTarget?.kind === "file" && !read.current && model
 						? {
 								model,
 								path: selectedTarget.path,
@@ -291,9 +256,8 @@ export const createEditorPanel = (panel: PanelContext) => {
 	};
 
 	const goTo = (path: string, to?: Parameters<typeof view.goTo>[1]) => {
-		if (reading.has(path) && to?.at === undefined) {
-			if (to?.focus !== false) void tick().then(() => preview?.focus());
-		} else view.goTo(path, to);
+		if (!read.shows(path)) view.goTo(path, to);
+		else if (to?.focus !== false) read.focus(path);
 	};
 
 	const close = (id: string) => {
@@ -342,9 +306,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 		)?.target;
 		// Going to a place in a file leaves its read view.
 		const leftReading =
-			target !== undefined &&
+			target?.kind === "file" &&
 			to?.at !== undefined &&
-			reading.delete(target.path);
+			read.showText(target.path);
 		update(next);
 		// The text editor is hidden while the file is read, and takes focus only
 		// once it shows.
@@ -483,20 +447,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		get diffProblem() {
 			return diffs.problem;
 		},
-		get markdown() {
-			return markdown;
-		},
-		get readMode() {
-			return readMode;
-		},
-		get toc() {
-			return selectedTarget !== undefined && outlines.has(selectedTarget.path);
-		},
-		toggleMarkdown,
-		toggleToc,
-		setPreview(element: HTMLElement | undefined) {
-			preview = element;
-		},
+		read,
 		async readImage(path: string) {
 			const mime = imageMime(path);
 			if (mime === undefined) throw new Error("Unsupported image type");

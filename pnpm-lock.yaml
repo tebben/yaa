@@ -384,6 +384,9 @@ importers:
       '@lucide/svelte':
         specifier: ~1.79.0
         version: 1.79.0(svelte@5.59.1)
+      '@yaa/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       bits-ui:
         specifier: ^2.22.0
         version: 2.22.0(@internationalized/date@3.12.4)(svelte@5.59.1)
@@ -393,6 +396,9 @@ importers:
       dockview-core:
         specifier: 8.9.1
         version: 8.9.1(patch_hash=d549196597e2e28826b04c25fd41f849aa019d502314bf648b73f2152c5d9dbb)
+      dompurify:
+        specifier: ^3.4.17
+        version: 3.4.17
       svelte:
         specifier: ~5.59.1
         version: 5.59.1

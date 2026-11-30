@@ -1,13 +1,14 @@
 import { errorMessage } from "@yaa/contracts/errors";
+import { imageUrl, svgUrl } from "@yaa/ui/images";
 import DOMPurify from "dompurify";
 import type { editor } from "monaco-editor/editor";
 import type { Attachment } from "svelte/attachments";
-import { createSubscriber } from "svelte/reactivity";
 import {
 	type MarkdownDocument,
 	parseMarkdown,
 	resolveMarkdownPath,
 } from "./markdown.ts";
+import { liveText } from "./model-text.svelte.ts";
 
 type ImageData = { data: string; mime: string };
 type Options = {
@@ -19,44 +20,11 @@ type Options = {
 	open(path: string): void;
 };
 
-const MIME: Record<string, string> = {
-	png: "image/png",
-	jpg: "image/jpeg",
-	jpeg: "image/jpeg",
-	gif: "image/gif",
-	webp: "image/webp",
-	avif: "image/avif",
-	svg: "image/svg+xml",
-};
-
-export const imageMime = (path: string) =>
-	MIME[path.split(".").at(-1)?.toLowerCase() ?? ""];
-
-const svgUrl = (svg: string): string => {
-	const clean = DOMPurify.sanitize(svg, {
-		USE_PROFILES: { svg: true, svgFilters: true },
-		FORBID_TAGS: ["foreignObject", "script"],
-	});
-	return `data:image/svg+xml,${encodeURIComponent(clean)}`;
-};
-
-const imageUrl = ({ data, mime }: ImageData): string => {
-	if (mime !== "image/svg+xml") return `data:${mime};base64,${data}`;
-	const bytes = Uint8Array.from(atob(data), (character) =>
-		character.charCodeAt(0),
-	);
-	return svgUrl(new TextDecoder().decode(bytes));
-};
-
 export const createMarkdownSource = (model: () => editor.ITextModel) => {
-	const subscribe = createSubscriber((update) => {
-		const listener = model().onDidChangeContent(update);
-		return () => listener.dispose();
-	});
+	const text = $derived(liveText(model()));
 	return {
 		get document() {
-			subscribe();
-			return parseMarkdown(model().getValue());
+			return parseMarkdown(text());
 		},
 	};
 };

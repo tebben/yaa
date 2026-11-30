@@ -9,6 +9,7 @@
 		"./transcript": "./transcript.ts",
 		"./composing": "./composing.ts",
 		"./files": "./files.ts",
+		"./images": "./images.ts",
 		"./question": "./question.ts",
 		"./plugin.json": "./plugin.json"
 	},
