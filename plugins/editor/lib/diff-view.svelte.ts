@@ -9,6 +9,7 @@ import {
 	remeasureFonts,
 	settingsOptions,
 } from "./monaco.svelte.ts";
+import { diffScrollbarOptions } from "./scrollbar.svelte.ts";
 import { attachVim, editorTakesText } from "./vim.svelte.ts";
 
 export const createDiffView = (
@@ -77,6 +78,7 @@ export const createDiffView = (
 				})(element);
 				element.replaceChildren(text, status);
 				view = editor.createDiffEditor(text, {
+					...diffScrollbarOptions(),
 					automaticLayout: true,
 					readOnly: true,
 				});
