@@ -3,6 +3,7 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import { SvelteMap } from "svelte/reactivity";
 import { worktreeFile } from "./file-reference.ts";
 import type { FieldValues } from "./question.ts";
+import { committedTarget, uncommittedTarget } from "./review-target.ts";
 import type { Session } from "./sessions.svelte.ts";
 
 type TranscriptViewOptions = {
@@ -33,6 +34,14 @@ export const createTranscriptView = ({
 	};
 	const root = panel.worktree.path;
 
+	const review = async (path: string) => {
+		const changes = await panel.git.changes();
+		const target =
+			uncommittedTarget(path, changes) ??
+			committedTarget(path, await panel.git.lastChange(path));
+		panel.openDocument({ target });
+	};
+
 	return {
 		root,
 		// Opens a file of the worktree in the editor; a relative path or one
@@ -47,9 +56,8 @@ export const createTranscriptView = ({
 		},
 		// Opens a changed file's diff in the editor.
 		review(path: string) {
-			panel.openDocument({
-				target: { kind: "diff", path, section: "unstaged" },
-			});
+			const found = worktreeFile(path, root);
+			if (found !== undefined) review(found).catch(failed);
 		},
 		isOpen: (key: number, otherwise: boolean) =>
 			toggled.get(entry(key)) ?? otherwise,

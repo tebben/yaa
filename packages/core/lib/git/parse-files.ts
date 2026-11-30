@@ -1,4 +1,4 @@
-import type { GitFiles } from "@yaa/contracts/worktree-files";
+import type { GitFiles, IgnoredFiles } from "@yaa/contracts/worktree-files";
 
 const SUBMODULE = "160000 ";
 
@@ -20,4 +20,19 @@ export const parseFiles = (tracked: string, others: string): GitFiles => {
 		else files.add(path);
 	}
 	return { files: [...files], folders: [...folders] };
+};
+
+const depth = (path: string) => path.split("/").length;
+
+// Reads `git ls-files -z --others --ignored`, which lists a repository inside
+// an ignored folder with a `/`. Of more than `limit` files the ones nearest
+// the top stay, so a large dependency folder crowds out none of the
+// checkout's own.
+export const parseIgnoredFiles = (
+	output: string,
+	limit: number,
+): IgnoredFiles => {
+	const paths = splitNul(output).filter((path) => !path.endsWith("/"));
+	paths.sort((a, b) => depth(a) - depth(b));
+	return { paths: paths.slice(0, limit), truncated: paths.length > limit };
 };

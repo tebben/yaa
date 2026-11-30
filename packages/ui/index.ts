@@ -4,6 +4,8 @@ export { default as ColorField } from "./lib/ColorField.svelte";
 export { default as ContextMenu } from "./lib/ContextMenu.svelte";
 export { default as FileIcon } from "./lib/file-icons/FileIcon.svelte";
 export { fontStack } from "./lib/font-stack.ts";
+export { default as FilePath } from "./lib/highlight/FilePath.svelte";
+export { default as Highlight } from "./lib/highlight/Highlight.svelte";
 export { default as Icon } from "./lib/Icon.svelte";
 export { default as IconButton } from "./lib/IconButton.svelte";
 export type { IconSource } from "./lib/icon-source.ts";

@@ -1,4 +1,4 @@
-import { fuzzyScore } from "@yaa/commands/fuzzy-match";
+import { fuzzyFind } from "@yaa/commands/fuzzy-match";
 import type { Place, Project, Worktree } from "@yaa/contracts/projects";
 
 // A project as the tree shows it: the worktrees in use under it, the main
@@ -16,7 +16,7 @@ const split = (project: Project, worktrees: readonly Worktree[]) => ({
 });
 
 const matches = (query: string, text: string) =>
-	fuzzyScore(query, text) !== undefined;
+	fuzzyFind(query, text) !== undefined;
 
 // The tree for the search query, in list order: a project whose name
 // matches keeps all its worktrees; otherwise it stays only for the

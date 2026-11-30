@@ -31,6 +31,9 @@ export const searchMemory = z.object({
 	selected: z.object({ path: z.string(), line: z.number() }).nullable(),
 });
 
+// Which files Go to file lists beside the ones git does not ignore.
+export const fileToggles = searchToggles.pick({ hidden: true, ignored: true });
+
 // Tabs as stored before they could show diffs.
 const oldTabs = z
 	.object({
@@ -52,6 +55,7 @@ export const storedTabs = z.union([tabsState, oldTabs]);
 export type TabsState = z.infer<typeof tabsState>;
 export type Draft = z.infer<typeof draft>;
 export type SearchToggles = z.infer<typeof searchToggles>;
+export type FileToggles = z.infer<typeof fileToggles>;
 
 // The value kept under the key, or `empty` when there is none or it cannot be
 // read.

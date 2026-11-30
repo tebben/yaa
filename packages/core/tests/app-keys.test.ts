@@ -75,14 +75,15 @@ describe("the built-in plugins' keys", () => {
 		const target = commands.get(command);
 		const where = global ? "anywhere" : (target?.panel ?? target?.overlay);
 		it(`${key} runs ${command} ${where}`, () => {
+			const layer = global ? undefined : target?.overlay;
 			const context = {
 				...typing(when),
 				"focus.region": "dock",
 				"panel.kind": global ? "other" : (target?.panel ?? ""),
-				"overlay.id": target?.overlay ?? "",
+				// A global key is tried with no overlay open.
+				"overlay.id": layer ?? "",
 			};
 			if (target === undefined) throw new Error(`No command ${command}`);
-			const layer = global ? undefined : target.overlay;
 			expect(resolve(key, context, target, layer)).toBe(command);
 		});
 	}

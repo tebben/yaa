@@ -3,6 +3,7 @@ import { arrive, editField } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { createFileEdits } from "./file-edits.svelte.ts";
+import { createFileFollower } from "./file-follower.svelte.ts";
 import { createFileListing } from "./file-listing.svelte.ts";
 import { ancestors, filterFiles, parentOf, visibleRows } from "./file-tree.ts";
 
@@ -29,7 +30,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 	const selected = $derived(rows.find((row) => row.path === current));
 
 	// The rows' list and the filter field, to move focus between them.
-	let list: HTMLElement | undefined;
+	let list = $state.raw<HTMLElement>();
 	let field: HTMLInputElement | undefined;
 
 	const buttons = () => [...(list?.querySelectorAll("button") ?? [])];
@@ -62,6 +63,18 @@ export const createFilesPanel = (panel: PanelContext) => {
 		current = path;
 		await focusPath(path);
 	};
+
+	// The tree opens down to the editor's file and selects it.
+	const follower = createFileFollower({
+		panel,
+		files,
+		rows: () => (filtering ? [] : rows),
+		list: () => list,
+		follow(path) {
+			current = path;
+			expanded = new Set([...expanded, ...ancestors(path)]);
+		},
+	});
 
 	const edits = createFileEdits({
 		files,
@@ -169,6 +182,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 			if (row === undefined) return;
 			if (!row.folder) {
 				const keep = by === "double";
+				follower.openedHere(path);
 				panel.openDocument({
 					target: { kind: "file", path },
 					keep,

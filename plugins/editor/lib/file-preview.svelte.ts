@@ -1,7 +1,7 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { FileContent } from "@yaa/contracts/worktree-files";
 import type { OverlayContext } from "@yaa/plugin-api/ui";
-import type { editor } from "monaco-editor/editor";
+import type { editor, IRange } from "monaco-editor/editor";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { type EditorSettings, editorSettings } from "./editor-options.ts";
@@ -12,7 +12,6 @@ import {
 	remeasureFonts,
 	settingsOptions,
 } from "./monaco.svelte.ts";
-import type { SearchController } from "./search.svelte.ts";
 
 const unreadable = {
 	binary: "This file is not UTF-8 text.",
@@ -20,8 +19,18 @@ const unreadable = {
 	missing: "This file no longer exists.",
 } as const;
 
-// The file the preview shows: its text, or why there is none.
-type Shown = { path: string; model?: editor.ITextModel; problem?: string };
+// What a finder wants its preview to show.
+export type Previewed = {
+	path: string;
+	// The file is read anew when this changes.
+	version: unknown;
+	marks: readonly editor.IModelDeltaDecoration[];
+	// The place to centre; the file's start when left out.
+	reveal?: IRange;
+};
+
+// The file the preview has: its text, or why there is none.
+type Loaded = { path: string; model?: editor.ITextModel; problem?: string };
 
 const options = (settings: EditorSettings) => ({
 	...settingsOptions(settings),
@@ -33,20 +42,22 @@ const options = (settings: EditorSettings) => ({
 	contextmenu: false,
 });
 
-// The popup's read-only editor: the selected match's file, with every match
-// of it marked and the selected line centred. Call while the component sets
-// up.
-export const createSearchPreview = (
+// A finder's read-only editor, showing what `shown` asks for. Its scroll
+// commands are `<command>.scrollDown` and `<command>.scrollUp`. Call while
+// the component sets up.
+export const createFilePreview = (
 	overlay: OverlayContext,
-	search: SearchController,
+	{ command, shown }: { command: string; shown(): Previewed | undefined },
 ) => {
 	const worktree = overlay.worktree.id;
 	let view = $state.raw<editor.IStandaloneCodeEditor>();
 	let marks: editor.IEditorDecorationsCollection | undefined;
-	let shown = $state.raw<Shown>();
+	let loaded = $state.raw<Loaded>();
 	let settings: EditorSettings | undefined;
 	// The latest file asked for; the answers for earlier ones are stale.
 	let latest = 0;
+	const wanted = $derived(shown());
+	const path = $derived(wanted?.path);
 
 	overlay.settings.watch((values) => {
 		settings = editorSettings.parse(values);
@@ -56,34 +67,39 @@ export const createSearchPreview = (
 		remeasureFonts();
 	});
 
-	const show = (next: Shown | undefined) => {
-		const previous = shown?.model;
+	const show = (next: Loaded | undefined) => {
+		const previous = loaded?.model;
 		view?.setModel(next?.model ?? null);
-		shown = next;
+		loaded = next;
 		previous?.dispose();
 	};
 
-	const load = (path: string) => {
+	const load = (file: string) => {
 		latest += 1;
 		const asked = latest;
 		const take = (content: FileContent) => {
 			if (asked !== latest) return;
 			show(
 				content.kind === "text"
-					? { path, model: createModel(worktree, path, content.text) }
-					: { path, problem: unreadable[content.kind] },
+					? {
+							path: file,
+							model: createModel(worktree, file, content.text),
+						}
+					: { path: file, problem: unreadable[content.kind] },
 			);
 		};
-		overlay.files.read(path).then(take, (reason) => {
-			if (asked === latest) show({ path, problem: errorMessage(reason) });
+		overlay.files.read(file).then(take, (reason) => {
+			if (asked === latest) {
+				show({ path: file, problem: errorMessage(reason) });
+			}
 		});
 	};
 
-	const path = $derived(search.match?.path);
-	// Reads the file anew for each file selected and each new result.
+	const version = $derived(wanted?.version);
+	// Reads the file anew for each file asked for and each new version.
 	$effect(() => {
 		const file = path;
-		void search.matches;
+		void version;
 		if (view === undefined) return;
 		untrack(() => {
 			if (file !== undefined) load(file);
@@ -95,54 +111,16 @@ export const createSearchPreview = (
 	});
 
 	$effect(() => {
-		const match = search.match;
-		const model = shown?.model;
+		const next = wanted;
+		const model = loaded?.model;
 		if (view === undefined || marks === undefined) return;
-		// The file of another match is still on its way.
-		if (!match || !model || shown?.path !== match.path) {
+		// Another file is still on its way.
+		if (!next || !model || loaded?.path !== next.path) {
 			marks.clear();
 			return;
 		}
-		marks.set(
-			search.matches
-				.filter((found) => found.path === match.path)
-				.flatMap(({ line, ranges }) => {
-					const current = line === match.line;
-					const marked: editor.IModelDeltaDecoration[] = ranges.map(
-						({ start, end }) => ({
-							range: {
-								startLineNumber: line,
-								startColumn: start + 1,
-								endLineNumber: line,
-								endColumn: end + 1,
-							},
-							options: {
-								inlineClassName: current
-									? "search-match selected"
-									: "search-match",
-							},
-						}),
-					);
-					if (current) {
-						marked.push({
-							range: {
-								startLineNumber: line,
-								startColumn: 1,
-								endLineNumber: line,
-								endColumn: 1,
-							},
-							options: { isWholeLine: true, className: "search-line" },
-						});
-					}
-					return marked;
-				}),
-		);
-		view.revealRangeInCenter({
-			startLineNumber: match.line,
-			startColumn: match.column,
-			endLineNumber: match.line,
-			endColumn: match.column + match.length,
-		});
+		marks.set([...next.marks]);
+		if (next.reveal) view.revealRangeInCenter(next.reveal);
 	});
 
 	// Half a page down or up.
@@ -151,8 +129,8 @@ export const createSearchPreview = (
 		const half = view.getLayoutInfo().height / 2;
 		view.setScrollTop(view.getScrollTop() + step * half);
 	};
-	overlay.commands.register("editor.search.scrollDown", () => scroll(1));
-	overlay.commands.register("editor.search.scrollUp", () => scroll(-1));
+	overlay.commands.register(`${command}.scrollDown`, () => scroll(1));
+	overlay.commands.register(`${command}.scrollUp`, () => scroll(-1));
 
 	return {
 		attach: ((element: HTMLElement) =>
@@ -171,15 +149,20 @@ export const createSearchPreview = (
 					created.dispose();
 				};
 			})) satisfies Attachment<HTMLElement>,
-		get title() {
-			const file = search.match?.path;
-			return file?.slice(file.lastIndexOf("/") + 1) ?? "Preview";
+		// Nothing is asked for.
+		get empty() {
+			return wanted === undefined;
 		},
-		// Why the selected match's file is not on show.
+		get title() {
+			return path?.slice(path.lastIndexOf("/") + 1) ?? "Preview";
+		},
+		// Why the file asked for is not on show.
 		get problem() {
-			return shown !== undefined && shown.path === search.match?.path
-				? shown.problem
+			return loaded !== undefined && loaded.path === path
+				? loaded.problem
 				: undefined;
 		},
 	};
 };
+
+export type FilePreview = ReturnType<typeof createFilePreview>;

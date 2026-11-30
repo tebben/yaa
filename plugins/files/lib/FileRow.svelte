@@ -2,7 +2,7 @@
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import Folder from "@lucide/svelte/icons/folder";
-import { FileIcon, Icon } from "@yaa/ui";
+import { FileIcon, FilePath, Icon } from "@yaa/ui";
 import type { Row } from "./file-tree.ts";
 
 let {
@@ -50,7 +50,13 @@ const letters = {
 			<FileIcon path={row.path} />
 		{/if}
 	</span>
-	<span class="name">{row.label}</span>
+	<span class="name">
+		{#if row.positions}
+			<FilePath path={row.path} positions={row.positions} />
+		{:else}
+			{row.label}
+		{/if}
+	</span>
 	{#if row.status}
 		<span class="mark" title={row.status}>{letters[row.status]}</span>
 	{:else if row.folder && row.changed}

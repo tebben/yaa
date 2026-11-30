@@ -5,13 +5,17 @@ import type {
 	RepoState,
 } from "@yaa/contracts/git";
 import type { BranchStatus } from "@yaa/contracts/projects";
-import type { GitFiles } from "@yaa/contracts/worktree-files";
+import type {
+	GitFiles,
+	IgnoredFiles,
+	LastChange,
+} from "@yaa/contracts/worktree-files";
 import { createActions, type RunContext } from "./actions.ts";
 import { createHistory, type History } from "./history.ts";
 import { createNetworkTasks } from "./network-tasks.ts";
 import { readOperation } from "./operation.ts";
 import { parseBranches } from "./parse-branches.ts";
-import { parseFiles, splitNul } from "./parse-files.ts";
+import { parseFiles, parseIgnoredFiles, splitNul } from "./parse-files.ts";
 import { parseStatus } from "./parse-status.ts";
 import { createRefs } from "./refs.ts";
 import { createRepoState } from "./repo-state.ts";
@@ -59,6 +63,9 @@ export type GitService = WorktreeChanges &
 		// The ignored files and folders; a folder ends with `/` and stands for
 		// everything in it.
 		ignored(dir: string): Promise<string[]>;
+		// Every ignored file, one by one.
+		ignoredFiles(dir: string): Promise<IgnoredFiles>;
+		lastChange(dir: string, path: string): Promise<LastChange>;
 		// The folder holding the checkout's own index and HEAD, and the one
 		// holding the refs all the repository's checkouts share.
 		gitDirs(dir: string): Promise<{ own: string; common: string }>;
@@ -75,6 +82,10 @@ export type GitService = WorktreeChanges &
 			branch: string,
 		): Promise<{ remote: string; branch: string } | undefined>;
 	};
+
+// How many ignored files are listed: enough for Go to file, and few enough to
+// send and rank as one types.
+const IGNORED_LIMIT = 100_000;
 
 export const createGitService = (
 	run: RunGit = runGit,
@@ -177,6 +188,29 @@ export const createGitService = (
 					"--directory",
 				]),
 			),
+		ignoredFiles: async (dir) =>
+			parseIgnoredFiles(
+				await run(dir, [
+					"ls-files",
+					"-z",
+					"--others",
+					"--ignored",
+					"--exclude-standard",
+				]),
+				IGNORED_LIMIT,
+			),
+		async lastChange(dir, path) {
+			if (await unborn(dir)) return null;
+			const out = await run(dir, [
+				"log",
+				"--max-count=1",
+				"--format=%H %P",
+				"--",
+				`:(literal)${path}`,
+			]);
+			const [commit, parent] = out.trim().split(" ");
+			return commit ? { commit, parent: parent ?? null } : null;
+		},
 		gitDirs,
 		branches: async (repo) =>
 			parseBranches(

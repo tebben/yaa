@@ -47,7 +47,7 @@ export const VIM_PROMPT = `document.activeElement?.closest(".vim")`;
 
 // A click in the files panel previews a file; Enter moves into the editor,
 // where / searches in the file and vim keys type into it and save it; quick
-// open opens another.
+// open opens another, which the files tree then selects.
 export const useEditor = async (page: Connection, repo: string) => {
 	const first = join(repo, "first.ts");
 	await writeFile(first, "export const first = 1;\n");
@@ -76,7 +76,7 @@ export const useEditor = async (page: Connection, repo: string) => {
 	await press(page, QUICK_OPEN);
 	await waitFor(
 		page,
-		`document.querySelector('[role="dialog"][aria-label="Go to file"]')`,
+		`document.activeElement === document.querySelector('[role="dialog"][aria-label="Go to file"] input')`,
 	);
 	await type(page, "second");
 	await waitFor(
@@ -86,4 +86,6 @@ export const useEditor = async (page: Connection, repo: string) => {
 	await press(page, ENTER);
 	await waitFor(page, editorShows("second"));
 	await waitFor(page, editorTab("first.ts"));
+	// The files tree selects the file the editor came to show.
+	await waitFor(page, `${fileRow("second.ts")}?.classList.contains("current")`);
 };

@@ -23,6 +23,7 @@ import { createPanelContext } from "./panel-context.ts";
 import { createPanelHandlers } from "./panel-handlers.ts";
 import type { PluginPanels } from "./plugin-panels.ts";
 import { loadPluginUi, type PluginUiModule } from "./plugin-ui.ts";
+import { createShownFiles } from "./shown-files.ts";
 import { createViewWorktrees } from "./view-worktree.ts";
 
 type PluginsOptions = {
@@ -80,6 +81,7 @@ export const createPlugins = ({
 	// The panel kind that shows terminals, found the same way.
 	let terminalPanel: string | undefined;
 	const shownTerminals = createPanelHandlers<string>();
+	const shownFiles = createShownFiles();
 	const manifests = client
 		.request("plugins.list", {})
 		.then(({ plugins }) => plugins);
@@ -199,6 +201,7 @@ export const createPlugins = ({
 				},
 				frame,
 				providers,
+				shownFiles,
 				kind,
 				declared: declared(plugin, "panel", kind),
 			});

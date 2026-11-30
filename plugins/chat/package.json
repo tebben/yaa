@@ -4,6 +4,7 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./review-target": "./review-target.ts",
 		"./ui": "./ui.ts",
 		"./transcript": "./transcript.ts",
 		"./composing": "./composing.ts",
