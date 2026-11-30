@@ -10,6 +10,7 @@ import startEditorWorker from "monaco-editor/editor/editor.worker?worker";
 import startJsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
 import { type EditorSettings, editorOptions } from "./editor-options.ts";
 import { registerLanguages } from "./languages.ts";
+import { scrollbarOptions } from "./scrollbar.svelte.ts";
 import { themeFromTokens } from "./theme.svelte.ts";
 
 self.MonacoEnvironment = {
@@ -66,34 +67,17 @@ export const settingsOptions = (settings: EditorSettings) =>
 export const remeasureFonts = () =>
 	void document.fonts.ready.then(() => editor.remeasureFonts());
 
-// The width of the app's thin scrollbar (packages/ui/styles.css), measured,
-// since CSS names it only as thin.
-const scrollbarWidth = () => {
-	const probe = document.createElement("div");
-	probe.style.cssText = "position: absolute; overflow: scroll; width: 50px";
-	document.body.append(probe);
-	const width = probe.offsetWidth - probe.clientWidth;
-	probe.remove();
-	return width;
-};
-
 export const createEditor = (
 	element: HTMLElement,
 	options: editor.IEditorOptions & editor.IGlobalEditorOptions,
 ): editor.IStandaloneCodeEditor => {
-	const scrollbar = scrollbarWidth();
 	applyTheme();
 	const created = editor.create(element, {
 		...options,
+		...scrollbarOptions(),
 		model: null,
 		theme: THEME,
 		automaticLayout: true,
-		// The app's thin scrollbar, not Monaco's wide one.
-		scrollbar: {
-			verticalScrollbarSize: scrollbar,
-			horizontalScrollbarSize: scrollbar,
-			useShadows: false,
-		},
 		// Menus and hovers would otherwise be cut off at the panel's edge.
 		fixedOverflowWidgets: true,
 	});
