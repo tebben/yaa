@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Git panel: sync, rebase and stash</title>
+<link rel="stylesheet" href="git-board.css">
+<style>
+.col { width: 350px; }
+.states { flex: 1; overflow: hidden; }
+.states .panel { flex: none; }
+.out { padding: 8px; border-radius: 6px; background: var(--chrome); font-size: 12px; line-height: 17px; color: var(--soft); white-space: pre; overflow: hidden; }
+</style>
+</head>
+<body>
+
+<div class="col">
+<div class="caption">1 · Uncommitted changes, branch behind main, stashes</div>
+<div class="panel">
+	<div class="head"><i data-i="git"></i><span class="grow">Git</span></div>
+	<div class="bar">
+		<i data-i="branch"></i><span class="grow cut mono">feat-parser <span class="muted">→ origin/feat-parser</span></span>
+		<span class="btn" title="Push 2"><i data-i="up"></i>2</span>
+		<span class="ib" title="Fetch"><i data-i="fetch"></i></span>
+	</div>
+	<div class="bar"><span class="grow cut soft">3 commits behind <span class="mono">main</span></span><span class="btn">Update from main <i data-i="open"></i></span></div>
+	<div class="pop" style="right:8px;top:106px;z-index:5;gap:2px;padding:6px;width:290px">
+		<div class="row sel" style="height:40px;border-radius:6px;flex-direction:column;align-items:flex-start;gap:0;padding:2px 8px"><span>Merge main into feat-parser</span><span class="note">Default: this branch is pushed</span></div>
+		<div class="row" style="height:40px;flex-direction:column;align-items:flex-start;gap:0;padding:2px 8px"><span>Rebase onto main</span><span class="note">Needs a force push afterwards</span></div>
+		<div class="row" style="padding:0 8px">Another branch…</div>
+	</div>
+	<div class="section"><i data-i="open"></i><span class="grow">Staged</span><span class="muted">1</span></div>
+	<div class="row"><i data-i="file"></i><span>parser.ts</span><span class="grow cut muted">src/lib</span><span class="s M">M</span></div>
+	<div class="section"><i data-i="open"></i><span class="grow">Unstaged</span><span class="ib"><i data-i="stash"></i></span><span class="ib"><i data-i="undo"></i></span><span class="ib"><i data-i="plus"></i></span><span class="muted">2</span></div>
+	<div class="row"><i data-i="file"></i><span>tokens.ts</span><span class="grow cut muted">src/lib</span><span class="s M">M</span></div>
+	<div class="row"><i data-i="file"></i><span>parser.test.ts</span><span class="grow cut muted">tests</span><span class="s A">U</span></div>
+	<div class="grow"></div>
+	<div class="section" style="border-top:1px solid var(--border);height:34px"><i data-i="open"></i><span class="grow">Stashes</span><span class="btn" style="text-transform:none">This branch</span><span class="muted">2</span></div>
+	<div class="row sel"><i data-i="open"></i><span class="grow cut">try a streaming lexer</span><span class="ib" title="Apply"><i data-i="apply"></i></span><span class="ib" title="Pop"><i data-i="up"></i></span><span class="ib" title="Drop"><i data-i="trash"></i></span></div>
+	<div class="row" style="padding-left:34px"><i data-i="file"></i><span class="grow cut">lexer.ts</span><span class="s M">M</span></div>
+	<div class="row" style="padding-left:34px"><i data-i="file"></i><span class="grow cut">stream.ts</span><span class="s A">A</span></div>
+	<div class="row" style="margin-bottom:6px"><i data-i="shut"></i><span class="grow cut">debug logging</span><span class="muted" style="font-size:12px">3 days ago</span></div>
+	<div class="foot">
+		<div class="field">Commit message</div>
+		<div style="display:flex;gap:8px"><span class="btn"><i data-i="spark"></i>Generate</span><span class="btn primary grow"><i data-i="check"></i>Commit</span></div>
+	</div>
+</div>
+</div>
+
+<div class="col">
+<div class="caption">2 · Clean, 2 commits not pushed</div>
+<div class="panel">
+	<div class="head"><i data-i="git"></i><span class="grow">Git</span></div>
+	<div class="bar">
+		<i data-i="branch"></i><span class="grow cut mono">feat-parser <span class="muted">→ origin/feat-parser</span></span>
+		<span class="muted">↑2</span>
+		<span class="ib"><i data-i="fetch"></i></span>
+	</div>
+	<div class="section"><i data-i="open"></i><span class="grow">Unstaged</span><span class="muted">0</span></div>
+	<div class="row muted">No changes.</div>
+	<div class="grow"></div>
+	<div class="section" style="border-top:1px solid var(--border);height:34px"><i data-i="shut"></i><span class="grow">Stashes</span><span class="muted">2</span></div>
+	<div class="foot">
+		<div class="field">Commit message</div>
+		<span class="btn primary"><i data-i="up"></i>Push 2 commits</span>
+	</div>
+</div>
+<div class="caption">3 · Diverged because you rebased</div>
+<div class="panel" style="flex:none;height:346px">
+	<div class="bar">
+		<i data-i="branch"></i><span class="grow cut mono">feat-parser</span><span class="muted">↑5 ↓2</span><span class="ib"><i data-i="fetch"></i></span>
+	</div>
+	<div class="row muted">No changes.</div>
+	<div class="grow"></div>
+	<div class="card">
+		<div><strong>Force push over origin/feat-parser?</strong></div>
+		<div class="note">The 2 commits there are older copies of yours, from before the rebase. The push is refused if someone has pushed since your last fetch.</div>
+		<div class="btns"><span class="btn">Cancel</span><span class="btn danger">Force push</span></div>
+	</div>
+	<div class="foot">
+		<span class="btn primary"><i data-i="up"></i>Force push 5 commits</span>
+	</div>
+</div>
+</div>
+
+<div class="col states" style="flex:1;width:auto">
+<div class="caption">4 · The foot button in the other states</div>
+
+<div class="panel"><div class="foot" style="border:0">
+	<span class="note">No upstream yet</span>
+	<span class="btn primary"><i data-i="publish"></i>Publish branch</span>
+</div></div>
+
+<div class="panel"><div class="foot" style="border:0">
+	<span class="note">Behind only: fast-forward</span>
+	<span class="btn primary"><i data-i="down"></i>Pull 3 commits</span>
+</div></div>
+
+<div class="panel"><div class="foot" style="border:0">
+	<span class="note">Both sides have new commits from different people</span>
+	<span class="btn primary"><i data-i="fetch"></i>Pull with rebase ↓1, then push ↑2</span>
+</div></div>
+
+<div class="panel"><div class="foot" style="border:0">
+	<span class="note">Pushing, with the last line of git and hook output</span>
+	<div class="out mono">pre-push: pnpm run prepush
+✓ lint   ✓ typecheck   … tests</div>
+	<div style="display:flex;gap:8px"><span class="btn primary off grow"><i data-i="spin"></i>Pushing</span><span class="btn">Cancel</span></div>
+</div></div>
+
+<div class="panel"><div class="foot" style="border:0">
+	<span class="note" style="color:var(--red)">Push failed: git could not ask for your passphrase.</span>
+	<div class="out mono">git@github.com: Permission denied (publickey).
+fatal: Could not read from remote repository.</div>
+	<div style="display:flex;gap:8px"><span class="btn">Run in terminal</span><span class="btn primary grow"><i data-i="up"></i>Push 2 commits</span></div>
+</div></div>
+
+<div class="panel"><div class="foot" style="border:0">
+	<span class="note">Up to date and clean</span>
+	<span class="btn primary off"><i data-i="check"></i>Commit</span>
+</div></div>
+</div>
+
+<script src="git-board.js"></script>
+<script>fillIcons();</script>
+</body>
+</html>

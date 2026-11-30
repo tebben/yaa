@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rebase conflicts and the merge view</title>
+<link rel="stylesheet" href="git-board.css">
+<style>
+body { flex-direction: column; padding-bottom: 0; }
+main { flex: 1; display: flex; gap: 8px; min-height: 0; }
+.footer { flex: none; display: flex; align-items: center; gap: 16px; height: 28px; margin: 0 -8px; padding: 0 12px; background: var(--chrome); border-top: 1px solid var(--border); color: var(--muted); }
+.tab { display: flex; align-items: center; gap: 8px; height: 36px; margin-left: -12px; padding: 0 12px; background: var(--surface); border-top: 2px solid var(--accent); font: 13px "Geist Mono", monospace; }
+.code { font: 13px/20px "Geist Mono", monospace; white-space: pre; overflow: hidden; }
+.l { display: flex; height: 20px; }
+.n { width: 38px; flex: none; padding-right: 10px; text-align: right; color: var(--muted); }
+.theirs { background: rgba(115, 184, 255, 0.14); }
+.mine { background: rgba(112, 191, 86, 0.14); }
+.k { color: var(--purple); }
+.t { color: var(--cyan); }
+.st { color: #a3d18c; }
+.side { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--soft); white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.actions { display: flex; flex: none; align-items: center; gap: 6px; height: 34px; padding-left: 38px; background: var(--raised); font: 13px Geist, sans-serif; white-space: nowrap; }
+.actions .btn { height: 22px; font-size: 12px; }
+.banner .btns .btn { flex: 1; }
+</style>
+</head>
+<body>
+<main>
+
+<div class="col" style="width:320px">
+<div class="caption">Git panel during a rebase</div>
+<div class="panel">
+	<div class="head"><i data-i="git"></i><span class="grow">Git</span></div>
+	<div class="card banner">
+		<div style="display:flex;gap:8px;align-items:center"><i data-i="warn" style=""></i><strong class="grow cut">Rebasing onto main</strong><span class="muted">2 of 5</span></div>
+		<div class="note cut mono">9f8e7d feat: add parser</div>
+		<div style="height:4px;border-radius:2px;background:var(--strong)"><div style="width:40%;height:4px;border-radius:2px;background:var(--attention)"></div></div>
+		<div class="btns"><span class="btn primary off">Continue</span><span class="btn">Skip</span><span class="btn danger">Abort</span></div>
+		<span class="btn"><i data-i="spark"></i>Resolve 2 conflicts with agent</span>
+		<div class="note">Continue is available once every conflict is resolved.</div>
+	</div>
+	<div class="section"><i data-i="open"></i><span class="grow">Conflicts</span><span class="muted">2</span></div>
+	<div class="row sel"><i data-i="file"></i><span>parser.ts</span><span class="grow cut muted">both changed</span><span class="ib" title="Resolve with agent"><i data-i="spark"></i></span><span class="ib" title="Mark resolved"><i data-i="check"></i></span><span class="s C">!</span></div>
+	<div class="row"><i data-i="file"></i><span>legacy.ts</span><span class="grow cut muted">deleted in main</span><span class="s C">!</span></div>
+	<div class="section"><i data-i="open"></i><span class="grow">Staged</span><span class="muted">2</span></div>
+	<div class="row"><i data-i="file"></i><span>lexer.ts</span><span class="grow cut muted">src/lib</span><span class="s M">M</span></div>
+	<div class="row"><i data-i="file"></i><span>index.ts</span><span class="grow cut muted">src</span><span class="s M">M</span></div>
+	<div class="grow"></div>
+</div>
+</div>
+
+<div class="col" style="width:704px">
+<div class="caption">Merge view, wide: both sides above the result</div>
+<div class="panel">
+	<div class="head" style="gap:0"><span class="tab"><i data-i="warn"></i>merge: parser.ts</span></div>
+	<div style="display:flex;flex:none;height:270px;border-bottom:1px solid var(--strong)">
+		<div style="flex:1;min-width:0;border-right:1px solid var(--strong)">
+			<div class="side"><span class="dot" style="background:var(--blue)"></span><span class="grow cut"><span class="mono">main</span> · what you rebase onto</span><span class="btn" style="height:20px;font-size:12px">Show base</span></div>
+			<div class="code" id="theirs"></div>
+		</div>
+		<div style="flex:1;min-width:0">
+			<div class="side"><span class="dot" style="background:var(--green)"></span><span class="grow cut"><span class="mono">feat-parser</span> · your commit 9f8e7d</span></div>
+			<div class="code" id="mine"></div>
+		</div>
+	</div>
+	<div class="side" style="height:36px"><strong class="grow" style="color:var(--text)">Result</strong><span>Conflict 1 of 2</span><span class="ib"><i data-i="up"></i></span><span class="ib"><i data-i="down"></i></span><span class="btn"><i data-i="spark"></i>Ask agent</span><span class="btn primary off"><i data-i="check"></i>Mark resolved</span></div>
+	<div class="code" id="result" style="flex:1"></div>
+	<div class="side" style="border-top:1px solid var(--border);border-bottom:0">Both conflicts must be settled before the file can be marked resolved.</div>
+</div>
+</div>
+
+<div class="col" style="flex:1">
+<div class="caption">Narrow editor: the result only</div>
+<div class="panel">
+	<div class="head" style="gap:0"><span class="tab"><i data-i="warn"></i>merge: parser.ts</span></div>
+	<div class="side"><span class="grow">1 of 2</span><span class="ib"><i data-i="up"></i></span><span class="ib"><i data-i="down"></i></span><span class="ib"><i data-i="spark"></i></span><span class="ib"><i data-i="check"></i></span></div>
+	<div class="code" id="narrow" style="flex:1"></div>
+</div>
+<div class="caption">A conflict without text to merge</div>
+<div class="panel" style="flex:none;height:210px">
+	<div class="head" style="gap:0"><span class="tab"><i data-i="warn"></i>merge: legacy.ts</span></div>
+	<div class="card" style="margin:12px">
+		<strong>Deleted in main, changed in feat-parser</strong>
+		<div class="note">Choose which to keep. Open the changed file to read it first.</div>
+		<div class="btns"><span class="btn">Delete the file</span><span class="btn">Keep the changed file</span><span class="btn">Open</span></div>
+	</div>
+</div>
+</div>
+
+</main>
+<div class="footer"><span class="mono" style="display:flex;gap:6px;align-items:center"><i data-i="branch"></i>feat-parser</span><span style="color:var(--attention)">Rebasing 2/5 · 2 conflicts</span><span>4 changes</span></div>
+
+<script src="git-board.js"></script>
+<script>
+const kw = (text) => text
+	.replace(/('[^']*')/g, '<span class="st">$1</span>')
+	.replace(/\b(export|const|return|if|for|of|let)\b/g, '<span class="k">$1</span>')
+	.replace(/\b(Token|Node|string)\b/g, '<span class="t">$1</span>');
+const line = ([number, text, tone = ""]) =>
+	`<div class="l ${tone}"><span class="n">${number}</span><span>${kw(text)}</span></div>`;
+const code = (id, lines) => {
+	document.getElementById(id).innerHTML = lines.map(line).join("");
+};
+const head = [
+	[1, "import { lex } from './lexer';"],
+	[2, ""],
+	[3, "export const parse = (source: string) => {"],
+];
+code("theirs", [...head,
+	[4, "  const tokens = lex(source, {", "theirs"],
+	[5, "    comments: false,", "theirs"],
+	[6, "  });", "theirs"],
+	[7, "  return tree(tokens);"],
+	[8, "};"],
+]);
+code("mine", [...head,
+	[4, "  const tokens = lex(source);", "mine"],
+	[5, "  if (tokens.length === 0) {", "mine"],
+	[6, "    return empty;", "mine"],
+	[7, "  }", "mine"],
+	[8, "  return tree(tokens);"],
+	[9, "};"],
+]);
+const bar = (all) => `<div class="actions"><span class="btn">Take main</span><span class="btn">Take feat-parser</span>${all ? '<span class="btn">Both, main first</span><span class="btn">Both, feat-parser first</span>' : '<span class="btn">Both</span>'}</div>`;
+const conflict = (all) => [
+	...head.map(line),
+	bar(all),
+	...[
+		[4, "<<<<<<< main", "theirs"],
+		[5, "  const tokens = lex(source, {", "theirs"],
+		[6, "    comments: false,", "theirs"],
+		[7, "  });", "theirs"],
+		[8, "||||||| base"],
+		[9, "  const tokens = lex(source);"],
+		[10, "======="],
+		[11, "  const tokens = lex(source);", "mine"],
+		[12, "  if (tokens.length === 0) {", "mine"],
+		[13, "    return empty;", "mine"],
+		[14, "  }", "mine"],
+		[15, ">>>>>>> feat-parser", "mine"],
+		[16, "  return tree(tokens);"],
+		[17, "};"],
+		[18, ""],
+	].map(line),
+].join("");
+document.getElementById("result").innerHTML = conflict(true);
+document.getElementById("narrow").innerHTML = conflict(false);
+fillIcons();
+</script>
+</body>
+</html>

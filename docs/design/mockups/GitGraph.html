@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Git graph panel</title>
+<link rel="stylesheet" href="git-board.css">
+<style>
+.graph { position: relative; flex: 1; overflow: hidden; }
+.graph > svg.lanes { position: absolute; z-index: 1; left: 0; top: 0; fill: none; }
+.c { position: relative; display: flex; align-items: center; gap: 10px; height: 28px; padding-right: 12px; white-space: nowrap; }
+.c.sel { background: var(--selection); }
+.c.hov { background: var(--hover); }
+.c.remote .subject { color: var(--muted); }
+.subject { flex: 1; min-width: 40px; overflow: hidden; text-overflow: ellipsis; }
+.author { width: 96px; flex: none; overflow: hidden; text-overflow: ellipsis; color: var(--soft); font-size: 13px; }
+.when { width: 52px; flex: none; text-align: right; color: var(--muted); font-size: 13px; }
+.hash { width: 56px; flex: none; color: var(--muted); font: 12px "Geist Mono", monospace; }
+.ref { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 18px; max-width: 170px; padding: 0 6px; border: 1px solid var(--strong); border-radius: 4px; font: 12px "Geist Mono", monospace; }
+.ref span { overflow: hidden; text-overflow: ellipsis; }
+.ref svg.i { width: 11px; height: 11px; }
+.ref.head-ref { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.flow { width: 14px; flex: none; font-weight: 600; text-align: center; }
+.detail { position: relative; padding: 6px 12px 8px 0; background: var(--raised); }
+.detail .row { padding: 0; }
+.plus { color: var(--green); font-size: 12px; }
+.minus { color: var(--red); font-size: 12px; }
+.legend { display: flex; flex: none; gap: 14px; padding: 0 12px; height: 28px; align-items: center; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.legend svg { vertical-align: -2px; margin-right: 4px; }
+</style>
+</head>
+<body>
+<div class="col" style="width:830px"><div class="caption">Wide: author, date and hash columns · one commit unfolded · one hovered</div><div class="panel" id="wide"></div></div>
+<div class="col" style="width:340px"><div class="caption">Medium: author and hash dropped</div><div class="panel" id="medium"></div></div>
+<div class="col" style="flex:1"><div class="caption">Narrow: graph and subject</div><div class="panel" id="narrow"></div></div>
+
+<script src="git-board.js"></script>
+<script>
+const colour = ["var(--accent)", "var(--green)", "var(--orange)"];
+// lane, subject, author, date, hash, kind (local, pushed, remote, work), refs
+const commits = [
+	{ lane: 0, kind: "work", subject: "Uncommitted changes (3)" },
+	{ lane: 1, kind: "remote", subject: "chore(deps): bump vite", author: "Ann Visser", when: "20m", hash: "c01dd2e", refs: [["cloud", "origin/main"]] },
+	{ lane: 1, kind: "remote", subject: "fix: footer overflow", author: "Ann Visser", when: "1h", hash: "7be1190" },
+	{ lane: 0, kind: "local", head: true, subject: "feat: parse nested blocks", author: "Tim Ebben", when: "2h", hash: "a1b2c3d", refs: [["laptop", "feat-parser", true]] },
+	{ lane: 0, kind: "local", subject: "test: cover empty input", author: "Tim Ebben", when: "3h", hash: "9f8e7d6" },
+	{ lane: 0, kind: "pushed", subject: "feat: add the first parser for configuration files", author: "Tim Ebben", when: "1d", hash: "44ac018", refs: [["cloud", "origin/feat-parser"]] },
+	{ lane: 0, kind: "pushed", subject: "refactor: split the lexer", author: "Tim Ebben", when: "1d", hash: "d90b3aa" },
+	{ lane: 1, kind: "pushed", subject: "feat: views, named grids of panels", author: "Tim Ebben", when: "2d", hash: "f697f43", refs: [["laptop", "main"]] },
+	{ lane: 2, kind: "pushed", subject: "perf: faster startup", author: "Sam de Boer", when: "3d", hash: "afb47e3" },
+	{ lane: 1, kind: "pushed", subject: "Merge branch 'perf'", author: "Ann Visser", when: "3d", hash: "5490ad0", merge: 2 },
+	{ lane: 1, kind: "pushed", subject: "fix(editor): scrollbars", author: "Ann Visser", when: "4d", hash: "64994d6", refs: [["tag", "v0.6.0"]], join: true },
+	{ lane: 1, kind: "pushed", subject: "fix: keep a failed message", author: "Tim Ebben", when: "5d", hash: "ac16bc9" },
+	{ lane: 1, kind: "pushed", subject: "docs: views", author: "Tim Ebben", when: "6d", hash: "1f0c2b4" },
+];
+
+const ROW = 28;
+const draw = (id, { width, columns, step, expand, hover, legend, compactRefs, count }) => {
+	const shown = commits.slice(0, count ?? commits.length);
+	const x = (lane) => 16 + lane * step;
+	const detailHeight = expand === undefined ? 0 : 164;
+	const y = (at) => at * ROW + ROW / 2 + (expand !== undefined && at > expand ? detailHeight : 0);
+	const indent = 16 + 2 * step + 16;
+	const line = (from, to, lane, other, dashed) => {
+		const [x1, y1, x2, y2] = [x(lane), y(from), x(other), y(to)];
+		const path = x1 === x2
+			? `M${x1} ${y1}V${y2}`
+			: x2 > x1
+				? `M${x1} ${y1}C${x1} ${y1 + 20} ${x2} ${y1 + 8} ${x2} ${y1 + ROW}V${y2}`
+				: `M${x1} ${y1}V${y2 - ROW}C${x1} ${y2 - 8} ${x2} ${y2 - 20} ${x2} ${y2}`;
+		return `<path d="${path}"stroke="${colour[Math.max(lane, other)]}" stroke-width="2" ${dashed ? 'stroke-dasharray="3 3"' : ""}/>`;
+	};
+	let paths = line(0, 3, 0, 0, true) + line(3, 6, 0, 0) + line(1, 2, 1, 1, true) + line(2, 7, 1, 1, true) + line(6, 10, 0, 1);
+	paths += line(7, 9, 1, 1) + line(9, 10, 1, 1) + line(9, 8, 1, 2).replace(/d="[^"]*"/, `d="M${x(1)} ${y(9)}C${x(1)} ${y(9) - 20} ${x(2)} ${y(9) - 8} ${x(2)} ${y(8)}"`);
+	paths += `<path d="M${x(2)} ${y(8)}C${x(2)} ${y(8) + 40} ${x(1)} ${y(10) - 30} ${x(1)} ${y(11)}" stroke="${colour[2]}" stroke-width="2"/>`;
+	paths += line(10, shown.length - 1, 1, 1) + `<path d="M${x(1)} ${y(shown.length - 1)}v${ROW}" stroke="${colour[1]}" stroke-width="2"/>`;
+	const nodes = shown.map((c, at) => {
+		const at_ = `cx="${x(c.lane)}" cy="${y(at)}"`;
+		const tone = colour[c.lane];
+		if (c.kind === "work") return `<circle ${at_} r="4.5" fill="var(--surface)" stroke="var(--muted)" stroke-width="2" stroke-dasharray="2.5 2"/>`;
+		if (c.head) return `<circle ${at_} r="7" fill="var(--surface)" stroke="${tone}" stroke-width="2"/><circle ${at_} r="2.5" fill="var(--surface)" stroke="${tone}" stroke-width="1.5"/>`;
+		if (c.kind === "local") return `<circle ${at_} r="4.5" fill="var(--surface)" stroke="${tone}" stroke-width="2"/>`;
+		if (c.kind === "remote") return `<circle ${at_} r="4.5" fill="var(--surface)" stroke="${tone}" stroke-width="2" stroke-dasharray="2.5 2"/>`;
+		return `<circle ${at_} r="5" fill="${tone}"/>`;
+	}).join("");
+	const refs = (c) => (c.refs ?? []).map(([kind, name, current]) =>
+		`<span class="ref ${current ? "head-ref" : ""}" title="${name}">${icon(kind)}${compactRefs ? "" : `<span>${name}</span>`}</span>`).join("");
+	const detail = `<div class="detail" style="height:${detailHeight}px;padding-left:${indent}px">
+		<div class="note" style="margin-bottom:4px">Reads nested blocks and reports the line of an unclosed one.</div>
+		<div class="note" style="display:flex;gap:8px;margin-bottom:4px"><span>3 files</span><span class="plus">+84</span><span class="minus">−12</span></div>
+		<div class="row sel">${icon("file")}<span>parser.ts</span><span class="grow cut muted">src/lib</span><span class="plus">+61</span><span class="minus">−12</span><span class="s M">M</span></div>
+		<div class="row">${icon("file")}<span>blocks.ts</span><span class="grow cut muted">src/lib</span><span class="plus">+19</span><span class="s A">A</span></div>
+		<div class="row">${icon("file")}<span>parser.test.ts</span><span class="grow cut muted">tests</span><span class="plus">+4</span><span class="s M">M</span></div>
+	</div>`;
+	const rows = shown.map((c, at) => {
+		const flow = c.kind === "local" ? `<span class="flow" style="color:${colour[c.lane]}" title="Not pushed">↑</span>` : c.kind === "remote" ? '<span class="flow muted" title="Not pulled">↓</span>' : "";
+		const cells = c.kind === "work" ? "" : [
+			columns.includes("author") ? `<span class="author">${c.author}</span>` : "",
+			columns.includes("when") ? `<span class="when">${c.when}</span>` : "",
+			columns.includes("hash") ? `<span class="hash">${c.hash}</span>` : "",
+		].join("");
+		const state = at === expand ? "sel" : at === hover ? "hov" : "";
+		return `<div class="c ${c.kind} ${state}" style="padding-left:${indent}px">${flow}<span class="subject ${c.kind === "work" ? "muted" : ""}">${c.subject}</span>${refs(c)}${cells}</div>${at === expand ? detail : ""}`;
+	}).join("");
+	const height = y(shown.length - 1) + ROW;
+	document.getElementById(id).innerHTML = `
+		<div class="head">${icon("branch")}<span class="grow">Graph</span></div>
+		<div class="bar">
+			<span class="btn">${width > 300 ? "This branch" : "Branch"} ${icon("open")}</span>
+			<span class="grow cut muted" style="text-align:right">${width > 300 ? "Fetched 3 min ago" : ""}</span>
+			<span class="ib">${icon("fetch")}</span>
+		</div>
+		<div class="graph"><svg class="lanes" width="${indent}" height="${height}">${paths}${nodes}</svg>${rows}</div>
+		${legend ? `<div class="legend">
+			<span><svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="var(--soft)"/></svg>pushed</span>
+			<span><svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="none" stroke="var(--soft)" stroke-width="2"/></svg>↑ not pushed</span>
+			<span><svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="none" stroke="var(--soft)" stroke-width="2" stroke-dasharray="2.5 2"/></svg>↓ not pulled</span>
+			<span><svg width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="var(--soft)" stroke-width="1.5"/><circle cx="7" cy="7" r="2" fill="none" stroke="var(--soft)"/></svg>checked out</span>
+		</div>` : ""}`;
+};
+
+draw("wide", { width: 830, columns: ["author", "when", "hash"], step: 18, expand: 3, hover: 5, legend: true });
+draw("medium", { width: 340, columns: ["when"], step: 14, legend: false, compactRefs: true });
+draw("narrow", { width: 238, columns: [], step: 11, legend: false, compactRefs: true });
+
+document.getElementById("wide").insertAdjacentHTML("beforeend", `
+	<div class="pop" style="left:150px;top:428px;width:470px">
+		<strong>feat: add the first parser for configuration files</strong>
+		<div class="note">Parses the flat form only. Nested blocks follow.</div>
+		<div style="display:grid;grid-template-columns:84px 1fr;gap:2px 8px">
+			<span class="muted">Author</span><span class="cut">Tim Ebben</span>
+			<span class="muted">Committer</span><span class="cut">Ann Visser, 22 hours ago</span>
+			<span class="muted">Date</span><span>29 Nov 2026, 14:12 · 1 day ago</span>
+			<span class="muted">Changes</span><span>5 files <span class="plus">+212</span> <span class="minus">−8</span></span>
+			<span class="muted">Branches</span><span class="cut mono">origin/feat-parser</span>
+			<span class="muted">Parent</span><span class="mono">d90b3aa</span>
+		</div>
+		<div style="display:flex;gap:8px;align-items:center;border-top:1px solid var(--strong);padding-top:8px">
+			<span class="mono grow">44ac018</span>
+			<span class="btn">${icon("copy")}Copy hash</span>
+			<span class="btn">${icon("link")}Open on GitHub</span>
+		</div>
+	</div>`);
+fillIcons();
+</script>
+</body>
+</html>

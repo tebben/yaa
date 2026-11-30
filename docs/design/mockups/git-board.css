@@ -1,0 +1,295 @@
+/* Shared by the git boards. Values copied from ../tokens.json, which wins. */
+@font-face {
+	font-family: "Geist";
+	font-weight: 100 900;
+	src: url("../../../node_modules/.pnpm/@fontsource-variable+geist@5.3.0/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2");
+}
+
+@font-face {
+	font-family: "Geist Mono";
+	font-weight: 100 900;
+	src: url("../../../node_modules/.pnpm/@fontsource-variable+geist-mono@5.3.0/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2");
+}
+
+:root {
+	--chrome: #0b0d12;
+	--grid: #1a1e27;
+	--menu: #0f1218;
+	--surface: #12151c;
+	--raised: #181c25;
+	--overlay: #171b24;
+	--hover: #1c212b;
+	--pressed: #20252f;
+	--selection: #232835;
+	--border: #1d222b;
+	--strong: #2a303c;
+	--text: #e1e5ec;
+	--soft: #aab2bf;
+	--muted: #7b8495;
+	--accent: #8f9dff;
+	--accent-soft: #1f2340;
+	--focus: #5b65a3;
+	--blue: #73b8ff;
+	--green: #70bf56;
+	--orange: #f0b183;
+	--red: #d95757;
+	--purple: #c4a7f2;
+	--cyan: #82d0c8;
+	--attention: #ffb454;
+}
+
+* {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+body {
+	width: 1440px;
+	height: 900px;
+	overflow: hidden;
+	display: flex;
+	gap: 8px;
+	padding: 8px;
+	background: var(--grid);
+	color: var(--text);
+	font: 14px/20px Geist, sans-serif;
+}
+
+.col {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.caption {
+	height: 20px;
+	flex: none;
+	color: var(--soft);
+	font-size: 12px;
+	font-weight: 500;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.panel {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border-radius: 8px;
+	background: var(--surface);
+}
+
+.head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	height: 36px;
+	padding: 0 12px;
+	background: var(--menu);
+	border-bottom: 1px solid var(--border);
+	font-weight: 500;
+}
+
+.grow {
+	flex: 1;
+	min-width: 0;
+}
+
+.cut {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.mono {
+	font-family: "Geist Mono", monospace;
+}
+
+.muted {
+	color: var(--muted);
+}
+
+.soft {
+	color: var(--soft);
+}
+
+svg.i {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.ib {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 6px;
+	color: var(--muted);
+}
+
+.ib.on {
+	background: var(--pressed);
+	color: var(--text);
+}
+
+.btn {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 26px;
+	padding: 0 10px;
+	border: 1px solid var(--strong);
+	border-radius: 6px;
+	background: var(--raised);
+	font-size: 13px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.btn.primary {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: var(--chrome);
+}
+
+.btn.off {
+	opacity: 0.45;
+}
+
+.btn.danger {
+	border-color: var(--red);
+	color: var(--red);
+}
+
+.row {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	height: 24px;
+	padding: 0 12px;
+	white-space: nowrap;
+}
+
+.row.sel {
+	background: var(--selection);
+}
+
+.section {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	padding: 0 12px;
+	color: var(--soft);
+	font-size: 12px;
+	font-weight: 500;
+	text-transform: uppercase;
+}
+
+.bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	height: 34px;
+	padding: 0 8px 0 12px;
+	border-bottom: 1px solid var(--border);
+	font-size: 13px;
+	white-space: nowrap;
+}
+
+.foot {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px;
+	border-top: 1px solid var(--border);
+}
+
+.field {
+	height: 52px;
+	padding: 6px 8px;
+	border: 1px solid var(--strong);
+	border-radius: 6px;
+	background: var(--raised);
+	color: var(--muted);
+}
+
+.note {
+	color: var(--muted);
+	font-size: 12px;
+	line-height: 17px;
+}
+
+.card {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 8px;
+	padding: 10px;
+	border: 1px solid var(--strong);
+	border-radius: 8px;
+	background: var(--raised);
+}
+
+.pop {
+	position: absolute;
+	z-index: 5;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px;
+	border: 1px solid var(--strong);
+	border-radius: 10px;
+	background: var(--overlay);
+	box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+	font-size: 13px;
+}
+
+.btns {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.s {
+	width: 12px;
+	flex: none;
+	text-align: center;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.M {
+	color: var(--blue);
+}
+
+.A {
+	color: var(--green);
+}
+
+.D,
+.C {
+	color: var(--red);
+}
