@@ -10,6 +10,7 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
 import {
 	applyPermissionMode,
+	type PermissionMode,
 	type PermissionModeMapping,
 } from "@yaa/contracts/permission-modes";
 import type { Worktree } from "@yaa/contracts/projects";
@@ -32,6 +33,8 @@ export type AgentSessionsOptions = {
 	permissionModes(provider: string): PermissionModeMapping | undefined;
 	// A listed worktree, where its agents start; throws for one that is gone.
 	worktree(id: string): Pick<Worktree, "path" | "index" | "permissionMode">;
+	// The mode of a worktree without one of its own.
+	defaultPermissionMode(): PermissionMode;
 	store: ChatStore;
 	// Logs the events the worktree's state is derived from.
 	record(event: CoreEvent): void;
@@ -73,6 +76,7 @@ export const createAgentSessions = ({
 	launch,
 	permissionModes,
 	worktree: listed,
+	defaultPermissionMode,
 	store,
 	record,
 	log,
@@ -155,7 +159,8 @@ export const createAgentSessions = ({
 	const applyMode = async (chat: Chat, acp: AcpSession) => {
 		const mapping = permissionModes(chat.provider);
 		if (mapping === undefined) return;
-		const mode = listed(chat.worktree).permissionMode;
+		const mode =
+			listed(chat.worktree).permissionMode ?? defaultPermissionMode();
 		const options =
 			chat.events.findLast((event) => event.type === "config")?.options ?? [];
 		const applied = applyPermissionMode(mapping, mode, options);

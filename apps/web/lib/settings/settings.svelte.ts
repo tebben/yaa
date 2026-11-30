@@ -24,7 +24,6 @@ import type { Crumb } from "../shell/crumb.ts";
 import { createAgents } from "./agents.svelte.ts";
 import { appearanceVariables } from "./appearance.ts";
 import {
-	agentsPage,
 	corePages,
 	pluginPages,
 	type SettingsPage,
@@ -116,10 +115,9 @@ export const createSettings = ({
 	});
 	client.subscribe("settings.changed", take);
 
-	let pages = $state<readonly SettingsPage[]>([
-		...corePages(coreSettingsSections, coreSettings),
-		agentsPage,
-	]);
+	let pages = $state<readonly SettingsPage[]>(
+		corePages(coreSettingsSections, coreSettings),
+	);
 	const agents = createAgents({ client, manifests });
 	manifests.then(
 		(plugins) => {

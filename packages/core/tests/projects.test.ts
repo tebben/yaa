@@ -96,7 +96,6 @@ const main = {
 	path: "/repo",
 	index: 0,
 	settled: false,
-	permissionMode: "ask",
 };
 
 describe("projects", () => {
@@ -181,7 +180,6 @@ describe("worktrees", () => {
 				path: "/home/me/wt/repo/PROJ-482-fix-tile-cache",
 				index: 1,
 				settled: false,
-				permissionMode: "ask",
 			},
 		});
 		expect(shared).toEqual([
@@ -197,6 +195,15 @@ describe("worktrees", () => {
 			["PROJ-2", 2],
 			["PROJ-3", 1],
 		]);
+	});
+
+	it("gives a worktree a permission mode of its own, and takes it away again", async () => {
+		const { projects, worktrees } = await withProject();
+		const listed = () => projects.list()[0]?.worktrees[0];
+		worktrees.setPermissionMode("id2", "allow");
+		expect(listed()).toEqual({ ...main, permissionMode: "allow" });
+		worktrees.setPermissionMode("id2", undefined);
+		expect(listed()).toEqual(main);
 	});
 
 	it("checks out the base itself without a name, a remote one as a tracking branch", async () => {

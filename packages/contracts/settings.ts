@@ -10,6 +10,7 @@ import {
 	numberSetting,
 	textSetting,
 } from "./lib/settings/setting-spec.ts";
+import { PERMISSION_MODE_LABELS, permissionMode } from "./permission-modes.ts";
 
 export {
 	type ModelChoice,
@@ -162,6 +163,18 @@ export const coreSettings = {
 		default: "",
 		placeholder: "None",
 		mono: true,
+	}),
+	// The permission mode of every worktree that was not given its own
+	// (docs/spec/11-platform-services.md).
+	"agents.permissionMode": choiceSetting({
+		title: "Default permission",
+		description:
+			"How far a chat's agent goes without asking. Manual asks for everything, Auto for risky actions and Bypass for nothing. It applies when an agent starts, unless its worktree has a mode of its own.",
+		default: "ask",
+		options: permissionMode.options.map((value) => ({
+			value,
+			label: PERMISSION_MODE_LABELS[value],
+		})),
 	}),
 	// Generated text (docs/spec/05-agents-chat.md): the model and the
 	// instructions of each task. Core adds what the task is about below them.
@@ -327,6 +340,8 @@ export type SettingsSection = {
 	title: string;
 	description: string;
 	groups: readonly SettingsGroup[];
+	// Something of the app's own that the page shows below its groups.
+	view?: "agents";
 };
 
 // Core's pages, in the order the settings screen lists them.
@@ -415,6 +430,14 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		description:
 			"New releases of yaa. A deb or rpm asks for your password to install one, and only when you choose to restart.",
 		groups: [{ title: "Releases", keys: ["updates.automatic"] }],
+	},
+	{
+		id: "agents",
+		title: "Agents",
+		description:
+			"The coding agents yaa works with. Opening this page starts each installed one to see whether it is connected.",
+		groups: [{ title: "Permissions", keys: ["agents.permissionMode"] }],
+		view: "agents",
 	},
 ];
 

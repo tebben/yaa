@@ -23,7 +23,8 @@
 						"ask": ["default"],
 						"risky": ["auto", "acceptEdits"],
 						"allow": ["bypassPermissions"]
-					}
+					},
+					"names": { "bypassPermissions": "Bypass" }
 				}
 			}
 		]

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	applyPermissionMode,
 	currentPermissionMode,
+	withShortNames,
 } from "../permission-modes.ts";
 
 const mapping = {
@@ -54,6 +55,26 @@ describe("applyPermissionMode", () => {
 		expect(applyPermissionMode(mapping, "ask", [model])).toEqual({
 			action: "missing",
 		});
+	});
+});
+
+describe("withShortNames", () => {
+	const named = { ...mapping, names: { bypassPermissions: "Bypass" } };
+	const option = {
+		id: "mode",
+		choices: [
+			{ value: "default", label: "Manual" },
+			{ value: "bypassPermissions", label: "Bypass permissions" },
+		],
+	};
+
+	it("renames the values the mapping names, in its option only", () => {
+		expect(
+			withShortNames(named, option).choices?.map(({ label }) => label),
+		).toEqual(["Manual", "Bypass"]);
+		const other = { ...option, id: "model" };
+		expect(withShortNames(named, other)).toBe(other);
+		expect(withShortNames(undefined, option)).toBe(option);
 	});
 });
 

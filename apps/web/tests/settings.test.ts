@@ -94,4 +94,10 @@ describe("searchSettings", () => {
 		expect(found.map(({ id }) => id)).toEqual(["worktrees"]);
 		expect(searchSettings(pages, "nothing like this")).toEqual([]);
 	});
+
+	it("finds a page's settings without the page's own view", () => {
+		const [found] = searchSettings(pages, "default permission");
+		expect(found?.id).toBe("agents");
+		expect(found?.view).toBeUndefined();
+	});
 });

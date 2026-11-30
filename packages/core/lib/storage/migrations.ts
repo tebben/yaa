@@ -156,4 +156,11 @@ export const migrations: Migrations = [
 		annotation TEXT NOT NULL
 	) STRICT;
 	CREATE INDEX annotations_by_worktree ON annotations (worktree_id);`,
+	// 15: a worktree without a permission mode of its own follows the default
+	// (docs/decisions/0075-default-permission-mode.md). Every worktree had
+	// `ask` until it was given another, so that one now means none.
+	`ALTER TABLE worktrees ADD COLUMN own_permission_mode TEXT CHECK (own_permission_mode IN ('ask', 'risky', 'allow'));
+	UPDATE worktrees SET own_permission_mode = NULLIF(permission_mode, 'ask');
+	ALTER TABLE worktrees DROP COLUMN permission_mode;
+	ALTER TABLE worktrees RENAME COLUMN own_permission_mode TO permission_mode;`,
 ];

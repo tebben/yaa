@@ -84,9 +84,10 @@ export const projectRequests = {
 		result: z.object({ problem: z.string().optional() }),
 	},
 	// Sets how far the worktree's agents go without asking, for the agents
-	// running now and those that start later.
+	// running now and those that start later. Without a mode the worktree
+	// follows the default again.
 	"worktrees.setPermissionMode": {
-		params: z.object({ id: z.string(), mode: permissionMode }),
+		params: z.object({ id: z.string(), mode: permissionMode.exactOptional() }),
 		result: z.object({}),
 	},
 	// The states derived from core's events; `worktrees.statesChanged`

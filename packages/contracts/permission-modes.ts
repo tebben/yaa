@@ -1,21 +1,22 @@
 import * as z from "zod";
 
 // How far a worktree's agents go without asking
-// (docs/spec/11-platform-services.md): ask for everything, ask for risky
-// actions, or allow all.
+// (docs/spec/11-platform-services.md): ask for everything (Manual), ask for
+// risky actions (Auto), or ask for nothing (Bypass).
 export const permissionMode = z.enum(["ask", "risky", "allow"]);
 
 export type PermissionMode = z.infer<typeof permissionMode>;
 
 export const PERMISSION_MODE_LABELS: Record<PermissionMode, string> = {
-	ask: "Ask for everything",
-	risky: "Ask for risky actions",
-	allow: "Allow all",
+	ask: "Manual",
+	risky: "Auto",
+	allow: "Bypass",
 };
 
 // How a provider applies the modes: the config option that carries them
 // and, for each mode, the option's values that mean it, the best first, as
-// an agent may offer only some of them.
+// an agent may offer only some of them. `names` are shorter names for
+// values of the option, shown in place of the agent's own.
 export const permissionModeMapping = z.strictObject({
 	option: z.string().min(1),
 	values: z.strictObject({
@@ -23,9 +24,31 @@ export const permissionModeMapping = z.strictObject({
 		risky: z.array(z.string()).min(1),
 		allow: z.array(z.string()).min(1),
 	}),
+	names: z.record(z.string(), z.string().min(1)).exactOptional(),
 });
 
 export type PermissionModeMapping = z.infer<typeof permissionModeMapping>;
+
+// The option under the names the provider's mapping gives its values; every
+// other option as the agent names it.
+export const withShortNames = <
+	Option extends {
+		id: string;
+		choices?: readonly { value: string; label: string }[] | undefined;
+	},
+>(
+	mapping: PermissionModeMapping | undefined,
+	option: Option,
+): Option =>
+	mapping?.option !== option.id || option.choices === undefined
+		? option
+		: {
+				...option,
+				choices: option.choices.map((choice) => ({
+					...choice,
+					label: mapping.names?.[choice.value] ?? choice.label,
+				})),
+			};
 
 // A session config option as far as the modes need it.
 type ConfigOption = {

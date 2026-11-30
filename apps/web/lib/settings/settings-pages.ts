@@ -13,14 +13,9 @@ export type SettingsPageGroup = {
 };
 
 // A page of the settings screen, from core or from a plugin.
-export type SettingsPage = {
-	id: string;
-	title: string;
-	description: string;
+export type SettingsPage = Omit<SettingsSection, "groups"> & {
 	// The plugin that contributes it; core's pages have none.
 	plugin?: { id: string; icon: string | undefined };
-	// A page that shows something of its own in place of groups of settings.
-	view?: "agents";
 	groups: readonly SettingsPageGroup[];
 };
 
@@ -43,15 +38,6 @@ export const corePages = (
 			}),
 		})),
 	}));
-
-export const agentsPage: SettingsPage = {
-	id: "agents",
-	title: "Agents",
-	description:
-		"The coding agents yaa works with. Opening this page starts each installed one to see whether it is connected.",
-	view: "agents",
-	groups: [],
-};
 
 // One page per plugin that contributes settings, in plugin order.
 export const pluginPages = (
@@ -90,13 +76,13 @@ const haystack = (page: SettingsPage, group: string, setting: ListedSetting) =>
 
 // The settings whose page, group, key, title or description hold every
 // word of the query, in their pages and groups; pages and groups with none
-// are left out.
+// are left out, and so is a page's own view.
 export const searchSettings = (
 	pages: readonly SettingsPage[],
 	query: string,
 ): SettingsPage[] => {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-	return pages.flatMap((page) => {
+	return pages.flatMap(({ view, ...page }) => {
 		const groups = page.groups.flatMap(({ title, settings }) => {
 			const found = settings.filter((setting) => {
 				const text = haystack(page, title, setting);

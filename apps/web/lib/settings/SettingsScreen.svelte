@@ -38,9 +38,6 @@ let { settings }: { settings: SettingsController } = $props();
 				<h1 class="text-title font-medium text-text">{page.title}</h1>
 				<p class="text-text-soft">{page.description}</p>
 			</header>
-			{#if page.view === "agents"}
-				<AgentsPage agents={settings.agents} />
-			{/if}
 			{#each page.groups as group (group.title)}
 				<section class="flex flex-col gap-2">
 					<h2 class="px-3 font-medium text-text">{group.title}</h2>
@@ -51,6 +48,9 @@ let { settings }: { settings: SettingsController } = $props();
 					</div>
 				</section>
 			{/each}
+			{#if page.view === "agents"}
+				<AgentsPage agents={settings.agents} />
+			{/if}
 		{:else}
 			<p class="pt-2 text-text-muted">No setting matches.</p>
 		{/each}
