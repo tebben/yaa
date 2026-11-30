@@ -12,9 +12,15 @@ let { preset, onclick }: { preset: Preset; onclick: () => void } = $props();
 >
 	<span class="flex h-panel-header gap-0.5" aria-hidden="true">
 		{#each preset.columns as column, index (index)}
-			<span class="flex flex-1 flex-col gap-0.5">
-				{#each column as kind (kind)}
-					<span class="flex-1 rounded-chip bg-border-strong"></span>
+			<span
+				class="flex min-w-0 basis-0 flex-col gap-0.5"
+				style:flex-grow={column.width}
+			>
+				{#each column.panels as panel (panel.kind)}
+					<span
+						class="basis-0 rounded-chip bg-border-strong"
+						style:flex-grow={panel.height}
+					></span>
 				{/each}
 			</span>
 		{/each}

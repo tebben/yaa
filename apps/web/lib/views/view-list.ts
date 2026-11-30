@@ -1,45 +1,51 @@
 import type { ProjectViews, View } from "@yaa/contracts/views";
-import { type DockPlacement, layoutKinds } from "@yaa/ui/dock";
+import { type DockColumn, layoutKinds } from "@yaa/ui/dock";
 
-// A layout a view can start with: columns of panels, left to right, each from
-// the top down.
+// A layout a view can start with.
 export type Preset = {
 	id: string;
 	title: string;
-	columns: readonly (readonly string[])[];
+	columns: readonly DockColumn[];
 };
+
+// A column of panels sharing its height equally.
+const column = (width: number, ...kinds: string[]): DockColumn => ({
+	width,
+	panels: kinds.map((kind) => ({ kind, height: 1 })),
+});
 
 export const presets: readonly Preset[] = [
 	{
-		// After docs/design/mockups/Main.png.
 		id: "code",
 		title: "Code",
-		columns: [["git"], ["editor", "terminal"], ["chat"]],
+		columns: [
+			{
+				width: 145,
+				panels: [
+					{ kind: "files", height: 69 },
+					{ kind: "git", height: 31 },
+				],
+			},
+			{
+				width: 517,
+				panels: [
+					{ kind: "editor", height: 82 },
+					{ kind: "terminal", height: 18 },
+				],
+			},
+			column(338, "chat"),
+		],
 	},
-	{ id: "review", title: "Review", columns: [["git"], ["editor"], ["chat"]] },
-	{ id: "agent", title: "Agent", columns: [["chat"], ["editor", "terminal"]] },
-];
-
-// The first panel of each column beside the one before, then each column's
-// others under one another.
-const placements = ({ columns }: Preset): DockPlacement[] => [
-	...columns.flatMap(([kind], index): DockPlacement[] => {
-		if (kind === undefined) return [];
-		const left = columns[index - 1]?.[0];
-		return [
-			left === undefined
-				? { kind }
-				: { kind, beside: { kind: left, direction: "right" } },
-		];
-	}),
-	...columns.flatMap((column) =>
-		column.slice(1).map(
-			(kind, index): DockPlacement => ({
-				kind,
-				beside: { kind: column[index] ?? kind, direction: "below" },
-			}),
-		),
-	),
+	{
+		id: "review",
+		title: "Review",
+		columns: [column(1, "git"), column(1, "editor"), column(1, "chat")],
+	},
+	{
+		id: "agent",
+		title: "Agent",
+		columns: [column(1, "chat"), column(1, "editor", "terminal")],
+	},
 ];
 
 // The name of a view made without one.
@@ -50,15 +56,16 @@ export const firstViews: readonly View[] = [
 	{ id: "code", name: "Code", preset: "code", layout: null },
 ];
 
-export const placementsOf = (view: View): readonly DockPlacement[] => {
-	const preset = presets.find(({ id }) => id === view.preset);
-	return preset ? placements(preset) : [];
-};
+export const columnsOf = (view: View): readonly DockColumn[] =>
+	presets.find(({ id }) => id === view.preset)?.columns ?? [];
 
 // The kinds of the panels a view shows.
 export const kindsOf = (view: View): readonly string[] => {
 	const saved = view.layout === null ? undefined : layoutKinds(view.layout);
-	return saved ?? placementsOf(view).map(({ kind }) => kind);
+	return (
+		saved ??
+		columnsOf(view).flatMap(({ panels }) => panels.map(({ kind }) => kind))
+	);
 };
 
 // The view a worktree shows: its last one while the project has it, else the

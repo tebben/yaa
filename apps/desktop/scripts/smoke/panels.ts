@@ -17,6 +17,12 @@ export const DOCK = `[...document.querySelectorAll(".yaa-dock")].find((dock) => 
 export const checkPanelPlacement = async (page: Connection) => {
 	const git = `[...(${DOCK}).querySelectorAll(".dv-tab")].find((tab) => tab.textContent.trim() === "Git")`;
 	const filesTab = `[...(${DOCK}).querySelectorAll(".dv-tab")].find((tab) => tab.textContent.trim() === "Files")`;
+	// The default view has the files panel; closed, it opens again at the edge.
+	await clickElement(
+		page,
+		`(${DOCK}).querySelector('[aria-label="Close Files"]')`,
+	);
+	await waitFor(page, `!(${filesTab})`);
 	await clickElement(page, git);
 	await press(page, OPEN_PALETTE);
 	await waitFor(page, PALETTE);

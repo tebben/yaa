@@ -7,6 +7,7 @@ import { migratePanelLayout } from "./panel-layout.ts";
 import {
 	activeView,
 	besideDeleted,
+	columnsOf,
 	duplicated,
 	firstViews,
 	firstViewWith,
@@ -14,7 +15,6 @@ import {
 	kindsOf,
 	moved,
 	type Preset,
-	placementsOf,
 	renamed,
 	withLayout,
 	withPreset,
@@ -119,7 +119,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 			id,
 			source: layout,
 			layout: layout === null ? undefined : migratePanelLayout(layout),
-			placements: placementsOf(view),
+			columns: columnsOf(view),
 		});
 	};
 

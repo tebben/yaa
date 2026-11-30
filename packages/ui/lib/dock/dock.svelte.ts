@@ -10,7 +10,11 @@ import type { Attachment } from "svelte/attachments";
 import { SvelteSet } from "svelte/reactivity";
 import { createFocusMemory } from "../focus/focus-memory.ts";
 import type { IconSource } from "../icon-source.ts";
-import { parseDockLayout } from "./dock-layout.ts";
+import {
+	columnsLayout,
+	type DockColumn,
+	parseDockLayout,
+} from "./dock-layout.ts";
 import { neighbour } from "./neighbour.ts";
 import { createPanelElements } from "./panel-elements.ts";
 
@@ -52,13 +56,6 @@ const sides: Record<DockDirection, Direction> = {
 // How far one resize step moves an edge, as a share of the grid.
 const RESIZE_STEP = 0.05;
 
-// One step of a preset's layout: a panel, and where it goes relative to one
-// placed before it. The first step goes into the empty grid.
-export type DockPlacement = {
-	kind: string;
-	beside?: { kind: string; direction: Direction };
-};
-
 export type DockOptions = {
 	kinds: ReadonlyMap<string, PanelKind>;
 	// The layout of the view on screen changed.
@@ -71,12 +68,12 @@ export type DockOptions = {
 
 // A view for the grid to show. `source` is the view's layout as it is stored,
 // which says whether the grid already shows it. `layout` is what to restore;
-// when missing or no longer valid, the placements.
+// when missing or no longer valid, the columns.
 export type DockView = {
 	id: string;
 	source: string | null;
 	layout: string | undefined;
-	placements: readonly DockPlacement[];
+	columns: readonly DockColumn[];
 };
 
 // Dock.svelte renders the part inside the app's tree and moves it to
@@ -269,23 +266,14 @@ export const createDock = ({
 	const restore = (dock: DockviewApi) => {
 		if (shown === undefined) return;
 		panels.parkAll();
-		const { layout, placements } = shown;
+		const { layout, columns } = shown;
 		const saved = layout === undefined ? undefined : parseDockLayout(layout);
 		if (saved !== undefined) dock.fromJSON(saved);
+		else if (columns.length === 0) dock.clear();
 		else {
-			dock.clear();
-			for (const { kind, beside } of placements) {
-				add(
-					dock,
-					kind,
-					beside && {
-						position: {
-							referencePanel: beside.kind,
-							direction: beside.direction,
-						},
-					},
-				);
-			}
+			dock.fromJSON(
+				columnsLayout(columns, (kind) => kinds.get(kind)?.title ?? kind),
+			);
 		}
 		written = serialize(dock);
 		panels.fill();

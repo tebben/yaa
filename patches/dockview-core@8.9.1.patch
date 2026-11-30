@@ -1,5 +1,5 @@
 diff --git a/dist/package/main.cjs.js b/dist/package/main.cjs.js
-index 77c46d35a30b977c6e788ffefff428e17e59e12b..73d766c431ec3038a1604ccc9fee739194784b14 100644
+index 77c46d35a30b977c6e788ffefff428e17e59e12b..efabdfcad25e37c7153f6eff59c95c518c50be56 100644
 --- a/dist/package/main.cjs.js
 +++ b/dist/package/main.cjs.js
 @@ -1233,6 +1233,13 @@ let Sizing;
@@ -72,7 +72,25 @@ index 77c46d35a30b977c6e788ffefff428e17e59e12b..73d766c431ec3038a1604ccc9fee7391
  		if ((sizing === null || sizing === void 0 ? void 0 : sizing.type) === "distribute") this.distributeViewSizes();
  		this._onDidRemoveView.fire(viewItem.view);
  		return viewItem.view;
-@@ -3083,7 +3118,7 @@ var BaseGrid = class extends Resizable {
+@@ -2174,12 +2209,16 @@ var BranchNode = class BranchNode extends CompositeDisposable {
+ 		this.element = document.createElement("div");
+ 		this.element.className = "dv-branch-node";
+ 		if (childDescriptors) {
++			// Serialized sizes are what the views show, short of their share
++			// of the gaps, which a split view takes off its sizes again.
++			const shown = childDescriptors.filter((c) => c.visible !== false).length;
++			const marginShare = (margin ?? 0) * Math.max(0, shown - 1) / Math.max(1, shown);
+ 			const descriptor = {
+ 				views: childDescriptors.map((childDescriptor) => {
+ 					var _childDescriptor$visi;
+ 					return {
+ 						view: childDescriptor.node,
+-						size: childDescriptor.node.size,
++						size: childDescriptor.node.size + (childDescriptor.visible === false ? 0 : marginShare),
+ 						visible: (_childDescriptor$visi = childDescriptor.visible) !== null && _childDescriptor$visi !== void 0 ? _childDescriptor$visi : true
+ 					};
+ 				}),
+@@ -3083,7 +3122,7 @@ var BaseGrid = class extends Resizable {
  	doRemoveGroup(group, options) {
  		if (!this._groups.has(group.id)) throw new Error("invalid operation");
  		const item = this._groups.get(group.id);
@@ -81,7 +99,7 @@ index 77c46d35a30b977c6e788ffefff428e17e59e12b..73d766c431ec3038a1604ccc9fee7391
  		if (item && !(options === null || options === void 0 ? void 0 : options.skipDispose)) {
  			item.disposable.dispose();
  			item.value.dispose();
-@@ -17670,7 +17705,7 @@ var DockviewComponent = class extends BaseGrid {
+@@ -17670,7 +17709,7 @@ var DockviewComponent = class extends BaseGrid {
  		for (const member of members) member.model.location = { type: "floating" };
  		if (!(options === null || options === void 0 ? void 0 : options.skipActiveGroup)) this.doSetGroupAndPanelActive(anchorGroup);
  	}
@@ -90,7 +108,7 @@ index 77c46d35a30b977c6e788ffefff428e17e59e12b..73d766c431ec3038a1604ccc9fee7391
  		this.gridview.normalize();
  		switch (position) {
  			case "top":
-@@ -17686,9 +17721,9 @@ var DockviewComponent = class extends BaseGrid {
+@@ -17686,9 +17725,9 @@ var DockviewComponent = class extends BaseGrid {
  		switch (position) {
  			case "top":
  			case "left":
@@ -102,7 +120,7 @@ index 77c46d35a30b977c6e788ffefff428e17e59e12b..73d766c431ec3038a1604ccc9fee7391
  			default: throw new Error(`dockview: unsupported position ${position}`);
  		}
  	}
-@@ -18565,7 +18600,8 @@ var DockviewComponent = class extends BaseGrid {
+@@ -18565,7 +18604,8 @@ var DockviewComponent = class extends BaseGrid {
  				throw new Error(`dockview: referenceGroup '${referenceId}' does not exist`);
  			}
  		} else {
@@ -113,7 +131,7 @@ index 77c46d35a30b977c6e788ffefff428e17e59e12b..73d766c431ec3038a1604ccc9fee7391
  			group.model.openPanel(panel, {
  				skipSetActive: shouldSkipSetActive(group),
 diff --git a/dist/package/main.esm.mjs b/dist/package/main.esm.mjs
-index 8dd6bccf723ccb86c7307a27b29c24e366c42408..95756b82874c2ed2b5e63baf2911889260d91684 100644
+index 8dd6bccf723ccb86c7307a27b29c24e366c42408..6dee5f778f3155b2535476885e3569adcc5f92e8 100644
 --- a/dist/package/main.esm.mjs
 +++ b/dist/package/main.esm.mjs
 @@ -1231,6 +1231,13 @@ let Sizing;
@@ -186,7 +204,25 @@ index 8dd6bccf723ccb86c7307a27b29c24e366c42408..95756b82874c2ed2b5e63baf29118892
  		if ((sizing === null || sizing === void 0 ? void 0 : sizing.type) === "distribute") this.distributeViewSizes();
  		this._onDidRemoveView.fire(viewItem.view);
  		return viewItem.view;
-@@ -3081,7 +3116,7 @@ var BaseGrid = class extends Resizable {
+@@ -2172,12 +2207,16 @@ var BranchNode = class BranchNode extends CompositeDisposable {
+ 		this.element = document.createElement("div");
+ 		this.element.className = "dv-branch-node";
+ 		if (childDescriptors) {
++			// Serialized sizes are what the views show, short of their share
++			// of the gaps, which a split view takes off its sizes again.
++			const shown = childDescriptors.filter((c) => c.visible !== false).length;
++			const marginShare = (margin ?? 0) * Math.max(0, shown - 1) / Math.max(1, shown);
+ 			const descriptor = {
+ 				views: childDescriptors.map((childDescriptor) => {
+ 					var _childDescriptor$visi;
+ 					return {
+ 						view: childDescriptor.node,
+-						size: childDescriptor.node.size,
++						size: childDescriptor.node.size + (childDescriptor.visible === false ? 0 : marginShare),
+ 						visible: (_childDescriptor$visi = childDescriptor.visible) !== null && _childDescriptor$visi !== void 0 ? _childDescriptor$visi : true
+ 					};
+ 				}),
+@@ -3081,7 +3120,7 @@ var BaseGrid = class extends Resizable {
  	doRemoveGroup(group, options) {
  		if (!this._groups.has(group.id)) throw new Error("invalid operation");
  		const item = this._groups.get(group.id);
@@ -195,7 +231,7 @@ index 8dd6bccf723ccb86c7307a27b29c24e366c42408..95756b82874c2ed2b5e63baf29118892
  		if (item && !(options === null || options === void 0 ? void 0 : options.skipDispose)) {
  			item.disposable.dispose();
  			item.value.dispose();
-@@ -17668,7 +17703,7 @@ var DockviewComponent = class extends BaseGrid {
+@@ -17668,7 +17707,7 @@ var DockviewComponent = class extends BaseGrid {
  		for (const member of members) member.model.location = { type: "floating" };
  		if (!(options === null || options === void 0 ? void 0 : options.skipActiveGroup)) this.doSetGroupAndPanelActive(anchorGroup);
  	}
@@ -204,7 +240,7 @@ index 8dd6bccf723ccb86c7307a27b29c24e366c42408..95756b82874c2ed2b5e63baf29118892
  		this.gridview.normalize();
  		switch (position) {
  			case "top":
-@@ -17684,9 +17719,9 @@ var DockviewComponent = class extends BaseGrid {
+@@ -17684,9 +17723,9 @@ var DockviewComponent = class extends BaseGrid {
  		switch (position) {
  			case "top":
  			case "left":
@@ -216,7 +252,7 @@ index 8dd6bccf723ccb86c7307a27b29c24e366c42408..95756b82874c2ed2b5e63baf29118892
  			default: throw new Error(`dockview: unsupported position ${position}`);
  		}
  	}
-@@ -18563,7 +18598,8 @@ var DockviewComponent = class extends BaseGrid {
+@@ -18563,7 +18602,8 @@ var DockviewComponent = class extends BaseGrid {
  				throw new Error(`dockview: referenceGroup '${referenceId}' does not exist`);
  			}
  		} else {
