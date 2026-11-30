@@ -27,10 +27,10 @@ const commits = $derived(git.hasChanges || git.branch.step === undefined);
 			>
 				{#if git.generating}
 					<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
-					Generating
+					<span class="generate">Generating</span>
 				{:else}
 					<Icon icon={Sparkles} class="size-3.5" />
-					Generate
+					<span class="generate">Generate</span>
 				{/if}
 			</Button>
 		{/if}
@@ -46,15 +46,23 @@ const commits = $derived(git.hasChanges || git.branch.step === undefined);
 	gap: var(--spacing-2);
 	padding: var(--spacing-3);
 	border-top: 1px solid var(--color-border);
+	container: commit / inline-size;
 }
 
 .buttons {
 	display: grid;
-	grid-template-columns: auto 1fr;
+	grid-template-columns: auto minmax(0, 1fr);
 	gap: var(--spacing-2);
 }
 
 .sync {
-	grid-template-columns: 1fr;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* Generate is its icon alone where both buttons' words do not fit. */
+@container commit (max-width: 220px) {
+	.generate {
+		display: none;
+	}
 }
 </style>

@@ -47,10 +47,15 @@ const waiting = $derived(git.conflicts.files.length);
 			</div>
 		{/if}
 		{#if waiting > 0}
-			<Button onclick={() => git.conflicts.resolveWithAgent()}>
-				<Icon icon={Sparkles} class="size-3.5" />
-				Resolve {waiting === 1 ? "the conflict" : `${waiting} conflicts`} with
-				agent
+			<Button
+				title="Ask the active chat's agent to resolve them"
+				onclick={() => git.conflicts.resolveWithAgent()}
+			>
+				<Icon icon={Sparkles} class="size-3.5 shrink-0" />
+				<span class="label">
+					Resolve {waiting === 1 ? "the conflict" : `${waiting} conflicts`} with
+					agent
+				</span>
 			</Button>
 			<p class="muted">
 				{#if git.conflicts.sent}
@@ -110,10 +115,21 @@ strong {
 	white-space: nowrap;
 }
 
+/* In one row while they fit, and under each other in a narrow panel. */
 .actions {
-	display: grid;
-	grid-auto-columns: 1fr;
-	grid-auto-flow: column;
+	display: flex;
+	flex-wrap: wrap;
 	gap: var(--spacing-2);
+}
+
+.actions > :global(button) {
+	flex: 1 0 auto;
+}
+
+.label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 </style>
