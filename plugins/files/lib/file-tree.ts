@@ -43,6 +43,9 @@ export type Row = FileNode & {
 	label: string;
 	depth: number;
 	expanded: boolean;
+	// For a row of the filter's matches: the characters of the path that
+	// matched.
+	positions?: readonly number[];
 };
 
 export const parentOf = (path: string): string =>
@@ -180,9 +183,10 @@ export const filterFiles = (
 		(node) => node.path,
 	)
 		.slice(0, limit)
-		.map(({ item }) => ({
+		.map(({ item, positions }) => ({
 			...item,
 			label: item.path,
 			depth: 0,
 			expanded: false,
+			positions,
 		}));

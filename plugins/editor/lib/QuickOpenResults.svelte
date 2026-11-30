@@ -1,7 +1,8 @@
 <script lang="ts">
+import { FilePath } from "@yaa/ui";
 import FinderList from "./FinderList.svelte";
 import FinderNote from "./FinderNote.svelte";
-import QuickOpenRow from "./QuickOpenRow.svelte";
+import FinderRow from "./FinderRow.svelte";
 import type { QuickOpenController } from "./quick-open.svelte.ts";
 
 // The matching files, or why there are none.
@@ -24,13 +25,15 @@ let { files }: { files: QuickOpenController } = $props();
 		key={(match) => match.item}
 	>
 		{#snippet row(match, index)}
-			<QuickOpenRow
+			<FinderRow
 				path={match.item}
-				positions={match.positions}
+				title={match.item}
 				selected={index === files.selected}
 				onselect={() => files.select(index)}
 				onopen={() => files.open(index)}
-			/>
+			>
+				<FilePath path={match.item} positions={match.positions} />
+			</FinderRow>
 		{/snippet}
 	</FinderList>
 {:else if !files.problem}

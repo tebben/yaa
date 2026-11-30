@@ -228,6 +228,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		);
 	});
 	$effect(() => diffView.display(diffs.models));
+	$effect(() => panel.showsFile(selectedTarget?.path));
 	onDestroy(documents.dispose);
 	onDestroy(diffs.dispose);
 

@@ -434,6 +434,12 @@ export type PanelContext = ViewContext & {
 	// show, latest first called with one asked for before it was there.
 	handleShowTerminal(handler: (id: string) => void): Disposable;
 	handleOpenDocument(handler: (document: OpenDocument) => void): Disposable;
+	// For a panel that opens files: says which file it has on screen, or that
+	// it has none.
+	showsFile(path: string | undefined): void;
+	// Calls `listener` with the file the worktree's editor has on screen, at
+	// once and after each change; undefined while it has none.
+	watchShownFile(listener: (path: string | undefined) => void): Disposable;
 	// Opens the palette on the source, while the panel's worktree is open.
 	pick(source: PickSource): void;
 	readonly terminals: PanelTerminals;

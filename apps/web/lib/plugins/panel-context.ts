@@ -12,6 +12,7 @@ import { createPanelAgents } from "./panel-agents.ts";
 import { createPanelAnnotations } from "./panel-annotations.ts";
 import type { PanelHandlers } from "./panel-handlers.ts";
 import { createPanelLogs } from "./panel-logs.ts";
+import type { ShownFiles } from "./shown-files.ts";
 import { createViewContext, type ViewContextOptions } from "./view-context.ts";
 
 type PanelContextOptions = Omit<ViewContextOptions, "view"> & {
@@ -23,6 +24,7 @@ type PanelContextOptions = Omit<ViewContextOptions, "view"> & {
 	showTerminal(id: string): void;
 	pick(source: PickSource): void;
 	providers: Promise<readonly PluginProvider[]>;
+	shownFiles: ShownFiles;
 	frame: PanelFrame;
 	kind: string;
 };
@@ -36,6 +38,7 @@ export const createPanelContext = ({
 	showTerminal,
 	pick,
 	providers,
+	shownFiles,
 	frame,
 	kind,
 	...view
@@ -50,6 +53,10 @@ export const createPanelContext = ({
 		view: kind,
 	});
 	const { client } = core;
+
+	// Stands for this panel, which takes back the file it shows as it closes.
+	const self = {};
+	track({ dispose: () => shownFiles.show(worktree.id, undefined, self) });
 
 	const context: PanelContext = {
 		...shared,
@@ -79,6 +86,9 @@ export const createPanelContext = ({
 			track(shownTerminals.register(worktree.id, kind, handler)),
 		handleOpenDocument: (handler) =>
 			track(files.register(worktree.id, kind, handler)),
+		showsFile: (path) => shownFiles.show(worktree.id, path, self),
+		watchShownFile: (listener) =>
+			track(shownFiles.watch(worktree.id, listener)),
 		pick,
 		terminals: {
 			watch: (listener) => track(terminals.watch(worktree.id, listener)),
