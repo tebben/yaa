@@ -1,60 +1,113 @@
+import type {
+	GitRun,
+	GitRunResult,
+	GitStash,
+	RepoState,
+} from "@yaa/contracts/git";
 import type { BranchStatus } from "@yaa/contracts/projects";
 import type { GitFiles } from "@yaa/contracts/worktree-files";
+import { createActions, type RunContext } from "./actions.ts";
+import { createHistory, type History } from "./history.ts";
+import { createNetworkTasks } from "./network-tasks.ts";
+import { readOperation } from "./operation.ts";
 import { parseBranches } from "./parse-branches.ts";
 import { parseFiles, splitNul } from "./parse-files.ts";
 import { parseStatus } from "./parse-status.ts";
+import { createRefs } from "./refs.ts";
+import { createRepoState } from "./repo-state.ts";
 import { createRepository } from "./repository.ts";
 import { type RunGit, runGit } from "./run-git.ts";
+import { type RunNetworkGit, runNetworkGit } from "./run-network-git.ts";
+import { createStashes } from "./stashes.ts";
 import {
 	createWorktreeChanges,
 	type WorktreeChanges,
 } from "./worktree-changes.ts";
 
-// Core's git service (docs/spec/02-worktrees.md).
-export type GitService = WorktreeChanges & {
-	// Touches the repository's shared state (worktree add and remove, fetch,
-	// gc, branch delete, ref updates): queued under `repo`, the project's
-	// main checkout, which every worktree of the project passes.
-	shared(repo: string, args: readonly string[]): Promise<string>;
-	// The folder of the main checkout of the repository holding `dir`.
-	mainCheckout(dir: string): Promise<string>;
-	// The branch origin's HEAD points at; without one, the branch checked
-	// out in `repo`.
-	defaultBranch(repo: string): Promise<string>;
-	status(dir: string): Promise<BranchStatus>;
-	// The subjects of the latest commits, newest first.
-	subjects(dir: string, count: number): Promise<string[]>;
-	// Tracked and untracked files, ignored ones left out.
-	files(dir: string): Promise<GitFiles>;
-	// The ignored files and folders; a folder ends with `/` and stands for
-	// everything in it.
-	ignored(dir: string): Promise<string[]>;
-	// The folder holding the checkout's own index and HEAD.
-	gitDir(dir: string): Promise<string>;
-	branches(repo: string): Promise<{ local: string[]; remote: string[] }>;
-	// The files in `dir` that git does not track, ignored ones included, and
-	// that match one of the glob patterns, relative to `dir`. A repository
-	// inside it is listed as its folder.
-	untracked(dir: string, patterns: readonly string[]): Promise<string[]>;
-	// How many commits of `branch` are neither on `base` nor on a remote.
-	unpushed(repo: string, branch: string, base: string): Promise<number>;
-	// The remote and the branch there that `branch` tracks, if any.
-	upstream(
-		repo: string,
-		branch: string,
-	): Promise<{ remote: string; branch: string } | undefined>;
-};
+// Core's git service (docs/spec/02-worktrees.md,
+// docs/spec/06-git-review-pr.md).
+export type GitService = WorktreeChanges &
+	History & {
+		// Touches the repository's shared state (worktree add and remove, fetch,
+		// gc, branch delete, ref updates): queued under `repo`, the project's
+		// main checkout, which every worktree of the project passes.
+		shared(repo: string, args: readonly string[]): Promise<string>;
+		// The folder of the main checkout of the repository holding `dir`.
+		mainCheckout(dir: string): Promise<string>;
+		// The branch origin's HEAD points at; without one, the branch checked
+		// out in `repo`.
+		defaultBranch(repo: string): Promise<string>;
+		status(dir: string): Promise<BranchStatus>;
+		// Where the checkout stands against its upstream and the default
+		// branch, and what git or core is in the middle of in it.
+		state(dir: string, defaultBranch: string): Promise<RepoState>;
+		// Fetches, pushes, merges and the other things a view has core do.
+		perform(
+			dir: string,
+			action: GitRun,
+			context: RunContext,
+		): Promise<GitRunResult>;
+		// Ends the checkout's fetch or push.
+		cancel(dir: string): void;
+		// Ends every fetch and push, for when core exits.
+		shutdown(): void;
+		stashes(dir: string): Promise<GitStash[]>;
+		// The subjects of the latest commits, newest first.
+		subjects(dir: string, count: number): Promise<string[]>;
+		// Tracked and untracked files, ignored ones left out.
+		files(dir: string): Promise<GitFiles>;
+		// The ignored files and folders; a folder ends with `/` and stands for
+		// everything in it.
+		ignored(dir: string): Promise<string[]>;
+		// The folder holding the checkout's own index and HEAD, and the one
+		// holding the refs all the repository's checkouts share.
+		gitDirs(dir: string): Promise<{ own: string; common: string }>;
+		branches(repo: string): Promise<{ local: string[]; remote: string[] }>;
+		// The files in `dir` that git does not track, ignored ones included, and
+		// that match one of the glob patterns, relative to `dir`. A repository
+		// inside it is listed as its folder.
+		untracked(dir: string, patterns: readonly string[]): Promise<string[]>;
+		// How many commits of `branch` are neither on `base` nor on a remote.
+		unpushed(repo: string, branch: string, base: string): Promise<number>;
+		// The remote and the branch there that `branch` tracks, if any.
+		upstream(
+			repo: string,
+			branch: string,
+		): Promise<{ remote: string; branch: string } | undefined>;
+	};
 
-export const createGitService = (run: RunGit = runGit): GitService => {
+export const createGitService = (
+	run: RunGit = runGit,
+	network: RunNetworkGit = runNetworkGit,
+): GitService => {
 	const repository = createRepository(run);
 	const { queue, mainCheckout, unborn } = repository;
+	const refs = createRefs(repository);
+	const changes = createWorktreeChanges(repository);
+	const tasks = createNetworkTasks(repository, network);
+	const stashes = createStashes(repository);
+	const checkoutState = createRepoState(repository, refs);
 	const symbolicRef = (dir: string, ref: string) =>
 		run(dir, ["symbolic-ref", "--quiet", "--short", ref]).then((out) =>
 			out.trim(),
 		);
+	const gitDirs = async (dir: string) => {
+		const [own = "", common = ""] = (
+			await run(dir, [
+				"rev-parse",
+				"--path-format=absolute",
+				"--git-dir",
+				"--git-common-dir",
+			])
+		)
+			.trim()
+			.split("\n");
+		return { own, common };
+	};
 
 	return {
-		...createWorktreeChanges(repository),
+		...changes,
+		...createHistory(repository, refs),
 		shared: (repo, args) => queue.run(repo, () => run(repo, args)),
 		mainCheckout,
 		async defaultBranch(repo) {
@@ -71,15 +124,34 @@ export const createGitService = (run: RunGit = runGit): GitService => {
 		},
 		// Without optional locks, status leaves the index alone, so a watcher
 		// that reads it after a change does not cause the next one.
-		status: async (dir) =>
-			parseStatus(
-				await run(dir, [
-					"--no-optional-locks",
-					"status",
-					"--porcelain=v2",
-					"--branch",
-				]),
-			),
+		async status(dir) {
+			const output = await run(dir, [
+				"--no-optional-locks",
+				"status",
+				"--porcelain=v2",
+				"--branch",
+			]);
+			const { own } = await gitDirs(dir);
+			const stopped = await readOperation(repository, dir, own);
+			return {
+				...parseStatus(output),
+				operation: stopped?.operation ?? null,
+			};
+		},
+		state: async (dir, defaultBranch) => ({
+			...(await checkoutState(dir, defaultBranch)),
+			task: tasks.current(dir),
+		}),
+		perform: createActions({
+			repository,
+			refs,
+			tasks,
+			stashes,
+			changes: changes.changes,
+		}),
+		cancel: tasks.cancel,
+		shutdown: tasks.shutdown,
+		stashes: stashes.list,
 		subjects: async (dir, count) =>
 			(await unborn(dir))
 				? []
@@ -104,8 +176,7 @@ export const createGitService = (run: RunGit = runGit): GitService => {
 					"--directory",
 				]),
 			),
-		gitDir: async (dir) =>
-			(await run(dir, ["rev-parse", "--absolute-git-dir"])).trim(),
+		gitDirs,
 		branches: async (repo) =>
 			parseBranches(
 				await run(repo, [

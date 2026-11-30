@@ -8,9 +8,15 @@ export type RunGit = (
 	input?: string,
 ) => Promise<string>;
 
-// Plain English output, and never a prompt for credentials: nobody would
-// see it.
-const env = { ...process.env, LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" };
+// Plain English output, and never a prompt for credentials or an editor:
+// nobody would see it. `true` as the editor keeps the message git proposes.
+export const gitEnv = {
+	...process.env,
+	LC_ALL: "C",
+	GIT_TERMINAL_PROMPT: "0",
+	GIT_EDITOR: "true",
+	GIT_SEQUENCE_EDITOR: "true",
+};
 
 const gitMessage = (stderr: string) =>
 	stderr
@@ -23,7 +29,7 @@ export const runGit: RunGit = (dir, args, input) =>
 		const child = execFile(
 			"git",
 			["-C", dir, ...args],
-			{ env, maxBuffer: 64 * 1024 * 1024 },
+			{ env: gitEnv, maxBuffer: 64 * 1024 * 1024 },
 			(error, stdout, stderr) => {
 				if (error === null) resolve(stdout);
 				else
@@ -40,7 +46,7 @@ export const runGitBytes = (dir: string, args: readonly string[]) =>
 		execFile(
 			"git",
 			["-C", dir, ...args],
-			{ env, encoding: "buffer", maxBuffer: 11 * 1024 * 1024 },
+			{ env: gitEnv, encoding: "buffer", maxBuffer: 11 * 1024 * 1024 },
 			(error, stdout, stderr) => {
 				if (error === null) resolve(stdout);
 				else reject(new Error(gitMessage(stderr.toString()) || error.message));

@@ -7,6 +7,7 @@ import EditorTabs from "./EditorTabs.svelte";
 import { createEditorPanel } from "./editor-panel.svelte.ts";
 import MarkdownPane from "./MarkdownPane.svelte";
 import MarkdownRibbon from "./MarkdownRibbon.svelte";
+import MergePane from "./MergePane.svelte";
 
 let { panel }: PanelProps = $props();
 // A panel keeps its context for as long as it is open.
@@ -20,6 +21,14 @@ const unreadable = {
 } as const;
 const reason = $derived(editor.active?.document?.unreadable);
 const hasText = $derived(editor.active?.document?.model !== undefined);
+const kind = $derived(editor.active?.target.kind);
+// The file's text shows when it is edited, and when its conflicts are
+// settled in it.
+const showsText = $derived(
+	hasText &&
+		((kind === "file" && !editor.readMode) ||
+			(kind === "merge" && editor.merge.mergeable)),
+);
 </script>
 
 <div class="editor">
@@ -36,17 +45,14 @@ const hasText = $derived(editor.active?.document?.model !== undefined);
 		<p class="note problem">{editor.problem}</p>
 	{/if}
 	<EditorNotice {editor} />
+	{#if kind === "merge"}
+		<MergePane {editor} keysFor={context.commands.keysFor} />
+	{/if}
 	<div
-		class={[
-			"code",
-			{
-				hidden:
-					!hasText || editor.readMode || editor.active?.target.kind !== "file",
-			},
-		]}
+		class={["code", { hidden: !showsText, result: kind === "merge" }]}
 		{@attach editor.view.attach}
 	></div>
-	{#if editor.active?.target.kind === "diff"}
+	{#if kind === "diff" || kind === "commit"}
 		<div class="code" {@attach editor.diffView.attach}></div>
 		{#if editor.diffProblem}
 			<p class="note">{editor.diffProblem}</p>
@@ -69,6 +75,14 @@ const hasText = $derived(editor.active?.document?.model !== undefined);
 	flex-direction: column;
 	height: 100%;
 	min-height: 0;
+	/* The merge view drops its side panes when the panel is narrow. */
+	container-type: inline-size;
+}
+
+/* Under the merge view's sides, which take two thirds as much again. */
+.result {
+	flex-basis: 0;
+	flex-grow: 3;
 }
 
 .header {

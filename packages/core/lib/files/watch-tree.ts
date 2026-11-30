@@ -6,8 +6,9 @@ export type TreeWatcher = { close(): void };
 
 export type TreeWatcherOptions = {
 	root: string;
-	// The folder of the checkout's index and HEAD.
-	gitDir: string;
+	// The folder of the checkout's index and HEAD, and the one of the refs it
+	// shares with the repository's other checkouts.
+	gitDirs: { own: string; common: string };
 	// The ignored folders, relative to the root, each ending with `/`.
 	ignored(): Promise<readonly string[]>;
 	// Files or git's view of them changed since the last call.
@@ -18,8 +19,18 @@ export type TreeWatcherOptions = {
 // Changes that arrive this close together are reported once.
 const SETTLE_MS = 100;
 
-// The files in the git folder whose change alters what git says of a file.
-const GIT_FILES: ReadonlySet<string> = new Set(["index", "HEAD"]);
+// The entries of a checkout's git folder whose change alters what git says of
+// its files, or what it is in the middle of.
+const CHECKOUT_FILES: ReadonlySet<string> = new Set([
+	"index",
+	"HEAD",
+	"FETCH_HEAD",
+	"MERGE_HEAD",
+	"CHERRY_PICK_HEAD",
+	"REVERT_HEAD",
+	"rebase-merge",
+	"rebase-apply",
+]);
 
 // A folder that is gone, or that belongs to someone else, such as a volume
 // a container writes: there is nothing to watch in it.
@@ -39,7 +50,7 @@ const isSkipped = (error: unknown) =>
 // root with `/`, "" being the root itself.
 export const watchTree = async ({
 	root,
-	gitDir,
+	gitDirs,
 	ignored,
 	onChange,
 	onError,
@@ -131,17 +142,39 @@ export const watchTree = async ({
 		if (!closed) onChange();
 	};
 
-	const git = watch(gitDir, (_event, name) => {
-		if (name === null || GIT_FILES.has(name)) changed(undefined, name);
-	});
-	git.on("error", onError);
+	const git: FSWatcher[] = [];
 	const close = () => {
 		closed = true;
 		clearTimeout(timer);
 		drop("");
-		git.close();
+		for (const watcher of git) watcher.close();
+	};
+	// `counts` is which names in the folder matter; all of them when it is
+	// left out, as in a folder of refs, which is watched with what is in it.
+	const watchGit = (path: string, counts?: (name: string) => boolean) => {
+		try {
+			const watcher = watch(
+				path,
+				{ recursive: counts === undefined },
+				(_event, name) => {
+					if (name === null || counts === undefined || counts(String(name))) {
+						changed(undefined, null);
+					}
+				},
+			);
+			watcher.on("error", onError);
+			git.push(watcher);
+		} catch (error) {
+			if (!isSkipped(error)) throw error;
+		}
 	};
 	try {
+		watchGit(gitDirs.own, (name) => CHECKOUT_FILES.has(name));
+		watchGit(gitDirs.common, (name) => name === "packed-refs");
+		// The stash list's older entries are only in its log.
+		for (const folder of ["refs", "logs/refs"]) {
+			watchGit(join(gitDirs.common, folder));
+		}
 		await scan("", new Set(await ignored()), false);
 	} catch (error) {
 		close();

@@ -55,7 +55,12 @@ describe("parseChanges", () => {
 				staged: "renamed",
 				unstaged: null,
 			},
-			{ path: "both.ts", staged: null, unstaged: "unmerged" },
+			{
+				path: "both.ts",
+				staged: null,
+				unstaged: "unmerged",
+				conflict: "bothModified",
+			},
 			{ path: "loose.ts", staged: null, unstaged: "untracked" },
 		]);
 	});
@@ -252,7 +257,7 @@ describe("watchTree", () => {
 		try {
 			watcher = await watchTree({
 				root,
-				gitDir,
+				gitDirs: { own: gitDir, common: gitDir },
 				ignored: async () => [],
 				onChange: () => seen(),
 				onError: (error) => {

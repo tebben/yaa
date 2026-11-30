@@ -43,7 +43,7 @@ Alt A (Next worktree that needs attention) opens the next one in the left menu's
 
 **Git operations**
 
-All worktrees of a project share one `.git` directory. The core git service queues operations that touch shared state (worktree add and remove, fetch, gc, branch delete, ref updates) per repository, so two worktrees never race on a lock file. Read-only and worktree-local commands such as status and diff run without the queue.
+All worktrees of a project share one `.git` directory. The core git service queues operations that touch shared state (worktree add and remove, gc, branch delete, commits, merges, rebases, stashes and other ref updates) per repository, so two worktrees never race on a lock file. Fetches and pushes queue per repository on their own, so a slow remote holds nothing else up. Read-only and worktree-local commands such as status and diff run without a queue.
 
 **Project overview**
 

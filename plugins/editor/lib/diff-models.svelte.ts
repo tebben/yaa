@@ -6,7 +6,10 @@ import { tick } from "svelte";
 import { createModel } from "./monaco.svelte.ts";
 import { targetKey } from "./tabs.ts";
 
-type DiffTarget = Extract<EditorTarget, { kind: "diff" }>;
+export type DiffTarget = Extract<EditorTarget, { kind: "diff" | "commit" }>;
+export const isDiff = (
+	target: EditorTarget | undefined,
+): target is DiffTarget => target?.kind === "diff" || target?.kind === "commit";
 type DiffModels = {
 	// The tab's key, and what it compares.
 	key: string;
@@ -42,6 +45,33 @@ export const createDiffModels = (
 		current = models;
 		void tick().then(() => release(previous));
 	};
+	// The two texts a diff compares; without `after` the new side is the
+	// worktree's file.
+	const sides = async (target: DiffTarget) => {
+		if (target.kind === "commit") {
+			const originalPath = target.originalPath ?? target.path;
+			const [before, after] = await Promise.all([
+				target.parent === null
+					? Promise.resolve<FileContent>({ kind: "missing" })
+					: panel.git.read({ commit: target.parent }, originalPath),
+				panel.git.read({ commit: target.commit }, target.path),
+			]);
+			return { originalPath, before, after };
+		}
+		const staged = target.section === "staged";
+		const changes = await panel.git.changes();
+		const change = changes.find((item) => item.path === target.path);
+		const originalPath = staged
+			? (change?.originalPath ?? target.path)
+			: target.path;
+		const [before, after] = await Promise.all([
+			panel.git.read(staged ? "head" : "index", originalPath),
+			staged
+				? panel.git.read("index", target.path)
+				: Promise.resolve(undefined),
+		]);
+		return { originalPath, before, after };
+	};
 	return {
 		get models() {
 			return current;
@@ -60,30 +90,18 @@ export const createDiffModels = (
 				replace(undefined);
 				return;
 			}
-			if (
-				target.section === "unstaged" &&
-				(unreadable === "binary" || unreadable === "tooLarge")
-			) {
+			const unstaged = target.kind === "diff" && target.section === "unstaged";
+			if (unstaged && (unreadable === "binary" || unreadable === "tooLarge")) {
 				problem = "This diff is binary or too large to open.";
 				replace(undefined);
 				return;
 			}
+			// A commit's texts never change.
+			if (target.kind === "commit" && current?.key === targetKey(target)) {
+				return;
+			}
 			try {
-				const changes = await panel.git.changes();
-				const change = changes.find((item) => item.path === target.path);
-				const originalPath =
-					target.section === "staged"
-						? (change?.originalPath ?? target.path)
-						: target.path;
-				const [before, after] = await Promise.all([
-					panel.git.read(
-						target.section === "staged" ? "head" : "index",
-						originalPath,
-					),
-					target.section === "staged"
-						? panel.git.read("index", target.path)
-						: Promise.resolve(undefined),
-				]);
+				const { originalPath, before, after } = await sides(target);
 				if (revision !== generation) return;
 				const originalText = text(before);
 				const modifiedText = after === undefined ? "" : text(after);
@@ -95,7 +113,7 @@ export const createDiffModels = (
 				const original = createModel(worktree, target.path, originalText);
 				const owned = [original];
 				const right =
-					target.section === "unstaged" && modified !== undefined
+					unstaged && modified !== undefined
 						? modified
 						: createModel(worktree, target.path, modifiedText);
 				if (right !== modified) owned.push(right);
@@ -107,7 +125,7 @@ export const createDiffModels = (
 					original,
 					modified: right,
 					owned,
-					readOnly: target.section === "staged" || modified === undefined,
+					readOnly: !unstaged || modified === undefined,
 				});
 			} catch (error) {
 				if (revision !== generation) return;

@@ -14,7 +14,7 @@ export type WorktreeWatches = {
 type WatchesOptions = {
 	pathOf(worktree: string): string;
 	git: {
-		gitDir(dir: string): Promise<string>;
+		gitDirs(dir: string): Promise<{ own: string; common: string }>;
 		ignored(dir: string): Promise<string[]>;
 	};
 	log: Logger;
@@ -32,7 +32,7 @@ export const createWorktreeWatches = ({
 		const root = pathOf(worktree);
 		return watchTree({
 			root,
-			gitDir: await git.gitDir(root),
+			gitDirs: await git.gitDirs(root),
 			ignored: async () =>
 				(await git.ignored(root)).filter((path) => path.endsWith("/")),
 			onChange: () => {

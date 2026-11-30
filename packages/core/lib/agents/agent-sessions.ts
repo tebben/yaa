@@ -303,6 +303,11 @@ export const createAgentSessions = ({
 				[...chats].findLast(([, chat]) => chat.worktree === worktree)?.[0]
 			);
 		},
+		// Whether a chat of the worktree is in a turn.
+		busy: (worktree: string): boolean =>
+			[...chats.values()].some(
+				(chat) => chat.worktree === worktree && workUnderWay(chat.events),
+			),
 		// Core starts the agent and holds its connection, so a plugin host
 		// crash does not end a session (docs/spec/00-overview.md).
 		async start(worktree: string, provider: string): Promise<string> {

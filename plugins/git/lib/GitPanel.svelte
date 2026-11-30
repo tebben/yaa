@@ -4,15 +4,26 @@ import ListTree from "@lucide/svelte/icons/list-tree";
 import type { PanelProps } from "@yaa/plugin-api/ui";
 import { IconButton } from "@yaa/ui";
 import { untrack } from "svelte";
+import BranchBar from "./BranchBar.svelte";
 import ChangeSection from "./ChangeSection.svelte";
 import CommitBox from "./CommitBox.svelte";
-import DiscardQuestion from "./DiscardQuestion.svelte";
+import ConflictSection from "./ConflictSection.svelte";
+import GitStatus from "./GitStatus.svelte";
 import { createGitPanel } from "./git-panel.svelte.ts";
+import OperationBanner from "./OperationBanner.svelte";
+import Question from "./Question.svelte";
+import StashSection from "./StashSection.svelte";
+import UpdateRow from "./UpdateRow.svelte";
 
 let { panel }: PanelProps = $props();
-const git = createGitPanel(untrack(() => panel));
+const context = untrack(() => panel);
+const git = createGitPanel(context);
 // Only staged changes get a section of their own when there are any.
 const staged = $derived(git.count("staged") > 0);
+
+const openTerminal = async () => {
+	context.terminals.show(await context.terminals.create());
+};
 </script>
 
 {#snippet viewToggle()}
@@ -25,8 +36,12 @@ const staged = $derived(git.count("staged") > 0);
 	/>
 {/snippet}
 
-<section class="git" aria-label="Git changes">
+<section class="git" aria-label="Git changes" {@attach git.repo.attachView}>
+	<BranchBar {git} />
+	<UpdateRow {git} />
 	<div class="changes" {@attach git.attachList}>
+		<OperationBanner {git} />
+		<ConflictSection {git} />
 		{#if staged}
 			<ChangeSection
 				{git}
@@ -41,15 +56,17 @@ const staged = $derived(git.count("staged") > 0);
 			title="Unstaged"
 			actions={staged ? undefined : viewToggle}
 		/>
-		{#if git.loaded && !staged && git.count("unstaged") === 0}
+		{#if git.loaded && !git.hasChanges}
 			<p class="note">No changes.</p>
 		{/if}
+		<StashSection {git} />
 	</div>
-	{#if git.problem}
-		<p class="note problem" role="alert">{git.problem}</p>
+	<GitStatus {git} onterminal={openTerminal} />
+	<Question {git} />
+	<!-- While git is stopped, the banner's Continue makes the commit. -->
+	{#if !git.repo.state?.operation}
+		<CommitBox {git} />
 	{/if}
-	<DiscardQuestion {git} />
-	<CommitBox {git} />
 </section>
 
 <style>
@@ -73,12 +90,5 @@ const staged = $derived(git.count("staged") > 0);
 	padding: var(--spacing-1) var(--spacing-3);
 	color: var(--color-text-muted);
 	font-size: var(--text-sm);
-}
-
-.problem {
-	max-height: 30%;
-	overflow: auto;
-	color: var(--color-state-error);
-	white-space: pre-wrap;
 }
 </style>

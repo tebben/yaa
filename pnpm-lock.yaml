@@ -596,6 +596,9 @@ importers:
       '@lucide/svelte':
         specifier: ~1.79.0
         version: 1.79.0(svelte@5.59.1)
+      '@yaa/commands':
+        specifier: workspace:*
+        version: link:../../packages/commands
       '@yaa/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

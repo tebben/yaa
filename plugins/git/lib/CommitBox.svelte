@@ -1,12 +1,14 @@
 <script lang="ts">
-import Check from "@lucide/svelte/icons/check";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import Sparkles from "@lucide/svelte/icons/sparkles";
 import { Button, Icon, TextArea } from "@yaa/ui";
 import type { GitPanelController } from "./git-panel.svelte.ts";
+import PrimaryAction from "./PrimaryAction.svelte";
 
 // The commit message with its buttons, at the panel's foot.
 let { git }: { git: GitPanelController } = $props();
+// With nothing to commit, the one button syncs with the remote instead.
+const commits = $derived(git.hasChanges || git.branch.step === undefined);
 </script>
 
 <div class="commit">
@@ -16,24 +18,23 @@ let { git }: { git: GitPanelController } = $props();
 		readonly={git.generating}
 		bind:value={() => git.message, (value) => (git.message = value ?? "")}
 	/>
-	<div class="buttons">
-		<Button
-			disabled={!git.canGenerate}
-			onclick={git.generate}
-			title="Write the message from the changes"
-		>
-			{#if git.generating}
-				<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
-				Generating
-			{:else}
-				<Icon icon={Sparkles} class="size-3.5" />
-				Generate
-			{/if}
-		</Button>
-		<Button variant="primary" disabled={!git.canCommit} onclick={git.commit}>
-			<Icon icon={Check} class="size-3.5" />
-			Commit
-		</Button>
+	<div class={["buttons", { sync: !commits }]}>
+		{#if commits}
+			<Button
+				disabled={!git.canGenerate}
+				onclick={git.generate}
+				title="Write the message from the changes"
+			>
+				{#if git.generating}
+					<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
+					Generating
+				{:else}
+					<Icon icon={Sparkles} class="size-3.5" />
+					Generate
+				{/if}
+			</Button>
+		{/if}
+		<PrimaryAction {git} {commits} />
 	</div>
 </div>
 
@@ -51,5 +52,9 @@ let { git }: { git: GitPanelController } = $props();
 	display: grid;
 	grid-template-columns: auto 1fr;
 	gap: var(--spacing-2);
+}
+
+.sync {
+	grid-template-columns: 1fr;
 }
 </style>

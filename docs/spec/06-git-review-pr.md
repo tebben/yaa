@@ -15,6 +15,25 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 - Keys, while the git panel is focused: the list keys move between the changes, Enter opens one, S stages or unstages the selected file or folder, D discards it after asking, A stages all, T switches between list and tree, Ctrl G generates the commit message, and Ctrl Enter commits.
 - Clicking a file opens its diff as a tab in the editor area (Monaco diff editor). A single click opens a reusable preview tab, and a second click or an edit pins it.
 
+**Remotes and branches** (`docs/decisions/0072-sync-conflicts-and-the-commit-graph.md`)
+
+- A line at the top names the branch and its upstream, how far it is ahead and behind, and fetches (F). Fetch runs by itself every three minutes while a git panel is on screen, unless `git.autofetch` is off.
+- With nothing to commit, the button at the foot syncs instead: Publish branch without an upstream, Push, Pull (fast-forward), or, when both sides have new commits, Pull with rebase and then push. When the upstream's extra commits were on the branch before, as after a rebase, it offers Force push, which asks first, is refused if the remote moved since the last fetch, and never targets the default branch. With changes to commit, a button in the top line pushes. P runs it, and publishes or pulls.
+- While the branch lacks commits of the default branch, a line says how many and its Update menu merges them in or rebases onto them. The default branch is the local one or the remote's, whichever holds the other, else the remote's. On its own the default (U) merges into a branch that has an upstream and rebases one that does not; `git.updateMethod` fixes it. The menu and the palette also merge, or rebase onto, any other branch.
+- While core fetches or pushes, the panel shows the end of git's and its hooks' output, with Cancel (Escape). A failure shows what git said and offers a terminal, since git run by yaa cannot ask for a password or passphrase.
+- Pull, update, stash and applying a stash are refused while an agent is in a turn in the worktree.
+
+**Conflicts**
+
+- While git is stopped in a rebase, merge, cherry-pick or revert, started here or elsewhere, a banner names it, with the commit being applied and a rebase's step, and has Continue (C), Skip (not for a merge) and Abort, which asks first. Continue waits until no file is conflicted. The commit box is hidden meanwhile, and the footer says what git is doing and how many files are conflicted.
+- Conflicted files are listed apart, each with how it clashes, naming the sides by branch. A click opens it in the editor's merge view (`07-editor-files-terminal.md`); M marks it resolved, refused while it holds conflict markers.
+- Resolve with agent (R, for one file or all) sends the operation, the commit, the files and the sides' names to the active chat, asking the agent not to stage, commit, continue or abort. The user reviews and marks the files resolved.
+
+**Stash**
+
+- A button on the unstaged heading (Z) stashes the staged, unstaged and untracked changes, named by the typed commit message if there is one.
+- A folded Stashes section lists the stashes made on this branch, or on every branch: the repository's worktrees share one list. A stash unfolds to its files, which open as diffs, and can be applied, popped, or dropped after asking. One that applies with conflicts is kept.
+
 **Annotations**
 
 Annotations turn review into a loop with the agent. Core stores them and knows each worktree's active chat; the editor draws them (`docs/decisions/0050-core-owns-annotations.md`).
@@ -32,9 +51,7 @@ Annotations turn review into a loop with the agent. Core stores them and knows e
 **Commit**
 
 - A message box with a generate button and the commit button, at the foot of the panel while the changes scroll above them. Generate (Ctrl G while the panel is focused) has a model write the message from the staged changes, or from all changes when nothing is staged, without staging them. What is typed goes along as a hint and is replaced by the result. The box is read-only meanwhile, and a failure shows above it. Model, prompt and what is sent are in `05-agents-chat.md`.
-- Pushing and creating a pull request live in the PR/MR plugin, not here.
-
-The changes tree is part of the first version; a commit graph view is a later plugin.
+- Creating a pull request lives in the PR/MR plugin, not here.
 
 ## Pull and merge requests
 

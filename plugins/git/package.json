@@ -6,6 +6,7 @@
 	"exports": {
 		"./ui": "./ui.ts",
 		"./rows": "./rows.ts",
+		"./sync": "./sync.ts",
 		"./plugin.json": "./plugin.json"
 	},
 	"scripts": {
@@ -14,6 +15,7 @@
 	},
 	"dependencies": {
 		"@lucide/svelte": "~1.79.0",
+		"@yaa/commands": "workspace:*",
 		"@yaa/contracts": "workspace:*",
 		"@yaa/plugin-api": "workspace:*",
 		"@yaa/ui": "workspace:*",

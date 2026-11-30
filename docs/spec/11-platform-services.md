@@ -37,7 +37,7 @@ Lands in: M3 for text search; search across transcripts, annotations and runs: L
 
 Lands in: M3.
 
-Parallel worktrees will conflict. The git plugin lists conflicted files, opens a three-way merge in the editor, and supports abort, continue, rebase onto the default branch and stash. A "resolve with agent" action sends the conflict context to the active chat, with the result still reviewed in the diff.
+Parallel worktrees will conflict. The git plugin handles them, with merge, rebase, stash and resolving with an agent (`06-git-review-pr.md`), and the editor merges the files (`07-editor-files-terminal.md`).
 
 ## First run and environment check
 

@@ -4,12 +4,42 @@ import type { TabsState } from "./stored.ts";
 const CLOSED_LIMIT = 20;
 export const NO_TABS: TabsState = { open: [], active: null, closed: [] };
 
-export const targetKey = (target: EditorTarget): string =>
-	JSON.stringify(
-		target.kind === "file"
-			? ["file", target.path]
-			: ["diff", target.section, target.path],
-	);
+export const targetKey = (target: EditorTarget): string => {
+	const { kind, path } = target;
+	switch (kind) {
+		case "file":
+		case "merge":
+			return JSON.stringify([kind, path]);
+		case "diff":
+			return JSON.stringify([kind, target.section, path]);
+		case "commit":
+			return JSON.stringify([kind, target.commit, path]);
+	}
+};
+
+// Whether the target shows the worktree's file, which the editor holds and
+// may save; a commit's diff shows git's copies.
+export const usesFile = (target: EditorTarget) => target.kind !== "commit";
+
+// Whether saving applies: a staged diff and a commit's are read-only.
+export const writable = (target: EditorTarget) =>
+	target.kind === "file" ||
+	target.kind === "merge" ||
+	(target.kind === "diff" && target.section === "unstaged");
+
+// What a tab says after its name about what it shows.
+export const tabDetail = (target: EditorTarget): string | undefined => {
+	switch (target.kind) {
+		case "file":
+			return undefined;
+		case "diff":
+			return target.section;
+		case "merge":
+			return "merge";
+		case "commit":
+			return target.commit.slice(0, 7);
+	}
+};
 
 const has = (tabs: TabsState, id: string) =>
 	tabs.open.some((tab) => targetKey(tab.target) === id);

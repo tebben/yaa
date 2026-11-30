@@ -1,4 +1,5 @@
 import type { CoreProtocol } from "@yaa/contracts/core-protocol";
+import type { GitRun, GitTask } from "@yaa/contracts/git";
 import type { gitRequests } from "@yaa/contracts/git-protocol";
 import type { Worktree } from "@yaa/contracts/projects";
 import type { Caller, Handlers } from "@yaa/contracts/server";
@@ -7,11 +8,30 @@ import type { GitService } from "./git-service.ts";
 
 export type GitRequestsOptions = {
 	worktree(id: string): Pick<Worktree, "path">;
+	// The default branch of the worktree's project.
+	defaultBranch(worktree: string): string;
+	// Whether an agent is in a turn in the worktree.
+	busy(worktree: string): boolean;
 	git: Pick<
 		GitService,
-		"files" | "ignored" | "changes" | "read" | "change" | "commit"
+		| "files"
+		| "ignored"
+		| "changes"
+		| "read"
+		| "change"
+		| "commit"
+		| "state"
+		| "perform"
+		| "cancel"
+		| "branches"
+		| "stashes"
+		| "stashFiles"
+		| "log"
+		| "details"
 	>;
 	generate: Pick<GeneratedText, "commitMessage">;
+	// A worktree's fetch or push started, printed or ended.
+	task(worktree: string, task: GitTask | null): void;
 };
 
 export type GitRequestHandlers = Pick<
@@ -19,12 +39,23 @@ export type GitRequestHandlers = Pick<
 	keyof typeof gitRequests
 >;
 
+// What rewrites files under an agent that is working on them.
+const REWRITES: ReadonlySet<GitRun["kind"]> = new Set([
+	"pull",
+	"update",
+	"stash",
+	"stashApply",
+]);
+
 // Core's answers to what views ask about their worktrees' git
 // (docs/spec/06-git-review-pr.md).
 export const createGitRequests = ({
 	worktree,
+	defaultBranch,
+	busy,
 	git,
 	generate,
+	task,
 }: GitRequestsOptions): GitRequestHandlers => {
 	const pathOf = (id: string) => worktree(id).path;
 	return {
@@ -48,5 +79,31 @@ export const createGitRequests = ({
 		"git.generateMessage": async ({ worktree, hint }) => ({
 			message: await generate.commitMessage(pathOf(worktree), hint),
 		}),
+		"git.state": ({ worktree }) =>
+			git.state(pathOf(worktree), defaultBranch(worktree)),
+		"git.run": ({ worktree, run }) => {
+			if (REWRITES.has(run.kind) && busy(worktree)) {
+				throw new Error("Wait for the agent's turn to end first");
+			}
+			return git.perform(pathOf(worktree), run, {
+				defaultBranch: defaultBranch(worktree),
+				report: (current) => task(worktree, current),
+			});
+		},
+		"git.cancel": ({ worktree }) => {
+			git.cancel(pathOf(worktree));
+			return {};
+		},
+		"git.branches": ({ worktree }) => git.branches(pathOf(worktree)),
+		"git.stashes": async ({ worktree }) => ({
+			stashes: await git.stashes(pathOf(worktree)),
+		}),
+		"git.stashFiles": async ({ worktree, stash }) => ({
+			files: await git.stashFiles(pathOf(worktree), stash),
+		}),
+		"git.log": ({ worktree, scope, limit }) =>
+			git.log(pathOf(worktree), scope, limit, defaultBranch(worktree)),
+		"git.details": ({ worktree, commit }) =>
+			git.details(pathOf(worktree), commit),
 	};
 };

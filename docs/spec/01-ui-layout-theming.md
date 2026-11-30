@@ -12,7 +12,7 @@ The window is a fixed shell around a user-arrangeable grid: a header across the 
 
 - **Left menu:** the project list, hidden and shown again with Ctrl B or the button that leads the header. Each project expands to its main checkout, marked as the default branch, and its worktrees, each with a state badge (see `02-worktrees.md`); a collapsed project shows how many worktrees it has. Selecting a project opens its overview; selecting a worktree opens its grid, and the header shows its views only then. A search field above the list, focused with / while focus is outside the grid or no panel is open, filters it as you type with the palette's matching: a project whose name matches keeps all its worktrees, otherwise only the worktrees whose branch matches show. Enter moves to the first result, Escape clears the search and moves to the list. The add button opens the system's folder picker. A hovered project shows a new worktree button and a remove button, which takes it off the list as the palette's Remove project does; a hovered worktree shows a finish button. These buttons take no tab stop: keys reach the same through the palette.
 - **Header:** leads with a button that hides and shows the left menu, in the same place whether the menu is open or not. While the menu is open, the name "yaa" follows it in the wordmark's Geist (`docs/design/ui.md`); while it is closed, the name is hidden. Then the current project and worktree, with slots on the left, centre and right that plugins can fill, and at its end the views (see Views).
-- **Footer:** slots for plugins, plus core info for the selected project: branch, uncommitted change count, ahead/behind. Plugins add chips for agent state, cost and PR status.
+- **Footer:** slots for plugins, plus core info for the selected project: branch, uncommitted change count, ahead/behind, and what git is stopped in the middle of with the number of conflicts. Plugins add chips for agent state, cost and PR status.
 - **Centre grid:** every panel is contributed by a plugin (id, title, category, icon, component). Users drag panels to rearrange, split, tab and resize them. The grid shows one of the project's views (see Views). A saved layout that no longer reads as one (from an older dock version, for example) gives way to the view's preset. A panel whose kind nothing provides any more, such as one from a removed plugin, keeps its place and says so.
 - **Sizes:** adding, removing or moving a panel never resizes the panels it leaves alone in proportion to each other. A panel opened at an edge of the grid takes its room from the others in proportion to their sizes; a closed panel's room goes back to its neighbours the same way; a panel dropped on another panel's edge splits that panel in half (`docs/decisions/0046-dock-proportional-sizing.md`).
 
@@ -103,10 +103,10 @@ Each follows the leader. A capital is the letter with Shift. A panel's own keys 
 | --- | --- |
 | a agent | n new chat, s switch chat, i write a message, m model, e thinking effort, o mode, f attach files, x stop the turn, r restart the agent |
 | b buffer (editor tabs) | n next, p previous, d close, u reopen closed, k keep open |
-| c code (editor) | m Markdown read view, o table of contents |
+| c code (editor) | m Markdown read view, o table of contents; in the merge view: n next conflict, p previous, h take current, l take incoming, b take both, r mark resolved |
 | d debug | d go to panel, l filter by level, s by source, w by worktree |
 | f file | f go to file, s save; in the files panel: n new, r rename, d delete, / filter, i show ignored |
-| g git | g go to panel, a stage all; in the git panel: s stage or unstage, x discard, c commit, t list or tree |
+| g git | g go to panel, a stage all; in the git panel: s stage or unstage, x discard, c commit, m generate the message, t list or tree, f fetch, p publish, push or pull, u update from the default branch, M merge a branch, R rebase onto one, z stash, v mark resolved, r resolve with agent, o continue, q abort |
 | l layout | a add panel, g go to panel, s then h j k l add a panel on that side; h j k l focus; H J K L resize; n next tab, p previous tab; z full screen, x close panel |
 | m MCP and skills | m go to panel, r read again, l choose where to switch |
 | p project | a add, d remove from the list, s search |
@@ -118,7 +118,7 @@ Each follows the leader. A capital is the letter with Shift. A panel's own keys 
 | w worktree | n new, b new from branch, f finish, o reopen settled, d mark done or not done, m permission mode, a next that needs attention, j next, k previous |
 | x extensions | for plugins that fit no other group; h say hello (dev) |
 
-Kept free for later milestones: the groups i issues and pull requests (M4), o workflows and n notifications (M5). Git's later commands go under g.
+Kept free for later milestones: the groups i issues and pull requests (M4), o workflows and n notifications (M5).
 
 ## Theming
 

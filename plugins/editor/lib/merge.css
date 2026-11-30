@@ -1,0 +1,13 @@
+/* The conflicts in the merge view (merge.svelte.ts, merge-pane.svelte.ts):
+   the current side in one colour, the incoming one in another. */
+.monaco-editor .yaa-conflict-current {
+	background: var(--color-diff-changed);
+}
+
+.monaco-editor .yaa-conflict-incoming {
+	background: var(--color-diff-added);
+}
+
+.monaco-editor .yaa-conflict-base {
+	background: var(--color-hover);
+}

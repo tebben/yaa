@@ -18,6 +18,17 @@ import type {
 	AnnotationDraft,
 } from "@yaa/contracts/annotations";
 import type { Client } from "@yaa/contracts/client";
+import type {
+	CommitDetails,
+	CommitFile,
+	GitLog,
+	GitRun,
+	GitRunResult,
+	GitStash,
+	GitTask,
+	LogScope,
+	RepoState,
+} from "@yaa/contracts/git";
 import type { LogRecord } from "@yaa/contracts/log";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
 import type { Worktree } from "@yaa/contracts/projects";
@@ -34,8 +45,8 @@ import type {
 	GitAction,
 	GitChange,
 	GitFiles,
+	GitRevision,
 	GitSection,
-	GitSource,
 	RemoteImage,
 } from "@yaa/contracts/worktree-files";
 import type { Component } from "svelte";
@@ -60,7 +71,30 @@ export type ViewGit = {
 	// everything in it.
 	ignored(): Promise<string[]>;
 	changes(): Promise<GitChange[]>;
-	read(source: GitSource, path: string): Promise<FileContent>;
+	read(source: GitRevision, path: string): Promise<FileContent>;
+	// Where the checkout stands against its upstream and the default branch,
+	// and what git or core is in the middle of in it. `files.watch` says when
+	// to read it again.
+	state(): Promise<RepoState>;
+	// Fetches, pushes, pulls, merges, rebases, settles conflicts and handles
+	// stashes. Resolves once git is done, which for a push can take minutes.
+	// Rejects with what git said; stopping on conflicts is not a failure.
+	// What rewrites files is refused while an agent is in a turn.
+	run(action: GitRun): Promise<GitRunResult>;
+	// Ends the running fetch, push or pull.
+	cancel(): Promise<void>;
+	// Calls `listener` as a fetch, push or pull starts, prints and ends, null
+	// once it has ended. `state` has the one already running.
+	watchTask(listener: (task: GitTask | null) => void): Disposable;
+	branches(): Promise<{ local: string[]; remote: string[] }>;
+	// The repository's stashes, which its worktrees share, latest first.
+	stashes(): Promise<GitStash[]>;
+	// The files a stash changes, untracked ones included.
+	stashFiles(stash: string): Promise<CommitFile[]>;
+	// The latest `limit` commits, children before parents: of every branch,
+	// or of the checked out one, its upstream and the default branch.
+	log(scope: LogScope, limit: number): Promise<GitLog>;
+	details(commit: string): Promise<CommitDetails>;
 	change(
 		action: GitAction,
 		section: GitSection,

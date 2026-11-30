@@ -3,8 +3,8 @@ import type {
 	FileContent,
 	GitAction,
 	GitChange,
+	GitRevision,
 	GitSection,
-	GitSource,
 } from "@yaa/contracts/worktree-files";
 import { removePath } from "../files/file-operations.ts";
 import { parseChanges } from "./parse-changes.ts";
@@ -15,7 +15,7 @@ import { runGitBytes } from "./run-git.ts";
 export type WorktreeChanges = {
 	// The files with uncommitted changes, each untracked one by itself.
 	changes(dir: string): Promise<GitChange[]>;
-	read(dir: string, source: GitSource, path: string): Promise<FileContent>;
+	read(dir: string, source: GitRevision, path: string): Promise<FileContent>;
 	change(
 		dir: string,
 		action: GitAction,
@@ -54,23 +54,41 @@ export const createWorktreeChanges = ({
 			)
 				throw new Error(`Not a path in the worktree: ${path}`);
 			if (source === "head" && (await unborn(dir))) return { kind: "missing" };
+			// The tree to look the path up in, or else the index.
+			const tree =
+				typeof source === "object"
+					? source.commit
+					: source === "head"
+						? "HEAD"
+						: undefined;
 			const output = await run(dir, [
 				"--literal-pathspecs",
-				...(source === "head"
-					? ["ls-tree", "-z", "HEAD", "--", path]
-					: ["ls-files", "--stage", "-z", "--", path]),
+				...(tree === undefined
+					? ["ls-files", "--stage", "-z", "--", path]
+					: ["ls-tree", "-z", tree, "--", path]),
 			]);
-			const entries = output.split("\0").filter(Boolean);
-			const entry = entries.find(
-				(item) => item.slice(item.indexOf("\t") + 1) === path,
-			);
-			if (entry === undefined) return { kind: "missing" };
-			const [metadata] = entry.split("\t");
-			const fields = (metadata ?? "").split(" ");
-			const hash = source === "head" ? fields[2] : fields[1];
-			if (hash === undefined || (source === "index" && fields[2] !== "0")) {
+			const entries = output
+				.split("\0")
+				.filter((item) => item.slice(item.indexOf("\t") + 1) === path)
+				.map((item) => (item.split("\t")[0] ?? "").split(" "));
+			// A tree entry is `mode type hash`, an index one `mode hash stage`.
+			const stage =
+				source === "base"
+					? "1"
+					: source === "current"
+						? "2"
+						: source === "incoming"
+							? "3"
+							: "0";
+			const entry =
+				tree === undefined
+					? entries.find((fields) => fields[2] === stage)
+					: entries[0];
+			if (source === "index" && entry === undefined && entries.length > 0) {
 				throw new Error(`Cannot read conflicted file ${path}`);
 			}
+			const hash = tree === undefined ? entry?.[1] : entry?.[2];
+			if (hash === undefined) return { kind: "missing" };
 			const size = Number((await run(dir, ["cat-file", "-s", hash])).trim());
 			if (size > 10 * 1024 * 1024) return { kind: "tooLarge" };
 			const bytes = await runGitBytes(dir, ["cat-file", "blob", hash]);

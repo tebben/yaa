@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { agentEvents, agentRequests } from "./agent-protocol.ts";
 import { annotationEvents, annotationRequests } from "./annotations.ts";
-import { gitRequests } from "./git-protocol.ts";
+import { gitEvents, gitRequests } from "./git-protocol.ts";
 import { keybindingsState } from "./keybindings.ts";
 import { defineProtocol } from "./lib/define.ts";
 import { numberedLogRecord } from "./log.ts";
@@ -101,6 +101,7 @@ export const coreProtocol = defineProtocol({
 		...agentEvents,
 		...annotationEvents,
 		...worktreeEvents,
+		...gitEvents,
 		...updateEvents,
 		"logs.added": numberedLogRecord,
 		"plugins.event": pluginEvent,

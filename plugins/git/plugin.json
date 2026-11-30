@@ -51,10 +51,99 @@
 				"panel": "git"
 			},
 			{
+				"id": "git.fetch",
+				"title": "Fetch from the remotes",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.sync",
+				"title": "Publish, push or pull the branch",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.update",
+				"title": "Update from the default branch",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.merge",
+				"title": "Merge a branch into this one",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.rebase",
+				"title": "Rebase onto another branch",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.stash",
+				"title": "Stash all changes",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.markResolved",
+				"title": "Mark the selected conflict resolved",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.resolveWithAgent",
+				"title": "Resolve conflicts with agent",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.continue",
+				"title": "Continue the rebase or merge",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.abort",
+				"title": "Abort the rebase or merge",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
 				"id": "git.cancel",
 				"panel": "git"
 			}
 		],
+		"settings": {
+			"title": "Git",
+			"description": "How the git panels follow the remotes.",
+			"icon": "icon.svg",
+			"groups": [
+				{
+					"title": "Remotes",
+					"settings": {
+						"git.autofetch": {
+							"type": "boolean",
+							"title": "Fetch automatically",
+							"description": "Every few minutes while a git panel is on screen.",
+							"default": true
+						},
+						"git.updateMethod": {
+							"type": "choice",
+							"title": "Update from a branch by",
+							"description": "Automatic merges into a branch that was pushed and rebases one that was not.",
+							"default": "auto",
+							"options": [
+								{ "value": "auto", "label": "Automatic" },
+								{ "value": "merge", "label": "Merge" },
+								{ "value": "rebase", "label": "Rebase" }
+							]
+						}
+					}
+				}
+			]
+		},
 		"keybindings": [
 			{
 				"key": "s",
@@ -75,6 +164,81 @@
 				"key": "t",
 				"command": "git.toggleView",
 				"when": "!inputFocus"
+			},
+			{
+				"key": "f",
+				"command": "git.fetch",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "p",
+				"command": "git.sync",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "u",
+				"command": "git.update",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "z",
+				"command": "git.stash",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "m",
+				"command": "git.markResolved",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "r",
+				"command": "git.resolveWithAgent",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "c",
+				"command": "git.continue",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "leader g f",
+				"command": "git.fetch"
+			},
+			{
+				"key": "leader g p",
+				"command": "git.sync"
+			},
+			{
+				"key": "leader g u",
+				"command": "git.update"
+			},
+			{
+				"key": "leader g shift+m",
+				"command": "git.merge"
+			},
+			{
+				"key": "leader g shift+r",
+				"command": "git.rebase"
+			},
+			{
+				"key": "leader g z",
+				"command": "git.stash"
+			},
+			{
+				"key": "leader g v",
+				"command": "git.markResolved"
+			},
+			{
+				"key": "leader g r",
+				"command": "git.resolveWithAgent"
+			},
+			{
+				"key": "leader g o",
+				"command": "git.continue"
+			},
+			{
+				"key": "leader g q",
+				"command": "git.abort"
 			},
 			{
 				"key": "ctrl+enter",

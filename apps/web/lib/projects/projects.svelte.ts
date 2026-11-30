@@ -69,10 +69,18 @@ export const createProjects = ({
 		const id = next.worktree;
 		if (id === undefined) return;
 		opening(id, next.project);
+		readStatus(id);
+	};
+
+	const readStatus = (id: string) => {
 		client.request("worktrees.status", { id }).then((value) => {
 			if (place?.worktree === id) status = { id, value };
 		}, fail);
 	};
+	// Sent while a view watches the worktree, as the git panel does.
+	client.subscribe("files.changed", ({ worktree }) => {
+		if (worktree === place?.worktree) readStatus(worktree);
+	});
 
 	const update = (next: readonly Project[]) => {
 		projects = next;
