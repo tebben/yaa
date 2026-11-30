@@ -5,7 +5,7 @@ import AnnotationComposer from "./AnnotationComposer.svelte";
 import EditorNotice from "./EditorNotice.svelte";
 import EditorTabs from "./EditorTabs.svelte";
 import { createEditorPanel } from "./editor-panel.svelte.ts";
-import MarkdownPreview from "./MarkdownPreview.svelte";
+import MarkdownPane from "./MarkdownPane.svelte";
 import MarkdownRibbon from "./MarkdownRibbon.svelte";
 
 let { panel }: PanelProps = $props();
@@ -52,27 +52,7 @@ const hasText = $derived(editor.active?.document?.model !== undefined);
 			<p class="note">{editor.diffProblem}</p>
 		{/if}
 	{/if}
-	{#if editor.readMode && editor.active?.document?.model}
-		{#key editor.active.path}
-			<div
-				class="preview"
-				tabindex="-1"
-				{@attach (element) => {
-					editor.setPreview(element);
-					return () => editor.setPreview(undefined);
-				}}
-			>
-				<MarkdownPreview
-					model={editor.active.document.model}
-					path={editor.active.path}
-					toc={editor.toc}
-					read={editor.readImage}
-					fetch={editor.fetchImage}
-					open={editor.openMarkdownFile}
-				/>
-			</div>
-		{/key}
-	{/if}
+	<MarkdownPane {editor} />
 	{#if editor.active === undefined}
 		<p class="note">
 			No file is open. Pick one in the files panel, or use Go to file.
@@ -100,13 +80,6 @@ const hasText = $derived(editor.active?.document?.model !== undefined);
 	flex: 1;
 	flex-direction: column;
 	min-height: 0;
-}
-
-.preview {
-	display: flex;
-	flex: 1;
-	min-height: 0;
-	outline: none;
 }
 
 .code :global(.text) {
