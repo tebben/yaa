@@ -1,4 +1,4 @@
-import type { PanelContext } from "@yaa/plugin-api/ui";
+import type { OpenDocument, PanelContext } from "@yaa/plugin-api/ui";
 import { editor } from "monaco-editor/editor";
 import type { VimAdapterInstance } from "monaco-vim";
 import { untrack } from "svelte";
@@ -12,27 +12,48 @@ import {
 import { diffScrollbarOptions } from "./scrollbar.svelte.ts";
 import { attachVim, editorTakesText } from "./vim.svelte.ts";
 
+// The diff on screen: the tab it is for, and its two texts.
+type Shown = {
+	key: string;
+	original: editor.ITextModel;
+	modified: editor.ITextModel;
+	readOnly: boolean;
+};
+
+type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
+
 export const createDiffView = (
 	save: () => void,
 	captureKeys: PanelContext["captureKeys"],
 ) => {
-	let view: editor.IStandaloneDiffEditor | undefined;
+	let view = $state.raw<editor.IStandaloneDiffEditor>();
 	let settings: EditorSettings | undefined;
 	let status: HTMLElement | undefined;
 	let vim: VimAdapterInstance | undefined;
-	let wanted:
-		| {
-				original: editor.ITextModel;
-				modified: editor.ITextModel;
-				readOnly: boolean;
-		  }
-		| undefined;
-	// Asked for focus, which waits for the text it goes to.
-	let focusing = false;
+	let wanted: Shown | undefined;
+	// Where to go in a diff once it shows.
+	let going: (GoTo & { key: string }) | undefined;
 	const arrive = () => {
-		if (!focusing || !view?.getModel()) return;
-		focusing = false;
-		view.getModifiedEditor().focus();
+		if (going === undefined || going.key !== wanted?.key || !view?.getModel()) {
+			return;
+		}
+		const { at, focus = true } = going;
+		going = undefined;
+		const side =
+			at?.side === "old" ? view.getOriginalEditor() : view.getModifiedEditor();
+		if (at !== undefined) {
+			const { line, column = 1, length = 0 } = at;
+			const range = {
+				startLineNumber: line,
+				startColumn: column,
+				endLineNumber: line,
+				endColumn: column + length,
+			};
+			side.setSelection(range);
+			view.layout();
+			side.revealRangeInCenter(range);
+		}
+		if (focus) side.focus();
 	};
 	const useVim = () => {
 		if (view === undefined || status === undefined) return;
@@ -55,6 +76,13 @@ export const createDiffView = (
 		remeasureFonts();
 	};
 	return {
+		// The diff's two editors, once it is on the page.
+		get original(): editor.ICodeEditor | undefined {
+			return view?.getOriginalEditor();
+		},
+		get modified(): editor.ICodeEditor | undefined {
+			return view?.getModifiedEditor();
+		},
 		attach: ((element: HTMLElement) =>
 			untrack(() => {
 				if (settings === undefined)
@@ -77,23 +105,27 @@ export const createDiffView = (
 					);
 				})(element);
 				element.replaceChildren(text, status);
-				view = editor.createDiffEditor(text, {
+				const created = editor.createDiffEditor(text, {
 					...diffScrollbarOptions(),
 					automaticLayout: true,
 					readOnly: true,
+					// Where annotations are marked and added.
+					glyphMargin: true,
 				});
+				view = created;
 				configure(settings);
 				if (wanted !== undefined) {
-					view.setModel(wanted);
-					view.updateOptions({ readOnly: wanted.readOnly });
+					created.setModel(wanted);
+					created.updateOptions({ readOnly: wanted.readOnly });
 				}
+				arrive();
 				return () => {
 					vim?.dispose();
 					vim = undefined;
-					view?.dispose();
+					created.dispose();
 					view = undefined;
 					status = undefined;
-					focusing = false;
+					going = undefined;
 					if (typeof released === "function") released();
 				};
 			})) satisfies Attachment<HTMLElement>,
@@ -109,9 +141,10 @@ export const createDiffView = (
 			useVim();
 			arrive();
 		},
-		// Focuses the diff, now or once it shows.
-		focus() {
-			focusing = true;
+		// Goes to the diff of the tab `key`, to the place in it if one is
+		// given, and focuses it unless told not to; now or once it shows.
+		goTo(key: string, to: GoTo = {}) {
+			going = { ...to, key };
 			arrive();
 		},
 	};

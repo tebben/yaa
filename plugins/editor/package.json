@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		"./ui": "./ui.ts",
+		"./annotation-places": "./annotation-places.ts",
 		"./tabs": "./tabs.ts",
 		"./search-rows": "./search-rows.ts",
 		"./disk": "./disk.ts",

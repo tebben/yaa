@@ -4,9 +4,15 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { editor } from "monaco-editor/editor";
 import { tick } from "svelte";
 import { createModel } from "./monaco.svelte.ts";
+import { targetKey } from "./tabs.ts";
 
 type DiffTarget = Extract<EditorTarget, { kind: "diff" }>;
 type DiffModels = {
+	// The tab's key, and what it compares.
+	key: string;
+	target: DiffTarget;
+	// The old side's path, which differs after a rename.
+	originalPath: string;
 	original: editor.ITextModel;
 	modified: editor.ITextModel;
 	readOnly: boolean;
@@ -95,6 +101,9 @@ export const createDiffModels = (
 				if (right !== modified) owned.push(right);
 				problem = undefined;
 				replace({
+					key: targetKey(target),
+					target,
+					originalPath,
 					original,
 					modified: right,
 					owned,

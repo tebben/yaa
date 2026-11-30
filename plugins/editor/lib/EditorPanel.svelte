@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { PanelProps } from "@yaa/plugin-api/ui";
 import { untrack } from "svelte";
+import AnnotationComposer from "./AnnotationComposer.svelte";
 import EditorNotice from "./EditorNotice.svelte";
 import EditorTabs from "./EditorTabs.svelte";
 import { createEditorPanel } from "./editor-panel.svelte.ts";
@@ -79,6 +80,7 @@ const hasText = $derived(editor.active?.document?.model !== undefined);
 	{:else if reason && editor.active.target.kind === "file"}
 		<p class="note">{unreadable[reason]}</p>
 	{/if}
+	<AnnotationComposer annotations={editor.annotations} />
 </div>
 
 <style>

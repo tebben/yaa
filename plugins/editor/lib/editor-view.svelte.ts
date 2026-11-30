@@ -68,6 +68,10 @@ export const createEditorView = (
 	};
 
 	return {
+		// The Monaco editor, once it is on the page.
+		get editor(): editor.IStandaloneCodeEditor | undefined {
+			return view;
+		},
 		// Untracked, so setting `view` does not run it again; changed settings
 		// go to `configure`.
 		attach: ((element) =>

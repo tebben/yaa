@@ -141,9 +141,10 @@ export type OpenDocument = {
 	// Where to go in it: the line and column, both from 1 and the column in
 	// UTF-16 units, and how much to select from there. Without a column the
 	// cursor goes to the line's start, and without a length nothing is
-	// selected.
+	// selected. In a diff the line is on the new side, unless `side` says old.
 	at?:
 		| {
+				side?: "old" | "new" | undefined;
 				line: number;
 				column?: number | undefined;
 				length?: number | undefined;
