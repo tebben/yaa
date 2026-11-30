@@ -13,6 +13,7 @@
 		"./project-protocol": "./project-protocol.ts",
 		"./worktree-protocol": "./worktree-protocol.ts",
 		"./process-control": "./process-control.ts",
+		"./window-messages": "./window-messages.ts",
 		"./log": "./log.ts",
 		"./core-events": "./core-events.ts",
 		"./file-problem": "./file-problem.ts",

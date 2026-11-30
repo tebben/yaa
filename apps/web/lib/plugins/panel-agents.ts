@@ -33,15 +33,12 @@ export const createPanelAgents = ({
 			had.set(sessionId, seq + 1);
 			listener([{ sessionId, provider, events: [event] }]);
 		});
-		client.request("agent.sessions", {}).then(({ sessions }) => {
+		client.request("agent.sessions", { worktree }).then(({ sessions }) => {
 			if (disposed) return;
-			const history = sessions.filter(
-				(session) => session.worktree === worktree,
-			);
 			had = new Map(
-				history.map(({ sessionId, events }) => [sessionId, events.length]),
+				sessions.map(({ sessionId, events }) => [sessionId, events.length]),
 			);
-			listener(history);
+			listener(sessions);
 		}, failed);
 		return track({
 			dispose() {

@@ -134,7 +134,7 @@ describe("layout store", () => {
 });
 
 describe("chat store", () => {
-	it("reads chats back oldest first with their events, and drops them with the worktree", () => {
+	it("reads chats back oldest first and each one's events, and drops them with the worktree", () => {
 		const db = openDatabase(":memory:");
 		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
 			INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask');
@@ -155,25 +155,19 @@ describe("chat store", () => {
 		});
 		chats.append("one", 1, { type: "turn.end", stopReason: "end_turn" });
 		chats.append("one", 0, { type: "prompt", text: "hi", attachments: [] });
-		expect(chats.all()).toEqual([
-			{
-				id: "one",
-				worktree: "a",
-				provider: "claude",
-				agentSession: "s1",
-				events: [
-					{ type: "prompt", text: "hi", attachments: [] },
-					{ type: "turn.end", stopReason: "end_turn" },
-				],
-			},
-			{
-				id: "two",
-				worktree: "b",
-				provider: "claude",
-				agentSession: "s2",
-				events: [],
-			},
+		expect(chats.all().map(({ id }) => id)).toEqual(["one", "two"]);
+		expect(chats.events("one")).toEqual([
+			{ type: "prompt", text: "hi", attachments: [] },
+			{ type: "turn.end", stopReason: "end_turn" },
 		]);
+		expect(chats.count("one")).toBe(2);
+		expect(chats.events("two")).toEqual([]);
+		expect(chats.count("two")).toBe(0);
+		expect(chats.last("one", ["prompt"])).toMatchObject({ text: "hi" });
+		expect(chats.last("one", ["prompt", "turn.end"])).toMatchObject({
+			type: "turn.end",
+		});
+		expect(chats.last("two", ["prompt"])).toBeUndefined();
 		expect(() =>
 			chats.append("one", 2, JSON.parse('{"type": "nothing"}')),
 		).toThrow();
@@ -250,8 +244,7 @@ describe("migration 11, repeated config values", () => {
 
 		migrate(db, migrations);
 
-		const [chat] = createChatStore(db).all();
-		expect(chat?.events).toEqual([
+		expect(createChatStore(db).events("c")).toEqual([
 			{
 				type: "config",
 				options: [

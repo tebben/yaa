@@ -4,7 +4,7 @@ import {
 	type CorePortMessage,
 	connectCoreMessage,
 	ipcChannels,
-} from "@yaa/contracts/process-control";
+} from "@yaa/contracts/window-messages";
 import { ipcRenderer } from "electron";
 
 const origin = window.location.origin;

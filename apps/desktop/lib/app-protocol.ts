@@ -14,6 +14,9 @@ export const registerAppScheme = () => {
 				secure: true,
 				supportFetchAPI: true,
 				corsEnabled: true,
+				// Keeps the compiled JavaScript of the renderer and the plugins
+				// for later launches; Chromium does that for http(s) only.
+				codeCache: true,
 			},
 		},
 	]);

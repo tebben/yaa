@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { rgPath } from "@vscode/ripgrep";
 import { appOrigin } from "@yaa/contracts/app-urls";
 import { devInstance } from "@yaa/contracts/dev-instance";
-import { ipcChannels } from "@yaa/contracts/process-control";
+import { ipcChannels } from "@yaa/contracts/window-messages";
 import {
 	app,
 	BrowserWindow,

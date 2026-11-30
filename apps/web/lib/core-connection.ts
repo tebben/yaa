@@ -1,10 +1,10 @@
 import { type Client, createClient } from "@yaa/contracts/client";
 import { type CoreProtocol, coreProtocol } from "@yaa/contracts/core-protocol";
+import type { Disposable } from "@yaa/contracts/protocol";
 import {
 	type ConnectCoreMessage,
 	corePortMessage,
-} from "@yaa/contracts/process-control";
-import type { Disposable } from "@yaa/contracts/protocol";
+} from "@yaa/contracts/window-messages";
 import { fromMessagePort } from "./message-port.ts";
 
 export type CoreClient = Client<CoreProtocol>;
