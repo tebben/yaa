@@ -8,6 +8,7 @@
 		"./annotation-places": "./annotation-places.ts",
 		"./tabs": "./tabs.ts",
 		"./search-rows": "./search-rows.ts",
+		"./quick-open-files": "./quick-open-files.ts",
 		"./disk": "./disk.ts",
 		"./css-color": "./css-color.ts",
 		"./editor-options": "./editor-options.ts",

@@ -1,5 +1,6 @@
 <script lang="ts">
 import FinderList from "./FinderList.svelte";
+import FinderNote from "./FinderNote.svelte";
 import SearchRow from "./SearchRow.svelte";
 import type { SearchController } from "./search.svelte.ts";
 
@@ -8,9 +9,9 @@ let { search }: { search: SearchController } = $props();
 </script>
 
 {#if search.results?.kind === "invalid" || search.results?.kind === "failed"}
-	<p class="problem" role="alert">{search.results.message}</p>
+	<FinderNote problem>{search.results.message}</FinderNote>
 {:else if search.results && search.matches.length === 0}
-	<p class="empty">No matches</p>
+	<FinderNote>No matches</FinderNote>
 {:else}
 	<FinderList
 		label="Matches"
@@ -29,22 +30,3 @@ let { search }: { search: SearchController } = $props();
 		{/snippet}
 	</FinderList>
 {/if}
-
-<style>
-.empty,
-.problem {
-	padding: var(--spacing-2) var(--spacing-3);
-}
-
-.empty {
-	color: var(--color-text-muted);
-}
-
-.problem {
-	overflow: auto;
-	font-family: var(--font-mono);
-	font-size: var(--text-sm);
-	white-space: pre-wrap;
-	color: var(--color-state-error);
-}
-</style>

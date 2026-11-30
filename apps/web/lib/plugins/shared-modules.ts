@@ -1,6 +1,7 @@
 import { type SharedModule, sharedModulesKey } from "@yaa/contracts/plugin-ui";
 import * as ui from "@yaa/ui";
 import * as uiFocus from "@yaa/ui/focus";
+import * as uiHighlight from "@yaa/ui/highlight";
 import * as uiScroll from "@yaa/ui/scroll";
 import * as svelte from "svelte";
 import * as animate from "svelte/animate";
@@ -35,6 +36,7 @@ const registry: Record<SharedModule, object> = {
 	"svelte/internal/init-operations": {},
 	"@yaa/ui": ui,
 	"@yaa/ui/focus": uiFocus,
+	"@yaa/ui/highlight": uiHighlight,
 	"@yaa/ui/scroll": uiScroll,
 };
 

@@ -5,6 +5,7 @@ import {
 	outputTail,
 	parseBranches,
 	parseCommitFiles,
+	parseIgnoredFiles,
 	parseLog,
 	parseStashes,
 	parseStatus,
@@ -44,6 +45,17 @@ describe("parseStatus", () => {
 			changes: 0,
 			conflicts: 0,
 		});
+	});
+});
+
+describe("parseIgnoredFiles", () => {
+	it("keeps the files nearest the top, and says when some are left out", () => {
+		const output = "dist/deep/a.js\0.env\0dist/repo/\0dist/b.js\0";
+		expect(parseIgnoredFiles(output, 2)).toEqual({
+			paths: [".env", "dist/b.js"],
+			truncated: true,
+		});
+		expect(parseIgnoredFiles(output, 3).truncated).toBe(false);
 	});
 });
 

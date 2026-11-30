@@ -9,8 +9,28 @@
 				"id": "editor.quickOpen",
 				"title": "Go to file",
 				"category": "Editor",
-				"panel": "editor",
+				"overlay": "editor.quickOpen",
 				"reveal": true
+			},
+			{
+				"id": "editor.quickOpen.open",
+				"overlay": "editor.quickOpen"
+			},
+			{
+				"id": "editor.quickOpen.scrollDown",
+				"overlay": "editor.quickOpen"
+			},
+			{
+				"id": "editor.quickOpen.scrollUp",
+				"overlay": "editor.quickOpen"
+			},
+			{
+				"id": "editor.quickOpen.hidden",
+				"overlay": "editor.quickOpen"
+			},
+			{
+				"id": "editor.quickOpen.ignored",
+				"overlay": "editor.quickOpen"
 			},
 			{
 				"id": "editor.save",
@@ -286,6 +306,26 @@
 				"command": "editor.search.ignored"
 			},
 			{
+				"key": "enter",
+				"command": "editor.quickOpen.open"
+			},
+			{
+				"key": "ctrl+d",
+				"command": "editor.quickOpen.scrollDown"
+			},
+			{
+				"key": "ctrl+u",
+				"command": "editor.quickOpen.scrollUp"
+			},
+			{
+				"key": "alt+h",
+				"command": "editor.quickOpen.hidden"
+			},
+			{
+				"key": "alt+i",
+				"command": "editor.quickOpen.ignored"
+			},
+			{
 				"key": "leader space",
 				"command": "editor.quickOpen",
 				"global": true
@@ -385,6 +425,10 @@
 			}
 		],
 		"overlays": [
+			{
+				"id": "editor.quickOpen",
+				"title": "Go to file"
+			},
 			{
 				"id": "editor.search",
 				"title": "Search"

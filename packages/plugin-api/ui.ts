@@ -47,6 +47,7 @@ import type {
 	GitFiles,
 	GitRevision,
 	GitSection,
+	IgnoredFiles,
 	RemoteImage,
 } from "@yaa/contracts/worktree-files";
 import type { Component } from "svelte";
@@ -70,6 +71,9 @@ export type ViewGit = {
 	// The ignored files and folders; a folder ends with `/` and stands for
 	// everything in it.
 	ignored(): Promise<string[]>;
+	// Every ignored file, those near the top first; `truncated` when there are
+	// more than were returned.
+	ignoredFiles(): Promise<IgnoredFiles>;
 	changes(): Promise<GitChange[]>;
 	read(source: GitRevision, path: string): Promise<FileContent>;
 	// Where the checkout stands against its upstream and the default branch,

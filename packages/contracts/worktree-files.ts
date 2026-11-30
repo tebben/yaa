@@ -11,6 +11,11 @@ export const gitFiles = z.object({
 	folders: z.array(z.string()),
 });
 
+export const ignoredFiles = z.object({
+	paths: z.array(z.string()),
+	truncated: z.boolean(),
+});
+
 export const gitChangeKind = z.enum([
 	"modified",
 	"added",
@@ -110,6 +115,7 @@ export const fileWrite = z.discriminatedUnion("kind", [
 ]);
 
 export type GitFiles = z.infer<typeof gitFiles>;
+export type IgnoredFiles = z.infer<typeof ignoredFiles>;
 export type GitChangeKind = z.infer<typeof gitChangeKind>;
 export type GitChange = z.infer<typeof gitChange>;
 export type GitSection = z.infer<typeof gitSection>;

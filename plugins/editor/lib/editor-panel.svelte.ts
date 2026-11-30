@@ -1,4 +1,3 @@
-import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type { PanelContext } from "@yaa/plugin-api/ui";
@@ -28,9 +27,6 @@ import {
 	usesFile,
 	writable,
 } from "./tabs.ts";
-
-// How many files quick open lists.
-const PICK_LIMIT = 50;
 
 // The editor panel: its tabs, which survive restarts, the file on screen and
 // the panel's commands. Call while the component sets up.
@@ -370,21 +366,6 @@ export const createEditorPanel = (panel: PanelContext) => {
 		}
 	};
 
-	const quickOpen = async () => {
-		const { files } = await panel.git.files();
-		panel.pick({
-			label: "Go to file",
-			placeholder: "Type a file name",
-			items: (query) =>
-				fuzzyMatch(query, files, (path) => path)
-					.slice(0, PICK_LIMIT)
-					.map((path) => ({ id: path, label: path, mono: true })),
-			empty: () => "No matching files",
-			accept: ({ id }) =>
-				select(openTab(tabs, { kind: "file", path: id }, false)),
-		});
-	};
-
 	const saveActive = () => {
 		if (selectedTarget !== undefined && writable(selectedTarget)) {
 			void save(selectedTarget.path);
@@ -412,7 +393,6 @@ export const createEditorPanel = (panel: PanelContext) => {
 		};
 	});
 	const commands: Record<string, () => void> = {
-		"editor.quickOpen": () => whenRestored(() => quickOpen().catch(fail)),
 		"editor.save": saveActive,
 		"editor.reopenTab": () => select(reopenTab(tabs)),
 		"editor.keepTab": () => {

@@ -9,7 +9,7 @@ Lands in: M3.
 - Monaco, themed from the tokens, with language services for JSON only (`docs/decisions/0030-editor-monaco.md`). Highlighting comes from the TextMate grammars chat uses, among them Svelte, Vue, Astro, TSX, JSX and TOML; JSON is highlighted by its service, and a language without such a grammar by Monaco (`docs/decisions/0056-textmate-highlighting.md`). Text only: a file that is not UTF-8, or over 10 MB, is not opened.
 - A Markdown file has an icon ribbon below the header. Ctrl Shift V switches between editing and a read view of the current text, including unsaved edits; Ctrl Alt O shows or hides the read view's table of contents. The read view sets its text as the chat does, in a centred column of the same width (`docs/design/ui.md`). Both are editor commands. Files start in edit view; each open tab keeps its view and outline choice while the panel stays open. The outline links to headings. Local images and file links resolve relative to the document and stay inside the worktree. Mermaid code blocks render as diagrams. Remote HTTPS images load only after approval for the open document, which warns that hosts and redirect hosts can see the user's IP address; approval is not saved. Raw HTML is shown as text.
 - Tabs per worktree, in the panel's header: a reusable preview tab, in italics, and tabs that stay. A tab stays once its file is edited, on a double click, or by the Keep editor tab open command. Unsaved text shows as a dot on the tab. Tabs that do not fit move by whole tabs (`01-ui-layout-theming.md`), or with the `editor.wrapTabs` setting wrap into rows.
-- Keys: Ctrl S saves; Ctrl Tab or Ctrl PageDown and Ctrl Shift Tab or Ctrl PageUp go to the next and previous tab, as Shift L and H do where keys are not text: in vim's normal and visual mode, a read-only file and the Markdown read view. With fewer than two files open, Shift H and L go to the group's panels. Ctrl W closes the tab, and the panel once no tab is open; Ctrl Shift T reopens the last closed tab; Ctrl P goes to a file by fuzzy path, opening the editor if needed. Closing a tab with unsaved text asks to save, discard or cancel.
+- Keys: Ctrl S saves; Ctrl Tab or Ctrl PageDown and Ctrl Shift Tab or Ctrl PageUp go to the next and previous tab, as Shift L and H do where keys are not text: in vim's normal and visual mode, a read-only file and the Markdown read view. With fewer than two files open, Shift H and L go to the group's panels. Ctrl W closes the tab, and the panel once no tab is open; Ctrl Shift T reopens the last closed tab; Ctrl P opens Go to file (see below). Closing a tab with unsaved text asks to save, discard or cancel.
 - Saving writes only over the version the text was made from. A file that changes on disk reloads when nothing is unsaved; otherwise the editor offers to overwrite it or discard the unsaved text. A deleted file can be saved again.
 - Tabs and unsaved text are kept in plugin storage, so both come back after the panel closes or the app restarts.
 - Files open from the files panel and, from the chat's rendering in M2, from file paths in chat, at the line given. Whoever opens a file may name a line, a column and a length: the editor selects that much, centred, and a Markdown file in its read view switches to editing. A click previews and leaves focus where it is; Enter and a double click move into the editor, and a double click keeps the tab.
@@ -23,6 +23,24 @@ Lands in: M3.
 **File path matching**
 
 Go to file, the files filter and chat's file mentions rank paths the same way. The typed characters must appear in order in the path, case and spaces ignored. Best first: the file name, with or without its extension; the start of the name; an unbroken piece of the name; of the path; characters spread over the name; over the path. Among spread matches, runs and word starts (after `/`, `.`, `-`, `_`, a space or a capital) rank higher. Equals go shorter path first.
+
+**Go to file**
+
+A popup over the active worktree, part of the editor plugin, laid out as Text search below.
+
+- Ctrl P, or Go to file in the palette, opens it whenever a worktree's grid is on screen. Escape or a click on the backdrop closes it.
+- It opens with an empty field, which keeps focus, and lists every file git knows of, ignored ones left out. Typing ranks them by File path matching above. The counter beside the field says how many match.
+- One row per file: file icon, name, then its folder, with the matched characters highlighted. The list is virtualized, the first row is selected after each change, and the selected row stays in view.
+- Toggles beside the title, marked while on and kept per worktree in plugin storage:
+
+| Toggle | Key | Default |
+| --- | --- | --- |
+| Hidden files | Alt H | on |
+| Ignored files | Alt I | off |
+
+- A file is hidden when its name, or a folder's on its path, starts with a dot. Ignored files are listed one by one, at most 100,000, those nearest the worktree's folder first; with more, a line says some are left out.
+- The preview, as in Text search, shows the selected file from its start.
+- Arrow down, Ctrl J or Ctrl N and Arrow up, Ctrl K or Ctrl P move the selection, wrapping. Enter or a double click closes the popup and opens the file in the editor; a click selects. Ctrl D and Ctrl U scroll the preview half a page.
 
 **Text search**
 

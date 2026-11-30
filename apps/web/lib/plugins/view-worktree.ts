@@ -72,6 +72,7 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 			git: {
 				files: () => client.request("git.files", at),
 				ignored: async () => (await client.request("git.ignored", at)).paths,
+				ignoredFiles: () => client.request("git.ignoredFiles", at),
 				changes: async () => (await client.request("git.changes", at)).changes,
 				read: (source, path) =>
 					client.request("git.read", { worktree, source, path }),
