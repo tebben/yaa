@@ -191,6 +191,13 @@ export const createAgentSessions = ({
 		const how = await launch(provider, listed(worktree).path, await off);
 		// Read again: the worktree may have been finished meanwhile.
 		const { path, index } = listed(worktree);
+		const mapping = permissionModes(provider);
+		const clientBypass = mapping?.clientBypass
+			? {
+					option: mapping.option,
+					underlying: mapping.values.risky ?? mapping.values.ask,
+				}
+			: undefined;
 		const agent = startAgentProcess({
 			launch: {
 				...how,
@@ -206,6 +213,7 @@ export const createAgentSessions = ({
 				cwd: path,
 				...(resume === undefined ? {} : { resume }),
 				meta: how.sessionMeta,
+				clientBypass,
 				log: log.forWorktree(worktree),
 				emit: emitEvent,
 			});

@@ -13,18 +13,23 @@ export const PERMISSION_MODE_LABELS: Record<PermissionMode, string> = {
 	allow: "Bypass",
 };
 
+export const CLIENT_BYPASS_VALUE = "bypass";
+
 // How a provider applies the modes: the config option that carries them
 // and, for each mode, the option's values that mean it, the best first, as
 // an agent may offer only some of them. `names` are shorter names for
-// values of the option, shown in place of the agent's own.
+// values of the option, shown in place of the agent's own. When `clientBypass`
+// is true and the agent offers no native `allow` value, core adds a `Bypass`
+// choice to `option` and auto-approves permission requests while it is active.
 export const permissionModeMapping = z.strictObject({
 	option: z.string().min(1),
 	values: z.strictObject({
-		ask: z.array(z.string()).min(1),
-		risky: z.array(z.string()).min(1),
-		allow: z.array(z.string()).min(1),
+		ask: z.array(z.string()).min(1).exactOptional(),
+		risky: z.array(z.string()).min(1).exactOptional(),
+		allow: z.array(z.string()).min(1).exactOptional(),
 	}),
 	names: z.record(z.string(), z.string().min(1)).exactOptional(),
+	clientBypass: z.boolean().exactOptional(),
 });
 
 export type PermissionModeMapping = z.infer<typeof permissionModeMapping>;
@@ -62,6 +67,16 @@ const mapped = (
 	options: readonly ConfigOption[],
 ) => options.find(({ id }) => id === mapping.option);
 
+const valuesFor = (
+	mapping: PermissionModeMapping,
+	mode: PermissionMode,
+): readonly string[] => {
+	const listed = mapping.values[mode] ?? [];
+	return mode === "allow" && mapping.clientBypass
+		? [...listed, CLIENT_BYPASS_VALUE]
+		: listed;
+};
+
 // What applying the mode takes: nothing when the option has one of its
 // values already, else the first of them the agent offers. `missing` when it
 // offers none.
@@ -74,7 +89,7 @@ export const applyPermissionMode = (
 	| { action: "set"; value: string }
 	| { action: "missing" } => {
 	const option = mapped(mapping, options);
-	const wanted = mapping.values[mode];
+	const wanted = valuesFor(mapping, mode);
 	if (typeof option?.value === "string" && wanted.includes(option.value)) {
 		return { action: "keep" };
 	}
@@ -92,6 +107,6 @@ export const currentPermissionMode = (
 	const value = mapped(mapping, options)?.value;
 	if (typeof value !== "string") return undefined;
 	return permissionMode.options.find((mode) =>
-		mapping.values[mode].includes(value),
+		valuesFor(mapping, mode).includes(value),
 	);
 };

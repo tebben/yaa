@@ -16,6 +16,7 @@ import type {
 } from "@yaa/contracts/agent-events";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
+import { CLIENT_BYPASS_VALUE } from "@yaa/contracts/permission-modes";
 import { claudeActivity } from "./normalize-claude.ts";
 import { normalizeQuestion } from "./normalize-question.ts";
 import {
@@ -32,6 +33,15 @@ export type AgentConnection = {
 	exited: Promise<string>;
 };
 
+export type ClientBypass = {
+	// The config option id (such as `mode`) that carries the synthetic Bypass
+	// choice.
+	option: string;
+	// The agent's own values to put the session on underneath Bypass, best
+	// first (such as `auto`), so the agent prompts as little as it can.
+	underlying?: readonly string[] | undefined;
+};
+
 export type AcpSessionOptions = {
 	agent: AgentConnection;
 	cwd: string;
@@ -40,6 +50,7 @@ export type AcpSessionOptions = {
 	// Sent as `_meta` with the request that opens or resumes the session,
 	// from the provider.
 	meta?: Record<string, unknown> | undefined;
+	clientBypass?: ClientBypass | undefined;
 	log: Logger;
 	emit(event: AgentEvent): void;
 };
@@ -106,6 +117,7 @@ export const openAcpSession = async ({
 	cwd,
 	resume,
 	meta,
+	clientBypass,
 	log,
 	emit,
 }: AcpSessionOptions): Promise<AcpSession> => {
@@ -116,6 +128,8 @@ export const openAcpSession = async ({
 		string,
 		(response: RequestPermissionResponse) => void
 	>();
+	// The option id to select if Bypass is turned on while a request waits.
+	const allowOption = new Map<string, string>();
 	const questions = new Map<
 		string,
 		(response: CreateElicitationResponse) => void
@@ -124,6 +138,42 @@ export const openAcpSession = async ({
 	let running = false;
 	// While `session/load` replays the history, which the chat has already.
 	let replaying = false;
+	let bypassing = false;
+	type ConfigEvent = Extract<AgentEvent, { type: "config" }>;
+	let lastConfig: ConfigEvent | undefined;
+
+	const withBypass = (event: ConfigEvent): ConfigEvent => {
+		lastConfig = event;
+		if (clientBypass === undefined) return event;
+		return {
+			...event,
+			options: event.options.map((option) => {
+				if (option.id !== clientBypass.option || option.choices === undefined) {
+					return option;
+				}
+				const hasBypass = option.choices.some(
+					({ value }) => value === CLIENT_BYPASS_VALUE,
+				);
+				return {
+					...option,
+					value: bypassing ? CLIENT_BYPASS_VALUE : option.value,
+					choices: hasBypass
+						? option.choices
+						: [
+								...option.choices,
+								{
+									value: CLIENT_BYPASS_VALUE,
+									label: "Bypass",
+									description: "Auto-approve all tool permission requests.",
+								},
+							],
+				};
+			}),
+		};
+	};
+
+	const emitEvent = (event: AgentEvent) =>
+		emit(event.type === "config" ? withBypass(event) : event);
 
 	// Answers a waiting request once, and says so with its `.resolved` event.
 	const waitFor = <R>(
@@ -185,12 +235,19 @@ export const openAcpSession = async ({
 				log.debug("agent update not used", {
 					update: params.update.sessionUpdate,
 				});
-			} else emit(event);
+			} else emitEvent(event);
 		})
-		.onRequest("session/request_permission", ({ params }) =>
-			waitFor(
+		.onRequest("session/request_permission", ({ params }) => {
+			const allow =
+				params.options.find(({ kind }) => kind === "allow_once") ??
+				params.options.find(({ kind }) => kind === "allow_always");
+			if (bypassing && allow !== undefined) {
+				return { outcome: { outcome: "selected", optionId: allow.optionId } };
+			}
+			return waitFor(
 				permissions,
-				(requestId) =>
+				(requestId) => {
+					if (allow !== undefined) allowOption.set(requestId, allow.optionId);
 					emit({
 						type: "permission",
 						requestId,
@@ -201,14 +258,18 @@ export const openAcpSession = async ({
 							name,
 							kind,
 						})),
-					}),
-				(requestId, { outcome }) => ({
-					type: "permission.resolved",
-					requestId,
-					optionId: outcome.outcome === "selected" ? outcome.optionId : null,
-				}),
-			),
-		)
+					});
+				},
+				(requestId, { outcome }) => {
+					allowOption.delete(requestId);
+					return {
+						type: "permission.resolved",
+						requestId,
+						optionId: outcome.outcome === "selected" ? outcome.optionId : null,
+					};
+				},
+			);
+		})
 		.onRequest("elicitation/create", ({ params }) => {
 			if (params.mode !== "form" || !("requestedSchema" in params)) {
 				log.warn("agent question not shown", { mode: params.mode });
@@ -300,7 +361,9 @@ export const openAcpSession = async ({
 	});
 	const { sessionId, images, deletes, steering } = created;
 	emit({ type: "capabilities", images, steering });
-	if (created.configOptions != null) emit(configEvent(created.configOptions));
+	if (created.configOptions != null) {
+		emitEvent(configEvent(created.configOptions));
+	}
 
 	const cancelPending = () => {
 		for (const resolve of permissions.values()) {
@@ -373,11 +436,41 @@ export const openAcpSession = async ({
 		},
 		async setConfig(configId, value) {
 			if (gone) throw new Error("The agent has exited");
+			if (clientBypass !== undefined && configId === clientBypass.option) {
+				if (value === CLIENT_BYPASS_VALUE) {
+					bypassing = true;
+					for (const [requestId, optionId] of [...allowOption]) {
+						permissions.get(requestId)?.({
+							outcome: { outcome: "selected", optionId },
+						});
+					}
+					const current = lastConfig?.options.find(({ id }) => id === configId);
+					const wanted = clientBypass.underlying ?? [];
+					const offered = new Set(
+						current?.choices?.map((choice) => choice.value),
+					);
+					const underlying =
+						typeof current?.value === "string" && wanted.includes(current.value)
+							? undefined
+							: wanted.find((candidate) => offered.has(candidate));
+					if (underlying !== undefined) {
+						const { configOptions } = await agent.request(
+							"session/set_config_option",
+							{ sessionId, configId, value: underlying },
+						);
+						emitEvent(configEvent(configOptions));
+					} else if (lastConfig !== undefined) {
+						emitEvent(lastConfig);
+					}
+					return;
+				}
+				bypassing = false;
+			}
 			const { configOptions } = await agent.request(
 				"session/set_config_option",
 				{ sessionId, configId, value },
 			);
-			emit(configEvent(configOptions));
+			emitEvent(configEvent(configOptions));
 		},
 		// ACP has the client answer what is still waiting as cancelled.
 		cancel() {

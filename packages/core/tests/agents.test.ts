@@ -114,6 +114,46 @@ describe("openAcpSession with the fake agent", () => {
 		).toEqual(["model", "mode"]);
 	});
 
+	it("adds a Bypass choice and auto-approves permissions when clientBypass is set", async () => {
+		const events: AgentEvent[] = [];
+		let done = () => {};
+		const session = await openAcpSession({
+			agent: {
+				stream: connectFakeAgent({ delayScale: 0 }),
+				exited: new Promise(() => {}),
+			},
+			cwd: "/repo",
+			clientBypass: { option: "mode", underlying: ["auto"] },
+			log,
+			emit: (event) => {
+				events.push(event);
+				if (event.type === "question") {
+					session.answerQuestion(event.requestId, { action: "decline" });
+				} else if (event.type === "turn.end") {
+					done();
+				}
+			},
+		});
+		const mode = () => {
+			const config = events.findLast(({ type }) => type === "config");
+			return config?.type === "config"
+				? config.options.find(({ id }) => id === "mode")
+				: undefined;
+		};
+		expect(mode()?.choices?.map(({ value }) => value)).toContain("bypass");
+		await session.setConfig("mode", "bypass");
+		expect(mode()?.value).toBe("bypass");
+		await new Promise<void>((resolve) => {
+			done = resolve;
+			session.prompt("Make the greeting friendlier", []);
+		});
+		// Permission request was auto-approved without emitting a permission event.
+		expect(events.some(({ type }) => type === "permission")).toBe(false);
+		await session.setConfig("mode", "default");
+		expect(mode()?.value).toBe("default");
+		session.close();
+	});
+
 	it("resumes a session by the agent's id, with its options", async () => {
 		const { session } = await fakeSession();
 		await session.setConfig("model", "fake-small");

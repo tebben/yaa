@@ -52,6 +52,13 @@ describe("applyPermissionMode", () => {
 				modeOption("default", ["default", "plan"]),
 			]),
 		).toEqual({ action: "missing" });
+		expect(
+			applyPermissionMode(
+				{ option: "mode", values: { ask: ["default"] } },
+				"allow",
+				[modeOption("default", ["default", "plan"])],
+			),
+		).toEqual({ action: "missing" });
 		expect(applyPermissionMode(mapping, "ask", [model])).toEqual({
 			action: "missing",
 		});
@@ -93,5 +100,21 @@ describe("currentPermissionMode", () => {
 			undefined,
 		);
 		expect(currentPermissionMode(mapping, [model])).toBe(undefined);
+	});
+
+	it("selects and reads clientBypass for allow", () => {
+		const client = {
+			option: "mode",
+			values: { ask: ["default"], risky: ["auto"] },
+			clientBypass: true,
+		};
+		expect(
+			applyPermissionMode(client, "allow", [
+				modeOption("default", ["default", "auto", "bypass"]),
+			]),
+		).toEqual({ action: "set", value: "bypass" });
+		expect(currentPermissionMode(client, [modeOption("bypass", [])])).toBe(
+			"allow",
+		);
 	});
 });
