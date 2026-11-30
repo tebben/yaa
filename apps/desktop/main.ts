@@ -131,8 +131,10 @@ app.whenReady().then(() => {
 		givePort(core, event.sender);
 	});
 	app.on("will-quit", () => {
-		pluginHost.stop();
+		// Core first: it would see a host that went as a crash, and fail what
+		// waits on it, in its chats too.
 		core.stop();
+		pluginHost.stop();
 	});
 
 	openWindow({
