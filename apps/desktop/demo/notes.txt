@@ -1,0 +1,3 @@
+Ideas
+- error recovery
+- a formatter

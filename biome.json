@@ -10,6 +10,7 @@
 			"**",
 			"!docs",
 			"!.claude",
+			"!apps/desktop/demo",
 			"!pnpm-lock.yaml",
 			"!.release-please-manifest.json",
 			"!**/*.md"

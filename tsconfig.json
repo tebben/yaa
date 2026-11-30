@@ -16,6 +16,7 @@
 		"**/dist",
 		"apps/web",
 		"packages/ui",
+		"apps/desktop/demo",
 		"apps/desktop/preload.ts",
 		"packages/plugin-api/ui.ts",
 		"plugins/*/ui.ts",

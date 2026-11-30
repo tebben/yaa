@@ -10,13 +10,12 @@
 // It finds the app of this worktree's dev instance; `--data-dir=<folder>`
 // names another, such as one started with `--user-data-dir`.
 import { readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { appOrigin } from "@yaa/contracts/app-urls";
-import { devInstance } from "@yaa/contracts/dev-instance";
 import { z } from "zod";
 import { connect, evaluate } from "./cdp.ts";
+import { devDataDir } from "./dev-data.ts";
 import { keyOf } from "./key.ts";
 import { press, type } from "./smoke/page.ts";
 
@@ -31,14 +30,7 @@ const [command, argument] = positionals;
 if (command === undefined || argument === undefined) throw new Error(USAGE);
 // pnpm runs the script in the package's folder; paths are the caller's.
 const from = process.env["INIT_CWD"] ?? process.cwd();
-const dataDir = resolve(
-	from,
-	values["data-dir"] ??
-		join(
-			process.env["XDG_CONFIG_HOME"] ?? join(homedir(), ".config"),
-			devInstance(process.env["YAA_WORKTREE_INDEX"]).name,
-		),
-);
+const dataDir = resolve(from, values["data-dir"] ?? devDataDir());
 const [port] = (
 	await readFile(join(dataDir, "DevToolsActivePort"), "utf8").catch(() => {
 		throw new Error(

@@ -13,6 +13,7 @@ Read `docs/README.md` first; it says which doc wins and where each topic lives.
 - Everything, as CI runs it: `pnpm run check:all`
 - Smoke test, which builds and launches the app and prints launch and palette open times: `pnpm run smoke` (CI runs it under `xvfb-run`)
 - Run the app in dev mode: `pnpm run dev` (Vite for the renderer, esbuild watchers for main, preload, core and plugin host; arguments go to Electron).
+- A new dev data folder gets a demo project (`apps/desktop/scripts/demo/`, files in `apps/desktop/demo/`); `--fresh` makes it again. A feature that needs something to try it on adds it there.
 - Package for Linux: `pnpm run package:linux` builds into `apps/desktop/release` (arguments pick targets, such as `AppImage deb`; rpm needs `rpmbuild`). `pnpm run smoke:package <AppImage>` smoke tests it. Releases: docs/recipes.md.
 - See what the running app shows: start it with `pnpm run dev --remote-debugging-port=0`, then `pnpm run app screenshot|eval|key|type <argument>` (`apps/desktop/scripts/app.ts`). Each worktree's dev app has its own data folder and Vite port, from `YAA_WORKTREE_INDEX`. DevTools code is exempt from the CSP, so test the policy with an injected `<script>`, not `eval`.
 

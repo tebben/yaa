@@ -3,15 +3,34 @@
 // each rebuild. The built-in plugins are built once at start and loaded
 // from the repository; rebuilding them on change comes with hot reload in
 // M3 (docs/spec/03-plugins.md).
-// Arguments are passed to Electron: pnpm run dev --remote-debugging-port=9222
+// A data folder without a database gets the demo project; --fresh removes this
+// worktree's dev data first, to get it again. Other arguments are passed to
+// Electron: pnpm run dev --remote-debugging-port=9222
 
 import { type ChildProcess, spawn } from "node:child_process";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { devInstance } from "@yaa/contracts/dev-instance";
 import { buildPlugin } from "@yaa/plugin-build";
 import { context, type Plugin } from "esbuild";
 import { createServer } from "vite";
 import { bundles, outDir, pluginDirs, pluginsRoot, webRoot } from "./bundle.ts";
+import { seedDemo } from "./demo/seed.ts";
+import { devDataDir } from "./dev-data.ts";
+
+const fresh = process.argv.includes("--fresh");
+const electronArgs = process.argv.slice(2).filter((arg) => arg !== "--fresh");
+const named = electronArgs
+	.find((arg) => arg.startsWith("--user-data-dir="))
+	?.slice("--user-data-dir=".length);
+// Only the folder that is dev mode's own is ever removed.
+if (fresh && named !== undefined) {
+	throw new Error("--fresh does not remove a folder named by --user-data-dir");
+}
+// A relative one is relative to this process's folder, as Electron's is.
+const dataDir = named === undefined ? devDataDir() : resolve(named);
+if (fresh) await rm(dataDir, { recursive: true, force: true });
+if (await seedDemo(dataDir)) console.log(`Seeded the demo in ${dataDir}`);
 
 await Promise.all(pluginDirs().map(buildPlugin));
 
@@ -28,7 +47,7 @@ let electron: ChildProcess | undefined;
 let restartTimer: NodeJS.Timeout | undefined;
 
 const startElectron = () => {
-	const args = [join(outDir, "main.js"), ...process.argv.slice(2)];
+	const args = [join(outDir, "main.js"), ...electronArgs];
 	const child = spawn("electron", args, {
 		stdio: "inherit",
 		env: {

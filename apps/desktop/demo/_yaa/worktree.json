@@ -1,0 +1,5 @@
+{
+	"copy": [".env"],
+	"setup": ["echo \"Setting up worktree $YAA_WORKTREE_INDEX\""],
+	"teardown": ["echo \"Tearing down worktree $YAA_WORKTREE_INDEX\""]
+}
