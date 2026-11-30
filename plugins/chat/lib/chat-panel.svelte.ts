@@ -2,6 +2,7 @@ import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { isTextEntry } from "@yaa/ui/focus";
+import { isWorking } from "./agent-status.ts";
 import {
 	chatStatus,
 	chatTitle,
@@ -136,9 +137,9 @@ export const createChatPanel = (panel: PanelContext) => {
 		panel.agents.restart(shown.id).catch(failed);
 	};
 
-	// Escape stops the turn; registered only while one runs.
+	// Escape stops the agent; registered only while it works.
 	$effect(() => {
-		const id = shown?.transcript.running ? shown.id : undefined;
+		const id = shown && isWorking(shown.transcript) ? shown.id : undefined;
 		if (id === undefined) return;
 		const stop = panel.commands.register("chat.stop", () => {
 			panel.agents.cancel(id).catch(failed);

@@ -13,6 +13,7 @@ export {
 	type AgentProcess,
 	startAgentProcess,
 } from "./lib/agents/agent-process.ts";
+export { claudeActivity } from "./lib/agents/normalize-claude.ts";
 export {
 	type NormalizedQuestion,
 	normalizeQuestion,
@@ -24,4 +25,4 @@ export {
 	maySwitchOff,
 	sessionContext,
 } from "./lib/agents/session-context.ts";
-export { workUnderWay } from "./lib/agents/work-under-way.ts";
+export { gone, workUnderWay } from "./lib/agents/work-under-way.ts";

@@ -88,8 +88,15 @@ describe("discover", () => {
 });
 
 describe("sessionMeta", () => {
-	it("says nothing when nothing is switched off", () => {
-		expect(sessionMeta({ mcpServers: [], skills: [] })).toBeUndefined();
+	it("asks only for activity when nothing is switched off", () => {
+		expect(sessionMeta({ mcpServers: [], skills: [] })).toEqual({
+			claudeCode: {
+				emitRawSDKMessages: [
+					{ type: "system", subtype: "session_state_changed" },
+					{ type: "system", subtype: "background_tasks_changed" },
+				],
+			},
+		});
 	});
 
 	it("denies servers and switches skills off", () => {

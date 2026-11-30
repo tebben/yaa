@@ -3,6 +3,7 @@ import Plug from "@lucide/svelte/icons/plug";
 import Plus from "@lucide/svelte/icons/plus";
 import Sparkles from "@lucide/svelte/icons/sparkles";
 import { Icon, IconButton } from "@yaa/ui";
+import { isWorking } from "./agent-status.ts";
 import ContextMeter from "./ContextMeter.svelte";
 import type {
 	ChatPanelController,
@@ -59,7 +60,7 @@ let {
 			<ContextMeter usage={transcript.usage} />
 		{/if}
 		<SendButton
-			running={transcript.running}
+			running={isWorking(transcript)}
 			hint={keys("chat.send")}
 			onsend={composer.send}
 			{onstop}

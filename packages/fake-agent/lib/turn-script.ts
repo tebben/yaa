@@ -15,6 +15,8 @@ export type TurnStep = { after: number } & (
 	| { permission: { toolCall: ToolCallUpdate; options: PermissionOption[] } }
 	| { question: { message: string; schema: ElicitationSchema } }
 	| { fail: string }
+	// A message of Claude Code's SDK, as its adapter passes one on.
+	| { claude: Record<string, unknown> }
 );
 
 // A turn the fake agent replays. Its name is the slash command that plays
@@ -24,4 +26,6 @@ export type TurnScript = {
 	description: string;
 	steps: TurnStep[];
 	stop: { reason: StopReason; usage?: Usage };
+	// What the agent does on its own after the turn, which cancelling ends.
+	later?: TurnStep[];
 };

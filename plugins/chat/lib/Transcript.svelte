@@ -2,6 +2,7 @@
 import { followEnd } from "@yaa/ui/scroll";
 import { VList, type VListHandle } from "virtua/svelte";
 import { blocks } from "./activity.ts";
+import { isWorking } from "./agent-status.ts";
 import Entry from "./Entry.svelte";
 import type { Transcript } from "./transcript.ts";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
@@ -37,7 +38,7 @@ $effect(() => view.scrolls(follow.page));
 					<Entry
 						{block}
 						{view}
-						streaming={transcript.running && index === laidOut.length - 1}
+						streaming={isWorking(transcript) && index === laidOut.length - 1}
 					/>
 				</div>
 			{/snippet}

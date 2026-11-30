@@ -96,11 +96,12 @@ A line under the last message of a response in `textMuted` at `xs`, hidden until
 - Context chips (files, issues), `@` autocomplete, `/` for commands and skills.
 - Queued messages as strips joined to the top of the composer, `menu` coloured with a hairline, each with its first line, Steer now (where the agent takes it), change and remove. The prompt's placeholder says Enter queues and, where it steers, Ctrl+Enter steers. A steered message is a bubble with a muted line under it.
 - Edited-files bar with a Review action: a strip joined to the composer's top as the queued messages are, above them, with the count, `+n -m` and a list that opens, a file icon and path on each row.
+- While the agent works or waits, a muted line at `2xs` above it, with a spinning arc in `running`.
 - Rounded (`radius.composer`) on `raised`. Under the text: attach, a menu button for each of permissions, mode, model and effort (a ghost button with its value and a chevron, whose menu opens upward from it as an overlay: the description under each value, the agent's note at its right, the current one checked), the counts of MCP servers and skills, the context meter ring, and a round send button in `accent`, which turns into stop while running.
 - Drafts survive switching worktrees.
 
 ## State colours
-Idle (muted), Running (blue), Needs attention (amber), Error (red), Done (green). State is derived from events, never stored by hand.
+Idle (muted), Running (blue), Needs attention (amber), Error (red), Done (green). State is derived from events, never stored by hand. In the left menu a running worktree's node is a slowly turning arc over a faint ring, a little larger than the other nodes, still when the system asks for reduced motion.
 
 ## Brand
 The mark is a lowercase **y** drawn as a git merge: a small filled node (main) and a larger open ring (a worktree), each on a branch line, joining at a point from which the stem bends down to the left. The ring's line starts on the ring instead of under it, so the ring stays open. Source: `docs/design/brand/mark.svg`. Wordmark "yaa" in Geist 600. Pronounced "ja". Name meaning: "yet another ADE". There are many like it, but this one is mine.

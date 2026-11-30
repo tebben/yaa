@@ -44,12 +44,11 @@ export const activate: PluginBackend["activate"] = ({
 		},
 		discover: (session) => discover(userFiles, session),
 		async spawn({ off }) {
-			const meta = sessionMeta(off);
 			return {
 				run: "module",
 				// The adapter starts this CLI, not one of its own.
 				env: { CLAUDE_CODE_EXECUTABLE: await installed() },
-				...(meta === undefined ? {} : { sessionMeta: meta }),
+				sessionMeta: sessionMeta(off),
 			};
 		},
 	});

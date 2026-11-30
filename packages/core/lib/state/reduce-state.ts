@@ -6,6 +6,10 @@ import {
 
 type Chat = {
 	turn: "idle" | "running" | "error";
+	// What its agent says apart from turns: that it works, and that background
+	// tasks it goes on after run.
+	working: boolean;
+	waiting: boolean;
 	// The permission requests and questions waiting for the user.
 	requests: ReadonlySet<string>;
 };
@@ -24,10 +28,23 @@ type WorktreeEvent = Exclude<CoreEvent, { type: "core.started" }>;
 
 const noSources: Sources = { chats: new Map(), steps: "idle", done: false };
 
-const chatIn = (turn: Chat["turn"]): Chat => ({ turn, requests: new Set() });
+const idleChat: Chat = {
+	turn: "idle",
+	working: false,
+	waiting: false,
+	requests: new Set(),
+};
 
-const chatState = ({ turn, requests }: Chat): WorktreeState =>
-	requests.size > 0 ? "attention" : turn;
+const chatState = ({
+	turn,
+	working,
+	waiting,
+	requests,
+}: Chat): WorktreeState => {
+	if (requests.size > 0) return "attention";
+	if (turn !== "idle") return turn;
+	return working || waiting ? "running" : "idle";
+};
 
 export const highestState = (states: readonly WorktreeState[]): WorktreeState =>
 	worktreeState.options.find((state) => states.includes(state)) ?? "idle";
@@ -47,7 +64,7 @@ const withChat = (
 	...sources,
 	chats: new Map(sources.chats).set(
 		id,
-		update(sources.chats.get(id) ?? chatIn("idle")),
+		update(sources.chats.get(id) ?? idleChat),
 	),
 });
 
@@ -56,11 +73,24 @@ const withRequests = (
 	id: string,
 	change: (requests: Set<string>) => void,
 ) =>
-	withChat(sources, id, ({ turn, requests }) => {
-		const next = new Set(requests);
-		change(next);
-		return { turn, requests: next };
+	withChat(sources, id, (chat) => {
+		const requests = new Set(chat.requests);
+		change(requests);
+		return { ...chat, requests };
 	});
+
+// New work takes the done mark off and moves on from failed steps.
+const movedOn = (sources: Sources): Sources => ({
+	...sources,
+	steps: sources.steps === "error" ? "idle" : sources.steps,
+	done: false,
+});
+
+// The chat as its turn starts or ends: what the agent says apart from turns
+// stays, and what a turn waited on is gone.
+const turned =
+	(turn: Chat["turn"]) =>
+	(chat: Chat): Chat => ({ ...chat, turn, requests: new Set() });
 
 const reduceWorktree = (sources: Sources, event: WorktreeEvent): Sources => {
 	switch (event.type) {
@@ -70,17 +100,23 @@ const reduceWorktree = (sources: Sources, event: WorktreeEvent): Sources => {
 			return { ...sources, steps: "idle" };
 		case "worktree.steps.failed":
 			return { ...sources, steps: "error" };
-		case "chat.turn.started": {
-			// New work takes the done mark off and moves on from failed steps.
-			const steps = sources.steps === "error" ? "idle" : sources.steps;
-			return withChat({ ...sources, steps, done: false }, event.chat, () =>
-				chatIn("running"),
-			);
-		}
+		case "chat.turn.started":
+			return withChat(movedOn(sources), event.chat, turned("running"));
 		case "chat.turn.ended":
-			return withChat(sources, event.chat, () => chatIn("idle"));
+			return withChat(sources, event.chat, turned("idle"));
 		case "chat.turn.failed":
-			return withChat(sources, event.chat, () => chatIn("error"));
+			return withChat(sources, event.chat, turned("error"));
+		case "chat.agent.working":
+			return withChat(
+				event.working ? movedOn(sources) : sources,
+				event.chat,
+				(chat) => ({ ...chat, working: event.working }),
+			);
+		case "chat.agent.waiting":
+			return withChat(sources, event.chat, (chat) => ({
+				...chat,
+				waiting: event.waiting,
+			}));
 		case "chat.request.opened":
 			return withRequests(sources, event.chat, (requests) =>
 				requests.add(event.requestId),
@@ -100,7 +136,7 @@ const restarted = ({ chats, steps, done }: Sources): Sources => ({
 	chats: new Map(
 		[...chats].map(([id, { turn }]) => [
 			id,
-			chatIn(turn === "error" ? "error" : "idle"),
+			turned(turn === "error" ? "error" : "idle")(idleChat),
 		]),
 	),
 	steps: steps === "running" ? "error" : steps,

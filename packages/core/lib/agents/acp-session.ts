@@ -16,6 +16,7 @@ import type {
 } from "@yaa/contracts/agent-events";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
+import { claudeActivity } from "./normalize-claude.ts";
 import { normalizeQuestion } from "./normalize-question.ts";
 import {
 	configEvent,
@@ -150,7 +151,33 @@ export const openAcpSession = async ({
 		resolve(response);
 	};
 
+	// What the agent last said it was doing and waiting on, so each change is
+	// one event.
+	const said = new Map<AgentEvent["type"], string>([
+		[
+			"agent.working",
+			JSON.stringify({ type: "agent.working", working: false }),
+		],
+		["agent.waiting", JSON.stringify({ type: "agent.waiting", tasks: [] })],
+	]);
+	const report = (event: AgentEvent) => {
+		const now = JSON.stringify(event);
+		if (said.get(event.type) === now) return;
+		said.set(event.type, now);
+		emit(event);
+	};
+
 	const app = client({ name: "yaa" })
+		// Claude Code's adapter passes on the SDK's messages a session asks for
+		// (docs/decisions/0074-agent-activity.md).
+		.onNotification(
+			"_claude/sdkMessage",
+			(raw: unknown) => raw,
+			({ params }) => {
+				const event = claudeActivity(params);
+				if (event !== undefined) report(event);
+			},
+		)
 		.onNotification("session/update", ({ params }) => {
 			if (replaying) return;
 			const event = normalizeUpdate(params.update);
@@ -291,6 +318,8 @@ export const openAcpSession = async ({
 		gone = true;
 		running = false;
 		cancelPending();
+		report({ type: "agent.working", working: false });
+		report({ type: "agent.waiting", tasks: [] });
 		emit({ type: "error", message: `The agent ${reason}` });
 	});
 

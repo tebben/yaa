@@ -152,6 +152,16 @@ const events = z.discriminatedUnion("type", [
 		// Whether a message can be sent into a running turn.
 		steering: z.boolean().optional(),
 	}),
+	// Whether the agent is working, in a turn or on its own, as when it goes
+	// on after a background command ended; sent as it changes, by an agent
+	// that says it.
+	z.object({ type: z.literal("agent.working"), working: z.boolean() }),
+	// The background tasks that run now, which the agent goes on after; the
+	// whole list each time it changes, by an agent that says it.
+	z.object({
+		type: z.literal("agent.waiting"),
+		tasks: z.array(z.object({ id: z.string(), description: z.string() })),
+	}),
 	// What the user sent, which starts a turn.
 	z.object({
 		type: z.literal("prompt"),
