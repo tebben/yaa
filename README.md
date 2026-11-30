@@ -14,19 +14,19 @@ Each task gets its own git worktree with its own branch, agent chats, editor tab
 - You review the changes, comment on lines and send the comments to the agent, then stage and commit in the same window.
 
 ## How it differs
-- yaa has no agent of its own. It runs the Claude Code or Copilot CLI you already use over the Agent Client Protocol and shows both in the same chat.
+- yaa has no agent of its own. It runs the Claude Code, Copilot CLI or Antigravity CLI you already use over the Agent Client Protocol and shows them in the same chat.
 - The worktree is the unit of work. An editor or a chat app usually starts from one folder or one conversation.
 - You can do everything from the keyboard, in views you lay out yourself: grids of panels, one for each way you work, shown with Alt and a number.
 - Panels such as chat, editor, git and terminal are plugins. The plugin API is unstable until M6 in `docs/plan.md`.
 - It runs on your machine. There is no hosted yaa service.
 
 ## Status
-Pre-release, in M3 of `docs/plan.md`: worktrees, agent chats with Claude Code and Copilot CLI, files, editor, terminal, git panel, diff annotations and text search work. Expect rough edges and changes between versions. Spec and design are in `docs/`; start with `docs/README.md`.
+Pre-release, in M3 of `docs/plan.md`: worktrees, agent chats with Claude Code, Copilot CLI and Antigravity CLI, files, editor, terminal, git panel, diff annotations and text search work. Expect rough edges and changes between versions. Spec and design are in `docs/`; start with `docs/README.md`.
 
 ## Install
 yaa runs on x86-64 Linux with glibc 2.35 or later (Ubuntu 22.04 or newer, and current Fedora and Arch). Each [release](https://github.com/tebben/yaa/releases/latest) has an AppImage, a deb and an rpm.
 
-You also need `git`, and the agent you want to use: [Claude Code](https://code.claude.com/docs) (`claude`) or GitHub Copilot CLI (`copilot`), signed in. Claude chats need `npm` too: the first one downloads the Claude Code adapter, which yaa may not ship.
+You also need `git`, and the agent you want to use: [Claude Code](https://code.claude.com/docs) (`claude`), GitHub Copilot CLI (`copilot`) or Antigravity CLI (`agy`), signed in. Claude chats need `npm` too: the first one downloads the Claude Code adapter, which yaa may not ship.
 
 ### AppImage (any distribution)
 ```sh

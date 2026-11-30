@@ -1,0 +1,23 @@
+{
+	"id": "antigravity",
+	"version": "0.1.0",
+	"main": "dist/main.js",
+	"contributes": {
+		"providers": [
+			{
+				"id": "antigravity",
+				"title": "Antigravity",
+				"login": "agy acp --login",
+				"capabilities": ["resume", "effort", "usage", "discovery"],
+				"permissionModes": {
+					"option": "mode",
+					"values": {
+						"ask": ["default"],
+						"risky": ["auto", "accept-edits"]
+					},
+					"clientBypass": true
+				}
+			}
+		]
+	}
+}
