@@ -6,9 +6,9 @@ import {
 	createChatStore,
 	createContextStore,
 	createEventLog,
-	createLayoutStore,
 	createPlaceStore,
 	createPluginStore,
+	createViewStore,
 	migrate,
 	migrations,
 	openDatabase,
@@ -114,22 +114,54 @@ describe("plugin store", () => {
 	});
 });
 
-describe("layout store", () => {
-	it("keeps the last layout saved for each worktree, and drops it with the worktree", () => {
+describe("view store", () => {
+	it("keeps a project's views and each worktree's active one, and drops them with what they belong to", () => {
 		const db = openDatabase(":memory:");
 		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
 			INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask');
 			INSERT INTO worktrees VALUES ('b', 'p', 'x', '/w/x', 1, 0, NULL, 'ask');`);
-		const layouts = createLayoutStore(db);
-		expect(layouts.get("a")).toBeUndefined();
-		layouts.save("a", "first");
-		layouts.save("a", "second");
-		layouts.save("b", "third");
-		expect(layouts.get("a")).toBe("second");
-		expect(layouts.get("b")).toBe("third");
+		const store = createViewStore(db);
+		expect(store.get("p")).toEqual({ views: [], active: {} });
+		const code = { id: "code", name: "Code", preset: "code", layout: null };
+		const review = { id: "two", name: "Review", preset: null, layout: "text" };
+		store.save("p", [code]);
+		store.save("p", [review, code]);
+		store.activate("a", "code");
+		store.activate("a", "two");
+		store.activate("b", "code");
+		expect(store.get("p")).toEqual({
+			views: [review, code],
+			active: { a: "two", b: "code" },
+		});
 		db.exec("DELETE FROM worktrees WHERE id = 'b'");
-		expect(layouts.get("b")).toBeUndefined();
-		expect(() => layouts.save("gone", "x")).toThrow();
+		expect(store.get("p").active).toEqual({ a: "two" });
+		expect(() => store.activate("gone", "code")).toThrow();
+		db.exec("DELETE FROM projects WHERE id = 'p'");
+		expect(store.get("p")).toEqual({ views: [], active: {} });
+	});
+});
+
+describe("migration 12, views", () => {
+	it("makes each project's newest worktree layout its first view", () => {
+		const db = new DatabaseSync(":memory:");
+		migrate(db, migrations.slice(0, 11));
+		db.exec(`
+			INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+			INSERT INTO projects VALUES ('q', '/q', 'q', 'main', 1);
+			INSERT INTO worktrees (id, project_id, branch, path, idx, created_at)
+				VALUES ('a', 'p', 'main', '/r', 0, 0), ('b', 'p', 'x', '/w/x', 1, 0),
+					('c', 'q', 'main', '/q', 0, 0);
+			INSERT INTO layouts VALUES ('a', 'old', 1), ('b', 'new', 2);
+		`);
+
+		migrate(db, migrations);
+
+		const store = createViewStore(db);
+		expect(store.get("p").views).toEqual([
+			{ id: "code", name: "Code", preset: "code", layout: "new" },
+		]);
+		expect(store.get("q").views).toEqual([]);
+		expect(tables(db)).not.toContain("layouts");
 	});
 });
 

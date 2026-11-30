@@ -10,20 +10,20 @@ import { stateBadges } from "../worktree-state.ts";
 // Core info for the selected project: the branch checked out, how far it is
 // ahead of and behind its upstream, and the uncommitted changes. At the
 // right, the last failure, such as an unreachable core or a command that
-// failed, then news of an update and the open worktree's state. Plugin chips arrive with the
+// failed, then news, such as of an update, and the open worktree's state. Plugin chips arrive with the
 // footer slots.
 let {
 	status,
 	state,
 	message,
-	update,
+	notice,
 	onaction,
 	region,
 }: {
 	status: BranchStatus | undefined;
 	state: WorktreeState | undefined;
 	message: string | undefined;
-	update: UpdateNotice | undefined;
+	notice: UpdateNotice | undefined;
 	onaction: (command: string) => void;
 	region: Attachment<HTMLElement>;
 } = $props();
@@ -50,10 +50,10 @@ let {
 		</span>
 	{/if}
 	<span class="ml-auto truncate text-state-error">{message}</span>
-	{#if update}
-		{@const action = update.action}
+	{#if notice}
+		{@const action = notice.action}
 		<span class="flex min-w-0 items-center gap-1.5">
-			<span class="truncate" title={update.text}>{update.text}</span>
+			<span class="truncate" title={notice.text}>{notice.text}</span>
 			{#if action}
 				<Button variant="ghost" onclick={() => onaction(action.command)}>
 					{action.label}

@@ -163,7 +163,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  dockview-core@8.9.1: dda8ec49cea9525672098336d3dc2e30a024296ee085d7342f9a2f7c58fc641e
+  dockview-core@8.9.1: d549196597e2e28826b04c25fd41f849aa019d502314bf648b73f2152c5d9dbb
   monaco-vim@0.4.4: 6cd9f5ac792c601999f8a151581550b1ca63cf6c2e53f20e499bb84155867968
 
 importers:
@@ -392,7 +392,7 @@ importers:
         version: 8.9.1
       dockview-core:
         specifier: 8.9.1
-        version: 8.9.1(patch_hash=dda8ec49cea9525672098336d3dc2e30a024296ee085d7342f9a2f7c58fc641e)
+        version: 8.9.1(patch_hash=d549196597e2e28826b04c25fd41f849aa019d502314bf648b73f2152c5d9dbb)
       svelte:
         specifier: ~5.59.1
         version: 5.59.1
@@ -4767,11 +4767,11 @@ snapshots:
       - electron-builder-squirrel-windows
       - supports-color
 
-  dockview-core@8.9.1(patch_hash=dda8ec49cea9525672098336d3dc2e30a024296ee085d7342f9a2f7c58fc641e): {}
+  dockview-core@8.9.1(patch_hash=d549196597e2e28826b04c25fd41f849aa019d502314bf648b73f2152c5d9dbb): {}
 
   dockview@8.9.1:
     dependencies:
-      dockview-core: 8.9.1(patch_hash=dda8ec49cea9525672098336d3dc2e30a024296ee085d7342f9a2f7c58fc641e)
+      dockview-core: 8.9.1(patch_hash=d549196597e2e28826b04c25fd41f849aa019d502314bf648b73f2152c5d9dbb)
 
   dompurify@3.4.17:
     optionalDependencies:

@@ -14,6 +14,7 @@ import {
 	coreSettings,
 	coreSettingsSections,
 	type SettingsState,
+	type ViewNames,
 } from "@yaa/contracts/settings";
 import type { IconSource } from "@yaa/ui";
 import { SvelteMap } from "svelte/reactivity";
@@ -139,6 +140,13 @@ export const createSettings = ({
 				: pluginFileUrl(page.plugin.id, page.plugin.icon);
 
 	return {
+		// Which views the header shows the names of.
+		get viewNames(): ViewNames {
+			const setting = coreSettings["appearance.viewNames"];
+			return values === undefined
+				? setting.parse(undefined)
+				: setting.parse(values["appearance.viewNames"]);
+		},
 		agents,
 		loaded,
 		get values() {

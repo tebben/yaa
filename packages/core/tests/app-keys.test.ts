@@ -128,10 +128,10 @@ const sequences = [
 		panel: global ? undefined : commands.get(command)?.panel,
 	})),
 	...manifests.flatMap(({ contributes }) =>
-		contributes.panels.flatMap(({ id, toggleKeys = [] }) =>
-			toggleKeys.map((key) => ({
+		contributes.panels.flatMap(({ id, goToKeys = [] }) =>
+			goToKeys.map((key) => ({
 				key,
-				command: `panel.toggle.${id}`,
+				command: `panel.show.${id}`,
 				panel: undefined,
 			})),
 		),

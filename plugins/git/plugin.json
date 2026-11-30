@@ -8,8 +8,9 @@
 			{
 				"id": "git",
 				"title": "Git",
+				"category": "Git",
 				"icon": "icon.svg",
-				"toggleKeys": ["leader g g", "leader v g"]
+				"goToKeys": ["leader g g"]
 			}
 		],
 		"commands": [

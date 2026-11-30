@@ -10,8 +10,8 @@ import type { Crumb } from "./crumb.ts";
 // menu, which keeps its place either way. While the menu is open the name
 // follows it and the two take the menu's width, so the project lines up with
 // the grid; while it is closed the name is hidden. Then the selected project
-// and what of it the grid shows, and at the end `end`, the panel toggles while
-// a worktree is open. Plugin slots come later.
+// and what of it the grid shows, and at the end `end`, the views while a
+// worktree is open. Plugin slots come later.
 let {
 	region,
 	menuOpen,

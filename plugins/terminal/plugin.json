@@ -125,9 +125,9 @@
 			{
 				"id": "terminal",
 				"title": "Terminal",
+				"category": "Terminal",
 				"icon": "icon.svg",
-				"showsTerminals": true,
-				"toggleKeys": ["leader v t"]
+				"showsTerminals": true
 			}
 		],
 		"settings": {

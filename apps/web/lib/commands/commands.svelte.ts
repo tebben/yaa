@@ -19,6 +19,9 @@ type AppKeysSetting =
 export type Command = {
 	id: string;
 	title?: string;
+	// The title as it reads now, for a command whose name follows what it
+	// acts on; `title` stands in when it says nothing.
+	label?(): string | undefined;
 	category?: string;
 	// Its row's icon in the leader menu, in place of its group's.
 	icon?: IconSource;
@@ -197,11 +200,14 @@ export const createCommands = ({
 		run,
 		// The commands the palette lists in this context, in registration order.
 		listed(now: Context): PaletteEntry[] {
-			return [...registry.values()].flatMap(({ id, title, category, holds }) =>
-				title === undefined || !holds(now)
-					? []
-					: [category === undefined ? { id, title } : { id, title, category }],
-			);
+			return [...registry.values()].flatMap((command) => {
+				const { id, category, holds } = command;
+				if (command.title === undefined || !holds(now)) return [];
+				const title = command.label?.() ?? command.title;
+				return [
+					category === undefined ? { id, title } : { id, title, category },
+				];
+			});
 		},
 		keysFor(id: string): readonly string[] {
 			return keymap.keysFor(id);
@@ -224,7 +230,8 @@ export const createCommands = ({
 						return { key, count, sequence: `${sequence} ${key}` };
 					}
 					const found = registry.get(next.command);
-					const { icon, title = next.command } = found ?? {};
+					const icon = found?.icon;
+					const title = found?.label?.() ?? found?.title ?? next.command;
 					return {
 						key,
 						command: {

@@ -21,7 +21,7 @@ Lands in: M3.
 
 **Text search**
 
-A popup over the active worktree, part of the editor plugin, which owns Monaco (`03-plugins.md`, Overlays; look in `docs/design/ui.md`). It adds no panel and no panel bar icon.
+A popup over the active worktree, part of the editor plugin, which owns Monaco (`03-plugins.md`, Overlays; look in `docs/design/ui.md`). It adds no panel.
 
 - Ctrl Shift S, or Search in files in the palette, opens it whenever a worktree's grid is on screen, with focus anywhere, Monaco and the terminal included. Escape or a click on the backdrop closes it and gives focus back to where it was.
 - The popup opens with focus in the search field. Enter moves it to the matches, where J and K move the selection and typing does nothing; I or / moves it back. Clicking a row, a toggle or the preview leaves focus where it is. With no matches, focus stays in or returns to the field.
@@ -68,7 +68,7 @@ A popup over the active worktree, part of the editor plugin, which owns Monaco (
 
 - Terminals open from the palette or a key, as tabs in the terminal panel's header, one or more per worktree, each running the user's shell (`$SHELL`, or `/bin/sh`) with the worktree as its first directory. A tab shows the program in the foreground, and the folder when that is not the worktree's. A shell gets the app's environment without Electron's and yaa's own variables, with `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=yaa` and `YAA_WORKTREE_INDEX` (see `02-worktrees.md`).
 - A panel that opens with no terminal makes one. A terminal closes with its tab, by command, or when its shell exits; closing it ends its program without asking. Closing the panel, or switching worktrees, leaves the terminals running. Finishing a worktree or removing its project ends them.
-- Keys: Ctrl backquote goes to the terminal and Ctrl Shift backquote opens a new one, both opening the panel if needed; Ctrl PageDown and Ctrl PageUp go to the next and previous terminal; Ctrl Shift W closes it; Ctrl Shift C copies the selection and Ctrl Shift V pastes. In insert mode every other key goes to its program, except the ones the app keeps (see Keyboard model in `01-ui-layout-theming.md`).
+- Keys: Ctrl backquote goes to the terminal and Ctrl Shift backquote opens a new one, both going to the panel, in whichever view has it; Ctrl PageDown and Ctrl PageUp go to the next and previous terminal; Ctrl Shift W closes it; Ctrl Shift C copies the selection and Ctrl Shift V pastes. In insert mode every other key goes to its program, except the ones the app keeps (see Keyboard model in `01-ui-layout-theming.md`).
 - A focused terminal is in insert mode or normal mode, as a text field is edited or parked:
   - In normal mode no key reaches the program and every key acts as it would on any panel, the leader included. The `inputFocus` context key does not hold, and the cursor is hollow.
   - Focus landing on the terminal by a focus or tab key is in normal mode. Enter or I goes to insert mode, as does a click. Focus terminal, New terminal and a command that shows a terminal to type in, such as sign-in, start in insert mode.

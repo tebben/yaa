@@ -25,7 +25,7 @@ export const DELETE_FILE: Key = {
 export const fileRow = (path: string) =>
 	`(${DOCK}).querySelector('[aria-label="Files"] button[title="${path}"]')`;
 
-// In the files panel the panel bar opened: a file made outside the app appears,
+// In the files panel the palette opened: a file made outside the app appears,
 // and one is created and deleted by keys.
 export const useFilesPanel = async (page: Connection, repo: string) => {
 	await waitFor(page, `(${DOCK}).querySelector('[aria-label="Files"]')`);

@@ -258,8 +258,8 @@
 			{
 				"id": "chat",
 				"title": "Chat",
-				"icon": "icon.svg",
-				"toggleKeys": ["leader v c"]
+				"category": "Agent",
+				"icon": "icon.svg"
 			}
 		]
 	}

@@ -91,7 +91,7 @@ export const openProject = async (page: Connection) => {
 	await press(page, ESCAPE);
 	await waitFor(page, `${SEARCH}.value === ""`);
 	await clickElement(page, menuButton("main"));
-	await waitFor(page, `document.querySelector('[aria-label="Panels"]')`);
+	await waitFor(page, `document.querySelector('[aria-label="Views"]')`);
 };
 
 export const HEADER = `document.querySelector("header")`;

@@ -3,7 +3,8 @@
 // project (added beforehand: the system's folder picker cannot be driven),
 // its overview opens, search finds it, its main checkout opens, the leader
 // menu runs a command, a worktree
-// is created and finished, the panel bar opens the files panel at the right edge,
+// is created and finished, the palette opens the files panel at the right edge,
+// a new view takes panels and is deleted and restored,
 // which filters on /, follows the folder and makes and deletes a file, a file
 // opens from it in the editor, is edited and saved with vim keys, and another
 // by quick open, Space opens the leader menu in vim's normal mode and in the
@@ -38,7 +39,7 @@ import {
 import { useMarkdownPreview } from "./smoke/markdown.ts";
 import { waitFor } from "./smoke/page.ts";
 import { paletteOpenMs, runPluginCommand } from "./smoke/palette.ts";
-import { checkPanelBarPlacement } from "./smoke/panels.ts";
+import { checkPanelPlacement, DOCK } from "./smoke/panels.ts";
 import {
 	addRepo,
 	createAndFinishWorktree,
@@ -63,6 +64,7 @@ import {
 	SWITCH_TARGET_MS,
 	WARM_LAUNCHES,
 } from "./smoke/timing.ts";
+import { useViews } from "./smoke/views.ts";
 
 const dataDir = await mkdtemp(join(tmpdir(), "yaa-smoke-"));
 const logFile = join(dataDir, "logs", "yaa.log");
@@ -82,8 +84,8 @@ try {
 	console.log(
 		"A worktree was created, set up, settled, reopened, torn down and finished.",
 	);
-	await checkPanelBarPlacement(first.page);
-	console.log("The panel bar opened a panel at the right edge.");
+	await checkPanelPlacement(first.page);
+	console.log("The palette opened a panel at the right edge.");
 	await useSettings(first.page, dataDir);
 	console.log(
 		"A setting changed the page and settings.json, and reset; the agents showed.",
@@ -104,6 +106,10 @@ try {
 	console.log("The terminal's normal mode gave Space to the leader menu.");
 	await useSearch(first.page, join(dataDir, "repo"));
 	console.log("Text search found a line from the terminal and opened it.");
+	await useViews(first.page);
+	console.log(
+		"A new view took panels, kept the editor, and was deleted and restored.",
+	);
 	await runPluginCommand(first.page, logFile);
 	console.log("The palette ran the hello plugin's command.");
 	await playFakeTurn(first.page);
@@ -111,7 +117,11 @@ try {
 	await readMarkdownTurn(first.page, join(dataDir, "repo"));
 	console.log("A slash command's markdown reply opened a file.");
 	const streamed = await streamInWorktree(first.page);
-	console.log("A second worktree opened and streamed a long reply.");
+	// The files panel the main checkout opened is the project's view's.
+	await waitFor(first.page, `(${DOCK}).querySelector('[aria-label="Files"]')`);
+	console.log(
+		"A second worktree opened with the project's view and streamed a long reply.",
+	);
 	const switchTimes = await atDesktopSize(first.page, async () => {
 		const times: number[] = [];
 		for (let round = 0; round < SWITCH_ROUNDS; round += 1) {

@@ -1,6 +1,6 @@
 # 0047 Panel bar in the header
 
-Status: decided, 2026-11-26. Supersedes the rail in `docs/decisions/0026-lighter-grid.md`.
+Status: superseded by `docs/decisions/0069-views.md`, 2026-11-30. Decided 2026-11-26, superseding the rail in `docs/decisions/0026-lighter-grid.md`.
 
 Context: the right rail, a card on the grid with one toggle per panel kind, took a column of the window's width for nine 32px buttons and left the rest of that column empty.
 

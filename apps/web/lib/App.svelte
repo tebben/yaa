@@ -2,19 +2,20 @@
 import Settings from "@lucide/svelte/icons/settings";
 import { keyParts } from "@yaa/commands/key-chord";
 import { IconButton, TooltipProvider } from "@yaa/ui";
+import DockStack from "./DockStack.svelte";
 import { LeaderMenu } from "./leader/index.ts";
 import { OverlayHost } from "./overlays/index.ts";
 import { Palette } from "./palette/index.ts";
 import { setPluginPanels } from "./plugins/index.ts";
 import { ProjectMenu, ProjectOverview } from "./projects/index.ts";
 import { SettingsMenu, SettingsScreen } from "./settings/index.ts";
-import { Footer, Header, LeftMenu, PanelBar } from "./shell/index.ts";
-import WorktreeDock from "./WorktreeDock.svelte";
+import { Footer, Header, LeftMenu } from "./shell/index.ts";
+import { ViewBar } from "./views/index.ts";
 import type { Workbench } from "./workbench.svelte.ts";
 
 let { workbench }: { workbench: Workbench } = $props();
 const {
-	layouts,
+	views,
 	regions,
 	commands,
 	palette,
@@ -29,16 +30,14 @@ setPluginPanels({
 		workbench.plugins.panels.mount(kind, worktree, frame),
 });
 
-// The window is interactive once a dock is on screen: the launch time the
-// smoke test measures (docs/spec/12-stack-packaging.md).
+// A dock on screen makes the window interactive: the launch time the smoke
+// test measures (docs/spec/12-stack-packaging.md).
 $effect(() => {
 	if (workbench.dock) performance.mark("yaa:interactive");
 });
 
-const shortcut = (id: string) => {
-	const [key] = commands.keysFor(id);
-	return key === undefined ? undefined : keyParts(key);
-};
+const shortcut = (id: string) =>
+	commands.keysFor(id).slice(0, 1).map(keyParts)[0];
 </script>
 
 <!-- A click hides the focus edge until a key moves focus again. -->
@@ -87,13 +86,16 @@ const shortcut = (id: string) => {
 			crumbs={settings.open ? settings.crumbs : projects.crumbs}
 		>
 			{#snippet end()}
-				{#if projects.view === "worktree" && !settings.open}
-					<PanelBar
-						kinds={layouts.kinds}
-						open={workbench.dock?.open ?? []}
-						shortcut={(kind) => shortcut(`panel.toggle.${kind}`)}
-						ontoggle={(kind) => commands.run(`panel.toggle.${kind}`)}
-						onpeek={(kind) => workbench.dock?.peek(kind)}
+				{@const worktree = workbench.onScreen}
+				{#if worktree !== undefined}
+					<ViewBar
+						{worktree}
+						views={views.of(worktree)}
+						current={views.current(worktree)}
+						names={settings.viewNames}
+						shortcut={(position) => shortcut(`view.show.${position + 1}`)}
+						newShortcut={shortcut("view.new")}
+						actions={workbench.viewActions}
 					/>
 				{/if}
 			{/snippet}
@@ -113,24 +115,18 @@ const shortcut = (id: string) => {
 					Add a project, or pick one in the left menu.
 				</p>
 			{/if}
-			<!-- Every opened worktree keeps its dock while hidden, so its panels
-			     keep their state. -->
-			{#each layouts.docks as [id, dock] (id)}
-				<div
-					class={[
-						"size-full",
-						(settings.open || projects.worktree?.id !== id) && "hidden",
-					]}
-				>
-					<WorktreeDock worktree={id} {dock} />
-				</div>
-			{/each}
+			<DockStack
+				{views}
+				onScreen={workbench.onScreen}
+				addKeys={shortcut("panel.add")}
+				onadd={() => commands.run("panel.add")}
+			/>
 		</main>
 		<Footer
 			status={projects.status}
 			state={projects.worktree && projects.stateOf(projects.worktree.id)}
 			message={workbench.failure}
-			update={workbench.updates.notice}
+			notice={workbench.notice}
 			onaction={commands.run}
 			region={regions.region("footer", "horizontal")}
 		/>

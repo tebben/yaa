@@ -3,7 +3,10 @@
 One line per term. Code, specs and agents use these names; add a term when a new concept needs a fixed name.
 
 - **Project:** a git repository added to yaa by folder.
-- **Worktree:** a git worktree of a project; the unit of work, with its own branch, layout, terminals, chats and usage.
+- **Worktree:** a git worktree of a project; the unit of work, with its own branch, panels, terminals, chats and usage.
+- **View:** one of a project's named grids of panels, which its worktrees share.
+- **Panel:** a plugin's part of the grid, such as the editor; a worktree has at most one of a kind, shown by every view that has the kind.
+- **Preset:** a layout a view can start with.
 - **Default branch:** the project's main branch, shown as the trunk in the left menu.
 - **Main checkout:** the project's own folder, where the default branch is checked out; its first worktree, with index 0, which cannot be finished.
 - **Finish:** putting a worktree away: settling it, or removing its folder and optionally deleting its branch.

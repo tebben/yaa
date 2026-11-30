@@ -31,8 +31,9 @@
 			{
 				"id": "debug",
 				"title": "Debug",
+				"category": "App",
 				"icon": "icon.svg",
-				"toggleKeys": ["leader d d", "leader v d"]
+				"goToKeys": ["leader d d"]
 			}
 		],
 		"keybindings": [

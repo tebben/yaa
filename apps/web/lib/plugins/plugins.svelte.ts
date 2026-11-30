@@ -38,6 +38,8 @@ type PluginsOptions = {
 	openWorktree(): string | undefined;
 	// A worktree's dock, once it is there.
 	dock(worktree: string): DockController | undefined;
+	// Brings a panel of the worktree into view, in whichever view has it.
+	reveal(worktree: string, kind: string, takeOver: boolean): void;
 	overlays: {
 		// The overlay that is open, if one is.
 		openId(): string | undefined;
@@ -63,6 +65,7 @@ export const createPlugins = ({
 	worktree,
 	openWorktree,
 	dock,
+	reveal,
 	overlays,
 	pick,
 	keysFor,
@@ -118,22 +121,20 @@ export const createPlugins = ({
 	};
 
 	const openDocument = (worktree: string, file: OpenDocument) => {
-		const shown = dock(worktree);
-		if (opener === undefined || shown === undefined) {
+		if (opener === undefined || dock(worktree) === undefined) {
 			report(`Nothing can open ${file.target.path}`);
 			return;
 		}
-		shown.show(opener, file.focus ?? true);
+		reveal(worktree, opener, file.focus ?? true);
 		panelFiles.deliver(worktree, opener, file);
 	};
 
 	const showTerminal = (worktree: string, terminal: string) => {
-		const shown = dock(worktree);
-		if (terminalPanel === undefined || shown === undefined) {
+		if (terminalPanel === undefined || dock(worktree) === undefined) {
 			report("No panel shows terminals");
 			return;
 		}
-		shown.show(terminalPanel, true);
+		reveal(worktree, terminalPanel, true);
 		shownTerminals.deliver(worktree, terminalPanel, terminal);
 	};
 
@@ -250,6 +251,7 @@ export const createPlugins = ({
 								panel.id,
 								{
 									title: panel.title,
+									category: panel.category,
 									icon: pluginFileUrl(id, panel.icon),
 									component: PluginPanel,
 								},
@@ -264,7 +266,7 @@ export const createPlugins = ({
 			const file = (path: string) => pluginFileUrl(plugin, path);
 			return {
 				commands: contributes.commands.map(
-					({ panel, overlay, reveal, icon, ...listed }): Command => {
+					({ panel, overlay, reveal: reveals, icon, ...listed }): Command => {
 						const shown =
 							icon ?? contributes.panels.find(({ id }) => id === panel)?.icon;
 						const command = {
@@ -276,9 +278,11 @@ export const createPlugins = ({
 							const target = () => {
 								const open = openWorktree();
 								if (open === undefined) return undefined;
-								const there = reveal
+								// A panel that waits for its view handles nothing.
+								const there = reveals
 									? dock(open) !== undefined
-									: viewCommands.handles(open, command.id);
+									: viewCommands.handles(open, command.id) &&
+										dock(open)?.open.includes(panel);
 								return there ? open : undefined;
 							};
 							return {
@@ -288,7 +292,7 @@ export const createPlugins = ({
 								run: () => {
 									const open = target();
 									if (open === undefined) return;
-									if (reveal) dock(open)?.show(panel, true);
+									if (reveals) reveal(open, panel, true);
 									viewCommands.deliver(open, command.id);
 								},
 							};
@@ -297,7 +301,8 @@ export const createPlugins = ({
 							const target = () => {
 								const shown = overlays.onScreen();
 								if (shown === undefined) return undefined;
-								const there = reveal || viewCommands.handles(shown, command.id);
+								const there =
+									reveals || viewCommands.handles(shown, command.id);
 								return there ? shown : undefined;
 							};
 							return {
@@ -313,7 +318,7 @@ export const createPlugins = ({
 								run: () => {
 									const shown = target();
 									if (shown === undefined) return;
-									if (reveal) overlays.show(overlay);
+									if (reveals) overlays.show(overlay);
 									viewCommands.deliver(shown, command.id);
 								},
 							};
@@ -334,11 +339,8 @@ export const createPlugins = ({
 				),
 				keybindings: [
 					...contributes.keybindings,
-					...contributes.panels.flatMap(({ id, toggleKeys = [] }) =>
-						toggleKeys.map((key) => ({
-							key,
-							command: `panel.toggle.${id}`,
-						})),
+					...contributes.panels.flatMap(({ id, goToKeys = [] }) =>
+						goToKeys.map((key) => ({ key, command: `panel.show.${id}` })),
 					),
 				],
 				keyGroups: contributes.keyGroups.map((group) => ({

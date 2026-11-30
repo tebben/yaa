@@ -10,7 +10,9 @@ const hello = {
 	contributes: {
 		commands: [{ id: "hello.greet", title: "Say hello" }],
 		keybindings: [{ key: "ctrl+alt+h", command: "hello.greet" }],
-		panels: [{ id: "hello", title: "Hello", icon: "icon.svg" }],
+		panels: [
+			{ id: "hello", title: "Hello", category: "App", icon: "icon.svg" },
+		],
 	},
 };
 
@@ -128,7 +130,9 @@ describe("plugin manifest schema", () => {
 			}),
 		).toContain("Command hello.greet is listed twice");
 		expect(
-			contributes({ panels: [{ id: "chat", title: "Chat", icon: "i.svg" }] }),
+			contributes({
+				panels: [{ id: "chat", title: "Chat", category: "App", icon: "i.svg" }],
+			}),
 		).toContain("Expected hello or hello.<name>");
 	});
 

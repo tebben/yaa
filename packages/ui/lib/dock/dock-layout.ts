@@ -78,3 +78,67 @@ const json = (text: string): unknown => {
 // format fails the typecheck.
 export const parseDockLayout = (text: string): DockLayout | undefined =>
 	dockLayout.safeParse(json(text)).data;
+
+// The kinds of a saved layout's panels, which are their ids; undefined when
+// the text is not a layout.
+export const layoutKinds = (text: string): string[] | undefined => {
+	const layout = parseDockLayout(text);
+	return layout && Object.keys(layout.panels);
+};
+
+// A layout described as columns of panels, left to right, each from the top
+// down. A column's width and a panel's height are shares of their siblings'.
+export type DockColumn = {
+	width: number;
+	panels: readonly { kind: string; height: number }[];
+};
+
+// The grid's size the shares are laid out in; dockview scales it to the
+// window.
+const NOMINAL = 1000;
+
+const shares = <T>(items: readonly T[], share: (item: T) => number) => {
+	const total = items.reduce((sum, item) => sum + share(item), 0);
+	return items.map((item) => ({ item, size: (share(item) / total) * NOMINAL }));
+};
+
+// The columns as a layout the dock restores; `title` names a panel's tab.
+export const columnsLayout = (
+	columns: readonly DockColumn[],
+	title: (kind: string) => string,
+): DockLayout => {
+	const leaf = (kind: string, size: number): GridNode => ({
+		type: "leaf",
+		data: { id: kind, views: [kind], activeView: kind },
+		size,
+	});
+	const root = shares(columns, ({ width }) => width).map(
+		({ item: { panels }, size }): GridNode => {
+			const [only] = panels;
+			if (panels.length === 1 && only) return leaf(only.kind, size);
+			return {
+				type: "branch",
+				data: shares(panels, ({ height }) => height).map((panel) =>
+					leaf(panel.item.kind, panel.size),
+				),
+				size,
+			};
+		},
+	);
+	return {
+		grid: {
+			root: { type: "branch", data: root, size: NOMINAL },
+			width: NOMINAL,
+			height: NOMINAL,
+			orientation: Orientation.HORIZONTAL,
+		},
+		panels: Object.fromEntries(
+			columns
+				.flatMap(({ panels }) => panels)
+				.map(({ kind }) => [
+					kind,
+					{ id: kind, contentComponent: kind, title: title(kind) },
+				]),
+		),
+	};
+};

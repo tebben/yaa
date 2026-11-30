@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDockLayout } from "../dock.ts";
+import { columnsLayout, parseDockLayout } from "../dock.ts";
 
 const leaf = (id: string, views: string[], size: number) => ({
 	type: "leaf",
@@ -60,5 +60,31 @@ describe("parseDockLayout", () => {
 		expect(
 			parseDockLayout(JSON.stringify({ ...saved, panels })),
 		).toBeUndefined();
+	});
+});
+
+describe("columns layout", () => {
+	it("is a layout the dock restores, sized by the shares", () => {
+		const layout = columnsLayout(
+			[
+				{
+					width: 1,
+					panels: [
+						{ kind: "files", height: 3 },
+						{ kind: "git", height: 1 },
+					],
+				},
+				{ width: 3, panels: [{ kind: "chat", height: 1 }] },
+			],
+			(kind) => kind.toUpperCase(),
+		);
+		expect(parseDockLayout(JSON.stringify(layout))).toEqual(layout);
+		expect(layout.grid.root).toMatchObject({
+			data: [
+				{ size: 250, data: [{ size: 750 }, { size: 250 }] },
+				{ size: 750, data: { views: ["chat"] } },
+			],
+		});
+		expect(layout.panels["git"]?.title).toBe("GIT");
 	});
 });

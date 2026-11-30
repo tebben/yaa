@@ -124,6 +124,12 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 		get canRewrite() {
 			return canRewrite();
 		},
+		get canTurn() {
+			return source?.turn !== undefined;
+		},
+		turn(side: "left" | "right" | "up" | "down") {
+			source?.turn?.(side);
+		},
 		async rewrite() {
 			const step = source?.rewrite;
 			if (step === undefined || !canRewrite()) return;

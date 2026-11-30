@@ -1,6 +1,6 @@
 import { List } from "@lucide/svelte";
 import type { ListNavigation } from "@yaa/plugin-api/ui";
-import type { DockController, DockDirection, PanelKind } from "@yaa/ui/dock";
+import type { DockController, DockDirection } from "@yaa/ui/dock";
 import { isParked, park, unpark } from "@yaa/ui/focus";
 import { type Command, overlayLayer } from "./commands/index.ts";
 import type { RegionsController } from "./focus/index.ts";
@@ -8,7 +8,7 @@ import type { OverlaysController } from "./overlays/index.ts";
 import type { PaletteController } from "./palette/index.ts";
 
 type AppCommandsOptions = {
-	// Undefined until core has returned the saved layout.
+	// Undefined until core has returned the project's views.
 	dock(): DockController | undefined;
 	palette: PaletteController;
 	overlays: OverlaysController;
@@ -90,6 +90,12 @@ export const appCommands = ({
 		enabled: () => palette.canRewrite,
 		run: () => void palette.rewrite(),
 	},
+	...directions.map((direction) => ({
+		id: `palette.turn.${direction}`,
+		layer: inPalette,
+		enabled: () => palette.canTurn,
+		run: () => palette.turn(direction),
+	})),
 	// The app's own, so an overlay that failed to load or threw still closes.
 	{
 		id: "overlay.close",
@@ -190,23 +196,4 @@ export const appCommands = ({
 		category: "Panel",
 		run: () => dock()?.toggleActiveFullScreen(),
 	},
-	{
-		id: "layout.reset",
-		title: "Reset layout",
-		category: "Layout",
-		run: () => dock()?.reset(),
-	},
 ];
-
-// One toggle per panel kind, once the kinds plugins contribute are known.
-export const panelCommands = (
-	kinds: ReadonlyMap<string, PanelKind>,
-	dock: () => DockController | undefined,
-): Command[] =>
-	[...kinds].map(([kind, { title, icon }]) => ({
-		id: `panel.toggle.${kind}`,
-		title: `Toggle ${title} panel`,
-		category: "Panel",
-		icon,
-		run: () => dock()?.toggle(kind),
-	}));
