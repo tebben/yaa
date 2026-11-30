@@ -43,6 +43,7 @@ export const createQuickOpen = (overlay: OverlayContext) => {
 		readingIgnored = true;
 		overlay.git.ignoredFiles().then((listed) => {
 			ignored = listed;
+			selected = 0;
 		}, fail);
 	};
 
