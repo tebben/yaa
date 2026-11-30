@@ -49,6 +49,8 @@ These are proposed targets, measured from milestone 1 on. The smoke test (`docs/
 - Virtualize long lists: transcripts, file trees, diffs, issue lists.
 - Highlight lazily and off the critical path, with a plain-text fallback for large files.
 - Load plugins on their activation events, not at startup.
+- Keep the compiled code of the app's and the plugins' JavaScript between launches.
+- Read stored history when something shows it, not at startup.
 - Keep agent, git and file-watching work out of the renderer; the UI only subscribes to events.
 
 ## Packaging and distribution (Linux first)

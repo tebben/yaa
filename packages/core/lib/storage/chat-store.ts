@@ -8,16 +8,24 @@ export type StoredChat = {
 	provider: string;
 	// The agent's own id for the session, which resuming it takes.
 	agentSession: string;
-	events: AgentEvent[];
 };
 
 // Chats and their events, which go with their worktree
 // (docs/spec/11-platform-services.md). Each event is checked on its way out,
 // as the event log's are.
 export type ChatStore = {
-	// Every chat, oldest first, with its events in order.
+	// Every chat, oldest first.
 	all(): StoredChat[];
-	add(chat: Omit<StoredChat, "events">): void;
+	// A chat's events, in order.
+	events(chat: string): AgentEvent[];
+	// The chat's latest event of one of `types`, without reading the others.
+	last(
+		chat: string,
+		types: readonly AgentEvent["type"][],
+	): AgentEvent | undefined;
+	// How many events the chat has, which is the next one's number.
+	count(chat: string): number;
+	add(chat: StoredChat): void;
 	// The agent's id for the chat's session, once it is another one.
 	setAgentSession(chat: string, agentSession: string): void;
 	// The event numbered `seq`, which is how many the chat had before it.
@@ -30,7 +38,11 @@ const chatRow = z.object({
 	provider: z.string(),
 	agent_session: z.string(),
 });
-const eventRow = z.object({ chat_id: z.string(), event: z.string() });
+const eventRow = z.object({ event: z.string() });
+const countRow = z.object({ count: z.number() });
+
+const parseEvent = (raw: unknown) =>
+	agentEvent.parse(JSON.parse(eventRow.parse(raw).event));
 
 export const createChatStore = (
 	db: DatabaseSync,
@@ -40,7 +52,14 @@ export const createChatStore = (
 		"SELECT id, worktree_id, provider, agent_session FROM chats ORDER BY created_at, rowid",
 	);
 	const selectEvents = db.prepare(
-		"SELECT chat_id, event FROM chat_events ORDER BY chat_id, seq",
+		"SELECT event FROM chat_events WHERE chat_id = ? ORDER BY seq",
+	);
+	// Walks back from the chat's end, which is where such an event is.
+	const selectLast = db.prepare(
+		"SELECT event FROM chat_events WHERE chat_id = ? AND event ->> 'type' IN (SELECT value FROM json_each(?)) ORDER BY seq DESC LIMIT 1",
+	);
+	const selectCount = db.prepare(
+		"SELECT coalesce(max(seq) + 1, 0) AS count FROM chat_events WHERE chat_id = ?",
 	);
 	const insertChat = db.prepare(
 		"INSERT INTO chats (id, worktree_id, provider, agent_session, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -56,14 +75,6 @@ export const createChatStore = (
 			updateSession.run(agentSession, chat);
 		},
 		all() {
-			const events = new Map<string, AgentEvent[]>();
-			for (const raw of selectEvents.all()) {
-				const row = eventRow.parse(raw);
-				const event = agentEvent.parse(JSON.parse(row.event));
-				const list = events.get(row.chat_id);
-				if (list === undefined) events.set(row.chat_id, [event]);
-				else list.push(event);
-			}
 			return selectChats.all().map((raw) => {
 				const row = chatRow.parse(raw);
 				return {
@@ -71,9 +82,18 @@ export const createChatStore = (
 					worktree: row.worktree_id,
 					provider: row.provider,
 					agentSession: row.agent_session,
-					events: events.get(row.id) ?? [],
 				};
 			});
+		},
+		events(chat) {
+			return selectEvents.all(chat).map(parseEvent);
+		},
+		last(chat, types) {
+			const found = selectLast.get(chat, JSON.stringify(types));
+			return found === undefined ? undefined : parseEvent(found);
+		},
+		count(chat) {
+			return countRow.parse(selectCount.get(chat)).count;
 		},
 		add({ id, worktree, provider, agentSession }) {
 			insertChat.run(id, worktree, provider, agentSession, now());

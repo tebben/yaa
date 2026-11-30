@@ -39,7 +39,9 @@ export const createAgentRequests = ({
 	"agent.start": async ({ worktree, provider }) => ({
 		sessionId: await agents.start(worktree, provider),
 	}),
-	"agent.sessions": () => ({ sessions: agents.list() }),
+	"agent.sessions": ({ worktree }) => ({
+		sessions: agents.list(worktree),
+	}),
 	"agent.prompt": async ({ sessionId, text, attachments }) => {
 		await agents.prompt(sessionId, text, attachments);
 		return {};

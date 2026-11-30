@@ -10,6 +10,9 @@ export const openDatabase = (path: string): DatabaseSync => {
 	if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
 	const db = new DatabaseSync(path);
 	db.exec("PRAGMA journal_mode = WAL");
+	// Commits do not wait for the disk, which would hold up the core on every
+	// event of a streaming turn (docs/decisions/0068-startup-and-streaming.md).
+	db.exec("PRAGMA synchronous = NORMAL");
 	db.exec("PRAGMA foreign_keys = ON");
 	migrate(db, migrations);
 	return db;

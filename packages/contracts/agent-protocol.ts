@@ -61,10 +61,10 @@ export const agentRequests = {
 		params: z.object({ worktree: z.string(), provider: z.string() }),
 		result: z.object({ sessionId: z.string() }),
 	},
-	// Every session with the events it has sent so far; `agent.event`
-	// carries the ones that follow.
+	// The worktree's sessions with the events each has sent so far;
+	// `agent.event` carries the ones that follow.
 	"agent.sessions": {
-		params: z.object({}),
+		params: z.object({ worktree: z.string() }),
 		result: z.object({
 			sessions: z.array(
 				z.object({

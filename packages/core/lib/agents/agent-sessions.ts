@@ -15,12 +15,12 @@ import {
 import type { Worktree } from "@yaa/contracts/projects";
 import type { SwitchedOff } from "@yaa/contracts/providers";
 import { chatEvent } from "../state/chat-event.ts";
-import type { ChatStore } from "../storage/chat-store.ts";
+import type { ChatStore, StoredChat } from "../storage/chat-store.ts";
 import { type AcpSession, openAcpSession } from "./acp-session.ts";
 import type { SessionOpening } from "./agent-context.ts";
 import type { AgentLaunch } from "./agent-launch.ts";
 import { type AgentProcess, startAgentProcess } from "./agent-process.ts";
-import { workUnderWay } from "./work-under-way.ts";
+import { WORK_EVENTS, workUnderWay } from "./work-under-way.ts";
 
 export type AgentSessionsOptions = {
 	// What a session of the provider's agent in the worktree opens with.
@@ -106,16 +106,31 @@ export const createAgentSessions = ({
 		});
 	};
 
+	// A stored chat, whose events are read when something first needs them, so
+	// starting does not wait for the whole history.
+	const restore = ({ id, ...stored }: StoredChat): Chat => {
+		let events: AgentEvent[] | undefined;
+		return {
+			...stored,
+			get events() {
+				events ??= store.events(id);
+				return events;
+			},
+		};
+	};
+
 	// What yaa was doing in a chat when it last closed is over. No client is
 	// connected yet, and the event log's restart says the same for the
 	// worktree's state (docs/decisions/0028-worktree-state-sources.md).
-	for (const { id, events, ...rest } of store.all()) {
-		if (workUnderWay(events)) {
-			const interrupted: AgentEvent = { type: "interrupted", at: now() };
-			store.append(id, events.length, interrupted);
-			events.push(interrupted);
+	for (const stored of store.all()) {
+		const last = store.last(stored.id, WORK_EVENTS);
+		if (last !== undefined && workUnderWay([last])) {
+			store.append(stored.id, store.count(stored.id), {
+				type: "interrupted",
+				at: now(),
+			});
 		}
-		chats.set(id, { ...rest, events });
+		chats.set(stored.id, restore(stored));
 	}
 
 	const found = (id: string): Chat => {
@@ -312,13 +327,16 @@ export const createAgentSessions = ({
 		shutdown() {
 			for (const agent of agents.keys()) agent.kill();
 		},
-		list() {
-			return [...chats].map(([sessionId, { worktree, provider, events }]) => ({
-				sessionId,
-				worktree,
-				provider,
-				events,
-			}));
+		// The worktree's chats with their events, oldest first.
+		list(worktree: string) {
+			return [...chats]
+				.filter(([, chat]) => chat.worktree === worktree)
+				.map(([sessionId, { provider, events }]) => ({
+					sessionId,
+					worktree,
+					provider,
+					events,
+				}));
 		},
 		async prompt(id: string, text: string, attachments: PromptAttachment[]) {
 			(await session(id)).prompt(text, attachments);
