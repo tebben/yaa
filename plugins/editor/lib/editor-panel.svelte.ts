@@ -449,7 +449,20 @@ export const createEditorPanel = (panel: PanelContext) => {
 		),
 	);
 
+	// Focus coming into the panel has the views that follow the file show it
+	// again.
+	const announce = (element: HTMLElement) => {
+		const entered = ({ relatedTarget }: FocusEvent) => {
+			if (!(relatedTarget instanceof Node && element.contains(relatedTarget))) {
+				panel.showsFile(selectedTarget?.path);
+			}
+		};
+		element.addEventListener("focusin", entered);
+		return () => element.removeEventListener("focusin", entered);
+	};
+
 	return {
+		announce,
 		view,
 		diffView,
 		merge,

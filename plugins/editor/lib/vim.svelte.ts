@@ -19,15 +19,15 @@ export const attachVim = (
 	return initVimMode(target, status);
 };
 
-// Whether a key in the editor is text to it. It is not in the code of a
-// read-only editor, nor while vim waits for a command's first key, so the
-// leader reaches the app there (docs/spec/07-editor-files-terminal.md). The
-// find box and vim's status line, outside the code, always type.
+// Whether a key in the editor is text to it. In its code it is not while vim
+// waits for a command's first key, nor without vim in a read-only editor, so
+// the leader reaches the app there (docs/spec/07-editor-files-terminal.md).
+// The find box and vim's status line, outside the code, always type.
 export const editorTakesText = (
 	target: editor.ICodeEditor | undefined,
 	vim: VimAdapterInstance | undefined,
 ) => {
 	if (target?.hasTextFocus() !== true) return true;
-	if (target.getRawOptions().readOnly === true) return false;
-	return vim === undefined || !isVimIdle(vim);
+	if (vim !== undefined) return !isVimIdle(vim);
+	return target.getRawOptions().readOnly !== true;
 };

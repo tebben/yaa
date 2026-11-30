@@ -16,6 +16,12 @@ export const ignoredFiles = z.object({
 	truncated: z.boolean(),
 });
 
+// The latest commit that changed a file, and what it changed it from; null
+// when no commit has.
+export const lastChange = z
+	.object({ commit: z.string(), parent: z.string().nullable() })
+	.nullable();
+
 export const gitChangeKind = z.enum([
 	"modified",
 	"added",
@@ -116,6 +122,7 @@ export const fileWrite = z.discriminatedUnion("kind", [
 
 export type GitFiles = z.infer<typeof gitFiles>;
 export type IgnoredFiles = z.infer<typeof ignoredFiles>;
+export type LastChange = z.infer<typeof lastChange>;
 export type GitChangeKind = z.infer<typeof gitChangeKind>;
 export type GitChange = z.infer<typeof gitChange>;
 export type GitSection = z.infer<typeof gitSection>;

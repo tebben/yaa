@@ -3,9 +3,17 @@ import { tick } from "svelte";
 import type { FileListing } from "./file-listing.svelte.ts";
 import { ancestors, type Row } from "./file-tree.ts";
 
-// Follows the editor: for each file it comes to show, has the tree open to it
-// and scrolls its row into view, without taking focus. A row that is not
-// there yet, or a list that is not on screen, is scrolled to once it is.
+// Scrolls the list so the row is in its middle, or as near as the list's ends
+// let it. Only the list scrolls, not what holds it.
+const centre = (list: HTMLElement, row: HTMLElement) => {
+	const offset =
+		row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+	list.scrollTop += offset - (list.clientHeight - row.offsetHeight) / 2;
+};
+
+// Follows the editor: each time it says which file it shows, has the tree open
+// to it and centres its row, without taking focus. A row that is not there
+// yet, or a list that is not on screen, is scrolled to once it is.
 export const createFileFollower = ({
 	panel,
 	files,
@@ -28,6 +36,8 @@ export const createFileFollower = ({
 	let visible = $state(false);
 	// The folders asked to be read for the wanted file.
 	const read = new Set<string>();
+	// The file last opened from the tree, and where the list was scrolled then.
+	let opened: { path: string; top: number | undefined } | undefined;
 
 	panel.watchShownFile((path) => {
 		if (path === undefined) return;
@@ -61,10 +71,20 @@ export const createFileFollower = ({
 		const index = shown.findIndex((row) => row.path === path);
 		if (index < 0 || !visible) return;
 		void tick().then(() => {
-			list()?.querySelectorAll("button")[index]?.scrollIntoView({
-				block: "nearest",
-			});
+			const element = list();
+			const row = element?.querySelectorAll("button")[index];
+			// A row just clicked stays under the pointer.
+			const stays = opened?.path === path && opened.top === element?.scrollTop;
+			if (element && row && !stays) centre(element, row);
 			if (wanted === path) wanted = undefined;
 		});
 	});
+
+	return {
+		// The tree itself opens the file: its row stays where it is until the
+		// list is scrolled.
+		openedHere(path: string) {
+			opened = { path, top: list()?.scrollTop };
+		},
+	};
 };

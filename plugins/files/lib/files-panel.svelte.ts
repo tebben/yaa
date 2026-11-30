@@ -65,7 +65,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 	};
 
 	// The tree opens down to the editor's file and selects it.
-	createFileFollower({
+	const follower = createFileFollower({
 		panel,
 		files,
 		rows: () => (filtering ? [] : rows),
@@ -182,6 +182,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 			if (row === undefined) return;
 			if (!row.folder) {
 				const keep = by === "double";
+				follower.openedHere(path);
 				panel.openDocument({
 					target: { kind: "file", path },
 					keep,

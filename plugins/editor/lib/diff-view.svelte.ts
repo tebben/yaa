@@ -20,6 +20,12 @@ type Shown = {
 	readOnly: boolean;
 };
 
+type Side = {
+	editor: editor.IStandaloneCodeEditor;
+	status: HTMLElement;
+	vim?: VimAdapterInstance | undefined;
+};
+
 type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
 
 export const createDiffView = (
@@ -28,8 +34,10 @@ export const createDiffView = (
 ) => {
 	let view = $state.raw<editor.IStandaloneDiffEditor>();
 	let settings: EditorSettings | undefined;
-	let status: HTMLElement | undefined;
-	let vim: VimAdapterInstance | undefined;
+	// Each side's editor with its own vim keys and status line, of which the
+	// one for the side last focused shows.
+	let sides: Side[] = [];
+	let focused: Side | undefined;
 	let wanted: Shown | undefined;
 	// Where to go in a diff once it shows.
 	let going: (GoTo & { key: string }) | undefined;
@@ -55,16 +63,23 @@ export const createDiffView = (
 		}
 		if (focus) side.focus();
 	};
-	const useVim = () => {
-		if (view === undefined || status === undefined) return;
-		const enabled =
-			settings?.["editor.vim"] === true && wanted?.readOnly === false;
-		status.hidden = !enabled;
-		if (enabled) vim ??= attachVim(view.getModifiedEditor(), status, save);
-		else {
-			vim?.dispose();
-			vim = undefined;
+	const showStatus = () => {
+		for (const side of sides) {
+			side.status.hidden = side.vim === undefined || side !== focused;
 		}
+	};
+	// Vim moves through a read-only side too, where it changes nothing.
+	const useVim = () => {
+		for (const side of sides) {
+			if (settings?.["editor.vim"] === true) {
+				side.vim ??= attachVim(side.editor, side.status, save);
+			} else leaveVim(side);
+		}
+		showStatus();
+	};
+	const leaveVim = (side: Side) => {
+		side.vim?.dispose();
+		side.vim = undefined;
 	};
 	const configure = (next: EditorSettings) => {
 		applyTheme();
@@ -89,22 +104,17 @@ export const createDiffView = (
 					throw new Error("The editor renders before its settings");
 				const text = document.createElement("div");
 				text.className = "text";
-				status = document.createElement("div");
-				status.className = "vim";
-				// Monaco and the vim status line take the keys typed in them.
+				const statuses = [0, 1].map(() => {
+					const status = document.createElement("div");
+					status.className = "vim";
+					return status;
+				});
+				// Monaco and the vim status lines take the keys typed in them.
 				const released = captureKeys("editor", () => {
-					const sides = view && [
-						view.getOriginalEditor(),
-						view.getModifiedEditor(),
-					];
-					const focused = sides?.find((side) => side.hasTextFocus());
-					// Vim keys are on the modified side only.
-					return editorTakesText(
-						focused,
-						focused === sides?.[1] ? vim : undefined,
-					);
+					const side = sides.find((one) => one.editor.hasTextFocus());
+					return editorTakesText(side?.editor, side?.vim);
 				})(element);
-				element.replaceChildren(text, status);
+				element.replaceChildren(text, ...statuses);
 				const created = editor.createDiffEditor(text, {
 					...diffScrollbarOptions(),
 					automaticLayout: true,
@@ -113,6 +123,20 @@ export const createDiffView = (
 					glyphMargin: true,
 				});
 				view = created;
+				sides = [created.getOriginalEditor(), created.getModifiedEditor()].map(
+					(side, index) => {
+						const status = statuses[index];
+						if (status === undefined) throw new Error("A side has no status");
+						return { editor: side, status };
+					},
+				);
+				focused = sides[1];
+				for (const side of sides) {
+					side.editor.onDidFocusEditorText(() => {
+						focused = side;
+						showStatus();
+					});
+				}
 				configure(settings);
 				if (wanted !== undefined) {
 					created.setModel(wanted);
@@ -120,11 +144,11 @@ export const createDiffView = (
 				}
 				arrive();
 				return () => {
-					vim?.dispose();
-					vim = undefined;
+					sides.forEach(leaveVim);
+					sides = [];
+					focused = undefined;
 					created.dispose();
 					view = undefined;
-					status = undefined;
 					going = undefined;
 					if (typeof released === "function") released();
 				};
@@ -134,6 +158,8 @@ export const createDiffView = (
 			if (view !== undefined) configure(next);
 		},
 		display(models: typeof wanted) {
+			// Another diff starts vim afresh, so none opens in a mode that types.
+			if (models?.key !== wanted?.key) sides.forEach(leaveVim);
 			wanted = models;
 			if (view === undefined) return;
 			view.setModel(models ?? null);

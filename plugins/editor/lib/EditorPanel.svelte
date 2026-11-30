@@ -31,7 +31,7 @@ const showsText = $derived(
 );
 </script>
 
-<div class="editor">
+<div class="editor" {@attach editor.announce}>
 	<!-- The header moves into the panel's, so it needs a parent of its own. -->
 	<div>
 		<div class="header" {@attach context.header}>

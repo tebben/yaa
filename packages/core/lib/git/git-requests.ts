@@ -17,6 +17,7 @@ export type GitRequestsOptions = {
 		| "files"
 		| "ignored"
 		| "ignoredFiles"
+		| "lastChange"
 		| "changes"
 		| "read"
 		| "change"
@@ -65,6 +66,9 @@ export const createGitRequests = ({
 			paths: await git.ignored(pathOf(params.worktree)),
 		}),
 		"git.ignoredFiles": (params) => git.ignoredFiles(pathOf(params.worktree)),
+		"git.lastChange": async ({ worktree, path }) => ({
+			change: await git.lastChange(pathOf(worktree), path),
+		}),
 		"git.changes": async (params) => ({
 			changes: await git.changes(pathOf(params.worktree)),
 		}),

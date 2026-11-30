@@ -5,7 +5,11 @@ import type {
 	RepoState,
 } from "@yaa/contracts/git";
 import type { BranchStatus } from "@yaa/contracts/projects";
-import type { GitFiles, IgnoredFiles } from "@yaa/contracts/worktree-files";
+import type {
+	GitFiles,
+	IgnoredFiles,
+	LastChange,
+} from "@yaa/contracts/worktree-files";
 import { createActions, type RunContext } from "./actions.ts";
 import { createHistory, type History } from "./history.ts";
 import { createNetworkTasks } from "./network-tasks.ts";
@@ -61,6 +65,7 @@ export type GitService = WorktreeChanges &
 		ignored(dir: string): Promise<string[]>;
 		// Every ignored file, one by one.
 		ignoredFiles(dir: string): Promise<IgnoredFiles>;
+		lastChange(dir: string, path: string): Promise<LastChange>;
 		// The folder holding the checkout's own index and HEAD, and the one
 		// holding the refs all the repository's checkouts share.
 		gitDirs(dir: string): Promise<{ own: string; common: string }>;
@@ -194,6 +199,18 @@ export const createGitService = (
 				]),
 				IGNORED_LIMIT,
 			),
+		async lastChange(dir, path) {
+			if (await unborn(dir)) return null;
+			const out = await run(dir, [
+				"log",
+				"--max-count=1",
+				"--format=%H %P",
+				"--",
+				`:(literal)${path}`,
+			]);
+			const [commit, parent] = out.trim().split(" ");
+			return commit ? { commit, parent: parent ?? null } : null;
+		},
 		gitDirs,
 		branches: async (repo) =>
 			parseBranches(

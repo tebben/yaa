@@ -1,4 +1,5 @@
 import type { Disposable } from "@yaa/contracts/protocol";
+import { untrack } from "svelte";
 
 type Listener = (path: string | undefined) => void;
 
@@ -15,13 +16,16 @@ export const createShownFiles = () => {
 			if (before?.by !== by) return;
 			shown.delete(worktree);
 		} else shown.set(worktree, { path, by });
-		if (before?.path === path) return;
-		for (const listener of listeners.get(worktree) ?? []) listener(path);
+		// A panel may say it from an effect, which must not come to depend on
+		// what the listeners read.
+		untrack(() => {
+			for (const listener of listeners.get(worktree) ?? []) listener(path);
+		});
 	};
 
 	return {
 		show,
-		// Calls `listener` with it at once, and after each change.
+		// Calls `listener` with it at once, and each time a panel says it.
 		watch(worktree: string, listener: Listener): Disposable {
 			const watching = listeners.get(worktree) ?? new Set();
 			listeners.set(worktree, watching);

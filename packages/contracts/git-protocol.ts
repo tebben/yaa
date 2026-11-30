@@ -20,6 +20,7 @@ import {
 	gitRevision,
 	gitSection,
 	ignoredFiles,
+	lastChange,
 } from "./worktree-files.ts";
 
 const inWorktree = { worktree: z.string() };
@@ -36,6 +37,10 @@ export const gitRequests = {
 	"git.ignoredFiles": {
 		params: z.object(inWorktree),
 		result: ignoredFiles,
+	},
+	"git.lastChange": {
+		params: z.object({ ...inWorktree, path: z.string() }),
+		result: z.object({ change: lastChange }),
 	},
 	"git.changes": {
 		params: z.object(inWorktree),

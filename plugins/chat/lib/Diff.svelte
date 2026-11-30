@@ -26,7 +26,7 @@ const marks = { added: "+", removed: "-", context: " ", gap: " " } as const;
 <figure>
 	<figcaption>
 		{#if file}
-			<button type="button" onclick={() => view.openFile(file)}>{file}</button>
+			<button type="button" onclick={() => view.review(file)}>{file}</button>
 		{:else}
 			<span>{path}</span>
 		{/if}

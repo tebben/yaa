@@ -48,6 +48,7 @@ import type {
 	GitRevision,
 	GitSection,
 	IgnoredFiles,
+	LastChange,
 	RemoteImage,
 } from "@yaa/contracts/worktree-files";
 import type { Component } from "svelte";
@@ -75,6 +76,8 @@ export type ViewGit = {
 	// more than were returned.
 	ignoredFiles(): Promise<IgnoredFiles>;
 	changes(): Promise<GitChange[]>;
+	// The latest commit that changed the file.
+	lastChange(path: string): Promise<LastChange>;
 	read(source: GitRevision, path: string): Promise<FileContent>;
 	// Where the checkout stands against its upstream and the default branch,
 	// and what git or core is in the middle of in it. `files.watch` says when
@@ -435,10 +438,10 @@ export type PanelContext = ViewContext & {
 	handleShowTerminal(handler: (id: string) => void): Disposable;
 	handleOpenDocument(handler: (document: OpenDocument) => void): Disposable;
 	// For a panel that opens files: says which file it has on screen, or that
-	// it has none.
+	// it has none. Saying it again has the views that follow show it again.
 	showsFile(path: string | undefined): void;
 	// Calls `listener` with the file the worktree's editor has on screen, at
-	// once and after each change; undefined while it has none.
+	// once and each time the editor says it; undefined while it has none.
 	watchShownFile(listener: (path: string | undefined) => void): Disposable;
 	// Opens the palette on the source, while the panel's worktree is open.
 	pick(source: PickSource): void;
