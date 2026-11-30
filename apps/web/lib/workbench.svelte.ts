@@ -3,7 +3,7 @@ import type { Context } from "@yaa/commands/when";
 import { errorMessage } from "@yaa/contracts/errors";
 import { isCheckable, isParked, isTextEntry, isTextField } from "@yaa/ui/focus";
 import { tick } from "svelte";
-import { appCommands, panelCommands } from "./app-commands.ts";
+import { appCommands } from "./app-commands.ts";
 import {
 	createCommands,
 	createListViews,
@@ -14,7 +14,6 @@ import { createRegions } from "./focus/index.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
 import { createOverlays } from "./overlays/index.ts";
 import { createPalette } from "./palette/index.ts";
-import { panelKinds } from "./panels/index.ts";
 import { createPlugins } from "./plugins/index.ts";
 import {
 	createProjects,
@@ -24,7 +23,7 @@ import {
 import { createSettings, settingsCommands } from "./settings/index.ts";
 import { createTerminalLinks } from "./terminals/index.ts";
 import { createUpdates, updateCommands } from "./updates/index.ts";
-import { createViews, viewCommands } from "./views/index.ts";
+import { createViews, panelCommands, viewCommands } from "./views/index.ts";
 
 // The app's composition root: the plugins, the projects and their
 // worktrees, their views, the left menu, focus across the
@@ -67,6 +66,8 @@ export const createWorkbench = (core: CoreConnection) => {
 		// Docks and the palette come later; plugins reach for them only once a
 		// panel or command runs.
 		dock: (id) => views.docks.get(id),
+		reveal: (worktree, kind, takeOver) =>
+			views.reveal(worktree, kind, takeOver),
 		overlays: {
 			openId: () => overlays.open?.id,
 			onScreen: overlays.onScreen,
@@ -82,12 +83,14 @@ export const createWorkbench = (core: CoreConnection) => {
 			? lists.of(worktree.id, view)
 			: undefined;
 	};
-	// The app's kinds, then the plugins'; a plugin's kind with an app kind's
-	// id replaces that placeholder.
-	const kinds = plugins
-		.kinds()
-		.then((contributed) => new Map([...panelKinds, ...contributed]));
-	const views = createViews({ client, kinds, fail: unreachable });
+	const kinds = plugins.kinds();
+	const views = createViews({
+		client,
+		kinds,
+		fail: unreachable,
+		// Splits run only once the commands do.
+		onSplit: () => commands.run("panel.split.right"),
+	});
 	const settings = createSettings({
 		client,
 		manifests: plugins.manifests,
@@ -208,16 +211,15 @@ export const createWorkbench = (core: CoreConnection) => {
 		keybindings: [],
 	});
 	commands.register({ commands: updateCommands(updates), keybindings: [] });
+	// The worktree whose grid is on screen.
+	const onScreen = () => (settings.open ? undefined : projects.worktree?.id);
 	commands.register({
-		commands: viewCommands({
-			views,
-			onScreen: () => (settings.open ? undefined : projects.worktree?.id),
-		}),
+		commands: viewCommands({ views, onScreen, pick: palette.pick }),
 		keybindings: [],
 	});
 	kinds.then((all) => {
 		commands.register({
-			commands: panelCommands(all, dock),
+			commands: panelCommands(all, { views, onScreen }),
 			keybindings: [],
 		});
 	}, unreachable);

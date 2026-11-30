@@ -189,6 +189,22 @@
 	border: 1px solid var(--color-accent);
 }
 
+/* Where a panel being picked would go. */
+.yaa-ghost {
+	position: absolute;
+	z-index: 30;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	box-sizing: border-box;
+	padding-bottom: var(--spacing-4);
+	border: 1px solid var(--color-accent);
+	border-radius: var(--radius-panel);
+	background-color: color-mix(in oklab, var(--color-accent) 14%, transparent);
+	font-weight: 500;
+	pointer-events: none;
+}
+
 @keyframes yaa-flash {
 	from {
 		opacity: 1;

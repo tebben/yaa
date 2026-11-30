@@ -37,4 +37,6 @@ export type PaletteSource = {
 		// The step closed or gave way to another. Runs before `accept`.
 		end(): void;
 	};
+	// For a step that places what is picked on a side: changes the side.
+	turn?(side: "left" | "right" | "up" | "down"): void;
 };

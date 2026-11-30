@@ -32,6 +32,8 @@ export type PanelProps = { kind: string; frame: PanelFrame };
 // is the map key; while each kind opens at most once it is the panel id too.
 export type PanelKind = {
 	title: string;
+	// What the panel picker keeps it with, such as `Git`.
+	category: string;
 	icon: IconSource;
 	component: Component<PanelProps>;
 };
@@ -39,6 +41,13 @@ export type PanelKind = {
 type Direction = "left" | "right" | "above" | "below" | "within";
 
 export type DockDirection = "left" | "right" | "up" | "down";
+
+const sides: Record<DockDirection, Direction> = {
+	left: "left",
+	right: "right",
+	up: "above",
+	down: "below",
+};
 
 // How far one resize step moves an edge, as a share of the grid.
 const RESIZE_STEP = 0.05;
@@ -56,6 +65,8 @@ export type DockOptions = {
 	onChange(view: string, layout: string): void;
 	// The user closed a panel.
 	onClosed(): void;
+	// The user asked to add a panel beside the focused one.
+	onSplit(): void;
 };
 
 // A view for the grid to show. `source` is the view's layout as it is stored,
@@ -87,7 +98,12 @@ const theme = {
 	className: "yaa-dock",
 } as const;
 
-export const createDock = ({ kinds, onChange, onClosed }: DockOptions) => {
+export const createDock = ({
+	kinds,
+	onChange,
+	onClosed,
+	onSplit,
+}: DockOptions) => {
 	// Only ever pushed to and spliced, never reordered: a keyed each that moves
 	// an item would move its node back out of dockview.
 	const slots = $state<DockSlot[]>([]);
@@ -99,6 +115,9 @@ export const createDock = ({ kinds, onChange, onClosed }: DockOptions) => {
 	// The open panels' kinds.
 	let open = $state.raw<readonly string[]>([]);
 	let activeKind = $state<string>();
+	// Whether the view on screen has no panels, and what shows in their place.
+	let empty = $state(false);
+	let emptyElement: HTMLElement | undefined;
 	// The group shown full screen over the grid, if one is.
 	let fullScreen = $state<string>();
 	let api: DockviewApi | undefined;
@@ -243,6 +262,7 @@ export const createDock = ({ kinds, onChange, onClosed }: DockOptions) => {
 
 	const sync = (dock: DockviewApi) => {
 		open = dock.panels.map((panel) => panel.id);
+		empty = shown !== undefined && dock.panels.length === 0;
 		activeKind = dock.activePanel?.api.component;
 	};
 
@@ -288,8 +308,42 @@ export const createDock = ({ kinds, onChange, onClosed }: DockOptions) => {
 		if (root !== undefined) memory.enter(root);
 	};
 
-	// Opening or closing a panel moves focus only when it was in the grid:
-	// toggling from the palette leaves it where it was.
+	// Moves focus into the panel once it has rendered, flashing it when it is
+	// new to the grid.
+	const enter = (kind: string, added: boolean) => {
+		api?.getPanel(kind)?.api.setActive();
+		void tick().then(() => activate(api?.getPanel(kind)));
+		if (added) flash(kind);
+	};
+
+	// Where a panel beside the focused one would go, shown as an outline.
+	const ghost = document.createElement("div");
+	ghost.className = "yaa-ghost";
+	const preview = (placement?: { title: string; side: DockDirection }) => {
+		if (placement === undefined || root === undefined) {
+			ghost.remove();
+			return;
+		}
+		const grid = root.getBoundingClientRect();
+		const target = api?.activeGroup?.element.getBoundingClientRect() ?? grid;
+		const { side, title } = placement;
+		const across = api?.activeGroup && (side === "left" || side === "right");
+		const down = api?.activeGroup && (side === "up" || side === "down");
+		const width = across ? target.width / 2 : target.width;
+		const height = down ? target.height / 2 : target.height;
+		const x = side === "right" && across ? width : 0;
+		const y = side === "down" && down ? height : 0;
+		Object.assign(ghost.style, {
+			left: `${target.left - grid.left + x}px`,
+			top: `${target.top - grid.top + y}px`,
+			width: `${width}px`,
+			height: `${height}px`,
+		});
+		ghost.textContent = title;
+		root.append(ghost);
+	};
+
+	// Opening or closing a panel moves focus only when it was in the grid.
 	const settle = (panel: IDockviewPanel | undefined, hadFocus: boolean) => {
 		if (hadFocus) activate(panel);
 		else panel?.api.setActive();
@@ -335,6 +389,11 @@ export const createDock = ({ kinds, onChange, onClosed }: DockOptions) => {
 				theme: themeOf(element),
 				singleTabMode: "fullwidth",
 				disableFloatingGroups: true,
+				// The app shows its own in an empty view's place.
+				createWatermarkComponent: () => ({
+					element: document.createElement("div"),
+					init() {},
+				}),
 			});
 			api = dock;
 			root = element;
@@ -396,6 +455,16 @@ export const createDock = ({ kinds, onChange, onClosed }: DockOptions) => {
 				closeHandlers.delete(kind);
 			}
 		},
+		// Attached to what shows in place of an empty view's panels.
+		emptyView: ((element: HTMLElement) => {
+			emptyElement = element;
+			return () => {
+				emptyElement = undefined;
+			};
+		}) satisfies Attachment<HTMLElement>,
+		get empty() {
+			return empty;
+		},
 		// Attached to each panel's content root by Dock.svelte.
 		trackFocus: memory.track,
 		frame,
@@ -420,7 +489,8 @@ export const createDock = ({ kinds, onChange, onClosed }: DockOptions) => {
 		},
 		// Moves focus into the active panel, as it was when focus left the grid.
 		focusActive() {
-			activate(api?.activePanel);
+			if (empty) emptyElement?.querySelector("button")?.focus();
+			else activate(api?.activePanel);
 		},
 		// Whether the active panel has a text field to go back to.
 		hasField() {
@@ -514,24 +584,37 @@ export const createDock = ({ kinds, onChange, onClosed }: DockOptions) => {
 				active.api.setActive();
 			}
 		},
-		// Closes the kind's panel, or opens it at the right edge of the grid.
-		toggle(kind: string) {
+		// Brings the kind's panel into view and moves focus into it.
+		goTo(kind: string) {
 			if (api === undefined) return;
-			const hadFocus = root?.contains(document.activeElement) === true;
-			const panel = api.getPanel(kind);
-			if (panel !== undefined) {
-				// Closing a panel that is not the active one would make whichever
-				// group dockview picks active; keep the one that was.
-				const active = api.activePanel;
-				close(panel);
-				settle(active === panel ? api.activePanel : active, hadFocus);
-				return;
+			const added = api.getPanel(kind) === undefined;
+			if (added) addAtEdge(api, kind);
+			enter(kind, added);
+		},
+		// Adds the kind's panel on a side of the focused one, taking half its
+		// room, and moves focus into it; one that is open only takes focus.
+		split(kind: string, side: DockDirection) {
+			if (api === undefined) return;
+			const added = api.getPanel(kind) === undefined;
+			const beside = api.activePanel?.id;
+			if (added) {
+				add(
+					api,
+					kind,
+					beside === undefined
+						? {}
+						: {
+								position: { referencePanel: beside, direction: sides[side] },
+							},
+				);
 			}
-			addAtEdge(api, kind);
-			// The new panel's content renders on the next tick; dockview may
-			// have moved the focused element out of the page meanwhile.
-			void tick().then(() => settle(api?.getPanel(kind), hadFocus));
-			flash(kind);
+			enter(kind, added);
+		},
+		preview,
+		// Makes the panel the focused one and asks for a panel beside it.
+		requestSplit(panelId: string) {
+			api?.getPanel(panelId)?.api.setActive();
+			onSplit();
 		},
 	};
 };

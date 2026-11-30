@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Maximize2, Minimize2 } from "@lucide/svelte";
+import { Columns2, Maximize2, Minimize2 } from "@lucide/svelte";
 import Icon from "../Icon.svelte";
 import TabButton from "../TabButton.svelte";
 import TabClose from "../TabClose.svelte";
@@ -9,8 +9,8 @@ import type { PanelKind } from "./dock.svelte.ts";
 // tab of a strip like the editor's file tabs when it shares it (dock.css).
 // dockview colours the text by focus. A panel with a header of its own fills
 // `header`, which takes the place of the icon and title while the panel is
-// the shown one of its group (dock.css). Its actions show the panel full
-// screen, or the grid again, and close it.
+// the shown one of its group (dock.css). Its actions add a panel beside it,
+// show it full screen, or the grid again, and close it.
 let {
 	kind,
 	title,
@@ -18,6 +18,7 @@ let {
 	ownHeader,
 	fullScreen,
 	ontogglefullscreen,
+	onsplit,
 	onclose,
 }: {
 	kind: PanelKind | undefined;
@@ -26,6 +27,7 @@ let {
 	ownHeader: boolean;
 	fullScreen: boolean;
 	ontogglefullscreen: () => void;
+	onsplit: () => void;
 	onclose: () => void;
 } = $props();
 </script>
@@ -53,6 +55,11 @@ let {
 			!fullScreen && "yaa-tab-actions",
 		]}
 	>
+		{#if !fullScreen}
+			<TabButton label={`Add a panel beside ${title}`} onclick={onsplit}>
+				<Icon icon={Columns2} />
+			</TabButton>
+		{/if}
 		<TabButton
 			label={fullScreen ? "Show the grid again" : `Show ${title} full screen`}
 			onclick={ontogglefullscreen}

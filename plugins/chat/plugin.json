@@ -258,6 +258,7 @@
 			{
 				"id": "chat",
 				"title": "Chat",
+				"category": "Agent",
 				"icon": "icon.svg"
 			}
 		]

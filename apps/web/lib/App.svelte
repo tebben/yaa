@@ -119,7 +119,14 @@ const shortcut = (id: string) => {
 			{#each views.docks as [id, dock] (id)}
 				{@const visible = !settings.open && projects.worktree?.id === id}
 				<div class={["size-full", !visible && "hidden"]}>
-					<WorktreeDock worktree={id} {dock} {visible} {views} />
+					<WorktreeDock
+						worktree={id}
+						{dock}
+						{visible}
+						{views}
+						addKeys={shortcut("panel.add")}
+						onadd={() => commands.run("panel.add")}
+					/>
 				</div>
 			{/each}
 		</main>

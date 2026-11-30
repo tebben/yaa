@@ -7,9 +7,12 @@ import { migratePanelLayout } from "./panel-layout.ts";
 import {
 	activeView,
 	firstViews,
+	firstViewWith,
 	kindsInViews,
+	type Preset,
 	placementsOf,
 	withLayout,
+	withPreset,
 } from "./view-list.ts";
 
 // Dragging a sash changes the layout on every frame; save once it settles.
@@ -20,13 +23,15 @@ type ViewsOptions = {
 	// Every panel kind, the plugins' included.
 	kinds: Promise<ReadonlyMap<string, PanelKind>>;
 	fail(reason: unknown): void;
+	// The user asked for a panel beside the focused one of the grid on screen.
+	onSplit(): void;
 };
 
 // Each project's views, which its worktrees share, and one dock grid per
 // worktree that shows one of them (docs/spec/02-worktrees.md). A worktree's
 // dock is created the first time it opens and kept while the app runs, so
 // switching back finds its panels as they were.
-export const createViews = ({ client, kinds, fail }: ViewsOptions) => {
+export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 	// By project, once core has answered.
 	const lists = new SvelteMap<string, ProjectViews>();
 	// By worktree.
@@ -35,6 +40,10 @@ export const createViews = ({ client, kinds, fail }: ViewsOptions) => {
 	// By worktree: the view it showed before the one it shows.
 	const previous = new Map<string, string>();
 	const loading = new Map<string, Promise<void>>();
+	let available = $state.raw<ReadonlyMap<string, PanelKind>>(new Map());
+	kinds.then((all) => {
+		available = all;
+	}, fail);
 	const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 	const load = (project: string) => {
@@ -120,7 +129,39 @@ export const createViews = ({ client, kinds, fail }: ViewsOptions) => {
 		sync(worktree);
 	};
 
+	// Shows the view that has a panel of the kind, when the one on screen has
+	// none but another does; the dock adds the panel to a view no view has.
+	const showViewWith = (worktree: string, kind: string) => {
+		if (docks.get(worktree)?.open.includes(kind)) return;
+		const view = firstViewWith(listOf(worktree)?.views ?? [], kind);
+		if (view) show(worktree, view.id);
+	};
+
 	return {
+		// Every panel kind; empty until the plugins have answered.
+		get kinds() {
+			return available;
+		},
+		// Brings a panel into view wherever it is, for something to show in it.
+		// With `takeOver` it becomes the active panel, for focus to move into.
+		reveal(worktree: string, kind: string, takeOver: boolean) {
+			showViewWith(worktree, kind);
+			docks.get(worktree)?.show(kind, takeOver);
+		},
+		// Brings a panel into view wherever it is, and focuses it.
+		goTo(worktree: string, kind: string) {
+			showViewWith(worktree, kind);
+			docks.get(worktree)?.goTo(kind);
+		},
+		// Starts the view on screen over with a preset.
+		usePreset(worktree: string, preset: Preset) {
+			const list = listOf(worktree);
+			const view = current(worktree);
+			if (list === undefined || view === undefined) return;
+			change(worktree, withPreset(list.views, view.id, preset));
+			sync(worktree);
+			release(worktree);
+		},
 		// Created docks by worktree id.
 		get docks(): ReadonlyMap<string, DockController> {
 			return docks;
@@ -142,6 +183,7 @@ export const createViews = ({ client, kinds, fail }: ViewsOptions) => {
 									change(worktree, withLayout(list.views, view, layout));
 							},
 							onClosed: () => release(worktree),
+							onSplit,
 						}),
 					);
 				},

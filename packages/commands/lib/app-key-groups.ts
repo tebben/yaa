@@ -10,6 +10,7 @@ export const appKeyGroups = {
 	"leader f": { title: "file", tone: "green" },
 	"leader g": { title: "git", tone: "orange" },
 	"leader l": { title: "layout", tone: "blue" },
+	"leader l s": { title: "split", tone: "blue" },
 	"leader m": { title: "MCP and skills", tone: "cyan" },
 	"leader p": { title: "project", tone: "blue" },
 	"leader s": { title: "search", tone: "green" },

@@ -139,6 +139,7 @@
 			{
 				"id": "files",
 				"title": "Files",
+				"category": "Files",
 				"icon": "icon.svg"
 			}
 		]

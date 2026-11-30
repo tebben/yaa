@@ -1,9 +1,11 @@
 <script lang="ts">
+import type { Snippet } from "svelte";
 import DockTab from "./DockTab.svelte";
 import type { DockController } from "./dock.svelte.ts";
 import { portal } from "./portal.ts";
 
-let { dock }: { dock: DockController } = $props();
+// `empty` shows in place of the panels of a view that has none.
+let { dock, empty }: { dock: DockController; empty: Snippet } = $props();
 </script>
 
 <!-- A full-screen panel lifts out of the grid over a dimmed window, like a
@@ -27,6 +29,11 @@ let { dock }: { dock: DockController } = $props();
 			: "absolute inset-0"}
 		{@attach dock.attach}
 	></div>
+	{#if dock.empty}
+		<div class="absolute inset-0" {@attach dock.emptyView}>
+			{@render empty()}
+		</div>
+	{/if}
 </div>
 
 <!-- dockview focuses a group when focus enters its content, so the content
@@ -41,6 +48,7 @@ let { dock }: { dock: DockController } = $props();
 				ownHeader={dock.hasOwnHeader(slot.panelId)}
 				fullScreen={dock.isFullScreen(slot.panelId)}
 				ontogglefullscreen={() => dock.toggleFullScreen(slot.panelId)}
+				onsplit={() => dock.requestSplit(slot.panelId)}
 				onclose={() => dock.close(slot.panelId)}
 			/>
 		</div>

@@ -24,8 +24,9 @@
 			{
 				"id": "mcp-skills",
 				"title": "MCP and skills",
+				"category": "Agent",
 				"icon": "icon.svg",
-				"toggleKeys": ["leader m m"]
+				"goToKeys": ["leader m m"]
 			}
 		],
 		"keybindings": [

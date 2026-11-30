@@ -71,18 +71,20 @@ const pluginCommand = z.strictObject({
 });
 
 // A view in the grid. The icon is an SVG file in the plugin folder, so the
-// rail shows it before the plugin's UI module loads.
+// panel picker shows it before the plugin's UI module loads.
 const pluginPanel = z.strictObject({
 	id: z.string(),
 	title: z.string().min(1),
+	// What the panel picker keeps it with, such as `Git`.
+	category: z.string().min(1),
 	icon: pluginPath,
 	// Files opened from anywhere in the app go to this panel.
 	opensFiles: z.boolean().exactOptional(),
 	// Where terminals the app is asked to show go; the first panel that
 	// declares it wins.
 	showsTerminals: z.boolean().exactOptional(),
-	// The leader sequences that toggle the panel.
-	toggleKeys: z.array(leaderSequence).exactOptional(),
+	// The leader sequences that go to the panel.
+	goToKeys: z.array(leaderSequence).exactOptional(),
 });
 
 // A view over the whole window, such as a search popup, opened by a command

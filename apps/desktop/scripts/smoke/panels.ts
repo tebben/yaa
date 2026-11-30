@@ -20,7 +20,7 @@ export const checkPanelPlacement = async (page: Connection) => {
 	await clickElement(page, git);
 	await press(page, OPEN_PALETTE);
 	await waitFor(page, PALETTE);
-	await type(page, "Toggle Files panel");
+	await type(page, "Go to Files panel");
 	await press(page, ENTER);
 	await waitFor(page, filesTab);
 	await waitFor(

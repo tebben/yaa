@@ -1,6 +1,7 @@
 export {
 	activeView,
 	firstViews,
+	firstViewWith,
 	kindsInViews,
 	kindsOf,
 	placementsOf,

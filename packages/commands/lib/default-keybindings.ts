@@ -17,6 +17,14 @@ export const defaultKeybindings: readonly Keybinding[] = [
 		command: `view.show.${index + 1}`,
 	})),
 	{ key: "alt+0", command: "view.back" },
+	...(["left", "down", "up", "right"] as const).map((side, index) => ({
+		key: `alt+shift+${"hjkl"[index]}`,
+		command: `panel.split.${side}`,
+	})),
+	...(["left", "down", "up", "right"] as const).map((side) => ({
+		key: `alt+arrow${side}`,
+		command: `palette.turn.${side}`,
+	})),
 	// A checkbox or radio button keeps the leader, which may be Space.
 	{
 		key: "leader",
@@ -103,7 +111,7 @@ export const defaultKeybindings: readonly Keybinding[] = [
 	...(
 		[
 			["leader ;", "palette.open"],
-			["leader e", "panel.toggle.files"],
+			["leader e", "panel.show.files"],
 			["leader p a", "project.add"],
 			["leader p d", "project.remove"],
 			["leader p s", "menu.search"],
@@ -125,6 +133,12 @@ export const defaultKeybindings: readonly Keybinding[] = [
 			["leader v 8", "view.show.8"],
 			["leader v 9", "view.show.9"],
 			["leader v 0", "layout.reset"],
+			["leader l a", "panel.add"],
+			["leader l g", "panel.goTo"],
+			["leader l s h", "panel.split.left"],
+			["leader l s j", "panel.split.down"],
+			["leader l s k", "panel.split.up"],
+			["leader l s l", "panel.split.right"],
 			["leader l h", "focus.left"],
 			["leader l j", "focus.down"],
 			["leader l k", "focus.up"],
