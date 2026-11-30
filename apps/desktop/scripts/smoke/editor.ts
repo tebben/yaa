@@ -76,7 +76,7 @@ export const useEditor = async (page: Connection, repo: string) => {
 	await press(page, QUICK_OPEN);
 	await waitFor(
 		page,
-		`document.querySelector('[role="dialog"][aria-label="Go to file"]')`,
+		`document.activeElement === document.querySelector('[role="dialog"][aria-label="Go to file"] input')`,
 	);
 	await type(page, "second");
 	await waitFor(
