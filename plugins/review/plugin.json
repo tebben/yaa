@@ -1,0 +1,100 @@
+{
+	"id": "review",
+	"version": "0.1.0",
+	"ui": "dist/ui.js",
+	"styles": "dist/ui.css",
+	"contributes": {
+		"panels": [
+			{
+				"id": "review",
+				"title": "Review",
+				"category": "Review",
+				"icon": "icon.svg",
+				"goToKeys": ["leader r r"]
+			}
+		],
+		"commands": [
+			{
+				"id": "review.send",
+				"title": "Send open annotations to the chat",
+				"category": "Review",
+				"panel": "review",
+				"reveal": true
+			},
+			{
+				"id": "review.edit",
+				"title": "Edit the selected annotation",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.resolve",
+				"title": "Resolve or reopen the selected annotation",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.delete",
+				"title": "Delete the selected annotation",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.save",
+				"panel": "review"
+			},
+			{
+				"id": "review.cancel",
+				"panel": "review"
+			}
+		],
+		"keybindings": [
+			{
+				"key": "s",
+				"command": "review.send",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "e",
+				"command": "review.edit",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "r",
+				"command": "review.resolve",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "d",
+				"command": "review.delete",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "ctrl+enter",
+				"command": "review.save"
+			},
+			{
+				"key": "escape",
+				"command": "review.cancel",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "leader r s",
+				"command": "review.send",
+				"global": true
+			},
+			{
+				"key": "leader r e",
+				"command": "review.edit"
+			},
+			{
+				"key": "leader r x",
+				"command": "review.resolve"
+			},
+			{
+				"key": "leader r d",
+				"command": "review.delete"
+			}
+		]
+	}
+}

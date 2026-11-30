@@ -65,6 +65,20 @@
 				"panel": "editor"
 			},
 			{
+				"id": "editor.annotate",
+				"title": "Annotate the selected lines",
+				"category": "Review",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.annotation.save",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.annotation.cancel",
+				"panel": "editor"
+			},
+			{
 				"id": "editor.search",
 				"icon": "search.svg",
 				"title": "Search in files",
@@ -170,6 +184,19 @@
 				"command": "editor.cancel"
 			},
 			{
+				"key": "ctrl+shift+a",
+				"command": "editor.annotate"
+			},
+			{
+				"key": "ctrl+enter",
+				"command": "editor.annotation.save"
+			},
+			{
+				"key": "escape",
+				"command": "editor.annotation.cancel",
+				"when": "!inputFocus"
+			},
+			{
 				"key": "ctrl+shift+s",
 				"command": "editor.search",
 				"global": true
@@ -270,6 +297,11 @@
 			{
 				"key": "leader b k",
 				"command": "editor.keepTab",
+				"global": true
+			},
+			{
+				"key": "leader r a",
+				"command": "editor.annotate",
 				"global": true
 			},
 			{

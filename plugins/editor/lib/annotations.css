@@ -1,0 +1,71 @@
+/* Annotations in Monaco (annotation-layer.svelte.ts). */
+.monaco-editor .yaa-annotated {
+	background: var(--color-accent-soft);
+}
+
+.monaco-editor .yaa-annotation-mark,
+.monaco-editor .yaa-annotation-add {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+}
+
+.monaco-editor .yaa-annotation-mark::before {
+	width: var(--spacing-1_5);
+	height: var(--spacing-1_5);
+	border-radius: 50%;
+	background: var(--color-accent);
+	content: "";
+}
+
+.monaco-editor .yaa-annotation-add::after {
+	position: absolute;
+	width: var(--spacing-3_5);
+	height: var(--spacing-3_5);
+	border-radius: var(--radius-chip);
+	background: var(--color-accent);
+	color: var(--color-chrome);
+	line-height: var(--spacing-3_5);
+	text-align: center;
+	content: "+";
+}
+
+.yaa-annotation {
+	display: flex;
+	align-items: baseline;
+	gap: var(--spacing-2);
+	width: fit-content;
+	margin-block: var(--spacing-1);
+	padding: var(--spacing-1_5) var(--spacing-2);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-control);
+	background: var(--color-raised);
+	color: var(--color-text-soft);
+	font-family: var(--font-sans);
+	font-size: var(--text-sm);
+	line-height: var(--leading-tight);
+}
+
+.yaa-annotation .state {
+	flex: none;
+	font-weight: var(--font-weight-medium);
+}
+
+.yaa-annotation .open {
+	color: var(--color-state-attention);
+}
+
+.yaa-annotation .sent {
+	color: var(--color-state-running);
+}
+
+.yaa-annotation .stale {
+	color: var(--color-state-error);
+}
+
+.yaa-annotation p {
+	min-width: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

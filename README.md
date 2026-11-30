@@ -11,7 +11,7 @@ Each task gets its own git worktree with its own branch, agent chats, editor tab
 
 - Creating a worktree can copy files such as `.env` into it and run setup commands. Each worktree gets an index that your project can use to offset dev server ports.
 - The left menu shows which worktrees are running, waiting for an answer or failed, and one key jumps to the next one that needs attention.
-- You review the changes, stage and commit them in the same window.
+- You review the changes, comment on lines and send the comments to the agent, then stage and commit in the same window.
 
 ## How it differs
 - yaa has no agent of its own. It runs the Claude Code or Copilot CLI you already use over the Agent Client Protocol and shows both in the same chat.
@@ -21,7 +21,7 @@ Each task gets its own git worktree with its own branch, agent chats, editor tab
 - It runs on your machine. There is no hosted yaa service.
 
 ## Status
-Pre-release, in M3 of `docs/plan.md`: worktrees, agent chats with Claude Code and Copilot CLI, files, editor, terminal, git panel and text search work. Expect rough edges and changes between versions. Spec and design are in `docs/`; start with `docs/README.md`.
+Pre-release, in M3 of `docs/plan.md`: worktrees, agent chats with Claude Code and Copilot CLI, files, editor, terminal, git panel, diff annotations and text search work. Expect rough edges and changes between versions. Spec and design are in `docs/`; start with `docs/README.md`.
 
 ## Install
 yaa runs on x86-64 Linux with glibc 2.35 or later (Ubuntu 22.04 or newer, and current Fedora and Arch). Each [release](https://github.com/tebben/yaa/releases/latest) has an AppImage, a deb and an rpm.

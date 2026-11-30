@@ -5,6 +5,7 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy, tick, untrack } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import * as z from "zod";
+import { createAnnotations } from "./annotations.svelte.ts";
 import { createDiffModels } from "./diff-models.svelte.ts";
 import { createDiffView } from "./diff-view.svelte.ts";
 import { createDocuments } from "./documents.svelte.ts";
@@ -219,6 +220,57 @@ export const createEditorPanel = (panel: PanelContext) => {
 	onDestroy(documents.dispose);
 	onDestroy(diffs.dispose);
 
+	const annotations = createAnnotations({
+		panel,
+		fail,
+		targets: [
+			// The new side first, which the annotate command takes when neither
+			// side of a diff has focus.
+			{
+				editor: () => view.editor,
+				text: () => {
+					const model = active?.model;
+					return selectedTarget?.kind === "file" && !readMode && model
+						? {
+								model,
+								path: selectedTarget.path,
+								source: "worktree",
+								exact: true,
+							}
+						: undefined;
+				},
+			},
+			{
+				editor: () => diffView.modified,
+				text: () => {
+					const shown = diffs.models;
+					return selectedTarget?.kind === "diff" && shown
+						? {
+								model: shown.modified,
+								path: shown.target.path,
+								source: "worktree",
+								exact: shown.target.section === "unstaged",
+							}
+						: undefined;
+				},
+			},
+			{
+				editor: () => diffView.original,
+				text: () => {
+					const shown = diffs.models;
+					return selectedTarget?.kind === "diff" && shown
+						? {
+								model: shown.original,
+								path: shown.originalPath,
+								source: shown.target.section === "staged" ? "head" : "index",
+								exact: true,
+							}
+						: undefined;
+				},
+			},
+		],
+	});
+
 	const stopClosing = () => {
 		closing = undefined;
 		cancel?.dispose();
@@ -282,8 +334,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		if (target?.kind === "file" && leftReading) {
 			void tick().then(() => goTo(target.path, to));
 		} else if (target?.kind === "file") goTo(target.path, to);
-		else if (target?.kind === "diff" && to?.focus !== false)
-			void tick().then(() => diffView.focus());
+		else if (target?.kind === "diff") diffView.goTo(targetKey(target), to);
 	};
 
 	const save = async (path: string, overwrite = false) => {
@@ -381,6 +432,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	return {
 		view,
 		diffView,
+		annotations,
 		get wrapTabs() {
 			return wrapTabs;
 		},

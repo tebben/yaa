@@ -9,6 +9,7 @@ import { captureKeys } from "../commands/index.ts";
 import type { TerminalLinks } from "../terminals/index.ts";
 import { createPanelAgentContext } from "./panel-agent-context.ts";
 import { createPanelAgents } from "./panel-agents.ts";
+import { createPanelAnnotations } from "./panel-annotations.ts";
 import type { PanelHandlers } from "./panel-handlers.ts";
 import { createPanelLogs } from "./panel-logs.ts";
 import { createViewContext, type ViewContextOptions } from "./view-context.ts";
@@ -61,6 +62,12 @@ export const createPanelContext = ({
 		agentContext: createPanelAgentContext({
 			core,
 			worktree: worktree.id,
+			track,
+		}),
+		annotations: createPanelAnnotations({
+			core,
+			worktree: worktree.id,
+			files: shared.files,
 			track,
 		}),
 		async pickFiles() {

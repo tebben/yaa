@@ -9,6 +9,8 @@
 		"./server": "./server.ts",
 		"./core-protocol": "./core-protocol.ts",
 		"./agent-protocol": "./agent-protocol.ts",
+		"./annotations": "./annotations.ts",
+		"./annotation-anchor": "./annotation-anchor.ts",
 		"./terminal-protocol": "./terminal-protocol.ts",
 		"./project-protocol": "./project-protocol.ts",
 		"./worktree-protocol": "./worktree-protocol.ts",

@@ -80,6 +80,8 @@ export const createEditor = (
 		automaticLayout: true,
 		// Menus and hovers would otherwise be cut off at the panel's edge.
 		fixedOverflowWidgets: true,
+		// Where annotations are marked and added.
+		glyphMargin: true,
 	});
 	remeasureFonts();
 	return created;

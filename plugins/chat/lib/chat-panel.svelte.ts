@@ -30,8 +30,12 @@ export const createChatPanel = (panel: PanelContext) => {
 	};
 	const sessions = createSessions(panel.agents, failed);
 	const providers = createProviders(panel.agents, failed);
-	// The chat picked here; without one, the latest.
+	// The worktree's active chat, which core holds; the latest shows until it
+	// is read.
 	let chosen = $state<string>();
+	panel.agents.watchActive((id) => {
+		chosen = id;
+	}, failed);
 	// Whether the panel asks which agent a new chat is with.
 	let asking = $state(false);
 	// The provider whose chat is starting.
@@ -48,6 +52,7 @@ export const createChatPanel = (panel: PanelContext) => {
 
 	const show = (id: string) => {
 		failure = undefined;
+		// At once, so the composer that takes focus is this chat's.
 		chosen = id;
 		asking = false;
 		composer.focus();
@@ -90,7 +95,10 @@ export const createChatPanel = (panel: PanelContext) => {
 					}),
 				),
 			empty: () => "No chats in this worktree",
-			accept: ({ id }) => show(id),
+			accept: ({ id }) => {
+				show(id);
+				panel.agents.activate(id).catch(failed);
+			},
 		});
 	};
 

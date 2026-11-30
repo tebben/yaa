@@ -12,6 +12,11 @@ import type {
 	PromptAttachment,
 	QuestionAnswer,
 } from "@yaa/contracts/agent-events";
+import type {
+	Annotation,
+	AnnotationChange,
+	AnnotationDraft,
+} from "@yaa/contracts/annotations";
 import type { Client } from "@yaa/contracts/client";
 import type { LogRecord } from "@yaa/contracts/log";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
@@ -136,9 +141,10 @@ export type OpenDocument = {
 	// Where to go in it: the line and column, both from 1 and the column in
 	// UTF-16 units, and how much to select from there. Without a column the
 	// cursor goes to the line's start, and without a length nothing is
-	// selected.
+	// selected. In a diff the line is on the new side, unless `side` says old.
 	at?:
 		| {
+				side?: "old" | "new" | undefined;
 				line: number;
 				column?: number | undefined;
 				length?: number | undefined;
@@ -193,6 +199,15 @@ export type PanelAgents = {
 		listener: (news: readonly SessionNews[]) => void,
 		failed: (reason: unknown) => void,
 	): Disposable;
+	// Calls the listener with the worktree's active chat, undefined while it
+	// has none, as it is and after each change. A new chat becomes active.
+	// `failed` is called when it cannot be read.
+	watchActive(
+		listener: (sessionId: string | undefined) => void,
+		failed: (reason: unknown) => void,
+	): Disposable;
+	// Makes the chat the active one, which other views send to.
+	activate(sessionId: string): Promise<void>;
 	// Runs the provider's login command in a new terminal of the worktree; the
 	// terminal's id, for `terminals.show`.
 	signIn(provider: string): Promise<string>;
@@ -316,6 +331,24 @@ export type PanelAgentContext = {
 	}): Promise<void>;
 };
 
+// The annotations of the panel's worktree, which core holds and keeps
+// anchored (docs/spec/06-git-review-pr.md). The calls reject with core's
+// reason.
+export type PanelAnnotations = {
+	// Calls the listener with them, oldest first, as they are and after each
+	// change, ones that follow the worktree's files included. `failed` is
+	// called when they cannot be read or the files cannot be watched.
+	watch(
+		listener: (annotations: readonly Annotation[]) => void,
+		failed: (reason: unknown) => void,
+	): Disposable;
+	add(draft: AnnotationDraft): Promise<void>;
+	update(id: string, change: AnnotationChange): Promise<void>;
+	remove(id: string): Promise<void>;
+	// Sends the open ones to the worktree's active chat as one message.
+	send(): Promise<void>;
+};
+
 // What every view a plugin draws gets, whatever shows it. Everything
 // registered through it is disposed when the view closes.
 export type ViewContext = {
@@ -347,6 +380,7 @@ export type ViewContext = {
 export type PanelContext = ViewContext & {
 	readonly agents: PanelAgents;
 	readonly agentContext: PanelAgentContext;
+	readonly annotations: PanelAnnotations;
 	// The system's picker for files: their absolute paths, none when
 	// cancelled.
 	pickFiles(): Promise<readonly string[]>;

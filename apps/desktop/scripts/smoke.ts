@@ -13,7 +13,8 @@
 // match in the editor, the palette runs the hello plugin's command, and
 // the fake agent plays a turn into the chat panel, with the worktree's state
 // following it, then a turn of markdown picked as a slash command, whose file
-// link opens the editor. A second worktree is opened, where the fake agent
+// link opens the editor, where an annotation is made, goes stale and back as
+// the file changes, and is sent to the chat. A second worktree is opened, where the fake agent
 // streams a long reply, and keys switch between it and the main checkout. A
 // restart brings the editor's tabs back and opens the terminal where it was.
 // It prints the launch, palette open and worktree switch times and the frames
@@ -26,6 +27,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { median, reportFrames, reportTime } from "./measure.ts";
+import { useAnnotations } from "./smoke/annotations.ts";
 import { launch, quit, running } from "./smoke/app.ts";
 import { playFakeTurn, readMarkdownTurn } from "./smoke/chat.ts";
 import { editorShows, editorTab, useEditor } from "./smoke/editor.ts";
@@ -116,6 +118,10 @@ try {
 	console.log("The fake agent's turn played to its end.");
 	await readMarkdownTurn(first.page, join(dataDir, "repo"));
 	console.log("A slash command's markdown reply opened a file.");
+	await useAnnotations(first.page, join(dataDir, "repo"));
+	console.log(
+		"An annotation followed its line and was sent to the chat from the review panel.",
+	);
 	const streamed = await streamInWorktree(first.page);
 	// The files panel the main checkout opened is the project's view's.
 	await waitFor(first.page, `(${DOCK}).querySelector('[aria-label="Files"]')`);

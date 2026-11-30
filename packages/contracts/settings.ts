@@ -293,6 +293,8 @@ export const coreSettings = {
 			"ctrl+shift+t",
 			"ctrl+shift+v",
 			"ctrl+alt+o",
+			"ctrl+shift+a",
+			"ctrl+enter",
 		],
 	}),
 	// What the code editor gives up besides, only while keys there are not

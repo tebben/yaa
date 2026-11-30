@@ -10,6 +10,7 @@
 		"./settings": "./settings.ts",
 		"./plugins": "./plugins.ts",
 		"./agents": "./agents.ts",
+		"./annotations": "./annotations.ts",
 		"./git": "./git.ts",
 		"./files": "./files.ts",
 		"./projects": "./projects.ts",
