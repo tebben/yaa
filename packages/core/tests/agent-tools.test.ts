@@ -10,6 +10,7 @@ import {
 	createToolServer,
 	pluginLogLines,
 	pluginTemplate,
+	typeErrors,
 } from "../agent-tools.ts";
 
 describe("pluginTemplate", () => {
@@ -25,21 +26,44 @@ describe("checkReport", () => {
 	const loaded = { path: "/p/a", state: "loaded", revision: 2 } as const;
 
 	it("says a plugin runs only when nothing failed", () => {
-		expect(checkReport("a", { ...loaded, ui: {} })).toBe(
-			"a is built and loaded (revision 2). Types were not checked.",
+		expect(checkReport("a", { ...loaded, ui: {} }, [])).toBe(
+			"a is built, loaded (revision 2) and free of type errors.",
 		);
-		const failed = checkReport("a", {
-			...loaded,
-			buildError: "x.ts:1:1: no",
-			ui: { error: "boom" },
-		});
+		const failed = checkReport(
+			"a",
+			{ ...loaded, buildError: "x.ts:1:1: no", ui: { error: "boom" } },
+			["y.ts:2:3: wrong type"],
+		);
 		expect(failed).toContain("x.ts:1:1: no");
 		expect(failed).toContain("boom");
-		expect(failed).not.toContain("is built and loaded");
+		expect(failed).toContain("y.ts:2:3: wrong type");
+		expect(failed).not.toContain("free of type errors");
 	});
 
 	it("says so when the window has not shown the UI", () => {
-		expect(checkReport("a", loaded)).toContain("has not been shown");
+		expect(checkReport("a", loaded, [])).toContain("has not been shown");
+	});
+});
+
+describe("typeErrors", () => {
+	const error = JSON.stringify({
+		type: "ERROR",
+		filename: "plugin/lib/a.ts",
+		start: { line: 0, character: 4 },
+		message: "No",
+	});
+
+	it("names each error in the plugin's folder, counted from one", () => {
+		const output = `1 START "/tmp/w"\n2 ${error}\n3 COMPLETED 1 FILES 1 ERRORS`;
+		expect(typeErrors(output, "/tmp/w/plugin", "/plugins/a")).toEqual([
+			"/plugins/a/lib/a.ts:1:5: No",
+		]);
+	});
+
+	it("fails when the check did not run to its end", () => {
+		expect(() =>
+			typeErrors('1 START "/tmp/w"', "/tmp/w/plugin", "/plugins/a"),
+		).toThrow("did not finish");
 	});
 });
 
