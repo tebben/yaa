@@ -9,7 +9,7 @@ const SUFFIX = /\?worker$/;
 // from a blob URL.
 export const workerPlugin: Plugin = {
 	name: "yaa-worker",
-	setup({ onResolve, onLoad, resolve, esbuild }) {
+	setup({ onResolve, onLoad, resolve, esbuild, initialOptions }) {
 		onResolve({ filter: SUFFIX }, async ({ path, resolveDir, kind }) => {
 			const found = await resolve(path.replace(SUFFIX, ""), {
 				resolveDir,
@@ -27,6 +27,7 @@ export const workerPlugin: Plugin = {
 				platform: "browser",
 				target: "esnext",
 				minify: true,
+				nodePaths: initialOptions.nodePaths ?? [],
 				write: false,
 				logLevel: "silent",
 			});

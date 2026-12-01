@@ -10,7 +10,7 @@ directories:
 files:
   - dist/**
   - "!dist/plugins/**"
-  - "!dist/plugin-watcher.js*"
+  - "!dist/plugin-modules/**"
   - "!dist/third-party-licences.txt"
   - package.json
   # What node-pty is built from, and its programs for other systems.
@@ -21,6 +21,8 @@ files:
 extraResources:
   - from: dist/plugins
     to: plugins
+  - from: dist/plugin-modules
+    to: plugin-modules
   - from: dist/third-party-licences.txt
     to: third-party-licences.txt
   - from: ../../LICENSE
@@ -28,6 +30,7 @@ extraResources:
 # Programs are not run from inside the archive.
 asarUnpack:
   - node_modules/@vscode/ripgrep*/**
+  - node_modules/@esbuild/**
 # node-pty is built when it is installed and is N-API
 # (docs/decisions/0019-native-modules-node-sqlite.md).
 npmRebuild: false

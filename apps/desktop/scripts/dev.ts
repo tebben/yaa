@@ -1,6 +1,6 @@
 // Dev mode: the Vite dev server for the renderer, esbuild watchers for main,
-// preload, core, plugin host and the dev-only plugin watcher, and an Electron
-// process restarted after each rebuild. Built-in plugins are built once at
+// preload, core, plugin host and plugin watcher, and an Electron process
+// restarted after each rebuild. Built-in plugins are built once at
 // start and then rebuilt incrementally on change by the plugin watcher
 // (docs/spec/03-plugins.md).
 // A data folder without a database gets the demo project; --fresh removes this
@@ -10,14 +10,14 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { devInstance } from "@yaa/contracts/dev-instance";
 import { buildPlugin } from "@yaa/plugin-build";
-import { type BuildOptions, context, type Plugin } from "esbuild";
+import { context, type Plugin } from "esbuild";
 import { createServer } from "vite";
 import { bundles, outDir, pluginDirs, pluginsRoot, webRoot } from "./bundle.ts";
 import { seedDemo } from "./demo/seed.ts";
 import { devDataDir } from "./dev-data.ts";
+import { gatherPluginModules } from "./plugin-modules.ts";
 
 const fresh = process.argv.includes("--fresh");
 const electronArgs = process.argv.slice(2).filter((arg) => arg !== "--fresh");
@@ -33,7 +33,7 @@ const dataDir = named === undefined ? devDataDir() : resolve(named);
 if (fresh) await rm(dataDir, { recursive: true, force: true });
 if (await seedDemo(dataDir)) console.log(`Seeded the demo in ${dataDir}`);
 
-await Promise.all(pluginDirs().map(buildPlugin));
+await Promise.all([...pluginDirs().map(buildPlugin), gatherPluginModules()]);
 
 const server = await createServer({
 	root: webRoot,
@@ -56,7 +56,6 @@ const startElectron = () => {
 			YAA_DEV: "1",
 			YAA_DEV_SERVER_URL: devServerUrl,
 			YAA_PLUGINS_DIR: pluginsRoot,
-			YAA_PLUGIN_WATCHER: join(outDir, "plugin-watcher.js"),
 		},
 	});
 	child.on("exit", (code, signal) => {
@@ -91,26 +90,7 @@ const restartOnBuild: Plugin = {
 	},
 };
 
-// Dev-only incremental plugin watcher, never built for production.
-const pluginWatcherBundle: BuildOptions = {
-	entryPoints: {
-		"plugin-watcher": fileURLToPath(
-			import.meta.resolve("@yaa/plugin-build/watch"),
-		),
-	},
-	bundle: true,
-	platform: "node",
-	target: "node24",
-	format: "esm",
-	outdir: outDir,
-	external: ["esbuild", "svelte", "svelte/*"],
-	sourcemap: "linked",
-	logLevel: "warning",
-};
-
 const contexts = await Promise.all(
-	[...bundles, pluginWatcherBundle].map((options) =>
-		context({ ...options, plugins: [restartOnBuild] }),
-	),
+	bundles.map((options) => context({ ...options, plugins: [restartOnBuild] })),
 );
 await Promise.all(contexts.map((ctx) => ctx.watch()));

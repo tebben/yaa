@@ -20,8 +20,13 @@ const manifest = (id: string, contributes: object = {}) =>
 		ui: "ui.js",
 		contributes,
 	});
-const folder = (name: string, text: string | undefined): PluginFolder => ({
+const folder = (
+	name: string,
+	text: string | undefined,
+	root = "/plugins",
+): PluginFolder => ({
 	folder: name,
+	path: `${root}/${name}`,
 	manifest: text,
 });
 
@@ -31,8 +36,17 @@ describe("resolvePlugins", () => {
 			folder("a", manifest("a")),
 			folder("b", manifest("b")),
 		]);
-		expect(plugins.map(({ id }) => id)).toEqual(["a", "b"]);
+		expect(plugins.map(({ manifest }) => manifest.id)).toEqual(["a", "b"]);
 		expect(refused).toEqual([]);
+	});
+
+	it("keeps the first of two folders that claim one id", () => {
+		const { plugins, refused } = resolvePlugins([
+			folder("a", manifest("a"), "/built-in"),
+			folder("a", manifest("a"), "/user"),
+		]);
+		expect(plugins.map(({ path }) => path)).toEqual(["/built-in/a"]);
+		expect(refused.map(({ path }) => path)).toEqual(["/user/a"]);
 	});
 
 	it("refuses a folder without a manifest, with bad JSON or a bad manifest", () => {
@@ -101,9 +115,9 @@ describe("recordCrash", () => {
 
 describe("resolveSinglePlugin and manifestChanges", () => {
 	it("checks a reloaded plugin against every other loaded plugin", () => {
-		const { plugins } = resolvePlugins([
+		const plugins = resolvePlugins([
 			folder("a", manifest("a", { commands: [{ id: "a.go", title: "Go" }] })),
-		]);
+		]).plugins.map(({ manifest }) => manifest);
 		const clash = resolveSinglePlugin(
 			folder(
 				"b",
@@ -128,7 +142,7 @@ describe("resolveSinglePlugin and manifestChanges", () => {
 					panels: [{ id: "a", title: "A", category: "App", icon: "icon.svg" }],
 				}),
 			),
-		]).plugins[0];
+		]).plugins[0]?.manifest;
 		const uiOnly = resolvePlugins([
 			folder(
 				"a",
@@ -137,7 +151,7 @@ describe("resolveSinglePlugin and manifestChanges", () => {
 					panels: [{ id: "a", title: "A2", category: "App", icon: "icon.svg" }],
 				}),
 			),
-		]).plugins[0];
+		]).plugins[0]?.manifest;
 		if (base === undefined || uiOnly === undefined) {
 			throw new Error("Expected manifests");
 		}

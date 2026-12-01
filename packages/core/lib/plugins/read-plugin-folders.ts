@@ -19,6 +19,7 @@ export const readPluginFolder = (
 	folder: string,
 ): PluginFolder => ({
 	folder,
+	path: join(dir, folder),
 	manifest: readManifest(join(dir, folder, "plugin.json")),
 });
 
