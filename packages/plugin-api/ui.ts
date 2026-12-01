@@ -228,7 +228,8 @@ export type SessionNews = {
 // The agent sessions of the panel's worktree, which core holds
 // (docs/spec/05-agents-chat.md). The calls reject with core's reason.
 export type PanelAgents = {
-	// The providers the loaded plugins contribute.
+	// The providers the loaded plugins contribute, with each icon resolved to
+	// its plugin asset URL.
 	providers(): Promise<readonly PluginProvider[]>;
 	// Whether a chat can start with the provider, checked anew on each call.
 	status(provider: string): Promise<ProviderStatus>;

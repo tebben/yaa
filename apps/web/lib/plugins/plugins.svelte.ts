@@ -125,7 +125,6 @@ export const createPlugins = ({
 	let terminalPanel: string | undefined;
 	const shownTerminals = createPanelHandlers<string>();
 	const shownFiles = createShownFiles();
-
 	// Reactive state for the Plugin Manager panel.
 	let coreState = $state.raw<PluginsState>({
 		plugins: [],
@@ -201,7 +200,13 @@ export const createPlugins = ({
 
 	const providers = () =>
 		manifests.then(() =>
-			currentManifests().flatMap(({ contributes }) => contributes.providers),
+			currentManifests().flatMap(({ id, contributes }) =>
+				contributes.providers.map((provider) =>
+					provider.icon === undefined
+						? provider
+						: { ...provider, icon: pluginFileUrl(id, provider.icon) },
+				),
+			),
 		);
 
 	const ensureModule = (

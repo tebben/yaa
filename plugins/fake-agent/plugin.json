@@ -9,6 +9,7 @@
 			{
 				"id": "fake-agent",
 				"title": "Fake agent",
+				"icon": "icon.svg",
 				"capabilities": [
 					"resume",
 					"effort",

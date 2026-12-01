@@ -99,6 +99,8 @@ const pluginOverlay = z.strictObject({
 const pluginProvider = z.strictObject({
 	id: z.string(),
 	title: z.string().min(1),
+	// An SVG file in the plugin folder, drawn as a mask over the text colour.
+	icon: pluginPath.exactOptional(),
 	capabilities: z.array(providerCapability).default([]),
 	// The agent's own command that signs in, which the app runs in a terminal.
 	login: z.string().min(1).exactOptional(),

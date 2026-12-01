@@ -1,7 +1,8 @@
-import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
+import Bot from "@lucide/svelte/icons/bot";
 import { errorMessage } from "@yaa/contracts/errors";
 import { withShortNames } from "@yaa/contracts/permission-modes";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import type { MenuItem } from "@yaa/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { isWorking } from "./agent-status.ts";
 import {
@@ -12,6 +13,7 @@ import {
 } from "./chat-summary.ts";
 import { createComposer } from "./composer.svelte.ts";
 import { editedFiles } from "./edited-files.ts";
+import { createProviderPicker } from "./provider-picker.svelte.ts";
 import { createProviders } from "./providers.svelte.ts";
 import { createSessions, type Session } from "./sessions.svelte.ts";
 import { createTranscriptView } from "./transcript-view.svelte.ts";
@@ -40,6 +42,8 @@ export const createChatPanel = (panel: PanelContext) => {
 	}, failed);
 	// Whether the panel asks which agent a new chat is with.
 	let asking = $state(false);
+	// Whether the chat history menu in the header is open.
+	let historyOpen = $state(false);
 	// The provider whose chat is starting.
 	let starting = $state<string>();
 	// The provider whose last start failed, which may need a sign-in.
@@ -48,6 +52,7 @@ export const createChatPanel = (panel: PanelContext) => {
 	const shown = $derived(
 		asking ? undefined : (sessions.get(chosen ?? "") ?? sessions.all.at(-1)),
 	);
+	const pickingProvider = $derived(shown === undefined && sessions.read);
 	const session = () => shown;
 	const composer = createComposer({ panel, session, failed });
 	const view = createTranscriptView({ panel, session, failed });
@@ -77,31 +82,36 @@ export const createChatPanel = (panel: PanelContext) => {
 		}
 	};
 
-	const detail = ({ provider, transcript }: Session) => {
-		const status = chatStatus(transcript);
-		const title = providers.title(provider);
-		return status === "idle" ? title : `${title} · ${status}`;
+	// The agent's login command runs in a terminal, which comes on screen.
+	const signIn = (provider: string) => {
+		failure = undefined;
+		panel.agents.signIn(provider).then(panel.terminals.show, failed);
 	};
 
-	const pickChat = () => {
-		const chats = sessions.all.toReversed();
-		panel.pick({
-			label: "Switch chat",
-			placeholder: "Type a chat's title",
-			items: (query) =>
-				fuzzyMatch(query, chats, ({ transcript }) => chatTitle(transcript)).map(
-					(chat) => ({
-						id: chat.id,
-						label: chatTitle(chat.transcript),
-						detail: detail(chat),
-					}),
-				),
-			empty: () => "No chats in this worktree",
-			accept: ({ id }) => {
-				show(id);
-				panel.agents.activate(id).catch(failed);
-			},
-		});
+	const picker = createProviderPicker({
+		providers,
+		starting: () => starting,
+		onstart: (provider) => void start(provider),
+		onsignin: signIn,
+	});
+
+	const historyItem = ({ id, provider, transcript }: Session): MenuItem => {
+		const status = chatStatus(transcript);
+		return {
+			value: id,
+			label: chatTitle(transcript),
+			icon: providers.icon(provider) ?? Bot,
+			description: providers.title(provider),
+			...(status === "idle" ? {} : { detail: status }),
+		};
+	};
+
+	const history = $derived(sessions.all.toReversed().map(historyItem));
+
+	const selectChat = (id: string) => {
+		historyOpen = false;
+		show(id);
+		panel.agents.activate(id).catch(failed);
 	};
 
 	// The session's option of a category, under the names its provider gives.
@@ -129,14 +139,17 @@ export const createChatPanel = (panel: PanelContext) => {
 	};
 
 	const newChat = () => {
+		const preferred = shown?.provider;
 		failure = undefined;
+		historyOpen = false;
 		asking = true;
+		picker.open(preferred);
 	};
 
-	// The agent's login command runs in a terminal, which comes on screen.
-	const signIn = (provider: string) => {
+	const back = () => {
+		asking = false;
 		failure = undefined;
-		panel.agents.signIn(provider).then(panel.terminals.show, failed);
+		composer.focus();
 	};
 
 	const restart = () => {
@@ -155,11 +168,29 @@ export const createChatPanel = (panel: PanelContext) => {
 		return () => stop.dispose();
 	});
 
-	// The list keys move through the suggestions while they show, and else
-	// through what the transcript opens, unless text is being typed.
+	// Escape leaves the new-chat picker when a chat exists to go back to.
+	$effect(() => {
+		if (!asking || sessions.all.length === 0) return;
+		const cancel = panel.commands.register("chat.cancelNew", back);
+		return () => cancel.dispose();
+	});
+
+	// The list keys move through the provider picker when choosing an agent,
+	// through the suggestions while they show, and else through what the
+	// transcript opens, unless text is being typed.
 	panel.list({
-		next: () => (composer.suggesting ? composer.move(1) : view.step(1)),
-		previous: () => (composer.suggesting ? composer.move(-1) : view.step(-1)),
+		next: () =>
+			pickingProvider
+				? picker.step(1)
+				: composer.suggesting
+					? composer.move(1)
+					: view.step(1),
+		previous: () =>
+			pickingProvider
+				? picker.step(-1)
+				: composer.suggesting
+					? composer.move(-1)
+					: view.step(-1),
 		enabled: () => composer.suggesting || !isTextEntry(document.activeElement),
 	});
 
@@ -174,7 +205,9 @@ export const createChatPanel = (panel: PanelContext) => {
 
 	const commands: Record<string, () => void> = {
 		"chat.new": newChat,
-		"chat.switch": pickChat,
+		"chat.switch": () => {
+			historyOpen = true;
+		},
 		"chat.compose": () => composer.focus(),
 		"chat.slash": () => composer.slash(),
 		"chat.attach": () => void composer.pickFiles(),
@@ -195,6 +228,7 @@ export const createChatPanel = (panel: PanelContext) => {
 		composer,
 		view,
 		providers,
+		picker,
 		// Whether the history is in, so an empty one is really empty.
 		get read() {
 			return sessions.read;
@@ -212,9 +246,27 @@ export const createChatPanel = (panel: PanelContext) => {
 			return edited;
 		},
 		review,
-		// The agent the chat is with.
+		// The agent the chat is with, and its official icon (fallback Bot).
 		get agent() {
 			return shown && providers.title(shown.provider);
+		},
+		get agentIcon() {
+			return shown === undefined
+				? undefined
+				: (providers.icon(shown.provider) ?? Bot);
+		},
+		get history() {
+			return history;
+		},
+		get historyOpen() {
+			return historyOpen;
+		},
+		setHistoryOpen(open: boolean) {
+			historyOpen = open;
+		},
+		selectChat,
+		restoreFocus() {
+			if (shown !== undefined) composer.focus();
 		},
 		// The pickers the agent's options allow, with the menu that is open.
 		get pickers() {
@@ -245,17 +297,12 @@ export const createChatPanel = (panel: PanelContext) => {
 		get failure() {
 			return failure;
 		},
-		start: (provider: string) => void start(provider),
 		signIn,
 		get refused() {
 			return refused;
 		},
 		newChat,
-		// Back to a chat from the choice of an agent.
-		back() {
-			asking = false;
-		},
-		pickChat,
+		back,
 		stop() {
 			if (shown) panel.agents.cancel(shown.id).catch(failed);
 		},

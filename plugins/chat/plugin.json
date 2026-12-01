@@ -82,6 +82,10 @@
 				"panel": "chat"
 			},
 			{
+				"id": "chat.cancelNew",
+				"panel": "chat"
+			},
+			{
 				"id": "chat.slash",
 				"panel": "chat"
 			},
@@ -148,6 +152,11 @@
 			{
 				"key": "escape",
 				"command": "chat.stop",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "escape",
+				"command": "chat.cancelNew",
 				"when": "!inputFocus"
 			},
 			{

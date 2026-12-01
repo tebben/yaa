@@ -171,7 +171,7 @@ describe("plugin manifest schema", () => {
 				version: "1.0.0",
 				main: "dist/main.js",
 				agent: "dist/agent.js",
-				contributes: { providers: [{ id, title: "Agent" }] },
+				contributes: { providers: [{ id, title: "Agent", icon: "icon.svg" }] },
 				...patch,
 			});
 		expect(providing("agent")).toEqual([]);
@@ -182,6 +182,13 @@ describe("plugin manifest schema", () => {
 		expect(providing("agent", { contributes: {} })).toContain(
 			"An agent module belongs to a provider",
 		);
+		expect(
+			providing("agent", {
+				contributes: {
+					providers: [{ id: "agent", title: "Agent", icon: "../escape.svg" }],
+				},
+			}),
+		).toContain("Expected a path inside the plugin folder");
 	});
 
 	it("rejects commands without a backend and panels without a UI module", () => {

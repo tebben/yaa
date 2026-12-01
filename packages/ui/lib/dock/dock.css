@@ -115,7 +115,18 @@
 /* A lone panel's actions stay out of sight until its header is hovered;
    Ctrl W closes by keyboard (docs/design/ui.md). Opacity, not visibility:
    the close button's cross sets its own visibility. */
-.yaa-dock .dv-single-tab:not(:hover) .yaa-tab-actions:not(:focus-within) {
+.yaa-dock
+	.dv-single-tab:not(:hover)
+	.yaa-tab-actions:not(:focus-within):not(:has([data-state="open"])) {
+	opacity: 0;
+}
+
+/* Custom panel header actions also hide when the panel shares a tab group,
+   until the active tab is hovered, focused or has an open menu. */
+.yaa-dock
+	.dv-tab.dv-active-tab:not(:hover)
+	.yaa-tab-header
+	.yaa-tab-actions:not(:focus-within):not(:has([data-state="open"])) {
 	opacity: 0;
 }
 
