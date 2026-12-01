@@ -308,6 +308,10 @@ export const startCore = ({
 			}
 			throw new Error(`No worktree ${id}`);
 		},
+		yaaTools: () =>
+			coreSettings["agents.yaaTools"].parse(
+				settings.current().values["agents.yaaTools"],
+			),
 		providers: () =>
 			plugins.plugins.flatMap((plugin) => plugin.contributes.providers),
 		discover: (provider, folders) => plugins.discover(provider, folders),

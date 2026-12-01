@@ -77,6 +77,27 @@ const seenFrom = (
 
 const unique = <T>(values: readonly T[]) => [...new Set(values)];
 
+// The finds to list: yaa's own server only while the app adds it at all.
+export const listedFinds = (
+	found: readonly ProviderDiscovery[],
+	yaaTools: boolean,
+): readonly ProviderDiscovery[] =>
+	yaaTools
+		? found
+		: found.map((result) =>
+				result.found
+					? {
+							...result,
+							discovery: {
+								...result.discovery,
+								mcpServers: result.discovery.mcpServers.filter(
+									({ builtIn }) => !builtIn,
+								),
+							},
+						}
+					: result,
+			);
+
 export const toggleList = (
 	kind: ContextKind,
 	found: readonly ProviderDiscovery[],
