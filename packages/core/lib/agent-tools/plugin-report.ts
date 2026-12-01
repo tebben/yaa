@@ -2,9 +2,14 @@ import type { LogRecord } from "@yaa/contracts/log";
 import type { PluginCheck } from "@yaa/contracts/plugins";
 import { formatPluginProblems } from "../plugins/resolve-plugins.ts";
 
-// What a check found, in the words the agent reads. Each problem names what
-// went wrong; without one, the report says the plugin runs.
-export const checkReport = (id: string, check: PluginCheck): string => {
+// What a check and the type check found, in the words the agent reads. Each
+// problem names what went wrong; without one, the report says the plugin
+// runs.
+export const checkReport = (
+	id: string,
+	check: PluginCheck,
+	typeErrors: readonly string[],
+): string => {
 	if (check.state === "missing") {
 		return `There is no plugin folder ${check.path}.`;
 	}
@@ -22,13 +27,16 @@ export const checkReport = (id: string, check: PluginCheck): string => {
 		ui?.error === undefined
 			? undefined
 			: `The UI failed in the window:\n${ui.error}`,
+		typeErrors.length === 0
+			? undefined
+			: `Type errors, which do not stop the build:\n${typeErrors.join("\n")}`,
 	].filter((problem) => problem !== undefined);
 	if (problems.length > 0) return problems.join("\n\n");
 	const shown =
 		ui === undefined
 			? " Its UI has not been shown since this version, so it is only known to build: ask the user to open its panel, then validate again."
 			: "";
-	return `${id} is built and loaded (revision ${revision}). Types were not checked.${shown}`;
+	return `${id} is built, loaded (revision ${revision}) and free of type errors.${shown}`;
 };
 
 // The plugin's lines among those core keeps: what it logged, and what core

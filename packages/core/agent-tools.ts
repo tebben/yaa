@@ -11,3 +11,4 @@ export {
 	createToolServer,
 	type ToolSession,
 } from "./lib/agent-tools/tool-server.ts";
+export { typeErrors } from "./lib/agent-tools/type-errors.ts";

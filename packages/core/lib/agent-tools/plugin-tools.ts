@@ -9,6 +9,7 @@ import * as z from "zod";
 import { pluginGuide } from "./plugin-guide.ts";
 import { checkReport, pluginLogLines } from "./plugin-report.ts";
 import { pluginTemplate } from "./plugin-template.ts";
+import { checkTypes } from "./type-check.ts";
 
 export type PluginToolsOptions = {
 	// The user's plugins, where new ones are made.
@@ -45,6 +46,13 @@ export const createPluginTools = ({
 		{ instructions: INSTRUCTIONS },
 	);
 
+	const report = async (id: string) => {
+		const found = await check(id);
+		const errors =
+			found.state === "loaded" ? await checkTypes(found.path, modulesDir) : [];
+		return checkReport(id, found, errors);
+	};
+
 	server.registerTool(
 		"plugin_scaffold",
 		{
@@ -69,7 +77,7 @@ export const createPluginTools = ({
 				await writeFile(file, contents);
 			}
 			return text(
-				`Created ${dir} with ${Object.keys(files).join(", ")}.\n\n${checkReport(id, await check(id))}`,
+				`Created ${dir} with ${Object.keys(files).join(", ")}.\n\n${await report(id)}`,
 			);
 		},
 	);
@@ -100,10 +108,10 @@ export const createPluginTools = ({
 		"plugin_validate",
 		{
 			description:
-				"Builds and reloads one of the user's plugins and reports manifest, build, activation and UI errors. Call it after editing.",
+				"Builds and reloads one of the user's plugins and reports manifest, type, build, activation and UI errors. Call it after editing.",
 			inputSchema: z.object({ id: pluginId }),
 		},
-		async ({ id }) => text(checkReport(id, await check(id))),
+		async ({ id }) => text(await report(id)),
 	);
 
 	server.registerTool(

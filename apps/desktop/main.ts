@@ -103,7 +103,7 @@ app.whenReady().then(() => {
 			userPluginsDir,
 			pluginBuild: {
 				watcher: join(here, "plugin-watcher.js"),
-				modulesDir: join(resources, "plugin-modules"),
+				modulesDir: join(resources, "plugin-modules", "node_modules"),
 				...(app.isPackaged ? { esbuildBinary: esbuildBinary() } : {}),
 			},
 			mcpBridge: join(here, "mcp-bridge.js"),
