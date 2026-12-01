@@ -1,7 +1,12 @@
 import type { ContextKind, ContextLayer } from "@yaa/contracts/agent-context";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PanelContext, WorktreeAgentContext } from "@yaa/plugin-api/ui";
-import { LAYER_CHOICES, type ListedProvider, toggleList } from "./rows.ts";
+import {
+	LAYER_CHOICES,
+	type ListedProvider,
+	listedFinds,
+	toggleList,
+} from "./rows.ts";
 
 const LISTS: readonly { kind: ContextKind; title: string }[] = [
 	{ kind: "mcpServers", title: "MCP servers" },
@@ -40,12 +45,19 @@ export const createMcpSkillsPanel = (panel: PanelContext) => {
 		context = read;
 	}, failed);
 
-	const listsOf = ({ providers: found, toggles }: WorktreeAgentContext) =>
-		LISTS.map(({ kind, title }) => ({
+	let yaaTools = $state(true);
+	panel.settings.watch((values) => {
+		yaaTools = values["agents.yaaTools"] === true;
+	});
+
+	const listsOf = ({ providers: found, toggles }: WorktreeAgentContext) => {
+		const listed = listedFinds(found, yaaTools);
+		return LISTS.map(({ kind, title }) => ({
 			kind,
 			title,
-			...toggleList(kind, found, providers, toggles, layer),
+			...toggleList(kind, listed, providers, toggles, layer),
 		}));
+	};
 	const lists = $derived(context && listsOf(context));
 
 	const set = (kind: ContextKind, name?: string, enabled?: boolean) => {
