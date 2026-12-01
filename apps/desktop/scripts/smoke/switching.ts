@@ -9,7 +9,7 @@ import { createWorktree, HEADER } from "./projects.ts";
 // The second worktree and the main checkout, each known by its branch in the
 // header and the end of its chat's last reply in its grid.
 export const STREAMED = { branch: "2-stream", reply: "End of the stream." };
-export const MAIN = { branch: "main", reply: "Nothing else reads it." };
+export const MAIN = { branch: "main", reply: "The greeting now says" };
 export const NEXT_WORKTREE: Key = {
 	key: "j",
 	code: "KeyJ",
