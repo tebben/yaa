@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pull request panel: create, checks, failure, merge</title>
+<link rel="stylesheet" href="git-board.css">
+<link rel="stylesheet" href="pr-board.css">
+<style>
+.col { flex: 1; }
+</style>
+</head>
+<body>
+
+<!-- 1 · Create -->
+<div class="col">
+<div class="caption">1 · Create: the branch is published first</div>
+<div class="panel">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull request</span><span class="ib"><i data-i="full"></i></span></div>
+	<div class="bar">
+		<i data-i="branch"></i><span class="grow cut mono">feat-parser <span class="muted">→ main</span></span>
+		<span class="muted" style="font-size:12px">3 commits</span>
+	</div>
+	<div class="form">
+		<div>
+			<span class="lab">Title</span>
+			<div class="input"><span class="grow cut">Parse nested blocks in the lexer</span></div>
+		</div>
+		<div>
+			<span class="lab">Description</span>
+			<div class="input area"><span>Nested blocks now parse into a tree, so `tokens.ts` no longer flattens them.<br><br>- Adds the block stack to the lexer<br>- Reports unclosed blocks with their line<br>- Tests for three levels of nesting</span></div>
+		</div>
+		<div class="btns" style="align-items:center">
+			<span class="btn"><i data-i="spark"></i>Generate</span>
+			<span class="note">From the commits and the diff</span>
+		</div>
+		<div class="two">
+			<div class="grow"><span class="lab">Into</span><div class="input"><span class="grow mono">main</span><i data-i="open"></i></div></div>
+			<div style="display:flex;align-items:center;gap:8px;height:28px"><span class="sw"></span><span>Draft</span></div>
+		</div>
+	</div>
+	<div class="foot">
+		<div class="reason"><i data-i="publish"></i>feat-parser has no upstream. It is published first.</div>
+		<span class="btn primary"><i data-i="pr"></i>Publish and create pull request</span>
+	</div>
+</div>
+</div>
+
+<!-- 2 · Checks running -->
+<div class="col">
+<div class="caption">2 · Checks running: three answers, then jobs</div>
+<div class="panel">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull request</span><span class="ib"><i data-i="full"></i></span></div>
+	<div class="summary">
+		<div class="t"><span class="c-green"><i data-i="pr"></i></span><span class="name">Parse nested blocks in the lexer</span><span class="pill green">Open</span></div>
+		<div class="meta"><span class="mono">#212</span><span>·</span><span class="mono cut">feat-parser → main</span></div>
+	</div>
+	<div class="answers">
+		<div class="answer"><span class="k">Checks</span><span class="c-blue spin"><i data-i="spin"></i></span><span class="v">2 of 5 passed, 3 running<small>Started 2 minutes ago</small></span></div>
+		<div class="answer"><span class="k">Review</span><span class="c-muted"><i data-i="eye"></i></span><span class="v">Waiting for a review</span></div>
+		<div class="answer"><span class="k">Merge</span><span class="c-muted"><i data-i="clock"></i></span><span class="v">Waiting for the checks<small>No conflicts with main</small></span></div>
+	</div>
+	<div class="section" style="margin-top:4px"><span class="grow">Checks</span><span class="muted" style="text-transform:none">2/5</span></div>
+	<div class="seg"><span class="g"></span><span class="g"></span><span class="b"></span><span class="b"></span><span class="b"></span></div>
+	<div class="group"><i data-i="log"></i><span>CI</span></div>
+	<div class="job"><span class="c-blue spin"><i data-i="spin"></i></span><span class="n">test (node 24)</span><span class="d">1m 08s</span><span class="ib"><i data-i="link"></i></span></div>
+	<div class="job"><span class="c-blue spin"><i data-i="spin"></i></span><span class="n">test (node 22)</span><span class="d">1m 06s</span><span class="ib"><i data-i="link"></i></span></div>
+	<div class="job"><span class="c-muted"><i data-i="queued"></i></span><span class="n">smoke</span><span class="d">queued</span><span class="ib"><i data-i="link"></i></span></div>
+	<div class="job"><span class="c-green"><i data-i="passed"></i></span><span class="n">lint</span><span class="d">24s</span><span class="ib"><i data-i="link"></i></span></div>
+	<div class="job"><span class="c-green"><i data-i="passed"></i></span><span class="n">typecheck</span><span class="d">41s</span><span class="ib"><i data-i="link"></i></span></div>
+	<div class="grow"></div>
+	<div class="foot">
+		<div style="display:flex;gap:8px;align-items:center">
+			<span class="btn primary off grow"><i data-i="merge"></i>Merge pull request</span>
+			<span class="ib" title="Copy link"><i data-i="copy"></i></span>
+			<span class="ib" title="Open in browser"><i data-i="link"></i></span>
+		</div>
+		<div class="reason"><i data-i="info"></i>Merging opens when the checks pass.</div>
+	</div>
+</div>
+</div>
+
+<!-- 3 · Failed -->
+<div class="col">
+<div class="caption">3 · A check failed: it opens by itself</div>
+<div class="panel">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull request</span><span class="ib"><i data-i="full"></i></span></div>
+	<div class="summary">
+		<div class="t"><span class="c-green"><i data-i="pr"></i></span><span class="name">Parse nested blocks in the lexer</span><span class="pill green">Open</span></div>
+		<div class="meta"><span class="mono">#212</span><span>·</span><span class="mono cut">feat-parser → main</span></div>
+	</div>
+	<div class="answers">
+		<div class="answer"><span class="k">Checks</span><span class="c-red"><i data-i="failed"></i></span><span class="v c-red">1 failed, 4 passed</span></div>
+		<div class="answer"><span class="k">Review</span><span class="c-attn"><i data-i="chat"></i></span><span class="v">Ann Visser asked for changes</span></div>
+		<div class="answer"><span class="k">Merge</span><span class="c-red"><i data-i="warn"></i></span><span class="v">Blocked<small>A check failed and a change was requested</small></span></div>
+	</div>
+	<div class="section" style="margin-top:4px"><span class="grow">Checks</span><span class="muted" style="text-transform:none">4/5</span></div>
+	<div class="seg"><span class="r"></span><span class="g"></span><span class="g"></span><span class="g"></span><span class="g"></span></div>
+	<div class="job sel"><span class="c-red"><i data-i="failed"></i></span><span class="n">test (node 22)</span><span class="d">2m 14s</span><span class="ib"><i data-i="open"></i></span></div>
+	<div class="failcard">
+		<div class="what"><b style="font-weight:500">Failed after 2m 14s</b><span class="muted" style="font-size:12px">CI · 7be1190</span></div>
+		<div class="tail">✗ lexer › nested blocks
+  expected depth 3, received 2
+  at lexer.test.ts:48:12</div>
+		<div class="btns">
+			<span class="btn primary"><i data-i="bot"></i>Fix with agent</span>
+			<span class="btn"><i data-i="log"></i>Log</span>
+			<span class="btn"><i data-i="link"></i>Open</span>
+		</div>
+		<div class="note">Sends the job, the commit and the end of the log to the chat.</div>
+	</div>
+	<div class="job"><span class="c-green"><i data-i="passed"></i></span><span class="n">test (node 24)</span><span class="d">1m 52s</span><span class="ib"><i data-i="link"></i></span></div>
+	<div class="job"><span class="c-green"><i data-i="passed"></i></span><span class="n">lint</span><span class="d">24s</span><span class="ib"><i data-i="link"></i></span></div>
+	<div class="job"><span class="c-green"><i data-i="passed"></i></span><span class="n">typecheck</span><span class="d">41s</span><span class="ib"><i data-i="link"></i></span></div>
+	<div class="job"><span class="c-green"><i data-i="passed"></i></span><span class="n">smoke</span><span class="d">3m 02s</span><span class="ib"><i data-i="link"></i></span></div>
+	<div class="grow"></div>
+	<div class="foot">
+		<div style="display:flex;gap:8px;align-items:center">
+			<span class="btn primary off grow"><i data-i="merge"></i>Merge pull request</span>
+			<span class="ib"><i data-i="copy"></i></span><span class="ib"><i data-i="link"></i></span>
+		</div>
+		<div class="reason"><i data-i="info"></i>Merging opens when the checks pass and the review is settled.</div>
+	</div>
+</div>
+</div>
+
+<!-- 4 · Ready, confirming -->
+<div class="col">
+<div class="caption">4 · Ready: merge asks first, in place</div>
+<div class="panel">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull request</span><span class="ib"><i data-i="full"></i></span></div>
+	<div class="summary">
+		<div class="t"><span class="c-green"><i data-i="pr"></i></span><span class="name">Parse nested blocks in the lexer</span><span class="pill green">Open</span></div>
+		<div class="meta"><span class="mono">#212</span><span>·</span><span class="mono cut">feat-parser → main</span></div>
+	</div>
+	<div class="answers">
+		<div class="answer"><span class="k">Checks</span><span class="c-green"><i data-i="passed"></i></span><span class="v">All 5 passed<small>Finished 4 minutes ago</small></span></div>
+		<div class="answer"><span class="k">Review</span><span class="c-green"><i data-i="passed"></i></span><span class="v">Approved by Ann Visser</span></div>
+		<div class="answer"><span class="k">Merge</span><span class="c-green"><i data-i="passed"></i></span><span class="v">Ready<small>No conflicts with main</small></span></div>
+	</div>
+	<div class="section" style="margin-top:4px"><i data-i="shut"></i><span class="grow">Checks</span><span class="muted" style="text-transform:none">5/5</span></div>
+	<div class="seg"><span class="g"></span><span class="g"></span><span class="g"></span><span class="g"></span><span class="g"></span></div>
+	<div class="grow"></div>
+	<div class="foot">
+		<b style="font-weight:500;font-size:14px">Merge into main?</b>
+		<div class="input" style="justify-content:space-between"><span class="muted">Method</span><span>Squash and merge</span><i data-i="open"></i></div>
+		<span class="note">The 3 commits become one on main. The branch and the worktree stay until you finish it.</span>
+		<div style="display:flex;gap:8px"><span class="btn">Cancel</span><span class="btn primary grow"><i data-i="merge"></i>Squash and merge</span></div>
+	</div>
+</div>
+</div>
+
+<script src="git-board.js"></script>
+<script>fillIcons();</script>
+</body>
+</html>

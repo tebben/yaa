@@ -14,12 +14,14 @@ Look at the PNGs. The `.dc.html` files are the sources from the Claude Design ca
 | 6 Branding | `Brand.png` | `Brand.dc.html`, `Mark.dc.html` | the "y" mark, wordmark, app icon |
 | Parts | `Menu.png`, `Rail.png` | `Menu.dc.html`, `Rail.dc.html`, `Icon.dc.html` | left menu, right rail, icon component |
 
-The git boards are plain HTML with `git-board.css` and `git-board.js`, not canvas sources. They load the fonts from `node_modules`, so run `pnpm install` first.
+The git and pull request boards are plain HTML (`PullRequests` and `PullRequestsAround` were built from, and then the real panels checked against, `docs/design/ui.md`'s Pull requests section) with `git-board.css`, `git-board.js` and, for pull requests, `pr-board.css`, not canvas sources. They load the fonts from `node_modules`, so run `pnpm install` first.
 
 | Board | Image | Source | Shows |
 | --- | --- | --- | --- |
 | Git sync | `GitSync.png` | `GitSync.html` | branch line, rebase offer, push and pull button states, stashes |
 | Git conflicts | `GitConflicts.png` | `GitConflicts.html` | rebase banner, conflicted files, the merge view wide and narrow |
 | Git graph | `GitGraph.png` | `GitGraph.html` | commit graph at three widths, an unfolded commit, the hover card |
+| Pull request | `PullRequests.png` | `PullRequests.html` | create, checks running, a failed check with fix with agent, merge confirm |
+| Pull requests around | `PullRequestsAround.png` | `PullRequestsAround.html` | overview panel wide and narrow, Worktrees panel cell, left-menu badge, footer chip, merged, finish offer, signed out, settings |
 
 When a board changes, export its PNG again and commit both files together. A canvas board is exported from the canvas; a git board with `chromium --headless --allow-file-access-from-files --hide-scrollbars --window-size=1440,900 --screenshot=<png> file://<html>`.

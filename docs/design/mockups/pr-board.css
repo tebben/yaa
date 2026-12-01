@@ -1,0 +1,99 @@
+/* Shared by the pull request boards (PullRequests.html, PullRequestsAround.html), on top of git-board.css. Values from ../tokens.json, which wins. */
+.c-green { color: var(--green); }
+.c-red { color: var(--red); }
+.c-blue { color: var(--blue); }
+.c-purple { color: var(--purple); }
+.c-attn { color: var(--attention); }
+.c-muted { color: var(--muted); }
+.spin svg { animation: turn 1.2s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+
+.body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+
+/* Request summary: icon in the state's colour, title, number, branches */
+.summary { display: flex; flex: none; flex-direction: column; gap: 4px; padding: 12px 12px 10px; border-bottom: 1px solid var(--border); }
+.summary .t { display: flex; gap: 8px; align-items: flex-start; }
+.summary .t svg.i { width: 16px; height: 16px; margin-top: 2px; }
+.summary .name { flex: 1; min-width: 0; font-weight: 500; line-height: 20px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.summary .meta { display: flex; align-items: center; gap: 6px; padding-left: 24px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.pill { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 18px; padding: 0 7px; border-radius: 9px; font-size: 12px; font-weight: 500; background: var(--pressed); color: var(--soft); }
+.pill.green { background: rgba(112, 191, 86, 0.14); color: var(--green); }
+.pill.purple { background: rgba(196, 167, 242, 0.14); color: var(--purple); }
+.pill.red { background: rgba(217, 87, 87, 0.14); color: var(--red); }
+.pill.blue { background: rgba(115, 184, 255, 0.14); color: var(--blue); }
+.pill.attn { background: rgba(255, 180, 84, 0.14); color: var(--attention); }
+
+/* The three plain-language answers: checks, review, merge */
+.answers { display: flex; flex: none; flex-direction: column; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.answer { display: flex; align-items: flex-start; gap: 10px; padding: 6px 12px; }
+.answer svg.i { width: 16px; height: 16px; margin-top: 1px; }
+.answer .k { width: 52px; flex: none; color: var(--muted); font-size: 12px; line-height: 18px; text-transform: uppercase; font-weight: 500; }
+.answer .v { flex: 1; min-width: 0; line-height: 18px; }
+.answer .v small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+
+/* Checks */
+.seg { display: flex; flex: none; gap: 2px; height: 4px; margin: 0 12px 6px; }
+.seg span { flex: 1; border-radius: 2px; background: var(--strong); }
+.seg .g { background: var(--green); }
+.seg .r { background: var(--red); }
+.seg .b { background: var(--blue); }
+.job { display: flex; flex: none; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 12px; white-space: nowrap; }
+.job.sel { background: var(--selection); }
+.job .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.job .d { color: var(--muted); font: 12px "Geist Mono", monospace; }
+.job .ib { width: 22px; height: 22px; }
+.group { display: flex; flex: none; align-items: center; gap: 6px; height: 24px; padding: 0 12px; color: var(--muted); font-size: 12px; }
+.failcard { flex: none; display: flex; flex-direction: column; gap: 8px; margin: 2px 8px 8px; padding: 10px; border: 1px solid var(--strong); border-radius: 8px; background: var(--raised); }
+.failcard .what { display: flex; gap: 8px; align-items: baseline; }
+.failcard .tail { padding: 6px 8px; border-radius: 6px; background: var(--chrome); color: var(--soft); font: 12px/17px "Geist Mono", monospace; white-space: pre; overflow: hidden; }
+
+/* Form */
+.form { display: flex; flex: 1; flex-direction: column; gap: 10px; padding: 12px; min-height: 0; overflow: hidden; }
+.lab { display: block; margin-bottom: 4px; color: var(--soft); font-size: 12px; font-weight: 500; }
+.input { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 8px; border: 1px solid var(--strong); border-radius: 6px; background: var(--raised); }
+.input.area { align-items: flex-start; height: 128px; line-height: 19px; overflow: hidden; }
+.two { display: flex; gap: 10px; align-items: flex-end; }
+.sw { display: inline-block; flex: none; width: 30px; height: 18px; padding: 2px; border-radius: 9px; background: var(--strong); }
+.sw::after { content: ""; display: block; width: 14px; height: 14px; border-radius: 7px; background: var(--text); }
+.sw.on { background: var(--accent); }
+.sw.on::after { margin-left: 12px; background: var(--chrome); }
+.reason { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; }
+
+/* Overview list */
+.rq { display: flex; flex: none; align-items: center; gap: 10px; height: 40px; padding: 0 12px; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.rq.sel { background: var(--selection); }
+.rq .grow .l1 { overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
+.rq .grow .l2 { color: var(--muted); font-size: 12px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; }
+.rq .act { flex: none; }
+.dots { display: inline-flex; gap: 3px; align-items: center; }
+.dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--strong); }
+.dots .g { background: var(--green); } .dots .r { background: var(--red); } .dots .b { background: var(--blue); }
+.tabs { display: flex; flex: none; align-items: center; gap: 4px; height: 34px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); }
+.tog { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: 13px; }
+.tog.on { background: var(--pressed); color: var(--text); }
+.tog .n { font-size: 12px; color: var(--muted); }
+
+/* Chip and badge */
+.footer { display: flex; align-items: center; gap: 12px; height: 28px; padding: 0 12px; background: var(--chrome); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 6px; border-radius: 5px; color: var(--soft); }
+.chip.on { background: var(--pressed); color: var(--text); }
+.chip .mono { font-size: 12px; }
+.badge { position: relative; display: inline-flex; flex: none; width: 16px; height: 16px; align-items: center; justify-content: center; }
+.badge svg.i { width: 13px; height: 13px; }
+.badge b { position: absolute; right: -2px; top: -2px; width: 7px; height: 7px; border-radius: 4px; border: 1.5px solid var(--menu); }
+.badge b.r { background: var(--red); } .badge b.bl { background: var(--blue); } .badge b.gr { background: var(--green); }
+.node { flex: none; width: 9px; height: 9px; border-radius: 5px; border: 1.5px solid currentColor; }
+.node.fill { background: currentColor; }
+.tree { display: flex; flex-direction: column; background: var(--menu); }
+.tree .row { height: 26px; }
+.toast { display: flex; gap: 10px; padding: 12px; border: 1px solid var(--strong); border-radius: 10px; background: var(--overlay); box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45); font-size: 13px; }
+.toast .x { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.toast .x b { font-weight: 500; }
+.set { margin: 12px; border-radius: 8px; background: var(--menu); }
+.set .r { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.set .r:last-child { border-bottom: 0; }
+.set .r small { display: block; color: var(--muted); font-size: 12px; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 16px; text-align: center; }
+.empty .ico { display: flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+.empty .ico svg.i { width: 16px; height: 16px; }
+.btn.grow { flex: 1; }
