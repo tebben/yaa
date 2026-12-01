@@ -1,6 +1,6 @@
 # 0080 A project's plugins run without approval
 
-Status: decided, 2026-12-01.
+Status: superseded by `0081-no-project-plugin-folder.md`; decided 2026-12-01.
 
 Context: the per-project plugin folder of M3 step 11 would load code that a repository brings, with the user's full permissions (`0004-plugin-trust.md`).
 
