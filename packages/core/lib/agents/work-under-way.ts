@@ -18,7 +18,8 @@ export const WORK_EVENTS: readonly (readonly AgentEvent["type"][])[] = [
 	["agent.waiting"],
 ];
 
-const turnUnderWay = (events: readonly AgentEvent[]) => {
+// Whether a turn, or a resume, runs that nothing ended.
+export const turnUnderWay = (events: readonly AgentEvent[]) => {
 	const last = events.findLast(
 		({ type }) => STARTS.has(type) || ENDS.has(type),
 	);

@@ -15,6 +15,7 @@ import type { CoreSettings } from "@yaa/contracts/settings";
 import { worktreeName } from "@yaa/contracts/worktree-name";
 import type { GitService } from "../git/git-service.ts";
 import type { StepsRunner } from "../steps/worktree-steps.ts";
+import { createRemovedStore } from "../storage/removed-store.ts";
 import {
 	expandHome,
 	projectRow,
@@ -98,7 +99,7 @@ export const createWorktrees = ({
 	const insert = db.prepare(
 		"INSERT INTO worktrees (id, project_id, branch, path, idx, created_at) VALUES (?, ?, ?, ?, ?, ?)",
 	);
-	const deleteById = db.prepare("DELETE FROM worktrees WHERE id = ?");
+	const removed = createRemovedStore(db, now);
 	const setSettled = db.prepare(
 		"UPDATE worktrees SET settled_at = ? WHERE id = ?",
 	);
@@ -251,8 +252,10 @@ export const createWorktrees = ({
 		},
 		async finish(id, action, force) {
 			const { found, repo } = created(id);
+			// Off the list, with what belongs to it; the database keeps that it
+			// was there, for its usage (docs/spec/08-usage-cost.md).
 			const forget = () => {
-				deleteById.run(id);
+				removed.worktree(id);
 				changed();
 			};
 			// Nothing runs in a settled worktree, and nothing of it is lost.

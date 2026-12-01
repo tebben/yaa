@@ -36,6 +36,7 @@ import type { Disposable, ProtocolDefinition } from "@yaa/contracts/protocol";
 import type { ProviderStatus } from "@yaa/contracts/providers";
 import type { Terminal, TerminalSize } from "@yaa/contracts/terminals";
 import type { TextQuery, TextSearchResult } from "@yaa/contracts/text-search";
+import type { UsageGroup } from "@yaa/contracts/usage-protocol";
 import type {
 	DirEntry,
 	EditorTarget,
@@ -524,6 +525,30 @@ export type SectionContext = {
 
 export type SectionProps = { section: SectionContext };
 
+// The tokens and agent time of the view's worktree
+// (docs/spec/08-usage-cost.md).
+export type WorktreeUsage = {
+	// Calls `listener` with what each provider's agent used on each model, the
+	// most agent time first, an empty list before the first turn ends; again
+	// after each change. `failed` is called when it cannot be read.
+	watch(
+		listener: (groups: readonly UsageGroup[]) => void,
+		failed: (reason: unknown) => void,
+	): Disposable;
+};
+
+// What one footer item gets: it is drawn in the footer while its worktree is
+// the open one, and everything it registered is disposed with it.
+export type FooterItemContext = {
+	readonly worktree: Worktree;
+	// The providers the loaded plugins contribute, as a panel's agents list
+	// them.
+	providers: PanelAgents["providers"];
+	readonly usage: WorktreeUsage;
+};
+
+export type FooterItemProps = { item: FooterItemContext };
+
 export type PluginUi = {
 	// One component per panel the manifest contributes, keyed by panel id.
 	panels?: Record<string, Component<PanelProps>>;
@@ -531,4 +556,6 @@ export type PluginUi = {
 	overlays?: Record<string, Component<OverlayProps>>;
 	// The same for sections, keyed by section id.
 	sections?: Record<string, Component<SectionProps>>;
+	// The same for footer items, keyed by item id.
+	footerItems?: Record<string, Component<FooterItemProps>>;
 };

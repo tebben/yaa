@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createProjects, createWorktrees } from "../projects.ts";
-import { openDatabase } from "../storage.ts";
+import { createUsageStore, openDatabase } from "../storage.ts";
 
 // A git where /repo, and any folder under it, is one repository with
 // default branch main, a local branch `feature` and origin's `main` and
@@ -343,6 +343,55 @@ describe("worktrees", () => {
 		expect(projects.list()[0]?.worktrees).toHaveLength(2);
 		await expect(worktrees.finish("id3", "settle", false)).resolves.toEqual({});
 		expect(projects.list()[0]?.worktrees[1]).toMatchObject({ settled: true });
+	});
+
+	it("keeps a removed worktree's usage, filed under the branch it had", async () => {
+		const { db, projects, worktrees } = setup();
+		await projects.add("/repo");
+		const result = await worktrees.create({
+			project: "id1",
+			text: "123",
+			base: "main",
+		});
+		if (!("worktree" in result)) throw new Error(result.problem);
+		const { id, branch } = result.worktree;
+		const usage = createUsageStore(db);
+		const turn = {
+			endedAt: 1,
+			project: "id1",
+			worktree: id,
+			branch,
+			chat: "c",
+			provider: "claude",
+			model: "m",
+			agentTime: 5,
+		};
+		usage.add({ ...turn, tokens: { input: 1, cached: 3, output: 2 } });
+		// Work that reported no tokens still counts its time.
+		usage.add({ ...turn, tokens: undefined });
+		await worktrees.finish(id, "deleteBranch", false);
+		const kept = [
+			{
+				provider: "claude",
+				model: "m",
+				agentTime: 10,
+				tokens: { input: 1, cached: 3, output: 2 },
+			},
+		];
+		expect(usage.owner(id)).toEqual({
+			project: "id1",
+			branch,
+			path: undefined,
+		});
+		expect(usage.worktree(id)).toEqual(kept);
+		// Removing the project keeps it all, and adding it back takes it up.
+		projects.remove("id1");
+		expect(usage.owner(id)?.project).toBe("id1");
+		expect(usage.owner("id2")).toMatchObject({ branch: "main" });
+		expect(usage.worktree(id)).toEqual(kept);
+		await expect(projects.add("/repo")).resolves.toMatchObject({
+			project: { id: "id1" },
+		});
 	});
 
 	it("settles a worktree, keeping it and its index, and reopens it while its folder is there", async () => {

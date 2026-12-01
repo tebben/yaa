@@ -13,6 +13,7 @@ import { place } from "./projects.ts";
 import { settingChange, settingsState } from "./settings.ts";
 import { terminalEvents, terminalRequests } from "./terminal-protocol.ts";
 import { updateEvents, updateRequests } from "./updates.ts";
+import { usageEvents, usageRequests } from "./usage-protocol.ts";
 import { projectViews, view } from "./views.ts";
 import { worktreeEvents, worktreeRequests } from "./worktree-protocol.ts";
 
@@ -28,6 +29,7 @@ export const coreProtocol = defineProtocol({
 		...worktreeRequests,
 		...gitRequests,
 		...updateRequests,
+		...usageRequests,
 		// The lines core keeps, of every process and level, oldest first;
 		// `logs.added` carries each line from `next` on.
 		"logs.recent": {
@@ -123,6 +125,7 @@ export const coreProtocol = defineProtocol({
 		...worktreeEvents,
 		...gitEvents,
 		...updateEvents,
+		...usageEvents,
 		"logs.added": numberedLogRecord,
 		"plugins.event": pluginEvent,
 		// The plugin list, revision, errors or host status changed.

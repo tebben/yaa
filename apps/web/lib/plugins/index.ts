@@ -1,5 +1,6 @@
 // Plugins in the renderer: the shared modules, plugin panels, plugin manager,
 // commands and keys (docs/spec/03-plugins.md).
+export { default as PluginFooterItem } from "./PluginFooterItem.svelte";
 export { default as PluginSection } from "./PluginSection.svelte";
 export { default as PluginsPanel } from "./PluginsPanel.svelte";
 export { setPluginManager } from "./plugin-manager-context.ts";

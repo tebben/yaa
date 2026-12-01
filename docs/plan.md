@@ -4,9 +4,9 @@ Order matters. Each milestone ends on something usable and has an exit check: wh
 
 ## Where we stand
 
-Before M0, M0, M1, M2 and M3 are done. M4 to M6 are not started, apart from packaging and releases, which M3 step 15 brought forward.
+Before M0, M0, M1, M2 and M3 are done. M4 is under way: step 1 is done. M5 and M6 are not started, apart from packaging and releases, which M3 step 15 brought forward.
 
-Next: M4.
+Next: M4 steps 2 and 3.
 
 ## Before M0: repo foundation (do first, no feature code)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -100,7 +100,7 @@ Connectors for GitHub (`gh`), GitLab (`glab`) and Jira Cloud with the keyring, p
 
 Build order, one pull request each. A step can start once the steps it names under "after" are merged. Each feature is a built-in plugin or extends one, and adds the plugin API it needs.
 
-1. Usage (`docs/spec/08-usage-cost.md`): the usage table written at each turn's end, with agent time less the waits on the user; worktrees kept in the database as removed when their folder goes; the footer chip with the worktree's tokens and agent time, cached tokens apart and by provider and model in its tooltip. Short number formatting, agent time and the totals are pure functions with tests.
+1. **Done.** Usage (`docs/spec/08-usage-cost.md`): the usage table written at each turn's end, with agent time less the waits on the user; a finished worktree kept in the database as removed, with its usage, for step 3's overview to show; the footer chip with the worktree's tokens and agent time, cached tokens apart and by provider and model in its tooltip. Short number formatting, agent time and the totals are pure functions with tests.
 2. Connectors (`docs/spec/04-connectors.md`): the contribution point in plugin-api, contracts and core (detection, sign-in state, sign-in by a terminal command or a form, and a service other plugins call through core); the shared cache per repository that polls what is on screen, with backoff and rate limits; secrets in the keyring; the Connectors settings page. The fake connector with scripted requests, CI runs and issues, wired into the demo project. The GitHub, GitLab and Jira plugins with their connectors' detection, sign-in and the calls later steps need, GitLab hosts from `glab auth status`. Settle what `glab` covers and how core reaches the keyring.
 3. Project overview, after 1 (`docs/spec/02-worktrees.md`): project panels in the plugin API, the overview grid with the panel picker and its saved layout, replacing the placeholder; the Worktrees and Usage panels, and the git graph as a project panel on all branches.
 4. Pull requests, after 2 and 3 (`docs/spec/06-git-review-pr.md`): the source-control interface over `gh` and `glab`, picked by the remote; the worktree panel with create, the generated title and description, state, reviews and checks per job, fix with agent for a failed job, open in browser, ready and merge; Done on merge with the offer to finish; the footer chip and the left-menu badge; the overview's requests panel, with a new worktree from a request.

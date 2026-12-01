@@ -3,16 +3,17 @@ import GitBranch from "@lucide/svelte/icons/git-branch";
 import type { BranchStatus } from "@yaa/contracts/projects";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import { Button, Icon } from "@yaa/ui";
+import type { Snippet } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import type { UpdateNotice } from "../../update-notice.ts";
 import { stateBadges } from "../worktree-state.ts";
 import { stoppedText } from "./stopped-text.ts";
 
 // Core info for the selected project: the branch checked out, how far it is
-// ahead of and behind its upstream, and the uncommitted changes. At the
-// right, the last failure, such as an unreachable core or a command that
-// failed, then news, such as of an update, and the open worktree's state. Plugin chips arrive with the
-// footer slots.
+// ahead of and behind its upstream, and the uncommitted changes, followed by
+// the plugins' items. At the right, the last failure, such as an unreachable
+// core or a command that failed, then news, such as of an update, and the
+// open worktree's state.
 let {
 	status,
 	state,
@@ -20,6 +21,7 @@ let {
 	notice,
 	onaction,
 	region,
+	items,
 }: {
 	status: BranchStatus | undefined;
 	state: WorktreeState | undefined;
@@ -27,6 +29,7 @@ let {
 	notice: UpdateNotice | undefined;
 	onaction: (command: string) => void;
 	region: Attachment<HTMLElement>;
+	items: Snippet;
 } = $props();
 </script>
 
@@ -53,6 +56,7 @@ let {
 				: `${status.changes} ${status.changes === 1 ? "change" : "changes"}`}
 		</span>
 	{/if}
+	{@render items()}
 	<span class="ml-auto truncate text-state-error">{message}</span>
 	{#if notice}
 		{@const action = notice.action}

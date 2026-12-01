@@ -38,4 +38,10 @@ export {
 	type PluginKey,
 	type PluginStore,
 } from "./lib/storage/plugin-store.ts";
+export {
+	createUsageStore,
+	type UsageOwner,
+	type UsageRow,
+	type UsageStore,
+} from "./lib/storage/usage-store.ts";
 export { createViewStore, type ViewStore } from "./lib/storage/view-store.ts";

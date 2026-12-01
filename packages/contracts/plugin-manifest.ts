@@ -113,6 +113,12 @@ const pluginOverlay = z.strictObject({
 	title: z.string().min(1),
 });
 
+// A part of the footer, such as a chip, drawn while a worktree is open.
+const pluginFooterItem = z.strictObject({
+	id: z.string(),
+	title: z.string().min(1),
+});
+
 // An agent the plugin connects: its backend module registers how to detect,
 // sign in to and start it.
 const pluginProvider = z.strictObject({
@@ -154,6 +160,7 @@ const contributions = z.strictObject({
 	panels: z.array(pluginPanel).default([]),
 	overlays: z.array(pluginOverlay).default([]),
 	sections: z.array(pluginSection).default([]),
+	footerItems: z.array(pluginFooterItem).default([]),
 	providers: z.array(pluginProvider).default([]),
 	settings: pluginSettings.exactOptional(),
 });
@@ -185,8 +192,15 @@ export const pluginManifest = z
 	.superRefine((manifest, context) => {
 		const issue = (path: (string | number)[], message: string) =>
 			context.addIssue({ code: "custom", path, message });
-		const { commands, keybindings, panels, overlays, sections, providers } =
-			manifest.contributes;
+		const {
+			commands,
+			keybindings,
+			panels,
+			overlays,
+			sections,
+			footerItems,
+			providers,
+		} = manifest.contributes;
 		const commandIds = new Set<string>();
 		commands.forEach(({ id }, index) => {
 			const path = ["contributes", "commands", index, "id"];
@@ -222,6 +236,17 @@ export const pluginManifest = z
 			}
 			if (sectionIds.has(id)) issue(path, `Section ${id} is listed twice`);
 			sectionIds.add(id);
+		});
+		const footerItemIds = new Set<string>();
+		footerItems.forEach(({ id }, index) => {
+			const path = ["contributes", "footerItems", index, "id"];
+			if (!ownId(manifest.id, id)) {
+				issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
+			}
+			if (footerItemIds.has(id)) {
+				issue(path, `Footer item ${id} is listed twice`);
+			}
+			footerItemIds.add(id);
 		});
 		const providerIds = new Set<string>();
 		providers.forEach(({ id }, index) => {
@@ -330,6 +355,9 @@ export const pluginManifest = z
 		}
 		if (sections.length > 0 && manifest.ui === undefined) {
 			issue(["ui"], "Sections need a UI module");
+		}
+		if (footerItems.length > 0 && manifest.ui === undefined) {
+			issue(["ui"], "Footer items need a UI module");
 		}
 		if (manifest.styles !== undefined && manifest.ui === undefined) {
 			issue(["styles"], "Styles belong to a UI module");

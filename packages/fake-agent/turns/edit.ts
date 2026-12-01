@@ -238,7 +238,7 @@ export const editTurn: TurnScript = {
 	stop: {
 		reason: "end_turn",
 		usage: {
-			totalTokens: 2_350,
+			totalTokens: 14_350,
 			inputTokens: 1_800,
 			outputTokens: 550,
 			thoughtTokens: 120,

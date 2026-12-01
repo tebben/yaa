@@ -171,4 +171,33 @@ export const migrations: Migrations = [
 		value TEXT NOT NULL,
 		PRIMARY KEY (plugin, key)
 	) STRICT;`,
+	// 17: what agents used, and the worktrees and projects yaa no longer lists
+	// (docs/spec/08-usage-cost.md). None of it references what is listed, so
+	// that it outlives it.
+	`CREATE TABLE usage (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		ended_at INTEGER NOT NULL,
+		project_id TEXT NOT NULL,
+		worktree_id TEXT NOT NULL,
+		branch TEXT NOT NULL,
+		chat_id TEXT NOT NULL,
+		provider TEXT NOT NULL,
+		model TEXT,
+		input_tokens INTEGER,
+		cached_tokens INTEGER,
+		output_tokens INTEGER,
+		agent_time INTEGER NOT NULL
+	) STRICT;
+	CREATE INDEX usage_by_worktree ON usage (worktree_id);
+	CREATE TABLE removed_worktrees (
+		id TEXT PRIMARY KEY,
+		project_id TEXT NOT NULL,
+		branch TEXT NOT NULL,
+		removed_at INTEGER NOT NULL
+	) STRICT;
+	CREATE TABLE removed_projects (
+		path TEXT PRIMARY KEY,
+		id TEXT NOT NULL UNIQUE,
+		removed_at INTEGER NOT NULL
+	) STRICT;`,
 ];

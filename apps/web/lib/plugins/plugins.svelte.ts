@@ -18,24 +18,17 @@ import {
 	overlayLayer,
 } from "../commands/index.ts";
 import type { CoreConnection } from "../core-connection.ts";
-import type { MountedOverlay, MountedOverlayState } from "../overlays/index.ts";
+import type { MountedOverlay } from "../overlays/index.ts";
 import type { SectionItem } from "../sections/index.ts";
 import type { Crumb } from "../shell/crumb.ts";
 import type { TerminalLinks } from "../terminals/index.ts";
+import { createFooterItemContext } from "./footer-item-context.ts";
 import { createOverlayContext } from "./overlay-context.ts";
 import PluginPanel from "./PluginPanel.svelte";
 import { createPanelContext } from "./panel-context.ts";
 import { createPanelHandlers } from "./panel-handlers.ts";
-import type {
-	MountedPanel,
-	MountedPanelState,
-	PluginPanels,
-} from "./plugin-panels.ts";
-import type {
-	MountedSection,
-	MountedSectionState,
-	SectionSlots,
-} from "./plugin-sections.ts";
+import type { PluginPanels } from "./plugin-panels.ts";
+import type { MountedSection, SectionSlots } from "./plugin-sections.ts";
 import {
 	appSvelteVersion,
 	loadPluginUi,
@@ -45,6 +38,7 @@ import {
 } from "./plugin-ui.ts";
 import { createSectionContext, SECTION_SCOPE } from "./section-context.ts";
 import { createShownFiles } from "./shown-files.ts";
+import { createViewMounts } from "./view-mounts.svelte.ts";
 import { createViewWorktrees } from "./view-worktree.ts";
 
 export type PluginUiError =
@@ -96,33 +90,11 @@ type PluginsOptions = {
 	projects: SectionProjects;
 };
 
-type MountedPanelInstance = {
-	pluginId: string;
-	kind: string;
-	apply(manifest: PluginManifest, module: PluginUiModule): void;
-	fail(error: unknown): void;
-};
-
-type MountedOverlayInstance = {
-	pluginId: string;
-	id: string;
-	apply(manifest: PluginManifest, module: PluginUiModule): void;
-	fail(error: unknown): void;
-	close(): void;
-};
-
-type MountedSectionInstance = {
-	pluginId: string;
-	id: string;
-	apply(manifest: PluginManifest, module: PluginUiModule): void;
-	fail(error: unknown): void;
-};
-
 // The plugins core loaded, as the renderer uses them: their panel kinds,
-// overlays and sections, their commands and keys, their UI modules (each
-// loaded lazily when one of its views first renders), and dev-mode hot reload
-// swapping UI modules, CSS and manifest registrations in place
-// (docs/spec/03-plugins.md).
+// overlays, sections and footer items, their commands and keys, their UI
+// modules (each loaded lazily when one of its views first renders), and
+// dev-mode hot reload swapping UI modules, CSS and manifest registrations in
+// place (docs/spec/03-plugins.md).
 export const createPlugins = ({
 	core,
 	terminals,
@@ -193,6 +165,9 @@ export const createPlugins = ({
 	const owners = new Map<string, PluginManifest>();
 	const overlayOwners = new Map<string, PluginManifest>();
 	const sectionOwners = new Map<string, PluginManifest>();
+	const footerOwners = new Map<string, PluginManifest>();
+	// The footer items there are, in plugin and manifest order.
+	let footerItems = $state.raw<readonly string[]>([]);
 	const loadedModules = new Map<
 		string,
 		{ revision: number; module: PluginUiModule }
@@ -201,14 +176,9 @@ export const createPlugins = ({
 		string,
 		Promise<{ revision: number; module: PluginUiModule }>
 	>();
-	const mountedPanels = new Set<MountedPanelInstance>();
-	const mountedOverlays = new Set<MountedOverlayInstance>();
-	const mountedSections = new Set<MountedSectionInstance>();
 	const manifestListeners = new Set<
 		(manifests: readonly PluginManifest[]) => void
 	>();
-	// Monotonic key so every mount or swap resets the panel's error boundary.
-	let swapVersion = 0;
 
 	const currentManifests = (): PluginManifest[] =>
 		[...activeManifests.values()].sort((a, b) => a.id.localeCompare(b.id));
@@ -217,6 +187,7 @@ export const createPlugins = ({
 		owners.clear();
 		overlayOwners.clear();
 		sectionOwners.clear();
+		footerOwners.clear();
 		opener = undefined;
 		terminalPanel = undefined;
 		for (const plugin of currentManifests()) {
@@ -231,7 +202,11 @@ export const createPlugins = ({
 			for (const { id } of plugin.contributes.sections) {
 				sectionOwners.set(id, plugin);
 			}
+			for (const { id } of plugin.contributes.footerItems) {
+				footerOwners.set(id, plugin);
+			}
 		}
+		footerItems = [...footerOwners.keys()];
 	};
 
 	const notifyManifests = () => {
@@ -304,6 +279,14 @@ export const createPlugins = ({
 		return pending;
 	};
 
+	const views = createViewMounts({
+		// Read only once a view mounts, after the settings exist.
+		ready: () => settings.loaded,
+		manifest: (id) => activeManifests.get(id),
+		module: ensureModule,
+		renderFailed: uiRenderFailed,
+	});
+
 	// Serializes hot-reload reconciliations so overlapping events never race.
 	let reconcileQueue: Promise<void> = manifests.then(
 		() => undefined,
@@ -325,30 +308,17 @@ export const createPlugins = ({
 			activeRevisions.delete(id);
 			uiErrors.delete(id);
 			manifestsDirty = true;
-			for (const overlay of [...mountedOverlays]) {
-				if (overlay.pluginId === id) overlay.close();
-			}
+			views.of(id).removed();
 		}
 
 		for (const { manifest, revision } of next.plugins) {
 			const id = manifest.id;
 			const previous = activeManifests.get(id);
 			const loaded = loadedModules.get(id);
-			const panelsOfPlugin = [...mountedPanels].filter(
-				(panel) => panel.pluginId === id,
-			);
-			const overlaysOfPlugin = [...mountedOverlays].filter(
-				(overlay) => overlay.pluginId === id,
-			);
-			const sectionsOfPlugin = [...mountedSections].filter(
-				(section) => section.pluginId === id,
-			);
+			const open = views.of(id);
 			const needsUiSwap =
 				manifest.ui !== undefined &&
-				(loaded !== undefined ||
-					panelsOfPlugin.length > 0 ||
-					overlaysOfPlugin.length > 0 ||
-					sectionsOfPlugin.length > 0) &&
+				(loaded !== undefined || open.any) &&
 				(loaded === undefined || loaded.revision !== revision);
 
 			if (needsUiSwap) {
@@ -364,27 +334,7 @@ export const createPlugins = ({
 					uiLoaded(id);
 					manifestsDirty = true;
 					rebuildOwnerMaps();
-					for (const panel of panelsOfPlugin) {
-						if (manifest.contributes.panels.some((p) => p.id === panel.kind)) {
-							panel.apply(manifest, nextModule);
-						}
-					}
-					for (const overlay of overlaysOfPlugin) {
-						if (
-							manifest.contributes.overlays.some((o) => o.id === overlay.id)
-						) {
-							overlay.apply(manifest, nextModule);
-						} else {
-							overlay.close();
-						}
-					}
-					for (const section of sectionsOfPlugin) {
-						if (
-							manifest.contributes.sections.some((s) => s.id === section.id)
-						) {
-							section.apply(manifest, nextModule);
-						}
-					}
+					open.apply(manifest, nextModule);
 				} catch (error) {
 					uiLoadFailed(id, error, loaded !== undefined);
 					if (loaded === undefined) {
@@ -394,9 +344,7 @@ export const createPlugins = ({
 							activeRevisions.set(id, revision);
 							manifestsDirty = true;
 						}
-						for (const panel of panelsOfPlugin) panel.fail(error);
-						for (const overlay of overlaysOfPlugin) overlay.fail(error);
-						for (const section of sectionsOfPlugin) section.fail(error);
+						open.fail(error);
 					}
 					// When a previous version was running, keep it and its manifest intact.
 				}
@@ -487,107 +435,41 @@ export const createPlugins = ({
 	};
 
 	const panels: PluginPanels = {
-		mount(kind, id, frame): MountedPanel {
+		mount(kind, id, frame) {
 			const plugin = owners.get(kind);
 			if (plugin === undefined) {
 				throw new Error(`No plugin contributes the panel ${kind}`);
 			}
-			let state = $state.raw<MountedPanelState>({
-				status: "loading",
-				version: ++swapVersion,
+			return views.mount({
+				plugin,
+				title: ({ contributes }) =>
+					contributes.panels.find((panel) => panel.id === kind)?.title,
+				prepare(manifest, module) {
+					const component = module.panel(kind);
+					return () => ({
+						component,
+						...createPanelContext({
+							...viewOptions(manifest, id),
+							terminals,
+							files: panelFiles,
+							shownTerminals,
+							showTerminal: (terminal) => showTerminal(id, terminal),
+							pick: (source) => {
+								// An overlay owns the keyboard, so the palette waits for
+								// none.
+								if (openWorktree() === id && overlays.openId() === undefined) {
+									pick(source);
+								}
+							},
+							frame,
+							providers,
+							shownFiles,
+							kind,
+							declared: declared(manifest, "panel", kind),
+						}),
+					});
+				},
 			});
-			let disposeContext: (() => void) | undefined;
-			let disposed = false;
-
-			let applied = false;
-			const apply = (manifest: PluginManifest, module: PluginUiModule) => {
-				if (disposed) return;
-				applied = true;
-				let component: ReturnType<PluginUiModule["panel"]>;
-				try {
-					component = module.panel(kind);
-				} catch (error) {
-					fail(error);
-					return;
-				}
-				// Dispose previous context before mounting the next version so
-				// commands, file watches and headers do not clash.
-				disposeContext?.();
-				disposeContext = undefined;
-				const next = createPanelContext({
-					...viewOptions(manifest, id),
-					terminals,
-					files: panelFiles,
-					shownTerminals,
-					showTerminal: (terminal) => showTerminal(id, terminal),
-					pick: (source) => {
-						// An overlay owns the keyboard, so the palette waits for none.
-						if (openWorktree() === id && overlays.openId() === undefined) {
-							pick(source);
-						}
-					},
-					frame,
-					providers,
-					shownFiles,
-					kind,
-					declared: declared(manifest, "panel", kind),
-				});
-				disposeContext = next.dispose;
-				state = {
-					status: "ready",
-					version: ++swapVersion,
-					context: next.context,
-					component,
-				};
-			};
-
-			const fail = (error: unknown) => {
-				if (disposed) return;
-				disposeContext?.();
-				disposeContext = undefined;
-				state = {
-					status: "error",
-					version: ++swapVersion,
-					message: errorMessage(error),
-				};
-			};
-
-			const instance: MountedPanelInstance = {
-				pluginId: plugin.id,
-				kind,
-				apply,
-				fail,
-			};
-			mountedPanels.add(instance);
-
-			settings.loaded
-				.then(() => ensureModule(activeManifests.get(plugin.id) ?? plugin))
-				.then(
-					({ module }) => {
-						// A hot reload may already have applied a newer version.
-						if (applied) return;
-						const latest = activeManifests.get(plugin.id) ?? plugin;
-						apply(latest, module);
-					},
-					(error: unknown) => {
-						if (!applied) fail(error);
-					},
-				);
-
-			return {
-				get state() {
-					return state;
-				},
-				reportRenderError(error) {
-					uiRenderFailed(plugin.id, error);
-				},
-				dispose() {
-					disposed = true;
-					mountedPanels.delete(instance);
-					disposeContext?.();
-					disposeContext = undefined;
-				},
-			};
 		},
 	};
 
@@ -597,105 +479,58 @@ export const createPlugins = ({
 		close: () => void,
 	): MountedOverlay => {
 		const plugin = overlayOwners.get(overlay);
-		const initialTitle = plugin?.contributes.overlays.find(
-			(listed) => listed.id === overlay,
-		)?.title;
-		if (plugin === undefined || initialTitle === undefined) {
+		if (plugin === undefined) {
 			throw new Error(`No plugin contributes the overlay ${overlay}`);
 		}
-		let state = $state.raw<MountedOverlayState>({
-			status: "loading",
-			version: ++swapVersion,
-			title: initialTitle,
+		return views.mount({
+			plugin,
+			title: ({ contributes }) =>
+				contributes.overlays.find((listed) => listed.id === overlay)?.title,
+			prepare(manifest, module) {
+				const component = module.overlay(overlay);
+				return () => {
+					const commandIds = declared(manifest, "overlay", overlay);
+					const next = createOverlayContext({
+						...viewOptions(manifest, id),
+						view: overlay,
+						declared: commandIds,
+						close,
+					});
+					return {
+						component,
+						context: next.context,
+						dispose() {
+							viewCommands.drop(id, commandIds);
+							next.dispose();
+						},
+					};
+				};
+			},
+			removed: close,
 		});
-		let disposeContext: (() => void) | undefined;
-		let commandIds = declared(plugin, "overlay", overlay);
-		let disposed = false;
+	};
 
-		const cleanup = () => {
-			viewCommands.drop(id, commandIds);
-			disposeContext?.();
-			disposeContext = undefined;
-		};
-
-		let overlayApplied = false;
-		const apply = (manifest: PluginManifest, module: PluginUiModule) => {
-			if (disposed) return;
-			overlayApplied = true;
-			const title =
-				manifest.contributes.overlays.find((listed) => listed.id === overlay)
-					?.title ?? initialTitle;
-			let component: ReturnType<PluginUiModule["overlay"]>;
-			try {
-				component = module.overlay(overlay);
-			} catch (error) {
-				fail(error);
-				return;
-			}
-			cleanup();
-			commandIds = declared(manifest, "overlay", overlay);
-			const next = createOverlayContext({
-				...viewOptions(manifest, id),
-				view: overlay,
-				declared: commandIds,
-				close,
-			});
-			disposeContext = next.dispose;
-			state = {
-				status: "ready",
-				version: ++swapVersion,
-				title,
-				context: next.context,
-				component,
-			};
-		};
-
-		const fail = (error: unknown) => {
-			if (disposed) return;
-			cleanup();
-			state = {
-				status: "error",
-				version: ++swapVersion,
-				title: state.title,
-				message: errorMessage(error),
-			};
-		};
-
-		const instance: MountedOverlayInstance = {
-			pluginId: plugin.id,
-			id: overlay,
-			apply,
-			fail,
-			close,
-		};
-		mountedOverlays.add(instance);
-
-		settings.loaded
-			.then(() => ensureModule(activeManifests.get(plugin.id) ?? plugin))
-			.then(
-				({ module }) => {
-					if (overlayApplied) return;
-					const latest = activeManifests.get(plugin.id) ?? plugin;
-					apply(latest, module);
-				},
-				(error: unknown) => {
-					if (!overlayApplied) fail(error);
-				},
-			);
-
-		return {
-			get state() {
-				return state;
+	const mountFooterItem = (item: string, id: string) => {
+		const plugin = footerOwners.get(item);
+		if (plugin === undefined) {
+			throw new Error(`No plugin contributes the footer item ${item}`);
+		}
+		return views.mount({
+			plugin,
+			title: ({ contributes }) =>
+				contributes.footerItems.find((listed) => listed.id === item)?.title,
+			prepare(_manifest, module) {
+				const component = module.footerItem(item);
+				return () => ({
+					component,
+					...createFooterItemContext({
+						core,
+						worktree: listed(id),
+						providers,
+					}),
+				});
 			},
-			reportRenderError(error) {
-				uiRenderFailed(plugin.id, error);
-			},
-			dispose() {
-				disposed = true;
-				mountedOverlays.delete(instance);
-				cleanup();
-			},
-		};
+		});
 	};
 
 	const kindsOf = (list: readonly PluginManifest[]): Map<string, PanelKind> =>
@@ -735,124 +570,58 @@ export const createPlugins = ({
 		slots: SectionSlots,
 	): MountedSection => {
 		const plugin = sectionOwners.get(sectionId);
-		const initial = plugin?.contributes.sections.find(
-			(listed) => listed.id === sectionId,
-		);
-		if (plugin === undefined || initial === undefined) {
+		if (plugin === undefined) {
 			throw new Error(`No plugin contributes the section ${sectionId}`);
 		}
-		let state = $state.raw<MountedSectionState>({
-			status: "loading",
-			version: ++swapVersion,
-			title: initial.title,
+		const contributed = ({ contributes }: PluginManifest) =>
+			contributes.sections.find((listed) => listed.id === sectionId);
+		return views.mount({
+			plugin,
+			title: (manifest) => contributed(manifest)?.title,
+			prepare(manifest, module) {
+				const component = module.section(sectionId);
+				const section = contributed(manifest);
+				if (section === undefined) {
+					throw new Error(`No plugin contributes the section ${sectionId}`);
+				}
+				return () => {
+					const commandIds = declared(manifest, "section", sectionId);
+					const revision = activeRevisions.get(manifest.id);
+					const next = createSectionContext({
+						core,
+						settings,
+						commands: viewCommands,
+						keysFor,
+						lists,
+						pick: (source) => {
+							if (
+								sections.activeId() === sectionId &&
+								overlays.openId() === undefined
+							) {
+								pick(source);
+							}
+						},
+						projects,
+						plugin: manifest.id,
+						revision,
+						sectionId,
+						sectionTitle: section.title,
+						sectionIcon: pluginFileUrl(manifest.id, section.icon, revision),
+						declared: commandIds,
+						slots,
+						onCrumbs: (crumbs) => sections.setCrumbs(sectionId, crumbs),
+					});
+					return {
+						component,
+						context: next.context,
+						dispose() {
+							viewCommands.drop(SECTION_SCOPE, commandIds);
+							next.dispose();
+						},
+					};
+				};
+			},
 		});
-		let disposeContext: (() => void) | undefined;
-		let commandIds = declared(plugin, "section", sectionId);
-		let disposed = false;
-
-		const cleanup = () => {
-			viewCommands.drop(SECTION_SCOPE, commandIds);
-			disposeContext?.();
-			disposeContext = undefined;
-		};
-
-		let sectionApplied = false;
-		const apply = (manifest: PluginManifest, module: PluginUiModule) => {
-			if (disposed) return;
-			sectionApplied = true;
-			const contributed =
-				manifest.contributes.sections.find(
-					(listed) => listed.id === sectionId,
-				) ?? initial;
-			let component: ReturnType<PluginUiModule["section"]>;
-			try {
-				component = module.section(sectionId);
-			} catch (error) {
-				fail(error);
-				return;
-			}
-			cleanup();
-			commandIds = declared(manifest, "section", sectionId);
-			const revision = activeRevisions.get(manifest.id);
-			const next = createSectionContext({
-				core,
-				settings,
-				commands: viewCommands,
-				keysFor,
-				lists,
-				pick: (source) => {
-					if (
-						sections.activeId() === sectionId &&
-						overlays.openId() === undefined
-					) {
-						pick(source);
-					}
-				},
-				projects,
-				plugin: manifest.id,
-				revision,
-				sectionId,
-				sectionTitle: contributed.title,
-				sectionIcon: pluginFileUrl(manifest.id, contributed.icon, revision),
-				declared: commandIds,
-				slots,
-				onCrumbs: (crumbs) => sections.setCrumbs(sectionId, crumbs),
-			});
-			disposeContext = next.dispose;
-			state = {
-				status: "ready",
-				version: ++swapVersion,
-				title: contributed.title,
-				context: next.context,
-				component,
-			};
-		};
-
-		const fail = (error: unknown) => {
-			if (disposed) return;
-			cleanup();
-			state = {
-				status: "error",
-				version: ++swapVersion,
-				title: state.title,
-				message: errorMessage(error),
-			};
-		};
-
-		const instance: MountedSectionInstance = {
-			pluginId: plugin.id,
-			id: sectionId,
-			apply,
-			fail,
-		};
-		mountedSections.add(instance);
-
-		settings.loaded
-			.then(() => ensureModule(activeManifests.get(plugin.id) ?? plugin))
-			.then(
-				({ module }) => {
-					if (sectionApplied) return;
-					const latest = activeManifests.get(plugin.id) ?? plugin;
-					apply(latest, module);
-				},
-				(error: unknown) => {
-					if (!sectionApplied) fail(error);
-				},
-			);
-
-		return {
-			get state() {
-				return state;
-			},
-			reportRenderError(error) {
-				uiRenderFailed(plugin.id, error);
-			},
-			dispose() {
-				disposed = true;
-				mountedSections.delete(instance);
-				cleanup();
-			},
-		};
 	};
 
 	return {
@@ -871,6 +640,10 @@ export const createPlugins = ({
 		panels,
 		mountOverlay,
 		mountSection,
+		get footerItems() {
+			return footerItems;
+		},
+		mountFooterItem,
 		sectionList: (sectionId: string) => lists.of(SECTION_SCOPE, sectionId),
 		kindsOf,
 		sectionsOf,

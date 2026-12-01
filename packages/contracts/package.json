@@ -44,7 +44,9 @@
 		"./text-search": "./text-search.ts",
 		"./providers": "./providers.ts",
 		"./terminals": "./terminals.ts",
-		"./updates": "./updates.ts"
+		"./updates": "./updates.ts",
+		"./usage-protocol": "./usage-protocol.ts",
+		"./model-name": "./model-name.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"
