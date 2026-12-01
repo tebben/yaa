@@ -183,8 +183,9 @@ export const migrations: Migrations = [
 		chat_id TEXT NOT NULL,
 		provider TEXT NOT NULL,
 		model TEXT,
-		fresh_tokens INTEGER,
+		input_tokens INTEGER,
 		cached_tokens INTEGER,
+		output_tokens INTEGER,
 		agent_time INTEGER NOT NULL
 	) STRICT;
 	CREATE INDEX usage_by_worktree ON usage (worktree_id);

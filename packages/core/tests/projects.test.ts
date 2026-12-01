@@ -366,7 +366,7 @@ describe("worktrees", () => {
 			model: "m",
 			agentTime: 5,
 		};
-		usage.add({ ...turn, tokens: { fresh: 1, cached: 3 } });
+		usage.add({ ...turn, tokens: { input: 1, cached: 3, output: 2 } });
 		// Work that reported no tokens still counts its time.
 		usage.add({ ...turn, tokens: undefined });
 		await worktrees.finish(id, "deleteBranch", false);
@@ -375,7 +375,7 @@ describe("worktrees", () => {
 				provider: "claude",
 				model: "m",
 				agentTime: 10,
-				tokens: { fresh: 1, cached: 3 },
+				tokens: { input: 1, cached: 3, output: 2 },
 			},
 		];
 		expect(usage.owner(id)).toEqual({

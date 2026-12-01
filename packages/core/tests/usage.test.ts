@@ -57,7 +57,7 @@ describe("workUsage of a turn", () => {
 
 	// The shapes agents report: cache reads beside the input, as Claude Code
 	// and Antigravity do, or inside it, as Copilot CLI does.
-	it("splits tokens into cache reads and the rest, however they are reported", () => {
+	it("splits tokens into input, cache reads and output, however they are reported", () => {
 		const tokens = (reported: Parameters<typeof end>[0]) =>
 			workUsage([prompt, end(reported)], 2000)?.tokens;
 		expect(
@@ -68,7 +68,7 @@ describe("workUsage of a turn", () => {
 				cacheRead: 100,
 				cacheWrite: 5,
 			}),
-		).toEqual({ fresh: 35, cached: 100 });
+		).toEqual({ input: 15, cached: 100, output: 20 });
 		expect(
 			tokens({
 				input: 115,
@@ -78,7 +78,7 @@ describe("workUsage of a turn", () => {
 				cacheRead: 100,
 				cacheWrite: 5,
 			}),
-		).toEqual({ fresh: 35, cached: 100 });
+		).toEqual({ input: 15, cached: 100, output: 20 });
 	});
 
 	it("names the model the agent says, else the one picked", () => {

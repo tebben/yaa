@@ -92,7 +92,7 @@ What the user sent is a bubble at the right of the column: `selection` backgroun
 Rows are `row` high at `sm`, left aligned: a 14px icon in its kind's tone (thinking `purple`, search `blue`, MCP `cyan`, skill `orange`, change `green`, command `orange`), what it is in `textSoft` with the object in `text` or as a chip, then notes in `textMuted` after it, never at the far edge: the time it took, `+n -m` for a change, `failed` or `stopped`. A running call has a spinning arc in `running` in place of its icon. The chevron that opens details follows the notes. A folded group is a single `textMuted` line: chevron, "Worked for 48s", and what it did.
 
 ## Footer items
-Plugins' items follow the footer's own information, `textMuted` like it, each a 12px icon and a short text. The usage chip reads "12.4K tokens · 5m 12s"; its tooltip names the worktree's total with cached tokens, then each provider and model over its figures.
+Plugins' items follow the footer's own information, `textMuted` like it, each a 12px icon and a short text. The usage chip reads "12.4K tokens · 5m 12s"; its tooltip gives the worktree's total as "10K in · 1.1M cached · 2.4K out · 5m 12s", then each provider and model over its own.
 
 ## Response usage
 A line under the last message of a response in `textMuted` at `xs`, hidden until the response is pointed at, focused or opened: model, tokens, time and cost, separated by a dot, with a chevron that opens the tokens told apart. It never takes space from the text, since its place is kept.

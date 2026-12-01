@@ -38,14 +38,18 @@ const groupRow = z
 		provider: z.string(),
 		model: z.string().nullable(),
 		agent_time: z.number(),
-		fresh: z.number().nullable(),
+		input: z.number().nullable(),
 		cached: z.number().nullable(),
+		output: z.number().nullable(),
 	})
-	.transform(({ agent_time, fresh, cached, ...group }) => ({
+	.transform(({ agent_time, input, cached, output, ...group }) => ({
 		...group,
 		agentTime: agent_time,
-		// A row has both or neither.
-		tokens: fresh === null ? null : { fresh, cached: cached ?? 0 },
+		// A row has all three or none.
+		tokens:
+			input === null
+				? null
+				: { input, cached: cached ?? 0, output: output ?? 0 },
 	}));
 
 const ownerRow = z.object({
@@ -57,13 +61,15 @@ const ownerRow = z.object({
 export const createUsageStore = (db: DatabaseSync): UsageStore => {
 	const insert = db.prepare(
 		`INSERT INTO usage (ended_at, project_id, worktree_id, branch, chat_id,
-			provider, model, fresh_tokens, cached_tokens, agent_time)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			provider, model, input_tokens, cached_tokens, output_tokens,
+			agent_time)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 	);
 	// `sum` passes over the rows without tokens, and is null when none has any.
 	const selectGroups = db.prepare(
 		`SELECT provider, model, sum(agent_time) AS agent_time,
-			sum(fresh_tokens) AS fresh, sum(cached_tokens) AS cached
+			sum(input_tokens) AS input, sum(cached_tokens) AS cached,
+			sum(output_tokens) AS output
 		FROM usage WHERE worktree_id = ?
 		GROUP BY provider, model
 		ORDER BY agent_time DESC, provider, model`,
@@ -83,8 +89,9 @@ export const createUsageStore = (db: DatabaseSync): UsageStore => {
 				row.chat,
 				row.provider,
 				row.model ?? null,
-				tokens?.fresh ?? null,
+				tokens?.input ?? null,
 				tokens?.cached ?? null,
+				tokens?.output ?? null,
 				row.agentTime,
 			);
 		},

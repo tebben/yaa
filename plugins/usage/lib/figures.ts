@@ -35,8 +35,9 @@ const addTokens = (
 ): UsageTokens | null => {
 	if (sum === null || more === null) return sum ?? more;
 	return {
-		fresh: sum.fresh + more.fresh,
+		input: sum.input + more.input,
 		cached: sum.cached + more.cached,
+		output: sum.output + more.output,
 	};
 };
 
@@ -49,17 +50,28 @@ export const totalUsage = (groups: readonly UsageFigures[]): UsageFigures =>
 		{ agentTime: 0, tokens: null },
 	);
 
-// "12.4K tokens · 1.1M cached · 5m 12s"; without tokens, the time alone.
-// Cached ones are told apart, since an agent's cache reads would swamp the
-// rest.
-export const usageText = (
-	{ agentTime, tokens }: UsageFigures,
-	{ cached }: { cached: boolean },
-): string =>
-	[
-		...(tokens === null ? [] : [`${formatCount(tokens.fresh)} tokens`]),
-		...(cached && tokens !== null && tokens.cached > 0
-			? [`${formatCount(tokens.cached)} cached`]
-			: []),
-		formatTime(agentTime),
-	].join(" · ");
+const line = (counts: readonly string[], agentTime: number) =>
+	[...counts, formatTime(agentTime)].join(" · ");
+
+// "12.4K tokens · 5m 12s": input and output together, without the cached
+// input, which would swamp them. Without tokens, the time alone.
+export const usageSummary = ({ agentTime, tokens }: UsageFigures): string =>
+	line(
+		tokens === null
+			? []
+			: [`${formatCount(tokens.input + tokens.output)} tokens`],
+		agentTime,
+	);
+
+// "10K in · 1.1M cached · 2.4K out · 5m 12s".
+export const usageDetail = ({ agentTime, tokens }: UsageFigures): string =>
+	line(
+		tokens === null
+			? []
+			: [
+					`${formatCount(tokens.input)} in`,
+					`${formatCount(tokens.cached)} cached`,
+					`${formatCount(tokens.output)} out`,
+				],
+		agentTime,
+	);

@@ -3,5 +3,6 @@ export {
 	formatTime,
 	totalUsage,
 	type UsageFigures,
-	usageText,
+	usageDetail,
+	usageSummary,
 } from "./lib/figures.ts";

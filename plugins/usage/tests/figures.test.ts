@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatTime, totalUsage, usageText } from "../figures.ts";
+import {
+	formatCount,
+	formatTime,
+	totalUsage,
+	usageDetail,
+	usageSummary,
+} from "../figures.ts";
 
 describe("formatting", () => {
 	it("says large numbers short, rounding into the next unit", () => {
@@ -16,24 +22,22 @@ describe("formatting", () => {
 });
 
 describe("usage totals", () => {
-	const tokens = { fresh: 12_400, cached: 0 };
+	const tokens = { input: 10_000, cached: 0, output: 2400 };
 	const told = { agentTime: 60_000, tokens };
 	const untold = { agentTime: 5000, tokens: null };
 
 	it("adds up time and the tokens that were reported", () => {
 		expect(totalUsage([told, untold, told])).toEqual({
 			agentTime: 125_000,
-			tokens: { fresh: 24_800, cached: 0 },
+			tokens: { input: 20_000, cached: 0, output: 4800 },
 		});
 		expect(totalUsage([untold]).tokens).toBeNull();
 	});
 
-	it("heads with the fresh tokens and lists cached apart", () => {
+	it("sums up input and output, and details all three apart", () => {
 		const cached = { ...told, tokens: { ...tokens, cached: 1_100_000 } };
-		expect(usageText(cached, { cached: false })).toBe("12.4K tokens · 1m 0s");
-		expect(usageText(cached, { cached: true })).toBe(
-			"12.4K tokens · 1.1M cached · 1m 0s",
-		);
-		expect(usageText(untold, { cached: true })).toBe("5s");
+		expect(usageSummary(cached)).toBe("12.4K tokens · 1m 0s");
+		expect(usageDetail(cached)).toBe("10K in · 1.1M cached · 2.4K out · 1m 0s");
+		expect(usageDetail(untold)).toBe("5s");
 	});
 });

@@ -3,7 +3,7 @@ import { modelName } from "@yaa/contracts/model-name";
 import type { UsageGroup } from "@yaa/contracts/usage-protocol";
 import type { FooterItemContext } from "@yaa/plugin-api/ui";
 import { SvelteMap } from "svelte/reactivity";
-import { totalUsage, usageText } from "./figures.ts";
+import { totalUsage, usageDetail, usageSummary } from "./figures.ts";
 
 // What the footer chip shows of its worktree's usage.
 export const createUsageChip = ({ usage, providers }: FooterItemContext) => {
@@ -38,12 +38,10 @@ export const createUsageChip = ({ usage, providers }: FooterItemContext) => {
 		},
 		// Undefined before the worktree's first turn ends.
 		get label() {
-			return groups.length === 0
-				? undefined
-				: usageText(total, { cached: false });
+			return groups.length === 0 ? undefined : usageSummary(total);
 		},
 		get total() {
-			return usageText(total, { cached: true });
+			return usageDetail(total);
 		},
 		get breakdown() {
 			return groups.map((group) => {
@@ -54,7 +52,7 @@ export const createUsageChip = ({ usage, providers }: FooterItemContext) => {
 						group.model === null
 							? provider
 							: `${provider} · ${modelName(group.model)}`,
-					figures: usageText(group, { cached: true }),
+					figures: usageDetail(group),
 				};
 			});
 		},

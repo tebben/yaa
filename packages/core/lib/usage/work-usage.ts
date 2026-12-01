@@ -66,17 +66,18 @@ const endedByLast = (events: readonly AgentEvent[]): Stretch | undefined => {
 	return ended;
 };
 
-// ACP's total holds every token once, however an agent splits the rest, so
-// what was not read from the cache is the one figure all agents share
-// (docs/decisions/0087-one-token-figure.md).
+// Agents differ in whether their input count holds the cache, so the input is
+// what the total, which holds every token once, leaves beside the cache reads
+// and the output (docs/decisions/0087-token-counts.md).
 const usageTokens = ({
 	total,
-	cacheRead = 0,
-}: TurnTokens): UsageTokens | undefined =>
-	// A total short of its own cache reads says nothing to count.
-	total < cacheRead
-		? undefined
-		: { fresh: total - cacheRead, cached: cacheRead };
+	output,
+	cacheRead: cached = 0,
+}: TurnTokens): UsageTokens | undefined => {
+	const input = total - cached - output;
+	// A total short of its own parts says nothing to count.
+	return input < 0 ? undefined : { input, cached, output };
+};
 
 // How long, up to `end`, at least one request or question waited for an
 // answer.
