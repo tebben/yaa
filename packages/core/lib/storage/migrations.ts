@@ -171,4 +171,29 @@ export const migrations: Migrations = [
 		value TEXT NOT NULL,
 		PRIMARY KEY (plugin, key)
 	) STRICT;`,
+	// 17: what each chat turn used, and the worktrees whose folder is gone
+	// (docs/spec/08-usage-cost.md). Usage is only ever added to and names its
+	// project and worktree without a reference, so it outlives both.
+	`CREATE TABLE usage (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		ended_at INTEGER NOT NULL,
+		project_id TEXT NOT NULL,
+		worktree_id TEXT NOT NULL,
+		branch TEXT NOT NULL,
+		chat_id TEXT NOT NULL,
+		provider TEXT NOT NULL,
+		model TEXT,
+		input_tokens INTEGER,
+		output_tokens INTEGER,
+		cached_tokens INTEGER,
+		reasoning_tokens INTEGER,
+		agent_time INTEGER NOT NULL
+	) STRICT;
+	CREATE INDEX usage_by_worktree ON usage (worktree_id);
+	CREATE TABLE removed_worktrees (
+		id TEXT PRIMARY KEY,
+		project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+		branch TEXT NOT NULL,
+		removed_at INTEGER NOT NULL
+	) STRICT;`,
 ];

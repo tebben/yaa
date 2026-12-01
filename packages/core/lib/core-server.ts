@@ -24,10 +24,12 @@ import type { SettingsFile } from "./settings/watch-settings-file.ts";
 import type { StateTracker } from "./state/state-tracker.ts";
 import type { PlaceStore } from "./storage/place-store.ts";
 import type { PluginAppStore } from "./storage/plugin-app-store.ts";
+import type { UsageStore } from "./storage/usage-store.ts";
 import type { ViewStore } from "./storage/view-store.ts";
 import { createTerminalRequests } from "./terminals/terminal-requests.ts";
 import type { Terminals } from "./terminals/terminals.ts";
 import type { Updates } from "./updates/updates.ts";
+import { createUsageRequests } from "./usage/usage-requests.ts";
 
 export type CoreServerOptions = {
 	log: Logger;
@@ -35,6 +37,7 @@ export type CoreServerOptions = {
 	settings: AppSettings;
 	keybindings: SettingsFile<KeybindingsState>;
 	views: ViewStore;
+	usage: UsageStore;
 	place: PlaceStore;
 	pluginAppStore: PluginAppStore;
 	plugins: PluginManager;
@@ -59,6 +62,7 @@ export const createCoreServer = ({
 	settings,
 	keybindings,
 	views,
+	usage,
 	place,
 	pluginAppStore,
 	plugins,
@@ -99,6 +103,7 @@ export const createCoreServer = ({
 			...createAnnotationRequests(annotations),
 			...worktreeRequests,
 			...gitRequests,
+			...createUsageRequests(usage),
 			"logs.recent": () => recentLogs.list(),
 			"updates.get": () => ({ state: updates.state() }),
 			"updates.check": () => {

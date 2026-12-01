@@ -18,11 +18,18 @@ import type { SwitchedOff } from "@yaa/contracts/providers";
 import type { ToolSession } from "../agent-tools/tool-server.ts";
 import { chatEvent } from "../state/chat-event.ts";
 import type { ChatStore, StoredChat } from "../storage/chat-store.ts";
+import type { EndedTurn } from "../usage/usage-recorder.ts";
 import { type AcpSession, openAcpSession } from "./acp-session.ts";
 import type { SessionOpening } from "./agent-context.ts";
 import type { AgentLaunch } from "./agent-launch.ts";
 import { type AgentProcess, startAgentProcess } from "./agent-process.ts";
-import { gone, WORK_EVENTS, workUnderWay } from "./work-under-way.ts";
+import {
+	endsTurn,
+	gone,
+	turnUnderWay,
+	WORK_EVENTS,
+	workUnderWay,
+} from "./work-under-way.ts";
 
 export type AgentSessionsOptions = {
 	// What a session of the provider's agent in the worktree opens with.
@@ -41,6 +48,8 @@ export type AgentSessionsOptions = {
 	store: ChatStore;
 	// Logs the events the worktree's state is derived from.
 	record(event: CoreEvent): void;
+	// A turn ended, whose usage is recorded.
+	turnEnded(turn: EndedTurn): void;
 	log: Logger;
 	// For the lines agents write to stderr.
 	agentLog: Logger;
@@ -83,6 +92,7 @@ export const createAgentSessions = ({
 	defaultPermissionMode,
 	store,
 	record,
+	turnEnded,
 	log,
 	agentLog,
 	emit,
@@ -94,20 +104,25 @@ export const createAgentSessions = ({
 	// included.
 	const agents = new Map<AgentProcess, string>();
 
-	// Sends and logs the chat's next event; `stored` is false for a new chat
-	// whose session is still opening, which is stored once it opens.
-	const push = (
-		id: string,
-		chat: Chat,
-		unstamped: AgentEvent,
-		stored = true,
-	) => {
+	// Sends and logs the chat's next event. It is stored while the chat is one
+	// core holds: not yet one whose session is still opening, which is stored
+	// once it opens, and no longer one that was forgotten with its worktree.
+	const push = (id: string, chat: Chat, unstamped: AgentEvent) => {
 		const event = { ...unstamped, at: now() };
 		const seq = chat.events.length;
 		chat.events.push(event);
-		if (stored) store.append(id, seq, event);
+		if (chats.get(id) === chat) store.append(id, seq, event);
 		const logged = chatEvent({ worktree: chat.worktree, chat: id }, event);
 		if (logged !== undefined) record(logged);
+		if (endsTurn(event)) {
+			turnEnded({
+				worktree: chat.worktree,
+				chat: id,
+				provider: chat.provider,
+				events: [...chat.events],
+				end: event.at,
+			});
+		}
 		emit({
 			sessionId: id,
 			worktree: chat.worktree,
@@ -134,17 +149,30 @@ export const createAgentSessions = ({
 	// connected yet, and the event log's restart says the same for the
 	// worktree's state (docs/decisions/0028-worktree-state-sources.md).
 	for (const stored of store.all()) {
-		const last = WORK_EVENTS.flatMap(
-			(types) => store.last(stored.id, types) ?? [],
-		);
+		const { id, worktree, provider } = stored;
+		const last = WORK_EVENTS.flatMap((types) => store.last(id, types) ?? []);
+		const interrupted = workUnderWay(last);
 		const over: AgentEvent[] = [
-			...(workUnderWay(last) ? [{ type: "interrupted" as const }] : []),
+			...(interrupted ? [{ type: "interrupted" as const }] : []),
 			...gone(last),
 		];
+		// A turn cut off like this ran until the last that was heard of it, not
+		// until now.
+		const heard = interrupted ? store.events(id) : [];
 		for (const event of over) {
-			store.append(stored.id, store.count(stored.id), { ...event, at: now() });
+			store.append(id, store.count(id), { ...event, at: now() });
 		}
-		chats.set(stored.id, restore(stored));
+		const end = heard.at(-1)?.at;
+		if (end !== undefined) {
+			turnEnded({
+				worktree,
+				chat: id,
+				provider,
+				events: [...heard, { type: "interrupted" }],
+				end,
+			});
+		}
+		chats.set(id, restore(stored));
 	}
 
 	const found = (id: string): Chat => {
@@ -264,11 +292,15 @@ export const createAgentSessions = ({
 	// Ends the chat's agent, so the next need starts one again.
 	const disconnect = (id: string, chat: Chat) => {
 		for (const event of gone(chat.events)) push(id, chat, event);
-		const opened = chat.connection?.opened;
+		const { connection } = chat;
+		if (connection === undefined) return;
 		delete chat.connection;
-		if (opened === undefined) return;
-		opened.acp.close();
-		stop(opened.agent);
+		// Closing answers what still waits on the user as cancelled.
+		if (connection.opened !== undefined) {
+			connection.opened.acp.close();
+			stop(connection.opened.agent);
+		}
+		if (turnUnderWay(chat.events)) push(id, chat, { type: "interrupted" });
 	};
 
 	// The chat's open session, resuming it first when no agent runs for it. An
@@ -337,7 +369,7 @@ export const createAgentSessions = ({
 		async start(worktree: string, provider: string): Promise<string> {
 			const id = randomUUID();
 			const chat: Chat = { worktree, provider, agentSession: "", events: [] };
-			const ready = open(chat, (event) => push(id, chat, event, chats.has(id)));
+			const ready = open(chat, (event) => push(id, chat, event));
 			const acp = await connect(chat, ready);
 			chat.agentSession = acp.id;
 			store.add({ id, worktree, provider, agentSession: acp.id });
@@ -363,8 +395,9 @@ export const createAgentSessions = ({
 		}) {
 			for (const [id, chat] of chats) {
 				if (inUse.has(chat.worktree)) continue;
-				disconnect(id, chat);
+				// Forgotten first, so ending its agent stores nothing more for it.
 				if (!kept.has(chat.worktree)) chats.delete(id);
+				disconnect(id, chat);
 			}
 			for (const [agent, worktree] of agents) {
 				if (!inUse.has(worktree)) stop(agent);

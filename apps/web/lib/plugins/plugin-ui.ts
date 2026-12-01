@@ -38,12 +38,15 @@ const uiModule = z.object({
 	panels: components<NonNullable<PluginUi["panels"]>[string]>().default({}),
 	overlays: components<NonNullable<PluginUi["overlays"]>[string]>().default({}),
 	sections: components<NonNullable<PluginUi["sections"]>[string]>().default({}),
+	footerItems: components<
+		NonNullable<PluginUi["footerItems"]>[string]
+	>().default({}),
 });
 
 // The component of each contribution, which the module has to export.
 const contributed = <C>(
 	plugin: string,
-	what: "panel" | "overlay" | "section",
+	what: "panel" | "overlay" | "section" | "footer item",
 	ids: readonly { id: string }[],
 	exported: Readonly<Record<string, C>>,
 ) => {
@@ -111,11 +114,17 @@ export const loadPluginUi = async (
 		contributes.sections,
 		module.sections,
 	);
+	const footerItem = contributed(
+		id,
+		"footer item",
+		contributes.footerItems,
+		module.footerItems,
+	);
 	const removeStyles =
 		styles === undefined
 			? () => undefined
 			: await loadStylesheet(pluginFileUrl(id, styles, version));
-	return { panel, overlay, section, removeStyles };
+	return { panel, overlay, section, footerItem, removeStyles };
 };
 
 export type PluginUiModule = Awaited<ReturnType<typeof loadPluginUi>>;

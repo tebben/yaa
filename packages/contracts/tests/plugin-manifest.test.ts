@@ -40,6 +40,7 @@ describe("plugin manifest schema", () => {
 				panels: [],
 				overlays: [],
 				sections: [],
+				footerItems: [],
 				providers: [],
 			},
 		});

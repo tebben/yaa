@@ -41,6 +41,8 @@ export type GitService = WorktreeChanges &
 		// The branch origin's HEAD points at; without one, the branch checked
 		// out in `repo`.
 		defaultBranch(repo: string): Promise<string>;
+		// The branch checked out in the checkout; rejects when it is on none.
+		currentBranch(dir: string): Promise<string>;
 		status(dir: string): Promise<BranchStatus>;
 		// Where the checkout stands against its upstream and the default
 		// branch, and what git or core is in the middle of in it.
@@ -121,6 +123,7 @@ export const createGitService = (
 		...createHistory(repository, refs),
 		shared: (repo, args) => queue.run(repo, () => run(repo, args)),
 		mainCheckout,
+		currentBranch: (dir) => symbolicRef(dir, "HEAD"),
 		async defaultBranch(repo) {
 			const remoteHead = await symbolicRef(
 				repo,

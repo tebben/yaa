@@ -1,0 +1,9 @@
+{
+	"id": "usage",
+	"version": "0.1.0",
+	"ui": "dist/ui.js",
+	"styles": "dist/ui.css",
+	"contributes": {
+		"footerItems": [{ "id": "usage", "title": "Usage" }]
+	}
+}

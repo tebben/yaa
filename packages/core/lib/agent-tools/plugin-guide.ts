@@ -5,7 +5,7 @@ export const pluginGuide = (
 	modulesDir: string,
 ) => `# Writing a yaa plugin
 
-A plugin adds panels, overlays, sections, commands, keys, settings or an agent provider to yaa. The user's plugins are folders in ${userDir}. yaa builds each one from its sources on every change and reloads it in the running app. Never build it yourself, and never edit its dist folder.
+A plugin adds panels, overlays, sections, footer items, commands, keys, settings or an agent provider to yaa. The user's plugins are folders in ${userDir}. yaa builds each one from its sources on every change and reloads it in the running app. Never build it yourself, and never edit its dist folder.
 
 ## Steps
 1. plugin_scaffold makes a new folder with a working command and panel.
@@ -15,9 +15,9 @@ A plugin adds panels, overlays, sections, commands, keys, settings or an agent p
 5. plugin_logs shows what the plugin logged.
 
 ## Files
-- plugin.json, the manifest: id (the folder's name), version, activationEvents ("onStartup" only if it must run before anything asks for it), main, ui and styles (the built files), contributes. Command, panel, overlay and section ids are the plugin's id, or start with it and a dot.
+- plugin.json, the manifest: id (the folder's name), version, activationEvents ("onStartup" only if it must run before anything asks for it), main, ui and styles (the built files), contributes. Command, panel, overlay, section and footer item ids are the plugin's id, or start with it and a dot.
 - main.ts, optional: the backend, run in a Node process. Exports activate(context). A view needs no backend for git, files, search, storage or terminals: its context has them.
-- ui.ts, optional: exports panels, overlays and sections, one Svelte 5 component per id the manifest contributes. A component gets its context as the "panel", "overlay" or "section" prop.
+- ui.ts, optional: exports panels, overlays, sections and footerItems, one Svelte 5 component per id the manifest contributes. A component gets its context as the "panel", "overlay", "section" or "item" prop.
 - lib/: components (.svelte), rune modules (.svelte.ts) and plain modules. Relative imports keep their extension.
 
 ## Rules

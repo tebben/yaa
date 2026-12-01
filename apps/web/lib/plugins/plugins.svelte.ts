@@ -22,6 +22,7 @@ import type { MountedOverlay } from "../overlays/index.ts";
 import type { SectionItem } from "../sections/index.ts";
 import type { Crumb } from "../shell/crumb.ts";
 import type { TerminalLinks } from "../terminals/index.ts";
+import { createFooterItemContext } from "./footer-item-context.ts";
 import { createOverlayContext } from "./overlay-context.ts";
 import PluginPanel from "./PluginPanel.svelte";
 import { createPanelContext } from "./panel-context.ts";
@@ -90,10 +91,10 @@ type PluginsOptions = {
 };
 
 // The plugins core loaded, as the renderer uses them: their panel kinds,
-// overlays and sections, their commands and keys, their UI modules (each
-// loaded lazily when one of its views first renders), and dev-mode hot reload
-// swapping UI modules, CSS and manifest registrations in place
-// (docs/spec/03-plugins.md).
+// overlays, sections and footer items, their commands and keys, their UI
+// modules (each loaded lazily when one of its views first renders), and
+// dev-mode hot reload swapping UI modules, CSS and manifest registrations in
+// place (docs/spec/03-plugins.md).
 export const createPlugins = ({
 	core,
 	terminals,
@@ -164,6 +165,9 @@ export const createPlugins = ({
 	const owners = new Map<string, PluginManifest>();
 	const overlayOwners = new Map<string, PluginManifest>();
 	const sectionOwners = new Map<string, PluginManifest>();
+	const footerOwners = new Map<string, PluginManifest>();
+	// The footer items there are, in plugin and manifest order.
+	let footerItems = $state.raw<readonly string[]>([]);
 	const loadedModules = new Map<
 		string,
 		{ revision: number; module: PluginUiModule }
@@ -183,6 +187,7 @@ export const createPlugins = ({
 		owners.clear();
 		overlayOwners.clear();
 		sectionOwners.clear();
+		footerOwners.clear();
 		opener = undefined;
 		terminalPanel = undefined;
 		for (const plugin of currentManifests()) {
@@ -197,7 +202,11 @@ export const createPlugins = ({
 			for (const { id } of plugin.contributes.sections) {
 				sectionOwners.set(id, plugin);
 			}
+			for (const { id } of plugin.contributes.footerItems) {
+				footerOwners.set(id, plugin);
+			}
 		}
+		footerItems = [...footerOwners.keys()];
 	};
 
 	const notifyManifests = () => {
@@ -271,7 +280,8 @@ export const createPlugins = ({
 	};
 
 	const views = createViewMounts({
-		ready: settings.loaded,
+		// Read only once a view mounts, after the settings exist.
+		ready: () => settings.loaded,
 		manifest: (id) => activeManifests.get(id),
 		module: ensureModule,
 		renderFailed: uiRenderFailed,
@@ -500,6 +510,29 @@ export const createPlugins = ({
 		});
 	};
 
+	const mountFooterItem = (item: string, id: string) => {
+		const plugin = footerOwners.get(item);
+		if (plugin === undefined) {
+			throw new Error(`No plugin contributes the footer item ${item}`);
+		}
+		return views.mount({
+			plugin,
+			title: ({ contributes }) =>
+				contributes.footerItems.find((listed) => listed.id === item)?.title,
+			prepare(_manifest, module) {
+				const component = module.footerItem(item);
+				return () => ({
+					component,
+					...createFooterItemContext({
+						core,
+						worktree: listed(id),
+						providers,
+					}),
+				});
+			},
+		});
+	};
+
 	const kindsOf = (list: readonly PluginManifest[]): Map<string, PanelKind> =>
 		new Map(
 			list.flatMap(({ id, contributes }) => {
@@ -607,6 +640,10 @@ export const createPlugins = ({
 		panels,
 		mountOverlay,
 		mountSection,
+		get footerItems() {
+			return footerItems;
+		},
+		mountFooterItem,
 		sectionList: (sectionId: string) => lists.of(SECTION_SCOPE, sectionId),
 		kindsOf,
 		sectionsOf,

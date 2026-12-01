@@ -7,6 +7,7 @@ import { LeaderMenu } from "./leader/index.ts";
 import { OverlayHost } from "./overlays/index.ts";
 import { Palette } from "./palette/index.ts";
 import {
+	PluginFooterItem,
 	PluginSection,
 	setPluginManager,
 	setPluginPanels,
@@ -173,7 +174,16 @@ const sectionShortcut = (section: SectionItem) =>
 			notice={workbench.notice}
 			onaction={commands.run}
 			region={regions.region("footer", "horizontal")}
-		/>
+		>
+			{#snippet items()}
+				{@const worktree = projects.worktree?.id}
+				{#if worktree !== undefined}
+					{#each plugins.footerItems as id (`${worktree} ${id}`)}
+						<PluginFooterItem {id} {worktree} mount={plugins.mountFooterItem} />
+					{/each}
+				{/if}
+			{/snippet}
+		</Footer>
 	</div>
 	<div class="hidden" aria-hidden="true" bind:this={sectionPark}></div>
 	<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />

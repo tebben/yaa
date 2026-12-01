@@ -20,7 +20,8 @@
 		"./terminals": "./terminals.ts",
 		"./search": "./search.ts",
 		"./generate": "./generate.ts",
-		"./updates": "./updates.ts"
+		"./updates": "./updates.ts",
+		"./usage": "./usage.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

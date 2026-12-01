@@ -42,9 +42,11 @@ import { createEventLog } from "./storage/event-log.ts";
 import { createPlaceStore } from "./storage/place-store.ts";
 import { createPluginAppStore } from "./storage/plugin-app-store.ts";
 import { createPluginStore } from "./storage/plugin-store.ts";
+import { createUsageStore } from "./storage/usage-store.ts";
 import { createViewStore } from "./storage/view-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
 import { createUpdates } from "./updates/updates.ts";
+import { createUsageRecorder } from "./usage/usage-recorder.ts";
 
 export type CoreOptions = {
 	dataDir: string;
@@ -135,6 +137,15 @@ export const startCore = ({
 		steps,
 		home: homedir(),
 	});
+	const usage = createUsageStore(db);
+	const usageRecorder = createUsageRecorder({
+		store: usage,
+		branch: git.currentBranch,
+		// A turn found interrupted at start is written once git has answered,
+		// and any other ends once a client is there: `server` exists for both.
+		changed: (worktree) => server.emit("usage.changed", { worktree }),
+		log,
+	});
 	const agents = createAgentSessions({
 		context: (worktree, provider) =>
 			agentContext.forSession(worktree, provider),
@@ -147,6 +158,7 @@ export const startCore = ({
 			settings.current().values["agents.permissionMode"],
 		store: createChatStore(db),
 		record: states.append,
+		turnEnded: (turn) => void usageRecorder.turnEnded(turn),
 		log,
 		agentLog: createLogger(write, "agent"),
 		// Sessions emit only after a client starts one, once `server` exists.
@@ -336,6 +348,7 @@ export const startCore = ({
 		settings,
 		keybindings,
 		views: createViewStore(db),
+		usage,
 		place: createPlaceStore(db),
 		pluginAppStore: createPluginAppStore(db),
 		plugins,

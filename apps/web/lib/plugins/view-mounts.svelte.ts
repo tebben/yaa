@@ -29,7 +29,7 @@ export type ViewRequest<C, P extends Record<string, unknown>> = {
 
 type ViewMountsOptions = {
 	// Settles once views may render.
-	ready: Promise<unknown>;
+	ready(): Promise<unknown>;
 	// The latest manifest of a plugin.
 	manifest(id: string): PluginManifest | undefined;
 	module(plugin: PluginManifest): Promise<{ module: PluginUiModule }>;
@@ -117,7 +117,7 @@ export const createViewMounts = ({
 		};
 		mounted.add(instance);
 
-		ready
+		ready()
 			.then(() => load(latest(plugin.id) ?? plugin))
 			.then(
 				({ module }) => {

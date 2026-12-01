@@ -31,7 +31,6 @@ export {
 export {
 	formatCost,
 	formatTokens,
-	modelName,
 	statsLine,
 	type TurnStats,
 	tokenDetail,
