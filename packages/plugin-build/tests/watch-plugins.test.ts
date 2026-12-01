@@ -85,6 +85,46 @@ describe("startPluginWatcher", () => {
 			});
 		});
 
+	it("builds a plugin at start, taking its imports from the modules folder", async () => {
+		const root = await mkdtemp(join(tmpdir(), "yaa-watch-"));
+		const modules = await mkdtemp(join(tmpdir(), "yaa-modules-"));
+		dirs.push(root, modules);
+		const dir = await makePlugin(root, "sample");
+		await mkdir(join(modules, "offered"));
+		await writeFile(
+			join(modules, "offered", "index.js"),
+			'export const word = "from-the-app";\n',
+		);
+		await writeFile(
+			join(dir, "main.ts"),
+			'import { word } from "offered";\nexport const activate = () => word;\n',
+		);
+
+		const events: PluginWatchEvent[] = [];
+		const waiters: (() => void)[] = [];
+		const watcher = await startPluginWatcher({
+			dir: root,
+			modulesDir: modules,
+			buildAtStart: true,
+			onEvent(event) {
+				events.push(event);
+				waiters.shift()?.();
+			},
+			onError(error) {
+				throw error;
+			},
+		});
+		closers.push(watcher.close);
+
+		expect(await nextEvent(events, waiters)).toMatchObject({
+			kind: "built",
+			backendChanged: true,
+		});
+		expect(await readFile(join(dir, "dist", "main.js"), "utf8")).toContain(
+			"from-the-app",
+		);
+	});
+
 	it("incrementally rebuilds UI and CSS without marking backend changed, keeps old output on syntax error, and detects backend-only edits", async () => {
 		const root = await mkdtemp(join(tmpdir(), "yaa-watch-"));
 		dirs.push(root);
@@ -94,6 +134,8 @@ describe("startPluginWatcher", () => {
 		const waiters: (() => void)[] = [];
 		const watcher = await startPluginWatcher({
 			dir: root,
+			modulesDir: join(root, ".modules"),
+			buildAtStart: false,
 			onEvent(event) {
 				events.push(event);
 				waiters.shift()?.();

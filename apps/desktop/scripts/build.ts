@@ -6,6 +6,7 @@ import { buildPlugin, builtFiles } from "@yaa/plugin-build";
 import { build as bundle } from "esbuild";
 import { build as buildRenderer } from "vite";
 import { bundles, outDir, pluginDirs, webRoot } from "./bundle.ts";
+import { gatherPluginModules } from "./plugin-modules.ts";
 
 await buildRenderer({
 	root: webRoot,
@@ -15,6 +16,7 @@ await buildRenderer({
 await Promise.all(
 	bundles.map((options) => bundle({ ...options, minify: true })),
 );
+await gatherPluginModules();
 await Promise.all(
 	pluginDirs().map(async (dir) => {
 		const manifest = await buildPlugin(dir);

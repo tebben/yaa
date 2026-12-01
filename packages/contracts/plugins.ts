@@ -5,7 +5,10 @@ import { pluginManifest } from "./plugin-manifest.ts";
 // A plugin folder that core refused to load, with every problem found in its
 // manifest or contributions.
 export const pluginProblems = z.object({
+	// The folder's name, and its full path, which tells apart folders of one
+	// name.
 	folder: z.string(),
+	path: z.string(),
 	problems: z.array(fileProblem),
 });
 
@@ -33,7 +36,7 @@ export type PluginProblems = z.infer<typeof pluginProblems>;
 export type LoadedPlugin = z.infer<typeof loadedPlugin>;
 export type PluginsState = z.infer<typeof pluginsState>;
 
-// Outcome reported by the dev-mode incremental plugin watcher for one folder.
+// Outcome reported by the incremental plugin watcher for one folder.
 export type PluginWatchEvent =
 	| {
 			kind: "built";
@@ -57,11 +60,39 @@ export type PluginWatchEvent =
 	  };
 
 export type PluginWatcher = {
+	// Builds the folder's plugin as it is now, reporting through `onEvent`
+	// before it resolves. A folder that is not there reports nothing.
+	rebuild(folder: string): Promise<void>;
 	close(): Promise<void>;
 };
 
+// How a plugin's UI fared in the window: `error` says why it failed to load
+// or render.
+const uiReport = z.object({ error: z.string().optional() });
+export type PluginUiReport = z.infer<typeof uiReport>;
+
+// What came of building and loading one plugin folder. `ui` is undefined
+// while the window has not loaded this version of the UI.
+export type PluginCheck = { path: string } & (
+	| { state: "missing" }
+	| { state: "refused"; problems: PluginProblems["problems"] }
+	| {
+			state: "loaded";
+			revision: number;
+			buildError?: string;
+			activationError?: string;
+			ui?: PluginUiReport;
+	  }
+);
+
 export type StartPluginWatcher = (options: {
+	// The folder of plugins, one folder per plugin.
 	dir: string;
+	// Where a plugin's imports are looked up when its own folders have no
+	// package of that name.
+	modulesDir: string;
+	// Builds every plugin once at start, for sources that nothing else builds.
+	buildAtStart: boolean;
 	onEvent(event: PluginWatchEvent): void;
 	onError(error: unknown): void;
 }) => Promise<PluginWatcher>;

@@ -9,7 +9,7 @@ export {
 	type ManifestDiff,
 	manifestChanges,
 	type PluginFolder,
-	type PluginProblems,
+	type ResolvedPlugin,
 	type ResolvedPlugins,
 	resolvePlugins,
 	resolveSinglePlugin,

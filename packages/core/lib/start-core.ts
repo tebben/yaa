@@ -1,12 +1,15 @@
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { coreEvent } from "@yaa/contracts/core-events";
 import { createLogger, errorData, type LogRecord } from "@yaa/contracts/log";
 import { pluginSettingDefinitions } from "@yaa/contracts/plugin-manifest";
-import type { PickTarget } from "@yaa/contracts/process-control";
+import type { PickTarget, PluginBuild } from "@yaa/contracts/process-control";
 import type { Port } from "@yaa/contracts/protocol";
 import { coreSettings } from "@yaa/contracts/settings";
 import type { UpdateState } from "@yaa/contracts/updates";
+import { createPluginTools } from "./agent-tools/plugin-tools.ts";
+import { createToolServer } from "./agent-tools/tool-server.ts";
 import { createAgentContext } from "./agents/agent-context.ts";
 import { createAgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
@@ -45,9 +48,12 @@ import { createUpdates } from "./updates/updates.ts";
 export type CoreOptions = {
 	dataDir: string;
 	logDir: string;
+	// The built-in plugins, and the user's own.
 	pluginsDir: string;
-	// Path to the dev-only plugin watcher module; absent in production.
-	pluginWatcher?: string;
+	userPluginsDir: string;
+	pluginBuild: PluginBuild;
+	// The program an agent starts to reach yaa's tools.
+	mcpBridge: string;
 	// The bundled ripgrep, which text search runs.
 	ripgrepPath: string;
 	dev: boolean;
@@ -75,7 +81,9 @@ export const startCore = ({
 	dataDir,
 	logDir,
 	pluginsDir,
-	pluginWatcher,
+	userPluginsDir,
+	pluginBuild,
+	mcpBridge,
 	ripgrepPath,
 	dev,
 	requestPluginHost,
@@ -130,6 +138,7 @@ export const startCore = ({
 		context: (worktree, provider) =>
 			agentContext.forSession(worktree, provider),
 		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
+		openTools: (worktree) => toolServer.open(worktree),
 		permissionModes: (provider) => plugins.permissionModes(provider),
 		worktree: (id) => worktree(id),
 		// Read only once an agent starts, after `settings` exists.
@@ -232,10 +241,16 @@ export const startCore = ({
 	};
 	projects.onChange(dropGone);
 	worktrees.onChange(dropGone);
+	// There from the first start, so that it can be watched.
+	mkdirSync(userPluginsDir, { recursive: true });
 	const plugins = createPluginManager({
-		dir: pluginsDir,
+		roots: [
+			// Built with the app; only dev mode has their sources.
+			{ dir: pluginsDir, watch: dev, buildAtStart: false },
+			{ dir: userPluginsDir, watch: true, buildAtStart: true },
+		],
 		dev,
-		...(pluginWatcher === undefined ? {} : { pluginWatcher }),
+		build: pluginBuild,
 		log,
 		requestHost: requestPluginHost,
 		stopHost: stopPluginHost,
@@ -246,6 +261,19 @@ export const startCore = ({
 		onLost: () => server.emit("plugins.reset", {}),
 	});
 	process.on("exit", plugins.shutdown);
+	const toolServer = createToolServer({
+		bridge: mcpBridge,
+		tools: () =>
+			createPluginTools({
+				userDir: userPluginsDir,
+				modulesDir: pluginBuild.modulesDir,
+				check: (id) => plugins.check(userPluginsDir, id),
+				loaded: () => plugins.plugins.map(({ id }) => id),
+				logs: () => recentLogs.list().records.map(({ record }) => record),
+			}),
+		log,
+	});
+	process.on("exit", toolServer.shutdown);
 	const allSettingDefinitions = (
 		manifests: readonly (typeof plugins.plugins)[number][],
 	) => ({

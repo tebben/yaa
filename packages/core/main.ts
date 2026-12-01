@@ -37,9 +37,9 @@ parent.on("message", (event) => {
 				dataDir: message.dataDir,
 				logDir: message.logDir,
 				pluginsDir: message.pluginsDir,
-				...(message.pluginWatcher === undefined
-					? {}
-					: { pluginWatcher: message.pluginWatcher }),
+				userPluginsDir: message.userPluginsDir,
+				pluginBuild: message.pluginBuild,
+				mcpBridge: message.mcpBridge,
 				ripgrepPath: message.ripgrepPath,
 				dev: message.dev,
 				requestPluginHost: () => send({ kind: "start-plugin-host" }),

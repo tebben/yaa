@@ -2,7 +2,7 @@
 
 ## Plugin system
 
-Lands in: M1 for the host and the first contribution points; the API grows through M4 and is frozen in M6 (`docs/decisions/0011-plugin-api-unstable-until-m6.md`). Dev-mode hot reload and the agent-authoring tools: M3.
+Lands in: M1 for the host and the first contribution points; the API grows through M4 and is frozen in M6 (`docs/decisions/0011-plugin-api-unstable-until-m6.md`). Hot reload, the user's plugins and the agent-authoring tools: M3.
 
 Core provides the shell and a set of registries. Every feature, including the git panel, chat, files, terminal, GitHub and Jira, is a plugin that uses the same public API, so third-party and agent-written plugins have the same power as built-in ones. Trust model for v1: plugins run with full user permissions, like VS Code extensions, and declare what they use in the manifest for transparency; per-plugin permission prompts can be added later.
 
@@ -17,7 +17,8 @@ A plugin is a folder with a manifest (`plugin.json`: id, version, activation eve
 - The leader menu (`01-ui-layout-theming.md`): a binding's `key` may be a leader sequence. A command may name an `icon`, an SVG file in the plugin folder. A panel may name `goToKeys`, the sequences that go to it. `keyGroups` declares groups: a sequence, a title, an icon and a tone. The first to declare a group's sequence names it, the app before plugins.
 - A panel with `opensFiles` is where files opened from anywhere in the app go, and one with `showsTerminals` where the app shows a terminal; the first plugin that declares one wins. A provider's `login` is the command that signs its agent in, and its optional `icon` is an SVG file in the plugin folder.
 - Activation events: `onStartup` activates the plugin when core starts; running a contributed command or asking for a contributed provider activates its plugin first (`docs/decisions/0021-plugin-host-lifecycle-and-panel-icons.md`).
-- Built-in plugins live in `plugins/` and are built with the app. Core reads the plugin folders once at start. A plugin whose manifest has any problem, an id taken by an earlier plugin or a `when` that does not parse included, is not loaded, and the problems are logged.
+- Built-in plugins live in `plugins/` and are built with the app. The user's plugins live in `plugins/` in the data folder, as sources the app builds (`docs/decisions/0078-plugin-build-in-the-installed-app.md`). Core reads both folders at start, built-ins first. A plugin whose manifest has any problem, an id taken by an earlier plugin or a `when` that does not parse included, is not loaded, and the problems are logged.
+- Besides what the app shares with it at run time (`svelte` and `@yaa/ui`), a user's plugin can import `@yaa/plugin-api`, `@yaa/contracts`, `@yaa/commands`, `@yaa/syntax` and `@lucide/svelte`, with what those depend on, such as `zod`. Other packages come from a `node_modules` of its own.
 
 **Contribution points**
 
@@ -85,13 +86,14 @@ The plugin API is public from M1: built-in, third-party and agent-written plugin
 
 **Hot reload**
 
-- In dev mode only, a watcher on the plugin folders reloads a plugin on change. A backend change restarts the plugin host (`docs/decisions/0049-plugin-reload-restarts-the-host.md`); the UI module is re-imported under a new version and swapped in place, with its new CSS loaded before the old is removed, and what its manifest registered is replaced. Imported UI modules are never evicted, so a long dev session grows memory until the window reloads.
+- A watcher reloads a plugin on change: a user's plugin always, a built-in one in dev mode. A backend change restarts the plugin host (`docs/decisions/0049-plugin-reload-restarts-the-host.md`); the UI module is re-imported under a new version and swapped in place, with its new CSS loaded before the old is removed, and what its manifest registered is replaced. Imported UI modules are never evicted, so memory grows with each change until the window reloads.
 - Plugin state lives in storage, not in module memory, so a reload is invisible to the user.
 - A failed build or load keeps the previous version running and shows the error in the Plugins panel (`leader x p`), along with refused manifests, activation and render errors, and Svelte version mismatches with their rebuild command.
-- Plugin UI in Svelte needs a build step, so dev mode runs the plugin build as an incremental watcher in the plugin host. Production builds load prebuilt plugins, with no watcher and no compiler; installing or updating a plugin takes effect after a restart.
+- Plugin UI in Svelte needs a build step, so core runs the plugin build as an incremental watcher, which also builds the user's plugins at start. Built-in plugins ship prebuilt.
 
 **Agent-authored plugins**
 
-- Plugins live in a user folder and in an optional per-project folder.
-- The app ships a skill and a small tool set for agents: scaffold a plugin from a template, read the typed API reference, validate the manifest and types, and tail the plugin's logs and load errors.
-- After each save the reload result (success, type errors, runtime errors) is returned to the agent, so it can iterate without the user in the loop.
+- Plugins live in the user's folder and in an optional per-project folder.
+- Every chat's agent gets the app's MCP server, `yaa`, unless it is switched off for the worktree (`09-mcp-skills.md`, `docs/decisions/0079-agent-tools-over-mcp.md`). Its instructions point the agent at the authoring guide.
+- `plugin_scaffold` makes a plugin in the user's folder from a template, and refuses a folder or id that is taken. `plugin_api_reference` gives the guide and the API's types. `plugin_validate` builds the plugin as it is, reloads it, activates its backend and reports what is wrong with the manifest, the types, the build, the activation and the UI. `plugin_logs` returns the latest lines by and about it.
+- The agent calls `plugin_validate` after its edits and gets the reload's result, so it can iterate without the user in the loop. A UI that no open panel or overlay has shown is only known to build, and the report says so.

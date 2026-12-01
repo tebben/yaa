@@ -2,6 +2,7 @@
 // shows the system dialogs the core asks for. No business logic lives here
 // (docs/spec/00-overview.md).
 
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { rgPath } from "@vscode/ripgrep";
 import { appOrigin } from "@yaa/contracts/app-urls";
@@ -35,16 +36,22 @@ const devServerUrl = app.isPackaged
 	? undefined
 	: process.env["YAA_DEV_SERVER_URL"];
 const here = import.meta.dirname;
-// Packaged, the plugins and ripgrep sit outside the app's archive, which
-// programs cannot be run from.
+// Packaged, the plugins, the modules they import and the programs sit
+// outside the app's archive, which programs cannot be run from.
+const resources = app.isPackaged ? process.resourcesPath : here;
 const pluginsDir = app.isPackaged
-	? join(process.resourcesPath, "plugins")
+	? join(resources, "plugins")
 	: (process.env["YAA_PLUGINS_DIR"] ?? join(here, "plugins"));
-// Dev-only incremental plugin watcher; never present in a packaged app.
-const pluginWatcher = app.isPackaged
-	? undefined
-	: process.env["YAA_PLUGIN_WATCHER"];
-const ripgrepPath = rgPath.replace("app.asar", "app.asar.unpacked");
+const unpacked = (path: string) =>
+	path.replace("app.asar", "app.asar.unpacked");
+// esbuild looks for its program beside itself, inside the archive.
+const esbuildBinary = () => {
+	const esbuild = createRequire(import.meta.url).resolve("esbuild");
+	return unpacked(
+		createRequire(esbuild).resolve("@esbuild/linux-x64/bin/esbuild"),
+	);
+};
+const ripgrepPath = unpacked(rgPath);
 
 // Dev mode keeps its own settings, database and logs, so a development
 // build never migrates the database the installed app uses. Each worktree of
@@ -59,13 +66,15 @@ const givePort = (core: CoreProcess, contents: WebContents) => {
 };
 
 app.whenReady().then(() => {
+	// Beside the settings, in the data folder.
+	const userPluginsDir = join(app.getPath("userData"), "plugins");
 	// Replaces the default menu, so its accelerators never take app keys.
 	Menu.setApplicationMenu(null);
 	const policy = contentSecurityPolicy(devServerUrl);
 	hardenSession(policy);
 	serveAppScheme({
 		renderer: devServerUrl === undefined ? join(here, "renderer") : undefined,
-		plugins: pluginsDir,
+		plugins: [pluginsDir, userPluginsDir],
 	});
 
 	const environment = childEnvironment({
@@ -91,7 +100,13 @@ app.whenReady().then(() => {
 			dataDir: app.getPath("userData"),
 			logDir: app.getPath("logs"),
 			pluginsDir,
-			...(pluginWatcher === undefined ? {} : { pluginWatcher }),
+			userPluginsDir,
+			pluginBuild: {
+				watcher: join(here, "plugin-watcher.js"),
+				modulesDir: join(resources, "plugin-modules", "node_modules"),
+				...(app.isPackaged ? { esbuildBinary: esbuildBinary() } : {}),
+			},
+			mcpBridge: join(here, "mcp-bridge.js"),
 			ripgrepPath,
 			dev,
 		},

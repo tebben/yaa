@@ -1,4 +1,5 @@
-import { relative, resolve, sep } from "node:path";
+import { existsSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appScheme } from "@yaa/contracts/app-urls";
 import { net, protocol } from "electron";
@@ -35,8 +36,22 @@ type Folders = {
 	// The built renderer, served from yaa://app/. Undefined in dev mode,
 	// where the Vite dev server serves it.
 	renderer: string | undefined;
-	// Plugin folders, served from yaa://plugins/<id>/.
-	plugins: string;
+	// The folders of plugins, served from yaa://plugins/<id>/. Of two plugins
+	// of one id the earlier folder's is served, as core loads it.
+	plugins: readonly string[];
+};
+
+// The file at yaa://plugins/<id>/…, in the folder that has the plugin.
+const pluginFile = (
+	roots: readonly string[],
+	path: string,
+): string | undefined => {
+	for (const root of roots) {
+		const file = inside(root, path);
+		const id = path.split("/")[1];
+		if (file !== undefined && id && existsSync(join(root, id))) return file;
+	}
+	return undefined;
 };
 
 export const serveAppScheme = ({ renderer, plugins }: Folders) => {
@@ -49,7 +64,7 @@ export const serveAppScheme = ({ renderer, plugins }: Folders) => {
 				: net.fetch(pathToFileURL(file).toString());
 		}
 		if (url.host === "plugins") {
-			const file = inside(plugins, url.pathname);
+			const file = pluginFile(plugins, url.pathname);
 			if (file === undefined) return notFound();
 			const response = await net.fetch(pathToFileURL(file).toString());
 			// Plugin files are the app's own and secret to no one; the header

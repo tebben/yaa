@@ -2,6 +2,7 @@ import {
 	type AuthMethod,
 	type CreateElicitationResponse,
 	client,
+	type McpServerStdio,
 	type NewSessionRequest,
 	PROTOCOL_VERSION,
 	RequestError,
@@ -50,6 +51,9 @@ export type AcpSessionOptions = {
 	// Sent as `_meta` with the request that opens or resumes the session,
 	// from the provider.
 	meta?: Record<string, unknown> | undefined;
+	// MCP servers the agent connects to besides those its own configuration
+	// names.
+	mcpServers?: McpServerStdio[];
 	clientBypass?: ClientBypass | undefined;
 	log: Logger;
 	emit(event: AgentEvent): void;
@@ -117,12 +121,13 @@ export const openAcpSession = async ({
 	cwd,
 	resume,
 	meta,
+	mcpServers = [],
 	clientBypass,
 	log,
 	emit,
 }: AcpSessionOptions): Promise<AcpSession> => {
 	// What every request that opens or resumes a session says.
-	const setup: NewSessionRequest = { cwd, mcpServers: [] };
+	const setup: NewSessionRequest = { cwd, mcpServers };
 	if (meta !== undefined) setup._meta = meta;
 	const permissions = new Map<
 		string,

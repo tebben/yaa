@@ -47,6 +47,8 @@ export const discoveredItem = z.strictObject({
 	// False when the agent's own configuration leaves it out, such as a
 	// project's MCP server the user has not approved; yaa cannot turn it on.
 	active: z.boolean(),
+	// Added by yaa itself, which can therefore switch it off for any agent.
+	builtIn: z.boolean().optional(),
 });
 
 export const discovery = z.strictObject({
