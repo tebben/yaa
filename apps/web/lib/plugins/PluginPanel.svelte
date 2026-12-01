@@ -4,9 +4,9 @@ import { onDestroy, untrack } from "svelte";
 import { getPanelWorktree } from "../panel-worktree.ts";
 import { getPluginPanels } from "./plugin-panels.ts";
 
-// A panel a plugin contributes: its component once the plugin's UI module
-// has loaded. A component that throws while rendering is caught by the
-// dock's boundary around every panel.
+// A panel a plugin contributes, wrapped in an error boundary keyed by the
+// plugin's loaded version so a hot-reloaded fix renders again
+// (docs/spec/03-plugins.md).
 let { kind, frame }: PanelProps = $props();
 // A slot keeps its kind, worktree and frame for as long as it lives.
 const mounted = getPluginPanels().mount(
@@ -17,8 +17,17 @@ const mounted = getPluginPanels().mount(
 onDestroy(mounted.dispose);
 </script>
 
-{#await mounted.component then Panel}
-	<Panel panel={mounted.context} />
-{:catch error}
-	<p class="p-3 text-state-error">{String(error)}</p>
-{/await}
+{#key mounted.state.version}
+	{#if mounted.state.status === "ready"}
+		{@const Panel = mounted.state.component}
+		{@const context = mounted.state.context}
+		<svelte:boundary onerror={mounted.reportRenderError}>
+			<Panel panel={context} />
+			{#snippet failed(error)}
+				<p class="p-3 text-state-error">This panel failed: {String(error)}</p>
+			{/snippet}
+		</svelte:boundary>
+	{:else if mounted.state.status === "error"}
+		<p class="p-3 text-state-error">{mounted.state.message}</p>
+	{/if}
+{/key}

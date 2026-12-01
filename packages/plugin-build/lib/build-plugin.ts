@@ -1,20 +1,20 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import {
 	type PluginManifest,
 	pluginManifest,
 } from "@yaa/contracts/plugin-manifest";
 import { svelteVersionExport } from "@yaa/contracts/plugin-ui";
-import { build } from "esbuild";
+import { type BuildOptions, build, type OutputFile } from "esbuild";
 import { VERSION } from "svelte/compiler";
 import { sharedModulesPlugin } from "./shared-modules-plugin.ts";
-import { sveltePlugin } from "./svelte-plugin.ts";
+import { createSveltePlugin } from "./svelte-plugin.ts";
 import { workerPlugin } from "./worker-plugin.ts";
 
 // The sources the build reads, at the plugin folder's root.
-const BACKEND_SOURCE = "main.ts";
-const AGENT_SOURCE = "agent.ts";
-const UI_SOURCE = "ui.ts";
+export const BACKEND_SOURCE = "main.ts";
+export const AGENT_SOURCE = "agent.ts";
+export const UI_SOURCE = "ui.ts";
 
 export const readManifest = async (dir: string): Promise<PluginManifest> =>
 	pluginManifest.parse(
@@ -28,19 +28,123 @@ const REQUIRE_BANNER = [
 	"const require = yaaCreateRequire(import.meta.url);",
 ].join("\n");
 
+export const nodeBuildOptions = (
+	dir: string,
+	source: string,
+	out: string,
+): BuildOptions => ({
+	entryPoints: [join(dir, source)],
+	banner: { js: REQUIRE_BANNER },
+	outfile: join(dir, out),
+	bundle: true,
+	platform: "node",
+	format: "esm",
+	target: "node24",
+	sourcemap: "inline",
+	write: false,
+	metafile: true,
+	logLevel: "silent",
+});
+
+export const uiBuildOptions = (dir: string, out: string): BuildOptions => ({
+	// The entry re-exports the plugin's UI module and stamps the Svelte
+	// version it was compiled against; the loader runs it only on that one.
+	stdin: {
+		contents: [
+			`export * from "./${UI_SOURCE}";`,
+			`export const ${svelteVersionExport} = ${JSON.stringify(VERSION)};`,
+		].join("\n"),
+		resolveDir: dir,
+		sourcefile: "ui-entry.ts",
+		loader: "ts",
+	},
+	outdir: join(dir, dirname(out)),
+	bundle: true,
+	format: "esm",
+	platform: "browser",
+	target: "esnext",
+	write: false,
+	metafile: true,
+	// A library the size of an editor is slow to load unminified.
+	minify: true,
+	// A plugin's styles may name fonts, which go into its CSS file.
+	loader: { ".ttf": "dataurl" },
+	plugins: [sharedModulesPlugin, createSveltePlugin(), workerPlugin],
+	logLevel: "silent",
+});
+
+export type PlannedWrite = { path: string; contents: Uint8Array };
+
+// Extracts the JS and optional CSS writes from a UI build result.
+export const planUiWrites = (
+	dir: string,
+	out: string,
+	styles: string | undefined,
+	outputFiles: readonly OutputFile[],
+): PlannedWrite[] => {
+	const css = outputFiles.find(({ path }) => extname(path) === ".css");
+	const js = outputFiles.find(({ path }) => extname(path) === ".js");
+	if (js === undefined) throw new Error("The UI build produced no module");
+	if (css !== undefined && styles === undefined) {
+		throw new Error(
+			'The UI module has styles; declare their file in plugin.json, for example "styles": "dist/ui.css"',
+		);
+	}
+	const writes: PlannedWrite[] = [
+		{ path: join(dir, out), contents: js.contents },
+	];
+	if (styles !== undefined) {
+		writes.push({
+			path: join(dir, styles),
+			contents: css?.contents ?? new Uint8Array(),
+		});
+	}
+	return writes;
+};
+
+export const planNodeWrites = (
+	dir: string,
+	out: string,
+	outputFiles: readonly OutputFile[],
+): PlannedWrite[] => {
+	const js = outputFiles[0];
+	if (js === undefined) throw new Error("The build produced no module");
+	return [{ path: join(dir, out), contents: js.contents }];
+};
+
+const bytesEqual = (a: Uint8Array, b: Uint8Array): boolean => {
+	if (a.byteLength !== b.byteLength) return false;
+	for (let index = 0; index < a.byteLength; index += 1) {
+		if (a[index] !== b[index]) return false;
+	}
+	return true;
+};
+
+// Writes each planned file atomically if its contents differ from disk,
+// returning whether any file changed.
+export const writeIfChanged = async (
+	writes: readonly PlannedWrite[],
+): Promise<boolean> => {
+	let changed = false;
+	for (const { path, contents } of writes) {
+		const existing = await readFile(path).catch(() => undefined);
+		if (existing !== undefined && bytesEqual(existing, contents)) continue;
+		changed = true;
+		await mkdir(dirname(path), { recursive: true });
+		const temporary = `${path}.${process.pid}.${Date.now()}.tmp`;
+		await writeFile(temporary, contents);
+		await rename(temporary, path);
+	}
+	return changed;
+};
+
 // A module Node runs: the backend, or an agent process.
 const buildNode = async (dir: string, source: string, out: string) => {
-	await build({
-		entryPoints: [join(dir, source)],
-		banner: { js: REQUIRE_BANNER },
-		outfile: join(dir, out),
-		bundle: true,
-		platform: "node",
-		format: "esm",
-		target: "node24",
-		sourcemap: "inline",
+	const result = await build({
+		...nodeBuildOptions(dir, source, out),
 		logLevel: "warning",
 	});
+	await writeIfChanged(planNodeWrites(dir, out, result.outputFiles ?? []));
 };
 
 const buildUi = async (
@@ -48,45 +152,13 @@ const buildUi = async (
 	out: string,
 	styles: string | undefined,
 ) => {
-	// The entry re-exports the plugin's UI module and stamps the Svelte
-	// version it was compiled against; the loader runs it only on that one.
 	const result = await build({
-		stdin: {
-			contents: [
-				`export * from "./${UI_SOURCE}";`,
-				`export const ${svelteVersionExport} = ${JSON.stringify(VERSION)};`,
-			].join("\n"),
-			resolveDir: dir,
-			sourcefile: "ui-entry.ts",
-			loader: "ts",
-		},
-		outdir: join(dir, dirname(out)),
-		bundle: true,
-		format: "esm",
-		platform: "browser",
-		target: "esnext",
-		write: false,
-		// A library the size of an editor is slow to load unminified.
-		minify: true,
-		// A plugin's styles may name fonts, which go into its CSS file.
-		loader: { ".ttf": "dataurl" },
-		plugins: [sharedModulesPlugin, sveltePlugin, workerPlugin],
+		...uiBuildOptions(dir, out),
 		logLevel: "warning",
 	});
-	const css = result.outputFiles.find(({ path }) => extname(path) === ".css");
-	const js = result.outputFiles.find(({ path }) => extname(path) === ".js");
-	if (js === undefined) throw new Error("The UI build produced no module");
-	if (css !== undefined && styles === undefined) {
-		throw new Error(
-			'The UI module has styles; declare their file in plugin.json, for example "styles": "dist/ui.css"',
-		);
-	}
-	await mkdir(dirname(join(dir, out)), { recursive: true });
-	await writeFile(join(dir, out), js.contents);
-	if (styles !== undefined) {
-		await mkdir(dirname(join(dir, styles)), { recursive: true });
-		await writeFile(join(dir, styles), css?.contents ?? "");
-	}
+	await writeIfChanged(
+		planUiWrites(dir, out, styles, result.outputFiles ?? []),
+	);
 };
 
 // Builds a plugin folder's backend, UI and agent modules to the paths its
@@ -108,7 +180,7 @@ export const buildPlugin = async (dir: string): Promise<PluginManifest> => {
 };
 
 // The icons a manifest names, each once.
-const iconFiles = ({ contributes }: PluginManifest) => {
+export const iconFiles = ({ contributes }: PluginManifest): string[] => {
 	const { panels, commands, keyGroups, settings } = contributes;
 	const named = [...panels, ...commands, ...keyGroups, settings];
 	return [...new Set(named.flatMap((entry) => entry?.icon ?? []))];

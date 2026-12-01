@@ -4,6 +4,27 @@ import type { PluginUi } from "@yaa/plugin-api/ui";
 import { version as svelteVersion } from "svelte/package.json";
 import * as z from "zod";
 
+export const appSvelteVersion: string = svelteVersion;
+
+export type SvelteMismatch = {
+	plugin: string;
+	builtVersion: string;
+	appVersion: string;
+	rebuildCommand: string;
+};
+
+export class SvelteVersionMismatchError extends Error {
+	readonly mismatch: SvelteMismatch;
+
+	constructor(mismatch: SvelteMismatch) {
+		super(
+			`Plugin ${mismatch.plugin} was built with Svelte ${mismatch.builtVersion} and the app runs ${mismatch.appVersion}. Rebuild it with ${mismatch.rebuildCommand}.`,
+		);
+		this.name = "SvelteVersionMismatchError";
+		this.mismatch = mismatch;
+	}
+}
+
 const isFunction = (value: unknown) => typeof value === "function";
 
 // Only that each export is a function can be checked; that it is a component
@@ -42,33 +63,39 @@ const contributed = <C>(
 	};
 };
 
+// Loads a stylesheet and returns a cleanup that removes its <link>. On error
+// the element is removed immediately so failed reloads leave nothing behind.
 const loadStylesheet = (href: string) =>
-	new Promise<void>((resolve, reject) => {
+	new Promise<() => void>((resolve, reject) => {
 		const link = document.createElement("link");
 		link.rel = "stylesheet";
 		link.href = href;
-		link.onload = () => resolve();
-		link.onerror = () => reject(new Error(`Could not load ${href}`));
+		link.onload = () => resolve(() => link.remove());
+		link.onerror = () => {
+			link.remove();
+			reject(new Error(`Could not load ${href}`));
+		};
 		document.head.append(link);
 	});
 
-// Imports a plugin's UI module and its styles. It runs only on the Svelte it
-// was built with: compiled components call Svelte's internals, which change
-// between releases (docs/decisions/0015-plugin-ui-loading.md).
-export const loadPluginUi = async ({
-	id,
-	ui,
-	styles,
-	contributes,
-}: PluginManifest) => {
+// Imports a plugin's UI module and its styles at `version`. It runs only on
+// the Svelte it was built with: compiled components call Svelte's internals,
+// which change between releases (docs/decisions/0015-plugin-ui-loading.md).
+export const loadPluginUi = async (
+	{ id, ui, styles, contributes }: PluginManifest,
+	version?: number,
+) => {
 	if (ui === undefined) throw new Error(`Plugin ${id} has no UI module`);
 	const module = uiModule.parse(
-		await import(/* @vite-ignore */ pluginFileUrl(id, ui)),
+		await import(/* @vite-ignore */ pluginFileUrl(id, ui, version)),
 	);
 	if (module.svelteVersion !== svelteVersion) {
-		throw new Error(
-			`Plugin ${id} was built with Svelte ${module.svelteVersion} and the app runs ${svelteVersion}. Rebuild it with yaa-plugin-build, or pnpm run plugins:build for the built-in plugins.`,
-		);
+		throw new SvelteVersionMismatchError({
+			plugin: id,
+			builtVersion: module.svelteVersion,
+			appVersion: svelteVersion,
+			rebuildCommand: `yaa-plugin-build plugins/${id} (or pnpm run plugins:build)`,
+		});
 	}
 	const panel = contributed(id, "panel", contributes.panels, module.panels);
 	const overlay = contributed(
@@ -77,8 +104,11 @@ export const loadPluginUi = async ({
 		contributes.overlays,
 		module.overlays,
 	);
-	if (styles !== undefined) await loadStylesheet(pluginFileUrl(id, styles));
-	return { panel, overlay };
+	const removeStyles =
+		styles === undefined
+			? () => undefined
+			: await loadStylesheet(pluginFileUrl(id, styles, version));
+	return { panel, overlay, removeStyles };
 };
 
 export type PluginUiModule = Awaited<ReturnType<typeof loadPluginUi>>;

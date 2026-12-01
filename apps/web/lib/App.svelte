@@ -2,11 +2,12 @@
 import Settings from "@lucide/svelte/icons/settings";
 import { keyParts } from "@yaa/commands/key-chord";
 import { IconButton, TooltipProvider } from "@yaa/ui";
+import { untrack } from "svelte";
 import DockStack from "./DockStack.svelte";
 import { LeaderMenu } from "./leader/index.ts";
 import { OverlayHost } from "./overlays/index.ts";
 import { Palette } from "./palette/index.ts";
-import { setPluginPanels } from "./plugins/index.ts";
+import { setPluginManager, setPluginPanels } from "./plugins/index.ts";
 import { ProjectMenu, ProjectOverview } from "./projects/index.ts";
 import { SettingsMenu, SettingsScreen } from "./settings/index.ts";
 import { Footer, Header, LeftMenu } from "./shell/index.ts";
@@ -25,6 +26,7 @@ const {
 	worktrees,
 	settings,
 } = $derived(workbench);
+setPluginManager(untrack(() => workbench.plugins));
 setPluginPanels({
 	mount: (kind, worktree, frame) =>
 		workbench.plugins.panels.mount(kind, worktree, frame),

@@ -14,6 +14,14 @@ const readManifest = (path: string): string | undefined => {
 	}
 };
 
+export const readPluginFolder = (
+	dir: string,
+	folder: string,
+): PluginFolder => ({
+	folder,
+	manifest: readManifest(join(dir, folder, "plugin.json")),
+});
+
 // Every folder in `dir`, in name order, with its plugin.json. A missing
 // `dir` holds no plugins.
 export const readPluginFolders = (dir: string): PluginFolder[] => {
@@ -27,8 +35,5 @@ export const readPluginFolders = (dir: string): PluginFolder[] => {
 		if (isMissing(error)) return [];
 		throw error;
 	}
-	return entries.map((folder) => ({
-		folder,
-		manifest: readManifest(join(dir, folder, "plugin.json")),
-	}));
+	return entries.map((folder) => readPluginFolder(dir, folder));
 };

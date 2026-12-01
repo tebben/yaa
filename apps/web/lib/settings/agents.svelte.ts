@@ -11,16 +11,22 @@ export type ListedAgent = PluginManifest["contributes"]["providers"][number];
 export const createAgents = ({
 	client,
 	manifests,
+	onManifestsChanged,
 }: {
 	client: CoreClient;
 	manifests: Promise<readonly PluginManifest[]>;
+	onManifestsChanged?: (
+		listener: (plugins: readonly PluginManifest[]) => void,
+	) => void;
 }) => {
 	let listed = $state.raw<readonly ListedAgent[]>([]);
 	const reports = new SvelteMap<string, AgentReport>();
 	const checking = new SvelteSet<string>();
-	const loaded = manifests.then((plugins) => {
+	const take = (plugins: readonly PluginManifest[]) => {
 		listed = plugins.flatMap(({ contributes }) => contributes.providers);
-	});
+	};
+	const loaded = manifests.then(take);
+	onManifestsChanged?.(take);
 
 	const check = async (id: string) => {
 		if (checking.has(id)) return;

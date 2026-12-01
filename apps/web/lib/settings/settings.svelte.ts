@@ -35,6 +35,9 @@ export type SettingsValues = Readonly<Record<string, unknown>>;
 type SettingsOptions = {
 	client: CoreClient;
 	manifests: Promise<readonly PluginManifest[]>;
+	onManifestsChanged?: (
+		listener: (plugins: readonly PluginManifest[]) => void,
+	) => void;
 	report(message: string): void;
 	// Runs after the appearance settings changed the tokens, for what reads
 	// them once, such as the dock grid's gaps.
@@ -70,6 +73,7 @@ const coreIcons: Record<string, IconSource> = {
 export const createSettings = ({
 	client,
 	manifests,
+	onManifestsChanged,
 	report,
 	restyle,
 }: SettingsOptions) => {
@@ -115,17 +119,22 @@ export const createSettings = ({
 	});
 	client.subscribe("settings.changed", take);
 
-	let pages = $state<readonly SettingsPage[]>(
-		corePages(coreSettingsSections, coreSettings),
-	);
-	const agents = createAgents({ client, manifests });
+	const basePages = corePages(coreSettingsSections, coreSettings);
+	let pages = $state<readonly SettingsPage[]>(basePages);
+	const agents = createAgents({
+		client,
+		manifests,
+		...(onManifestsChanged === undefined ? {} : { onManifestsChanged }),
+	});
+	const updatePages = (plugins: readonly PluginManifest[]) => {
+		pages = [...basePages, ...pluginPages(plugins)];
+	};
 	manifests.then(
-		(plugins) => {
-			pages = [...pages, ...pluginPages(plugins)];
-		},
+		updatePages,
 		// The plugins report an unreachable core.
 		() => undefined,
 	);
+	onManifestsChanged?.(updatePages);
 	let open = $state(false);
 	let pageId = $state("appearance");
 	let query = $state("");

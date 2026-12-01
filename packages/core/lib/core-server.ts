@@ -130,7 +130,7 @@ export const createCoreServer = ({
 				path: (await pick("folder"))[0] ?? null,
 			}),
 			"dialog.pickFiles": async () => ({ paths: await pick("files") }),
-			"plugins.list": () => ({ plugins: plugins.plugins }),
+			"plugins.list": () => plugins.state(),
 			"plugins.runCommand": async ({ command }) => {
 				await plugins.runCommand(command);
 				return {};
@@ -160,5 +160,6 @@ export const createCoreServer = ({
 		}),
 	);
 	updates.onChange((state) => server.emit("updates.changed", { state }));
+	plugins.onChange((state) => server.emit("plugins.changed", state));
 	return server;
 };

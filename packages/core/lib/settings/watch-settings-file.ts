@@ -18,6 +18,9 @@ export type SettingsFile<T> = {
 	// Replaces the file, and resolves it at once rather than after the watch
 	// sees the save, so the listeners have heard of it when this returns.
 	write(text: string): void;
+	// Re-resolves the current file on disk, such as after a plugin added or
+	// changed its setting schemas during hot reload.
+	reload(): void;
 };
 
 export type SettingsFileOptions<T> = {
@@ -98,6 +101,10 @@ export const watchSettingsFile = <T extends { problems: FileProblem[] }>({
 			const temporary = `${path}.${process.pid}.tmp`;
 			writeFileSync(temporary, text);
 			renameSync(temporary, path);
+			clearTimeout(timer);
+			reload();
+		},
+		reload() {
 			clearTimeout(timer);
 			reload();
 		},

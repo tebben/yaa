@@ -14,6 +14,20 @@ export const createMcpSkillsPanel = (panel: PanelContext) => {
 	let context = $state.raw<WorktreeAgentContext>();
 	let providers = $state.raw<readonly ListedProvider[]>([]);
 	let layer = $state<ContextLayer>("worktree");
+	let layerDirty = false;
+	const setLayer = (next: ContextLayer) => {
+		layer = next;
+		layerDirty = true;
+		void panel.storage.set("layer", next).catch(() => undefined);
+	};
+	void panel.storage.get("layer").then(
+		(stored) => {
+			if (layerDirty) return;
+			const matched = LAYER_CHOICES.find(({ value }) => value === stored);
+			if (matched !== undefined) layer = matched.value;
+		},
+		() => undefined,
+	);
 	let failure = $state<string>();
 	const failed = (reason: unknown) => {
 		failure = errorMessage(reason);
@@ -66,7 +80,7 @@ export const createMcpSkillsPanel = (panel: PanelContext) => {
 			empty: () => "No such choice",
 			accept(item) {
 				const chosen = LAYER_CHOICES.find(({ value }) => value === item.id);
-				if (chosen) layer = chosen.value;
+				if (chosen) setLayer(chosen.value);
 			},
 		}),
 	);
@@ -95,7 +109,7 @@ export const createMcpSkillsPanel = (panel: PanelContext) => {
 		},
 		showLayer(value: string) {
 			const chosen = LAYER_CHOICES.find((choice) => choice.value === value);
-			if (chosen) layer = chosen.value;
+			if (chosen) setLayer(chosen.value);
 		},
 		get failure() {
 			return failure;

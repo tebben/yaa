@@ -23,7 +23,7 @@ type PanelContextOptions = Omit<ViewContextOptions, "view"> & {
 	shownTerminals: PanelHandlers<string>;
 	showTerminal(id: string): void;
 	pick(source: PickSource): void;
-	providers: Promise<readonly PluginProvider[]>;
+	providers(): Promise<readonly PluginProvider[]>;
 	shownFiles: ShownFiles;
 	frame: PanelFrame;
 	kind: string;

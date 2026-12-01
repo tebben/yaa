@@ -27,6 +27,7 @@
 		"./plugin-manifest": "./plugin-manifest.ts",
 		"./plugin-host-protocol": "./plugin-host-protocol.ts",
 		"./plugin-ui": "./plugin-ui.ts",
+		"./plugins": "./plugins.ts",
 		"./app-urls": "./app-urls.ts",
 		"./dev-instance": "./dev-instance.ts",
 		"./errors": "./errors.ts",

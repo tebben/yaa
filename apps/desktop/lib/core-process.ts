@@ -34,8 +34,9 @@ type StartOptions = {
 	// The core exited before it was ready. Forking it again would fail the
 	// same way, so this ends the restarts.
 	onStartupFailure(code: number): void;
-	// The core asked for a plugin host.
+	// The core asked for a plugin host, or to stop the running one.
 	onStartPluginHost(): void;
+	onStopPluginHost(): void;
 	// The core asked for the system's picker: the paths chosen, none when
 	// cancelled.
 	onPick(target: PickTarget): Promise<string[]>;
@@ -52,6 +53,7 @@ export const startCoreProcess = ({
 	environment,
 	onStartupFailure,
 	onStartPluginHost,
+	onStopPluginHost,
 	onPick,
 	onUpdateCheck,
 	onUpdateInstall,
@@ -89,6 +91,9 @@ export const startCoreProcess = ({
 					return;
 				case "start-plugin-host":
 					onStartPluginHost();
+					return;
+				case "stop-plugin-host":
+					onStopPluginHost();
 					return;
 				case "check-for-update":
 					onUpdateCheck();

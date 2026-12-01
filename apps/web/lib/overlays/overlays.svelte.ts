@@ -1,12 +1,22 @@
 import type { OverlayContext, OverlayProps } from "@yaa/plugin-api/ui";
 import type { Component } from "svelte";
 
-// One overlay as it opens: what the host needs to draw it, and what to
-// dispose when it closes.
+export type MountedOverlayState =
+	| { status: "loading"; version: number; title: string }
+	| {
+			status: "ready";
+			version: number;
+			title: string;
+			context: OverlayContext;
+			component: Component<OverlayProps>;
+	  }
+	| { status: "error"; version: number; title: string; message: string };
+
+// One overlay as it opens: reactive state for what the host draws, render
+// error reporting, and what to dispose when it closes.
 export type MountedOverlay = {
-	title: string;
-	context: OverlayContext;
-	component: Promise<Component<OverlayProps>>;
+	readonly state: MountedOverlayState;
+	reportRenderError(error: unknown): void;
 	dispose(): void;
 };
 
@@ -49,7 +59,17 @@ export const createOverlays = ({ onScreen, mount }: OverlaysOptions) => {
 			const mounted = mount(id, worktree, () => {
 				if (open === opened) close();
 			});
-			opened = { ...mounted, id, worktree };
+			// Forward the reactive `state` getter rather than spreading it, which
+			// would snapshot the initial loading state.
+			opened = {
+				id,
+				worktree,
+				get state() {
+					return mounted.state;
+				},
+				reportRenderError: mounted.reportRenderError,
+				dispose: mounted.dispose,
+			};
 			open = opened;
 		},
 		close,

@@ -3,6 +3,7 @@ import { createKeymap } from "@yaa/commands/keymap";
 import { type Context, parseWhen } from "@yaa/commands/when";
 import type { Keybinding } from "@yaa/contracts/keybindings";
 import type { KeyTone } from "@yaa/contracts/plugin-manifest";
+import type { Disposable } from "@yaa/contracts/protocol";
 import { coreSettings, type SettingsState } from "@yaa/contracts/settings";
 import type { CapturingWidget } from "@yaa/plugin-api/ui";
 import type { IconSource } from "@yaa/ui";
@@ -114,11 +115,27 @@ export const createCommands = ({
 	// Read when a key is pressed or the palette opens, never by markup, so it
 	// need not be reactive.
 	const registry = new Map<string, Registered>();
+	const contributions: {
+		commands: readonly Registered[];
+		keybindings: readonly Keybinding[];
+		keyGroups: readonly KeyGroup[];
+	}[] = [];
 	let defaults = $state.raw<readonly Keybinding[]>([]);
 	let user = $state.raw<readonly Keybinding[]>([]);
 	let leader = $state(coreSettings["keyboard.leader"].parse(undefined));
 	const keymap = $derived(createKeymap(defaults, user, leader));
 	const groups = new Map<string, KeyGroup>();
+
+	const rebuildBindings = () => {
+		defaults = contributions.flatMap((entry) => entry.keybindings);
+		groups.clear();
+		// The first to name a group keeps it.
+		for (const entry of contributions) {
+			for (const group of entry.keyGroups) {
+				if (!groups.has(group.key)) groups.set(group.key, group);
+			}
+		}
+	};
 
 	client.request("keybindings.get", {}).then((state) => {
 		user = state.bindings;
@@ -181,7 +198,13 @@ export const createCommands = ({
 
 	return {
 		// All or nothing: a clash or a bad `when` registers none of them.
-		register({ commands, keybindings, keyGroups = [] }: Contribution) {
+		// Disposing undoes the commands, keybindings and groups this
+		// contributor added, used when hot-reloading a plugin.
+		register({
+			commands,
+			keybindings,
+			keyGroups = [],
+		}: Contribution): Disposable {
 			const compiled = commands.map(compile);
 			const ids = new Set<string>();
 			for (const { id } of compiled) {
@@ -191,11 +214,24 @@ export const createCommands = ({
 				ids.add(id);
 			}
 			for (const command of compiled) registry.set(command.id, command);
-			defaults = [...defaults, ...keybindings];
-			// The first to name a group keeps it.
-			for (const group of keyGroups) {
-				if (!groups.has(group.key)) groups.set(group.key, group);
-			}
+			const entry = { commands: compiled, keybindings, keyGroups };
+			contributions.push(entry);
+			rebuildBindings();
+			let disposed = false;
+			return {
+				dispose() {
+					if (disposed) return;
+					disposed = true;
+					for (const command of entry.commands) {
+						if (registry.get(command.id) === command) {
+							registry.delete(command.id);
+						}
+					}
+					const index = contributions.indexOf(entry);
+					if (index >= 0) contributions.splice(index, 1);
+					rebuildBindings();
+				},
+			};
 		},
 		run,
 		// The commands the palette lists in this context, in registration order.

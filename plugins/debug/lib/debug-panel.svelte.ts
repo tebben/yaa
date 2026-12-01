@@ -23,6 +23,36 @@ const KEEP = 10_000;
 export const createDebugPanel = (panel: PanelContext) => {
 	let records = $state.raw<readonly LogRecord[]>([]);
 	let filter = $state.raw<LogFilter>(initialFilter);
+	let filterDirty = false;
+	void panel.storage.get("filter").then(
+		(stored) => {
+			if (
+				filterDirty ||
+				typeof stored !== "object" ||
+				stored === null ||
+				Array.isArray(stored)
+			) {
+				return;
+			}
+			const field = (name: string) =>
+				name in stored
+					? Object.entries(stored).find(([key]) => key === name)?.[1]
+					: undefined;
+			const level = levelChoices.find(({ value }) => value === field("level"));
+			const source = sourceChoices.find(
+				({ value }) => value === field("source"),
+			);
+			const worktree = worktreeChoices.find(
+				({ value }) => value === field("worktree"),
+			);
+			filter = {
+				level: level?.value ?? initialFilter.level,
+				source: source?.value ?? initialFilter.source,
+				worktree: worktree?.value ?? initialFilter.worktree,
+			};
+		},
+		() => undefined,
+	);
 	let failure = $state<string>();
 	let waiting: LogRecord[] = [];
 	let frame: number | undefined;
@@ -66,7 +96,11 @@ export const createDebugPanel = (panel: PanelContext) => {
 			empty: () => "No such filter",
 			accept(item) {
 				const chosen = choices.find(({ value }) => String(value) === item.id);
-				if (chosen !== undefined) filter = { ...filter, [key]: chosen.value };
+				if (chosen !== undefined) {
+					filter = { ...filter, [key]: chosen.value };
+					filterDirty = true;
+					void panel.storage.set("filter", filter).catch(() => undefined);
+				}
 			},
 		});
 

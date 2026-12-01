@@ -6,7 +6,8 @@ import { keybindingsState } from "./keybindings.ts";
 import { defineProtocol } from "./lib/define.ts";
 import { numberedLogRecord } from "./log.ts";
 import { pluginEvent } from "./plugin-host-protocol.ts";
-import { pluginId, pluginManifest } from "./plugin-manifest.ts";
+import { pluginId } from "./plugin-manifest.ts";
+import { pluginsState } from "./plugins.ts";
 import { projectEvents, projectRequests } from "./project-protocol.ts";
 import { place } from "./projects.ts";
 import { settingChange, settingsState } from "./settings.ts";
@@ -75,10 +76,10 @@ export const coreProtocol = defineProtocol({
 			params: z.object({}),
 			result: z.object({ paths: z.array(z.string()) }),
 		},
-		// The plugins core loaded, with what they contribute.
+		// The plugins core loaded, with their status, errors and refused folders.
 		"plugins.list": {
 			params: z.object({}),
-			result: z.object({ plugins: z.array(pluginManifest) }),
+			result: pluginsState,
 		},
 		// Runs a plugin's command in the plugin host, activating it first.
 		"plugins.runCommand": {
@@ -105,6 +106,8 @@ export const coreProtocol = defineProtocol({
 		...updateEvents,
 		"logs.added": numberedLogRecord,
 		"plugins.event": pluginEvent,
+		// The plugin list, revision, errors or host status changed.
+		"plugins.changed": pluginsState,
 		// The plugin host went away: what plugin backends held, such as file
 		// watches, went with it.
 		"plugins.reset": z.object({}),

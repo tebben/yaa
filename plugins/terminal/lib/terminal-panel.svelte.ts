@@ -20,6 +20,21 @@ export const createTerminalPanel = (panel: PanelContext) => {
 	// Undefined until core has listed them.
 	let list = $state.raw<readonly Terminal[]>();
 	let selected = $state<string>();
+	let selectedDirty = false;
+	let restoredSelected: string | undefined;
+	const setSelected = (id: string | undefined) => {
+		selected = id;
+		selectedDirty = true;
+		void panel.storage.set("selected", id).catch(() => undefined);
+	};
+	void panel.storage.get("selected").then(
+		(stored) => {
+			if (selectedDirty || typeof stored !== "string") return;
+			restoredSelected = stored;
+			if (list?.some(({ id }) => id === stored)) selected = stored;
+		},
+		() => undefined,
+	);
 	let problem = $state<string>();
 	const fail = (reason: unknown) => {
 		problem = errorMessage(reason);
@@ -61,7 +76,7 @@ export const createTerminalPanel = (panel: PanelContext) => {
 	};
 	// A view not yet on screen takes focus once it is.
 	const select = (id: string) => {
-		selected = id;
+		setSelected(id);
 		view(id).focus();
 	};
 
@@ -73,7 +88,7 @@ export const createTerminalPanel = (panel: PanelContext) => {
 			.create()
 			.then((id) => {
 				if (focus) select(id);
-				else selected = id;
+				else setSelected(id);
 			}, fail)
 			.finally(() => {
 				creating -= 1;
@@ -92,7 +107,14 @@ export const createTerminalPanel = (panel: PanelContext) => {
 			gone.dispose();
 		}
 		list = next;
-		if (selected === undefined || !there.has(selected)) {
+		if (
+			first &&
+			!selectedDirty &&
+			restoredSelected !== undefined &&
+			there.has(restoredSelected)
+		) {
+			selected = restoredSelected;
+		} else if (selected === undefined || !there.has(selected)) {
 			// A terminal just asked for may be selected before it is listed.
 			if (selected === undefined || before.some(({ id }) => id === selected)) {
 				selected = neighbour(before, next, selected);

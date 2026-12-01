@@ -4,11 +4,12 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import { buildTree, type Listing } from "./file-tree.ts";
 
 // A worktree's files as the backend last listed them, kept up to date.
-export const createFileListing = ({ git, files }: PanelContext) => {
+export const createFileListing = ({ git, files, storage }: PanelContext) => {
 	let listing = $state.raw<Listing>();
 	// The entries of the lazy folders opened so far.
 	let loaded = $state.raw<ReadonlyMap<string, readonly DirEntry[]>>(new Map());
 	let showIgnored = $state(false);
+	let showIgnoredDirty = false;
 	// Why the list may be wrong or out of date.
 	let problem = $state<string>();
 	const tree = $derived(listing && buildTree(listing, loaded));
@@ -68,7 +69,15 @@ export const createFileListing = ({ git, files }: PanelContext) => {
 	};
 
 	const watching = files.watch(() => void refresh());
-	void refresh();
+	void storage
+		.get("showIgnored")
+		.then(
+			(stored) => {
+				if (!showIgnoredDirty && stored === true) showIgnored = true;
+			},
+			() => undefined,
+		)
+		.then(() => refresh());
 
 	return {
 		// Undefined until the first listing arrives.
@@ -83,6 +92,10 @@ export const createFileListing = ({ git, files }: PanelContext) => {
 		},
 		toggleIgnored() {
 			showIgnored = !showIgnored;
+			showIgnoredDirty = true;
+			void storage
+				.set("showIgnored", showIgnored || undefined)
+				.catch(() => undefined);
 			void refresh();
 		},
 		refresh,

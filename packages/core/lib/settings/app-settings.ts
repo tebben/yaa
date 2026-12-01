@@ -14,6 +14,9 @@ export type AppSettings = Pick<
 > & {
 	// Writes a change from the settings page to the file.
 	set(change: SettingChange): void;
+	// Replaces the setting definitions (for example after a plugin reloads)
+	// and re-resolves settings.json against them.
+	setDefinitions(definitions: SettingDefinitions): void;
 };
 
 type AppSettingsOptions<D extends SettingDefinitions> = {
@@ -30,18 +33,23 @@ export const createAppSettings = <D extends SettingDefinitions>({
 	definitions,
 	log,
 }: AppSettingsOptions<D>) => {
+	let currentDefinitions: D = definitions;
 	const file = watchSettingsFile({
 		dir,
 		name: "settings.json",
-		resolve: (text) => resolveSettings(definitions, text),
+		resolve: (text) => resolveSettings(currentDefinitions, text),
 		log,
 	});
 	return {
 		current: file.current,
 		onChange: file.onChange,
+		setDefinitions(next: D) {
+			currentDefinitions = next;
+			file.reload();
+		},
 		set({ key, value }: SettingChange) {
-			const schema = Object.hasOwn(definitions, key)
-				? definitions[key]
+			const schema = Object.hasOwn(currentDefinitions, key)
+				? currentDefinitions[key]
 				: undefined;
 			if (schema === undefined) throw new Error(`No setting ${key}`);
 			const checked = schema.safeParse(value);

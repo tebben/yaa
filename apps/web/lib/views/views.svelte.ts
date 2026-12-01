@@ -171,6 +171,12 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 		get kinds() {
 			return available;
 		},
+		// Updates available panel kinds across every open dock after a plugin
+		// hot reload.
+		setKinds(next: ReadonlyMap<string, PanelKind>) {
+			available = next;
+			for (const dock of docks.values()) dock.setKinds(next);
+		},
 		// Brings a panel into view wherever it is, for something to show in it.
 		// With `takeOver` it becomes the active panel, for focus to move into.
 		reveal(worktree: string, kind: string, takeOver: boolean) {
@@ -203,7 +209,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 					docks.set(
 						worktree,
 						createDock({
-							kinds: all,
+							kinds: available.size > 0 ? available : all,
 							onChange: (view, layout) => {
 								const list = listOf(worktree);
 								if (list)
