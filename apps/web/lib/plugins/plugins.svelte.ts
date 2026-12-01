@@ -80,8 +80,18 @@ type PluginsOptions = {
 	dock(worktree: string): DockController | undefined;
 	// Brings a panel of the worktree into view, in whichever view has it.
 	reveal(worktree: string, kind: string, takeOver: boolean): void;
+	// The same, and focuses it.
+	goToPanel(worktree: string, kind: string): void;
 	// A listed project, by id.
 	project(id: string): Project | undefined;
+	// The project a listed worktree belongs to.
+	projectOf(worktree: string): Project | undefined;
+	// Shows a page of the settings screen.
+	openSettings(page: string): void;
+	// Asks what finishing the worktree would lose, and how far to go.
+	finishWorktree(project: string, worktree: string): void;
+	// Creates a worktree from a ref of the project's origin and opens it.
+	createWorktreeFromRef(project: string, branch: string, ref: string): void;
 	// The project whose overview is on screen, if one is.
 	openOverview(): string | undefined;
 	// A project's overview dock, once it is there.
@@ -127,7 +137,12 @@ export const createPlugins = ({
 	openWorktree,
 	dock,
 	reveal,
+	goToPanel,
 	project,
+	projectOf,
+	openSettings,
+	finishWorktree,
+	createWorktreeFromRef,
 	openOverview,
 	overviewDock,
 	watchProject,
@@ -456,6 +471,18 @@ export const createPlugins = ({
 		return found;
 	};
 
+	const listedProjectOf = (worktree: string) => {
+		const found = projectOf(worktree);
+		if (found === undefined) {
+			throw new Error(`No project holds the worktree ${worktree}`);
+		}
+		return {
+			id: found.id,
+			name: found.name,
+			defaultBranch: found.defaultBranch,
+		};
+	};
+
 	// The ids of the commands that run in the view or section.
 	const declared = (
 		{ contributes }: PluginManifest,
@@ -471,6 +498,7 @@ export const createPlugins = ({
 	// What a panel's and an overlay's context share.
 	const viewOptions = (plugin: PluginManifest, worktree: string) => {
 		const found = listed(worktree);
+		const owner = listedProjectOf(worktree);
 		return {
 			core,
 			settings,
@@ -480,8 +508,11 @@ export const createPlugins = ({
 			lists,
 			worktrees,
 			openDocument: (file: OpenDocument) => openDocument(found.id, file),
+			openSettings,
 			plugin: plugin.id,
 			worktree: found,
+			project: owner,
+			finishWorktree: () => finishWorktree(owner.id, found.id),
 		};
 	};
 
@@ -557,12 +588,15 @@ export const createPlugins = ({
 								void prepareWorktree(projectId, main.id)
 									.then(() => openDocument(main.id, file))
 									.catch((error: unknown) => report(errorMessage(error))),
+							openSettings,
 							plugin: manifest.id,
 							declared: commandIds,
 							project: found,
 							watchProject,
 							openWorktree: (worktreeId) =>
 								openProjectWorktree(projectId, worktreeId),
+							createWorktreeFromRef: (branch, ref) =>
+								createWorktreeFromRef(projectId, branch, ref),
 							pick: (source) => {
 								if (
 									openOverview() === projectId &&
@@ -642,7 +676,9 @@ export const createPlugins = ({
 						core,
 						connectors: connectorsList,
 						worktree: listed(id),
+						project: listedProjectOf(id),
 						providers,
+						showPanel: (kind) => goToPanel(id, kind),
 					}),
 				});
 			},

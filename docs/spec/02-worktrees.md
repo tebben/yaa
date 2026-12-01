@@ -28,7 +28,7 @@ State is derived from events, not polled, and shown as a badge in the left menu 
 | Running | agent turn started, an agent working on its own or waiting on a background task, setup or teardown steps running, or a workflow step running | an agent or a run is working, or will go on by itself |
 | Needs attention | agent question or permission request, or a run waiting for approval | the agent or run is blocked on the user |
 | Error | provider or tool failure, crashed agent, failed setup step | the last turn or step failed |
-| Done | user, or PR merged (M4) | ready to finish |
+| Done | user, or the branch's pull or merge request merged | ready to finish |
 
 A worktree can have several chats and workflow runs. Each chat, each run, the setup and teardown steps and the done mark is a source with its own state, and the worktree shows the highest one in this order: Needs attention, Error, Running, Done, Idle. The reducer from events to state, and this ordering, are pure functions with unit tests.
 

@@ -17,6 +17,7 @@ import { createOneShot } from "./agents/one-shot.ts";
 import { createScratchAgents } from "./agents/scratch-agents.ts";
 import { createAnnotations } from "./annotations/annotations.ts";
 import { createConnectorsService } from "./connectors/connectors-service.ts";
+import { createMergeWatcher } from "./connectors/merge-watcher.ts";
 import { createCoreServer } from "./core-server.ts";
 import { readText } from "./files/file-operations.ts";
 import { createWorktreeRequests } from "./files/worktree-requests.ts";
@@ -312,6 +313,13 @@ export const startCore = ({
 		onLost: () => server.emit("plugins.reset", {}),
 	});
 	process.on("exit", plugins.shutdown);
+	const watchMerges = createMergeWatcher({
+		projects: () => projects.list(),
+		sourceControl: (project) => connectors.resolveSourceControl(project),
+		markDone: (worktree) =>
+			states.append({ type: "worktree.done.set", worktree, done: true }),
+		merged: (merged) => server.emit("connectors.requestMerged", merged),
+	});
 	const connectors = createConnectorsService({
 		plugins,
 		git,
@@ -319,7 +327,12 @@ export const startCore = ({
 		terminals,
 		projectConnectors,
 		log,
-		onCacheChanged: (event) => server.emit("connectors.cacheChanged", event),
+		onCacheChanged: (event) => {
+			server.emit("connectors.cacheChanged", event);
+			watchMerges(event).catch((error: unknown) =>
+				log.warn("Could not check merged requests", errorData(error)),
+			);
+		},
 	});
 	process.on("exit", connectors.shutdown);
 	const toolServer = createToolServer({

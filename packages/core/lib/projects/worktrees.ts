@@ -18,6 +18,7 @@ import type { StepsRunner } from "../steps/worktree-steps.ts";
 import { createRemovedStore } from "../storage/removed-store.ts";
 import {
 	expandHome,
+	type ProjectRow,
 	projectRow,
 	WORKTREE_COLUMNS,
 	type WorktreeRow,
@@ -31,6 +32,13 @@ export type Worktrees = {
 		project: string;
 		text: string;
 		base: string;
+	}): Promise<CreateWorktreeResult>;
+	// Fetches `ref` of origin into a new local branch and checks it out in a
+	// worktree, as for a change request, a fork's included.
+	createFromRef(params: {
+		project: string;
+		branch: string;
+		ref: string;
 	}): Promise<CreateWorktreeResult>;
 	// The worktree's folder.
 	folder(id: string): string;
@@ -177,6 +185,49 @@ export const createWorktrees = ({
 		return { problem: `No branch ${base}` };
 	};
 
+	// Adds the worktree for a planned branch and records it.
+	const add = async (
+		repo: ProjectRow,
+		planned: { branch: string; options: string[]; start: string },
+	): Promise<CreateWorktreeResult> => {
+		const directory = expandHome(settings()["worktree.directory"], home);
+		const path = join(
+			directory,
+			repo.name,
+			planned.branch.replaceAll("/", "-"),
+		);
+		if (exists(path)) return { problem: `${path} exists already` };
+		try {
+			await git.shared(repo.path, [
+				"worktree",
+				"add",
+				...planned.options,
+				path,
+				planned.start,
+			]);
+		} catch (error) {
+			return { problem: errorMessage(error) };
+		}
+		const added: Worktree = {
+			id: newId(),
+			branch: planned.branch,
+			path,
+			index: nextIndex(repo.id),
+			settled: false,
+		};
+		insert.run(added.id, repo.id, added.branch, path, added.index, now());
+		changed();
+		// Setup may take long: the worktree is usable meanwhile, and the
+		// runner records how it went.
+		steps.setup({
+			worktree: added.id,
+			index: added.index,
+			path,
+			checkout: repo.path,
+		});
+		return { worktree: added };
+	};
+
 	return {
 		async branches(id) {
 			const { local, remote } = await git.branches(project(id).path);
@@ -191,42 +242,24 @@ export const createWorktrees = ({
 				return { problem: errorMessage(error) };
 			}
 			if ("problem" in planned) return planned;
-			const directory = expandHome(settings()["worktree.directory"], home);
-			const path = join(
-				directory,
-				repo.name,
-				planned.branch.replaceAll("/", "-"),
-			);
-			if (exists(path)) return { problem: `${path} exists already` };
+			return add(repo, planned);
+		},
+		async createFromRef({ project: projectId, branch, ref }) {
+			const repo = project(projectId);
 			try {
+				if ((await git.branches(repo.path)).local.includes(branch)) {
+					return { problem: `Branch ${branch} exists already` };
+				}
 				await git.shared(repo.path, [
-					"worktree",
-					"add",
-					...planned.options,
-					path,
-					planned.start,
+					"fetch",
+					"--quiet",
+					"origin",
+					`${ref}:refs/heads/${branch}`,
 				]);
 			} catch (error) {
 				return { problem: errorMessage(error) };
 			}
-			const added: Worktree = {
-				id: newId(),
-				branch: planned.branch,
-				path,
-				index: nextIndex(repo.id),
-				settled: false,
-			};
-			insert.run(added.id, repo.id, added.branch, path, added.index, now());
-			changed();
-			// Setup may take long: the worktree is usable meanwhile, and the
-			// runner records how it went.
-			steps.setup({
-				worktree: added.id,
-				index: added.index,
-				path,
-				checkout: repo.path,
-			});
-			return { worktree: added };
+			return add(repo, { branch, options: [], start: branch });
 		},
 		folder: (id) => worktree(id).path,
 		async status(id) {

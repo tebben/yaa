@@ -8,6 +8,8 @@ import {
 	createGeneratedText,
 	fitPatches,
 	generatedName,
+	requestPrompt,
+	requestText,
 	splitPatch,
 	unwrapReply,
 } from "../generate.ts";
@@ -43,6 +45,39 @@ describe("unwrapReply", () => {
 		);
 		expect(unwrapReply('"fix: a"')).toBe("fix: a");
 		expect(unwrapReply("fix `a` and `b`")).toBe("fix `a` and `b`");
+	});
+});
+
+describe("requestText", () => {
+	it("takes the first line as the title and the rest as the description", () => {
+		expect(requestText("Parse nested blocks\n\nNow a tree.\n- one\n")).toEqual({
+			title: "Parse nested blocks",
+			description: "Now a tree.\n- one",
+		});
+	});
+
+	it("drops a heading mark and a code fence", () => {
+		expect(requestText("```markdown\n# Fix it\nbody\n```")).toEqual({
+			title: "Fix it",
+			description: "body",
+		});
+	});
+
+	it("gives an empty description for a one-line reply", () => {
+		expect(requestText("Fix it")).toEqual({ title: "Fix it", description: "" });
+	});
+});
+
+describe("requestPrompt", () => {
+	it("lists the subjects and the changes below the instructions", () => {
+		expect(
+			requestPrompt("Write it", {
+				subjects: ["feat: a", "fix: b"],
+				patches: ["diff --git a/x b/x\n+1\n"],
+			}),
+		).toBe(
+			"Write it\n\n## Commit subjects, oldest first\nfeat: a\nfix: b\n\n## Changes\ndiff --git a/x b/x\n+1",
+		);
 	});
 });
 
@@ -116,6 +151,39 @@ describe("createGeneratedText", () => {
 
 	it("says when there is nothing to describe", async () => {
 		await expect(asked()).rejects.toThrow("There are no changes");
+	});
+
+	it("writes a change request from the commits beyond the target", async () => {
+		write("a.txt", "base\n");
+		git("add", "a.txt");
+		git("commit", "-q", "-m", "base commit");
+		git("checkout", "-q", "-b", "feature");
+		write("a.txt", "changed\n");
+		git("commit", "-q", "-am", "feature commit");
+		let prompt = "";
+		const text = createGeneratedText({
+			settings: () => ({
+				"generate.requestModel": { provider: "fake", model: "m" },
+				"generate.requestPrompt": "Instructions",
+			}),
+			complete: async (_, sent) => {
+				prompt = sent;
+				return "Title\n\nBody";
+			},
+			git: createGitService(),
+		});
+		expect(await text.changeRequest(dir, "main")).toEqual({
+			title: "Title",
+			description: "Body",
+		});
+		expect(prompt).toContain("feature commit");
+		expect(prompt).not.toContain("base commit");
+		expect(prompt).toContain("+changed");
+		await expect(text.changeRequest(dir, "nowhere")).rejects.toThrow(
+			"does not exist",
+		);
+		git("checkout", "-q", "main");
+		await expect(text.changeRequest(dir, "main")).rejects.toThrow("no commits");
 	});
 
 	it("asks for a model to be picked first", async () => {

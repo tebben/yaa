@@ -17,6 +17,7 @@
 		"./git-protocol": "./git-protocol.ts",
 		"./git": "./git.ts",
 		"./conflicts": "./conflicts.ts",
+		"./change-requests": "./change-requests.ts",
 		"./process-control": "./process-control.ts",
 		"./window-messages": "./window-messages.ts",
 		"./log": "./log.ts",

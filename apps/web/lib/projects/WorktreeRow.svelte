@@ -1,6 +1,11 @@
 <script lang="ts">
 import Archive from "@lucide/svelte/icons/archive";
+import {
+	type RequestBadge as RequestBadgeInfo,
+	requestLabel,
+} from "@yaa/contracts/change-requests";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
+import { RequestBadge } from "@yaa/ui";
 import { stateBadges } from "../worktree-state.ts";
 import BranchGraph from "./BranchGraph.svelte";
 import RowAction from "./RowAction.svelte";
@@ -17,6 +22,7 @@ let {
 	selected,
 	busy,
 	state,
+	badge,
 	onselect,
 	onfinish,
 }: {
@@ -27,6 +33,8 @@ let {
 	selected: boolean;
 	busy: boolean;
 	state?: WorktreeState;
+	// The worktree's change request, if it has one.
+	badge?: RequestBadgeInfo | undefined;
 	onselect?: () => void;
 	onfinish?: (() => void) | undefined;
 } = $props();
@@ -55,9 +63,19 @@ let {
 	</button>
 	{#if main}
 		<span class="px-1.5 text-xs text-text-muted">default</span>
-	{:else if onfinish && !busy}
-		<div class="hidden group-hover:flex">
-			<RowAction icon={Archive} label="Finish {branch}" onclick={onfinish} />
-		</div>
+	{:else}
+		{#if badge}
+			<span
+				class={["px-1.5", onfinish && !busy && "group-hover:hidden"]}
+				title="#{badge.number}, {requestLabel(badge)}"
+			>
+				<RequestBadge {badge} />
+			</span>
+		{/if}
+		{#if onfinish && !busy}
+			<div class="hidden group-hover:flex">
+				<RowAction icon={Archive} label="Finish {branch}" onclick={onfinish} />
+			</div>
+		{/if}
 	{/if}
 </li>

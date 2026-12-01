@@ -27,6 +27,7 @@ type ProjectPanelContextOptions = Omit<
 		listener: (snapshot: ProjectSnapshot) => void,
 	): Disposable;
 	openWorktree(worktree: string): void;
+	createWorktreeFromRef(branch: string, ref: string): void;
 	providers(): Promise<readonly PluginProvider[]>;
 	pick(source: PickSource): void;
 	frame: PanelFrame;
@@ -39,6 +40,7 @@ export const createProjectPanelContext = ({
 	project,
 	watchProject,
 	openWorktree,
+	createWorktreeFromRef,
 	providers,
 	pick,
 	frame,
@@ -89,6 +91,7 @@ export const createProjectPanelContext = ({
 			id: project.id,
 			watch: (listener) => track(watchProject(project.id, listener)),
 			openWorktree,
+			createWorktreeFromRef,
 		},
 		providers,
 		usage: createProjectUsage({ core, project: project.id, track }),

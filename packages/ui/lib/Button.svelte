@@ -19,7 +19,7 @@ let {
 	type?: "button" | "submit";
 	disabled?: boolean;
 	variant?: "default" | "primary" | "ghost";
-	title?: string;
+	title?: string | undefined;
 } = $props();
 
 const looks = {

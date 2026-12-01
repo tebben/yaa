@@ -78,6 +78,9 @@ export const changeRequest = z.object({
 	sourceBranch: z.string(),
 	targetBranch: z.string(),
 	sourceRepo: z.string().optional(),
+	// Where the host keeps the request's head in the repository, such as
+	// `pull/12/head`: fetching it works for a fork's request too.
+	fetchRef: z.string(),
 	headSha: z.string(),
 	reviewState,
 	mergeability,
@@ -100,6 +103,11 @@ export const reviewComment = z.object({
 	createdAt: z.number(),
 	url: z.string().optional(),
 });
+
+// The polling cache's resource that holds a repository's requests, open and
+// settled, as `sc.listRequests` with state `all` returns them. The app, core
+// and the pull requests plugin share it, so one poll serves them all.
+export const REQUESTS_RESOURCE = "requests";
 
 export const sourceControlProtocol = defineProtocol({
 	requests: {

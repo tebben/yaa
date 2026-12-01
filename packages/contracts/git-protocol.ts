@@ -74,6 +74,17 @@ export const gitRequests = {
 		params: z.object({ ...inWorktree, hint: z.string() }),
 		result: z.object({ message: z.string() }),
 	},
+	// The subjects of the branch's commits that `target` lacks, oldest first.
+	"git.branchSubjects": {
+		params: z.object({ ...inWorktree, target: z.string().min(1) }),
+		result: z.object({ subjects: z.array(z.string()) }),
+	},
+	// The title and description of a change request from the branch's commits
+	// and its diff against `target`, by the model in settings; takes seconds.
+	"git.generateRequest": {
+		params: z.object({ ...inWorktree, target: z.string().min(1) }),
+		result: z.object({ title: z.string(), description: z.string() }),
+	},
 	"git.state": { params: z.object(inWorktree), result: repoState },
 	// Runs until git is done, which for a push can take minutes; `git.task`
 	// events carry the output meanwhile.

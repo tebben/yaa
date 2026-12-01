@@ -91,6 +91,13 @@ export const connectorRequests = {
 };
 
 export const connectorEvents = {
+	// The request of a worktree's branch was merged while core watched it; core
+	// has marked the worktree done. The app offers to finish it.
+	"connectors.requestMerged": z.object({
+		worktree: z.string(),
+		number: z.number().int().positive(),
+		title: z.string(),
+	}),
 	"connectors.cacheChanged": z.object({
 		connector: z.string(),
 		repository: z.string(),

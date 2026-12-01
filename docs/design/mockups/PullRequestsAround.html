@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pull requests around the panel: overview, badges, chip, merged, signed out, settings</title>
+<link rel="stylesheet" href="git-board.css">
+<link rel="stylesheet" href="pr-board.css">
+<style>
+.stack { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.stack .col { flex: none; }
+.stack .col.fill { flex: 1; min-height: 0; }
+.strip { overflow: hidden; border-radius: 6px; }
+.th { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 500; text-transform: uppercase; white-space: nowrap; }
+.wt { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.wt.sel { background: var(--selection); }
+.state { display: inline-flex; align-items: center; gap: 6px; width: 120px; flex: none; }
+.state i { width: 7px; height: 7px; border-radius: 4px; background: currentColor; }
+</style>
+</head>
+<body>
+
+<!-- Column A: overview -->
+<div class="col" style="width:760px">
+<div class="caption">1 · Overview, Pull requests panel (wide). A row with a worktree opens it; any other becomes one</div>
+<div class="panel" style="flex:1.25">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull requests</span><span class="ib"><i data-i="fetch"></i></span><span class="ib"><i data-i="full"></i></span></div>
+	<div class="tabs">
+		<span class="tog on">Open <span class="n">6</span></span><span class="tog">Draft <span class="n">1</span></span><span class="tog">Mine</span>
+		<span class="grow"></span>
+		<div class="input" style="width:200px;min-height:24px;padding:0 8px"><i data-i="search"></i><span class="muted">Filter</span></div>
+	</div>
+	<div class="rq sel">
+		<span class="c-green"><i data-i="pr"></i></span>
+		<div class="grow"><div class="l1">Parse nested blocks in the lexer</div><div class="l2"><span class="mono">#212</span> · Tim Ebben · <span class="mono">feat-parser</span></div></div>
+		<span class="soft" style="width:150px;display:flex;gap:6px;align-items:center"><span class="c-attn"><i data-i="chat"></i></span>Changes asked</span>
+		<span style="width:90px;display:flex;gap:6px;align-items:center" class="c-red"><i data-i="failed"></i>1 failed</span>
+		<span class="btn act" style="width:122px"><i data-i="branch"></i>feat-parser</span>
+	</div>
+	<div class="rq">
+		<span class="c-green"><i data-i="pr"></i></span>
+		<div class="grow"><div class="l1">Cache tiles by zoom level</div><div class="l2"><span class="mono">#209</span> · Ann Visser · <span class="mono">fix-tile-cache</span></div></div>
+		<span class="soft" style="width:150px;display:flex;gap:6px;align-items:center"><span class="c-green"><i data-i="passed"></i></span>Approved</span>
+		<span style="width:90px;display:flex;gap:6px;align-items:center" class="c-green"><i data-i="passed"></i>5 passed</span>
+		<span class="btn act" style="width:122px"><i data-i="plus"></i>New worktree</span>
+	</div>
+	<div class="rq">
+		<span class="c-green"><i data-i="pr"></i></span>
+		<div class="grow"><div class="l1">Export selection to DXF keeps layer names</div><div class="l2"><span class="mono">#208</span> · Tim Ebben · <span class="mono">export-dxf</span></div></div>
+		<span class="soft" style="width:150px;display:flex;gap:6px;align-items:center"><span class="c-muted"><i data-i="eye"></i></span>Waiting</span>
+		<span style="width:90px;display:flex;gap:6px;align-items:center" class="c-blue"><span class="spin"><i data-i="spin"></i></span>2 of 4</span>
+		<span class="btn act" style="width:122px"><i data-i="branch"></i>export-dxf</span>
+	</div>
+	<div class="rq">
+		<span class="c-muted"><i data-i="prdraft"></i></span>
+		<div class="grow"><div class="l1">Detect CRS from the file header</div><div class="l2"><span class="mono">#205</span> · Tim Ebben · <span class="mono">crs-detect</span> · draft</div></div>
+		<span class="soft" style="width:150px;display:flex;gap:6px;align-items:center"><span class="c-muted"><i data-i="eye"></i></span>Not asked</span>
+		<span style="width:90px" class="muted">No checks</span>
+		<span class="btn act" style="width:122px"><i data-i="branch"></i>crs-detect</span>
+	</div>
+	<div class="rq">
+		<span class="c-green"><i data-i="pr"></i></span>
+		<div class="grow"><div class="l1">Bump vite to 8.1</div><div class="l2"><span class="mono">#203</span> · dependabot · <span class="mono">dependabot/vite-8.1</span></div></div>
+		<span class="soft" style="width:150px;display:flex;gap:6px;align-items:center"><span class="c-muted"><i data-i="eye"></i></span>Waiting</span>
+		<span style="width:90px;display:flex;gap:6px;align-items:center" class="c-green"><i data-i="passed"></i>5 passed</span>
+		<span class="btn act" style="width:122px"><i data-i="plus"></i>New worktree</span>
+	</div>
+	<div class="grow"></div>
+	<div class="foot" style="flex-direction:row;padding:6px 12px;font-size:12px;color:var(--muted)">Updated 12 s ago. Polls while this panel is on screen.</div>
+</div>
+
+<div class="caption" style="margin-top:2px">2 · Overview, Worktrees panel: the pull request joins each row</div>
+<div class="panel" style="flex:1">
+	<div class="head"><i data-i="git"></i><span class="grow">Worktrees</span><span class="ib"><i data-i="full"></i></span></div>
+	<div class="th"><span class="grow">Worktree</span><span style="width:120px">State</span><span style="width:170px">Pull request</span><span style="width:60px;text-align:right">Time</span></div>
+	<div class="wt sel"><span class="grow mono cut">feat-parser</span><span class="state c-blue"><i></i>Running</span><span style="width:170px;display:flex;gap:6px;align-items:center"><span class="c-green"><i data-i="pr"></i></span><span class="mono">#212</span><span class="c-red" style="display:flex;gap:4px;align-items:center"><i data-i="failed"></i>1 failed</span></span><span class="mono soft" style="width:60px;text-align:right">42m</span></div>
+	<div class="wt"><span class="grow mono cut">fix-tile-cache</span><span class="state c-attn"><i></i>Needs attention</span><span style="width:170px;display:flex;gap:6px;align-items:center"><span class="c-green"><i data-i="pr"></i></span><span class="mono">#209</span><span class="c-green"><i data-i="passed"></i></span></span><span class="mono soft" style="width:60px;text-align:right">1h 08m</span></div>
+	<div class="wt"><span class="grow mono cut">export-dxf</span><span class="state c-green"><i></i>Done</span><span style="width:170px;display:flex;gap:6px;align-items:center"><span class="c-purple"><i data-i="merge"></i></span><span class="mono">#199</span><span class="muted">merged</span></span><span class="mono soft" style="width:60px;text-align:right">2h 20m</span></div>
+	<div class="wt"><span class="grow mono cut">crs-detect</span><span class="state c-muted"><i></i>Idle</span><span class="muted" style="width:170px">None</span><span class="mono soft" style="width:60px;text-align:right">9m</span></div>
+</div>
+</div>
+
+<!-- Column B: narrow + left menu + settings -->
+<div class="col" style="width:340px">
+<div class="caption">3 · The same panel, narrow: one line per request</div>
+<div class="panel" style="flex:none;height:292px">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull requests</span><span class="ib"><i data-i="fetch"></i></span></div>
+	<div class="rq sel" style="height:44px;gap:8px">
+		<span class="c-green"><i data-i="pr"></i></span>
+		<div class="grow"><div class="l1 cut">Parse nested blocks in the lexer</div><div class="l2 cut"><span class="mono">#212</span> · Tim Ebben</div></div>
+		<span class="c-attn"><i data-i="chat"></i></span><span class="c-red"><i data-i="failed"></i></span>
+	</div>
+	<div class="rq" style="height:44px;gap:8px">
+		<span class="c-green"><i data-i="pr"></i></span>
+		<div class="grow"><div class="l1 cut">Cache tiles by zoom level</div><div class="l2 cut"><span class="mono">#209</span> · Ann Visser</div></div>
+		<span class="c-green"><i data-i="passed"></i></span><span class="c-green"><i data-i="passed"></i></span>
+	</div>
+	<div class="rq" style="height:44px;gap:8px">
+		<span class="c-green"><i data-i="pr"></i></span>
+		<div class="grow"><div class="l1 cut">Export selection to DXF keeps layer names</div><div class="l2 cut"><span class="mono">#208</span> · Tim Ebben</div></div>
+		<span class="c-muted"><i data-i="eye"></i></span><span class="c-blue spin"><i data-i="spin"></i></span>
+	</div>
+	<div class="rq" style="height:44px;gap:8px">
+		<span class="c-muted"><i data-i="prdraft"></i></span>
+		<div class="grow"><div class="l1 cut">Detect CRS from the file header</div><div class="l2 cut"><span class="mono">#205</span> · draft</div></div>
+		<span class="c-muted"><i data-i="eye"></i></span>
+	</div>
+	<div class="grow"></div>
+	<div class="foot" style="flex-direction:row;padding:6px 12px;font-size:12px;color:var(--muted)"><span class="grow">Review and checks as icons. The row's button shows on hover.</span></div>
+</div>
+
+<div class="caption" style="margin-top:2px">4 · Left menu: the badge beside each worktree</div>
+<div class="panel" style="flex:none">
+	<div class="tree" style="padding:6px 0">
+		<div class="row" style="color:var(--soft)"><i data-i="open"></i><i data-i="git"></i><span class="grow">geo-viewer</span></div>
+		<div class="row" style="padding-left:34px"><span class="node fill c-muted"></span><span class="grow mono soft">main</span><span class="muted" style="font-size:12px">default</span></div>
+		<div class="row sel" style="padding-left:34px"><span class="node c-blue"></span><span class="grow mono">feat-parser</span><span class="badge c-green"><i data-i="pr"></i><b class="r"></b></span></div>
+		<div class="row" style="padding-left:34px"><span class="node c-attn"></span><span class="grow mono soft">fix-tile-cache</span><span class="badge c-green"><i data-i="pr"></i><b class="gr"></b></span></div>
+		<div class="row" style="padding-left:34px"><span class="node fill c-green"></span><span class="grow mono soft">export-dxf</span><span class="badge c-purple"><i data-i="merge"></i></span></div>
+		<div class="row" style="padding-left:34px"><span class="node c-muted"></span><span class="grow mono soft">crs-detect</span><span class="badge c-muted"><i data-i="prdraft"></i></span></div>
+		<div class="row" style="padding-left:34px"><span class="node c-muted"></span><span class="grow mono soft">spike-wasm</span></div>
+	</div>
+	<div class="note" style="padding:8px 12px">Icon: state in its colour. Dot: red for a failing check, blue while checks run, green when they passed. The node stays the worktree's own state.</div>
+</div>
+
+<div class="caption" style="margin-top:2px">5 · Settings, Generated text</div>
+<div class="panel" style="flex:1">
+	<div class="set">
+		<div class="r"><div class="grow">Change request model<small>Writes the title and description</small></div><div class="input" style="width:140px"><span class="grow cut">Sonnet 5.5</span><i data-i="open"></i></div></div>
+		<div class="r"><div class="grow">Change request prompt<small>Commits and diff are added below it</small></div><span class="btn">Edit</span></div>
+	</div>
+</div>
+</div>
+
+<!-- Column C: chip, finish, merged, signed out -->
+<div class="col" style="flex:1">
+<div class="caption">6 · Footer chip and its card on hover</div>
+<div class="stack" style="flex:none">
+	<div class="strip footer"><span class="grow muted">Checks running</span><span class="chip"><span class="c-green"><i data-i="pr"></i></span><span class="mono">#208</span><span class="c-blue spin"><i data-i="spin"></i></span>2/4</span></div>
+	<div class="strip footer"><span class="grow muted">A check failed</span><span class="chip on"><span class="c-green"><i data-i="pr"></i></span><span class="mono">#212</span><span class="c-red"><i data-i="failed"></i></span>1 failed</span></div>
+	<div class="strip footer"><span class="grow muted">Ready</span><span class="chip"><span class="c-green"><i data-i="pr"></i></span><span class="mono">#209</span><span class="c-green"><i data-i="passed"></i></span>5/5</span></div>
+	<div class="strip footer"><span class="grow muted">Merged</span><span class="chip"><span class="c-purple"><i data-i="merge"></i></span><span class="mono">#199</span>Merged</span></div>
+	<div class="toast" style="flex-direction:column;gap:6px;padding:10px;margin:0">
+		<div style="display:flex;gap:8px;align-items:center"><span class="c-green"><i data-i="pr"></i></span><b style="font-weight:500">#212 Parse nested blocks</b></div>
+		<div class="row" style="padding:0;height:20px"><span class="c-red"><i data-i="failed"></i></span><span class="grow soft">test (node 22) failed</span></div>
+		<div class="row" style="padding:0;height:20px"><span class="c-green"><i data-i="passed"></i></span><span class="grow soft">4 other checks passed</span></div>
+	</div>
+</div>
+
+<div class="caption" style="margin-top:2px">7 · After a merge: Done, and an offer to finish</div>
+<div class="toast">
+	<span class="c-purple"><i data-i="merge"></i></span>
+	<div class="x"><b>#212 was merged into main</b><span class="soft">The worktree is marked done. Finish it to remove the folder and the branch?</span>
+		<div class="btns" style="margin-top:6px"><span class="btn primary">Finish worktree</span><span class="btn">Not now</span></div></div>
+</div>
+
+<div class="caption" style="margin-top:2px">8 · Merged request in the panel</div>
+<div class="panel" style="flex:none">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull request</span></div>
+	<div class="summary" style="border-bottom:0">
+		<div class="t"><span class="c-purple"><i data-i="merge"></i></span><span class="name">Parse nested blocks in the lexer</span><span class="pill purple">Merged</span></div>
+		<div class="meta"><span class="mono">#212</span><span>·</span><span>merged 3 minutes ago</span></div>
+	</div>
+	<div class="foot"><span class="btn primary"><i data-i="check"></i>Finish worktree</span></div>
+</div>
+
+<div class="caption" style="margin-top:2px">9 · Signed out</div>
+<div class="panel" style="flex:1">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull request</span></div>
+	<div class="empty">
+		<span class="ico"><i data-i="lock"></i></span>
+		<b style="font-weight:500">GitHub is signed out</b>
+		<span class="note">Sign in to create pull requests and see their checks.</span>
+		<span class="btn primary">Open Connectors</span>
+	</div>
+</div>
+</div>
+
+<script src="git-board.js"></script>
+<script>fillIcons();</script>
+</body>
+</html>

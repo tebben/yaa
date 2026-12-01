@@ -1,0 +1,113 @@
+{
+	"id": "pull-requests",
+	"version": "0.1.0",
+	"ui": "dist/ui.js",
+	"styles": "dist/ui.css",
+	"contributes": {
+		"panels": [
+			{
+				"id": "pull-requests.request",
+				"title": "Pull request",
+				"category": "Git",
+				"icon": "icon.svg",
+				"goToKeys": ["leader g n"]
+			},
+			{
+				"id": "pull-requests",
+				"title": "Pull requests",
+				"category": "Project",
+				"icon": "icon.svg",
+				"scopes": ["project"]
+			}
+		],
+		"footerItems": [{ "id": "pull-requests.request", "title": "Pull request" }],
+		"commands": [
+			{
+				"id": "pull-requests.request.submit",
+				"title": "Create, mark ready or merge the request",
+				"category": "Git",
+				"panel": "pull-requests.request"
+			},
+			{
+				"id": "pull-requests.request.generate",
+				"title": "Generate the request's title and description",
+				"category": "Git",
+				"panel": "pull-requests.request"
+			},
+			{
+				"id": "pull-requests.request.fix",
+				"title": "Fix the failed check with agent",
+				"category": "Git",
+				"panel": "pull-requests.request"
+			},
+			{
+				"id": "pull-requests.request.open",
+				"title": "Open the request in the browser",
+				"category": "Git",
+				"panel": "pull-requests.request"
+			},
+			{
+				"id": "pull-requests.request.copy",
+				"title": "Copy the request's link",
+				"category": "Git",
+				"panel": "pull-requests.request"
+			},
+			{
+				"id": "pull-requests.request.refresh",
+				"title": "Refresh the request",
+				"category": "Git",
+				"panel": "pull-requests.request"
+			},
+			{
+				"id": "pull-requests.request.cancel",
+				"panel": "pull-requests.request"
+			},
+			{
+				"id": "pull-requests.list.refresh",
+				"title": "Refresh the pull or merge requests",
+				"category": "Project",
+				"panel": "pull-requests"
+			}
+		],
+		"keybindings": [
+			{
+				"key": "ctrl+enter",
+				"command": "pull-requests.request.submit"
+			},
+			{
+				"key": "ctrl+g",
+				"command": "pull-requests.request.generate"
+			},
+			{
+				"key": "f",
+				"command": "pull-requests.request.fix",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "o",
+				"command": "pull-requests.request.open",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "y",
+				"command": "pull-requests.request.copy",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "r",
+				"command": "pull-requests.request.refresh",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "escape",
+				"command": "pull-requests.request.cancel",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "r",
+				"command": "pull-requests.list.refresh",
+				"when": "!inputFocus"
+			}
+		]
+	}
+}

@@ -107,5 +107,13 @@ export const pushTeammate = async ({
 	await appendFile(join(teammate, "notes.txt"), "- a language server\n");
 	commit(teammate, "docs: more ideas", 1);
 	git(teammate, ["push", "--quiet", "-u", "origin", "feature/ideas"]);
+	// Where a host keeps the head of a request, which the fake connector's
+	// request 11 names, so "New worktree" on it has something to fetch.
+	git(teammate, [
+		"push",
+		"--quiet",
+		"origin",
+		"feature/ideas:refs/pull/11/head",
+	]);
 	git(project, ["fetch", "--quiet"]);
 };

@@ -58,6 +58,16 @@ export const projectRequests = {
 		}),
 		result: createWorktreeResult,
 	},
+	// Fetches `ref` of origin, such as `pull/12/head`, into a new local
+	// branch and creates a worktree on it.
+	"worktrees.createFromRef": {
+		params: z.object({
+			project: z.string(),
+			branch: z.string().min(1),
+			ref: z.string().min(1),
+		}),
+		result: createWorktreeResult,
+	},
 	"worktrees.status": {
 		params: z.object({ id: z.string() }),
 		result: branchStatus,

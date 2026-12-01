@@ -60,6 +60,14 @@ export type GitService = WorktreeChanges &
 		stashes(dir: string): Promise<GitStash[]>;
 		// The subjects of the latest commits, newest first.
 		subjects(dir: string, count: number): Promise<string[]>;
+		// What the checkout's branch holds that `target` lacks: the subjects of
+		// its commits, oldest first, and the diff from where it left `target`.
+		// Compared with the target's remote copy when there is one; rejects when
+		// neither exists.
+		branchWork(
+			dir: string,
+			target: string,
+		): Promise<{ subjects: string[]; patch: string }>;
 		// Tracked and untracked files, ignored ones left out.
 		files(dir: string): Promise<GitFiles>;
 		// The ignored files and folders; a folder ends with `/` and stands for
@@ -175,6 +183,22 @@ export const createGitService = (
 				: (await run(dir, ["log", `--max-count=${count}`, "--format=%s"]))
 						.split("\n")
 						.filter(Boolean),
+		async branchWork(dir, target) {
+			const base = (await refs.exists(dir, `origin/${target}`))
+				? `origin/${target}`
+				: target;
+			if (!(await refs.exists(dir, base))) {
+				throw new Error(`The branch ${target} does not exist`);
+			}
+			const [subjects, patch] = await Promise.all([
+				run(dir, ["log", "--reverse", "--format=%s", `${base}..HEAD`]),
+				run(dir, ["diff", "--no-ext-diff", "--no-color", `${base}...HEAD`]),
+			]);
+			return {
+				subjects: subjects.split("\n").filter(Boolean),
+				patch,
+			};
+		},
 		async files(dir) {
 			const [tracked, others] = await Promise.all([
 				run(dir, ["ls-files", "-z", "--stage"]),

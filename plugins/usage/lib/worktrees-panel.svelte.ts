@@ -1,6 +1,10 @@
+import {
+	badgesByBranch,
+	type RequestBadge,
+} from "@yaa/contracts/change-requests";
 import type { ProjectPanelContext, ProjectSnapshot } from "@yaa/plugin-api/ui";
 import { totalUsage } from "./figures.ts";
-import { worktreeRows } from "./overview.ts";
+import { type WorktreeOverviewRow, worktreeRows } from "./overview.ts";
 import { createProjectUsageState } from "./project-usage-state.svelte.ts";
 
 export const createWorktreesPanel = (panel: ProjectPanelContext) => {
@@ -9,6 +13,10 @@ export const createWorktreesPanel = (panel: ProjectPanelContext) => {
 		snapshot = next;
 	});
 	const usage = createProjectUsageState(panel, "worktreesRange");
+	let requests = $state.raw<ReadonlyMap<string, RequestBadge>>(new Map());
+	panel.connectors.watchRequests(panel.project.id, ({ snapshot }) => {
+		requests = badgesByBranch(snapshot.data?.requests ?? []);
+	});
 
 	const rows = $derived(
 		snapshot === undefined
@@ -67,6 +75,9 @@ export const createWorktreesPanel = (panel: ProjectPanelContext) => {
 		get problem() {
 			return usage.problem;
 		},
+		// The row's change request; a worktree that is gone has none to show.
+		requestOf: ({ branch, kind }: WorktreeOverviewRow) =>
+			kind === "removed" ? undefined : requests.get(branch),
 		open: panel.project.openWorktree,
 		attachList: (element: HTMLElement) => {
 			list = element;

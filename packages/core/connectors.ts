@@ -9,6 +9,11 @@ export {
 	createConnectorsService,
 } from "./lib/connectors/connectors-service.ts";
 export {
+	createMergeWatcher,
+	type MergedWorktree,
+	mergedWorktrees,
+} from "./lib/connectors/merge-watcher.ts";
+export {
 	DEFAULT_RATE_LIMIT_MS,
 	FAST_POLL_MS,
 	hasRunningChecks,

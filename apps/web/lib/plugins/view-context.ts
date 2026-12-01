@@ -5,6 +5,7 @@ import type {
 	OpenDocument,
 	PanelSettings,
 	ViewContext,
+	ViewProject,
 	ViewStorage,
 } from "@yaa/plugin-api/ui";
 import type { ListViews } from "../commands/index.ts";
@@ -26,6 +27,7 @@ export type CheckoutContextOptions = {
 	commands: PanelHandlers<void>;
 	keysFor(command: string): readonly string[];
 	openDocument(document: OpenDocument): void;
+	openSettings(page: string): void;
 	lists: ListViews;
 	worktrees: ViewWorktrees;
 	// The panel kind or overlay id of this view.
@@ -45,6 +47,8 @@ export type ViewContextOptions = Omit<
 	"checkout" | "scope" | "storage"
 > & {
 	worktree: Worktree;
+	project: ViewProject;
+	finishWorktree(): void;
 };
 
 // What every view of a checkout gets (`git`, `files`, `search`, `storage`,
@@ -57,6 +61,7 @@ export const createCheckoutContext = ({
 	commands,
 	keysFor,
 	openDocument,
+	openSettings,
 	lists,
 	worktrees,
 	view,
@@ -93,6 +98,7 @@ export const createCheckoutContext = ({
 			},
 		},
 		openDocument,
+		openSettings,
 		list: (navigation) => track(lists.register(scope, view, navigation)),
 		settings: createPluginSettings(settings, plugin, track),
 		connectors: createViewConnectors({ core, connectors, track }),
@@ -104,6 +110,8 @@ export const createCheckoutContext = ({
 // The part of a view's context that every worktree view has.
 export const createViewContext = ({
 	worktree,
+	project,
+	finishWorktree,
 	...options
 }: ViewContextOptions) => {
 	const {
@@ -115,7 +123,12 @@ export const createViewContext = ({
 		checkout: worktree.id,
 		scope: worktree.id,
 	});
-	const context: ViewContext = { ...checkout, worktree };
+	const context: ViewContext = {
+		...checkout,
+		worktree,
+		project,
+		finishWorktree,
+	};
 
 	return { checkout, context, track, dispose };
 };

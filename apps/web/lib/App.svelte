@@ -2,10 +2,9 @@
 import { keyParts } from "@yaa/commands/key-chord";
 import { TooltipProvider } from "@yaa/ui";
 import { untrack } from "svelte";
-import DockStack from "./DockStack.svelte";
+import Docks from "./Docks.svelte";
 import { LeaderMenu } from "./leader/index.ts";
 import { OverlayHost } from "./overlays/index.ts";
-import { OverviewDock } from "./overview/index.ts";
 import { Palette } from "./palette/index.ts";
 import {
 	PluginFooterItem,
@@ -14,17 +13,16 @@ import {
 	setPluginPanels,
 } from "./plugins/index.ts";
 import { ProjectMenu } from "./projects/index.ts";
+import { FinishOffer } from "./requests/index.ts";
 import type { SectionItem } from "./sections/index.ts";
 import { SettingsMenu, SettingsScreen } from "./settings/index.ts";
 import { Footer, Header, LeftMenu, LeftNav } from "./shell/index.ts";
 import { ViewBar } from "./views/index.ts";
-import WorktreeDock from "./WorktreeDock.svelte";
 import type { Workbench } from "./workbench.svelte.ts";
 
 let { workbench }: { workbench: Workbench } = $props();
 const {
 	views,
-	overview,
 	regions,
 	commands,
 	palette,
@@ -32,6 +30,7 @@ const {
 	overlays,
 	projects,
 	worktrees,
+	requests,
 	settings,
 	sections,
 	plugins,
@@ -97,6 +96,7 @@ const sectionShortcut = (section: SectionItem) =>
 						<ProjectMenu
 							{projects}
 							{worktrees}
+							badgeOf={requests.badgeOf}
 							addShortcut={shortcut("project.add")}
 						/>
 					{:else}
@@ -158,30 +158,11 @@ const sectionShortcut = (section: SectionItem) =>
 					Add a project, or pick one in the left menu.
 				</p>
 			{/if}
-			<DockStack docks={views.docks} onScreen={workbench.onScreen}>
-				{#snippet children(worktree, dock, visible)}
-					<WorktreeDock
-						{worktree}
-						{dock}
-						{visible}
-						{views}
-						addKeys={shortcut("panel.add")}
-						onadd={() => commands.run("panel.add")}
-					/>
-				{/snippet}
-			</DockStack>
-			<DockStack docks={overview.docks} onScreen={workbench.overviewOnScreen}>
-				{#snippet children(project, dock, visible)}
-					<OverviewDock
-						{project}
-						{dock}
-						{visible}
-						{overview}
-						addKeys={shortcut("panel.add")}
-						onadd={() => commands.run("panel.add")}
-					/>
-				{/snippet}
-			</DockStack>
+			<Docks
+				{workbench}
+				addKeys={shortcut("panel.add")}
+				onadd={() => commands.run("panel.add")}
+			/>
 		</main>
 		<Footer
 			status={projects.status}
@@ -204,6 +185,7 @@ const sectionShortcut = (section: SectionItem) =>
 	<div class="hidden" aria-hidden="true" bind:this={sectionPark}></div>
 	<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
 	<OverlayHost {overlays} />
+	<FinishOffer {requests} onfinish={worktrees.finish} />
 	<LeaderMenu
 		menu={leader}
 		keysFor={commands.keysFor}

@@ -307,6 +307,7 @@ export const parseGlabMergeRequest = (
 		author: mr.author?.username ?? "unknown",
 		sourceBranch: mr.source_branch,
 		targetBranch: mr.target_branch,
+		fetchRef: `merge-requests/${mr.iid}/head`,
 		headSha: mr.diff_refs?.head_sha ?? mr.sha ?? "",
 		reviewState,
 		mergeability,

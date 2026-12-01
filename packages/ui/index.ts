@@ -1,6 +1,7 @@
 // The ui primitives. Apps and plugins use these, never Bits UI directly.
 export { default as BrandMark } from "./lib/BrandMark.svelte";
 export { default as Button } from "./lib/Button.svelte";
+export { default as CheckIcon } from "./lib/CheckIcon.svelte";
 export { default as ColorField } from "./lib/ColorField.svelte";
 export { default as ContextMenu } from "./lib/ContextMenu.svelte";
 export { default as FileIcon } from "./lib/file-icons/FileIcon.svelte";
@@ -17,6 +18,8 @@ export { default as NumberField } from "./lib/NumberField.svelte";
 export type { Option } from "./lib/option.ts";
 export { default as Pane } from "./lib/Pane.svelte";
 export { default as RailButton } from "./lib/RailButton.svelte";
+export { default as RequestBadge } from "./lib/RequestBadge.svelte";
+export { default as RequestIcon } from "./lib/RequestIcon.svelte";
 export { default as Ribbon } from "./lib/Ribbon.svelte";
 export { default as Segmented } from "./lib/Segmented.svelte";
 export { default as Select } from "./lib/Select.svelte";

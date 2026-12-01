@@ -4,6 +4,8 @@ export {
 	commitPrompt,
 	fitPatches,
 	generatedName,
+	requestPrompt,
+	requestText,
 	splitPatch,
 	unwrapReply,
 } from "./lib/generate/prompt-text.ts";

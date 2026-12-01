@@ -1,4 +1,9 @@
 <script lang="ts">
+import {
+	type RequestBadge,
+	requestLabel,
+} from "@yaa/contracts/change-requests";
+import { RequestIcon } from "@yaa/ui";
 import { stateLabels, type WorktreeOverviewRow } from "./overview.ts";
 import WorktreeUsageCells from "./WorktreeUsageCells.svelte";
 
@@ -6,9 +11,12 @@ import WorktreeUsageCells from "./WorktreeUsageCells.svelte";
 // click; removed rows stay as history.
 let {
 	row,
+	request,
 	onopen,
 }: {
 	row: WorktreeOverviewRow;
+	// The worktree's change request, if it has one.
+	request: RequestBadge | undefined;
 	onopen: (id: string) => void;
 } = $props();
 </script>
@@ -29,6 +37,17 @@ let {
 		{:else if row.kind === "settled"}
 			<span class="dot" aria-hidden="true"></span>
 			<span>Settled</span>
+		{:else}
+			<span class="muted">—</span>
+		{/if}
+	</span>
+	<span class="request-cell">
+		{#if request}
+			<RequestIcon state={request.state} class="request-icon" />
+			<span class="number">#{request.number}</span>
+			<span class={["muted", { failed: request.checks === "failed" }]}>
+				{requestLabel(request)}
+			</span>
 		{:else}
 			<span class="muted">—</span>
 		{/if}
@@ -77,7 +96,8 @@ button.row:focus-visible {
 	color: var(--color-text-muted);
 }
 .branch-cell,
-.state-cell {
+.state-cell,
+.request-cell {
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-1_5);
@@ -118,5 +138,15 @@ button.row:focus-visible {
 }
 .muted {
 	color: var(--color-text-muted);
+}
+.request-cell :global(.request-icon) {
+	width: var(--spacing-3_5);
+	height: var(--spacing-3_5);
+}
+.number {
+	font-family: var(--font-mono);
+}
+.failed {
+	color: var(--color-tone-red);
 }
 </style>

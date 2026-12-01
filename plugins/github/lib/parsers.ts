@@ -326,6 +326,7 @@ export const parseGhPullRequest = (raw: unknown): ChangeRequest => {
 		sourceBranch: pr.headRefName,
 		targetBranch: pr.baseRefName,
 		...(sourceRepo === undefined ? {} : { sourceRepo }),
+		fetchRef: `pull/${pr.number}/head`,
 		headSha: pr.headRefOid ?? "",
 		reviewState: mapReviewState(pr.reviewDecision),
 		mergeability,
