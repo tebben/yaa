@@ -24,7 +24,11 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **Leader key:** the key that opens the leader menu, Space by default.
 - **Leader menu:** the list of the keys that can follow the leader, grouped; a **key sequence** is keys pressed one after another.
 - **Overlay:** a plugin's view over the whole window, such as a search popup, one open at a time.
-- **Connector:** a plugin that implements the source-control or issue-tracker interface.
+- **Connector:** a plugin's signed-in access to one service, such as `gh`, `glab` or Jira, in one or more categories (source control, issue tracker), which other plugins call through core.
+- **Issue tracker:** the connector a project picks for its issues: GitHub issues, GitLab issues or Jira. A worktree started from an issue keeps its key.
+- **Change request:** a GitHub pull request or a GitLab merge request; the UI uses the host's own name.
+- **Usage:** a worktree's tokens and agent time per provider and model, recorded per turn; never money.
+- **Project panel:** a panel of the project overview's grid, which knows its project and no worktree.
 - **Contribution point:** a registry a plugin adds to, such as panels, commands or chat renderers.
 - **Workflow:** a named definition of steps started by a trigger. A **run** is one execution of it.
 - **Trigger:** what starts a run: manual, event or sensor. A **sensor** polls a connector and emits events.

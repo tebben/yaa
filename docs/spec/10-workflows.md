@@ -33,14 +33,15 @@ Every run carries a context object: the trigger payload (ticket, PR), the worktr
 
 **Runs panel**
 
-- A list of runs with state (queued, running, waiting for approval, failed, succeeded, cancelled), trigger, worktree, duration and cost from the usage ledger.
-- A run detail view with a step timeline, per-step output and logs, the linked chat and worktree, and the results: PR link, diff summary and cost.
+- A list of runs with state (queued, running, waiting for approval, failed, succeeded, cancelled), trigger, worktree, duration, agent time and tokens from the usage table (`08-usage-cost.md`).
+- A run detail view with a step timeline, per-step output and logs, the linked chat and worktree, and the results: PR link, diff summary, agent time and tokens.
 - Actions: approve, reject, edit and continue, retry from a step, cancel. A failed step stops the run and says why; nothing retries silently.
 
 **Examples**
 
 - *Review a PR:* manual trigger on a PR, create worktree from the PR branch, agent prompt with a review prompt, approval step, post the review as a PR comment.
 - *Pick up a ticket:* sensor sees an assigned Jira ticket, create worktree, agent prompt with the ticket text, shell step runs the project check command, git step commits and pushes, source control step creates the MR, notify. Reviewing the plan or the commit can be marked `review` and the rest `auto`.
+- *Keep the ticket's status:* event triggers move a worktree's Jira ticket to In progress when the worktree is created from it, and to In review when its change request opens (`04-connectors.md`).
 
 **Guardrails for unattended runs (proposed)**
 

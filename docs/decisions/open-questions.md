@@ -4,7 +4,6 @@ Each open question becomes a spike or a decision file in this folder. When one i
 
 ## Open questions
 
-- **Jira authentication:** API token or OAuth, with the secret in the system keyring on Linux.
 - **Workflow format:** declarative YAML or JSON with a service-call escape hatch (proposed), or TypeScript. Decide before the workflows plugin starts.
 - **Unattended runs:** which steps may be `auto` without a human, in particular push and MR creation. The proposed guardrails are in `docs/spec/10-workflows.md`.
 - **Other platforms:** when macOS and Windows builds start, and who tests them.
@@ -27,6 +26,7 @@ Each open question becomes a spike or a decision file in this folder. When one i
 - ~~Core transport~~: `0018-core-transport-messageport.md`
 - ~~SQLite binding~~: `0019-native-modules-node-sqlite.md`
 - ~~Terminal flow control, IME, Kitty keyboard protocol and font fallback~~: `0033-terminal-flow-and-input.md`
+- ~~Jira authentication~~: `0084-connectors-and-issue-trackers.md`
 
 ## Risks
 

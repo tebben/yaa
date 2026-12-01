@@ -110,7 +110,7 @@ Lands in: before M0 (repo foundation).
 
 The goal is a fast loop, not coverage. Agents tend to write many tests and run all of them on every change, so the repo sets the policy explicitly.
 
-- **What gets tests:** pure logic (naming, ordering, annotation anchoring, cost calculation, workflow context and templating), protocol contracts, and the workflow engine's state transitions. These are cheap and catch real bugs.
+- **What gets tests:** pure logic (naming, ordering, annotation anchoring, usage totals, workflow context and templating), protocol contracts, and the workflow engine's state transitions. These are cheap and catch real bugs.
 - **What does not:** Svelte components, wiring, and thin controllers. No snapshot tests, no test per component, no tests that restate the implementation.
 - **Fakes over real agents:** a fake ACP agent that replays scripted events lets the chat, state and workflow logic be tested without a model.
 - **Three tiers, run differently:** the default `check` runs lint, typecheck, boundaries and unit tests for the packages that changed. A small smoke suite (app starts, a worktree opens, a fake chat turn renders) runs in CI, in the pre-push hook and on demand with `pnpm run smoke`: it builds the app, runs it in dev mode with a new data folder, and drives the window over the DevTools protocol. It also times what `12-stack-packaging.md` sets targets for. The pre-push hook also runs `check:all`, requires a clean checkout at the pushed commit, and uses Xvfb on Linux. End-to-end runs only before a release.
