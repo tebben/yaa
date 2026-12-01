@@ -23,6 +23,11 @@ import {
 	createWorktrees,
 	projectCommands,
 } from "./projects/index.ts";
+import {
+	createSections,
+	pluginSectionCommands,
+	sectionCommands,
+} from "./sections/index.ts";
 import { createSettings, settingsCommands } from "./settings/index.ts";
 import { createTerminalLinks } from "./terminals/index.ts";
 import { createUpdates, updateCommands } from "./updates/index.ts";
@@ -46,10 +51,16 @@ export const createWorkbench = (core: CoreConnection) => {
 	const unreachable = (reason: unknown) =>
 		report(`Core unreachable: ${errorMessage(reason)}`);
 
-	// The grid is on screen in a worktree's view, under no settings screen.
+	const sections = createSections();
+	// Forwarded to `createPlugins`, bound to `showSection` once regions exist.
+	let openSection = (id: string) => sections.show(id);
+
+	// The grid is on screen in a worktree's view, inside the Projects section.
 	const overlays = createOverlays({
 		onScreen: () =>
-			settings.open || dock() === undefined ? undefined : projects.worktree?.id,
+			sections.activeId !== "projects" || dock() === undefined
+				? undefined
+				: projects.worktree?.id,
 		mount: (id, worktree, close) => plugins.mountOverlay(id, worktree, close),
 	});
 	const lists = createListViews();
@@ -84,6 +95,23 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		pick: (source) => palette.pick(source),
 		keysFor: (command) => commands.keysFor(command),
+		sections: {
+			activeId: () => sections.activeId,
+			show: (id) => openSection(id),
+			setCrumbs: sections.setPluginCrumbs,
+		},
+		projects: {
+			watch: (listener) => projects.watch(listener),
+			openWorktree(projectId, worktreeId) {
+				const project = projects.projects.find(({ id }) => id === projectId);
+				const found = project?.worktrees.find(
+					({ id, settled }) => id === worktreeId && !settled,
+				);
+				if (project === undefined || found === undefined) return;
+				projects.go({ project: project.id, worktree: found.id });
+				openSection("projects");
+			},
+		},
 	});
 	// The list a view of the open worktree registered.
 	const listOf = (view: string | undefined) => {
@@ -142,11 +170,40 @@ export const createWorkbench = (core: CoreConnection) => {
 	// The open worktree's dock; an overview has none, and the dock's keys do
 	// nothing there.
 	const dock = () => {
+		if (sections.activeId !== "projects") return undefined;
 		const { worktree } = projects;
 		return worktree && views.docks.get(worktree.id);
 	};
 	let menuOpen = $state(true);
-	const regions = createRegions({ dock, menuOpen: () => menuOpen });
+	const menuVisible = $derived(menuOpen && sections.active.hasMenu);
+	const regions = createRegions({ dock, menuOpen: () => menuVisible });
+
+	const toggleMenu = () => {
+		if (!sections.active.hasMenu) return;
+		const leaving = regions.current() === "menu";
+		menuOpen = !menuOpen;
+		if (menuOpen) {
+			tick().then(() => {
+				if (menuVisible) regions.enter("menu");
+			});
+		} else if (leaving) {
+			regions.enter("dock");
+		}
+	};
+	const showSection = (id: string) => {
+		sections.show(id);
+		if (regions.current() === "menu" && !sections.active.hasMenu) {
+			tick().then(() => regions.enter("dock"));
+		}
+	};
+	openSection = showSection;
+	const clickSection = (id: string) => {
+		if (id === sections.activeId) {
+			toggleMenu();
+			return;
+		}
+		showSection(id);
+	};
 
 	const context = (): Context => ({
 		"panel.kind": dock()?.activeKind,
@@ -163,7 +220,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		textField: isTextField(document.activeElement),
 		"focus.parked": isParked(document.activeElement),
 		"focus.checkable": isCheckable(document.activeElement),
-		"settings.open": settings.open,
+		"section.id": sections.activeId,
 		"overlay.id": overlays.open?.id,
 	});
 	const commands = createCommands({
@@ -192,18 +249,22 @@ export const createWorkbench = (core: CoreConnection) => {
 			overlayList: () => listOf(overlays.open?.id),
 			// An open menu moves through its own items, though it is drawn
 			// outside the panel it belongs to.
-			panelList: () =>
-				!settings.open &&
-				regions.current() === "dock" &&
-				!document.activeElement?.closest('[role="menu"]')
-					? listOf(dock()?.activeKind)
-					: undefined,
-			// Hiding the menu while it has focus hands focus to the grid.
-			toggleMenu: () => {
-				const leaving = regions.current() === "menu";
-				menuOpen = !menuOpen;
-				if (leaving) regions.enter("dock");
+			panelList: () => {
+				if (
+					regions.current() !== "dock" ||
+					document.activeElement?.closest('[role="menu"]')
+				) {
+					return undefined;
+				}
+				if (sections.activeId === "projects") return listOf(dock()?.activeKind);
+				if (sections.active.kind === "plugin") {
+					return plugins.sectionList(sections.activeId);
+				}
+				return undefined;
 			},
+			// Opening the menu moves focus into it; hiding it while focused hands
+			// focus to the content area.
+			toggleMenu,
 		}),
 		keybindings: defaultKeybindings,
 		keyGroups,
@@ -214,6 +275,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			projects,
 			worktrees,
 			showMenu: () => {
+				sections.show("projects");
 				menuOpen = true;
 				return tick();
 			},
@@ -225,21 +287,32 @@ export const createWorkbench = (core: CoreConnection) => {
 		commands: settingsCommands({
 			settings,
 			pick: palette.pick,
-			enterMenu: () => {
+			openSettings: () => {
+				sections.show("settings");
 				menuOpen = true;
 				tick().then(() => regions.enter("menu"));
 			},
-			leave: () => {
+			closeSettings: () => {
+				sections.back();
 				if (regions.current() === "menu") {
-					tick().then(() => regions.enter("menu"));
+					tick().then(() => regions.enter(menuVisible ? "menu" : "dock"));
 				}
 			},
 		}),
 		keybindings: [],
 	});
+	commands.register({
+		commands: sectionCommands({
+			sections,
+			show: showSection,
+			pick: palette.pick,
+		}),
+		keybindings: [],
+	});
 	commands.register({ commands: updateCommands(updates), keybindings: [] });
 	// The worktree whose grid is on screen.
-	const onScreen = () => (settings.open ? undefined : projects.worktree?.id);
+	const onScreen = () =>
+		sections.activeId === "projects" ? projects.worktree?.id : undefined;
 	const viewActions = createViewActions({ views, pick: palette.pick });
 	commands.register({
 		commands: viewCommands({
@@ -262,6 +335,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	>();
 	const syncPluginContributions = (manifests: readonly PluginManifest[]) => {
 		views.setKinds(allKindsOf(manifests));
+		sections.setPluginSections(plugins.sectionsOf(manifests));
 		const present = new Set(manifests.map(({ id }) => id));
 		for (const [id, entry] of [...pluginRegistrations]) {
 			if (present.has(id)) continue;
@@ -272,6 +346,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		// commands; the rest still register.
 		for (const manifest of manifests) {
 			const pluginKinds = plugins.kindsOf([manifest]);
+			const pluginSections = plugins.sectionsOf([manifest]);
 			const signature = JSON.stringify({
 				manifest,
 				revision: plugins.revisionOf(manifest.id),
@@ -287,13 +362,23 @@ export const createWorkbench = (core: CoreConnection) => {
 						commands: panelCommands(pluginKinds, { views, onScreen }),
 						keybindings: [],
 					});
-					pluginRegistrations.set(manifest.id, {
-						signature,
-						dispose() {
-							panels.dispose();
-							own.dispose();
-						},
-					});
+					try {
+						const sectionItems = commands.register({
+							commands: pluginSectionCommands(pluginSections, showSection),
+							keybindings: [],
+						});
+						pluginRegistrations.set(manifest.id, {
+							signature,
+							dispose() {
+								sectionItems.dispose();
+								panels.dispose();
+								own.dispose();
+							},
+						});
+					} catch (error) {
+						panels.dispose();
+						throw error;
+					}
 				} catch (error) {
 					own.dispose();
 					throw error;
@@ -329,14 +414,24 @@ export const createWorkbench = (core: CoreConnection) => {
 		projects,
 		worktrees,
 		settings,
+		sections,
 		regions,
 		commands,
 		palette,
 		leader,
 		overlays,
 		plugins,
+		clickSection,
+		get crumbs() {
+			if (sections.activeId === "settings") return settings.crumbs;
+			if (sections.activeId === "projects") return projects.crumbs;
+			return sections.crumbsFor(sections.active);
+		},
 		get menuOpen() {
 			return menuOpen;
+		},
+		get menuVisible() {
+			return menuVisible;
 		},
 		get failure() {
 			return failure;

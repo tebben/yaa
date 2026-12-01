@@ -37,12 +37,13 @@ const uiModule = z.object({
 	svelteVersion: z.string(),
 	panels: components<NonNullable<PluginUi["panels"]>[string]>().default({}),
 	overlays: components<NonNullable<PluginUi["overlays"]>[string]>().default({}),
+	sections: components<NonNullable<PluginUi["sections"]>[string]>().default({}),
 });
 
 // The component of each contribution, which the module has to export.
 const contributed = <C>(
 	plugin: string,
-	what: "panel" | "overlay",
+	what: "panel" | "overlay" | "section",
 	ids: readonly { id: string }[],
 	exported: Readonly<Record<string, C>>,
 ) => {
@@ -104,11 +105,17 @@ export const loadPluginUi = async (
 		contributes.overlays,
 		module.overlays,
 	);
+	const section = contributed(
+		id,
+		"section",
+		contributes.sections,
+		module.sections,
+	);
 	const removeStyles =
 		styles === undefined
 			? () => undefined
 			: await loadStylesheet(pluginFileUrl(id, styles, version));
-	return { panel, overlay, removeStyles };
+	return { panel, overlay, section, removeStyles };
 };
 
 export type PluginUiModule = Awaited<ReturnType<typeof loadPluginUi>>;

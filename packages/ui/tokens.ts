@@ -45,6 +45,7 @@ export type TokenName =
 	| "spacing-panel-header"
 	| "spacing-header"
 	| "spacing-footer"
+	| "spacing-rail"
 	| "spacing-menu"
 	| "spacing-graph"
 	| "spacing-palette"
@@ -175,6 +176,7 @@ export const tokenValues = {
 	"spacing-panel-header": "36px",
 	"spacing-header": "40px",
 	"spacing-footer": "28px",
+	"spacing-rail": "44px",
 	"spacing-menu": "248px",
 	"spacing-graph": "42px",
 	"spacing-palette": "620px",

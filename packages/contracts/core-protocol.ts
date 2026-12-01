@@ -101,6 +101,19 @@ export const coreProtocol = defineProtocol({
 			}),
 			result: z.object({ result: z.unknown() }),
 		},
+		// App-wide plugin storage, shared across the app without a worktree.
+		"plugins.storageGet": {
+			params: z.object({ plugin: pluginId, key: z.string() }),
+			result: z.object({ value: z.string().nullable() }),
+		},
+		"plugins.storageSet": {
+			params: z.object({
+				plugin: pluginId,
+				key: z.string(),
+				value: z.string().nullable(),
+			}),
+			result: z.object({}),
+		},
 	},
 	events: {
 		...projectEvents,

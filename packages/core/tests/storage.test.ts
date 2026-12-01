@@ -7,6 +7,7 @@ import {
 	createContextStore,
 	createEventLog,
 	createPlaceStore,
+	createPluginAppStore,
 	createPluginStore,
 	createViewStore,
 	migrate,
@@ -317,5 +318,16 @@ describe("migration 11, repeated config values", () => {
 			},
 			message,
 		]);
+	});
+});
+
+describe("plugin app store", () => {
+	it("persists and deletes app-wide plugin values without a worktree", () => {
+		const store = createPluginAppStore(openDatabase(":memory:"));
+		expect(store.get({ plugin: "notes", key: "last" })).toBeUndefined();
+		store.set({ plugin: "notes", key: "last" }, JSON.stringify({ id: "a" }));
+		expect(store.get({ plugin: "notes", key: "last" })).toBe('{"id":"a"}');
+		store.set({ plugin: "notes", key: "last" }, null);
+		expect(store.get({ plugin: "notes", key: "last" })).toBeUndefined();
 	});
 });

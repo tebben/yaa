@@ -4,6 +4,7 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./section-list": "./section-list.ts",
 		"./update-notice": "./update-notice.ts",
 		"./view-list": "./view-list.ts"
 	},

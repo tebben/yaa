@@ -126,6 +126,21 @@ describe("resolveSinglePlugin and manifestChanges", () => {
 			plugins,
 		);
 		expect("problems" in clash).toBe(true);
+		const sectionClash = resolvePlugins([
+			folder(
+				"a",
+				manifest("a", {
+					sections: [{ id: "a", title: "A", icon: "icon.svg" }],
+				}),
+			),
+			folder(
+				"b",
+				manifest("b", {
+					sections: [{ id: "a", title: "B", icon: "icon.svg" }],
+				}),
+			),
+		]);
+		expect(sectionClash.refused).toHaveLength(1);
 		const valid = resolveSinglePlugin(
 			folder("b", manifest("b", { commands: [{ id: "b.go", title: "Go" }] })),
 			plugins,
@@ -156,6 +171,36 @@ describe("resolveSinglePlugin and manifestChanges", () => {
 			throw new Error("Expected manifests");
 		}
 		expect(manifestChanges(base, uiOnly)).toEqual({
+			changed: true,
+			backendChanged: false,
+			uiChanged: true,
+			settingsChanged: false,
+		});
+	});
+
+	it("marks section manifest and section command edits as UI changes", () => {
+		const base = resolvePlugins([
+			folder(
+				"a",
+				manifest("a", {
+					sections: [{ id: "a", title: "A", icon: "icon.svg" }],
+					commands: [{ id: "a.act", title: "Act", section: "a" }],
+				}),
+			),
+		]).plugins[0]?.manifest;
+		const updated = resolvePlugins([
+			folder(
+				"a",
+				manifest("a", {
+					sections: [{ id: "a", title: "A2", icon: "icon.svg" }],
+					commands: [{ id: "a.act", title: "Act", section: "a" }],
+				}),
+			),
+		]).plugins[0]?.manifest;
+		if (base === undefined || updated === undefined) {
+			throw new Error("Expected manifests");
+		}
+		expect(manifestChanges(base, updated)).toEqual({
 			changed: true,
 			backendChanged: false,
 			uiChanged: true,

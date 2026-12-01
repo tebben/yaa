@@ -30,8 +30,17 @@ export const useLeaderMenu = async (page: Connection) => {
 	await keys(page, "escape");
 	await waitFor(page, `!${MENU}`);
 	await keys(page, "space", "u", "m");
-	await waitFor(page, `!${MENU} && !${PROJECTS}`);
+	await waitFor(
+		page,
+		`!${MENU} && !${PROJECTS} && document.querySelector('button[aria-label="Settings"]')`,
+	);
 	await keys(page, "alt+space", "u", "m");
+	await waitFor(page, `(${PROJECTS})?.contains(document.activeElement)`);
+	await keys(page, "space", "tab");
+	await waitFor(page, rowNamed("Previous section"));
+	await keys(page, "s");
+	await waitFor(page, `document.querySelector('nav[aria-label="Settings"]')`);
+	await keys(page, "space", "tab", "tab");
 	await waitFor(page, PROJECTS);
 };
 

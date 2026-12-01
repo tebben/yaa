@@ -23,6 +23,7 @@ import type { AppSettings } from "./settings/app-settings.ts";
 import type { SettingsFile } from "./settings/watch-settings-file.ts";
 import type { StateTracker } from "./state/state-tracker.ts";
 import type { PlaceStore } from "./storage/place-store.ts";
+import type { PluginAppStore } from "./storage/plugin-app-store.ts";
 import type { ViewStore } from "./storage/view-store.ts";
 import { createTerminalRequests } from "./terminals/terminal-requests.ts";
 import type { Terminals } from "./terminals/terminals.ts";
@@ -35,6 +36,7 @@ export type CoreServerOptions = {
 	keybindings: SettingsFile<KeybindingsState>;
 	views: ViewStore;
 	place: PlaceStore;
+	pluginAppStore: PluginAppStore;
 	plugins: PluginManager;
 	agents: AgentSessions;
 	agentContext: AgentContext;
@@ -58,6 +60,7 @@ export const createCoreServer = ({
 	keybindings,
 	views,
 	place,
+	pluginAppStore,
 	plugins,
 	agents,
 	agentContext,
@@ -141,6 +144,13 @@ export const createCoreServer = ({
 			},
 			"plugins.call": ({ plugin, method, params }) =>
 				plugins.call(plugin, method, params),
+			"plugins.storageGet": (params) => ({
+				value: pluginAppStore.get(params) ?? null,
+			}),
+			"plugins.storageSet": ({ plugin, key, value }) => {
+				pluginAppStore.set({ plugin, key }, value);
+				return {};
+			},
 		},
 		{ onError: (error) => log.error("protocol error", errorData(error)) },
 	);

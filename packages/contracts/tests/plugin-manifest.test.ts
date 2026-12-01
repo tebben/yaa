@@ -39,12 +39,13 @@ describe("plugin manifest schema", () => {
 				keyGroups: [],
 				panels: [],
 				overlays: [],
+				sections: [],
 				providers: [],
 			},
 		});
 	});
 
-	it("lets only a panel's or overlay's command reveal it", () => {
+	it("lets only a panel's, overlay's or section's command reveal it", () => {
 		const reveal = (command: object) => ({
 			...hello,
 			contributes: {
@@ -55,7 +56,7 @@ describe("plugin manifest schema", () => {
 		});
 		expect(messages(reveal({ panel: "hello", reveal: true }))).toEqual([]);
 		expect(messages(reveal({ reveal: true }))).toEqual([
-			"Only a panel's or overlay's command can reveal it",
+			"Only a panel's, overlay's or section's command can reveal it",
 		]);
 	});
 
@@ -99,7 +100,92 @@ describe("plugin manifest schema", () => {
 		]);
 		expect(
 			messages(command({ overlay: "hello.search", panel: "hello" })),
-		).toEqual(["A command runs in a panel or in an overlay"]);
+		).toEqual(["A command runs in one of a panel, an overlay or a section"]);
+	});
+
+	it("accepts a section with commands that run in it", () => {
+		const notes = {
+			...hello,
+			contributes: {
+				sections: [
+					{
+						id: "hello.notes",
+						title: "Notes",
+						icon: "icon.svg",
+						placement: "top",
+						menu: true,
+						goToKeys: ["leader x n"],
+					},
+				],
+				commands: [
+					{
+						id: "hello.newNote",
+						title: "New note",
+						section: "hello.notes",
+						reveal: true,
+					},
+					{ id: "hello.archiveNote", section: "hello.notes" },
+				],
+				keybindings: [
+					{ key: "ctrl+shift+n", command: "hello.newNote", global: true },
+					{ key: "e", command: "hello.archiveNote" },
+				],
+			},
+		};
+		expect(messages(notes)).toEqual([]);
+		const { ui, styles, ...headless } = notes;
+		expect(messages(headless)).toContain("Sections need a UI module");
+	});
+
+	it("rejects section errors and commands targeting unknown or multiple hosts", () => {
+		const { main: _main, ...noMain } = hello;
+		expect(
+			messages({
+				...noMain,
+				contributes: {
+					sections: [
+						{ id: "hello", title: "One", icon: "icon.svg" },
+						{ id: "hello", title: "Two", icon: "icon.svg" },
+					],
+				},
+			}),
+		).toContain("Section hello is listed twice");
+		expect(
+			messages({
+				...noMain,
+				contributes: {
+					sections: [{ id: "other", title: "Other", icon: "icon.svg" }],
+				},
+			}),
+		).toContain("Expected hello or hello.<name>");
+		expect(
+			messages({
+				...noMain,
+				contributes: {
+					sections: [{ id: "hello", title: "Hello", icon: "icon.svg" }],
+					commands: [{ id: "hello.act", section: "hello.missing" }],
+				},
+			}),
+		).toEqual(["Expected a section this plugin contributes"]);
+		expect(
+			messages({
+				...noMain,
+				contributes: {
+					panels: [
+						{ id: "hello", title: "Hello", category: "App", icon: "i.svg" },
+					],
+					sections: [{ id: "hello", title: "Hello", icon: "icon.svg" }],
+					commands: [
+						{
+							id: "hello.act",
+							title: "Act",
+							panel: "hello",
+							section: "hello",
+						},
+					],
+				},
+			}),
+		).toEqual(["A command runs in one of a panel, an overlay or a section"]);
 	});
 
 	it("rejects ids, versions and fields it does not know", () => {

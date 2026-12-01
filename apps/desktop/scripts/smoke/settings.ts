@@ -46,7 +46,7 @@ export const useSettings = async (page: Connection, dataDir: string) => {
 	);
 	await clickElement(
 		page,
-		`[...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "Back to app")`,
+		`document.querySelector('nav[aria-label="Sections"] button[aria-label="Projects"]')`,
 	);
 	await waitFor(page, `!(${PANEL_GAP}) && (${DOCK})`);
 };

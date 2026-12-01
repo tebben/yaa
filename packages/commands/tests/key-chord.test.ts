@@ -53,12 +53,8 @@ describe("normalizeKey", () => {
 
 describe("keyLabel", () => {
 	it("shows what the key types, or its short name", () => {
-		expect(["space", "g", "shift+g", "/", "escape"].map(keyLabel)).toEqual([
-			"␣",
-			"g",
-			"G",
-			"/",
-			"Escape",
-		]);
+		expect(
+			["space", "tab", "g", "shift+g", "/", "escape"].map(keyLabel),
+		).toEqual(["␣", "⇥", "g", "G", "/", "Escape"]);
 	});
 });

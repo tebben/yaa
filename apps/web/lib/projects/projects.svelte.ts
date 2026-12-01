@@ -3,7 +3,9 @@ import GitBranch from "@lucide/svelte/icons/git-branch";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { BranchStatus, Place, Project } from "@yaa/contracts/projects";
+import type { Disposable } from "@yaa/contracts/protocol";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
+import type { SectionProjectsState } from "@yaa/plugin-api/ui";
 import { arrive, editField, focusableItems } from "@yaa/ui/focus";
 import type { Attachment } from "svelte/attachments";
 import type { CoreClient } from "../core-connection.ts";
@@ -62,9 +64,21 @@ export const createProjects = ({
 	let treeList: HTMLElement | undefined;
 
 	const fail = (reason: unknown) => report(`Projects: ${errorMessage(reason)}`);
+	const listeners = new Set<(state: SectionProjectsState) => void>();
+	const snapshot = (): SectionProjectsState => ({
+		projects,
+		selectedProjectId: selected?.id,
+		selectedWorktreeId: worktree?.id,
+	});
+	const notifyWatchers = () => {
+		if (listeners.size === 0) return;
+		const state = snapshot();
+		for (const listener of listeners) listener(state);
+	};
 
 	const go = (next: Place) => {
 		place = next;
+		notifyWatchers();
 		client.request("place.save", next).catch(fail);
 		const id = next.worktree;
 		if (id === undefined) return;
@@ -85,6 +99,7 @@ export const createProjects = ({
 	const update = (next: readonly Project[]) => {
 		projects = next;
 		listed(next);
+		notifyWatchers();
 	};
 
 	const stateOf = (worktree: string): WorktreeState =>
@@ -229,6 +244,15 @@ export const createProjects = ({
 					if ("problem" in result) report(result.problem);
 					else go({ project: result.project.id });
 				}, fail);
+		},
+		watch(listener: (state: SectionProjectsState) => void): Disposable {
+			listeners.add(listener);
+			listener(snapshot());
+			return {
+				dispose() {
+					listeners.delete(listener);
+				},
+			};
 		},
 	};
 };

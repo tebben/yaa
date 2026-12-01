@@ -1,16 +1,12 @@
 <script lang="ts">
-import ArrowLeft from "@lucide/svelte/icons/arrow-left";
 import Search from "@lucide/svelte/icons/search";
 import { Icon, TextField } from "@yaa/ui";
 import type { SettingsController } from "./settings.svelte.ts";
 import type { SettingsPage } from "./settings-pages.ts";
 
-// The left menu while the settings screen is open: the way back, the
-// search, and the pages, core's first and then the plugins'.
-let {
-	settings,
-	onclose,
-}: { settings: SettingsController; onclose: () => void } = $props();
+// The left menu while the settings section is active: the search field and
+// the pages, core's first and then the plugins'.
+let { settings }: { settings: SettingsController } = $props();
 
 const app = $derived(settings.pages.filter(({ plugin }) => !plugin));
 const plugins = $derived(settings.pages.filter(({ plugin }) => plugin));
@@ -18,15 +14,10 @@ const row =
 	"flex h-control w-full cursor-pointer items-center gap-2 px-3 text-left outline-none hover:bg-hover focus-visible:bg-hover";
 </script>
 
-<button
-	type="button"
-	class={[row, "text-text-soft hover:text-text"]}
-	onclick={onclose}
->
-	<Icon icon={ArrowLeft} class="size-3.5 text-text-muted" />
-	Back to app
-</button>
-<search class="mx-3 mt-2 mb-3">
+<div class="flex h-control items-center justify-between pr-1.5 pl-3">
+	<h2 class="text-xs tracking-wide text-text-muted uppercase">Settings</h2>
+</div>
+<search class="mx-3 mt-1 mb-2">
 	<TextField
 		icon={Search}
 		placeholder="Search settings"

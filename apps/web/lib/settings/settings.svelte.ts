@@ -135,7 +135,6 @@ export const createSettings = ({
 		() => undefined,
 	);
 	onManifestsChanged?.(updatePages);
-	let open = $state(false);
 	let pageId = $state("appearance");
 	let query = $state("");
 	const page = $derived(pages.find(({ id }) => id === pageId) ?? pages[0]);
@@ -184,18 +183,11 @@ export const createSettings = ({
 			query = text;
 		},
 		iconOf,
-		get open() {
-			return open;
-		},
 		show(id?: string) {
 			if (id !== undefined) pageId = id;
 			query = "";
-			open = true;
 		},
-		close() {
-			open = false;
-		},
-		// The header's path while the screen is open.
+		// The header's path while the Settings section is active.
 		get crumbs(): Crumb[] {
 			const root = { icon: Settings, label: "Settings" };
 			if (query.trim() !== "") return [root, { icon: Search, label: "Search" }];

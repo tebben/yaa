@@ -26,6 +26,8 @@ export type Command = {
 	category?: string;
 	// Its row's icon in the leader menu, in place of its group's.
 	icon?: IconSource;
+	// Dynamic icon for commands whose target shifts, such as numbered sections.
+	iconOf?(): IconSource | undefined;
 	// When the command can run, and so whether the palette lists it.
 	when?: string;
 	// What `when` cannot say, such as whether the panel that runs the command
@@ -39,6 +41,8 @@ export type Command = {
 	panel?: string;
 	// The overlay the command runs in, which has to be open for its keys.
 	overlay?: string;
+	// The section the command runs in, which has to be active for its keys.
+	section?: string;
 	run(): void;
 };
 
@@ -266,7 +270,7 @@ export const createCommands = ({
 						return { key, count, sequence: `${sequence} ${key}` };
 					}
 					const found = registry.get(next.command);
-					const icon = found?.icon;
+					const icon = found?.iconOf?.() ?? found?.icon;
 					const title = found?.label?.() ?? found?.title ?? next.command;
 					return {
 						key,

@@ -47,6 +47,7 @@ export const normalizeKey = (key: string): string =>
 // `G` or `/`, or the key's short name.
 export const keyLabel = (key: string): string => {
 	if (key === "space") return "␣";
+	if (key === "tab") return "⇥";
 	const letter = /^shift\+([a-z])$/.exec(key)?.[1];
 	if (letter !== undefined) return letter.toUpperCase();
 	return key.length === 1 ? key : keyParts(key).join(" ");

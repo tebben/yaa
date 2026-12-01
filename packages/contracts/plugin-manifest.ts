@@ -65,9 +65,28 @@ const pluginCommand = z.strictObject({
 	// A command of one of the plugin's overlays, in place of `panel`: it runs
 	// in that overlay's UI, while the overlay is open.
 	overlay: z.string().exactOptional(),
-	// Opens the panel or overlay first when it is not open, so the command can
-	// run whenever a worktree's grid is on screen.
+	// A command of one of the plugin's sections, in place of `panel` and
+	// `overlay`: it runs in that section's UI, while that section is active.
+	section: z.string().exactOptional(),
+	// Opens the panel, overlay or section first when it is not open, so the
+	// command can run from elsewhere.
 	reveal: z.boolean().exactOptional(),
+});
+
+// Where a section sits in the left rail: above the spacer with Projects, or
+// below it above Settings.
+export const sectionPlacement = z.enum(["top", "bottom"]);
+
+// A top-level section in the left rail, with its own left drawer and content.
+const pluginSection = z.strictObject({
+	id: z.string(),
+	title: z.string().min(1),
+	icon: pluginPath,
+	placement: sectionPlacement.exactOptional(),
+	// Whether the section has a left-menu drawer; defaults to true.
+	menu: z.boolean().exactOptional(),
+	// The leader sequences that switch to this section.
+	goToKeys: z.array(leaderSequence).exactOptional(),
 });
 
 // A view in the grid. The icon is an SVG file in the plugin folder, so the
@@ -134,6 +153,7 @@ const contributions = z.strictObject({
 	keyGroups: z.array(pluginKeyGroup).default([]),
 	panels: z.array(pluginPanel).default([]),
 	overlays: z.array(pluginOverlay).default([]),
+	sections: z.array(pluginSection).default([]),
 	providers: z.array(pluginProvider).default([]),
 	settings: pluginSettings.exactOptional(),
 });
@@ -165,7 +185,7 @@ export const pluginManifest = z
 	.superRefine((manifest, context) => {
 		const issue = (path: (string | number)[], message: string) =>
 			context.addIssue({ code: "custom", path, message });
-		const { commands, keybindings, panels, overlays, providers } =
+		const { commands, keybindings, panels, overlays, sections, providers } =
 			manifest.contributes;
 		const commandIds = new Set<string>();
 		commands.forEach(({ id }, index) => {
@@ -193,6 +213,15 @@ export const pluginManifest = z
 			}
 			if (overlayIds.has(id)) issue(path, `Overlay ${id} is listed twice`);
 			overlayIds.add(id);
+		});
+		const sectionIds = new Set<string>();
+		sections.forEach(({ id }, index) => {
+			const path = ["contributes", "sections", index, "id"];
+			if (!ownId(manifest.id, id)) {
+				issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
+			}
+			if (sectionIds.has(id)) issue(path, `Section ${id} is listed twice`);
+			sectionIds.add(id);
 		});
 		const providerIds = new Set<string>();
 		providers.forEach(({ id }, index) => {
@@ -230,9 +259,10 @@ export const pluginManifest = z
 				}
 			}
 		});
-		// A command that runs in neither a panel nor an overlay.
-		const backend = ({ panel, overlay }: PluginCommand) =>
-			panel === undefined && overlay === undefined;
+		// A command that runs in a panel, an overlay or a section aside from the
+		// backend.
+		const backend = ({ panel, overlay, section }: PluginCommand) =>
+			panel === undefined && overlay === undefined && section === undefined;
 		keybindings.forEach(({ command, global }, index) => {
 			if (
 				global !== undefined &&
@@ -240,7 +270,7 @@ export const pluginManifest = z
 			) {
 				issue(
 					["contributes", "keybindings", index, "global"],
-					"Only a panel's or overlay's command has keys bound to it",
+					"Only a panel's, overlay's or section's command has keys bound to it",
 				);
 			}
 			if (!commandIds.has(command)) {
@@ -251,27 +281,36 @@ export const pluginManifest = z
 			}
 		});
 		commands.forEach((command, index) => {
-			const { panel, overlay, title, reveal } = command;
+			const { panel, overlay, section, title, reveal } = command;
 			const path = (field: string) => ["contributes", "commands", index, field];
 			if (backend(command)) {
 				if (reveal !== undefined) {
 					issue(
 						path("reveal"),
-						"Only a panel's or overlay's command can reveal it",
+						"Only a panel's, overlay's or section's command can reveal it",
 					);
 				}
 				if (title === undefined) {
 					issue(path("title"), "A backend command needs a title");
 				}
 			}
-			if (panel !== undefined && overlay !== undefined) {
-				issue(path("overlay"), "A command runs in a panel or in an overlay");
+			if (
+				[panel, overlay, section].filter((value) => value !== undefined)
+					.length > 1
+			) {
+				issue(
+					path(overlay !== undefined ? "overlay" : "section"),
+					"A command runs in one of a panel, an overlay or a section",
+				);
 			}
 			if (panel !== undefined && !panelIds.has(panel)) {
 				issue(path("panel"), "Expected a panel this plugin contributes");
 			}
 			if (overlay !== undefined && !overlayIds.has(overlay)) {
 				issue(path("overlay"), "Expected an overlay this plugin contributes");
+			}
+			if (section !== undefined && !sectionIds.has(section)) {
+				issue(path("section"), "Expected a section this plugin contributes");
 			}
 		});
 		if (commands.some(backend) && manifest.main === undefined) {
@@ -289,6 +328,9 @@ export const pluginManifest = z
 		if (overlays.length > 0 && manifest.ui === undefined) {
 			issue(["ui"], "Overlays need a UI module");
 		}
+		if (sections.length > 0 && manifest.ui === undefined) {
+			issue(["ui"], "Sections need a UI module");
+		}
 		if (manifest.styles !== undefined && manifest.ui === undefined) {
 			issue(["styles"], "Styles belong to a UI module");
 		}
@@ -298,6 +340,8 @@ export type PluginManifest = z.infer<typeof pluginManifest>;
 export type PluginCommand = z.infer<typeof pluginCommand>;
 export type PluginPanel = z.infer<typeof pluginPanel>;
 export type PluginOverlay = z.infer<typeof pluginOverlay>;
+export type PluginSection = z.infer<typeof pluginSection>;
+export type SectionPlacement = z.infer<typeof sectionPlacement>;
 export type PluginProvider = z.infer<typeof pluginProvider>;
 export type KeyTone = z.infer<typeof keyTone>;
 export type PluginSettings = z.infer<typeof pluginSettings>;

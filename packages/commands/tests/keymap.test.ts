@@ -128,6 +128,27 @@ describe("createKeymap", () => {
 		expect(keymap.resolve("ctrl+shift+s", {}, inSearch)).toBe("search.show");
 	});
 
+	it("keeps a section command's key to its active section unless global", () => {
+		const keymap = createKeymap(
+			[
+				{ key: "n", command: "notes.new" },
+				{ key: "alt+n", command: "notes.open", global: true },
+			],
+			[],
+			"space",
+		);
+		const inNotes = () => ({ section: "notes" });
+		expect(keymap.resolve("n", { "section.id": "notes" }, inNotes)).toBe(
+			"notes.new",
+		);
+		expect(
+			keymap.resolve("n", { "section.id": "projects" }, inNotes),
+		).toBeUndefined();
+		expect(keymap.resolve("alt+n", { "section.id": "projects" }, inNotes)).toBe(
+			"notes.open",
+		);
+	});
+
 	it("matches modifiers in any order", () => {
 		const keymap = createKeymap(
 			[],

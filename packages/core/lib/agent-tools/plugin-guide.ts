@@ -5,7 +5,7 @@ export const pluginGuide = (
 	modulesDir: string,
 ) => `# Writing a yaa plugin
 
-A plugin adds panels, overlays, commands, keys, settings or an agent provider to yaa. The user's plugins are folders in ${userDir}. yaa builds each one from its sources on every change and reloads it in the running app. Never build it yourself, and never edit its dist folder.
+A plugin adds panels, overlays, sections, commands, keys, settings or an agent provider to yaa. The user's plugins are folders in ${userDir}. yaa builds each one from its sources on every change and reloads it in the running app. Never build it yourself, and never edit its dist folder.
 
 ## Steps
 1. plugin_scaffold makes a new folder with a working command and panel.
@@ -15,16 +15,16 @@ A plugin adds panels, overlays, commands, keys, settings or an agent provider to
 5. plugin_logs shows what the plugin logged.
 
 ## Files
-- plugin.json, the manifest: id (the folder's name), version, activationEvents ("onStartup" only if it must run before anything asks for it), main, ui and styles (the built files), contributes. Command, panel and overlay ids are the plugin's id, or start with it and a dot.
+- plugin.json, the manifest: id (the folder's name), version, activationEvents ("onStartup" only if it must run before anything asks for it), main, ui and styles (the built files), contributes. Command, panel, overlay and section ids are the plugin's id, or start with it and a dot.
 - main.ts, optional: the backend, run in a Node process. Exports activate(context). A view needs no backend for git, files, search, storage or terminals: its context has them.
-- ui.ts, optional: exports panels and overlays, one Svelte 5 component per id the manifest contributes. A component gets its context as the "panel" or "overlay" prop.
+- ui.ts, optional: exports panels, overlays and sections, one Svelte 5 component per id the manifest contributes. A component gets its context as the "panel", "overlay" or "section" prop.
 - lib/: components (.svelte), rune modules (.svelte.ts) and plain modules. Relative imports keep their extension.
 
 ## Rules
 - Import only @yaa/plugin-api, @yaa/contracts, @yaa/ui, @yaa/commands, @yaa/syntax, @lucide/svelte (one icon per import, as @lucide/svelte/icons/check), svelte and zod. Other packages need a node_modules in the plugin folder.
 - Svelte runes only. Take components from @yaa/ui where one fits.
 - Style in scoped <style> blocks with the theme's CSS variables, such as var(--color-text), var(--color-surface) and var(--spacing-3). No colour literals and no Tailwind classes.
-- Commands are declared in the manifest and registered in activate (backend) or by the component (a command with "panel" or "overlay"). Never add a key listener.
+- Commands are declared in the manifest and registered in activate (backend) or by the component (a command with "panel", "overlay" or "section"). Never add a key listener.
 - Everything registered returns a disposable. Keep state in storage, not in module variables: a reload loses them.
 - The API is unstable. If it lacks what the plugin needs, tell the user; do not work around it.
 
