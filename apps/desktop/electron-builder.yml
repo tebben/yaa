@@ -16,6 +16,9 @@ files:
   # What node-pty is built from, and its programs for other systems.
   - "!**/node_modules/node-pty/{deps,prebuilds,scripts,src,third_party}/**"
   - "!**/node_modules/node-addon-api/**"
+  # The program esbuild's install copies into its own package, a second time:
+  # the app runs the one of the platform's package.
+  - "!**/node_modules/esbuild/bin/**"
 # Core and the plugin host load plugins from files, and agent processes run
 # them, so they stay outside the archive.
 extraResources:
