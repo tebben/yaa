@@ -69,7 +69,12 @@ export const launch = async (dataDir: string): Promise<App> => {
 		{
 			stdio: ["ignore", "ignore", "inherit"],
 			env: {
-				...process.env,
+				// Ignore dev settings inherited from a parent yaa session.
+				...Object.fromEntries(
+					Object.entries(process.env).filter(
+						([name]) => !name.startsWith("YAA_"),
+					),
+				),
 				YAA_DEV: "1",
 				// Where it is installed, it asks about every new AppImage first.
 				APPIMAGELAUNCHER_DISABLE: "1",

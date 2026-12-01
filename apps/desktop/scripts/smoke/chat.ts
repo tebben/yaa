@@ -62,6 +62,7 @@ export const readMarkdownTurn = async (page: Connection, repo: string) => {
 	await mkdir(join(repo, "src"), { recursive: true });
 	await writeFile(join(repo, "src", "greeting.ts"), "export const hi = 3;\n");
 	await clickElement(page, CHAT);
+	await waitFor(page, `document.activeElement === ${CHAT}`);
 	await type(page, "/mark");
 	await waitFor(page, `(${DOCK}).querySelector('[role="option"]')`);
 	await press(page, ENTER);

@@ -12,6 +12,8 @@ const repositoryVariables = execFileSync(
 for (const name of repositoryVariables.split("\n")) delete env[name];
 if (process.platform === "linux") {
 	delete env["WAYLAND_DISPLAY"];
+	delete env["OZONE_PLATFORM"];
+	delete env["ELECTRON_ENABLE_WAYLAND"];
 	env["XDG_SESSION_TYPE"] = "x11";
 }
 

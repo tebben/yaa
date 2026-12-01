@@ -1,14 +1,16 @@
 // Annotations: made in the editor, kept on their lines and sent to the chat.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Connection } from "../cdp.ts";
+import { z } from "zod";
+import { type Connection, evaluate } from "../cdp.ts";
 import { FOOTER } from "./chat.ts";
-import { CTRL, editorShows } from "./editor.ts";
+import { CTRL, editorShows, editorTab } from "./editor.ts";
 import {
 	CTRL_SHIFT,
 	click,
 	clickElement,
 	ENTER,
+	hover,
 	OPEN_PALETTE,
 	PALETTE,
 	press,
@@ -53,17 +55,55 @@ export const useAnnotations = async (page: Connection, repo: string) => {
 		`${ANNOTATION} && !${ANNOTATION}.textContent.includes("stale")`,
 	);
 
+	// Annotate a diff too, then send both open annotations to the active chat.
+	const diffRow = `(${DOCK}).querySelector('[aria-label="Git changes"] [aria-label="Unstaged changes"] button[title="deleted-smoke.txt"]')`;
+	await hover(page, `${diffRow}?.closest(".row")`);
+	await clickElement(page, diffRow);
+	await waitFor(
+		page,
+		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => line.textContent.includes("restored"))`,
+	);
+	await press(page, ENTER);
+	await waitFor(
+		page,
+		`document.activeElement?.closest(".monaco-diff-editor .modified")`,
+	);
+	await press(page, {
+		key: "A",
+		code: "KeyA",
+		keyCode: 65,
+		modifiers: CTRL_SHIFT,
+	});
+	await waitFor(page, `document.activeElement === ${comment}`);
+	await type(page, "Keep the original text");
+	await press(page, { ...ENTER, modifiers: CTRL });
+	await waitFor(
+		page,
+		`(${DOCK}).querySelector(".monaco-diff-editor .yaa-annotation")?.textContent.includes("Keep the original text")`,
+	);
+
 	await press(page, OPEN_PALETTE);
 	await waitFor(page, PALETTE);
 	await type(page, "Send open annotations");
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`(${DOCK}).textContent.includes("Review comments on this worktree")`,
+		`(${DOCK}).textContent.includes("Review comments on this worktree") && (${DOCK}).textContent.includes("Greet four times") && (${DOCK}).textContent.includes("Keep the original text")`,
 	);
-	await waitFor(page, `${REVIEW}?.textContent.includes("greeting.ts:2 (new)")`);
+	await waitFor(
+		page,
+		`${REVIEW}?.textContent.includes("greeting.ts:2 (new)") && ${REVIEW}?.textContent.includes("deleted-smoke.txt:1 (new)")`,
+	);
 	await waitFor(page, `${REVIEW}.textContent.includes("Sent")`);
 	await click(page, "Allow");
 	await click(page, "Skip all");
 	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+
+	// Leave src/greeting.ts active in the editor for the worktree switch check.
+	await evaluate(
+		page,
+		`${editorTab("src/greeting.ts")}.click()`,
+		z.undefined(),
+	);
+	await waitFor(page, editorShows("hi"));
 };

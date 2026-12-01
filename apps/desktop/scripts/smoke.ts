@@ -8,16 +8,19 @@
 // which filters on /, follows the folder and makes and deletes a file, a file
 // opens from it in the editor, is edited and saved with vim keys, and another
 // by quick open, Space opens the leader menu in vim's normal mode and in the
-// terminal's, a command runs in the terminal, which keeps Ctrl W and is
+// terminal's, commands run in two terminals, which keep Ctrl W and are
 // still there after a reload, text search opens from the terminal and opens a
 // match in the editor, the palette runs the hello plugin's command, a plugin
-// in the user's folder is built from its sources, runs and shows, and
+// in the user's folder is built from its sources, runs, shows and hot-reloads
+// both its UI and backend, and
 // the fake agent plays a turn into the chat panel, with the worktree's state
 // following it, then a turn of markdown picked as a slash command, whose file
-// link opens the editor, where an annotation is made, goes stale and back as
-// the file changes, and is sent to the chat. A second worktree is opened, where the fake agent
-// streams a long reply, and keys switch between it and the main checkout. A
-// restart brings the editor's tabs back and opens the terminal where it was.
+// link opens the editor, where annotations are made on both a file and a diff,
+// go stale and back as the file changes, and are sent to the chat. A second
+// worktree is opened, where the fake agent streams a long reply and file tabs,
+// a diff and two terminals are opened, and keys switch between it and the main
+// checkout. A restart brings both worktrees' editor tabs, terminals and chats
+// back.
 // It prints the launch, palette open and worktree switch times and the frames
 // of the streamed reply against the targets in docs/spec/12-stack-packaging.md,
 // and fails only when a step fails (docs/decisions/0022-smoke-test.md). Run
@@ -53,12 +56,13 @@ import { useSettings } from "./smoke/settings.ts";
 import {
 	atDesktopSize,
 	MAIN,
+	openWorktreeTabsAndTerminals,
 	resumeChat,
 	STREAMED,
 	streamInWorktree,
 	switchMs,
 } from "./smoke/switching.ts";
-import { runInTerminal, useTerminal } from "./smoke/terminal.ts";
+import { runInTerminal, terminalTabs, useTerminal } from "./smoke/terminal.ts";
 import {
 	LAUNCH_TARGET_MS,
 	PALETTE_OPENS,
@@ -117,21 +121,27 @@ try {
 	);
 	await runPluginCommand(first.page, logFile);
 	console.log("The palette ran the hello plugin's command.");
-	await useUserPlugin(first.page, logFile);
-	console.log("A plugin in the user's folder was built, ran and showed.");
+	await useUserPlugin(first.page, dataDir, logFile);
+	console.log(
+		"A plugin in the user's folder was built, ran, showed and reloaded.",
+	);
 	await playFakeTurn(first.page);
 	console.log("The fake agent's turn played to its end.");
 	await readMarkdownTurn(first.page, join(dataDir, "repo"));
 	console.log("A slash command's markdown reply opened a file.");
 	await useAnnotations(first.page, join(dataDir, "repo"));
 	console.log(
-		"An annotation followed its line and was sent to the chat from the review panel.",
+		"Annotations on a file and a diff followed their lines and were sent to the chat from the review panel.",
 	);
 	const streamed = await streamInWorktree(first.page);
 	// The files panel the main checkout opened is the project's view's.
 	await waitFor(first.page, `(${DOCK}).querySelector('[aria-label="Files"]')`);
+	await openWorktreeTabsAndTerminals(
+		first.page,
+		join(dataDir, "worktrees", "repo", "2-stream"),
+	);
 	console.log(
-		"A second worktree opened with the project's view and streamed a long reply.",
+		"A second worktree opened with the project's view, streamed a long reply, and opened tabs, a diff and terminals.",
 	);
 	const switchTimes = await atDesktopSize(first.page, async () => {
 		const times: number[] = [];
@@ -159,8 +169,15 @@ try {
 		warmTimes.push(app.launchMs);
 		await waitFor(app.page, editorTab("first.ts"));
 		await waitFor(app.page, editorShows("hi"));
+		await waitFor(
+			app.page,
+			`${terminalTabs(2)} && (${DOCK}).querySelector(".xterm")`,
+		);
 		await atDesktopSize(app.page, async () => {
 			firstSwitchTimes.push(await switchMs(app.page, STREAMED));
+			await waitFor(app.page, editorTab("git-smoke.txt"));
+			await waitFor(app.page, editorTab("stream-one.ts"));
+			await waitFor(app.page, terminalTabs(2));
 			await switchMs(app.page, MAIN);
 		});
 		await runInTerminal(

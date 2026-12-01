@@ -1,15 +1,37 @@
 // Switching worktrees while one streams.
-import type { Connection } from "../cdp.ts";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import { type Connection, evaluate } from "../cdp.ts";
+import { keyOf } from "../key.ts";
 import { frameGapsDuring, keyToPaintMs } from "../measure.ts";
 import { ALT, CHAT, FOOTER, startAgent } from "./chat.ts";
-import { clickElement, ENTER, type Key, press, type, waitFor } from "./page.ts";
+import { editorShows, editorTab, QUICK_OPEN } from "./editor.ts";
+import {
+	clickElement,
+	ENTER,
+	hover,
+	type Key,
+	press,
+	type,
+	waitFor,
+} from "./page.ts";
 import { DOCK } from "./panels.ts";
 import { createWorktree, HEADER } from "./projects.ts";
+import { NEW_TERMINAL, TERMINAL_INPUT, terminalTabs } from "./terminal.ts";
 
 // The second worktree and the main checkout, each known by its branch in the
-// header and the end of its chat's last reply in its grid.
-export const STREAMED = { branch: "2-stream", reply: "End of the stream." };
-export const MAIN = { branch: "main", reply: "The greeting now says" };
+// header, the end of its chat's last reply, and its active editor tab.
+export const STREAMED = {
+	branch: "2-stream",
+	reply: "End of the stream.",
+	editor: "streamTwo",
+};
+export const MAIN = {
+	branch: "main",
+	reply: "The greeting now says",
+	editor: "hi",
+};
 export const NEXT_WORKTREE: Key = {
 	key: "j",
 	code: "KeyJ",
@@ -17,20 +39,48 @@ export const NEXT_WORKTREE: Key = {
 	modifiers: ALT,
 };
 
+// Waits for the viewport to reach `width` x `height` and for three frames
+// so dockview's ResizeObserver -> requestAnimationFrame layout and child
+// panels finish settling before clicking or measuring.
+const waitForViewport = async (
+	page: Connection,
+	width: number,
+	height: number,
+) => {
+	await waitFor(
+		page,
+		`window.innerWidth === ${width} && window.innerHeight === ${height}`,
+	);
+	await evaluate(
+		page,
+		`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))`,
+		z.literal(true),
+	);
+};
+
 // One window size for every timing, whatever the screen's.
 export const atDesktopSize = async <T>(
 	page: Connection,
 	measure: () => Promise<T>,
 ): Promise<T> => {
+	const before = await evaluate(
+		page,
+		`({ width: window.innerWidth, height: window.innerHeight })`,
+		z.object({ width: z.number(), height: z.number() }),
+	);
 	await page.send("Emulation.setDeviceMetricsOverride", {
 		width: 1440,
 		height: 900,
 		deviceScaleFactor: 1,
 		mobile: false,
 	});
-	const measured = await measure();
-	await page.send("Emulation.clearDeviceMetricsOverride");
-	return measured;
+	await waitForViewport(page, 1440, 900);
+	try {
+		return await measure();
+	} finally {
+		await page.send("Emulation.clearDeviceMetricsOverride");
+		await waitForViewport(page, before.width, before.height);
+	}
 };
 
 // Opens a second worktree, where the fake agent streams a long reply.
@@ -56,11 +106,102 @@ export const streamInWorktree = async (page: Connection): Promise<number[]> => {
 	return gaps;
 };
 
+// Opens two kept file tabs, an unstaged diff tab, and two shell terminals in
+// the second worktree so switching measures full grids on both sides.
+export const openWorktreeTabsAndTerminals = async (
+	page: Connection,
+	worktreeDir: string,
+) => {
+	await writeFile(
+		join(worktreeDir, "stream-one.ts"),
+		"export const streamOne = 1;\n",
+	);
+	await writeFile(
+		join(worktreeDir, "stream-two.ts"),
+		"export const streamTwo = 2;\n",
+	);
+	await writeFile(join(worktreeDir, "git-smoke.txt"), "stream diff line\n");
+
+	const diffRow = `(${DOCK}).querySelector('[aria-label="Git changes"] [aria-label="Unstaged changes"] button[title="git-smoke.txt"]')`;
+	await hover(page, `${diffRow}?.closest(".row")`);
+	await clickElement(page, diffRow);
+	await waitFor(
+		page,
+		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => /stream\\s+diff/.test(line.textContent))`,
+	);
+	// A second activation of the open diff tab keeps it so quick open does not replace it.
+	await press(page, ENTER);
+	await waitFor(
+		page,
+		`document.activeElement?.closest(".monaco-diff-editor .modified") && !${editorTab("git-smoke.txt")}?.closest(".italic")`,
+	);
+
+	await press(page, QUICK_OPEN);
+	await waitFor(
+		page,
+		`document.activeElement === document.querySelector('[role="dialog"][aria-label="Go to file"] input')`,
+	);
+	await type(page, "stream-one");
+	await waitFor(
+		page,
+		`document.querySelector('[role="option"]')?.textContent.includes("stream-one.ts")`,
+	);
+	await press(page, ENTER);
+	await waitFor(
+		page,
+		`${editorTab("stream-one.ts")} && ${editorShows("streamOne")} && document.activeElement?.closest(".monaco-editor")`,
+	);
+	await press(page, keyOf("space"));
+	await press(page, keyOf("b"));
+	await press(page, keyOf("k"));
+	await waitFor(page, `!${editorTab("stream-one.ts")}?.closest(".italic")`);
+
+	await press(page, QUICK_OPEN);
+	await waitFor(
+		page,
+		`document.activeElement === document.querySelector('[role="dialog"][aria-label="Go to file"] input')`,
+	);
+	await type(page, "stream-two");
+	await waitFor(
+		page,
+		`document.querySelector('[role="option"]')?.textContent.includes("stream-two.ts")`,
+	);
+	await press(page, ENTER);
+	await waitFor(
+		page,
+		`${editorTab("stream-two.ts")} && ${editorShows("streamTwo")}`,
+	);
+	await waitFor(page, editorTab("git-smoke.txt"));
+
+	await waitFor(
+		page,
+		`[...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].some((tab) => tab.textContent.trim() === "setup")`,
+	);
+	const shellTabCount = () =>
+		evaluate(
+			page,
+			`[...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].filter((tab) => tab.textContent.trim() !== "setup").length`,
+			z.number(),
+		);
+	while ((await shellTabCount()) < 2) {
+		const before = await shellTabCount();
+		await clickElement(page, NEW_TERMINAL);
+		await waitFor(
+			page,
+			`[...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].filter((tab) => tab.textContent.trim() !== "setup").length === ${before + 1} && ${TERMINAL_INPUT}`,
+		);
+	}
+	await waitFor(
+		page,
+		`${terminalTabs(3)} && (${DOCK}).querySelector(".xterm")`,
+	);
+};
+
 // With two worktrees listed, the next one is the other one.
 export const switchMs = (page: Connection, to: typeof MAIN) =>
 	keyToPaintMs(
 		page,
-		`${HEADER}.textContent.includes("${to.branch}") && (${DOCK})?.textContent.includes("${to.reply}")`,
+		`${HEADER}.textContent.includes(${JSON.stringify(to.branch)}) && (${DOCK})?.textContent.includes(${JSON.stringify(to.reply)}) && Boolean(${editorShows(to.editor)}) && Boolean((${DOCK})?.querySelector(".xterm"))`,
 		() => press(page, NEXT_WORKTREE),
 	);
 
@@ -72,6 +213,7 @@ export const resumeChat = async (page: Connection) => {
 		`(${DOCK}).textContent.includes("The greeting now says")`,
 	);
 	await clickElement(page, CHAT);
+	await waitFor(page, `document.activeElement === ${CHAT}`);
 	await type(page, "/mark");
 	await waitFor(page, `(${DOCK}).querySelector('[role="option"]')`);
 	await press(page, ENTER);
