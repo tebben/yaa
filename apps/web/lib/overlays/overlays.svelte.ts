@@ -1,24 +1,7 @@
 import type { OverlayContext, OverlayProps } from "@yaa/plugin-api/ui";
-import type { Component } from "svelte";
+import type { MountedView } from "../mounted-view.ts";
 
-export type MountedOverlayState =
-	| { status: "loading"; version: number; title: string }
-	| {
-			status: "ready";
-			version: number;
-			title: string;
-			context: OverlayContext;
-			component: Component<OverlayProps>;
-	  }
-	| { status: "error"; version: number; title: string; message: string };
-
-// One overlay as it opens: reactive state for what the host draws, render
-// error reporting, and what to dispose when it closes.
-export type MountedOverlay = {
-	readonly state: MountedOverlayState;
-	reportRenderError(error: unknown): void;
-	dispose(): void;
-};
+export type MountedOverlay = MountedView<OverlayContext, OverlayProps>;
 
 export type OpenOverlay = MountedOverlay & { id: string; worktree: string };
 
