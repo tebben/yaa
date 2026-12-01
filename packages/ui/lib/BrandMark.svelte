@@ -1,5 +1,5 @@
 <script lang="ts">
-let { class: className = "size-5" }: { class?: string } = $props();
+let { class: className = "size-4.5" }: { class?: string } = $props();
 </script>
 
 <svg class={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">

@@ -59,7 +59,7 @@ let {
 			{/if}
 		{:else}
 			<div class="flex h-header w-rail items-center justify-center">
-				<BrandMark class="size-5 text-text" />
+				<BrandMark class="size-4.5 text-text" />
 			</div>
 		{/if}
 	</div>
