@@ -34,6 +34,8 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 		// The user's own plugins, which core builds from source.
 		userPluginsDir: z.string(),
 		pluginBuild,
+		// The program an agent starts to reach yaa's tools.
+		mcpBridge: z.string(),
 		ripgrepPath: z.string(),
 		dev: z.boolean(),
 	}),

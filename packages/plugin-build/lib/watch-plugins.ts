@@ -58,7 +58,9 @@ const formatBuildError = (error: unknown): string => {
 	return error.errors
 		.map(({ location, text }) => {
 			if (location === null) return text;
-			return `${location.file}:${location.line}:${location.column}: ${text}`;
+			// esbuild names files from the process's folder, which says nothing
+			// to whoever reads the error.
+			return `${resolve(location.file)}:${location.line}:${location.column}: ${text}`;
 		})
 		.join("\n");
 };
@@ -465,13 +467,20 @@ export const startPluginWatcher: StartPluginWatcher = async ({
 
 	await syncRoot(true);
 
+	// One at a time, so a new folder is watched once.
+	let syncing = Promise.resolve();
+	const sync = () => {
+		syncing = syncing.then(() => syncRoot(false)).catch(onError);
+		return syncing;
+	};
+
 	try {
 		rootWatcher = watch(dir, (_event, name) => {
 			if (name !== null && isTemporaryFile(String(name))) return;
 			clearTimeout(rootTimer);
 			rootTimer = setTimeout(() => {
 				rootTimer = undefined;
-				void syncRoot(false).catch(onError);
+				void sync();
 			}, SETTLE_MS);
 		});
 		rootWatcher.on("error", onError);
@@ -480,6 +489,19 @@ export const startPluginWatcher: StartPluginWatcher = async ({
 	}
 
 	return {
+		async rebuild(folder) {
+			// A folder just made may not be watched yet.
+			await sync();
+			const state = folders.get(folder);
+			if (state === undefined) return;
+			clearTimeout(state.timer);
+			state.timer = undefined;
+			state.dirty.add(null);
+			state.queue = state.queue
+				.then(() => processFolder(folder, state))
+				.catch(onError);
+			await state.queue;
+		},
 		async close() {
 			closed = true;
 			clearTimeout(rootTimer);

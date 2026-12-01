@@ -94,5 +94,6 @@ The plugin API is public from M1: built-in, third-party and agent-written plugin
 **Agent-authored plugins**
 
 - Plugins live in the user's folder and in an optional per-project folder.
-- The app ships a skill and a small tool set for agents: scaffold a plugin from a template, read the typed API reference, validate the manifest and types, and tail the plugin's logs and load errors.
-- After each save the reload result (success, type errors, runtime errors) is returned to the agent, so it can iterate without the user in the loop.
+- Every chat's agent gets the app's MCP server, `yaa`, unless it is switched off for the worktree (`09-mcp-skills.md`, `docs/decisions/0079-agent-tools-over-mcp.md`). Its instructions point the agent at the authoring guide.
+- `plugin_scaffold` makes a plugin in the user's folder from a template, and refuses a folder or id that is taken. `plugin_api_reference` gives the guide and the API's types. `plugin_validate` builds the plugin as it is, reloads it, activates its backend and reports what is wrong with the manifest, the types, the build, the activation and the UI. `plugin_logs` returns the latest lines by and about it.
+- The agent calls `plugin_validate` after its edits and gets the reload's result, so it can iterate without the user in the loop. A UI that no open panel or overlay has shown is only known to build, and the report says so.

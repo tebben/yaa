@@ -86,6 +86,12 @@ export const coreProtocol = defineProtocol({
 			params: z.object({ command: z.string() }),
 			result: z.object({}),
 		},
+		// The window loaded a plugin's UI, or `error` says why it failed to
+		// load or render. Core tells it to whoever writes the plugin.
+		"plugins.reportUi": {
+			params: z.object({ plugin: pluginId, error: z.string().optional() }),
+			result: z.object({}),
+		},
 		// A request from a plugin's UI to its backend, activating it first.
 		"plugins.call": {
 			params: z.object({

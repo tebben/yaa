@@ -5,6 +5,8 @@
 	"type": "module",
 	"exports": {
 		"./main": "./main.ts",
+		"./mcp-bridge": "./mcp-bridge.ts",
+		"./agent-tools": "./agent-tools.ts",
 		"./storage": "./storage.ts",
 		"./log": "./log.ts",
 		"./settings": "./settings.ts",
@@ -25,6 +27,7 @@
 	},
 	"dependencies": {
 		"@agentclientprotocol/sdk": "^2.12.0",
+		"@modelcontextprotocol/server": "2.4.0",
 		"@xterm/addon-serialize": "0.14.0",
 		"@xterm/addon-unicode11": "0.9.0",
 		"@xterm/headless": "6.0.0",

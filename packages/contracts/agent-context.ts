@@ -7,6 +7,9 @@ import { discovery } from "./providers.ts";
 
 export const contextKind = z.enum(["mcpServers", "skills"]);
 
+// The MCP server yaa itself adds to every session, which carries its tools.
+export const YAA_SERVER = "yaa";
+
 // The app's default, the project's, and the worktree's own.
 export const contextLayer = z.enum(["app", "project", "worktree"]);
 

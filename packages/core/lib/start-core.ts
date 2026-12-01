@@ -8,6 +8,8 @@ import type { PickTarget, PluginBuild } from "@yaa/contracts/process-control";
 import type { Port } from "@yaa/contracts/protocol";
 import { coreSettings } from "@yaa/contracts/settings";
 import type { UpdateState } from "@yaa/contracts/updates";
+import { createPluginTools } from "./agent-tools/plugin-tools.ts";
+import { createToolServer } from "./agent-tools/tool-server.ts";
 import { createAgentContext } from "./agents/agent-context.ts";
 import { createAgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
@@ -50,6 +52,8 @@ export type CoreOptions = {
 	pluginsDir: string;
 	userPluginsDir: string;
 	pluginBuild: PluginBuild;
+	// The program an agent starts to reach yaa's tools.
+	mcpBridge: string;
 	// The bundled ripgrep, which text search runs.
 	ripgrepPath: string;
 	dev: boolean;
@@ -79,6 +83,7 @@ export const startCore = ({
 	pluginsDir,
 	userPluginsDir,
 	pluginBuild,
+	mcpBridge,
 	ripgrepPath,
 	dev,
 	requestPluginHost,
@@ -133,6 +138,7 @@ export const startCore = ({
 		context: (worktree, provider) =>
 			agentContext.forSession(worktree, provider),
 		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
+		openTools: (worktree) => toolServer.open(worktree),
 		permissionModes: (provider) => plugins.permissionModes(provider),
 		worktree: (id) => worktree(id),
 		// Read only once an agent starts, after `settings` exists.
@@ -255,6 +261,19 @@ export const startCore = ({
 		onLost: () => server.emit("plugins.reset", {}),
 	});
 	process.on("exit", plugins.shutdown);
+	const toolServer = createToolServer({
+		bridge: mcpBridge,
+		tools: () =>
+			createPluginTools({
+				userDir: userPluginsDir,
+				modulesDir: pluginBuild.modulesDir,
+				check: (id) => plugins.check(userPluginsDir, id),
+				loaded: () => plugins.plugins.map(({ id }) => id),
+				logs: () => recentLogs.list().records.map(({ record }) => record),
+			}),
+		log,
+	});
+	process.on("exit", toolServer.shutdown);
 	const allSettingDefinitions = (
 		manifests: readonly (typeof plugins.plugins)[number][],
 	) => ({
