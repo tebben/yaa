@@ -1,9 +1,11 @@
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type { Worktree } from "@yaa/contracts/projects";
 import type {
+	CheckoutContext,
 	OpenDocument,
 	PanelSettings,
 	ViewContext,
+	ViewStorage,
 } from "@yaa/plugin-api/ui";
 import type { ListViews } from "../commands/index.ts";
 import type { CoreConnection } from "../core-connection.ts";
@@ -16,7 +18,7 @@ import {
 import { createViewConnectors } from "./view-connectors.ts";
 import type { ViewWorktrees } from "./view-worktree.ts";
 
-export type ViewContextOptions = {
+export type CheckoutContextOptions = {
 	core: CoreConnection;
 	settings: PanelSettings;
 	connectors: () => Promise<readonly PluginConnector[]>;
@@ -31,12 +33,24 @@ export type ViewContextOptions = {
 	plugin: string;
 	// The commands the plugin contributes to this view.
 	declared: ReadonlySet<string>;
+	// The worktree id git, files and search read from.
+	checkout: string;
+	// The scope key under which commands and lists are registered.
+	scope: string;
+	storage?: ViewStorage;
+};
+
+export type ViewContextOptions = Omit<
+	CheckoutContextOptions,
+	"checkout" | "scope" | "storage"
+> & {
 	worktree: Worktree;
 };
 
-// The part of a view's context that every view has. `track` takes what else
-// the view registers, and `dispose` undoes all of it.
-export const createViewContext = ({
+// What every view of a checkout gets (`git`, `files`, `search`, `storage`,
+// `commands`, `list`, `backend`, `settings`, `connectors`). `track` takes
+// what else the view registers, and `dispose` undoes all of it.
+export const createCheckoutContext = ({
 	core,
 	settings,
 	connectors,
@@ -48,14 +62,24 @@ export const createViewContext = ({
 	view,
 	plugin,
 	declared,
-	worktree,
-}: ViewContextOptions) => {
+	checkout,
+	scope,
+	storage,
+}: CheckoutContextOptions) => {
 	const { client } = core;
 	const { track, dispose } = createTracking();
+	const {
+		git,
+		files,
+		search,
+		storage: worktreeStorage,
+	} = worktrees({ plugin, worktree: checkout, track });
 
-	const context: ViewContext = {
-		...worktrees({ plugin, worktree: worktree.id, track }),
-		worktree,
+	const context: CheckoutContext = {
+		git,
+		files,
+		search,
+		storage: storage ?? worktreeStorage,
 		backend: createPluginBackend(client, plugin, track),
 		commands: {
 			keysFor,
@@ -65,14 +89,33 @@ export const createViewContext = ({
 						`Plugin ${plugin} registered ${command}, which its manifest does not contribute to this view`,
 					);
 				}
-				return track(commands.register(worktree.id, command, handler));
+				return track(commands.register(scope, command, handler));
 			},
 		},
 		openDocument,
-		list: (navigation) => track(lists.register(worktree.id, view, navigation)),
+		list: (navigation) => track(lists.register(scope, view, navigation)),
 		settings: createPluginSettings(settings, plugin, track),
 		connectors: createViewConnectors({ core, connectors, track }),
 	};
 
 	return { context, track, dispose };
+};
+
+// The part of a view's context that every worktree view has.
+export const createViewContext = ({
+	worktree,
+	...options
+}: ViewContextOptions) => {
+	const {
+		context: checkout,
+		track,
+		dispose,
+	} = createCheckoutContext({
+		...options,
+		checkout: worktree.id,
+		scope: worktree.id,
+	});
+	const context: ViewContext = { ...checkout, worktree };
+
+	return { checkout, context, track, dispose };
 };

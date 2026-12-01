@@ -1,5 +1,8 @@
-import type { DockDirection, PanelKind } from "@yaa/ui/dock";
+import type { PanelScope } from "@yaa/contracts/plugin-manifest";
+import type { View } from "@yaa/contracts/views";
+import type { DockController, DockDirection, PanelKind } from "@yaa/ui/dock";
 import type { Command } from "../commands/index.ts";
+import type { OverviewController } from "../overview/index.ts";
 import type { PaletteSource } from "../palette/index.ts";
 import { panelPicker } from "./panel-picker.ts";
 import type { ViewActions } from "./view-actions.ts";
@@ -8,13 +11,27 @@ import type { ViewsController } from "./views.svelte.ts";
 // How many views have a key of their own.
 export const NUMBERED_VIEWS = 9;
 
+export type PanelEntry = Pick<PanelKind, "title" | "icon"> & {
+	scopes: readonly PanelScope[];
+};
+
 type ViewCommandsOptions = {
 	views: ViewsController;
 	// The worktree whose grid is on screen, if one is.
 	onScreen(): string | undefined;
+	overview: OverviewController;
+	// The project whose overview is on screen, if one is.
+	overviewOnScreen(): string | undefined;
 	// Opens the palette on a list to pick from.
 	pick(source: PaletteSource): void;
 	actions: ViewActions;
+};
+
+type ActiveGrid = {
+	dock: DockController;
+	kinds: ReadonlyMap<string, PanelKind>;
+	views: readonly View[];
+	goTo(kind: string): void;
 };
 
 const sides: readonly DockDirection[] = ["left", "right", "up", "down"];
@@ -26,11 +43,14 @@ const phrases: Record<DockDirection, string> = {
 	down: "below",
 };
 
-// Showing a worktree's views, and the layout of the one on screen. A
-// numbered command is named after the view at its place.
+// Showing a worktree's views, and the layout of whichever grid (worktree view
+// or project overview) is on screen. A numbered view command is named after
+// the view at its place.
 export const viewCommands = ({
 	views,
 	onScreen,
+	overview,
+	overviewOnScreen,
 	pick,
 	actions,
 }: ViewCommandsOptions): Command[] => {
@@ -65,8 +85,49 @@ export const viewCommands = ({
 			? undefined
 			: views.of(worktree)[position]?.name;
 	};
+	const activeGrid = (): ActiveGrid | undefined => {
+		const worktree = onScreen();
+		if (worktree !== undefined) {
+			const dock = views.docks.get(worktree);
+			return (
+				dock && {
+					dock,
+					kinds: views.kinds,
+					views: views.of(worktree),
+					goTo: (kind) => views.goTo(worktree, kind),
+				}
+			);
+		}
+		const project = overviewOnScreen();
+		if (project !== undefined) {
+			const dock = overview.docks.get(project);
+			return (
+				dock && {
+					dock,
+					kinds: overview.kinds,
+					views: [],
+					goTo: (kind) => overview.goTo(project, kind),
+				}
+			);
+		}
+		return undefined;
+	};
+	const gridCommand = (
+		id: string,
+		title: string,
+		run: (grid: ActiveGrid) => void,
+	): Command => ({
+		id,
+		title,
+		category: "View",
+		enabled: () => activeGrid() !== undefined,
+		run: () => {
+			const grid = activeGrid();
+			if (grid !== undefined) run(grid);
+		},
+	});
 	const picker = (
-		worktree: string,
+		grid: ActiveGrid,
 		options: Pick<
 			Parameters<typeof panelPicker>[0],
 			"label" | "placeholder" | "accept" | "preview"
@@ -75,18 +136,17 @@ export const viewCommands = ({
 		pick(
 			panelPicker({
 				...options,
-				kinds: views.kinds,
-				views: views.of(worktree),
-				open: views.docks.get(worktree)?.open ?? [],
+				kinds: grid.kinds,
+				views: grid.views,
+				open: grid.dock.open,
 			}),
 		);
 	// Picks a panel to add on a side of the focused one, which the picker
 	// outlines and the arrows with Alt change.
-	const split = (worktree: string, side: DockDirection) => {
-		const dock = views.docks.get(worktree);
-		if (dock === undefined) return;
+	const split = (grid: ActiveGrid, side: DockDirection) => {
+		const { dock } = grid;
 		let to = side;
-		picker(worktree, {
+		picker(grid, {
 			label: "Add panel",
 			placeholder: `Add a panel ${phrases[side]}; Alt and an arrow change the side`,
 			accept: (kind) => dock.split(kind, to),
@@ -101,19 +161,19 @@ export const viewCommands = ({
 		});
 	};
 	return [
-		command("panel.add", "Add panel", (worktree) => split(worktree, "right")),
+		gridCommand("panel.add", "Add panel", (grid) => split(grid, "right")),
 		...sides.map((side) =>
-			command(
+			gridCommand(
 				`panel.split.${side}`,
 				`Add a panel ${phrases[side]}`,
-				(worktree) => split(worktree, side),
+				(grid) => split(grid, side),
 			),
 		),
-		command("panel.goTo", "Go to panel", (worktree) =>
-			picker(worktree, {
+		gridCommand("panel.goTo", "Go to panel", (grid) =>
+			picker(grid, {
 				label: "Go to panel",
 				placeholder: "Go to a panel",
-				accept: (kind) => views.goTo(worktree, kind),
+				accept: grid.goTo,
 			}),
 		),
 		...Array.from({ length: NUMBERED_VIEWS }, (_, position): Command => {
@@ -147,23 +207,51 @@ export const viewCommands = ({
 			run: views.restore,
 		},
 		onView("layout.reset", "Reset view layout", actions.reset),
+		{
+			id: "overview.reset",
+			title: "Reset overview layout",
+			category: "Project",
+			enabled: () => overviewOnScreen() !== undefined,
+			run: () => {
+				const project = overviewOnScreen();
+				if (project !== undefined) overview.reset(project);
+			},
+		},
 	];
 };
 
-// One command per panel kind that goes to it, in whichever view it is, once
-// the kinds plugins contribute are known.
+// One command per panel kind that goes to it in the grid on screen (a
+// worktree view or the project overview).
 export const panelCommands = (
-	kinds: ReadonlyMap<string, PanelKind>,
-	{ views, onScreen }: Pick<ViewCommandsOptions, "views" | "onScreen">,
+	panels: ReadonlyMap<string, PanelEntry>,
+	{
+		views,
+		onScreen,
+		overview,
+		overviewOnScreen,
+	}: Pick<
+		ViewCommandsOptions,
+		"views" | "onScreen" | "overview" | "overviewOnScreen"
+	>,
 ): Command[] =>
-	[...kinds].map(([kind, { title, icon }]) => ({
-		id: `panel.show.${kind}`,
-		title: `Go to ${title} panel`,
-		category: "Panel",
-		icon,
-		enabled: () => onScreen() !== undefined,
-		run: () => {
+	[...panels].map(([kind, { title, icon, scopes }]) => {
+		const target = () => {
 			const worktree = onScreen();
-			if (worktree !== undefined) views.goTo(worktree, kind);
-		},
-	}));
+			if (worktree !== undefined && scopes.includes("worktree")) {
+				return () => views.goTo(worktree, kind);
+			}
+			const project = overviewOnScreen();
+			if (project !== undefined && scopes.includes("project")) {
+				return () => overview.goTo(project, kind);
+			}
+			return undefined;
+		};
+		return {
+			id: `panel.show.${kind}`,
+			title: `Go to ${title} panel`,
+			category: "Panel",
+			icon,
+			enabled: () => target() !== undefined,
+			run: () => target()?.(),
+		};
+	});

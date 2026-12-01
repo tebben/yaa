@@ -36,6 +36,9 @@ const components = <C>() =>
 const uiModule = z.object({
 	svelteVersion: z.string(),
 	panels: components<NonNullable<PluginUi["panels"]>[string]>().default({}),
+	projectPanels: components<
+		NonNullable<PluginUi["projectPanels"]>[string]
+	>().default({}),
 	overlays: components<NonNullable<PluginUi["overlays"]>[string]>().default({}),
 	sections: components<NonNullable<PluginUi["sections"]>[string]>().default({}),
 	footerItems: components<
@@ -46,7 +49,7 @@ const uiModule = z.object({
 // The component of each contribution, which the module has to export.
 const contributed = <C>(
 	plugin: string,
-	what: "panel" | "overlay" | "section" | "footer item",
+	what: "panel" | "project panel" | "overlay" | "section" | "footer item",
 	ids: readonly { id: string }[],
 	exported: Readonly<Record<string, C>>,
 ) => {
@@ -101,7 +104,18 @@ export const loadPluginUi = async (
 			rebuildCommand: `yaa-plugin-build plugins/${id} (or pnpm run plugins:build)`,
 		});
 	}
-	const panel = contributed(id, "panel", contributes.panels, module.panels);
+	const panel = contributed(
+		id,
+		"panel",
+		contributes.panels.filter(({ scopes }) => scopes.includes("worktree")),
+		module.panels,
+	);
+	const projectPanel = contributed(
+		id,
+		"project panel",
+		contributes.panels.filter(({ scopes }) => scopes.includes("project")),
+		module.projectPanels,
+	);
 	const overlay = contributed(
 		id,
 		"overlay",
@@ -124,7 +138,7 @@ export const loadPluginUi = async (
 		styles === undefined
 			? () => undefined
 			: await loadStylesheet(pluginFileUrl(id, styles, version));
-	return { panel, overlay, section, footerItem, removeStyles };
+	return { panel, projectPanel, overlay, section, footerItem, removeStyles };
 };
 
 export type PluginUiModule = Awaited<ReturnType<typeof loadPluginUi>>;

@@ -47,6 +47,43 @@ describe("plugin manifest schema", () => {
 		});
 	});
 
+	it("puts a panel in a worktree's grid unless it says otherwise, and keeps what needs a worktree out of a project's", () => {
+		const panel = (fields: object, extra: object = {}) => ({
+			...hello,
+			contributes: {
+				...hello.contributes,
+				...extra,
+				panels: [{ ...hello.contributes.panels[0], ...fields }],
+			},
+		});
+		expect(
+			pluginManifest.parse(panel({})).contributes.panels[0]?.scopes,
+		).toEqual(["worktree"]);
+		expect(messages(panel({ scopes: ["worktree", "project"] }))).toEqual([]);
+		expect(messages(panel({ scopes: [] }))).not.toEqual([]);
+		expect(
+			messages(
+				panel({
+					scopes: ["project"],
+					opensFiles: true,
+					showsTerminals: true,
+					goToKeys: ["leader h h"],
+				}),
+			),
+		).toEqual(
+			Array(3).fill("Only a panel that can be in a worktree's grid has this"),
+		);
+		const reveal = {
+			commands: [{ id: "hello.greet", panel: "hello", reveal: true }],
+		};
+		expect(messages(panel({ scopes: ["project"] }, reveal))).toEqual([
+			"A project panel's command cannot reveal it",
+		]);
+		expect(
+			messages(panel({ scopes: ["worktree", "project"] }, reveal)),
+		).toEqual([]);
+	});
+
 	it("lets only a panel's, overlay's or section's command reveal it", () => {
 		const reveal = (command: object) => ({
 			...hello,

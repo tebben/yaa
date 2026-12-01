@@ -1,0 +1,122 @@
+<script lang="ts">
+import { stateLabels, type WorktreeOverviewRow } from "./overview.ts";
+import WorktreeUsageCells from "./WorktreeUsageCells.svelte";
+
+// One worktree row in the overview table: open and settled rows open on
+// click; removed rows stay as history.
+let {
+	row,
+	onopen,
+}: {
+	row: WorktreeOverviewRow;
+	onopen: (id: string) => void;
+} = $props();
+</script>
+
+{#snippet cells()}
+	<span class="branch-cell">
+		<span class="branch">{row.branch}</span>
+		{#if row.main}
+			<span class="badge">default</span>
+		{:else if row.kind === "removed"}
+			<span class="badge">removed</span>
+		{/if}
+	</span>
+	<span class="state-cell">
+		{#if row.state}
+			<span class="dot" data-state={row.state} aria-hidden="true"></span>
+			<span>{stateLabels[row.state]}</span>
+		{:else if row.kind === "settled"}
+			<span class="dot" aria-hidden="true"></span>
+			<span>Settled</span>
+		{:else}
+			<span class="muted">—</span>
+		{/if}
+	</span>
+	<WorktreeUsageCells usage={row.usage} />
+{/snippet}
+
+{#if row.kind === "removed"}
+	<div class="row removed">{@render cells()}</div>
+{:else}
+	<button
+		type="button"
+		class={["row", { settled: row.kind === "settled" }]}
+		data-row
+		onclick={() => onopen(row.id)}
+	>
+		{@render cells()}
+	</button>
+{/if}
+
+<style>
+.row {
+	display: grid;
+	grid-template-columns: var(--wt-columns);
+	align-items: center;
+	gap: var(--spacing-2);
+	width: 100%;
+	min-height: calc(var(--spacing-control) + var(--spacing-3));
+	padding: var(--spacing-1_5) var(--spacing-3);
+	border-bottom: 1px solid var(--color-border);
+	color: var(--color-text-soft);
+	font-size: var(--text-sm);
+	text-align: left;
+	outline: none;
+}
+button.row {
+	cursor: pointer;
+}
+button.row:hover,
+button.row:focus-visible {
+	background: var(--color-hover);
+	color: var(--color-text);
+}
+.settled,
+.removed {
+	color: var(--color-text-muted);
+}
+.branch-cell,
+.state-cell {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-1_5);
+	min-width: 0;
+}
+.branch {
+	overflow: hidden;
+	font-family: var(--font-mono);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.badge {
+	flex: none;
+	padding: 0 var(--spacing-1);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-chip);
+	color: var(--color-text-muted);
+	font-size: var(--text-3xs);
+}
+.dot {
+	flex: none;
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 9999px;
+	background: var(--color-state-idle);
+}
+.dot[data-state="running"] {
+	background: var(--color-state-running);
+}
+.dot[data-state="attention"] {
+	background: var(--color-state-attention);
+}
+.dot[data-state="error"] {
+	background: var(--color-state-error);
+}
+.dot[data-state="done"] {
+	background: var(--color-state-done);
+}
+.muted {
+	color: var(--color-text-muted);
+}
+</style>

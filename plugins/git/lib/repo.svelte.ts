@@ -1,6 +1,6 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { GitRun, GitTask, RepoState } from "@yaa/contracts/git";
-import type { PanelContext } from "@yaa/plugin-api/ui";
+import type { CheckoutContext } from "@yaa/plugin-api/ui";
 import { onDestroy } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import * as z from "zod";
@@ -15,10 +15,13 @@ const settings = z.object({
 // How often a view looks whether a fetch is due.
 const CHECK_MS = 30_000;
 
-// The worktree's repository as a panel shows it, and the git it runs on it:
+// The checkout's repository as a panel shows it, and the git it runs on it:
 // one run at a time, apart from the staging that goes on beside it. `done`
 // reads the panel's data again after a run. Call while the component sets up.
-export const createRepo = (panel: PanelContext, done: () => Promise<void>) => {
+export const createRepo = (
+	panel: CheckoutContext,
+	done: () => Promise<void>,
+) => {
 	// Undefined until core has answered once.
 	let state = $state.raw<RepoState>();
 	let task = $state.raw<GitTask | null>(null);

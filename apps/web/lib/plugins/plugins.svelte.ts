@@ -1,12 +1,17 @@
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
 import { errorMessage } from "@yaa/contracts/errors";
-import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
+import type {
+	PanelScope,
+	PluginManifest,
+} from "@yaa/contracts/plugin-manifest";
 import type { PluginsState } from "@yaa/contracts/plugins";
-import type { Worktree } from "@yaa/contracts/projects";
+import type { Project, Worktree } from "@yaa/contracts/projects";
+import type { Disposable } from "@yaa/contracts/protocol";
 import type {
 	OpenDocument,
 	PanelSettings,
 	PickSource,
+	ProjectSnapshot,
 	SectionProjects,
 } from "@yaa/plugin-api/ui";
 import type { DockController, PanelKind } from "@yaa/ui/dock";
@@ -25,6 +30,7 @@ import type { TerminalLinks } from "../terminals/index.ts";
 import { createFooterItemContext } from "./footer-item-context.ts";
 import { createOverlayContext } from "./overlay-context.ts";
 import PluginPanel from "./PluginPanel.svelte";
+import ProjectPluginPanel from "./ProjectPluginPanel.svelte";
 import { createPanelContext } from "./panel-context.ts";
 import { createPanelHandlers } from "./panel-handlers.ts";
 import type { PluginPanels } from "./plugin-panels.ts";
@@ -36,6 +42,10 @@ import {
 	type SvelteMismatch,
 	SvelteVersionMismatchError,
 } from "./plugin-ui.ts";
+import {
+	createProjectPanelContext,
+	overviewScope,
+} from "./project-panel-context.ts";
 import { createSectionContext, SECTION_SCOPE } from "./section-context.ts";
 import { createShownFiles } from "./shown-files.ts";
 import { createViewMounts } from "./view-mounts.svelte.ts";
@@ -70,6 +80,19 @@ type PluginsOptions = {
 	dock(worktree: string): DockController | undefined;
 	// Brings a panel of the worktree into view, in whichever view has it.
 	reveal(worktree: string, kind: string, takeOver: boolean): void;
+	// A listed project, by id.
+	project(id: string): Project | undefined;
+	// The project whose overview is on screen, if one is.
+	openOverview(): string | undefined;
+	// A project's overview dock, once it is there.
+	overviewDock(project: string): DockController | undefined;
+	watchProject(
+		project: string,
+		listener: (snapshot: ProjectSnapshot) => void,
+	): Disposable;
+	openProjectWorktree(project: string, worktree: string): void;
+	// Opens the worktree and waits for its dock to mount so a document can open.
+	prepareWorktree(project: string, worktree: string): Promise<void>;
 	overlays: {
 		// The overlay that is open, if one is.
 		openId(): string | undefined;
@@ -104,6 +127,12 @@ export const createPlugins = ({
 	openWorktree,
 	dock,
 	reveal,
+	project,
+	openOverview,
+	overviewDock,
+	watchProject,
+	openProjectWorktree,
+	prepareWorktree,
 	overlays,
 	pick,
 	keysFor,
@@ -421,6 +450,12 @@ export const createPlugins = ({
 		return found;
 	};
 
+	const listedProject = (id: string) => {
+		const found = project(id);
+		if (found === undefined) throw new Error(`No project ${id}`);
+		return found;
+	};
+
 	// The ids of the commands that run in the view or section.
 	const declared = (
 		{ contributes }: PluginManifest,
@@ -459,7 +494,9 @@ export const createPlugins = ({
 			return views.mount({
 				plugin,
 				title: ({ contributes }) =>
-					contributes.panels.find((panel) => panel.id === kind)?.title,
+					contributes.panels.find(
+						(panel) => panel.id === kind && panel.scopes.includes("worktree"),
+					)?.title,
 				prepare(manifest, module) {
 					const component = module.panel(kind);
 					return () => ({
@@ -484,6 +521,68 @@ export const createPlugins = ({
 							declared: declared(manifest, "panel", kind),
 						}),
 					});
+				},
+			});
+		},
+		mountProject(kind, projectId, frame) {
+			const plugin = owners.get(kind);
+			if (plugin === undefined) {
+				throw new Error(`No plugin contributes the panel ${kind}`);
+			}
+			return views.mount({
+				plugin,
+				title: ({ contributes }) =>
+					contributes.panels.find(
+						(panel) => panel.id === kind && panel.scopes.includes("project"),
+					)?.title,
+				prepare(manifest, module) {
+					const component = module.projectPanel(kind);
+					const commandIds = declared(manifest, "panel", kind);
+					return () => {
+						const found = listedProject(projectId);
+						const main = found.worktrees[0];
+						if (main === undefined) {
+							throw new Error(`Project ${projectId} has no main checkout`);
+						}
+						const next = createProjectPanelContext({
+							core,
+							settings,
+							connectors: connectorsList,
+							providers,
+							commands: viewCommands,
+							keysFor,
+							lists,
+							worktrees,
+							openDocument: (file) =>
+								void prepareWorktree(projectId, main.id)
+									.then(() => openDocument(main.id, file))
+									.catch((error: unknown) => report(errorMessage(error))),
+							plugin: manifest.id,
+							declared: commandIds,
+							project: found,
+							watchProject,
+							openWorktree: (worktreeId) =>
+								openProjectWorktree(projectId, worktreeId),
+							pick: (source) => {
+								if (
+									openOverview() === projectId &&
+									overlays.openId() === undefined
+								) {
+									pick(source);
+								}
+							},
+							frame,
+							kind,
+						});
+						return {
+							component,
+							context: next.context,
+							dispose() {
+								viewCommands.drop(overviewScope(projectId), commandIds);
+								next.dispose();
+							},
+						};
+					};
 				},
 			});
 		},
@@ -550,7 +649,32 @@ export const createPlugins = ({
 		});
 	};
 
-	const kindsOf = (list: readonly PluginManifest[]): Map<string, PanelKind> =>
+	const kindsOf = (
+		list: readonly PluginManifest[],
+		scope: PanelScope = "worktree",
+	): Map<string, PanelKind> =>
+		new Map(
+			list.flatMap(({ id, contributes }) => {
+				const revision = activeRevisions.get(id);
+				return contributes.panels
+					.filter(({ scopes }) => scopes.includes(scope))
+					.map(
+						(panel) =>
+							[
+								panel.id,
+								{
+									title: panel.title,
+									category: panel.category,
+									icon: pluginFileUrl(id, panel.icon, revision),
+									component:
+										scope === "project" ? ProjectPluginPanel : PluginPanel,
+								},
+							] as const,
+					);
+			}),
+		);
+
+	const panelEntries = (list: readonly PluginManifest[]) =>
 		new Map(
 			list.flatMap(({ id, contributes }) => {
 				const revision = activeRevisions.get(id);
@@ -560,9 +684,8 @@ export const createPlugins = ({
 							panel.id,
 							{
 								title: panel.title,
-								category: panel.category,
 								icon: pluginFileUrl(id, panel.icon, revision),
-								component: PluginPanel,
+								scopes: panel.scopes,
 							},
 						] as const,
 				);
@@ -665,10 +788,13 @@ export const createPlugins = ({
 		mountFooterItem,
 		sectionList: (sectionId: string) => lists.of(SECTION_SCOPE, sectionId),
 		kindsOf,
+		panelEntries,
 		sectionsOf,
 		// The panel kinds plugins contribute, in plugin and manifest order.
-		async kinds(): Promise<Map<string, PanelKind>> {
-			return kindsOf(await manifests);
+		async kinds(
+			scope: PanelScope = "worktree",
+		): Promise<Map<string, PanelKind>> {
+			return kindsOf(await manifests, scope);
 		},
 		// A plugin's commands, which run in the plugin host or in one of its
 		// panels, overlays or sections, its keys and its groups of the leader menu.
@@ -694,26 +820,49 @@ export const createPlugins = ({
 							...(shown === undefined ? {} : { icon: file(shown) }),
 						};
 						if (panel !== undefined) {
-							// The open worktree, when the command can run there.
-							const target = () => {
+							const scopes = contributes.panels.find(({ id }) => id === panel)
+								?.scopes ?? ["worktree"];
+							// The open worktree or project overview, when the command can run there.
+							const target = ():
+								| { kind: "worktree"; scope: string; id: string }
+								| { kind: "project"; scope: string }
+								| undefined => {
 								const open = openWorktree();
-								if (open === undefined) return undefined;
-								// A panel that waits for its view handles nothing.
-								const there = reveals
-									? dock(open) !== undefined
-									: viewCommands.handles(open, command.id) &&
-										dock(open)?.open.includes(panel);
-								return there ? open : undefined;
+								if (open !== undefined && scopes.includes("worktree")) {
+									// A panel that waits for its view handles nothing.
+									const there = reveals
+										? dock(open) !== undefined
+										: viewCommands.handles(open, command.id) &&
+											dock(open)?.open.includes(panel);
+									return there
+										? { kind: "worktree", scope: open, id: open }
+										: undefined;
+								}
+								const projectId = openOverview();
+								if (
+									projectId !== undefined &&
+									scopes.includes("project") &&
+									!reveals
+								) {
+									const scope = overviewScope(projectId);
+									const there =
+										viewCommands.handles(scope, command.id) &&
+										overviewDock(projectId)?.open.includes(panel);
+									return there ? { kind: "project", scope } : undefined;
+								}
+								return undefined;
 							};
 							return {
 								...command,
 								panel,
 								enabled: () => target() !== undefined,
 								run: () => {
-									const open = target();
-									if (open === undefined) return;
-									if (reveals) reveal(open, panel, true);
-									viewCommands.deliver(open, command.id);
+									const resolved = target();
+									if (resolved === undefined) return;
+									if (resolved.kind === "worktree" && reveals) {
+										reveal(resolved.id, panel, true);
+									}
+									viewCommands.deliver(resolved.scope, command.id);
 								},
 							};
 						}

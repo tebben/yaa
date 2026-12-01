@@ -63,15 +63,18 @@ export const usageSummary = ({ agentTime, tokens }: UsageFigures): string =>
 		agentTime,
 	);
 
+// "10K in · 1.1M cached · 2.4K out", or undefined when no tokens were reported.
+export const tokenSummary = (tokens: UsageTokens | null): string | undefined =>
+	tokens === null
+		? undefined
+		: [
+				`${formatCount(tokens.input)} in`,
+				`${formatCount(tokens.cached)} cached`,
+				`${formatCount(tokens.output)} out`,
+			].join(" · ");
+
 // "10K in · 1.1M cached · 2.4K out · 5m 12s".
-export const usageDetail = ({ agentTime, tokens }: UsageFigures): string =>
-	line(
-		tokens === null
-			? []
-			: [
-					`${formatCount(tokens.input)} in`,
-					`${formatCount(tokens.cached)} cached`,
-					`${formatCount(tokens.output)} out`,
-				],
-		agentTime,
-	);
+export const usageDetail = ({ agentTime, tokens }: UsageFigures): string => {
+	const counts = tokenSummary(tokens);
+	return line(counts === undefined ? [] : [counts], agentTime);
+};

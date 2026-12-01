@@ -6,11 +6,14 @@ import {
 	createChatStore,
 	createContextStore,
 	createEventLog,
+	createOverviewStore,
 	createPlaceStore,
 	createPluginAppStore,
+	createPluginProjectStore,
 	createPluginStore,
 	createProjectConnectorStore,
 	createSecretStore,
+	createUsageStore,
 	createViewStore,
 	migrate,
 	migrations,
@@ -409,5 +412,109 @@ describe("project connector store", () => {
 			issueTracker: null,
 			config: {},
 		});
+	});
+});
+
+describe("overview store", () => {
+	it("keeps a project's layout and drops it with the project", () => {
+		const db = openDatabase(":memory:");
+		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0)");
+		const store = createOverviewStore(db);
+		expect(store.get("p")).toBeUndefined();
+		store.save("p", "first");
+		store.save("p", "second");
+		expect(store.get("p")).toBe("second");
+		store.save("p", null);
+		expect(store.get("p")).toBeUndefined();
+		store.save("p", "third");
+		db.exec("DELETE FROM projects WHERE id = 'p'");
+		expect(store.get("p")).toBeUndefined();
+	});
+});
+
+describe("plugin project store", () => {
+	it("keeps values apart by plugin and project, and drops them with the project", () => {
+		const db = openDatabase(":memory:");
+		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0)");
+		const store = createPluginProjectStore(db);
+		const at = { plugin: "git", project: "p", key: "graphScope" };
+		store.set(at, "all");
+		store.set(at, "branch");
+		expect(store.get(at)).toBe("branch");
+		expect(store.get({ ...at, plugin: "usage" })).toBeUndefined();
+		store.set(at, null);
+		expect(store.get(at)).toBeUndefined();
+		store.set(at, "kept");
+		db.exec("DELETE FROM projects WHERE id = 'p'");
+		expect(store.get(at)).toBeUndefined();
+	});
+});
+
+describe("usage store, a project's usage", () => {
+	const turn = (
+		worktree: string,
+		endedAt: number,
+		model: string,
+		agentTime: number,
+	) => ({
+		endedAt,
+		project: "p",
+		worktree,
+		branch: `branch-${worktree}`,
+		chat: "c",
+		provider: "claude",
+		model,
+		tokens: { input: 1, cached: 2, output: 3 },
+		agentTime,
+	});
+
+	it("lists worktrees by their latest turn, the removed ones marked, within the range", () => {
+		const db = openDatabase(":memory:");
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+			INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask');
+			INSERT INTO worktrees VALUES ('b', 'p', 'x', '/w/x', 1, 0, NULL, 'ask');`);
+		const store = createUsageStore(db);
+		store.add(turn("a", 100, "m1", 10));
+		store.add(turn("a", 200, "m2", 20));
+		store.add(turn("b", 300, "m1", 5));
+		store.add(turn("gone", 50, "m1", 7));
+		store.add({ ...turn("other", 400, "m1", 1), project: "q" });
+
+		expect(store.project("p", null)).toEqual([
+			{
+				worktree: "b",
+				branch: "branch-b",
+				removed: false,
+				lastEnded: 300,
+				groups: [
+					{
+						provider: "claude",
+						model: "m1",
+						agentTime: 5,
+						tokens: { input: 1, cached: 2, output: 3 },
+					},
+				],
+			},
+			{
+				worktree: "a",
+				branch: "branch-a",
+				removed: false,
+				lastEnded: 200,
+				groups: [
+					expect.objectContaining({ model: "m2", agentTime: 20 }),
+					expect.objectContaining({ model: "m1", agentTime: 10 }),
+				],
+			},
+			expect.objectContaining({
+				worktree: "gone",
+				removed: true,
+				lastEnded: 50,
+			}),
+		]);
+		const recent = store.project("p", 150);
+		expect(recent.map(({ worktree }) => worktree)).toEqual(["b", "a"]);
+		expect(recent[1]?.groups).toEqual([
+			expect.objectContaining({ model: "m2", agentTime: 20 }),
+		]);
 	});
 });

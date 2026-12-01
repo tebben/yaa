@@ -1,26 +1,24 @@
 <script lang="ts">
-import type { ViewsController } from "./views/index.ts";
-import WorktreeDock from "./WorktreeDock.svelte";
+import type { DockController } from "@yaa/ui/dock";
+import type { Snippet } from "svelte";
 
-// Every opened worktree keeps its dock while hidden, so its panels keep
-// their state.
+// Every opened dock stays mounted while hidden, so its panels keep their
+// state across switches.
 let {
-	views,
+	docks,
 	onScreen,
-	addKeys,
-	onadd,
+	children,
 }: {
-	views: ViewsController;
-	// The worktree whose grid is on screen, if one is.
+	docks: ReadonlyMap<string, DockController>;
+	// The owner whose grid is on screen, if one is.
 	onScreen: string | undefined;
-	addKeys: readonly string[] | undefined;
-	onadd: () => void;
+	children: Snippet<[id: string, dock: DockController, visible: boolean]>;
 } = $props();
 </script>
 
-{#each views.docks as [id, dock] (id)}
+{#each docks as [id, dock] (id)}
 	{@const visible = onScreen === id}
 	<div class={["size-full", !visible && "hidden"]}>
-		<WorktreeDock worktree={id} {dock} {visible} {views} {addKeys} {onadd} />
+		{@render children(id, dock, visible)}
 	</div>
 {/each}

@@ -11,6 +11,8 @@ export type Scenario = {
 	name: string;
 	// Put away, under the left menu's Settled row.
 	settled?: boolean;
+	// Finished after recording usage, kept in removed_worktrees for the overview.
+	removed?: boolean;
 	prepare(dir: string): Promise<void>;
 };
 
@@ -96,9 +98,19 @@ const experiment: Scenario = {
 	},
 };
 
+const oldExport: Scenario = {
+	name: "old-export",
+	removed: true,
+	async prepare(dir) {
+		await writeFile(join(dir, "export.md"), "# Retired export\n");
+		commit(dir, "chore: prototype export", 8);
+	},
+};
+
 export const scenarios: readonly Scenario[] = [
 	search,
 	theme,
 	conflicts,
 	experiment,
+	oldExport,
 ];

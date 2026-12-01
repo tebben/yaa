@@ -24,8 +24,20 @@ export const usageGroup = z.object({
 	tokens: usageTokens.nullable(),
 });
 
+// What the turns that ended in a range used in one worktree, listed or
+// removed. `lastEnded` is when the latest of them ended, in milliseconds
+// since the epoch, and `branch` the branch of that turn.
+export const projectWorktreeUsage = z.object({
+	worktree: z.string(),
+	branch: z.string(),
+	removed: z.boolean(),
+	lastEnded: count,
+	groups: z.array(usageGroup),
+});
+
 export type UsageTokens = z.infer<typeof usageTokens>;
 export type UsageGroup = z.infer<typeof usageGroup>;
+export type ProjectWorktreeUsage = z.infer<typeof projectWorktreeUsage>;
 
 export const usageRequests = {
 	// A worktree's usage, the most agent time first; `usage.changed` says when
@@ -34,8 +46,18 @@ export const usageRequests = {
 		params: z.object({ worktree: z.string() }),
 		result: z.object({ groups: z.array(usageGroup) }),
 	},
+	// A project's usage by worktree, the latest turn first, of the turns that
+	// ended at or after `since` (milliseconds since the epoch; null for all).
+	// Only worktrees with such turns are listed.
+	"usage.project": {
+		params: z.object({
+			project: z.string(),
+			since: count.nullable(),
+		}),
+		result: z.object({ worktrees: z.array(projectWorktreeUsage) }),
+	},
 };
 
 export const usageEvents = {
-	"usage.changed": z.object({ worktree: z.string() }),
+	"usage.changed": z.object({ worktree: z.string(), project: z.string() }),
 };

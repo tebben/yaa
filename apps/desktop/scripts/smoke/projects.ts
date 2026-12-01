@@ -80,9 +80,15 @@ export const menuButton = (text: string) =>
 // checkout, which shows the dock.
 export const openProject = async (page: Connection) => {
 	await clickElement(page, menuButton("repo"));
+	const overview = `document.querySelector('[aria-label="Project overview"]')`;
+	await waitFor(page, overview);
 	await waitFor(
 		page,
-		`document.querySelector('[aria-label="Project overview"]')`,
+		`["Worktrees", "Usage", "Git graph"].every((title) => [...(${overview}).querySelectorAll(".dv-tab")].some((tab) => tab.textContent.trim() === title))`,
+	);
+	await waitFor(
+		page,
+		`(${overview}).textContent.includes("main") && ((${overview}).querySelector('[aria-label="Commit graph"]')?.textContent.includes("All branches") ?? false)`,
 	);
 	await press(page, SLASH);
 	await waitFor(page, `document.activeElement === ${SEARCH}`);

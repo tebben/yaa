@@ -5,7 +5,7 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { BranchStatus, Place, Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
-import type { SectionProjectsState } from "@yaa/plugin-api/ui";
+import type { ProjectSnapshot, SectionProjectsState } from "@yaa/plugin-api/ui";
 import { arrive, editField, focusableItems } from "@yaa/ui/focus";
 import type { Attachment } from "svelte/attachments";
 import type { CoreClient } from "../core-connection.ts";
@@ -22,6 +22,8 @@ type ProjectsOptions = {
 	report(message: string): void;
 	// A worktree is about to show, so its dock can load.
 	opening(worktree: string, project: string): void;
+	// A project's overview is about to show, so its dock can load.
+	openingOverview(project: string): void;
 	// The projects there are now; docks of what is gone can go.
 	listed(projects: readonly Project[]): void;
 };
@@ -32,6 +34,7 @@ export const createProjects = ({
 	client,
 	report,
 	opening,
+	openingOverview,
 	listed,
 }: ProjectsOptions) => {
 	let projects = $state.raw<readonly Project[]>([]);
@@ -65,6 +68,10 @@ export const createProjects = ({
 
 	const fail = (reason: unknown) => report(`Projects: ${errorMessage(reason)}`);
 	const listeners = new Set<(state: SectionProjectsState) => void>();
+	const projectListeners = new Map<
+		string,
+		Set<(snapshot: ProjectSnapshot) => void>
+	>();
 	const snapshot = (): SectionProjectsState => ({
 		projects,
 		selectedProjectId: selected?.id,
@@ -75,13 +82,34 @@ export const createProjects = ({
 		const state = snapshot();
 		for (const listener of listeners) listener(state);
 	};
+	const projectSnapshot = (project: Project): ProjectSnapshot => ({
+		project,
+		states: Object.fromEntries(
+			project.worktrees.flatMap(({ id }) => {
+				const state = states[id];
+				return state === undefined ? [] : [[id, state] as const];
+			}),
+		),
+	});
+	const notifyProjectWatchers = () => {
+		if (projectListeners.size === 0) return;
+		for (const [projectId, subscribers] of projectListeners) {
+			const found = projects.find(({ id }) => id === projectId);
+			if (found === undefined) continue;
+			const next = projectSnapshot(found);
+			for (const listener of subscribers) listener(next);
+		}
+	};
 
 	const go = (next: Place) => {
 		place = next;
 		notifyWatchers();
 		client.request("place.save", next).catch(fail);
 		const id = next.worktree;
-		if (id === undefined) return;
+		if (id === undefined) {
+			openingOverview(next.project);
+			return;
+		}
 		opening(id, next.project);
 		readStatus(id);
 	};
@@ -100,15 +128,18 @@ export const createProjects = ({
 		projects = next;
 		listed(next);
 		notifyWatchers();
+		notifyProjectWatchers();
 	};
 
 	const stateOf = (worktree: string): WorktreeState =>
 		states[worktree] ?? "idle";
 	client.subscribe("worktrees.statesChanged", (changed) => {
 		states = changed.states;
+		notifyProjectWatchers();
 	});
 	client.request("worktrees.states", {}).then((current) => {
 		states = current.states;
+		notifyProjectWatchers();
 	}, fail);
 
 	client.subscribe("projects.changed", (changed) => update(changed.projects));
@@ -251,6 +282,22 @@ export const createProjects = ({
 			return {
 				dispose() {
 					listeners.delete(listener);
+				},
+			};
+		},
+		watchProject(
+			projectId: string,
+			listener: (snapshot: ProjectSnapshot) => void,
+		): Disposable {
+			const subscribers = projectListeners.get(projectId) ?? new Set();
+			projectListeners.set(projectId, subscribers);
+			subscribers.add(listener);
+			const found = projects.find(({ id }) => id === projectId);
+			if (found !== undefined) listener(projectSnapshot(found));
+			return {
+				dispose() {
+					subscribers.delete(listener);
+					if (subscribers.size === 0) projectListeners.delete(projectId);
 				},
 			};
 		},

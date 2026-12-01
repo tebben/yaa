@@ -25,6 +25,10 @@ export {
 } from "./lib/storage/migrate.ts";
 export { migrations } from "./lib/storage/migrations.ts";
 export {
+	createOverviewStore,
+	type OverviewStore,
+} from "./lib/storage/overview-store.ts";
+export {
 	createPlaceStore,
 	type PlaceStore,
 } from "./lib/storage/place-store.ts";
@@ -33,6 +37,11 @@ export {
 	type PluginAppKey,
 	type PluginAppStore,
 } from "./lib/storage/plugin-app-store.ts";
+export {
+	createPluginProjectStore,
+	type PluginProjectKey,
+	type PluginProjectStore,
+} from "./lib/storage/plugin-project-store.ts";
 export {
 	createPluginStore,
 	type PluginKey,

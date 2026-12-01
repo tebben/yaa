@@ -51,7 +51,10 @@ import type { ProviderStatus } from "@yaa/contracts/providers";
 import type { SourceControlMatch } from "@yaa/contracts/source-control";
 import type { Terminal, TerminalSize } from "@yaa/contracts/terminals";
 import type { TextQuery, TextSearchResult } from "@yaa/contracts/text-search";
-import type { UsageGroup } from "@yaa/contracts/usage-protocol";
+import type {
+	ProjectWorktreeUsage,
+	UsageGroup,
+} from "@yaa/contracts/usage-protocol";
 import type {
 	DirEntry,
 	EditorTarget,
@@ -67,6 +70,7 @@ import type {
 	LastChange,
 	RemoteImage,
 } from "@yaa/contracts/worktree-files";
+import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import type { Component } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
@@ -461,15 +465,14 @@ export type ViewConnectors = {
 	): Promise<void>;
 };
 
-// What every view a plugin draws gets, whatever shows it. Everything
-// registered through it is disposed when the view closes.
-export type ViewContext = {
-	// The worktree the view is for.
-	readonly worktree: Worktree;
+// What every view a plugin draws gets for the checkout it works in, whatever
+// shows it. Everything registered through it is disposed when the view
+// closes.
+export type CheckoutContext = {
 	backend<P extends ProtocolDefinition>(protocol: P): PluginBackendClient<P>;
 	readonly commands: {
 		// Runs `handler` for a command the manifest contributes to this view,
-		// while the view's worktree is the open one.
+		// while the view is on screen.
 		register(command: string, handler: () => void): Disposable;
 		// The current bindings for a command, including the user's overrides.
 		keysFor(command: string): readonly string[];
@@ -479,7 +482,7 @@ export type ViewContext = {
 	// Gives the app's list keys to the view's list while the view is in front:
 	// its panel focused or its overlay open. One list per view.
 	list(navigation: ListNavigation): Disposable;
-	// The worktree's git, files and search, which core does, and what the
+	// The checkout's git, files and search, which core does, and what the
 	// plugin keeps for it. A plugin needs no backend for these.
 	readonly git: ViewGit;
 	readonly files: ViewFiles;
@@ -487,6 +490,12 @@ export type ViewContext = {
 	readonly storage: ViewStorage;
 	readonly settings: PanelSettings;
 	readonly connectors: ViewConnectors;
+};
+
+// What every view of a worktree gets: the checkout is the worktree's.
+export type ViewContext = CheckoutContext & {
+	// The worktree the view is for.
+	readonly worktree: Worktree;
 };
 
 // What one panel gets, in the grid of the view's worktree.
@@ -534,6 +543,51 @@ export type PanelContext = ViewContext & {
 };
 
 export type PanelProps = { panel: PanelContext };
+
+// What a project panel sees of its project: the project as listed, and the
+// state of each of its worktrees by id; one not named is idle.
+export type ProjectSnapshot = {
+	readonly project: Project;
+	readonly states: Readonly<Partial<Record<string, WorktreeState>>>;
+};
+
+// The tokens and agent time of the view's project, by worktree
+// (docs/spec/08-usage-cost.md).
+export type ProjectUsage = {
+	// Calls `listener` with the usage by worktree, the latest turn first, of
+	// the turns that ended in the last `days` days, or of all of them when
+	// `days` is null; again after each change. Only worktrees with such turns
+	// are listed. `failed` is called when it cannot be read.
+	watch(
+		days: number | null,
+		listener: (worktrees: readonly ProjectWorktreeUsage[]) => void,
+		failed: (reason: unknown) => void,
+	): Disposable;
+};
+
+// What one project panel gets, in the grid of its project's overview. It has
+// no worktree: what a worktree's panel does with git, files and storage it
+// does with the project's main checkout, and what it keeps is the project's.
+export type ProjectPanelContext = CheckoutContext & {
+	readonly project: {
+		readonly id: string;
+		// Calls `listener` with the project at once and after each change.
+		watch(listener: (snapshot: ProjectSnapshot) => void): Disposable;
+		// Opens an open worktree, or reopens and opens a settled one; one that
+		// is removed stays as it is.
+		openWorktree(worktree: string): void;
+	};
+	readonly providers: PanelAgents["providers"];
+	readonly usage: ProjectUsage;
+	// Shows an element in the panel's header in place of its title.
+	readonly header: Attachment<HTMLElement>;
+	// As on a worktree's panel.
+	handleClose(handler: () => boolean): Disposable;
+	// Opens the palette on the source, while the panel's overview is on screen.
+	pick(source: PickSource): void;
+};
+
+export type ProjectPanelProps = { panel: ProjectPanelContext };
 
 // What one overlay gets. It is mounted when opened and destroyed when closed.
 export type OverlayContext = ViewContext & {
@@ -618,8 +672,12 @@ export type FooterItemContext = {
 export type FooterItemProps = { item: FooterItemContext };
 
 export type PluginUi = {
-	// One component per panel the manifest contributes, keyed by panel id.
+	// One component per panel the manifest contributes to a worktree's grid,
+	// keyed by panel id.
 	panels?: Record<string, Component<PanelProps>>;
+	// The same for the panels it contributes to a project's overview, which
+	// get a project panel's context.
+	projectPanels?: Record<string, Component<ProjectPanelProps>>;
 	// The same for overlays, keyed by overlay id.
 	overlays?: Record<string, Component<OverlayProps>>;
 	// The same for sections, keyed by section id.

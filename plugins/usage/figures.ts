@@ -1,6 +1,7 @@
 export {
 	formatCount,
 	formatTime,
+	tokenSummary,
 	totalUsage,
 	type UsageFigures,
 	usageDetail,

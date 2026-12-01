@@ -18,7 +18,7 @@ type UsageRecorderOptions = {
 	// The branch checked out in a folder; rejects when it is on none.
 	branch(path: string): Promise<string>;
 	// A worktree's usage grew.
-	changed(worktree: string): void;
+	changed(worktree: string, project: string): void;
 	log: Logger;
 };
 
@@ -52,7 +52,7 @@ export const createUsageRecorder = ({
 				chat,
 				provider,
 			});
-			changed(worktree);
+			changed(worktree, owner.project);
 		} catch (error) {
 			log
 				.forWorktree(worktree)

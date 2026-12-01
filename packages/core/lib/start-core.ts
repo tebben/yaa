@@ -40,8 +40,10 @@ import { createChatStore } from "./storage/chat-store.ts";
 import { createContextStore } from "./storage/context-store.ts";
 import { openDatabase } from "./storage/database.ts";
 import { createEventLog } from "./storage/event-log.ts";
+import { createOverviewStore } from "./storage/overview-store.ts";
 import { createPlaceStore } from "./storage/place-store.ts";
 import { createPluginAppStore } from "./storage/plugin-app-store.ts";
+import { createPluginProjectStore } from "./storage/plugin-project-store.ts";
 import { createPluginStore } from "./storage/plugin-store.ts";
 import { createProjectConnectorStore } from "./storage/project-connector-store.ts";
 import {
@@ -152,7 +154,8 @@ export const startCore = ({
 		branch: git.currentBranch,
 		// Work found interrupted at start is written once git has answered, and
 		// any other ends once a client is there: `server` exists for both.
-		changed: (worktree) => server.emit("usage.changed", { worktree }),
+		changed: (worktree, project) =>
+			server.emit("usage.changed", { worktree, project }),
 		log,
 	});
 	const agents = createAgentSessions({
@@ -394,6 +397,8 @@ export const startCore = ({
 		settings,
 		keybindings,
 		views: createViewStore(db),
+		overview: createOverviewStore(db),
+		pluginProjectStore: createPluginProjectStore(db),
 		usage,
 		place: createPlaceStore(db),
 		pluginAppStore,

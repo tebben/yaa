@@ -16,8 +16,9 @@ import type { CoreConnection } from "./core-connection.ts";
 import { createRegions } from "./focus/index.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
 import { createOverlays } from "./overlays/index.ts";
+import { createOverview } from "./overview/index.ts";
 import { createPalette } from "./palette/index.ts";
-import { createPlugins, PluginsPanel } from "./plugins/index.ts";
+import { createPlugins, overviewScope, PluginsPanel } from "./plugins/index.ts";
 import {
 	createProjects,
 	createWorktrees,
@@ -34,6 +35,7 @@ import { createUpdates, updateCommands } from "./updates/index.ts";
 import {
 	createViewActions,
 	createViews,
+	type PanelEntry,
 	panelCommands,
 	viewCommands,
 } from "./views/index.ts";
@@ -63,6 +65,16 @@ export const createWorkbench = (core: CoreConnection) => {
 				: projects.worktree?.id,
 		mount: (id, worktree, close) => plugins.mountOverlay(id, worktree, close),
 	});
+	const overviewOnScreen = () =>
+		sections.activeId === "projects" && projects.view === "overview"
+			? projects.selected?.id
+			: undefined;
+	const prepareWorktree = async (projectId: string, worktreeId: string) => {
+		projects.go({ project: projectId, worktree: worktreeId });
+		openSection("projects");
+		await views.whenOpen(worktreeId);
+		await tick();
+	};
 	const lists = createListViews();
 	const plugins = createPlugins({
 		core,
@@ -88,6 +100,24 @@ export const createWorkbench = (core: CoreConnection) => {
 		dock: (id) => views.docks.get(id),
 		reveal: (worktree, kind, takeOver) =>
 			views.reveal(worktree, kind, takeOver),
+		project: (id) => projects.projects.find((project) => project.id === id),
+		openOverview: overviewOnScreen,
+		overviewDock: (id) => overview.docks.get(id),
+		watchProject: (projectId, listener) =>
+			projects.watchProject(projectId, listener),
+		openProjectWorktree(projectId, worktreeId) {
+			const found = projects.projects
+				.find(({ id }) => id === projectId)
+				?.worktrees.find(({ id }) => id === worktreeId);
+			if (found === undefined) return;
+			if (found.settled) {
+				worktrees.reopen(projectId, found.id);
+			} else {
+				projects.go({ project: projectId, worktree: found.id });
+			}
+			openSection("projects");
+		},
+		prepareWorktree,
 		overlays: {
 			openId: () => overlays.open?.id,
 			onScreen: overlays.onScreen,
@@ -113,12 +143,16 @@ export const createWorkbench = (core: CoreConnection) => {
 			},
 		},
 	});
-	// The list a view of the open worktree registered.
+	// The list a panel of the open worktree or project overview registered.
 	const listOf = (view: string | undefined) => {
+		if (view === undefined) return undefined;
+		if (projects.view === "overview") {
+			return (
+				projects.selected && lists.of(overviewScope(projects.selected.id), view)
+			);
+		}
 		const { worktree } = projects;
-		return worktree && view !== undefined
-			? lists.of(worktree.id, view)
-			: undefined;
+		return worktree ? lists.of(worktree.id, view) : undefined;
 	};
 	const appKinds = new Map<string, PanelKind>([
 		[
@@ -131,14 +165,24 @@ export const createWorkbench = (core: CoreConnection) => {
 			},
 		],
 	]);
-	const allKindsOf = (manifests: readonly PluginManifest[]) =>
-		new Map([...appKinds, ...plugins.kindsOf(manifests)]);
-	const kinds = plugins.manifests.then(allKindsOf);
+	const appEntries = new Map<string, PanelEntry>(
+		[...appKinds].map(([id, kind]) => [id, { ...kind, scopes: ["worktree"] }]),
+	);
+	const worktreeKindsOf = (manifests: readonly PluginManifest[]) =>
+		new Map([...appKinds, ...plugins.kindsOf(manifests, "worktree")]);
+	const projectKindsOf = (manifests: readonly PluginManifest[]) =>
+		plugins.kindsOf(manifests, "project");
 	const views = createViews({
 		client,
-		kinds,
+		kinds: plugins.manifests.then(worktreeKindsOf),
 		fail: unreachable,
 		// Splits run only once the commands do.
+		onSplit: () => commands.run("panel.split.right"),
+	});
+	const overview = createOverview({
+		client,
+		kinds: plugins.manifests.then(projectKindsOf),
+		fail: unreachable,
 		onSplit: () => commands.run("panel.split.right"),
 	});
 	const settings = createSettings({
@@ -148,6 +192,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		report,
 		restyle: () => {
 			for (const dock of views.docks.values()) dock.restyle();
+			for (const dock of overview.docks.values()) dock.restyle();
 		},
 		activeWorktree: () =>
 			projects.worktree?.id ??
@@ -160,19 +205,21 @@ export const createWorkbench = (core: CoreConnection) => {
 				worktrees.some(({ id }) => id === worktreeId),
 			);
 			if (project === undefined) return;
-			projects.go({ project: project.id, worktree: worktreeId });
-			openSection("projects");
-			void views.whenOpen(worktreeId).then(async () => {
-				await tick();
-				plugins.showTerminal(worktreeId, terminalId);
-			});
+			void prepareWorktree(project.id, worktreeId).then(
+				() => plugins.showTerminal(worktreeId, terminalId),
+				unreachable,
+			);
 		},
 	});
 	const projects = createProjects({
 		client,
 		report,
 		opening: views.open,
-		listed: views.keep,
+		openingOverview: overview.open,
+		listed: (list) => {
+			views.keep(list);
+			overview.keep(list);
+		},
 	});
 	const updates = createUpdates({
 		client,
@@ -185,10 +232,13 @@ export const createWorkbench = (core: CoreConnection) => {
 				}),
 			),
 	});
-	// The open worktree's dock; an overview has none, and the dock's keys do
-	// nothing there.
+	// The dock on screen: the open worktree's, or the selected project's
+	// overview.
 	const dock = () => {
 		if (sections.activeId !== "projects") return undefined;
+		if (projects.view === "overview") {
+			return projects.selected && overview.docks.get(projects.selected.id);
+		}
 		const { worktree } = projects;
 		return worktree && views.docks.get(worktree.id);
 	};
@@ -331,18 +381,18 @@ export const createWorkbench = (core: CoreConnection) => {
 	// The worktree whose grid is on screen.
 	const onScreen = () =>
 		sections.activeId === "projects" ? projects.worktree?.id : undefined;
+	const gridTarget = { views, onScreen, overview, overviewOnScreen };
 	const viewActions = createViewActions({ views, pick: palette.pick });
 	commands.register({
 		commands: viewCommands({
-			views,
-			onScreen,
+			...gridTarget,
 			pick: palette.pick,
 			actions: viewActions,
 		}),
 		keybindings: [],
 	});
 	commands.register({
-		commands: panelCommands(appKinds, { views, onScreen }),
+		commands: panelCommands(appEntries, gridTarget),
 		keybindings: [],
 	});
 	// One disposable per loaded plugin, undone and replaced when a plugin hot
@@ -352,7 +402,8 @@ export const createWorkbench = (core: CoreConnection) => {
 		{ signature: string; dispose(): void }
 	>();
 	const syncPluginContributions = (manifests: readonly PluginManifest[]) => {
-		views.setKinds(allKindsOf(manifests));
+		views.setKinds(worktreeKindsOf(manifests));
+		overview.setKinds(projectKindsOf(manifests));
 		sections.setPluginSections(plugins.sectionsOf(manifests));
 		const present = new Set(manifests.map(({ id }) => id));
 		for (const [id, entry] of [...pluginRegistrations]) {
@@ -363,7 +414,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		// One plugin that clashes with another contributor loses its
 		// commands; the rest still register.
 		for (const manifest of manifests) {
-			const pluginKinds = plugins.kindsOf([manifest]);
+			const pluginPanels = plugins.panelEntries([manifest]);
 			const pluginSections = plugins.sectionsOf([manifest]);
 			const signature = JSON.stringify({
 				manifest,
@@ -377,7 +428,7 @@ export const createWorkbench = (core: CoreConnection) => {
 				const own = commands.register(plugins.contributions(manifest));
 				try {
 					const panels = commands.register({
-						commands: panelCommands(pluginKinds, { views, onScreen }),
+						commands: panelCommands(pluginPanels, gridTarget),
 						keybindings: [],
 					});
 					try {
@@ -411,10 +462,15 @@ export const createWorkbench = (core: CoreConnection) => {
 
 	return {
 		views,
+		overview,
 		viewActions,
 		// The worktree whose grid is on screen.
 		get onScreen() {
 			return onScreen();
+		},
+		// The project whose overview is on screen.
+		get overviewOnScreen() {
+			return overviewOnScreen();
 		},
 		// The footer's news, and what can be done about it.
 		get notice() {

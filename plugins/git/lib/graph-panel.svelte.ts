@@ -1,7 +1,7 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { LogCommit, LogScope } from "@yaa/contracts/git";
 import type { GitChange } from "@yaa/contracts/worktree-files";
-import type { PanelContext } from "@yaa/plugin-api/ui";
+import type { CheckoutContext } from "@yaa/plugin-api/ui";
 import { onDestroy } from "svelte";
 import { coalesce } from "./coalesce.ts";
 import { createCommitDetails } from "./commit-details.svelte.ts";
@@ -20,12 +20,15 @@ export type GraphEntry = {
 	commit: LogCommit | undefined;
 };
 
-export const createGraphPanel = (panel: PanelContext) => {
+export const createGraphPanel = (
+	panel: CheckoutContext,
+	defaultScope: LogScope = "branch",
+) => {
 	// Undefined until core has answered once.
 	let commits = $state.raw<readonly LogCommit[]>();
 	let changes = $state.raw<readonly GitChange[]>([]);
 	let more = $state(false);
-	let scope = $state<LogScope>("branch");
+	let scope = $state<LogScope>(defaultScope);
 	let limit = PAGE;
 	let unfolded = $state<string>();
 	let problem = $state<string>();
@@ -66,7 +69,7 @@ export const createGraphPanel = (panel: PanelContext) => {
 	const repo = createRepo(panel, refresh);
 	const watching = panel.files.watch(() => void refresh());
 	void panel.storage.get("graphScope").then((stored) => {
-		if (stored === "all") scope = "all";
+		if (stored === "all" || stored === "branch") scope = stored;
 		return refresh();
 	}, fail);
 
