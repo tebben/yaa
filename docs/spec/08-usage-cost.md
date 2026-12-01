@@ -1,11 +1,12 @@
 <!-- Part of the yaa spec. Imported from the planning doc; this repo is now the source of truth. -->
 
-## Usage and cost tracking
+## Usage tracking
 
 Lands in: M4.
 
-Every chat turn is recorded so the user can see what a branch or worktree has burned.
+Every chat turn is recorded so the user can see how much agent work a worktree, a branch or a project took. Usage counts tokens and agent time, not money (`docs/decisions/0085-usage-without-cost.md`).
 
-- **Sources:** the provider's usage events: tokens (input, output, cached, reasoning) when the agent reports them, and cost when it reports that. Where only tokens are known, cost is computed from a price table per provider and model. The app bundles a snapshot of a public pricing JSON, for example LiteLLM's model\_prices\_and\_context\_window.json or models.dev, refreshes it on request, and lets the user override any entry. A standard OpenTelemetry format for per-model token prices was not found, so it is not assumed; the generative-AI OpenTelemetry conventions may still be useful for exporting usage later. Where an agent reports neither, for example with per-request billing, the app records request counts and labels the figure as such.
-- **Ledger:** an append-only table in the app's SQLite database with timestamp, project, worktree id, branch, session, provider, model, token counts, cost and source (reported or computed). Rows are grouped by project and branch for history, so totals survive deleting a worktree. The worktree id keeps a reused branch name from merging two unrelated worktrees.
-- **Where it shows:** a footer chip for the current worktree (this session and total), a breakdown by model in its tooltip, and in the project overview a cost column per worktree, a project total and a time-range filter.
+- **Sources:** the provider's events: the turn's tokens (input, output, cached, reasoning) when the agent reports them, the model the usage is of (`docs/decisions/0065-response-usage.md`), and the turn's agent time, from its prompt to its end. A turn whose agent reports no tokens still counts its time and its model.
+- **Usage table:** an append-only table in the app's SQLite database with one row per turn: when it ended, project, worktree id, branch, chat, provider, model, token counts and agent time. A worktree's row stays after its folder is removed, marked removed with its branch, so its usage and its place in the overview survive. The worktree id keeps a reused branch name from merging two unrelated worktrees.
+- **Where it shows:** a footer chip for the current worktree with its tokens and agent time, with a breakdown by provider and model in its tooltip; in the project overview, per worktree and as project totals by provider and model, over a time range (`02-worktrees.md`). Large numbers are short: `950`, `12.4K`, `3.1M`.
+- **Cost:** not recorded. A response still shows the cost its agent reports (`05-agents-chat.md`).

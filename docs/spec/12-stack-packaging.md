@@ -15,7 +15,7 @@ The UI stack is decided; the rest is proposed and confirmed in milestones 0 and 
 | Chat transcript | virtua for virtualization, marked parsing into Svelte elements, Shiki highlighting lazily (grammars shared with the editor, `docs/decisions/0056-textmate-highlighting.md`), jsdiff for inline diffs (`docs/decisions/0034-chat-plugin.md`) | decided |
 | Backend | TypeScript on Electron's Node in a `utilityProcess`, typed protocol over `MessagePort` (`docs/decisions/0018-core-transport-messageport.md`) | decided |
 | Agents | ACP first, provider-specific fallback | proposed |
-| Storage | JSON settings files (`docs/decisions/0020-settings-files-json.md`); one SQLite database for the event log, transcripts, runs, annotations, views and the usage ledger, with migrations | decided |
+| Storage | JSON settings files (`docs/decisions/0020-settings-files-json.md`); one SQLite database for the event log, transcripts, runs, annotations, views and the usage table, with migrations | decided |
 | Runtime validation | Zod 4 in `contracts` for protocol messages, manifests and settings (`docs/decisions/0013-zod-schemas.md`) | decided |
 | Build | Vite for the renderer; esbuild bundles main, the preload, the core and the plugin host; the yaa plugin build (esbuild plus the Svelte compiler) builds plugins, and ships with the app (`docs/decisions/0078-plugin-build-in-the-installed-app.md`); `pnpm run dev` drives them all | in use since M1 |
 | Packaging | electron-builder, released through GitHub Actions and release-please | decided |

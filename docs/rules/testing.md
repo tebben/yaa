@@ -3,7 +3,7 @@
 Source: `docs/spec/13-repo-conventions.md` and `docs/decisions/0008-lean-testing.md`. The goal is a fast loop, not coverage.
 
 ## What gets tests
-- Pure logic: naming, ordering, annotation anchoring, cost calculation, workflow context and templating.
+- Pure logic: naming, ordering, annotation anchoring, usage totals, workflow context and templating.
 - Protocol contracts: schemas in `contracts` accept what they should and reject what they should not.
 - The workflow engine's state transitions.
 - A bug fix in any of these gets one regression test.

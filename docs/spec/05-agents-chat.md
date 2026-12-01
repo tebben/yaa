@@ -48,7 +48,8 @@ Commit messages, PR descriptions (M4) and branch names come from a model the use
 
 - **Settings:** the Generated text page has, for each task, a list of the models of every connected agent and the prompt (`generate.commitModel`, `generate.commitPrompt`, `generate.branchModel`, `generate.branchPrompt`). Core adds what the task is about below the prompt.
 - **Commit message:** the prompt, the latest 20 commit subjects, what is typed in the commit box, and the changes: the staged ones, or all of them, untracked files included, when nothing is staged. Changes are cut to 60,000 characters, the long files sharing what the short ones leave.
-- **Branch name:** the prompt and the description without its leading ticket id, which is put in front of the reply's first line (`02-worktrees.md`).
+- **Branch name:** the prompt and the description without its leading ticket id, which is put in front of the reply's first line (`02-worktrees.md`). For a worktree started from an issue, the description is the issue's title and description, and its key is the ticket id (`04-connectors.md`).
+- **Change request** (M4, `generate.requestModel`, `generate.requestPrompt`): the prompt, the commit subjects and the diff against the target branch, cut as for a commit, and the worktree's issue when it has one. The reply's first line is the title and the rest the description (`06-git-review-pr.md`).
 - **One-shot:** core runs it over ACP, so every provider can (`docs/decisions/0061-generated-text.md`): a session with one prompt on the picked model, in the strictest permission mode, with every permission request refused and every question declined. It runs in a scratch directory owned by the app, so it does not show in a worktree's sessions, is deleted afterwards where the agent supports that, and fails after 90 s. A code fence or quotes around the reply are taken off.
 
 **Normalized events**

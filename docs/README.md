@@ -15,11 +15,11 @@ Read this first. Authority order when sources disagree:
 | spec/01-ui-layout-theming | grid, panels, keyboard model, themes (look: design/ui.md) |
 | spec/02-worktrees | projects and worktrees |
 | spec/03-plugins | plugin system |
-| spec/04-connectors | GitHub, Jira |
+| spec/04-connectors | connectors (GitHub, GitLab, Jira) and issue trackers |
 | spec/05-agents-chat | ACP providers, chat |
 | spec/06-git-review-pr | git panel, diffs, annotations, PRs |
 | spec/07-editor-files-terminal | editor, files, terminal |
-| spec/08-usage-cost | usage and cost |
+| spec/08-usage-cost | usage: tokens and agent time |
 | spec/09-mcp-skills | MCP and skills per worktree |
 | spec/10-workflows | workflows and automations |
 | spec/11-platform-services | sessions, permissions, notifications, search, settings, logs |

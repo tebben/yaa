@@ -96,9 +96,20 @@ Build order, one pull request each. M3 starts when M2 has met its exit check, ex
 Exit: review an agent's change in the diff, annotate two lines, send them, and see the agent fix them. An agent writes a small plugin in yaa and sees it reload.
 
 ## M4: integrations
-GitHub (via `gh`), GitLab (via `glab`), Jira with the keyring, PR/MR panel, project overview, usage and cost ledger.
+Connectors for GitHub (`gh`), GitLab (`glab`) and Jira with the keyring, signed in from settings; the pull requests plugin; issue trackers chosen per project, with worktrees started from an issue; usage of tokens and agent time; the project overview as a grid of project panels (`docs/decisions/0084-connectors-and-issue-trackers.md`, `0085-usage-without-cost.md`, `0086-project-overview-grid.md`).
 
-Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitLab, see CI state and cost.
+Build order, one pull request each. A step can start once the steps it names under "after" are merged. Each feature is a built-in plugin or extends one, and adds the plugin API it needs.
+
+1. Usage (`docs/spec/08-usage-cost.md`): the usage table written at each turn's end, worktrees kept in the database as removed when their folder goes, and the footer chip with the worktree's tokens and agent time, by provider and model in its tooltip. Short number formatting and the totals are pure functions with tests.
+2. Connectors (`docs/spec/04-connectors.md`): the contribution point in plugin-api, contracts and core (detection, sign-in state, sign-in by a terminal command or a form, and a service other plugins call through core); secrets in the keyring; the Connectors settings page. The GitHub, GitLab and Jira plugins with their connectors' detection, sign-in and the calls later steps need. Settle what `glab` covers and how core reaches the keyring.
+3. Project overview, after 1 (`docs/spec/02-worktrees.md`): project panels in the plugin API, the overview grid with the panel picker and its saved layout, replacing the placeholder; the Worktrees, Usage and Repository panels, and the git graph as a project panel on all branches.
+4. Pull requests, after 2 and 3 (`docs/spec/06-git-review-pr.md`): the source-control interface over `gh` and `glab`, picked by the remote; the worktree panel with create, the generated title and description, state, reviews and checks per job, open in browser, ready and merge; Done on merge with the offer to finish; the footer chip, the left-menu badge, polling with backoff, and the overview's requests panel.
+5. Review comments as annotations, after 4 (`docs/spec/06-git-review-pr.md`): reviewers' comments pulled in and drawn as annotations marked as theirs, sent to the agent as the user's are.
+6. Issue trackers, after 2 and 3 (`docs/spec/04-connectors.md`): the tracker choice and connector settings per project from the overview's header; the issue stored with the worktree; new worktree from an issue, from a panel row or by id in the palette, with the branch from the template or a model, and the issue as an optional first prompt. GitHub and GitLab issues: the overview panel and the worktree's issue panel with comment, close and reopen, assign and edit.
+7. Jira, after 6: project keys, parent and JQL; the overview panel as a list or a board by status, with assignee, type and sprint filters; the worktree's ticket panel with comment, transitions, assign and edit.
+8. Exit check, after all the others: the smoke test opens the overview and its panels against the fake agent and the demo project, and the demo project gets what the new panels need to show something without a real remote.
+
+Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitLab, see their CI state, and see the worktree's tokens and agent time in the overview after it is removed.
 
 ## M5: workflows and notifications
 Workflow engine in core with durable state, manual triggers and the runs panel first, then event and sensor triggers, HITL and auto steps, guardrails for unattended runs, notifications.

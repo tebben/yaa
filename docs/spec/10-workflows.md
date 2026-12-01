@@ -33,8 +33,8 @@ Every run carries a context object: the trigger payload (ticket, PR), the worktr
 
 **Runs panel**
 
-- A list of runs with state (queued, running, waiting for approval, failed, succeeded, cancelled), trigger, worktree, duration and cost from the usage ledger.
-- A run detail view with a step timeline, per-step output and logs, the linked chat and worktree, and the results: PR link, diff summary and cost.
+- A list of runs with state (queued, running, waiting for approval, failed, succeeded, cancelled), trigger, worktree, duration, agent time and tokens from the usage table (`08-usage-cost.md`).
+- A run detail view with a step timeline, per-step output and logs, the linked chat and worktree, and the results: PR link, diff summary, agent time and tokens.
 - Actions: approve, reject, edit and continue, retry from a step, cancel. A failed step stops the run and says why; nothing retries silently.
 
 **Examples**
