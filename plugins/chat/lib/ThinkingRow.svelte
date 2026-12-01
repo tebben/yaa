@@ -24,7 +24,7 @@ let {
 	streaming: boolean;
 } = $props();
 
-const open = $derived(view.isOpen(item.key, false));
+const open = $derived(view.isOpen(item.key, view.expandThinking));
 const took = $derived(formatDuration(duration([item])));
 </script>
 
@@ -34,7 +34,7 @@ const took = $derived(formatDuration(duration([item])));
 		type="button"
 		data-nav
 		aria-expanded={open}
-		onclick={() => view.toggle(item.key, false)}
+		onclick={() => view.toggle(item.key, view.expandThinking)}
 	>
 		<span class="label">
 			{streaming ? "Thinking" : "Thought"}{took && !streaming

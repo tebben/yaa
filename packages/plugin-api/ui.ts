@@ -345,6 +345,10 @@ export type PanelSettings = {
 	watch(
 		listener: (values: Readonly<Record<string, unknown>>) => void,
 	): Disposable;
+	// Writes one of the plugin's own settings, as the settings screen does:
+	// listeners hear it at once, and the app reports one that cannot be saved.
+	// Throws for a key outside the plugin's namespace.
+	set(key: string, value: unknown): void;
 };
 
 // The MCP servers and skills of the worktree's agents, and what is switched
