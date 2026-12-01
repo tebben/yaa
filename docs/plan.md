@@ -6,7 +6,7 @@ Order matters. Each milestone ends on something usable and has an exit check: wh
 
 Before M0, M0, M1 and M2 are done. In M3, steps 1 to 10, 12, 13 and 15 to 18 are done; 11 and 14 are open. M4 to M6 are not started, apart from packaging and releases, which M3 step 15 brought forward.
 
-Next: M3 step 11. 14 comes last.
+Next: the per-project plugin folder of M3 step 11. 14 comes last.
 
 ## Before M0: repo foundation (do first, no feature code)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -84,7 +84,7 @@ Build order, one pull request each. M3 starts when M2 has met its exit check, ex
 8. **Done.** Text search, after 2: ripgrep over the active worktree, in a popup with the matches beside a preview of the selected one, and a key to open it (`docs/spec/07-editor-files-terminal.md`).
 9. **Done.** Conflicts, rebase and stash, after 5 (`docs/spec/06-git-review-pr.md`, `docs/decisions/0072-sync-conflicts-and-the-commit-graph.md`): fetch, publish, push and pull; updating from a branch by merge or rebase; the conflicted files, a merge view in the editor, abort, continue and skip, stash, and "resolve with agent"; and the commit graph panel.
 10. **Done.** Dev-mode plugin hot reload, after 2: the watcher and incremental build, a plugin host restart for backend changes, the UI swap with undoing what the renderer registered for the plugin (`docs/decisions/0049-plugin-reload-restarts-the-host.md`), the error boundary keyed by plugin version, and the plugin manager panel with load errors and Svelte version mismatches. State that must survive a reload moves to plugin storage.
-11. Agent-authored plugins, after 10: the user and per-project plugin folders, and the skill and tools that scaffold a plugin, read the API reference, validate it, tail its logs and return each reload's result. Decide how the tools reach the agent.
+11. Agent-authored plugins, after 10 (`docs/spec/03-plugins.md`). The user's plugin folder, built by the installed app too (`docs/decisions/0078-plugin-build-in-the-installed-app.md`), and the tools that scaffold a plugin, read the API reference, validate it, tail its logs and return each reload's result, over MCP (`docs/decisions/0079-agent-tools-over-mcp.md`), are done. The per-project plugin folder is open.
 12. **Done.** Settings screen, after 2 and 3 (`docs/decisions/0048-settings-screen.md`): the page rendered from setting specs that core and plugins declare, written back to `settings.json`; appearance settings over the tokens; the editor's and the terminal's settings, vim keys among them.
 13. **Done.** Leader menu, whose keys the steps built after it add as they land (`docs/spec/01-ui-layout-theming.md`, `docs/decisions/0054-leader-menu.md`). Two pull requests: key sequences in the keymap, `keyboard.leader`, the check that built-in sequences do not clash, the menu, the app's groups and every default key, with the manifest additions and the built-in plugins' keys; then the terminal's insert and normal modes and the leader in the editor's vim normal mode, after checking that monaco-vim reports reliably when a command is half typed (unverified).
 14. Exit check, after all the others: the smoke test opens a file, a diff and a terminal, runs a command from the leader menu, and the worktree switch time is measured again with tabs and terminals open.
