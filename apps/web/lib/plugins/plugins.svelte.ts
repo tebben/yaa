@@ -133,6 +133,34 @@ export const createPlugins = ({
 		hostStopped: false,
 	});
 	const uiErrors = new SvelteMap<string, PluginUiError>();
+	// Core is told how each UI went, for whoever writes the plugin.
+	const reportUi = (plugin: string, error?: string) => {
+		client
+			.request("plugins.reportUi", {
+				plugin,
+				...(error === undefined ? {} : { error }),
+			})
+			.catch((failure: unknown) =>
+				report(`Plugin report failed: ${errorMessage(failure)}`),
+			);
+	};
+	const uiLoaded = (plugin: string) => {
+		uiErrors.delete(plugin);
+		reportUi(plugin);
+	};
+	const uiLoadFailed = (
+		plugin: string,
+		error: unknown,
+		keptPrevious: boolean,
+	) => {
+		uiErrors.set(plugin, toUiError(error, keptPrevious));
+		reportUi(plugin, errorMessage(error));
+	};
+	const uiRenderFailed = (plugin: string, error: unknown) => {
+		const message = errorMessage(error);
+		uiErrors.set(plugin, { kind: "render-error", message });
+		reportUi(plugin, message);
+	};
 	// The manifests currently active in the renderer (a failed UI reload keeps
 	// the previous active manifest running).
 	const activeManifests = new Map<string, PluginManifest>();
@@ -229,13 +257,13 @@ export const createPlugins = ({
 					const loaded = { revision, module };
 					loadedModules.set(plugin.id, loaded);
 					loadingModules.delete(plugin.id);
-					uiErrors.delete(plugin.id);
+					uiLoaded(plugin.id);
 					return loaded;
 				},
 				(error: unknown) => {
 					if (loadingModules.get(plugin.id) === started) {
 						loadingModules.delete(plugin.id);
-						uiErrors.set(plugin.id, toUiError(error, false));
+						uiLoadFailed(plugin.id, error, false);
 					}
 					throw error;
 				},
@@ -299,7 +327,7 @@ export const createPlugins = ({
 					loadingModules.delete(id);
 					activeManifests.set(id, manifest);
 					activeRevisions.set(id, revision);
-					uiErrors.delete(id);
+					uiLoaded(id);
 					manifestsDirty = true;
 					rebuildOwnerMaps();
 					for (const panel of panelsOfPlugin) {
@@ -317,7 +345,7 @@ export const createPlugins = ({
 						}
 					}
 				} catch (error) {
-					uiErrors.set(id, toUiError(error, loaded !== undefined));
+					uiLoadFailed(id, error, loaded !== undefined);
 					if (loaded === undefined) {
 						// No working version was running; show the error in mounted slots.
 						if (previous === undefined) {
@@ -509,10 +537,7 @@ export const createPlugins = ({
 					return state;
 				},
 				reportRenderError(error) {
-					uiErrors.set(plugin.id, {
-						kind: "render-error",
-						message: errorMessage(error),
-					});
+					uiRenderFailed(plugin.id, error);
 				},
 				dispose() {
 					disposed = true;
@@ -621,10 +646,7 @@ export const createPlugins = ({
 				return state;
 			},
 			reportRenderError(error) {
-				uiErrors.set(plugin.id, {
-					kind: "render-error",
-					message: errorMessage(error),
-				});
+				uiRenderFailed(plugin.id, error);
 			},
 			dispose() {
 				disposed = true;

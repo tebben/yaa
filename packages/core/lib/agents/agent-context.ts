@@ -3,11 +3,13 @@ import {
 	type ContextLayer,
 	type LayeredToggles,
 	type ProviderDiscovery,
+	resolveToggle,
 	setToggle,
+	YAA_SERVER,
 } from "@yaa/contracts/agent-context";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
-import type { Discovery } from "@yaa/contracts/providers";
+import type { DiscoveredItem, Discovery } from "@yaa/contracts/providers";
 import type { ContextScope, ContextStore } from "../storage/context-store.ts";
 import {
 	maySwitchOff,
@@ -29,9 +31,21 @@ export type AgentContextOptions = {
 	): Promise<Discovery>;
 };
 
+// yaa's own server, as it lists beside what a provider finds.
+const builtIn: DiscoveredItem = {
+	name: YAA_SERVER,
+	level: "user",
+	source: "Added by yaa",
+	description: "yaa's tools, such as those that write plugins",
+	active: true,
+	builtIn: true,
+};
+
 // What a session opens with, each part as soon as it is known: starting the
 // agent needs `off`, and `loaded` only says what it then loads.
 export type SessionOpening = {
+	// Whether the session gets yaa's own MCP server.
+	tools: boolean;
 	off: Promise<SessionContext["off"]>;
 	loaded: Promise<SessionContext["loaded"]>;
 };
@@ -101,7 +115,10 @@ export const createAgentContext = ({
 						(discovery): ProviderDiscovery => ({
 							provider,
 							found: true,
-							discovery,
+							discovery: {
+								...discovery,
+								mcpServers: [builtIn, ...discovery.mcpServers],
+							},
 						}),
 						(error: unknown): ProviderDiscovery => ({
 							provider,
@@ -116,19 +133,32 @@ export const createAgentContext = ({
 		// configuration says.
 		forSession(worktree: string, provider: string): SessionOpening {
 			const nothingOff = Promise.resolve(UNLISTED.off);
+			const set = toggles(worktree);
+			const tools = resolveToggle(set, "mcpServers", YAA_SERVER).enabled;
 			const declared = listing().find(({ id }) => id === provider);
 			if (declared === undefined) {
-				return { off: nothingOff, loaded: Promise.resolve(undefined) };
+				return {
+					tools,
+					off: nothingOff,
+					loaded: Promise.resolve(undefined),
+				};
 			}
-			const set = toggles(worktree);
 			const found = discover(provider, folders(worktree)).then((discovery) =>
 				sessionContext(discovery, set, declared.capabilities),
 			);
+			const added = tools ? [YAA_SERVER] : [];
 			return {
+				tools,
 				off: maySwitchOff(set, declared.capabilities)
 					? found.then(({ off }) => off)
 					: nothingOff,
-				loaded: found.then(({ loaded }) => loaded),
+				loaded: found.then(
+					({ loaded }) =>
+						loaded && {
+							...loaded,
+							mcpServers: [...added, ...loaded.mcpServers],
+						},
+				),
 			};
 		},
 	};

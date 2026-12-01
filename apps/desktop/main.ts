@@ -106,6 +106,7 @@ app.whenReady().then(() => {
 				modulesDir: join(resources, "plugin-modules"),
 				...(app.isPackaged ? { esbuildBinary: esbuildBinary() } : {}),
 			},
+			mcpBridge: join(here, "mcp-bridge.js"),
 			ripgrepPath,
 			dev,
 		},

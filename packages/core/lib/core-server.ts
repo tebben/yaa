@@ -135,6 +135,10 @@ export const createCoreServer = ({
 				await plugins.runCommand(command);
 				return {};
 			},
+			"plugins.reportUi": ({ plugin, error }) => {
+				plugins.reportUi(plugin, error === undefined ? {} : { error });
+				return {};
+			},
 			"plugins.call": ({ plugin, method, params }) =>
 				plugins.call(plugin, method, params),
 		},

@@ -95,8 +95,10 @@ export const toggleList = (
 	const rows = [...byName].map(([name, all]): Row => {
 		const active = all.filter(({ item }) => item.active);
 		const loading = unique(active.map(({ provider }) => provider));
-		const toggling = loading.filter(({ capabilities }) =>
-			capabilities.includes(TOGGLING[kind]),
+		// yaa leaves its own server out itself, whatever the agent can do.
+		const builtIn = all.some(({ item }) => item.builtIn);
+		const toggling = loading.filter(
+			({ capabilities }) => builtIn || capabilities.includes(TOGGLING[kind]),
 		);
 		const here = resolveToggle(seen, kind, name);
 		const effective = resolveToggle(toggles, kind, name);

@@ -5,8 +5,10 @@ import type { PluginEvent } from "@yaa/contracts/plugin-host-protocol";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type {
 	LoadedPlugin,
+	PluginCheck,
 	PluginProblems,
 	PluginsState,
+	PluginUiReport,
 	PluginWatchEvent,
 	PluginWatcher,
 } from "@yaa/contracts/plugins";
@@ -60,7 +62,12 @@ type ManagedPlugin = {
 	active: boolean;
 	buildError?: string;
 	activationError?: string;
+	// How the window got on with this version's UI, once it has loaded it.
+	ui?: PluginUiReport;
 };
+
+// How long a check waits for the window to load a UI it had loaded before.
+const UI_REPORT_MS = 3000;
 
 // The plugin manager (docs/spec/03-plugins.md): reads the plugin folders at
 // start, activates backend modules in the host on demand, and watches the
@@ -100,7 +107,10 @@ export const createPluginManager = ({
 	);
 	let watching = false;
 	let closed = false;
-	const watchers: PluginWatcher[] = [];
+	// By the folder of plugins watched, once all of them are.
+	const watchers = new Map<string, PluginWatcher>();
+	// Checks waiting for the window to say how a plugin's UI went.
+	const uiWaiting = new Map<string, Set<() => void>>();
 
 	const owners = new Map<string, PluginManifest>();
 	const providers = new Map<string, PluginManifest>();
@@ -361,7 +371,10 @@ export const createPluginManager = ({
 				const backendChanged = event.backendChanged || diff.backendChanged;
 				const uiChanged = event.uiChanged || diff.uiChanged;
 				previous.manifest = next;
-				if (uiChanged || diff.changed) previous.revision += 1;
+				if (uiChanged || diff.changed) {
+					previous.revision += 1;
+					delete previous.ui;
+				}
 				rebuildIndexes();
 				if (diff.settingsChanged) notifyManifests();
 				if (backendChanged) {
@@ -390,34 +403,45 @@ export const createPluginManager = ({
 		}
 	};
 
-	const watched = roots.filter(({ watch }) => watch);
-	if (watched.length > 0) {
-		void loadWatcher(build)
-			.then(({ startPluginWatcher }) =>
-				Promise.all(
-					watched.map(async ({ dir, buildAtStart }) => {
-						const watcher = await startPluginWatcher({
-							dir,
-							modulesDir: build.modulesDir,
-							buildAtStart,
-							onEvent: (event) => handleWatchEvent(dir, event),
-							onError: (error) =>
-								log.error("plugin watcher error", errorData(error)),
-						});
-						if (closed) await watcher.close();
-						else watchers.push(watcher);
-						log.info("watching plugins", { dir });
-					}),
-				),
-			)
-			.then(() => {
-				watching = true;
-				notify();
-			})
-			.catch((error: unknown) => {
-				log.error("failed to start the plugin watcher", errorData(error));
-			});
-	}
+	const startWatching = async () => {
+		const watched = roots.filter(({ watch }) => watch);
+		if (watched.length === 0) return;
+		const { startPluginWatcher } = await loadWatcher(build);
+		await Promise.all(
+			watched.map(async ({ dir, buildAtStart }) => {
+				const watcher = await startPluginWatcher({
+					dir,
+					modulesDir: build.modulesDir,
+					buildAtStart,
+					onEvent: (event) => handleWatchEvent(dir, event),
+					onError: (error) =>
+						log.error("plugin watcher error", errorData(error)),
+				});
+				if (closed) await watcher.close();
+				else watchers.set(dir, watcher);
+				log.info("watching plugins", { dir });
+			}),
+		);
+		watching = true;
+		notify();
+	};
+	const watchingStarted = startWatching();
+	watchingStarted.catch((error: unknown) => {
+		log.error("failed to start the plugin watcher", errorData(error));
+	});
+
+	const nextUiReport = (id: string) =>
+		new Promise<void>((resolve) => {
+			const waiting = uiWaiting.get(id) ?? new Set();
+			uiWaiting.set(id, waiting);
+			const done = () => {
+				clearTimeout(timeout);
+				waiting.delete(done);
+				resolve();
+			};
+			const timeout = setTimeout(done, UI_REPORT_MS);
+			waiting.add(done);
+		});
 
 	// The plugin that contributes a provider, activated.
 	const providing = async (provider: string) => {
@@ -447,7 +471,49 @@ export const createPluginManager = ({
 		attachHost: host.attach,
 		shutdown() {
 			closed = true;
-			for (const watcher of watchers.splice(0)) void watcher.close();
+			for (const watcher of watchers.values()) void watcher.close();
+			watchers.clear();
+		},
+		reportUi(id: string, report: PluginUiReport) {
+			const entry = loaded.get(id);
+			if (entry === undefined) return;
+			entry.ui = report;
+			if (report.error !== undefined) {
+				log.warn(`plugin ${id} UI failed`, { error: report.error });
+			}
+			for (const done of uiWaiting.get(id) ?? []) done();
+		},
+		// Builds the plugin in a watched folder of plugins as it is now, loads
+		// it and activates its backend, and says what came of it.
+		async check(dir: string, id: string): Promise<PluginCheck> {
+			await watchingStarted;
+			const watcher = watchers.get(dir);
+			if (watcher === undefined) throw new Error(`${dir} is not watched`);
+			const path = join(dir, id);
+			const shown = loadedFrom(path, id)?.ui !== undefined;
+			await watcher.rebuild(id);
+			const entry = loadedFrom(path, id);
+			if (entry === undefined) {
+				const problems = refused.get(path)?.problems;
+				return problems === undefined
+					? { path, state: "missing" }
+					: { path, state: "refused", problems };
+			}
+			if (entry.buildError === undefined) {
+				// A failure is on the entry, for the report.
+				await activate(entry.manifest).catch(() => undefined);
+				// A window that showed the version before loads this one at once.
+				if (shown && entry.ui === undefined) await nextUiReport(id);
+			}
+			const { revision, buildError, activationError, ui } = entry;
+			return {
+				path,
+				state: "loaded",
+				revision,
+				...(buildError === undefined ? {} : { buildError }),
+				...(activationError === undefined ? {} : { activationError }),
+				...(ui === undefined ? {} : { ui }),
+			};
 		},
 		// A request from a plugin's UI to its backend.
 		async call(id: string, method: string, params: unknown) {

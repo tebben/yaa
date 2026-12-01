@@ -39,6 +39,7 @@ parent.on("message", (event) => {
 				pluginsDir: message.pluginsDir,
 				userPluginsDir: message.userPluginsDir,
 				pluginBuild: message.pluginBuild,
+				mcpBridge: message.mcpBridge,
 				ripgrepPath: message.ripgrepPath,
 				dev: message.dev,
 				requestPluginHost: () => send({ kind: "start-plugin-host" }),

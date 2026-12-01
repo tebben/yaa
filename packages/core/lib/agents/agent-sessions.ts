@@ -15,6 +15,7 @@ import {
 } from "@yaa/contracts/permission-modes";
 import type { Worktree } from "@yaa/contracts/projects";
 import type { SwitchedOff } from "@yaa/contracts/providers";
+import type { ToolSession } from "../agent-tools/tool-server.ts";
 import { chatEvent } from "../state/chat-event.ts";
 import type { ChatStore, StoredChat } from "../storage/chat-store.ts";
 import { type AcpSession, openAcpSession } from "./acp-session.ts";
@@ -29,6 +30,8 @@ export type AgentSessionsOptions = {
 	// How to start a provider's agent in a folder, from its plugin, with what
 	// is switched off.
 	launch(provider: string, cwd: string, off: SwitchedOff): Promise<AgentLaunch>;
+	// Access to yaa's tools for one session of an agent in the worktree.
+	openTools(worktree: string): ToolSession;
 	// How the provider applies permission modes, if it does.
 	permissionModes(provider: string): PermissionModeMapping | undefined;
 	// A listed worktree, where its agents start; throws for one that is gone.
@@ -74,6 +77,7 @@ type Chat = {
 export const createAgentSessions = ({
 	context,
 	launch,
+	openTools,
 	permissionModes,
 	worktree: listed,
 	defaultPermissionMode,
@@ -184,7 +188,7 @@ export const createAgentSessions = ({
 		resume?: string,
 	) => {
 		const { worktree, provider } = chat;
-		const { off, loaded } = context(worktree, provider);
+		const { tools, off, loaded } = context(worktree, provider);
 		// Awaited once the session is open, which fails the start if discovery
 		// did. A start that fails before then says its own reason.
 		loaded.catch(() => undefined);
@@ -207,12 +211,15 @@ export const createAgentSessions = ({
 			log: agentLog.forWorktree(worktree),
 		});
 		agents.set(agent, worktree);
+		const access = tools ? openTools(worktree) : undefined;
+		void agent.exited.then(() => access?.close());
 		try {
 			const acp = await openAcpSession({
 				agent,
 				cwd: path,
 				...(resume === undefined ? {} : { resume }),
 				meta: how.sessionMeta,
+				mcpServers: access === undefined ? [] : [access.server],
 				clientBypass,
 				log: log.forWorktree(worktree),
 				emit: emitEvent,

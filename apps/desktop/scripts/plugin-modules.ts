@@ -1,7 +1,8 @@
 // Gathers into dist/plugin-modules the packages a plugin may import that the
 // app does not share with it at run time, with what they depend on. The app
 // builds a user's plugin against these (docs/spec/03-plugins.md). Svelte and
-// @yaa/ui are not here: a plugin reads those from the running app.
+// @yaa/ui a plugin reads from the running app; @yaa/ui's sources are here
+// only for whoever writes a plugin to read.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { cp, rm } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
@@ -52,6 +53,7 @@ const gather = (from: string, name: string) => {
 
 export const gatherPluginModules = async () => {
 	for (const [from, name] of offered) gather(join(repository, from), name);
+	packages.set("@yaa/ui", join(repository, "packages/ui"));
 	const target = join(outDir, "plugin-modules");
 	await rm(target, { recursive: true, force: true });
 	await Promise.all(

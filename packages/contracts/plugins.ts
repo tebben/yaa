@@ -60,8 +60,30 @@ export type PluginWatchEvent =
 	  };
 
 export type PluginWatcher = {
+	// Builds the folder's plugin as it is now, reporting through `onEvent`
+	// before it resolves. A folder that is not there reports nothing.
+	rebuild(folder: string): Promise<void>;
 	close(): Promise<void>;
 };
+
+// How a plugin's UI fared in the window: `error` says why it failed to load
+// or render.
+const uiReport = z.object({ error: z.string().optional() });
+export type PluginUiReport = z.infer<typeof uiReport>;
+
+// What came of building and loading one plugin folder. `ui` is undefined
+// while the window has not loaded this version of the UI.
+export type PluginCheck = { path: string } & (
+	| { state: "missing" }
+	| { state: "refused"; problems: PluginProblems["problems"] }
+	| {
+			state: "loaded";
+			revision: number;
+			buildError?: string;
+			activationError?: string;
+			ui?: PluginUiReport;
+	  }
+);
 
 export type StartPluginWatcher = (options: {
 	// The folder of plugins, one folder per plugin.
