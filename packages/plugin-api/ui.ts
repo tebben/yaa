@@ -22,6 +22,7 @@ import type {
 	CachePriority,
 	ConnectorErrorKind,
 	ConnectorReport,
+	ProjectConnectorConfig,
 } from "@yaa/contracts/connectors";
 import type {
 	CommitDetails,
@@ -48,7 +49,10 @@ import type {
 	ResultOut,
 } from "@yaa/contracts/protocol";
 import type { ProviderStatus } from "@yaa/contracts/providers";
-import type { SourceControlMatch } from "@yaa/contracts/source-control";
+import type {
+	ChangeRequest,
+	SourceControlMatch,
+} from "@yaa/contracts/source-control";
 import type { Terminal, TerminalSize } from "@yaa/contracts/terminals";
 import type { TextQuery, TextSearchResult } from "@yaa/contracts/text-search";
 import type {
@@ -133,6 +137,15 @@ export type ViewGit = {
 	// seconds. `hint` is what is typed already. Rejects with what is wrong,
 	// such as that no model is picked.
 	generateMessage(hint: string): Promise<string>;
+	// The subjects of the branch's commits that `target` lacks, oldest first.
+	branchSubjects(target: string): Promise<string[]>;
+	// A change request's title and description from the branch's commits and
+	// its diff against `target`, by the model the user picked in settings;
+	// takes seconds. Rejects with what is wrong, such as that no model is
+	// picked.
+	generateRequest(
+		target: string,
+	): Promise<{ title: string; description: string }>;
 };
 
 // A watch on the worktree's files.
@@ -424,6 +437,12 @@ export type TypedCacheSnapshot<T> = {
 	rateLimitedUntil?: number | undefined;
 };
 
+// A project's change requests as the shared cache holds them.
+export type RequestsNews = {
+	match: SourceControlMatch | undefined;
+	snapshot: TypedCacheSnapshot<{ requests: ChangeRequest[] }>;
+};
+
 export type ConnectorClient<P extends ProtocolDefinition> = {
 	request<M extends RequestName<P>>(
 		method: M,
@@ -436,9 +455,22 @@ export type ViewConnectors = {
 	list(): Promise<readonly PluginConnector[]>;
 	// Checks a connector's installation and sign-in state anew.
 	status(connector: string): Promise<ConnectorReport>;
+	// The connector choices kept for a project: `config` holds the merge
+	// method and target branch of its change requests.
+	projectConfig(projectId: string): Promise<ProjectConnectorConfig>;
 	// Matches a project's `origin` remote (or override) to a source-control
 	// connector.
 	sourceControlFor(projectId: string): Promise<SourceControlMatch | undefined>;
+	// Watches the change requests of a project's repository, open and settled,
+	// in core's shared cache: the entry every panel, chip and badge reads, so
+	// each extra watch costs no call. `match` is undefined while the project
+	// has no source-control connector. Background priority is polled slowly,
+	// for what is not in front of the user.
+	watchRequests(
+		projectId: string,
+		listener: (news: RequestsNews) => void,
+		priority?: CachePriority,
+	): Disposable & { refresh(): Promise<void> };
 	// Typed client calling a connector's service through core.
 	client<P extends ProtocolDefinition>(
 		connector: string,
@@ -479,6 +511,8 @@ export type CheckoutContext = {
 	};
 	// Shows the panel that opens files, with the file in it.
 	openDocument(document: OpenDocument): void;
+	// Shows a page of the settings screen, such as `connectors`.
+	openSettings(page: string): void;
 	// Gives the app's list keys to the view's list while the view is in front:
 	// its panel focused or its overlay open. One list per view.
 	list(navigation: ListNavigation): Disposable;
@@ -496,7 +530,15 @@ export type CheckoutContext = {
 export type ViewContext = CheckoutContext & {
 	// The worktree the view is for.
 	readonly worktree: Worktree;
+	// The project the worktree belongs to.
+	readonly project: ViewProject;
+	// Starts finishing the worktree: the app says what that would lose and
+	// asks how far to go (docs/spec/02-worktrees.md).
+	finishWorktree(): void;
 };
+
+// The project of a view's worktree.
+export type ViewProject = Pick<Project, "id" | "name" | "defaultBranch">;
 
 // What one panel gets, in the grid of the view's worktree.
 export type PanelContext = ViewContext & {
@@ -576,6 +618,10 @@ export type ProjectPanelContext = CheckoutContext & {
 		// Opens an open worktree, or reopens and opens a settled one; one that
 		// is removed stays as it is.
 		openWorktree(worktree: string): void;
+		// Creates a worktree on a new local branch fetched from `ref` of
+		// origin, such as a change request's head, and opens it. Problems
+		// are shown by the app.
+		createWorktreeFromRef(branch: string, ref: string): void;
 	};
 	readonly providers: PanelAgents["providers"];
 	readonly usage: ProjectUsage;
@@ -662,6 +708,10 @@ export type WorktreeUsage = {
 // the open one, and everything it registered is disposed with it.
 export type FooterItemContext = {
 	readonly worktree: Worktree;
+	readonly project: ViewProject;
+	// Brings the worktree's panel of this kind into view, in whichever of its
+	// views has it, or adds it when none does.
+	showPanel(panel: string): void;
 	// The providers the loaded plugins contribute, as a panel's agents list
 	// them.
 	providers: PanelAgents["providers"];

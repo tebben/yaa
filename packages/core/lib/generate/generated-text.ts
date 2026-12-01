@@ -6,6 +6,8 @@ import {
 	branchPrompt,
 	commitPrompt,
 	generatedName,
+	requestPrompt,
+	requestText,
 	splitPatch,
 	unwrapReply,
 } from "./prompt-text.ts";
@@ -17,12 +19,14 @@ const settings = z.object(coreSettings).pick({
 	"generate.commitPrompt": true,
 	"generate.branchModel": true,
 	"generate.branchPrompt": true,
+	"generate.requestModel": true,
+	"generate.requestPrompt": true,
 });
 
 type Options = {
 	settings(): Record<string, unknown>;
 	complete(choice: ModelChoice, prompt: string): Promise<string>;
-	git: Pick<GitService, "changes" | "diff" | "subjects">;
+	git: Pick<GitService, "changes" | "diff" | "subjects" | "branchWork">;
 };
 
 const unpicked = (task: string) =>
@@ -68,6 +72,20 @@ export const createGeneratedText = ({
 				hint,
 			});
 			return unwrapReply(await complete(choice, prompt));
+		},
+		async changeRequest(dir: string, target: string) {
+			const read = settings.parse(values());
+			const choice = read["generate.requestModel"];
+			if (choice === null) throw unpicked("change requests");
+			const work = await git.branchWork(dir, target);
+			if (work.subjects.length === 0) {
+				throw new Error(`The branch has no commits beyond ${target}`);
+			}
+			const prompt = requestPrompt(read["generate.requestPrompt"], {
+				patches: splitPatch(work.patch),
+				subjects: work.subjects,
+			});
+			return requestText(await complete(choice, prompt));
 		},
 		async worktreeName(description: string) {
 			const read = settings.parse(values());

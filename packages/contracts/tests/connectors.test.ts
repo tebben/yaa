@@ -77,6 +77,7 @@ describe("connector contracts", () => {
 					author: "demo",
 					sourceBranch: "search",
 					targetBranch: "main",
+					fetchRef: "pull/12/head",
 					headSha: "abc123",
 					reviewState: "approved",
 					mergeability: "mergeable",

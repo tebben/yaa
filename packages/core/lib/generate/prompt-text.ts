@@ -57,6 +57,29 @@ export const commitPrompt = (
 		...section("Changes", fitPatches(patches)),
 	].join("\n\n");
 
+export const requestPrompt = (
+	instructions: string,
+	{
+		patches,
+		subjects,
+	}: { patches: readonly string[]; subjects: readonly string[] },
+) =>
+	[
+		instructions,
+		...section("Commit subjects, oldest first", subjects.join("\n")),
+		...section("Changes", fitPatches(patches)),
+	].join("\n\n");
+
+// A change request's title and description from the reply: its first line
+// and the rest.
+export const requestText = (reply: string) => {
+	const [first = "", ...rest] = unwrapReply(reply).split("\n");
+	return {
+		title: first.replace(/^#+\s*/, "").trim(),
+		description: rest.join("\n").trim(),
+	};
+};
+
 // The model does not see the ticket id, so it does not work it into the
 // name: `generatedName` puts it in front.
 export const branchPrompt = (instructions: string, description: string) =>

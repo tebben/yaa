@@ -11,6 +11,8 @@ export const projectRow = z.object({
 	default_branch: z.string(),
 });
 
+export type ProjectRow = z.infer<typeof projectRow>;
+
 export const worktreeRow = z
 	.object({
 		id: z.string(),

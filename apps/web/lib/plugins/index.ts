@@ -9,3 +9,4 @@ export type { MountedSection, SectionSlots } from "./plugin-sections.ts";
 export { createPlugins, type PluginsController } from "./plugins.svelte.ts";
 export { overviewScope } from "./project-panel-context.ts";
 export { shareModules } from "./shared-modules.ts";
+export { createConnectorAccess } from "./view-connectors.ts";

@@ -35,6 +35,7 @@ export const createProjectRequests = ({
 		name: await generate.worktreeName(description),
 	}),
 	"worktrees.create": (params) => worktrees.create(params),
+	"worktrees.createFromRef": (params) => worktrees.createFromRef(params),
 	"worktrees.status": ({ id }) => worktrees.status(id),
 	"worktrees.finishCheck": ({ id }) => worktrees.finishCheck(id),
 	"worktrees.finish": ({ id, action, force }) =>

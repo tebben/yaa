@@ -1,5 +1,5 @@
 import { errorMessage } from "@yaa/contracts/errors";
-import type { Worktree } from "@yaa/contracts/projects";
+import type { CreateWorktreeResult, Worktree } from "@yaa/contracts/projects";
 import { coreSettings } from "@yaa/contracts/settings";
 import type { NamingRules } from "@yaa/contracts/worktree-name";
 import * as z from "zod";
@@ -58,16 +58,16 @@ export const createWorktrees = ({
 	const find = (id: string) =>
 		projects.projects.find((project) => project.id === id);
 
-	const create = (
+	// Shows the branch as under way until core answers, then opens the
+	// worktree.
+	const start = (
 		project: string,
-		text: string,
-		base: string,
 		branch: string,
+		request: Promise<CreateWorktreeResult>,
 	) => {
 		const pending = { project, branch };
 		creating = [...creating, pending];
-		client
-			.request("worktrees.create", { project, text, base })
+		request
 			.then((result) => {
 				if ("problem" in result) report(result.problem);
 				else projects.go({ project, worktree: result.worktree.id });
@@ -76,6 +76,18 @@ export const createWorktrees = ({
 				creating = creating.filter((item) => item !== pending);
 			});
 	};
+
+	const create = (
+		project: string,
+		text: string,
+		base: string,
+		branch: string,
+	) =>
+		start(
+			project,
+			branch,
+			client.request("worktrees.create", { project, text, base }),
+		);
 
 	// Asks for the name, then creates the worktree from `base`.
 	const named = (project: string, base?: string) => {
@@ -124,6 +136,14 @@ export const createWorktrees = ({
 				}),
 			);
 		},
+		// From a ref of origin, such as a change request's head, fetched into a
+		// new local branch.
+		createFromRef: (project: string, branch: string, ref: string) =>
+			start(
+				project,
+				branch,
+				client.request("worktrees.createFromRef", { project, branch, ref }),
+			),
 		// From the default branch.
 		create: (project: string) => named(project),
 		// From a branch picked first.

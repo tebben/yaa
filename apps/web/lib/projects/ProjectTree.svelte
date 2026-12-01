@@ -4,6 +4,7 @@ import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import Folder from "@lucide/svelte/icons/folder";
 import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
 import X from "@lucide/svelte/icons/x";
+import type { RequestBadge } from "@yaa/contracts/change-requests";
 import { Icon } from "@yaa/ui";
 import type { ProjectsController } from "./projects.svelte.ts";
 import RowAction from "./RowAction.svelte";
@@ -16,7 +17,13 @@ import type { WorktreesController } from "./worktrees.svelte.ts";
 let {
 	projects,
 	worktrees: actions,
-}: { projects: ProjectsController; worktrees: WorktreesController } = $props();
+	badgeOf,
+}: {
+	projects: ProjectsController;
+	worktrees: WorktreesController;
+	// A worktree's change request, from its project and branch.
+	badgeOf(project: string, branch: string): RequestBadge | undefined;
+} = $props();
 const place = $derived(projects.place);
 </script>
 
@@ -86,6 +93,7 @@ const place = $derived(projects.place);
 							selected={place?.worktree === worktree.id}
 							busy={actions.isFinishing(worktree.id)}
 							state={projects.stateOf(worktree.id)}
+							badge={badgeOf(project.id, worktree.branch)}
 							onselect={() =>
 								projects.go({ project: project.id, worktree: worktree.id })}
 							onfinish={main

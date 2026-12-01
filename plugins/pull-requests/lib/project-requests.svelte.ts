@@ -1,0 +1,155 @@
+import {
+	checksShort,
+	checksTone,
+	localBranch,
+	reviewAnswer,
+} from "@yaa/contracts/change-requests";
+import type { ChangeRequest } from "@yaa/contracts/source-control";
+import type {
+	ProjectPanelContext,
+	ProjectSnapshot,
+	RequestsNews,
+} from "@yaa/plugin-api/ui";
+import { matchesRequest } from "../requests.ts";
+import type { Absence } from "./request-source.svelte.ts";
+
+const FILTER_KEYS = ["open", "draft", "closed"] as const;
+
+export type RequestFilter = (typeof FILTER_KEYS)[number];
+
+const FILTERS: Record<RequestFilter, (request: ChangeRequest) => boolean> = {
+	open: ({ state }) => state === "open",
+	draft: ({ state }) => state === "draft",
+	closed: ({ state }) => state === "merged" || state === "closed",
+};
+
+// The project's change requests with what to do about each: open the
+// worktree it has, or check its branch out into a new one.
+export const createProjectRequests = (panel: ProjectPanelContext) => {
+	let news = $state.raw<RequestsNews>();
+	let snapshot = $state.raw<ProjectSnapshot>();
+	let filter = $state<RequestFilter>("open");
+	let query = $state("");
+	let problem = $state<string>();
+
+	const watching = panel.connectors.watchRequests(panel.project.id, (next) => {
+		news = next;
+	});
+	panel.project.watch((next) => {
+		snapshot = next;
+	});
+
+	const requests = $derived(news?.snapshot.data?.requests ?? []);
+	const worktreeOf = (request: ChangeRequest) =>
+		snapshot?.project.worktrees.find(
+			({ branch, index }) => index > 0 && branch === localBranch(request),
+		);
+	const rows = $derived(
+		requests
+			.filter(
+				(request) => FILTERS[filter](request) && matchesRequest(request, query),
+			)
+			.sort((a, b) => b.updatedAt - a.updatedAt)
+			.map((request) => ({
+				request,
+				worktree: worktreeOf(request),
+				review: reviewAnswer(request),
+				checks: checksTone(request.checks),
+				short: checksShort(request.checks),
+			})),
+	);
+	const count = (of: RequestFilter) =>
+		requests.filter((request) => FILTERS[of](request)).length;
+
+	const absence = $derived.by((): Absence | undefined => {
+		if (news === undefined) return { kind: "loading" };
+		if (news.match === undefined) return { kind: "no-remote" };
+		const { snapshot: cached } = news;
+		if (cached.data !== undefined) return undefined;
+		if (cached.status === "error") {
+			return cached.errorKind === "auth"
+				? { kind: "signed-out", connector: news.match.connector }
+				: { kind: "failed", problem: cached.error ?? "Failed" };
+		}
+		return { kind: "loading" };
+	});
+
+	let list: HTMLElement | undefined;
+	const buttons = () => [
+		...(list?.querySelectorAll<HTMLButtonElement>("button[data-row]") ?? []),
+	];
+	const focusRow = (index: number) =>
+		buttons()[Math.min(Math.max(index, 0), buttons().length - 1)]?.focus({
+			focusVisible: true,
+		});
+	const focused = () =>
+		buttons().findIndex((button) => button === document.activeElement);
+	panel.list({
+		next: () => focusRow(focused() + 1),
+		previous: () => focusRow(focused() - 1),
+		enabled: () => !(document.activeElement instanceof HTMLInputElement),
+	});
+	panel.commands.register("pull-requests.list.refresh", () => {
+		watching.refresh().catch((reason: unknown) => {
+			problem = reason instanceof Error ? reason.message : String(reason);
+		});
+	});
+
+	return {
+		get filter() {
+			return filter;
+		},
+		setFilter(next: string) {
+			filter = FILTER_KEYS.find((key) => key === next) ?? filter;
+		},
+		get query() {
+			return query;
+		},
+		set query(text: string) {
+			query = text;
+		},
+		get rows() {
+			return rows;
+		},
+		get absence() {
+			return absence;
+		},
+		get problem() {
+			return problem;
+		},
+		get terms() {
+			return (
+				news?.match?.terms ?? {
+					singular: "pull request",
+					plural: "pull requests",
+					short: "PR",
+				}
+			);
+		},
+		count,
+		// Opens the request's worktree, or makes one on its branch.
+		act({
+			request,
+			worktree,
+		}: {
+			request: ChangeRequest;
+			worktree?: { id: string } | undefined;
+		}) {
+			if (worktree === undefined) {
+				panel.project.createWorktreeFromRef(
+					localBranch(request),
+					request.fetchRef,
+				);
+			} else {
+				panel.project.openWorktree(worktree.id);
+			}
+		},
+		signIn: () => panel.openSettings("connectors"),
+		attachList: (element: HTMLElement) => {
+			list = element;
+			return () => {
+				list = undefined;
+			};
+		},
+	};
+};

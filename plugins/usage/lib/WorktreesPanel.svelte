@@ -22,18 +22,21 @@ const wt = createWorktreesPanel(untrack(() => panel));
 		/>
 	</div>
 	<div class="columns" aria-hidden="true">
-		<span>Worktree</span><span>State</span><span class="right">Agent time</span
-		><span class="right">Tokens</span>
+		<span>Worktree</span><span>State</span><span>Request</span
+		><span class="right">Agent time</span><span class="right">Tokens</span>
 	</div>
 	<div class="body">
 		<ul {@attach wt.attachList}>
 			{#each wt.rows as row (row.id)}
-				<li><WorktreeRow {row} onopen={wt.open} /></li>
+				<li>
+					<WorktreeRow {row} request={wt.requestOf(row)} onopen={wt.open} />
+				</li>
 			{/each}
 		</ul>
 		{#if wt.hasUsage}
 			<div class="total">
 				<span>Project total</span>
+				<span class="muted">—</span>
 				<span class="muted">—</span>
 				<WorktreeUsageCells usage={wt.total} />
 			</div>
@@ -46,7 +49,7 @@ const wt = createWorktreesPanel(untrack(() => panel));
 
 <style>
 .worktrees {
-	--wt-columns: minmax(0, 1fr) 8.5rem 5.5rem 6rem;
+	--wt-columns: minmax(0, 1fr) 8.5rem 8rem 5.5rem 6rem;
 	display: flex;
 	flex-direction: column;
 	height: 100%;

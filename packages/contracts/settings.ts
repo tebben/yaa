@@ -212,6 +212,18 @@ export const coreSettings = {
 		required: true,
 		multiline: true,
 	}),
+	"generate.requestModel": modelSetting({
+		title: "Model",
+		description: "Writes the title and description of a pull or merge request.",
+	}),
+	"generate.requestPrompt": textSetting({
+		title: "Prompt",
+		description: "The commit subjects and the changes follow it.",
+		default:
+			"Write the title and description of a pull request for the changes below. Reply with the title on the first line, then the description in markdown: what changed and why, in short paragraphs or a short list. Keep the title under 72 characters.",
+		required: true,
+		multiline: true,
+	}),
 	// The key `leader` stands for in keybindings
 	// (docs/spec/01-ui-layout-theming.md, Leader menu).
 	"keyboard.leader": keySetting({
@@ -407,7 +419,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		id: "generate",
 		title: "Generated text",
 		description:
-			"Commit messages and branch names, written by a model of one of your agents.",
+			"Commit messages, branch names and pull request text, written by a model of one of your agents.",
 		groups: [
 			{
 				title: "Commit message",
@@ -416,6 +428,10 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 			{
 				title: "Branch name",
 				keys: ["generate.branchModel", "generate.branchPrompt"],
+			},
+			{
+				title: "Pull or merge request",
+				keys: ["generate.requestModel", "generate.requestPrompt"],
 			},
 		],
 	},

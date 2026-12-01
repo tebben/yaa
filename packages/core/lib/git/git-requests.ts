@@ -22,6 +22,7 @@ export type GitRequestsOptions = {
 		| "read"
 		| "change"
 		| "commit"
+		| "branchWork"
 		| "state"
 		| "perform"
 		| "cancel"
@@ -31,7 +32,7 @@ export type GitRequestsOptions = {
 		| "log"
 		| "details"
 	>;
-	generate: Pick<GeneratedText, "commitMessage">;
+	generate: Pick<GeneratedText, "commitMessage" | "changeRequest">;
 	// A worktree's fetch or push started, printed or ended.
 	task(worktree: string, task: GitTask | null): void;
 };
@@ -85,6 +86,11 @@ export const createGitRequests = ({
 		"git.generateMessage": async ({ worktree, hint }) => ({
 			message: await generate.commitMessage(pathOf(worktree), hint),
 		}),
+		"git.branchSubjects": async ({ worktree, target }) => ({
+			subjects: (await git.branchWork(pathOf(worktree), target)).subjects,
+		}),
+		"git.generateRequest": ({ worktree, target }) =>
+			generate.changeRequest(pathOf(worktree), target),
 		"git.state": ({ worktree }) =>
 			git.state(pathOf(worktree), defaultBranch(worktree)),
 		"git.run": ({ worktree, run }) => {

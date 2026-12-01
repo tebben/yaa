@@ -24,6 +24,7 @@ import {
 	createWorktrees,
 	projectCommands,
 } from "./projects/index.ts";
+import { createRequests } from "./requests/index.ts";
 import {
 	createSections,
 	pluginSectionCommands,
@@ -100,7 +101,19 @@ export const createWorkbench = (core: CoreConnection) => {
 		dock: (id) => views.docks.get(id),
 		reveal: (worktree, kind, takeOver) =>
 			views.reveal(worktree, kind, takeOver),
+		goToPanel: (worktree, kind) => views.goTo(worktree, kind),
 		project: (id) => projects.projects.find((project) => project.id === id),
+		projectOf: (worktree) =>
+			projects.projects.find(({ worktrees }) =>
+				worktrees.some(({ id }) => id === worktree),
+			),
+		openSettings: (page) => {
+			settings.show(page);
+			openSection("settings");
+		},
+		finishWorktree: (project, worktree) => worktrees.finish(project, worktree),
+		createWorktreeFromRef: (project, branch, ref) =>
+			worktrees.createFromRef(project, branch, ref),
 		openOverview: overviewOnScreen,
 		overviewDock: (id) => overview.docks.get(id),
 		watchProject: (projectId, listener) =>
@@ -308,6 +321,16 @@ export const createWorkbench = (core: CoreConnection) => {
 		run: commands.run,
 	});
 	const worktrees = createWorktrees({ client, projects, palette, report });
+	const requests = createRequests({
+		core,
+		projectOf: (worktree) =>
+			projects.projects.find((listed) =>
+				listed.worktrees.some(({ id }) => id === worktree),
+			),
+	});
+	$effect.root(() => {
+		$effect(() => requests.sync(projects.projects));
+	});
 	commands.register({
 		commands: appCommands({
 			dock,
@@ -487,6 +510,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		projects,
 		worktrees,
+		requests,
 		settings,
 		sections,
 		regions,

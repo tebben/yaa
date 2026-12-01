@@ -11,13 +11,20 @@ import {
 	resultSchema,
 	safeParse,
 } from "@yaa/contracts/protocol";
+import {
+	REQUESTS_RESOURCE,
+	sourceControlProtocol,
+} from "@yaa/contracts/source-control";
 import type { TypedCacheSnapshot, ViewConnectors } from "@yaa/plugin-api/ui";
 import type { CoreConnection } from "../core-connection.ts";
 
-export type ViewConnectorsOptions = {
+export type ConnectorAccessOptions = {
 	core: CoreConnection;
-	connectors: () => Promise<readonly PluginConnector[]>;
 	track(disposable: Disposable): Disposable;
+};
+
+export type ViewConnectorsOptions = ConnectorAccessOptions & {
+	connectors: () => Promise<readonly PluginConnector[]>;
 };
 
 const toTypedSnapshot = <
@@ -56,18 +63,19 @@ const toTypedSnapshot = <
 	return { ...base, data: parsed.data };
 };
 
-// Creates a view-scoped connector client bound to `track` so every watch and
-// listener tears down when the view closes.
-export const createViewConnectors = ({
+// What a connector client does besides listing the connectors, bound to
+// `track` so every watch and listener tears down with its owner. The app's own
+// watches, such as the left menu's, use it as views do.
+export const createConnectorAccess = ({
 	core,
-	connectors,
 	track,
-}: ViewConnectorsOptions): ViewConnectors => {
+}: ConnectorAccessOptions): Omit<ViewConnectors, "list"> => {
 	const { client, onRestart } = core;
 
-	return {
-		list: () => connectors(),
+	const access: Omit<ViewConnectors, "list" | "watchRequests"> = {
 		status: (connector) => client.request("connectors.inspect", { connector }),
+		projectConfig: (project) =>
+			client.request("connectors.projectConfig", { project }),
 		async sourceControlFor(project) {
 			const { match } = await client.request(
 				"connectors.resolveSourceControl",
@@ -215,4 +223,66 @@ export const createViewConnectors = ({
 			});
 		},
 	};
+
+	return {
+		...access,
+		watchRequests(project, listener, priority = "active") {
+			let inner: (Disposable & { refresh(): Promise<void> }) | undefined;
+			let stopped = false;
+			access.sourceControlFor(project).then(
+				(match) => {
+					if (stopped) return;
+					if (match === undefined) {
+						listener({ match, snapshot: { status: "idle" } });
+						return;
+					}
+					inner = access.watch(
+						{
+							connector: match.connector,
+							repository: match.repo.fullPath,
+							resource: REQUESTS_RESOURCE,
+							protocol: sourceControlProtocol,
+							method: "sc.listRequests",
+							params: { repo: match.repo, state: "all" },
+							priority,
+						},
+						(snapshot) => listener({ match, snapshot }),
+					);
+				},
+				(reason: unknown) => {
+					if (stopped) return;
+					listener({
+						match: undefined,
+						snapshot: {
+							status: "error",
+							error: errorMessage(reason),
+							errorKind: "error",
+						},
+					});
+				},
+			);
+			const { dispose } = track({
+				dispose() {
+					stopped = true;
+					inner?.dispose();
+				},
+			});
+			return {
+				dispose,
+				async refresh() {
+					await inner?.refresh();
+				},
+			};
+		},
+	};
 };
+
+// A view's connector client: the access above and the list of connectors,
+// with every watch and listener torn down when the view closes.
+export const createViewConnectors = ({
+	connectors,
+	...access
+}: ViewConnectorsOptions): ViewConnectors => ({
+	list: () => connectors(),
+	...createConnectorAccess(access),
+});
