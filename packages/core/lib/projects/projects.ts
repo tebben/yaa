@@ -8,6 +8,7 @@ import type {
 	Worktree,
 } from "@yaa/contracts/projects";
 import type { GitService } from "../git/git-service.ts";
+import { createRemovedStore } from "../storage/removed-store.ts";
 import { inTransaction } from "../storage/transaction.ts";
 import {
 	expandHome,
@@ -36,8 +37,8 @@ type ProjectsOptions = {
 
 // The projects in the database (docs/spec/02-worktrees.md). A project is
 // stored by its main checkout, whichever of its folders was given, and the
-// main checkout is its first worktree. Removing a project forgets its
-// worktrees and leaves every folder alone.
+// main checkout is its first worktree. Removing a project takes it and its
+// worktrees off the list, keeps their usage and leaves every folder alone.
 export const createProjects = ({
 	db,
 	git,
@@ -58,7 +59,7 @@ export const createProjects = ({
 	const insertMain = db.prepare(
 		"INSERT INTO worktrees (id, project_id, branch, path, idx, created_at) VALUES (?, ?, ?, ?, 0, ?)",
 	);
-	const deleteById = db.prepare("DELETE FROM projects WHERE id = ?");
+	const removed = createRemovedStore(db, now);
 	const listeners = new Set<() => void>();
 
 	const list = (): Project[] => {
@@ -100,7 +101,7 @@ export const createProjects = ({
 			if (selectByPath.get(checkout) !== undefined) {
 				return { problem: `${checkout} is already in the list` };
 			}
-			const id = newId();
+			let id = newId();
 			const main: Worktree = {
 				id: newId(),
 				branch: defaultBranch,
@@ -110,6 +111,8 @@ export const createProjects = ({
 			};
 			const at = now();
 			inTransaction(db, () => {
+				// A project added back takes up its id, and with it its usage.
+				id = removed.restore(checkout) ?? id;
 				insert.run(id, checkout, basename(checkout), defaultBranch, at);
 				insertMain.run(main.id, id, defaultBranch, checkout, at);
 			});
@@ -125,7 +128,7 @@ export const createProjects = ({
 			};
 		},
 		remove(id) {
-			if (Number(deleteById.run(id).changes) > 0) changed();
+			if (removed.project(id)) changed();
 		},
 		onChange(listener) {
 			listeners.add(listener);

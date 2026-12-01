@@ -4,23 +4,20 @@ import * as z from "zod";
 
 const count = z.number().int().nonnegative();
 
-// Tokens summed over turns. `cached` is what was read from and written to the
-// agent's cache, apart from `input`; `reasoning` is what the agent counts
-// apart from `output`, 0 where output holds it.
+// Tokens summed over turns, split the one way every agent allows
+// (docs/decisions/0087-one-token-figure.md): `cached` is what was read back
+// from its cache, and `fresh` every other token, input, reasoning and output.
 const usageTokens = z.object({
-	input: count,
-	output: count,
+	fresh: count,
 	cached: count,
-	reasoning: count,
 });
 
-// What the turns of one provider's agent on one model used. `agentTime` is in
-// milliseconds; `tokens` is null when none of the turns reported any, and
-// `model` when the agent named none.
+// What one provider's agent used on one model. `agentTime` is in
+// milliseconds; `tokens` is null when the agent reported none, and `model`
+// when it named none.
 export const usageGroup = z.object({
 	provider: z.string(),
 	model: z.string().nullable(),
-	turns: count,
 	agentTime: count,
 	tokens: usageTokens.nullable(),
 });

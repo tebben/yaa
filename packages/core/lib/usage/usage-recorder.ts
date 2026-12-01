@@ -1,15 +1,15 @@
 import type { AgentEvent } from "@yaa/contracts/agent-events";
 import { errorData, type Logger } from "@yaa/contracts/log";
 import type { UsageStore } from "../storage/usage-store.ts";
-import { turnUsage } from "./turn-usage.ts";
+import { workUsage } from "./work-usage.ts";
 
-export type EndedTurn = {
+export type ChatWork = {
 	worktree: string;
 	chat: string;
 	provider: string;
-	// The chat's events, the one that ended the turn last.
+	// The chat's events so far.
 	events: readonly AgentEvent[];
-	// When the turn stopped running; epoch milliseconds.
+	// When the last of them stopped the work it ends; epoch milliseconds.
 	end: number;
 };
 
@@ -22,16 +22,18 @@ type UsageRecorderOptions = {
 	log: Logger;
 };
 
-// Writes the usage table as turns end.
+// Writes the usage table as agents' work ends.
 export const createUsageRecorder = ({
 	store,
 	branch,
 	changed,
 	log,
 }: UsageRecorderOptions) => ({
-	async turnEnded({ worktree, chat, provider, events, end }: EndedTurn) {
+	// Records the work the chat's last event ended, if it ended any. The events
+	// are read before this first waits.
+	async record({ worktree, chat, provider, events, end }: ChatWork) {
 		try {
-			const used = turnUsage(events, end);
+			const used = workUsage(events, end);
 			if (used === undefined) return;
 			// Read at once: the worktree may be removed before git answers.
 			const owner = store.owner(worktree);
@@ -54,7 +56,7 @@ export const createUsageRecorder = ({
 		} catch (error) {
 			log
 				.forWorktree(worktree)
-				.error("recording a turn's usage failed", errorData(error));
+				.error("recording usage failed", errorData(error));
 		}
 	},
 });

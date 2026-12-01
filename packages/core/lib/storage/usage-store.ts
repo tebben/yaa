@@ -2,8 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 import type { UsageGroup, UsageTokens } from "@yaa/contracts/usage-protocol";
 import * as z from "zod";
 
-// One turn as the usage table keeps it. Times are in epoch milliseconds and
-// `agentTime` in milliseconds.
+// One turn, or stretch of an agent's own work, as the usage table keeps it.
+// Times are in epoch milliseconds and `agentTime` in milliseconds.
 export type UsageRow = {
 	endedAt: number;
 	project: string;
@@ -16,7 +16,7 @@ export type UsageRow = {
 	agentTime: number;
 };
 
-// Where a worktree's turns are filed, one removed since included.
+// Where a worktree's usage is filed, one removed since included.
 export type UsageOwner = {
 	project: string;
 	// The branch yaa made or removed it with.
@@ -29,7 +29,7 @@ export type UsageStore = {
 	add(row: UsageRow): void;
 	// A worktree's usage by provider and model, the most agent time first.
 	worktree(id: string): UsageGroup[];
-	// Undefined for a worktree yaa forgot, with its project.
+	// Undefined for a worktree yaa never listed.
 	owner(worktree: string): UsageOwner | undefined;
 };
 
@@ -37,26 +37,15 @@ const groupRow = z
 	.object({
 		provider: z.string(),
 		model: z.string().nullable(),
-		turns: z.number(),
 		agent_time: z.number(),
-		input: z.number().nullable(),
-		output: z.number().nullable(),
+		fresh: z.number().nullable(),
 		cached: z.number().nullable(),
-		reasoning: z.number().nullable(),
 	})
-	.transform(({ agent_time, input, output, cached, reasoning, ...group }) => ({
+	.transform(({ agent_time, fresh, cached, ...group }) => ({
 		...group,
 		agentTime: agent_time,
-		// A turn reports all of them or none.
-		tokens:
-			input === null
-				? null
-				: {
-						input,
-						output: output ?? 0,
-						cached: cached ?? 0,
-						reasoning: reasoning ?? 0,
-					},
+		// A row has both or neither.
+		tokens: fresh === null ? null : { fresh, cached: cached ?? 0 },
 	}));
 
 const ownerRow = z.object({
@@ -68,17 +57,13 @@ const ownerRow = z.object({
 export const createUsageStore = (db: DatabaseSync): UsageStore => {
 	const insert = db.prepare(
 		`INSERT INTO usage (ended_at, project_id, worktree_id, branch, chat_id,
-			provider, model, input_tokens, output_tokens, cached_tokens,
-			reasoning_tokens, agent_time)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			provider, model, fresh_tokens, cached_tokens, agent_time)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 	);
-	// `sum` passes over the turns that reported no tokens, and is null when
-	// none did.
+	// `sum` passes over the rows without tokens, and is null when none has any.
 	const selectGroups = db.prepare(
-		`SELECT provider, model, count(*) AS turns,
-			sum(agent_time) AS agent_time, sum(input_tokens) AS input,
-			sum(output_tokens) AS output, sum(cached_tokens) AS cached,
-			sum(reasoning_tokens) AS reasoning
+		`SELECT provider, model, sum(agent_time) AS agent_time,
+			sum(fresh_tokens) AS fresh, sum(cached_tokens) AS cached
 		FROM usage WHERE worktree_id = ?
 		GROUP BY provider, model
 		ORDER BY agent_time DESC, provider, model`,
@@ -98,10 +83,8 @@ export const createUsageStore = (db: DatabaseSync): UsageStore => {
 				row.chat,
 				row.provider,
 				row.model ?? null,
-				tokens?.input ?? null,
-				tokens?.output ?? null,
+				tokens?.fresh ?? null,
 				tokens?.cached ?? null,
-				tokens?.reasoning ?? null,
 				row.agentTime,
 			);
 		},

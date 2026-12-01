@@ -141,8 +141,8 @@ export const startCore = ({
 	const usageRecorder = createUsageRecorder({
 		store: usage,
 		branch: git.currentBranch,
-		// A turn found interrupted at start is written once git has answered,
-		// and any other ends once a client is there: `server` exists for both.
+		// Work found interrupted at start is written once git has answered, and
+		// any other ends once a client is there: `server` exists for both.
 		changed: (worktree) => server.emit("usage.changed", { worktree }),
 		log,
 	});
@@ -158,7 +158,7 @@ export const startCore = ({
 			settings.current().values["agents.permissionMode"],
 		store: createChatStore(db),
 		record: states.append,
-		turnEnded: (turn) => void usageRecorder.turnEnded(turn),
+		worked: (work) => void usageRecorder.record(work),
 		log,
 		agentLog: createLogger(write, "agent"),
 		// Sessions emit only after a client starts one, once `server` exists.

@@ -18,10 +18,6 @@ export const WORK_EVENTS: readonly (readonly AgentEvent["type"][])[] = [
 	["agent.waiting"],
 ];
 
-// Whether the event ends a turn, if one runs.
-export const endsTurn = ({ type }: AgentEvent): boolean =>
-	type === "turn.end" || type === "error" || type === "interrupted";
-
 // Whether a turn, or a resume, runs that nothing ended.
 export const turnUnderWay = (events: readonly AgentEvent[]) => {
 	const last = events.findLast(

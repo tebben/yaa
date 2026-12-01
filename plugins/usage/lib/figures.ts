@@ -29,24 +29,14 @@ export const formatTime = (ms: number): string => {
 	return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 };
 
-// The one figure for tokens: cached ones are told apart, since an agent's
-// cache reads would swamp the rest.
-export const headlineTokens = ({
-	input,
-	output,
-	reasoning,
-}: UsageTokens): number => input + output + reasoning;
-
 const addTokens = (
 	sum: UsageTokens | null,
 	more: UsageTokens | null,
 ): UsageTokens | null => {
 	if (sum === null || more === null) return sum ?? more;
 	return {
-		input: sum.input + more.input,
-		output: sum.output + more.output,
+		fresh: sum.fresh + more.fresh,
 		cached: sum.cached + more.cached,
-		reasoning: sum.reasoning + more.reasoning,
 	};
 };
 
@@ -60,14 +50,14 @@ export const totalUsage = (groups: readonly UsageFigures[]): UsageFigures =>
 	);
 
 // "12.4K tokens · 1.1M cached · 5m 12s"; without tokens, the time alone.
+// Cached ones are told apart, since an agent's cache reads would swamp the
+// rest.
 export const usageText = (
 	{ agentTime, tokens }: UsageFigures,
 	{ cached }: { cached: boolean },
 ): string =>
 	[
-		...(tokens === null
-			? []
-			: [`${formatCount(headlineTokens(tokens))} tokens`]),
+		...(tokens === null ? [] : [`${formatCount(tokens.fresh)} tokens`]),
 		...(cached && tokens !== null && tokens.cached > 0
 			? [`${formatCount(tokens.cached)} cached`]
 			: []),

@@ -366,27 +366,32 @@ describe("worktrees", () => {
 			model: "m",
 			agentTime: 5,
 		};
-		usage.add({
-			...turn,
-			tokens: { input: 1, output: 2, cached: 3, reasoning: 0 },
-		});
-		// One that reported no tokens still counts its time.
+		usage.add({ ...turn, tokens: { fresh: 1, cached: 3 } });
+		// Work that reported no tokens still counts its time.
 		usage.add({ ...turn, tokens: undefined });
 		await worktrees.finish(id, "deleteBranch", false);
+		const kept = [
+			{
+				provider: "claude",
+				model: "m",
+				agentTime: 10,
+				tokens: { fresh: 1, cached: 3 },
+			},
+		];
 		expect(usage.owner(id)).toEqual({
 			project: "id1",
 			branch,
 			path: undefined,
 		});
-		expect(usage.worktree(id)).toEqual([
-			{
-				provider: "claude",
-				model: "m",
-				turns: 2,
-				agentTime: 10,
-				tokens: { input: 1, output: 2, cached: 3, reasoning: 0 },
-			},
-		]);
+		expect(usage.worktree(id)).toEqual(kept);
+		// Removing the project keeps it all, and adding it back takes it up.
+		projects.remove("id1");
+		expect(usage.owner(id)?.project).toBe("id1");
+		expect(usage.owner("id2")).toMatchObject({ branch: "main" });
+		expect(usage.worktree(id)).toEqual(kept);
+		await expect(projects.add("/repo")).resolves.toMatchObject({
+			project: { id: "id1" },
+		});
 	});
 
 	it("settles a worktree, keeping it and its index, and reopens it while its folder is there", async () => {

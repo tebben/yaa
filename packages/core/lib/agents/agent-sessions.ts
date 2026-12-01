@@ -18,13 +18,12 @@ import type { SwitchedOff } from "@yaa/contracts/providers";
 import type { ToolSession } from "../agent-tools/tool-server.ts";
 import { chatEvent } from "../state/chat-event.ts";
 import type { ChatStore, StoredChat } from "../storage/chat-store.ts";
-import type { EndedTurn } from "../usage/usage-recorder.ts";
+import type { ChatWork } from "../usage/usage-recorder.ts";
 import { type AcpSession, openAcpSession } from "./acp-session.ts";
 import type { SessionOpening } from "./agent-context.ts";
 import type { AgentLaunch } from "./agent-launch.ts";
 import { type AgentProcess, startAgentProcess } from "./agent-process.ts";
 import {
-	endsTurn,
 	gone,
 	turnUnderWay,
 	WORK_EVENTS,
@@ -48,8 +47,9 @@ export type AgentSessionsOptions = {
 	store: ChatStore;
 	// Logs the events the worktree's state is derived from.
 	record(event: CoreEvent): void;
-	// A turn ended, whose usage is recorded.
-	turnEnded(turn: EndedTurn): void;
+	// A chat has another event, which may end work whose usage is recorded.
+	// The events are the chat's own list: read them before returning.
+	worked(work: ChatWork): void;
 	log: Logger;
 	// For the lines agents write to stderr.
 	agentLog: Logger;
@@ -92,7 +92,7 @@ export const createAgentSessions = ({
 	defaultPermissionMode,
 	store,
 	record,
-	turnEnded,
+	worked,
 	log,
 	agentLog,
 	emit,
@@ -114,15 +114,13 @@ export const createAgentSessions = ({
 		if (chats.get(id) === chat) store.append(id, seq, event);
 		const logged = chatEvent({ worktree: chat.worktree, chat: id }, event);
 		if (logged !== undefined) record(logged);
-		if (endsTurn(event)) {
-			turnEnded({
-				worktree: chat.worktree,
-				chat: id,
-				provider: chat.provider,
-				events: [...chat.events],
-				end: event.at,
-			});
-		}
+		worked({
+			worktree: chat.worktree,
+			chat: id,
+			provider: chat.provider,
+			events: chat.events,
+			end: event.at,
+		});
 		emit({
 			sessionId: id,
 			worktree: chat.worktree,
@@ -156,7 +154,7 @@ export const createAgentSessions = ({
 			...(interrupted ? [{ type: "interrupted" as const }] : []),
 			...gone(last),
 		];
-		// A turn cut off like this ran until the last that was heard of it, not
+		// Work cut off like this ran until the last that was heard of it, not
 		// until now.
 		const heard = interrupted ? store.events(id) : [];
 		for (const event of over) {
@@ -164,7 +162,7 @@ export const createAgentSessions = ({
 		}
 		const end = heard.at(-1)?.at;
 		if (end !== undefined) {
-			turnEnded({
+			worked({
 				worktree,
 				chat: id,
 				provider,

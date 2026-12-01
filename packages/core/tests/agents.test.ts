@@ -97,7 +97,7 @@ describe("openAcpSession with the fake agent", () => {
 		expect(events.at(-1)).toMatchObject({
 			type: "turn.end",
 			stopReason: "end_turn",
-			tokens: { input: 1800, output: 550, total: 2350 },
+			tokens: { input: 1800, output: 550, total: 14_350 },
 		});
 		const message = events
 			.flatMap((event) => (event.type === "message" ? event.text : []))

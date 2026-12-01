@@ -16,19 +16,19 @@ describe("formatting", () => {
 });
 
 describe("usage totals", () => {
-	const tokens = { input: 10_000, output: 2000, cached: 0, reasoning: 400 };
+	const tokens = { fresh: 12_400, cached: 0 };
 	const told = { agentTime: 60_000, tokens };
 	const untold = { agentTime: 5000, tokens: null };
 
 	it("adds up time and the tokens that were reported", () => {
 		expect(totalUsage([told, untold, told])).toEqual({
 			agentTime: 125_000,
-			tokens: { input: 20_000, output: 4000, cached: 0, reasoning: 800 },
+			tokens: { fresh: 24_800, cached: 0 },
 		});
 		expect(totalUsage([untold]).tokens).toBeNull();
 	});
 
-	it("heads with input, output and reasoning, and lists cached apart", () => {
+	it("heads with the fresh tokens and lists cached apart", () => {
 		const cached = { ...told, tokens: { ...tokens, cached: 1_100_000 } };
 		expect(usageText(cached, { cached: false })).toBe("12.4K tokens · 1m 0s");
 		expect(usageText(cached, { cached: true })).toBe(
