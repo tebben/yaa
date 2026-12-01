@@ -187,7 +187,7 @@ export const tokenValues = {
 	"spacing-modal-inset": "32px",
 	"spacing-tab": "240px",
 	"spacing-pager": "32px",
-	"spacing-reading": "768px",
+	"spacing-reading": "880px",
 	"color-chrome": "#0b0d12",
 	"color-grid": "#1a1e27",
 	"color-menu": "#0f1218",

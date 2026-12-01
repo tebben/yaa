@@ -76,6 +76,13 @@
 				"reveal": true
 			},
 			{
+				"id": "chat.thinking",
+				"title": "Expand or fold thinking",
+				"category": "Chat",
+				"panel": "chat",
+				"reveal": true
+			},
+			{
 				"id": "chat.stop",
 				"title": "Stop the turn",
 				"category": "Chat",
@@ -118,6 +125,24 @@
 				"panel": "chat"
 			}
 		],
+		"settings": {
+			"title": "Chat",
+			"description": "How chats show what the agent does.",
+			"icon": "icon.svg",
+			"groups": [
+				{
+					"title": "Transcript",
+					"settings": {
+						"chat.expandThinking": {
+							"type": "boolean",
+							"title": "Expand thinking",
+							"description": "Show the agent's thinking in full, in every chat.",
+							"default": false
+						}
+					}
+				}
+			]
+		},
 		"keybindings": [
 			{
 				"key": "enter",
@@ -245,6 +270,11 @@
 			{
 				"key": "leader a f",
 				"command": "chat.attach",
+				"global": true
+			},
+			{
+				"key": "leader a t",
+				"command": "chat.thinking",
 				"global": true
 			},
 			{

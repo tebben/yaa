@@ -22,7 +22,8 @@ export const createProviderPicker = ({
 }: ProviderPickerOptions) => {
 	let selected = $state(0);
 	let list = $state.raw<HTMLElement>();
-	let wantedFocus = false;
+	// State, so that asking before the list is mounted runs the effect again.
+	let wantedFocus = $state(false);
 
 	const buttons = () => [
 		...(list?.querySelectorAll<HTMLButtonElement>("button[data-provider]") ??
@@ -65,21 +66,14 @@ export const createProviderPicker = ({
 		},
 		// Pre-selects `preferred` (when listed) and focuses it once mounted.
 		open(preferred?: string) {
-			const index =
+			selected =
 				preferred === undefined
 					? 0
 					: Math.max(
 							providers.listed.findIndex(({ id }) => id === preferred),
 							0,
 						);
-			selected = index;
 			wantedFocus = true;
-			if (list !== undefined && providers.listed.length > 0) {
-				wantedFocus = false;
-				void tick().then(() => {
-					focusRow(index, true);
-				});
-			}
 		},
 		// Moves through the providers, wrapping around like Menu and Palette.
 		step(direction: 1 | -1) {

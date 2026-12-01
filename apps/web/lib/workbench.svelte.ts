@@ -60,6 +60,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		// Panels render only after `settings` exists.
 		settings: {
 			watch: (listener) => settings.watch(listener),
+			set: (key, value) => settings.set(key, value),
 			get loaded() {
 				return settings.loaded;
 			},
