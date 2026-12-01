@@ -52,7 +52,7 @@ A plugin is a folder with a manifest (`plugin.json`: id, version, activation eve
 - **Shown file** (UI): a panel that opens files says which it has on screen, and any panel can follow it, as the files tree does.
 - **Lists** (UI): a panel or overlay gives the app's list keys its list while it is in front, saying when they are not its own, such as in a text area.
 - **Command keys** (UI): a panel can read a command's current keybindings, including user overrides, to show them in tooltips.
-- **Settings** (UI): a panel watches every setting's value, its plugin's among them, called at once and after each change; a panel renders only once they are read.
+- **Settings** (UI): a panel watches every setting's value, its plugin's among them, called at once and after each change; a panel renders only once they are read. A view writes its own plugin's settings, and no others.
 - **Agent sessions** (UI): a panel lists the providers and their state, follows its worktree's sessions with their events, starts one, sends prompts, cancels, restarts its agent, runs a provider's sign-in in a terminal, changes config options and answers permission requests and questions. It also follows and sets the worktree's active chat. It can also have the system's file picker choose files (`docs/decisions/0034-chat-plugin.md`).
 - **Agent context** (UI): a panel watches what the providers find for its worktree and what is switched off at each layer, and changes that (`09-mcp-skills.md`). It talks to core directly.
 - **Annotations** (UI): a panel follows its worktree's annotations, adds, changes and removes them, and sends the open ones to the active chat (`06-git-review-pr.md`). It talks to core directly.

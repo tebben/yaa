@@ -8,7 +8,8 @@ import ToolRow from "./ToolRow.svelte";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
 
 // What the agent did between its words, as rows: open while it works, and one
-// line once it has gone on to write, which opens on request.
+// line once it has gone on to write, which opens on request. With thinking
+// expanded, a group that holds some stays open.
 let {
 	block,
 	active,
@@ -22,7 +23,12 @@ let {
 
 // A group shares its first item's number, so its own state is kept apart.
 const key = $derived(-block.key - 1);
-const open = $derived(view.isOpen(key, active));
+const unfolded = $derived(
+	active ||
+		(view.expandThinking &&
+			block.items.some(({ kind }) => kind === "thinking")),
+);
+const open = $derived(view.isOpen(key, unfolded));
 const took = $derived(formatDuration(duration(block.items)));
 </script>
 
@@ -32,7 +38,7 @@ const took = $derived(formatDuration(duration(block.items)));
 		class="summary"
 		data-nav
 		aria-expanded={open}
-		onclick={() => view.toggle(key, active)}
+		onclick={() => view.toggle(key, unfolded)}
 	>
 		<Icon icon={open ? ChevronDown : ChevronRight} />
 		<span class="what">

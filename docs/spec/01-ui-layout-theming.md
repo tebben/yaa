@@ -101,7 +101,7 @@ Each follows the leader. A capital is the letter with Shift. A panel's own keys 
 
 | Group | Keys |
 | --- | --- |
-| a agent | n new chat, s switch chat, i write a message, m model, e thinking effort, o mode, f attach files, x stop the turn, r restart the agent |
+| a agent | n new chat, s switch chat, i write a message, m model, e thinking effort, o mode, f attach files, t expand or fold thinking, x stop the turn, r restart the agent |
 | b buffer (editor tabs) | n next, p previous, d close, u reopen closed, k keep open |
 | c code (editor) | m Markdown read view or SVG image, o table of contents; in the merge view: n next conflict, p previous, h take current, l take incoming, b take both, r mark resolved |
 | d debug | d go to panel, l filter by level, s by source, w by worktree |

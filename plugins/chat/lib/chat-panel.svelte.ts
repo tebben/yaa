@@ -23,6 +23,7 @@ import { createTranscriptView } from "./transcript-view.svelte.ts";
 // effort.
 const CATEGORIES = ["permissions", "mode", "model", "thought_level"] as const;
 type Category = (typeof CATEGORIES)[number];
+const EXPAND_THINKING = "chat.expandThinking";
 
 // The chat panel: the worktree's chats, the one on screen, and the panel's
 // commands. Call while the component sets up.
@@ -55,7 +56,17 @@ export const createChatPanel = (panel: PanelContext) => {
 	const pickingProvider = $derived(shown === undefined && sessions.read);
 	const session = () => shown;
 	const composer = createComposer({ panel, session, failed });
-	const view = createTranscriptView({ panel, session, failed });
+	// Whether thinking shows unfolded, in every chat.
+	let expandThinking = $state(false);
+	panel.settings.watch((values) => {
+		expandThinking = values[EXPAND_THINKING] === true;
+	});
+	const view = createTranscriptView({
+		panel,
+		session,
+		expandThinking: () => expandThinking,
+		failed,
+	});
 
 	const show = (id: string) => {
 		failure = undefined;
@@ -126,8 +137,10 @@ export const createChatPanel = (panel: PanelContext) => {
 
 	// The picker whose menu is open.
 	let menu = $state<Category>();
+	// Without choices to list, the command ends in the prompt, as a pick does.
 	const openMenu = (category: Category) => {
-		if (optionOf(category)?.choices !== undefined) menu = category;
+		if (optionOf(category)?.choices === undefined) composer.focus();
+		else menu = category;
 	};
 	const selectOption = (category: Category, value: string) => {
 		const id = shown?.id;
@@ -155,7 +168,13 @@ export const createChatPanel = (panel: PanelContext) => {
 	const restart = () => {
 		if (shown === undefined) return;
 		failure = undefined;
+		composer.focus();
 		panel.agents.restart(shown.id).catch(failed);
+	};
+
+	const toggleThinking = () => {
+		panel.settings.set(EXPAND_THINKING, !expandThinking);
+		composer.focus();
 	};
 
 	// Escape stops the agent; registered only while it works.
@@ -163,6 +182,7 @@ export const createChatPanel = (panel: PanelContext) => {
 		const id = shown && isWorking(shown.transcript) ? shown.id : undefined;
 		if (id === undefined) return;
 		const stop = panel.commands.register("chat.stop", () => {
+			composer.focus();
 			panel.agents.cancel(id).catch(failed);
 		});
 		return () => stop.dispose();
@@ -212,6 +232,7 @@ export const createChatPanel = (panel: PanelContext) => {
 		"chat.slash": () => composer.slash(),
 		"chat.attach": () => void composer.pickFiles(),
 		"chat.restart": restart,
+		"chat.thinking": toggleThinking,
 		"chat.permissions": () => openMenu("permissions"),
 		"chat.mode": () => openMenu("mode"),
 		"chat.model": () => openMenu("model"),

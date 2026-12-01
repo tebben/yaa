@@ -105,6 +105,12 @@ export const createViewContext = ({
 		list: (navigation) => track(lists.register(worktree.id, view, navigation)),
 		settings: {
 			watch: (listener) => track(settings.watch(listener)),
+			set(key, value) {
+				if (!key.startsWith(`${plugin}.`)) {
+					throw new Error(`Plugin ${plugin} cannot write the setting ${key}`);
+				}
+				settings.set(key, value);
+			},
 		},
 	};
 

@@ -10,6 +10,8 @@ import type { Session } from "./sessions.svelte.ts";
 type TranscriptViewOptions = {
 	panel: PanelContext;
 	session(): Session | undefined;
+	// Whether thinking shows unfolded unless folded by hand.
+	expandThinking(): boolean;
 	failed(reason: unknown): void;
 };
 
@@ -18,6 +20,7 @@ type TranscriptViewOptions = {
 export const createTranscriptView = ({
 	panel,
 	session,
+	expandThinking,
 	failed,
 }: TranscriptViewOptions) => {
 	// The entries opened or closed by hand.
@@ -61,6 +64,9 @@ export const createTranscriptView = ({
 		review(path: string) {
 			const found = worktreeFile(path, root);
 			if (found !== undefined) review(found).catch(failed);
+		},
+		get expandThinking() {
+			return expandThinking();
 		},
 		isOpen: (key: number, otherwise: boolean) =>
 			toggled.get(entry(key)) ?? otherwise,
