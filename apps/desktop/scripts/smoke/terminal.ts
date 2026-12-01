@@ -5,11 +5,14 @@ import { z } from "zod";
 import { type Connection, evaluate } from "../cdp.ts";
 import { poll } from "./app.ts";
 import { CTRL } from "./editor.ts";
-import { ENTER, type Key, press, type, waitFor } from "./page.ts";
+import { clickElement, ENTER, type Key, press, type, waitFor } from "./page.ts";
 import { DOCK } from "./panels.ts";
 
 // Optional, as after a reload no dock is there for a moment.
 export const TERMINAL_INPUT = `(${DOCK})?.querySelector(".xterm textarea")`;
+export const NEW_TERMINAL = `(${DOCK}).querySelector('button[aria-label="New terminal"]')`;
+export const terminalTabs = (count: number) =>
+	`(${DOCK})?.querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]').length === ${count}`;
 export const CLOSE_WORD: Key = {
 	key: "w",
 	code: "KeyW",
@@ -59,4 +62,17 @@ export const useTerminal = async (page: Connection, dataDir: string) => {
 			: undefined,
 	);
 	await runInTerminal(page, 'echo "$SMOKE"', out("same"), "same\n");
+	// Wait for the 500 ms cwd check to update the tab label before clicking + next to it.
+	await waitFor(
+		page,
+		`(${DOCK})?.querySelector('[role="tablist"][aria-label="Terminals"] [role="tab"]')?.textContent.includes("inner")`,
+	);
+	await clickElement(page, NEW_TERMINAL);
+	await waitFor(page, `${terminalTabs(2)} && ${TERMINAL_INPUT}`);
+	const firstTab = `(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')[0]`;
+	await clickElement(page, firstTab);
+	await waitFor(
+		page,
+		`${firstTab}?.getAttribute("aria-selected") === "true" && document.activeElement === ${TERMINAL_INPUT}`,
+	);
 };
