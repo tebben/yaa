@@ -81,7 +81,7 @@ Drawn as a **branch graph**: the project's trunk runs down from under its chevro
 Rendered markdown, in the chat and the editor's read view, is one style, `yaa-prose` in `packages/ui`: line height `leading.prose`, 12px between blocks and more above a heading, headings in semibold (`heading`, `title`, `lg`, then body size), inline code and quotes on `raised`, code blocks on `chrome` with a hairline. It sits in a column at most `size.reading` wide.
 
 ## Chat type
-The chat is set a step below the rest of the app: text at `sm` with `leading.tight`, the agent's markdown at `leading.prose`, activity rows, strips and the composer's menu buttons at `2xs`, and figures and notes at `3xs`, with 12px icons beside them. At the composer's bottom right each figure (MCP servers, skills, context) is an icon with its value 4px apart, and the figures and send are 12px apart.
+The chat is set a step below the rest of the app: text at `sm` with `leading.tight`, the agent's markdown at `leading.prose`, activity rows, strips and the composer's menu buttons at `2xs`, and figures and notes at `3xs`, with 12px icons beside them. At the composer's bottom right each figure (non-zero MCP servers and skills, and context) is an icon with its value 4px apart in tabular figures, 10px between figures, separated from the action buttons by a hairline.
 
 ## Chat transcript
 What the user sent is a bubble at the right of the column: `selection` background, `radius.bubble` with the corner at its lower right `radius.control`, at most 80% of the column. The agent's text has no background.
@@ -97,7 +97,7 @@ A line under the last message of a response in `textMuted` at `xs`, hidden until
 - Queued messages as strips joined to the top of the composer, `menu` coloured with a hairline, each with its first line, Steer now (where the agent takes it), change and remove. The prompt's placeholder says Enter queues and, where it steers, Ctrl+Enter steers. A steered message is a bubble with a muted line under it.
 - Edited-files bar with a Review action: a strip joined to the composer's top as the queued messages are, above them, with the count, `+n -m` and a list that opens, a file icon and path on each row.
 - While the agent works or waits, a muted line at `2xs` above it, with a spinning arc in `running`.
-- Rounded (`radius.composer`) on `raised`. Under the text: attach, a menu button for each of permissions, mode, model and effort (a ghost button with its value and a chevron, whose menu opens upward from it as an overlay: the description under each value, the agent's note at its right, the current one checked), the counts of MCP servers and skills, the context meter ring, and a round send button in `accent`, which turns into stop while running.
+- Rounded (`radius.composer`) on `raised`, with a quiet resting border (brightened on hover and `focus` while focused) and a two-line minimum input height. Under the text: attach, a hairline, a menu button for each of permissions, mode, model and effort (a ghost button with its value and a chevron, whose menu opens upward from it as an overlay: the description under each value, the agent's note at its right, the current one checked), the non-zero counts of MCP servers and skills, the context meter ring, a hairline, and a rounded-square (`radius.control`) send button — dimmed while empty, `accent` when ready, a solid-square stop button while running, and both stop and queue when a follow-up is being written during a turn.
 - Drafts survive switching worktrees.
 
 ## State colours

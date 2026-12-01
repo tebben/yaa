@@ -39,6 +39,7 @@ const detail = $derived(
 	gap: var(--spacing-1);
 	color: var(--color-text-muted);
 	font-size: var(--text-3xs);
+	font-variant-numeric: tabular-nums;
 }
 
 svg {
@@ -50,7 +51,7 @@ svg {
 
 circle {
 	fill: none;
-	stroke-width: 2.5;
+	stroke-width: 2.2;
 }
 
 .track {

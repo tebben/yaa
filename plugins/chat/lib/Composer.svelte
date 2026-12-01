@@ -78,7 +78,7 @@ const activity = $derived(activityLabel(transcript));
 					</div>
 				{/if}
 				<textarea
-					rows="1"
+					rows="2"
 					placeholder={transcript.running
 						? transcript.steering
 							? "Queue a follow-up. Ctrl Enter sends it into the turn."
@@ -140,10 +140,16 @@ form {
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-2);
-	padding: var(--spacing-3) var(--spacing-2_5) var(--spacing-2);
-	border: 1px solid var(--color-border-strong);
+	padding: var(--spacing-3) var(--spacing-1_5) var(--spacing-1_5);
+	border: 1px solid
+		color-mix(in srgb, var(--color-border-strong) 55%, var(--color-border));
 	border-radius: var(--radius-composer);
 	background: var(--color-raised);
+	transition: border-color 120ms ease;
+}
+
+.box:hover {
+	border-color: var(--color-border-strong);
 }
 
 .box:focus-within {
@@ -154,9 +160,11 @@ form {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--spacing-1);
+	padding-inline: var(--spacing-1_5);
 }
 
 textarea {
+	min-height: calc(var(--leading-tight) * 2);
 	padding-inline: var(--spacing-1_5);
 	field-sizing: content;
 	max-height: calc(var(--spacing-row) * 8);

@@ -35,32 +35,49 @@ let {
 	onselect: (category: PickerCategory, value: string) => void;
 	onstop: () => void;
 } = $props();
+
+const mcpCount = $derived(transcript.context?.mcpServers.length ?? 0);
+const skillCount = $derived(transcript.context?.skills.length ?? 0);
 </script>
 
 <div class="bar">
 	<IconButton icon={Plus} label="Attach files" onclick={composer.pickFiles} />
-	<OptionMenus
-		{pickers}
-		{keys}
-		{onmenu}
-		{onselect}
-		restoreFocus={composer.focus}
-	/>
+	{#if pickers.length > 0}
+		<span class="divider" aria-hidden="true"></span>
+		<OptionMenus
+			{pickers}
+			{keys}
+			{onmenu}
+			{onselect}
+			restoreFocus={composer.focus}
+		/>
+	{/if}
 	<div class="end">
-		{#if transcript.context}
-			{@const { mcpServers, skills } = transcript.context}
-			<span class="counts" title={`${mcpServers.length} MCP servers loaded`}>
-				<Icon icon={Plug} />{mcpServers.length}
-			</span>
-			<span class="counts" title={`${skills.length} skills loaded`}>
-				<Icon icon={Sparkles} />{skills.length}
-			</span>
-		{/if}
-		{#if transcript.usage}
-			<ContextMeter usage={transcript.usage} />
+		{#if mcpCount > 0 || skillCount > 0 || transcript.usage !== undefined}
+			<div class="telemetry">
+				{#if mcpCount > 0}
+					<span class="counts" title={`${mcpCount} MCP servers loaded`}>
+						<Icon icon={Plug} />{mcpCount}
+					</span>
+				{/if}
+				{#if skillCount > 0}
+					<span class="counts" title={`${skillCount} skills loaded`}>
+						<Icon icon={Sparkles} />{skillCount}
+					</span>
+				{/if}
+				{#if transcript.usage}
+					<ContextMeter usage={transcript.usage} />
+				{/if}
+			</div>
+			<span
+				class={["divider", transcript.usage === undefined && "counts-only"]}
+				aria-hidden="true"
+			></span>
 		{/if}
 		<SendButton
 			running={isWorking(transcript)}
+			queueing={transcript.running}
+			canSend={composer.hasDraft}
 			hint={keys("chat.send")}
 			onsend={composer.send}
 			{onstop}
@@ -76,12 +93,28 @@ let {
 	gap: var(--spacing-0_5);
 }
 
+.divider {
+	flex: none;
+	width: 1px;
+	height: var(--spacing-3_5);
+	margin-inline: var(--spacing-1);
+	background: color-mix(in srgb, var(--color-border-strong) 65%, transparent);
+}
+
 .end {
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: var(--spacing-3);
+	gap: var(--spacing-1_5);
 	margin-left: auto;
+}
+
+.telemetry {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-2_5);
+	padding-right: var(--spacing-0_5);
+	font-variant-numeric: tabular-nums;
 }
 
 .counts {
@@ -94,7 +127,8 @@ let {
 
 /* What the context holds gives way when the panel is narrow. */
 @container (max-width: 28rem) {
-	.counts {
+	.counts,
+	.counts-only {
 		display: none;
 	}
 }
