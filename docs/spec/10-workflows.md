@@ -41,6 +41,7 @@ Every run carries a context object: the trigger payload (ticket, PR), the worktr
 
 - *Review a PR:* manual trigger on a PR, create worktree from the PR branch, agent prompt with a review prompt, approval step, post the review as a PR comment.
 - *Pick up a ticket:* sensor sees an assigned Jira ticket, create worktree, agent prompt with the ticket text, shell step runs the project check command, git step commits and pushes, source control step creates the MR, notify. Reviewing the plan or the commit can be marked `review` and the rest `auto`.
+- *Keep the ticket's status:* event triggers move a worktree's Jira ticket to In progress when the worktree is created from it, and to In review when its change request opens (`04-connectors.md`).
 
 **Guardrails for unattended runs (proposed)**
 
