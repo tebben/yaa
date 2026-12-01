@@ -163,4 +163,12 @@ export const migrations: Migrations = [
 	UPDATE worktrees SET own_permission_mode = NULLIF(permission_mode, 'ask');
 	ALTER TABLE worktrees DROP COLUMN permission_mode;
 	ALTER TABLE worktrees RENAME COLUMN own_permission_mode TO permission_mode;`,
+	// 16: app-wide values a plugin keeps outside any worktree, such as for a
+	// top-level section (docs/spec/03-plugins.md).
+	`CREATE TABLE plugin_app_storage (
+		plugin TEXT NOT NULL,
+		key TEXT NOT NULL,
+		value TEXT NOT NULL,
+		PRIMARY KEY (plugin, key)
+	) STRICT;`,
 ];

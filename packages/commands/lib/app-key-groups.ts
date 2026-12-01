@@ -16,6 +16,7 @@ export const appKeyGroups = {
 	"leader r": { title: "review", tone: "orange" },
 	"leader s": { title: "search", tone: "green" },
 	"leader t": { title: "terminal", tone: "green" },
+	"leader tab": { title: "sections", tone: "blue" },
 	"leader u": { title: "app", tone: "blue" },
 	"leader v": { title: "views", tone: "blue" },
 	"leader w": { title: "worktree", tone: "purple" },

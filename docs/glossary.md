@@ -3,6 +3,7 @@
 One line per term. Code, specs and agents use these names; add a term when a new concept needs a fixed name.
 
 - **Project:** a git repository added to yaa by folder.
+- **Section:** a top-level part of the app in the left rail, with its own icon, optional left menu and content area, such as Projects, Settings or a plugin's own feature.
 - **Worktree:** a git worktree of a project; the unit of work, with its own branch, panels, terminals, chats and usage.
 - **View:** one of a project's named grids of panels, which its worktrees share.
 - **Panel:** a plugin's part of the grid, such as the editor; a worktree has at most one of a kind, shown by every view that has the kind.

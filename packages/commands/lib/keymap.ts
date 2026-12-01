@@ -8,6 +8,8 @@ export type Runnable = {
 	panel?: string | undefined;
 	// The overlay a command runs in, if it runs in one.
 	overlay?: string | undefined;
+	// The section a command runs in, if it runs in one.
+	section?: string | undefined;
 };
 
 type Entry = {
@@ -71,9 +73,10 @@ const focused = (context: Context, panel: string) =>
 	context["focus.region"] === "dock" && context["panel.kind"] === panel;
 
 // Whether the binding of a command that runs somewhere reaches it from here.
-const inReach = (context: Context, { panel, overlay }: Runnable) => {
+const inReach = (context: Context, { panel, overlay, section }: Runnable) => {
 	if (panel !== undefined) return focused(context, panel);
-	return overlay === undefined || context["overlay.id"] === overlay;
+	if (overlay !== undefined) return context["overlay.id"] === overlay;
+	return section === undefined || context["section.id"] === section;
 };
 
 const compile = (binding: Keybinding, user: boolean): Entry => {
@@ -146,7 +149,7 @@ export const createKeymap = (
 				if (!entry.global && !inReach(context, target)) continue;
 				// The user's come first in the list.
 				if (entry.user) return entry.command;
-				const scoped = target.panel ?? target.overlay;
+				const scoped = target.panel ?? target.overlay ?? target.section;
 				if (!entry.global && scoped !== undefined) own ??= entry.command;
 				first ??= entry.command;
 			}

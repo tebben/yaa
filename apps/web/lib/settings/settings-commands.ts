@@ -6,42 +6,38 @@ import { themeSource } from "./theme-source.ts";
 
 type SettingsCommandsOptions = {
 	settings: SettingsController;
-	// Shows the left menu, which lists the settings pages, and moves focus
-	// into it once it is there.
-	enterMenu(): void;
-	// Moves focus back to where the app shows its projects.
-	leave(): void;
+	// Switches to Settings, shows the left menu, and focuses it.
+	openSettings(): void;
+	// Returns from Settings to the previous section.
+	closeSettings(): void;
 	// Opens the palette on a list to pick from.
 	pick(source: PaletteSource): void;
 };
 
-// Opening and closing the settings screen, where one key does both: each
+// Opening and closing the settings section, where one key does both: each
 // command holds only in its state. And picking a theme.
 export const settingsCommands = ({
 	settings,
-	enterMenu,
-	leave,
+	openSettings,
+	closeSettings,
 	pick,
 }: SettingsCommandsOptions): Command[] => [
 	{
 		id: "settings.open",
 		title: "Open settings",
 		category: "Preferences",
-		when: "!settings.open",
+		when: "section.id != settings",
 		run: () => {
 			settings.show();
-			enterMenu();
+			openSettings();
 		},
 	},
 	{
 		id: "settings.close",
 		title: "Close settings",
 		category: "Preferences",
-		when: "settings.open",
-		run: () => {
-			settings.close();
-			leave();
-		},
+		when: "section.id == settings",
+		run: closeSettings,
 	},
 	{
 		id: "theme.select",

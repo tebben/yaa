@@ -1,11 +1,4 @@
 import type { Worktree } from "@yaa/contracts/projects";
-import {
-	type Disposable,
-	eventSchema,
-	ProtocolError,
-	resultSchema,
-	safeParse,
-} from "@yaa/contracts/protocol";
 import type {
 	OpenDocument,
 	PanelSettings,
@@ -14,6 +7,11 @@ import type {
 import type { ListViews } from "../commands/index.ts";
 import type { CoreConnection } from "../core-connection.ts";
 import type { PanelHandlers } from "./panel-handlers.ts";
+import {
+	createPluginBackend,
+	createPluginSettings,
+	createTracking,
+} from "./plugin-backend.ts";
 import type { ViewWorktrees } from "./view-worktree.ts";
 
 export type ViewContextOptions = {
@@ -48,48 +46,12 @@ export const createViewContext = ({
 	declared,
 	worktree,
 }: ViewContextOptions) => {
-	const registered = new Set<Disposable>();
-	const track = (disposable: Disposable): Disposable => {
-		registered.add(disposable);
-		return {
-			dispose() {
-				if (registered.delete(disposable)) disposable.dispose();
-			},
-		};
-	};
+	const { track, dispose } = createTracking();
 
 	const context: ViewContext = {
 		...worktrees({ plugin, worktree: worktree.id, track }),
 		worktree,
-		backend: (protocol) => ({
-			async request(method, params) {
-				const reply = await client.request("plugins.call", {
-					plugin,
-					method,
-					params,
-				});
-				const parsed = safeParse(resultSchema(protocol, method), reply.result);
-				if (parsed.success) return parsed.data;
-				throw new ProtocolError(
-					"invalid_result",
-					`Invalid result for ${method}: ${parsed.error.message}`,
-				);
-			},
-			subscribe(event, listener) {
-				const schema = eventSchema(protocol, event);
-				return track(
-					client.subscribe("plugins.event", (sent) => {
-						if (sent.plugin !== plugin || sent.event !== event) return;
-						const parsed = safeParse(schema, sent.payload);
-						// The plugin is both ends: a bad payload is its bug.
-						if (!parsed.success) throw parsed.error;
-						listener(parsed.data);
-					}),
-				);
-			},
-			onRestart: (listener) =>
-				track(client.subscribe("plugins.reset", () => listener())),
-		}),
+		backend: createPluginBackend(client, plugin, track),
 		commands: {
 			keysFor,
 			register(command, handler) {
@@ -103,23 +65,8 @@ export const createViewContext = ({
 		},
 		openDocument,
 		list: (navigation) => track(lists.register(worktree.id, view, navigation)),
-		settings: {
-			watch: (listener) => track(settings.watch(listener)),
-			set(key, value) {
-				if (!key.startsWith(`${plugin}.`)) {
-					throw new Error(`Plugin ${plugin} cannot write the setting ${key}`);
-				}
-				settings.set(key, value);
-			},
-		},
+		settings: createPluginSettings(settings, plugin, track),
 	};
 
-	return {
-		context,
-		track,
-		dispose() {
-			for (const disposable of registered) disposable.dispose();
-			registered.clear();
-		},
-	};
+	return { context, track, dispose };
 };

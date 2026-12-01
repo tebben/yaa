@@ -2,9 +2,8 @@
 import type { Snippet } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
-// The left menu's frame; the project list or the settings pages fill it. `region` makes it a
-// place keyboard focus can move to. The header holds the button that hides
-// and shows it. `label` names what it lists.
+// The left drawer inside the navigation column; the active section fills it.
+// `region` makes it a place keyboard focus can move to, and `label` names it.
 let {
 	region,
 	label,
@@ -17,7 +16,7 @@ let {
 </script>
 
 <nav
-	class="yaa-focus-region col-start-1 row-start-2 flex min-h-0 w-menu flex-col border-r border-border bg-menu py-2"
+	class="yaa-focus-region flex min-h-0 w-menu flex-col bg-menu py-1"
 	aria-label={label}
 	{@attach region}
 >

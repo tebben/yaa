@@ -138,18 +138,34 @@ export const createTabScroll = (
 					revealTab(widths, room, Math.max(first + step, 0), undefined),
 				);
 			};
-			// A tab that gets focus is brought into sight.
+			// Clicking a tab selects it via `onclick`, whose active-tab effect reveals
+			// it afterward; scrolling during `pointerdown` would slide the button out
+			// from under the pointer before `click` fires.
+			let pointing = false;
+			const startPointer = () => {
+				pointing = true;
+			};
+			const endPointer = () => {
+				pointing = false;
+			};
+			// A tab that gets keyboard or programmatic focus is brought into sight.
 			const focused = (event: FocusEvent) => {
-				if (!(event.target instanceof Element)) return;
+				if (pointing || !(event.target instanceof Element)) return;
 				const tab = event.target.closest<HTMLElement>(".yaa-tab");
 				if (tab) reveal(tab);
 			};
 			element.addEventListener("wheel", wheel, { passive: false });
+			element.addEventListener("pointerdown", startPointer);
+			window.addEventListener("pointerup", endPointer);
+			window.addEventListener("pointercancel", endPointer);
 			element.addEventListener("focusin", focused);
 			return () => {
 				resize.disconnect();
 				mutations.disconnect();
 				element.removeEventListener("wheel", wheel);
+				element.removeEventListener("pointerdown", startPointer);
+				window.removeEventListener("pointerup", endPointer);
+				window.removeEventListener("pointercancel", endPointer);
 				element.removeEventListener("focusin", focused);
 				list = undefined;
 			};

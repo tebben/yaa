@@ -31,7 +31,7 @@ import type {
 } from "@yaa/contracts/git";
 import type { LogRecord } from "@yaa/contracts/log";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
-import type { Worktree } from "@yaa/contracts/projects";
+import type { Project, Worktree } from "@yaa/contracts/projects";
 import type { Disposable, ProtocolDefinition } from "@yaa/contracts/protocol";
 import type { ProviderStatus } from "@yaa/contracts/providers";
 import type { Terminal, TerminalSize } from "@yaa/contracts/terminals";
@@ -476,9 +476,59 @@ export type OverlayContext = ViewContext & {
 
 export type OverlayProps = { overlay: OverlayContext };
 
+// JSON values the plugin keeps app-wide, outside any worktree.
+export type PluginStorage = {
+	get(key: string): Promise<unknown>;
+	set(key: string, value: unknown): Promise<void>;
+};
+
+// A breadcrumb step a plugin section sets after its own root crumb.
+export type SectionCrumb = {
+	label: string;
+	// Optional SVG file inside the plugin folder.
+	icon?: string | undefined;
+	mono?: boolean | undefined;
+};
+
+export type SectionProjectsState = {
+	readonly projects: readonly Project[];
+	readonly selectedProjectId: string | undefined;
+	readonly selectedWorktreeId: string | undefined;
+};
+
+export type SectionProjects = {
+	watch(listener: (state: SectionProjectsState) => void): Disposable;
+	openWorktree(projectId: string, worktreeId: string): void;
+};
+
+// What one top-level section gets. One component mounts the main content and
+// portals its left-menu drawer and header-end controls into the shell.
+export type SectionContext = {
+	// Portals the section's left-menu content into the shell's drawer.
+	readonly menu: Attachment<HTMLElement>;
+	// Portals optional controls into the right end of the content header.
+	readonly headerEnd: Attachment<HTMLElement>;
+	// Updates the breadcrumbs after the section's root crumb.
+	setCrumbs(crumbs: readonly SectionCrumb[]): void;
+	backend<P extends ProtocolDefinition>(protocol: P): PluginBackendClient<P>;
+	readonly commands: {
+		register(command: string, handler: () => void): Disposable;
+		keysFor(command: string): readonly string[];
+	};
+	list(navigation: ListNavigation): Disposable;
+	pick(source: PickSource): void;
+	readonly settings: PanelSettings;
+	readonly storage: PluginStorage;
+	readonly projects: SectionProjects;
+};
+
+export type SectionProps = { section: SectionContext };
+
 export type PluginUi = {
 	// One component per panel the manifest contributes, keyed by panel id.
 	panels?: Record<string, Component<PanelProps>>;
 	// The same for overlays, keyed by overlay id.
 	overlays?: Record<string, Component<OverlayProps>>;
+	// The same for sections, keyed by section id.
+	sections?: Record<string, Component<SectionProps>>;
 };

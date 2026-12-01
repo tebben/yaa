@@ -47,18 +47,19 @@ const resolve = (
 		const sibling =
 			command !== undefined &&
 			command !== target &&
-			(command.panel ?? command.overlay) !== undefined &&
+			(command.panel ?? command.overlay ?? command.section) !== undefined &&
 			command.panel === target.panel &&
-			command.overlay === target.overlay;
+			command.overlay === target.overlay &&
+			command.section === target.section;
 		if (sibling) return undefined;
 		if (command === undefined) {
 			const layered = id.startsWith("palette.") || id.startsWith("overlay.");
 			return layer === undefined && !layered ? {} : undefined;
 		}
-		const { panel, overlay, reveal } = command;
+		const { panel, overlay, section, reveal } = command;
 		if (layer !== undefined) return overlay === layer ? { overlay } : undefined;
 		if (overlay !== undefined) return reveal ? { overlay } : undefined;
-		return { panel };
+		return { panel, section };
 	});
 
 // Where a binding's condition holds: in a text field when it asks for one.
@@ -73,13 +74,16 @@ describe("the built-in plugins' keys", () => {
 	for (const binding of bindings) {
 		const { key, command, when, global } = binding;
 		const target = commands.get(command);
-		const where = global ? "anywhere" : (target?.panel ?? target?.overlay);
+		const where = global
+			? "anywhere"
+			: (target?.panel ?? target?.overlay ?? target?.section);
 		it(`${key} runs ${command} ${where}`, () => {
 			const layer = global ? undefined : target?.overlay;
 			const context = {
 				...typing(when),
 				"focus.region": "dock",
 				"panel.kind": global ? "other" : (target?.panel ?? ""),
+				"section.id": global ? "other" : (target?.section ?? ""),
 				// A global key is tried with no overlay open.
 				"overlay.id": layer ?? "",
 			};
@@ -116,17 +120,20 @@ const eitherOr = [
 	["worktree.markDone", "worktree.unmarkDone"],
 ];
 
-// Every sequence of the leader menu, with the panel it needs focus on, if any.
+// Every sequence of the leader menu, with the panel or section it needs
+// active, if any.
 const sequences = [
 	...defaultKeybindings.map(({ key, command }) => ({
 		key,
 		command,
 		panel: undefined,
+		section: undefined,
 	})),
 	...bindings.map(({ key, command, global }) => ({
 		key,
 		command,
 		panel: global ? undefined : commands.get(command)?.panel,
+		section: global ? undefined : commands.get(command)?.section,
 	})),
 	...manifests.flatMap(({ contributes }) =>
 		contributes.panels.flatMap(({ id, goToKeys = [] }) =>
@@ -134,6 +141,17 @@ const sequences = [
 				key,
 				command: `panel.show.${id}`,
 				panel: undefined,
+				section: undefined,
+			})),
+		),
+	),
+	...manifests.flatMap(({ contributes }) =>
+		contributes.sections.flatMap(({ id, goToKeys = [] }) =>
+			goToKeys.map((key) => ({
+				key,
+				command: `section.show.${id}`,
+				panel: undefined,
+				section: undefined,
 			})),
 		),
 	),
@@ -146,6 +164,9 @@ const together = (one: Sequence, other: Sequence) =>
 	(one.panel === undefined ||
 		other.panel === undefined ||
 		one.panel === other.panel) &&
+	(one.section === undefined ||
+		other.section === undefined ||
+		one.section === other.section) &&
 	!eitherOr.some(
 		(pair) => pair.includes(one.command) && pair.includes(other.command),
 	);

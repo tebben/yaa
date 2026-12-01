@@ -29,6 +29,11 @@ export {
 	type PlaceStore,
 } from "./lib/storage/place-store.ts";
 export {
+	createPluginAppStore,
+	type PluginAppKey,
+	type PluginAppStore,
+} from "./lib/storage/plugin-app-store.ts";
+export {
 	createPluginStore,
 	type PluginKey,
 	type PluginStore,

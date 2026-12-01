@@ -14,13 +14,13 @@ Authority: this file and `tokens.json` win over the mockups. Mockups are a guide
 - **Cursor**: anything that acts on a click shows the pointer; sashes show the resize cursor.
 
 ## Surfaces
-Each part of the window has its own colour token, so a theme can tune it alone. The frame (header, footer and menu) is darkest. The grid, the workspace right of the menu, is lighter, so it reads as the content area; the panels are darker cards on it, each panel with a header strip in the menu's colour (`docs/decisions/0026-lighter-grid.md`). Overlays and controls are lightest.
+Each part of the window has its own colour token, so a theme can tune it alone. The left navigation column (brand row, rail and drawer) and the footer (`chrome`) anchor the window edges; the content header (`surface`) sits over the `grid` workspace beside the navigation column (`docs/decisions/0026-lighter-grid.md`). Panels are `surface` cards on the `grid` with header strips in the `menu` colour. Overlays and controls are lightest.
 
 | Part | Token |
 | --- | --- |
-| Header and footer | `chrome` |
-| Left menu, and the panel header strip in the same colour | `menu`, `panelHeader` |
-| Panel content, the cards on the grid | `surface` |
+| Footer | `chrome` |
+| Left navigation column (brand row, rail, drawer) and panel header strip | `menu`, `panelHeader` |
+| Content header and panel content | `surface` |
 | Panel header on hover | `panelHeaderHover` |
 | The workspace behind the panels | `grid` |
 | Inputs, buttons and key caps | `raised` |
@@ -34,12 +34,13 @@ Lines: `border` for hairlines, `borderStrong` for inputs, key caps, overlays and
 ## Spacing
 - One inset, 12px (`space.3`), from the edge of every area to its content: header, menu items, panel header icon and panel content line up on it.
 - 8px between an icon and its text (6px in the header, where the icon is a button with its own padding).
-- Heights are on a 4px grid: header 40px, panel header 36px, footer 28px, buttons 26px.
+- Heights are on a 4px grid: header 40px, panel header 36px, footer 28px, buttons 26px. The persistent left rail is 44px (`size.rail`) wide.
 
 ## Layout
-- The header spans the window. It leads with the button that hides and shows the left menu, which keeps its place whether the menu is open or not. While the menu is open the name "yaa" follows the button and the two take the menu's width, so the project starts in line with the leftmost panel's content. While the menu is closed the name is hidden and the project follows the button. The path after them stays a step below the name: `md`, the parent steps `textMuted` and normal weight, the open step `textSoft` and medium, 14px icons in the text's colour, and the slashes in `borderStrong`. The header is bound to the **selected project**.
-- The left menu and the grid sit between the header and the footer, which also spans the window.
-- The views end the header, the last as far from the window's edge as the menu button's is at the start (`ViewButton` in `packages/ui`). Each is a button with its number in Geist Mono, at least `control` square, muted, the current one in `text` on `pressed`; a name beside the number is medium and cut off at `field`. The new view button is left of them and shows only while the views are pointed at or have focus, so nothing moves when it does.
+- The left navigation column (`menu`, hairline on its right edge) runs full height above the full-width `chrome` footer. Its `h-header` brand row has no bottom hairline so `menu` runs unbroken: when the drawer is open it shows the plain "yaa" wordmark (`space.3` inset, no mark) and the collapse-menu button at its right edge; when collapsed it shows only the centred 20px merge mark (`BrandMark`) above the `44px` (`size.rail`) rail.
+- The persistent rail (`RailButton` in `packages/ui`) pins Projects and top plugin sections at the top, and bottom plugin sections and Settings at the bottom. The active section uses a `selection` tint without a coloured left border; clicking the active rail button toggles the drawer when the section has one.
+- The header (`surface`, hairline underneath) spans the content column only. When the drawer is hidden and the active section has a menu, it leads with the expand-menu button. Next come the active section's breadcrumbs at `md`: parent steps `textMuted` and normal weight, the open step `textSoft` and medium, 14px icons in the text's colour, and slashes in `borderStrong`. When the drawer is open, the breadcrumbs line up with the leftmost panel's content.
+- The views end the header in Projects (or a plugin section's header controls do), the last as far from the window's edge as the panel gap at the start (`ViewButton` in `packages/ui`). Each is a button with its number in Geist Mono, at least `control` square, muted, the current one in `text` on `pressed`; a name beside the number is medium and cut off at `field`. The new view button is left of them and shows only while the views are pointed at or have focus, so nothing moves when it does.
 - An empty view is one card with a dashed `borderStrong` edge on `surface`, centred: an icon in `accent` on `accentSoft`, the view's name at `heading`, a line saying what a view is for, the primary Add panel button, and a card per preset drawn as its columns of panels.
 - A panel that opens beside another flashes once: an `accent` edge over a faint accent tint. While one is being picked, the same edge and tint, with its title, outline where it would go.
 - Panel header: icon, medium title, add a panel beside it, full screen, close (x), on a strip in the left menu's colour, darker than the content, with a hairline under it and lighter while hovered. The buttons show while the header is hovered. Tab names never wrap (`nowrap`, truncate with ellipsis). The header's actions, full screen (lucide's maximize, minimize while full screen) and close, are `TabButton`s in `packages/ui`.
@@ -54,7 +55,7 @@ Lines: `border` for hairlines, `borderStrong` for inputs, key caps, overlays and
 - Scrollbars are thin everywhere, in the `borderStrong` colour on a transparent track. The editor and diff view draw Monaco's own to look the same; the diff has no vertical one, since its overview ruler scrolls both sides.
 
 ## Settings screen
-The left menu shows Back to app, the search field and the pages under muted uppercase App and Plugins headings, the current page a full-row `selection` tint; a settings icon button at the menu's foot opens it. The page is one card on the grid, `surface`, with a centred column `settingsPage` wide: the page title at `title` size, its description in `textSoft`, then each group's title over a `menu`-coloured card whose rows are parted by hairlines. A row has the title in `text` and the description in `textMuted` at `sm`, and its control at the right; the reset icon shows left of the control only while the value is not the default. Text fields and selects are `field` wide, number and hex fields `shortField` wide with the unit inside. The switch is `accent` when on.
+Settings is a bottom-pinned section in the left rail. Its drawer opens with a muted uppercase Settings heading, the search field, and the pages under muted uppercase App and Plugins headings, the current page a full-row `selection` tint. The page is one card on the grid, `surface`, with a centred column `settingsPage` wide: the page title at `title` size, its description in `textSoft`, then each group's title over a `menu`-coloured card whose rows are parted by hairlines. A row has the title in `text` and the description in `textMuted` at `sm`, and its control at the right; the reset icon shows left of the control only while the value is not the default. Text fields and selects are `field` wide, number and hex fields `shortField` wide with the unit inside. The switch is `accent` when on.
 
 ## Finder popups
 Go to file and Search in files look alike. Each covers the window to `modalInset` from its edges, over the window dimmed as behind the palette, as two boxes of equal width with `panelGap` between them: `Pane` in `packages/ui`, an overlay box (`overlay` colour, radius and shadow, `borderStrong` line) with a title row `panelHeader` high over a hairline. The left one, titled Search or Go to file, has the toggles as icon buttons at the end of its title row, lit like a pressed panel icon while on; then the query after an `accent` `>`, in Geist Mono, with the number of matches muted at its end, over a hairline; then the rows, `row` high at `sm`, each after its file icon: in Search the path in `textSoft`, `:line:column` muted and the line in Geist Mono; in Go to file the name in `text` and its folder muted. What matched is in `accent` on `accentSoft`. The selected row is tinted `selection`, and edged with `focus` while the list holds focus. The right one has the file name as its title over the preview: matches on `accentSoft`, the selected line on `selection` and its matches on `focus`.

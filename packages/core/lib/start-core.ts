@@ -40,6 +40,7 @@ import { createContextStore } from "./storage/context-store.ts";
 import { openDatabase } from "./storage/database.ts";
 import { createEventLog } from "./storage/event-log.ts";
 import { createPlaceStore } from "./storage/place-store.ts";
+import { createPluginAppStore } from "./storage/plugin-app-store.ts";
 import { createPluginStore } from "./storage/plugin-store.ts";
 import { createViewStore } from "./storage/view-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
@@ -336,6 +337,7 @@ export const startCore = ({
 		keybindings,
 		views: createViewStore(db),
 		place: createPlaceStore(db),
+		pluginAppStore: createPluginAppStore(db),
 		plugins,
 		agents,
 		pick,
