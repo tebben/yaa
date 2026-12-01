@@ -46,7 +46,12 @@
 		"./terminals": "./terminals.ts",
 		"./updates": "./updates.ts",
 		"./usage-protocol": "./usage-protocol.ts",
-		"./model-name": "./model-name.ts"
+		"./model-name": "./model-name.ts",
+		"./connectors": "./connectors.ts",
+		"./source-control": "./source-control.ts",
+		"./issue-tracker": "./issue-tracker.ts",
+		"./jira": "./jira.ts",
+		"./connector-protocol": "./connector-protocol.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

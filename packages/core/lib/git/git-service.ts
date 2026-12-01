@@ -17,7 +17,7 @@ import { readOperation } from "./operation.ts";
 import { parseBranches } from "./parse-branches.ts";
 import { parseFiles, parseIgnoredFiles, splitNul } from "./parse-files.ts";
 import { parseStatus } from "./parse-status.ts";
-import { createRefs } from "./refs.ts";
+import { createRefs, found } from "./refs.ts";
 import { createRepoState } from "./repo-state.ts";
 import { createRepository } from "./repository.ts";
 import { type RunGit, runGit } from "./run-git.ts";
@@ -83,6 +83,8 @@ export type GitService = WorktreeChanges &
 			repo: string,
 			branch: string,
 		): Promise<{ remote: string; branch: string } | undefined>;
+		// The URL configured for `remote` (default `origin`), or undefined.
+		remoteUrl(dir: string, remote?: string): Promise<string | undefined>;
 	};
 
 // How many ignored files are listed: enough for Go to file, and few enough to
@@ -263,5 +265,7 @@ export const createGitService = (
 				? undefined
 				: { remote, branch: ref.slice(11) };
 		},
+		remoteUrl: (dir, remote = "origin") =>
+			found(run(dir, ["remote", "get-url", remote])),
 	};
 };

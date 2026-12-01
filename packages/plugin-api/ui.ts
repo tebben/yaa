@@ -19,6 +19,11 @@ import type {
 } from "@yaa/contracts/annotations";
 import type { Client } from "@yaa/contracts/client";
 import type {
+	CachePriority,
+	ConnectorErrorKind,
+	ConnectorReport,
+} from "@yaa/contracts/connectors";
+import type {
 	CommitDetails,
 	CommitFile,
 	GitLog,
@@ -30,10 +35,20 @@ import type {
 	RepoState,
 } from "@yaa/contracts/git";
 import type { LogRecord } from "@yaa/contracts/log";
-import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
+import type {
+	PluginConnector,
+	PluginProvider,
+} from "@yaa/contracts/plugin-manifest";
 import type { Project, Worktree } from "@yaa/contracts/projects";
-import type { Disposable, ProtocolDefinition } from "@yaa/contracts/protocol";
+import type {
+	Disposable,
+	ParamsIn,
+	ProtocolDefinition,
+	RequestName,
+	ResultOut,
+} from "@yaa/contracts/protocol";
 import type { ProviderStatus } from "@yaa/contracts/providers";
+import type { SourceControlMatch } from "@yaa/contracts/source-control";
 import type { Terminal, TerminalSize } from "@yaa/contracts/terminals";
 import type { TextQuery, TextSearchResult } from "@yaa/contracts/text-search";
 import type { UsageGroup } from "@yaa/contracts/usage-protocol";
@@ -396,6 +411,56 @@ export type PanelAnnotations = {
 	send(): Promise<void>;
 };
 
+export type TypedCacheSnapshot<T> = {
+	status: "idle" | "loading" | "ready" | "error";
+	data?: T | undefined;
+	updatedAt?: number | undefined;
+	error?: string | undefined;
+	errorKind?: ConnectorErrorKind | undefined;
+	rateLimitedUntil?: number | undefined;
+};
+
+export type ConnectorClient<P extends ProtocolDefinition> = {
+	request<M extends RequestName<P>>(
+		method: M,
+		params: ParamsIn<P, M>,
+	): Promise<ResultOut<P, M>>;
+};
+
+export type ViewConnectors = {
+	// Every connector contributed by loaded plugins, with icon URLs resolved.
+	list(): Promise<readonly PluginConnector[]>;
+	// Checks a connector's installation and sign-in state anew.
+	status(connector: string): Promise<ConnectorReport>;
+	// Matches a project's `origin` remote (or override) to a source-control
+	// connector.
+	sourceControlFor(projectId: string): Promise<SourceControlMatch | undefined>;
+	// Typed client calling a connector's service through core.
+	client<P extends ProtocolDefinition>(
+		connector: string,
+		protocol: P,
+	): ConnectorClient<P>;
+	// Watches a resource in core's shared per-repository polling cache.
+	watch<P extends ProtocolDefinition, M extends RequestName<P>>(
+		spec: {
+			connector: string;
+			repository: string;
+			resource: string;
+			protocol: P;
+			method: M;
+			params: ParamsIn<P, M>;
+			priority?: CachePriority | undefined;
+		},
+		listener: (snapshot: TypedCacheSnapshot<ResultOut<P, M>>) => void,
+	): Disposable & { refresh(): Promise<void> };
+	// Marks cached entries stale and refreshes any watched ones.
+	invalidate(
+		connector: string,
+		repository?: string,
+		resource?: string,
+	): Promise<void>;
+};
+
 // What every view a plugin draws gets, whatever shows it. Everything
 // registered through it is disposed when the view closes.
 export type ViewContext = {
@@ -421,6 +486,7 @@ export type ViewContext = {
 	readonly search: ViewSearch;
 	readonly storage: ViewStorage;
 	readonly settings: PanelSettings;
+	readonly connectors: ViewConnectors;
 };
 
 // What one panel gets, in the grid of the view's worktree.
@@ -521,6 +587,7 @@ export type SectionContext = {
 	readonly settings: PanelSettings;
 	readonly storage: PluginStorage;
 	readonly projects: SectionProjects;
+	readonly connectors: ViewConnectors;
 };
 
 export type SectionProps = { section: SectionContext };
@@ -545,6 +612,7 @@ export type FooterItemContext = {
 	// them.
 	providers: PanelAgents["providers"];
 	readonly usage: WorktreeUsage;
+	readonly connectors: ViewConnectors;
 };
 
 export type FooterItemProps = { item: FooterItemContext };

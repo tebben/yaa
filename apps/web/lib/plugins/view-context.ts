@@ -1,3 +1,4 @@
+import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type { Worktree } from "@yaa/contracts/projects";
 import type {
 	OpenDocument,
@@ -12,11 +13,13 @@ import {
 	createPluginSettings,
 	createTracking,
 } from "./plugin-backend.ts";
+import { createViewConnectors } from "./view-connectors.ts";
 import type { ViewWorktrees } from "./view-worktree.ts";
 
 export type ViewContextOptions = {
 	core: CoreConnection;
 	settings: PanelSettings;
+	connectors: () => Promise<readonly PluginConnector[]>;
 	// What views registered for their commands.
 	commands: PanelHandlers<void>;
 	keysFor(command: string): readonly string[];
@@ -34,8 +37,9 @@ export type ViewContextOptions = {
 // The part of a view's context that every view has. `track` takes what else
 // the view registers, and `dispose` undoes all of it.
 export const createViewContext = ({
-	core: { client },
+	core,
 	settings,
+	connectors,
 	commands,
 	keysFor,
 	openDocument,
@@ -46,6 +50,7 @@ export const createViewContext = ({
 	declared,
 	worktree,
 }: ViewContextOptions) => {
+	const { client } = core;
 	const { track, dispose } = createTracking();
 
 	const context: ViewContext = {
@@ -66,6 +71,7 @@ export const createViewContext = ({
 		openDocument,
 		list: (navigation) => track(lists.register(worktree.id, view, navigation)),
 		settings: createPluginSettings(settings, plugin, track),
+		connectors: createViewConnectors({ core, connectors, track }),
 	};
 
 	return { context, track, dispose };

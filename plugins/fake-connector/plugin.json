@@ -1,0 +1,25 @@
+{
+	"id": "fake-connector",
+	"version": "0.1.0",
+	"main": "dist/main.js",
+	"devOnly": true,
+	"contributes": {
+		"connectors": [
+			{
+				"id": "fake-connector",
+				"title": "Fake connector",
+				"description": "Scripted pull requests, CI runs and issues for the demo project in dev mode.",
+				"icon": "icon.svg",
+				"categories": ["source-control", "issue-tracker"],
+				"auth": {
+					"kind": "none"
+				},
+				"terms": {
+					"singular": "pull request",
+					"plural": "pull requests",
+					"short": "PR"
+				}
+			}
+		]
+	}
+}

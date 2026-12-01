@@ -1,0 +1,179 @@
+import * as z from "zod";
+import { defineProtocol } from "./lib/define.ts";
+
+// Shared source-control service contract implemented by GitHub (`gh`), GitLab
+// (`glab`) and the dev fake connector (docs/spec/04-connectors.md,
+// docs/spec/06-git-review-pr.md).
+
+export const repoTarget = z.object({
+	host: z.string().min(1),
+	owner: z.string().min(1),
+	name: z.string().min(1),
+	fullPath: z.string().min(1),
+	remoteUrl: z.string(),
+});
+
+// Host-specific vocabulary shown in the UI (`pull request` / `PR` on GitHub,
+// `merge request` / `MR` on GitLab).
+export const changeRequestTerms = z.strictObject({
+	singular: z.string().min(1),
+	plural: z.string().min(1),
+	short: z.string().min(1),
+});
+
+export const sourceControlMatch = z.object({
+	connector: z.string(),
+	repo: repoTarget,
+	terms: changeRequestTerms,
+});
+
+export const changeRequestState = z.enum(["draft", "open", "merged", "closed"]);
+
+export const reviewState = z.enum([
+	"none",
+	"pending",
+	"approved",
+	"changes-requested",
+	"commented",
+]);
+
+export const mergeability = z.enum([
+	"mergeable",
+	"conflicting",
+	"blocked",
+	"checking",
+	"unknown",
+]);
+
+export const mergeMethod = z.enum(["merge", "squash", "rebase"]);
+
+export const checkStatus = z.enum([
+	"queued",
+	"running",
+	"passed",
+	"failed",
+	"cancelled",
+	"skipped",
+]);
+
+export const checkJob = z.object({
+	id: z.string(),
+	name: z.string(),
+	workflow: z.string().optional(),
+	status: checkStatus,
+	durationSeconds: z.number().nonnegative().optional(),
+	startedAt: z.number().optional(),
+	completedAt: z.number().optional(),
+	url: z.string().optional(),
+	hasLog: z.boolean().default(false),
+});
+
+export const changeRequest = z.object({
+	number: z.number().int().positive(),
+	title: z.string(),
+	description: z.string(),
+	state: changeRequestState,
+	url: z.string(),
+	author: z.string(),
+	sourceBranch: z.string(),
+	targetBranch: z.string(),
+	sourceRepo: z.string().optional(),
+	headSha: z.string(),
+	reviewState,
+	mergeability,
+	canMerge: z.boolean(),
+	checks: z.array(checkJob),
+	createdAt: z.number(),
+	updatedAt: z.number(),
+});
+
+export const reviewComment = z.object({
+	id: z.string(),
+	threadId: z.string().optional(),
+	author: z.string(),
+	body: z.string(),
+	path: z.string(),
+	side: z.enum(["old", "new"]),
+	startLine: z.number().int().positive(),
+	endLine: z.number().int().positive(),
+	resolved: z.boolean(),
+	createdAt: z.number(),
+	url: z.string().optional(),
+});
+
+export const sourceControlProtocol = defineProtocol({
+	requests: {
+		"sc.listRequests": {
+			params: z.object({
+				repo: repoTarget,
+				state: z.enum(["open", "all"]).default("open"),
+				branch: z.string().optional(),
+			}),
+			result: z.object({ requests: z.array(changeRequest) }),
+		},
+		"sc.getRequest": {
+			params: z.object({
+				repo: repoTarget,
+				number: z.number().int().positive().optional(),
+				branch: z.string().optional(),
+			}),
+			result: z.object({ request: changeRequest.nullable() }),
+		},
+		"sc.createRequest": {
+			params: z.object({
+				repo: repoTarget,
+				title: z.string().min(1),
+				description: z.string(),
+				sourceBranch: z.string().min(1),
+				targetBranch: z.string().min(1),
+				draft: z.boolean().default(false),
+			}),
+			result: z.object({ request: changeRequest }),
+		},
+		"sc.markReady": {
+			params: z.object({
+				repo: repoTarget,
+				number: z.number().int().positive(),
+			}),
+			result: z.object({ request: changeRequest }),
+		},
+		"sc.mergeRequest": {
+			params: z.object({
+				repo: repoTarget,
+				number: z.number().int().positive(),
+				method: mergeMethod,
+				headSha: z.string().optional(),
+			}),
+			result: z.object({ merged: z.literal(true) }),
+		},
+		"sc.getJobLog": {
+			params: z.object({
+				repo: repoTarget,
+				number: z.number().int().positive(),
+				jobId: z.string().min(1),
+			}),
+			result: z.object({ log: z.string() }),
+		},
+		"sc.getReviewComments": {
+			params: z.object({
+				repo: repoTarget,
+				number: z.number().int().positive(),
+			}),
+			result: z.object({ comments: z.array(reviewComment) }),
+		},
+	},
+	events: {},
+});
+
+export type RepoTarget = z.infer<typeof repoTarget>;
+export type ChangeRequestTerms = z.infer<typeof changeRequestTerms>;
+export type SourceControlMatch = z.infer<typeof sourceControlMatch>;
+export type ChangeRequestState = z.infer<typeof changeRequestState>;
+export type ReviewState = z.infer<typeof reviewState>;
+export type Mergeability = z.infer<typeof mergeability>;
+export type MergeMethod = z.infer<typeof mergeMethod>;
+export type CheckStatus = z.infer<typeof checkStatus>;
+export type CheckJob = z.infer<typeof checkJob>;
+export type ChangeRequest = z.infer<typeof changeRequest>;
+export type ReviewComment = z.infer<typeof reviewComment>;
+export type SourceControlProtocol = typeof sourceControlProtocol;

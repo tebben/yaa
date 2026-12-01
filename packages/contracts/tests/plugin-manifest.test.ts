@@ -42,6 +42,7 @@ describe("plugin manifest schema", () => {
 				sections: [],
 				footerItems: [],
 				providers: [],
+				connectors: [],
 			},
 		});
 	});
@@ -283,5 +284,66 @@ describe("plugin manifest schema", () => {
 		const { ui: _ui, styles: _styles, ...noUi } = hello;
 		expect(messages(noMain)).toContain("Commands need a backend module");
 		expect(messages(noUi)).toContain("Panels need a UI module");
+	});
+
+	it("validates connector contributions, namespace, categories, terms and backend", () => {
+		const connecting = (connector: object, patch: object = {}) =>
+			messages({
+				id: "gh",
+				version: "1.0.0",
+				main: "dist/main.js",
+				contributes: { connectors: [connector] },
+				...patch,
+			});
+		expect(
+			connecting({
+				id: "gh",
+				title: "GitHub",
+				icon: "icon.svg",
+				categories: ["source-control", "issue-tracker"],
+				auth: { kind: "terminal", login: "gh auth login" },
+				terms: {
+					singular: "pull request",
+					plural: "pull requests",
+					short: "PR",
+				},
+			}),
+		).toEqual([]);
+		expect(
+			connecting({
+				id: "other",
+				title: "Other",
+				categories: ["issue-tracker"],
+				auth: { kind: "none" },
+			}),
+		).toContain("Expected gh or gh.<name>");
+		expect(
+			connecting({
+				id: "gh",
+				title: "Jira",
+				categories: ["issue-tracker"],
+				auth: { kind: "none" },
+				terms: { singular: "issue", plural: "issues", short: "IS" },
+			}),
+		).toContain("Terms apply only to source-control connectors");
+		expect(
+			connecting({
+				id: "gh",
+				title: "Dup",
+				categories: ["issue-tracker", "issue-tracker"],
+				auth: { kind: "none" },
+			}),
+		).toContain("Connector categories must be unique");
+		expect(
+			connecting(
+				{
+					id: "gh",
+					title: "GitHub",
+					categories: ["source-control"],
+					auth: { kind: "none" },
+				},
+				{ main: undefined },
+			),
+		).toContain("Connectors need a backend module");
 	});
 });

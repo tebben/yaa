@@ -1,0 +1,493 @@
+import type {
+	IssueComment,
+	IssueDetail,
+	IssueSummary,
+} from "@yaa/contracts/issue-tracker";
+import type {
+	ChangeRequest,
+	ChangeRequestState,
+	CheckJob,
+	CheckStatus,
+	Mergeability,
+	RepoTarget,
+	ReviewComment,
+	ReviewState,
+} from "@yaa/contracts/source-control";
+import {
+	type ConnectorAuthStatus,
+	ConnectorError,
+	type ConnectorHost,
+} from "@yaa/plugin-api";
+import * as z from "zod";
+
+const LOGIN_HOW = "Sign in with `glab auth login` in a terminal.";
+
+export const parseGlabVersion = (stdout: string): string | undefined => {
+	const match = /^glab\s+(?:version\s+)?v?([^\s(]+)/im.exec(stdout.trim());
+	return match?.[1];
+};
+
+const glabHostJson = z.object({
+	host: z.string(),
+	state: z.string(),
+	error: z.string().optional(),
+	token_source: z.string().optional(),
+	user: z.string().optional(),
+	username: z.string().optional(),
+});
+
+const glabAuthJson = z.object({
+	hosts: z.array(glabHostJson),
+});
+
+export const parseGlabAuthStatus = (
+	stdout: string,
+	stderr: string,
+): ConnectorAuthStatus => {
+	try {
+		const raw = JSON.parse(stdout);
+		const parsed = glabAuthJson.safeParse(raw);
+		if (parsed.success) {
+			const configured = parsed.data.hosts.filter(
+				(entry) => entry.token_source !== "none",
+			);
+			const hosts: ConnectorHost[] = configured.map((entry) => {
+				const account = entry.user ?? entry.username;
+				if (entry.state === "success") {
+					return {
+						host: entry.host,
+						state: "connected",
+						...(account === undefined ? {} : { account }),
+					};
+				}
+				return {
+					host: entry.host,
+					state: "error",
+					...(account === undefined ? {} : { account }),
+					problem: entry.error ?? entry.state,
+				};
+			});
+			const connected =
+				hosts.find((h) => h.host === "gitlab.com" && h.state === "connected") ??
+				hosts.find((h) => h.state === "connected");
+			if (connected !== undefined) {
+				return {
+					state: "connected",
+					...(connected.account === undefined
+						? {}
+						: { account: connected.account }),
+					hosts,
+				};
+			}
+			return {
+				state: "signed-out",
+				how: LOGIN_HOW,
+				...(hosts.length > 0 ? { hosts } : {}),
+			};
+		}
+	} catch {
+		// Fall back to text parsing if JSON output is unavailable.
+	}
+	const combined = `${stdout}\n${stderr}`;
+	const hosts: ConnectorHost[] = [];
+	const linePattern = /Logged in to ([^\s]+) as ([^\s(]+)/gi;
+	for (const match of combined.matchAll(linePattern)) {
+		if (match[1] && match[2]) {
+			hosts.push({ host: match[1], account: match[2], state: "connected" });
+		}
+	}
+	const first = hosts[0];
+	if (first !== undefined) {
+		return {
+			state: "connected",
+			...(first.account === undefined ? {} : { account: first.account }),
+			hosts,
+		};
+	}
+	return { state: "signed-out", how: LOGIN_HOW };
+};
+
+export const classifyGlabError = (
+	stderr: string,
+	stdout: string,
+): ConnectorError => {
+	const detail = (stderr || stdout).trim() || "glab command failed";
+	if (/429|too many requests|rate limit/i.test(detail)) {
+		return new ConnectorError("rate-limit", detail, 60_000);
+	}
+	if (
+		/401|unauthorized|no token|glab auth login|not logged in|invalid token/i.test(
+			detail,
+		)
+	) {
+		return new ConnectorError("auth", detail);
+	}
+	if (/404|not found|no merge request/i.test(detail)) {
+		return new ConnectorError("not-found", detail);
+	}
+	return new ConnectorError("error", detail);
+};
+
+export const glabRepoArg = (repo: RepoTarget): string =>
+	repo.host === "gitlab.com"
+		? repo.fullPath
+		: `https://${repo.host}/${repo.fullPath}`;
+
+const timestamp = (iso: string | null | undefined): number | undefined => {
+	if (!iso) return undefined;
+	const ms = Date.parse(iso);
+	return Number.isNaN(ms) ? undefined : ms;
+};
+
+const glabJobJson = z.object({
+	id: z.union([z.number(), z.string()]),
+	name: z.string(),
+	stage: z.string().optional(),
+	status: z.string(),
+	duration: z.number().nullable().optional(),
+	started_at: z.string().nullable().optional(),
+	finished_at: z.string().nullable().optional(),
+	web_url: z.string().nullable().optional(),
+});
+
+const glabPipelineJson = z.object({
+	jobs: z.array(glabJobJson).optional(),
+});
+
+const mapJobStatus = (raw: string): CheckStatus => {
+	switch (raw.toLowerCase()) {
+		case "success":
+			return "passed";
+		case "failed":
+			return "failed";
+		case "canceled":
+		case "cancelled":
+			return "cancelled";
+		case "skipped":
+		case "manual":
+			return "skipped";
+		case "running":
+			return "running";
+		default:
+			return "queued";
+	}
+};
+
+export const parseGlabPipelineJobs = (raw: unknown): CheckJob[] => {
+	const parsed = glabPipelineJson.parse(raw);
+	return (parsed.jobs ?? []).map((job) => {
+		const status = mapJobStatus(job.status);
+		const startedAt = timestamp(job.started_at);
+		const completedAt = timestamp(job.finished_at);
+		return {
+			id: String(job.id),
+			name: job.name,
+			...(job.stage ? { workflow: job.stage } : {}),
+			status,
+			...(job.duration !== null && job.duration !== undefined
+				? { durationSeconds: Math.max(0, Math.round(job.duration)) }
+				: {}),
+			...(startedAt === undefined ? {} : { startedAt }),
+			...(completedAt === undefined ? {} : { completedAt }),
+			...(job.web_url ? { url: job.web_url } : {}),
+			hasLog: status === "failed",
+		};
+	});
+};
+
+const glabMrJson = z.object({
+	iid: z.number().int().positive(),
+	title: z.string(),
+	description: z.string().nullable().optional(),
+	state: z.string(),
+	draft: z.boolean().optional(),
+	work_in_progress: z.boolean().optional(),
+	web_url: z.string(),
+	author: z.object({ username: z.string() }).nullable().optional(),
+	source_branch: z.string(),
+	target_branch: z.string(),
+	sha: z.string().nullable().optional(),
+	diff_refs: z
+		.object({ head_sha: z.string().nullable().optional() })
+		.nullable()
+		.optional(),
+	has_conflicts: z.boolean().optional(),
+	detailed_merge_status: z.string().optional(),
+	merge_status: z.string().optional(),
+	head_pipeline: glabPipelineJson.nullable().optional(),
+	created_at: z.string(),
+	updated_at: z.string(),
+});
+
+const glabApprovalsJson = z.object({
+	approved: z.boolean().optional(),
+	approvals_left: z.number().optional(),
+	approved_by: z.array(z.unknown()).optional(),
+});
+
+const mapMrState = (rawState: string, isDraft: boolean): ChangeRequestState => {
+	switch (rawState.toLowerCase()) {
+		case "merged":
+			return "merged";
+		case "closed":
+			return "closed";
+		default:
+			return isDraft ? "draft" : "open";
+	}
+};
+
+const mapMrMergeability = (
+	mr: z.infer<typeof glabMrJson>,
+	state: ChangeRequestState,
+): { mergeability: Mergeability; canMerge: boolean } => {
+	if (state === "merged" || state === "closed") {
+		return { mergeability: "unknown", canMerge: false };
+	}
+	const detailed = mr.detailed_merge_status?.toLowerCase();
+	if (detailed === "conflict" || mr.has_conflicts === true) {
+		return { mergeability: "conflicting", canMerge: false };
+	}
+	if (detailed === "checking" || detailed === "unchecked") {
+		return { mergeability: "checking", canMerge: false };
+	}
+	if (detailed === "mergeable") {
+		return { mergeability: "mergeable", canMerge: state === "open" };
+	}
+	if (
+		detailed === "draft_status" ||
+		detailed === "ci_must_pass" ||
+		detailed === "ci_still_running" ||
+		detailed === "not_approved" ||
+		detailed === "discussions_not_resolved" ||
+		detailed === "need_rebase" ||
+		state === "draft"
+	) {
+		return { mergeability: "blocked", canMerge: false };
+	}
+	if (mr.merge_status === "can_be_merged") {
+		return { mergeability: "mergeable", canMerge: state === "open" };
+	}
+	return { mergeability: "unknown", canMerge: false };
+};
+
+export const parseGlabMergeRequest = (
+	raw: unknown,
+	options?: {
+		jobs?: readonly CheckJob[];
+		approvals?: unknown;
+	},
+): ChangeRequest => {
+	const mr = glabMrJson.parse(raw);
+	const isDraft = mr.draft === true || mr.work_in_progress === true;
+	const state = mapMrState(mr.state, isDraft);
+	const { mergeability, canMerge } = mapMrMergeability(mr, state);
+	let reviewState: ReviewState = "none";
+	if (options?.approvals !== undefined) {
+		const parsed = glabApprovalsJson.safeParse(options.approvals);
+		if (parsed.success) {
+			if (parsed.data.approved || (parsed.data.approved_by?.length ?? 0) > 0) {
+				reviewState = "approved";
+			} else if ((parsed.data.approvals_left ?? 0) > 0) {
+				reviewState = "pending";
+			}
+		}
+	}
+	const checks =
+		options?.jobs !== undefined
+			? [...options.jobs]
+			: mr.head_pipeline
+				? parseGlabPipelineJobs(mr.head_pipeline)
+				: [];
+	return {
+		number: mr.iid,
+		title: mr.title,
+		description: mr.description ?? "",
+		state,
+		url: mr.web_url,
+		author: mr.author?.username ?? "unknown",
+		sourceBranch: mr.source_branch,
+		targetBranch: mr.target_branch,
+		headSha: mr.diff_refs?.head_sha ?? mr.sha ?? "",
+		reviewState,
+		mergeability,
+		canMerge,
+		checks,
+		createdAt: timestamp(mr.created_at) ?? 0,
+		updatedAt: timestamp(mr.updated_at) ?? 0,
+	};
+};
+
+export const parseGlabMergeRequestList = (stdout: string): ChangeRequest[] =>
+	z
+		.array(glabMrJson)
+		.parse(JSON.parse(stdout))
+		.map((mr) => parseGlabMergeRequest(mr));
+
+const glabNotePosition = z.object({
+	new_path: z.string().nullable().optional(),
+	old_path: z.string().nullable().optional(),
+	new_line: z.number().int().nullable().optional(),
+	old_line: z.number().int().nullable().optional(),
+	line_range: z
+		.object({
+			start: z
+				.object({
+					new_line: z.number().int().nullable().optional(),
+					old_line: z.number().int().nullable().optional(),
+				})
+				.optional(),
+			end: z
+				.object({
+					new_line: z.number().int().nullable().optional(),
+					old_line: z.number().int().nullable().optional(),
+				})
+				.optional(),
+		})
+		.nullable()
+		.optional(),
+});
+
+const glabDiscussionNote = z.object({
+	id: z.union([z.number(), z.string()]),
+	system: z.boolean().optional(),
+	author: z.object({ username: z.string() }).nullable().optional(),
+	body: z.string(),
+	created_at: z.string(),
+	resolved: z.boolean().optional(),
+	position: glabNotePosition.nullable().optional(),
+});
+
+const glabDiscussion = z.object({
+	id: z.string(),
+	notes: z.array(glabDiscussionNote),
+});
+
+export const parseGlabDiscussions = (stdout: string): ReviewComment[] => {
+	const discussions = z.array(glabDiscussion).parse(JSON.parse(stdout));
+	return discussions.flatMap((discussion) =>
+		discussion.notes.flatMap((note): ReviewComment[] => {
+			if (note.system === true || !note.position) return [];
+			const pos = note.position;
+			const isOld = pos.new_line == null && pos.old_line != null;
+			const path =
+				(isOld ? pos.old_path : pos.new_path) ?? pos.new_path ?? pos.old_path;
+			if (!path) return [];
+			const end = (isOld ? pos.old_line : pos.new_line) ?? 1;
+			const start =
+				(isOld
+					? pos.line_range?.start?.old_line
+					: pos.line_range?.start?.new_line) ?? end;
+			return [
+				{
+					id: String(note.id),
+					threadId: discussion.id,
+					author: note.author?.username ?? "unknown",
+					body: note.body,
+					path,
+					side: isOld ? "old" : "new",
+					startLine: Math.max(1, Math.min(start, end)),
+					endLine: Math.max(1, Math.max(start, end)),
+					resolved: note.resolved === true,
+					createdAt: timestamp(note.created_at) ?? 0,
+				},
+			];
+		}),
+	);
+};
+
+const glabIssueNoteJson = z.object({
+	id: z.union([z.number(), z.string()]),
+	system: z.boolean().optional(),
+	author: z.object({ username: z.string() }).nullable().optional(),
+	body: z.string(),
+	created_at: z.string(),
+});
+
+const glabIssueJson = z.object({
+	iid: z.number().int().positive(),
+	title: z.string(),
+	description: z.string().nullable().optional(),
+	state: z.string(),
+	assignees: z.array(z.object({ username: z.string() })).optional(),
+	assignee: z.object({ username: z.string() }).nullable().optional(),
+	author: z.object({ username: z.string() }).nullable().optional(),
+	labels: z.array(z.string()).default([]),
+	web_url: z.string(),
+	created_at: z.string().optional(),
+	updated_at: z.string().optional(),
+});
+
+export const parseGlabIssueSummary = (raw: unknown): IssueSummary => {
+	const issue = glabIssueJson.parse(raw);
+	const closed = issue.state.toLowerCase() === "closed";
+	return {
+		key: String(issue.iid),
+		title: issue.title,
+		description: issue.description ?? "",
+		descriptionFormat: "markdown",
+		state: closed ? "closed" : "open",
+		stateCategory: closed ? "done" : "todo",
+		assignee:
+			issue.assignees?.[0]?.username ?? issue.assignee?.username ?? null,
+		author: issue.author?.username ?? "unknown",
+		labels: issue.labels,
+		url: issue.web_url,
+	};
+};
+
+export const parseGlabIssueNotes = (stdout: string): IssueComment[] =>
+	z
+		.array(glabIssueNoteJson)
+		.parse(JSON.parse(stdout))
+		.filter((note) => note.system !== true)
+		.map((note) => ({
+			id: String(note.id),
+			author: note.author?.username ?? "unknown",
+			body: note.body,
+			bodyFormat: "markdown",
+			createdAt: timestamp(note.created_at) ?? 0,
+		}));
+
+export const parseGlabIssueDetail = (
+	raw: unknown,
+	notesStdout = "[]",
+): IssueDetail => {
+	const issue = glabIssueJson.parse(raw);
+	const summary = parseGlabIssueSummary(issue);
+	return {
+		...summary,
+		comments: parseGlabIssueNotes(notesStdout),
+		createdAt: timestamp(issue.created_at) ?? 0,
+		updatedAt: timestamp(issue.updated_at) ?? 0,
+	};
+};
+
+export const parseGlabIssueList = (stdout: string): IssueSummary[] =>
+	z.array(glabIssueJson).parse(JSON.parse(stdout)).map(parseGlabIssueSummary);
+
+const glabStatsJson = z.object({
+	statistics: z.object({
+		counts: z.object({
+			opened: z.number().int().nonnegative(),
+			closed: z.number().int().nonnegative(),
+		}),
+	}),
+});
+
+export const parseGlabIssueCounts = (
+	stdout: string,
+): { open: number; closed: number } => {
+	const { counts } = glabStatsJson.parse(JSON.parse(stdout)).statistics;
+	return { open: counts.opened, closed: counts.closed };
+};
+
+export const resolveGlabIssueId = (input: string): string => {
+	const cleaned = input.trim().replace(/^#/, "");
+	if (!/^\d+$/.test(cleaned)) {
+		throw new ConnectorError(
+			"not-found",
+			`Expected a GitLab issue IID, got "${input}"`,
+		);
+	}
+	return cleaned;
+};

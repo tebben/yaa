@@ -1,0 +1,26 @@
+{
+	"id": "gitlab",
+	"version": "0.1.0",
+	"main": "dist/main.js",
+	"contributes": {
+		"connectors": [
+			{
+				"id": "gitlab",
+				"title": "GitLab",
+				"description": "Merge requests, GitLab CI/CD pipelines and issues via the glab CLI.",
+				"icon": "icon.svg",
+				"categories": ["source-control", "issue-tracker"],
+				"auth": {
+					"kind": "terminal",
+					"login": "glab auth login",
+					"logout": "glab auth logout"
+				},
+				"terms": {
+					"singular": "merge request",
+					"plural": "merge requests",
+					"short": "MR"
+				}
+			}
+		]
+	}
+}

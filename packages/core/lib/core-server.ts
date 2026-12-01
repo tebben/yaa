@@ -10,6 +10,8 @@ import type { AgentSessions } from "./agents/agent-sessions.ts";
 import { createSignIn } from "./agents/sign-in.ts";
 import { createAnnotationRequests } from "./annotations/annotation-requests.ts";
 import type { Annotations } from "./annotations/annotations.ts";
+import { createConnectorRequests } from "./connectors/connector-requests.ts";
+import type { ConnectorsService } from "./connectors/connectors-service.ts";
 import type { WorktreeRequestHandlers } from "./files/worktree-requests.ts";
 import type { WorktreeWatches } from "./files/worktree-watches.ts";
 import type { GeneratedText } from "./generate/generated-text.ts";
@@ -55,6 +57,7 @@ export type CoreServerOptions = {
 	gitRequests: GitRequestHandlers;
 	watches: WorktreeWatches;
 	updates: Updates;
+	connectors: ConnectorsService;
 };
 
 export const createCoreServer = ({
@@ -81,6 +84,7 @@ export const createCoreServer = ({
 	gitRequests,
 	watches,
 	updates,
+	connectors,
 }: CoreServerOptions): Server<typeof coreProtocol> => {
 	const server = createServer(
 		coreProtocol,
@@ -104,6 +108,7 @@ export const createCoreServer = ({
 			...worktreeRequests,
 			...gitRequests,
 			...createUsageRequests(usage),
+			...createConnectorRequests(connectors),
 			"logs.recent": () => recentLogs.list(),
 			"updates.get": () => ({ state: updates.state() }),
 			"updates.check": () => {

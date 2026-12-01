@@ -47,6 +47,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 	// By worktree: the view it showed before the one it shows.
 	const previous = new Map<string, string>();
 	const loading = new Map<string, Promise<void>>();
+	const openingDocks = new Map<string, Promise<void>>();
 	let available = $state.raw<ReadonlyMap<string, PanelKind>>(new Map());
 	kinds.then((all) => {
 		available = all;
@@ -203,28 +204,38 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 		open(worktree: string, project: string) {
 			if (projects.has(worktree)) return;
 			projects.set(worktree, project);
-			Promise.all([load(project), kinds]).then(
-				([, all]) => {
-					if (!projects.has(worktree)) return;
-					docks.set(
-						worktree,
-						createDock({
-							kinds: available.size > 0 ? available : all,
-							onChange: (view, layout) => {
-								const list = listOf(worktree);
-								if (list)
-									change(worktree, withLayout(list.views, view, layout));
-							},
-							onClosed: (kind) => release(worktree, [kind]),
-							onSplit,
-						}),
-					);
-				},
-				(reason: unknown) => {
-					projects.delete(worktree);
-					fail(reason);
-				},
-			);
+			const opening = Promise.all([load(project), kinds])
+				.then(
+					([, all]) => {
+						if (!projects.has(worktree)) return;
+						docks.set(
+							worktree,
+							createDock({
+								kinds: available.size > 0 ? available : all,
+								onChange: (view, layout) => {
+									const list = listOf(worktree);
+									if (list)
+										change(worktree, withLayout(list.views, view, layout));
+								},
+								onClosed: (kind) => release(worktree, [kind]),
+								onSplit,
+							}),
+						);
+					},
+					(reason: unknown) => {
+						projects.delete(worktree);
+						fail(reason);
+					},
+				)
+				.finally(() => {
+					if (openingDocks.get(worktree) === opening) {
+						openingDocks.delete(worktree);
+					}
+				});
+			openingDocks.set(worktree, opening);
+		},
+		whenOpen(worktree: string): Promise<void> {
+			return openingDocks.get(worktree) ?? Promise.resolve();
 		},
 		// The worktree's views, in order; none until core has answered.
 		of(worktree: string): readonly View[] {
@@ -318,6 +329,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 			for (const id of [...projects.keys()]) {
 				if (used.has(id)) continue;
 				docks.delete(id);
+				openingDocks.delete(id);
 				projects.delete(id);
 				previous.delete(id);
 			}

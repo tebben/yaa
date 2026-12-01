@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { agentEvents, agentRequests } from "./agent-protocol.ts";
 import { annotationEvents, annotationRequests } from "./annotations.ts";
+import { connectorEvents, connectorRequests } from "./connector-protocol.ts";
 import { gitEvents, gitRequests } from "./git-protocol.ts";
 import { keybindingsState } from "./keybindings.ts";
 import { defineProtocol } from "./lib/define.ts";
@@ -30,6 +31,7 @@ export const coreProtocol = defineProtocol({
 		...gitRequests,
 		...updateRequests,
 		...usageRequests,
+		...connectorRequests,
 		// The lines core keeps, of every process and level, oldest first;
 		// `logs.added` carries each line from `next` on.
 		"logs.recent": {
@@ -126,6 +128,7 @@ export const coreProtocol = defineProtocol({
 		...gitEvents,
 		...updateEvents,
 		...usageEvents,
+		...connectorEvents,
 		"logs.added": numberedLogRecord,
 		"plugins.event": pluginEvent,
 		// The plugin list, revision, errors or host status changed.

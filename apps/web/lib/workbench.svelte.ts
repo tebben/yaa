@@ -149,6 +149,24 @@ export const createWorkbench = (core: CoreConnection) => {
 		restyle: () => {
 			for (const dock of views.docks.values()) dock.restyle();
 		},
+		activeWorktree: () =>
+			projects.worktree?.id ??
+			views.docks.keys().next().value ??
+			projects.projects
+				.flatMap(({ worktrees }) => worktrees)
+				.find(({ settled }) => !settled)?.id,
+		openTerminal: (worktreeId, terminalId) => {
+			const project = projects.projects.find(({ worktrees }) =>
+				worktrees.some(({ id }) => id === worktreeId),
+			);
+			if (project === undefined) return;
+			projects.go({ project: project.id, worktree: worktreeId });
+			openSection("projects");
+			void views.whenOpen(worktreeId).then(async () => {
+				await tick();
+				plugins.showTerminal(worktreeId, terminalId);
+			});
+		},
 	});
 	const projects = createProjects({
 		client,

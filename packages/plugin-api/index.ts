@@ -2,12 +2,23 @@
 // unstable, 0.x, until the freeze in M6
 // (docs/decisions/0011-plugin-api-unstable-until-m6.md): when a plugin
 // needs something it lacks, change it here, in contracts and in core.
+import {
+	type ConnectorAuthStatus,
+	ConnectorError,
+	type ConnectorErrorKind,
+	type ConnectorHost,
+	type ConnectorReport,
+	type KeyringStatus,
+} from "@yaa/contracts/connectors";
 import type { Logger } from "@yaa/contracts/log";
 import type {
 	Disposable,
 	EventName,
+	ParamsIn,
 	PayloadIn,
 	ProtocolDefinition,
+	RequestName,
+	ResultOut,
 } from "@yaa/contracts/protocol";
 import type {
 	AgentSpawn,
@@ -23,13 +34,19 @@ import type { DirEntry } from "@yaa/contracts/worktree-files";
 export type {
 	AgentSpawn,
 	AuthStatus,
+	ConnectorAuthStatus,
+	ConnectorErrorKind,
+	ConnectorHost,
+	ConnectorReport,
 	Detection,
 	DirEntry,
 	DiscoveredItem,
 	Discovery,
 	Disposable,
+	KeyringStatus,
 	SwitchedOff,
 };
+export { ConnectorError };
 
 export type CommandHandler = () => void | Promise<void>;
 
@@ -57,6 +74,29 @@ export type AgentProvider = {
 	discover?(session: { cwd: string; repository: string }): Promise<Discovery>;
 };
 
+// A signed-in access provider for a source-control host or issue tracker
+// (docs/spec/04-connectors.md).
+export type Connector<P extends ProtocolDefinition = ProtocolDefinition> = {
+	detect(): Promise<Detection>;
+	// Asked only when `detect` reported `installed: true`.
+	authStatus(): Promise<ConnectorAuthStatus>;
+	// Form or dev sign-in, when manifest `auth.kind` is not `"terminal"`.
+	signIn?(
+		values: Readonly<Record<string, string>>,
+	): Promise<ConnectorAuthStatus>;
+	// Non-terminal sign-out.
+	signOut?(): Promise<ConnectorAuthStatus>;
+	protocol: P;
+	handlers: Handlers<P>;
+};
+
+export type ProgramOptions = {
+	cwd?: string | undefined;
+	env?: Readonly<Record<string, string>> | undefined;
+	input?: string | undefined;
+	timeoutMs?: number | undefined;
+};
+
 // How a program that ran to its end ended.
 export type ProgramResult = { code: number; stdout: string; stderr: string };
 
@@ -72,13 +112,43 @@ export type PluginContext = {
 		// Connects an agent for a provider the manifest contributes.
 		register(provider: string, agent: AgentProvider): Disposable;
 	};
-	// The programs installed on the machine, such as an agent's CLI.
+	readonly connectors: {
+		// Registers a connector contributed in the manifest.
+		register<P extends ProtocolDefinition>(
+			connector: string,
+			implementation: Connector<P>,
+		): Disposable;
+		// Calls another plugin's connector service through core.
+		call<P extends ProtocolDefinition, M extends RequestName<P>>(
+			connector: string,
+			protocol: P,
+			method: M,
+			params: ParamsIn<P, M>,
+		): Promise<ResultOut<P, M>>;
+	};
+	// Encrypted secrets in the OS keyring, scoped to this plugin.
+	readonly secrets: {
+		status(): Promise<KeyringStatus>;
+		get(key: string): Promise<string | undefined>;
+		set(key: string, value: string): Promise<void>;
+		delete(key: string): Promise<void>;
+	};
+	// App-wide JSON storage persisted in SQLite, scoped to this plugin.
+	readonly storage: {
+		get(key: string): Promise<unknown>;
+		set(key: string, value: unknown): Promise<void>;
+	};
+	// The programs installed on the machine, such as an agent's or connector's CLI.
 	readonly programs: {
 		// The path of a program on the PATH, or undefined when there is none.
 		find(name: string): Promise<string | undefined>;
-		// Runs a program to its end, without input, whatever its exit code.
-		// One that cannot start or takes more than 10 seconds throws.
-		run(path: string, args: string[]): Promise<ProgramResult>;
+		// Runs a program to its end, whatever its exit code.
+		// One that cannot start or takes more than `timeoutMs` (default 10s) throws.
+		run(
+			path: string,
+			args: string[],
+			options?: ProgramOptions,
+		): Promise<ProgramResult>;
 	};
 	// Files outside the worktrees, read only, such as an agent's own
 	// configuration. Paths are absolute; a leading ~ is the home folder.

@@ -48,6 +48,22 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 		id: z.number().int(),
 		paths: z.array(z.string()),
 	}),
+	z.object({
+		kind: z.literal("secret-status-result"),
+		id: z.number().int(),
+		available: z.boolean(),
+		backend: z.string(),
+	}),
+	z.object({
+		kind: z.literal("secret-ok"),
+		id: z.number().int(),
+		value: z.string(),
+	}),
+	z.object({
+		kind: z.literal("secret-error"),
+		id: z.number().int(),
+		error: z.string(),
+	}),
 ]);
 
 // Core to main. The core's supervisor decides when the plugin host starts
@@ -68,6 +84,20 @@ export const fromCoreMessage = z.discriminatedUnion("kind", [
 		kind: z.literal("pick"),
 		id: z.number().int(),
 		target: pickTarget,
+	}),
+	z.object({
+		kind: z.literal("secret-status"),
+		id: z.number().int(),
+	}),
+	z.object({
+		kind: z.literal("secret-encrypt"),
+		id: z.number().int(),
+		plain: z.string(),
+	}),
+	z.object({
+		kind: z.literal("secret-decrypt"),
+		id: z.number().int(),
+		cipher: z.string(),
 	}),
 ]);
 

@@ -1,5 +1,12 @@
 import * as z from "zod";
+import {
+	connectorCallResult,
+	connectorReport,
+	keyringStatus,
+} from "./connectors.ts";
 import { defineProtocol } from "./lib/define.ts";
+import type { Port } from "./lib/port.ts";
+import { splitPort } from "./lib/split-port.ts";
 import { logRecord } from "./log.ts";
 import { pluginId } from "./plugin-manifest.ts";
 import {
@@ -18,19 +25,20 @@ export const pluginEvent = z.object({
 
 // Requests from core to the plugin host, which serves them, the events its
 // plugins send their UI, and the host's log lines, which core writes to the
-// log file (docs/spec/03-plugins.md, Process model). The same port carries
-// pluginCoreProtocol the other way.
+// log file (docs/spec/03-plugins.md, Process model). The same physical port
+// carries `pluginCoreProtocol` in the other direction via `pluginHostChannels`.
 export const pluginHostProtocol = defineProtocol({
 	requests: {
 		// Imports the backend module, an absolute path, and runs its activate.
-		// `commands` and `providers` are the ones the manifest contributes: the
-		// only ones the plugin may register.
+		// `commands`, `providers` and `connectors` are the ones the manifest
+		// contributes: the only ones the plugin may register.
 		"plugin.activate": {
 			params: z.object({
 				id: pluginId,
 				main: z.string(),
 				commands: z.array(z.string()),
 				providers: z.array(z.string()),
+				connectors: z.array(z.string()).default([]),
 			}),
 			result: z.object({}),
 		},
@@ -64,6 +72,33 @@ export const pluginHostProtocol = defineProtocol({
 			}),
 			result: discovery,
 		},
+		// Detects a connector and checks its sign-in state anew on each call.
+		"connector.status": {
+			params: z.object({ connector: z.string() }),
+			result: connectorReport,
+		},
+		// Submits a connector's sign-in action (such as a form or dev toggle).
+		"connector.signIn": {
+			params: z.object({
+				connector: z.string(),
+				values: z.record(z.string(), z.string()),
+			}),
+			result: connectorReport,
+		},
+		// Signs a connector out (for non-terminal auth).
+		"connector.signOut": {
+			params: z.object({ connector: z.string() }),
+			result: connectorReport,
+		},
+		// Calls a method on a connector's typed service.
+		"connector.call": {
+			params: z.object({
+				connector: z.string(),
+				method: z.string(),
+				params: z.unknown(),
+			}),
+			result: connectorCallResult,
+		},
 		// A request from a plugin's UI to what its backend serves. The
 		// plugin's own protocol types `params` and `result`.
 		"plugin.call": {
@@ -81,5 +116,59 @@ export const pluginHostProtocol = defineProtocol({
 	},
 });
 
+// Requests from the plugin host to core: keyring secrets, app-wide plugin
+// storage, and calling another plugin's connector service.
+export const pluginCoreProtocol = defineProtocol({
+	requests: {
+		"secrets.status": {
+			params: z.object({}),
+			result: keyringStatus,
+		},
+		"secrets.get": {
+			params: z.object({ plugin: pluginId, key: z.string() }),
+			result: z.object({ value: z.string().nullable() }),
+		},
+		"secrets.set": {
+			params: z.object({
+				plugin: pluginId,
+				key: z.string(),
+				value: z.string(),
+			}),
+			result: z.object({}),
+		},
+		"secrets.delete": {
+			params: z.object({ plugin: pluginId, key: z.string() }),
+			result: z.object({}),
+		},
+		"storage.get": {
+			params: z.object({ plugin: pluginId, key: z.string() }),
+			result: z.object({ value: z.string().nullable() }),
+		},
+		"storage.set": {
+			params: z.object({
+				plugin: pluginId,
+				key: z.string(),
+				value: z.string().nullable(),
+			}),
+			result: z.object({}),
+		},
+		"connector.call": {
+			params: z.object({
+				connector: z.string(),
+				method: z.string(),
+				params: z.unknown(),
+			}),
+			result: connectorCallResult,
+		},
+	},
+	events: {},
+});
+
+export const pluginHostChannels = (port: Port): { host: Port; core: Port } => {
+	const [host, core] = splitPort(port, "host", "core");
+	return { host, core };
+};
+
 export type PluginHostProtocol = typeof pluginHostProtocol;
+export type PluginCoreProtocol = typeof pluginCoreProtocol;
 export type PluginEvent = z.infer<typeof pluginEvent>;

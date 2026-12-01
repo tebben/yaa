@@ -16,6 +16,7 @@ import { createAgentSessions } from "./agents/agent-sessions.ts";
 import { createOneShot } from "./agents/one-shot.ts";
 import { createScratchAgents } from "./agents/scratch-agents.ts";
 import { createAnnotations } from "./annotations/annotations.ts";
+import { createConnectorsService } from "./connectors/connectors-service.ts";
 import { createCoreServer } from "./core-server.ts";
 import { readText } from "./files/file-operations.ts";
 import { createWorktreeRequests } from "./files/worktree-requests.ts";
@@ -42,6 +43,11 @@ import { createEventLog } from "./storage/event-log.ts";
 import { createPlaceStore } from "./storage/place-store.ts";
 import { createPluginAppStore } from "./storage/plugin-app-store.ts";
 import { createPluginStore } from "./storage/plugin-store.ts";
+import { createProjectConnectorStore } from "./storage/project-connector-store.ts";
+import {
+	createSecretStore,
+	type SecretCipher,
+} from "./storage/secret-store.ts";
 import { createUsageStore } from "./storage/usage-store.ts";
 import { createViewStore } from "./storage/view-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
@@ -66,6 +72,8 @@ export type CoreOptions = {
 	stopPluginHost(): void;
 	// Shows the system's folder picker through main.
 	pick(target: PickTarget): Promise<string[]>;
+	// Encrypts and decrypts secrets via Electron's safeStorage keyring in main.
+	secrets: SecretCipher;
 	// Ask main to look for a release of the app, and to restart into it.
 	checkForUpdate(): void;
 	installUpdate(): void;
@@ -92,6 +100,7 @@ export const startCore = ({
 	requestPluginHost,
 	stopPluginHost,
 	pick,
+	secrets,
 	checkForUpdate,
 	installUpdate,
 }: CoreOptions): Core => {
@@ -256,6 +265,9 @@ export const startCore = ({
 	worktrees.onChange(dropGone);
 	// There from the first start, so that it can be watched.
 	mkdirSync(userPluginsDir, { recursive: true });
+	const pluginAppStore = createPluginAppStore(db);
+	const secretStore = createSecretStore(db, secrets);
+	const projectConnectors = createProjectConnectorStore(db);
 	const plugins = createPluginManager({
 		roots: [
 			// Built with the app; only dev mode has their sources.
@@ -271,9 +283,42 @@ export const startCore = ({
 		// A host runs only once a client or startup asks for a plugin, and
 		// `server` exists before either hears from it.
 		onEvent: (event) => server.emit("plugins.event", event),
+		coreHandlers: {
+			"secrets.status": () => secretStore.status(),
+			"secrets.get": async ({ plugin, key }) => ({
+				value: (await secretStore.get(plugin, key)) ?? null,
+			}),
+			"secrets.set": async ({ plugin, key, value }) => {
+				await secretStore.set(plugin, key, value);
+				return {};
+			},
+			"secrets.delete": ({ plugin, key }) => {
+				secretStore.delete(plugin, key);
+				return {};
+			},
+			"storage.get": ({ plugin, key }) => ({
+				value: pluginAppStore.get({ plugin, key }) ?? null,
+			}),
+			"storage.set": ({ plugin, key, value }) => {
+				pluginAppStore.set({ plugin, key }, value);
+				return {};
+			},
+			"connector.call": ({ connector, method, params }) =>
+				connectors.rawCall(connector, method, params),
+		},
 		onLost: () => server.emit("plugins.reset", {}),
 	});
 	process.on("exit", plugins.shutdown);
+	const connectors = createConnectorsService({
+		plugins,
+		git,
+		projects,
+		terminals,
+		projectConnectors,
+		log,
+		onCacheChanged: (event) => server.emit("connectors.cacheChanged", event),
+	});
+	process.on("exit", connectors.shutdown);
 	const toolServer = createToolServer({
 		bridge: mcpBridge,
 		tools: () =>
@@ -339,6 +384,7 @@ export const startCore = ({
 	});
 	const server = createCoreServer({
 		updates,
+		connectors,
 		agentInspector,
 		annotations,
 		generate,
@@ -350,7 +396,7 @@ export const startCore = ({
 		views: createViewStore(db),
 		usage,
 		place: createPlaceStore(db),
-		pluginAppStore: createPluginAppStore(db),
+		pluginAppStore,
 		plugins,
 		agents,
 		pick,

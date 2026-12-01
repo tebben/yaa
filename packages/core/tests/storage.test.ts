@@ -9,10 +9,13 @@ import {
 	createPlaceStore,
 	createPluginAppStore,
 	createPluginStore,
+	createProjectConnectorStore,
+	createSecretStore,
 	createViewStore,
 	migrate,
 	migrations,
 	openDatabase,
+	type SecretCipher,
 	schemaVersion,
 } from "../storage.ts";
 
@@ -329,5 +332,82 @@ describe("plugin app store", () => {
 		expect(store.get({ plugin: "notes", key: "last" })).toBe('{"id":"a"}');
 		store.set({ plugin: "notes", key: "last" }, null);
 		expect(store.get({ plugin: "notes", key: "last" })).toBeUndefined();
+	});
+});
+
+describe("secret store", () => {
+	it("stores encrypted ciphertext only and refuses writes when keyring is unavailable", async () => {
+		const db = openDatabase(":memory:");
+		let available = true;
+		const cipher: SecretCipher = {
+			status: async () => ({
+				available,
+				backend: available ? "gnome_libsecret" : "basic_text",
+			}),
+			encrypt: async (plain) => {
+				if (!available) throw new Error("No keyring");
+				return `enc:${Buffer.from(plain, "utf8").toString("base64")}`;
+			},
+			decrypt: async (ciphertext) => {
+				if (!available) throw new Error("No keyring");
+				return Buffer.from(ciphertext.slice(4), "base64").toString("utf8");
+			},
+		};
+		const store = createSecretStore(db, cipher);
+		expect(await store.status()).toEqual({
+			available: true,
+			backend: "gnome_libsecret",
+		});
+		await store.set("jira", "apiToken", "super-secret");
+		const raw = z
+			.object({ ciphertext: z.string() })
+			.parse(
+				db
+					.prepare("SELECT ciphertext FROM secrets WHERE plugin = 'jira'")
+					.get(),
+			);
+		expect(raw.ciphertext).not.toContain("super-secret");
+		expect(await store.get("jira", "apiToken")).toBe("super-secret");
+
+		available = false;
+		await expect(store.set("jira", "other", "val")).rejects.toThrow(
+			"No keyring",
+		);
+		expect(
+			db.prepare("SELECT ciphertext FROM secrets WHERE key = 'other'").get(),
+		).toBeUndefined();
+
+		store.delete("jira", "apiToken");
+		available = true;
+		expect(await store.get("jira", "apiToken")).toBeUndefined();
+	});
+});
+
+describe("project connector store", () => {
+	it("persists per-project connector choices and cascades on project delete", () => {
+		const db = openDatabase(":memory:");
+		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0)");
+		const store = createProjectConnectorStore(db);
+		expect(store.get("p")).toEqual({
+			sourceControl: null,
+			issueTracker: null,
+			config: {},
+		});
+		store.set("p", {
+			sourceControl: "fake-connector",
+			issueTracker: "jira",
+			config: { jira: { projectKeys: ["PROJ"] } },
+		});
+		expect(store.get("p")).toEqual({
+			sourceControl: "fake-connector",
+			issueTracker: "jira",
+			config: { jira: { projectKeys: ["PROJ"] } },
+		});
+		db.exec("DELETE FROM projects WHERE id = 'p'");
+		expect(store.get("p")).toEqual({
+			sourceControl: null,
+			issueTracker: null,
+			config: {},
+		});
 	});
 });

@@ -1,32 +1,55 @@
 import { pathToFileURL } from "node:url";
+import { createClient } from "@yaa/contracts/client";
+import {
+	type ConnectorCallResult,
+	ConnectorError,
+	type ConnectorReport,
+	connectorAuthStatus,
+} from "@yaa/contracts/connectors";
+import { errorMessage } from "@yaa/contracts/errors";
 import { createLogger, errorData } from "@yaa/contracts/log";
-import { pluginHostProtocol } from "@yaa/contracts/plugin-host-protocol";
+import {
+	pluginCoreProtocol,
+	pluginHostChannels,
+	pluginHostProtocol,
+} from "@yaa/contracts/plugin-host-protocol";
 import {
 	type Port,
 	type ProtocolDefinition,
 	paramsSchema,
 	type RequestName,
+	resultSchema,
 	safeParse,
 } from "@yaa/contracts/protocol";
-import { discovery } from "@yaa/contracts/providers";
+import { detection, discovery } from "@yaa/contracts/providers";
 import { createServer, type Handlers } from "@yaa/contracts/server";
 import type {
 	AgentProvider,
 	CommandHandler,
+	Connector,
 	Disposable,
 	PluginContext,
 } from "@yaa/plugin-api";
 import { backendModule } from "./backend-module.ts";
+import { connectorStatusOf, toConnectorReport } from "./connector-status.ts";
 import { createProgramsApi } from "./programs.ts";
 import { providerStatusOf } from "./provider-status.ts";
 import { createUserFilesApi } from "./user-files.ts";
 
 type Service = (method: string, params: unknown) => Promise<unknown>;
 
-// A plugin's handlers behind its protocol: the params its UI sent are
+type RegisteredConnector = {
+	detect: Connector["detect"];
+	authStatus: Connector["authStatus"];
+	signIn: Connector["signIn"];
+	signOut: Connector["signOut"];
+	call: Service;
+};
+
+// A plugin's handlers behind its protocol: the params its caller sent are
 // checked before a handler sees them.
 const serviceOf = <P extends ProtocolDefinition>(
-	plugin: string,
+	owner: string,
 	protocol: P,
 	handlers: Handlers<P>,
 ): Service => {
@@ -39,7 +62,7 @@ const serviceOf = <P extends ProtocolDefinition>(
 	};
 	return async (method, params) => {
 		if (!isMethod(method)) {
-			throw new Error(`Plugin ${plugin} serves no ${method}`);
+			throw new Error(`${owner} serves no ${method}`);
 		}
 		return run(method, params);
 	};
@@ -58,16 +81,30 @@ const track = (
 };
 
 export const startPluginHost = (port: Port) => {
+	const { host: hostPort, core: corePort } = pluginHostChannels(port);
+	const coreClient = createClient(pluginCoreProtocol);
 	const active = new Set<string>();
 	const handlers = new Map<string, CommandHandler>();
 	const services = new Map<string, Service>();
 	const providers = new Map<string, AgentProvider>();
+	const connectors = new Map<string, RegisteredConnector>();
 	const provider = (id: string) => {
 		const found = providers.get(id);
 		if (found === undefined) {
 			throw new Error(`No provider is registered as ${id}`);
 		}
 		return found;
+	};
+	const connector = (id: string) => {
+		const found = connectors.get(id);
+		if (found === undefined) {
+			throw new Error(`No connector is registered as ${id}`);
+		}
+		return found;
+	};
+	const detectVersion = async (entry: RegisteredConnector) => {
+		const found = detection.parse(await entry.detect());
+		return found.installed ? found.version : undefined;
 	};
 	const programs = createProgramsApi();
 	const userFiles = createUserFilesApi();
@@ -114,6 +151,55 @@ export const startPluginHost = (port: Port) => {
 				}
 				return discovery.parse(await discover({ cwd, repository }));
 			},
+			"connector.status": ({ connector: id }) =>
+				connectorStatusOf(connector(id)),
+			"connector.signIn": async ({
+				connector: id,
+				values,
+			}): Promise<ConnectorReport> => {
+				const entry = connector(id);
+				if (entry.signIn === undefined) {
+					throw new Error(`Connector ${id} does not support form sign-in`);
+				}
+				const auth = connectorAuthStatus.parse(await entry.signIn(values));
+				return toConnectorReport(auth, await detectVersion(entry));
+			},
+			"connector.signOut": async ({
+				connector: id,
+			}): Promise<ConnectorReport> => {
+				const entry = connector(id);
+				if (entry.signOut === undefined) {
+					throw new Error(`Connector ${id} does not support sign-out`);
+				}
+				const auth = connectorAuthStatus.parse(await entry.signOut());
+				return toConnectorReport(auth, await detectVersion(entry));
+			},
+			"connector.call": async ({
+				connector: id,
+				method,
+				params,
+			}): Promise<ConnectorCallResult> => {
+				try {
+					const result = await connector(id).call(method, params);
+					return { ok: true, result };
+				} catch (error) {
+					if (error instanceof ConnectorError) {
+						return {
+							ok: false,
+							kind: error.kind,
+							message: error.message,
+							...(error.retryAfterMs === undefined
+								? {}
+								: { retryAfterMs: error.retryAfterMs }),
+						};
+					}
+					return {
+						ok: false,
+						kind: "error",
+						message: errorMessage(error),
+					};
+				}
+			},
 			"plugin.call": async ({ id, method, params }) => {
 				const service = services.get(id);
 				if (service === undefined) {
@@ -156,43 +242,127 @@ export const startPluginHost = (port: Port) => {
 
 	const context = (
 		id: string,
-		declared: { commands: string[]; providers: string[] },
+		declared: {
+			commands: string[];
+			providers: string[];
+			connectors: string[];
+		},
 		registered: Set<Disposable>,
-	): PluginContext => ({
-		id,
-		commands: {
-			register: registrar(id, declared.commands, handlers, registered),
-		},
-		providers: {
-			register: registrar(id, declared.providers, providers, registered),
-		},
-		programs,
-		userFiles,
-		serve(protocol, served) {
-			if (services.has(id)) throw new Error(`Plugin ${id} serves twice`);
-			const service = serviceOf(id, protocol, served);
-			services.set(id, service);
-			const serving = track(registered, {
-				dispose() {
-					if (services.get(id) === service) services.delete(id);
+	): PluginContext => {
+		const registerConnector = registrar(
+			id,
+			declared.connectors,
+			connectors,
+			registered,
+		);
+		return {
+			id,
+			commands: {
+				register: registrar(id, declared.commands, handlers, registered),
+			},
+			providers: {
+				register: registrar(id, declared.providers, providers, registered),
+			},
+			connectors: {
+				register(name, implementation) {
+					const { detect, authStatus, signIn, signOut } = implementation;
+					return registerConnector(name, {
+						detect: () => detect(),
+						authStatus: () => authStatus(),
+						signIn: signIn && ((values) => signIn(values)),
+						signOut: signOut && (() => signOut()),
+						call: serviceOf(
+							`Connector ${name}`,
+							implementation.protocol,
+							implementation.handlers,
+						),
+					});
 				},
-			});
-			return {
-				emit(event, payload) {
-					server.emit("plugin.event", { plugin: id, event, payload });
+				async call(targetConnector, protocol, method, params) {
+					const reply = await coreClient.request("connector.call", {
+						connector: targetConnector,
+						method: String(method),
+						params,
+					});
+					if (!reply.ok) {
+						throw new ConnectorError(
+							reply.kind,
+							reply.message,
+							reply.retryAfterMs,
+						);
+					}
+					const parsed = safeParse(
+						resultSchema(protocol, method),
+						reply.result,
+					);
+					if (!parsed.success) throw parsed.error;
+					return parsed.data;
 				},
-				dispose: serving.dispose,
-			};
-		},
-		log: createLogger(
-			(record) =>
-				server.emit("log", {
-					...record,
-					data: { plugin: id, ...record.data },
-				}),
-			"plugin-host",
-		),
-	});
+			},
+			secrets: {
+				status: () => coreClient.request("secrets.status", {}),
+				async get(key) {
+					const { value } = await coreClient.request("secrets.get", {
+						plugin: id,
+						key,
+					});
+					return value ?? undefined;
+				},
+				async set(key, value) {
+					await coreClient.request("secrets.set", {
+						plugin: id,
+						key,
+						value,
+					});
+				},
+				async delete(key) {
+					await coreClient.request("secrets.delete", { plugin: id, key });
+				},
+			},
+			storage: {
+				async get(key) {
+					const { value } = await coreClient.request("storage.get", {
+						plugin: id,
+						key,
+					});
+					return value === null ? undefined : JSON.parse(value);
+				},
+				async set(key, value) {
+					await coreClient.request("storage.set", {
+						plugin: id,
+						key,
+						value: value === undefined ? null : JSON.stringify(value),
+					});
+				},
+			},
+			programs,
+			userFiles,
+			serve(protocol, served) {
+				if (services.has(id)) throw new Error(`Plugin ${id} serves twice`);
+				const service = serviceOf(`Plugin ${id}`, protocol, served);
+				services.set(id, service);
+				const serving = track(registered, {
+					dispose() {
+						if (services.get(id) === service) services.delete(id);
+					},
+				});
+				return {
+					emit(event, payload) {
+						server.emit("plugin.event", { plugin: id, event, payload });
+					},
+					dispose: serving.dispose,
+				};
+			},
+			log: createLogger(
+				(record) =>
+					server.emit("log", {
+						...record,
+						data: { plugin: id, ...record.data },
+					}),
+				"plugin-host",
+			),
+		};
+	};
 
 	// Plugin code that throws outside a request leaves the host in an unknown
 	// state: logged, then fatal, and the core starts a new host.
@@ -202,5 +372,6 @@ export const startPluginHost = (port: Port) => {
 		setImmediate(() => process.exit(1));
 	});
 
-	server.connect(port);
+	coreClient.attach(corePort);
+	server.connect(hostPort);
 };

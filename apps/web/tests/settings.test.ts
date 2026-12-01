@@ -5,6 +5,7 @@ import * as z from "zod";
 import {
 	appearanceVariables,
 	corePages,
+	groupConnectors,
 	mixColors,
 	searchSettings,
 } from "../settings.ts";
@@ -99,5 +100,54 @@ describe("searchSettings", () => {
 		const [found] = searchSettings(pages, "default permission");
 		expect(found?.id).toBe("agents");
 		expect(found?.view).toBeUndefined();
+	});
+
+	it("includes the Connectors core settings section", () => {
+		const connectorsPage = pages.find(({ id }) => id === "connectors");
+		expect(connectorsPage).toEqual(
+			expect.objectContaining({
+				id: "connectors",
+				title: "Connectors",
+				view: "connectors",
+			}),
+		);
+	});
+});
+
+describe("groupConnectors", () => {
+	const connector = (
+		id: string,
+		categories: ("source-control" | "issue-tracker")[],
+	) => ({
+		id,
+		title: id,
+		categories,
+		auth: { kind: "none" as const },
+	});
+
+	it("groups connectors into the three role buckets in order and omits empty groups", () => {
+		const grouped = groupConnectors([
+			connector("jira", ["issue-tracker"]),
+			connector("fake", ["source-control", "issue-tracker"]),
+			connector("github", ["source-control"]),
+			connector("gitlab", ["source-control"]),
+		]);
+		expect(
+			grouped.map((group) => ({
+				title: group.title,
+				ids: group.connectors.map(({ id }) => id),
+			})),
+		).toEqual([
+			{ title: "Source control", ids: ["github", "gitlab"] },
+			{ title: "Source control and issue trackers", ids: ["fake"] },
+			{ title: "Issue trackers", ids: ["jira"] },
+		]);
+
+		expect(groupConnectors([connector("jira", ["issue-tracker"])])).toEqual([
+			{
+				title: "Issue trackers",
+				connectors: [connector("jira", ["issue-tracker"])],
+			},
+		]);
 	});
 });

@@ -2,9 +2,10 @@ import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import { delimiter, isAbsolute, join } from "node:path";
-import type { PluginContext } from "@yaa/plugin-api";
+import type { PluginContext, ProgramOptions } from "@yaa/plugin-api";
 
 const TIMEOUT_MS = 10_000;
+const MAX_BUFFER = 10 * 1024 * 1024;
 
 const runnable = async (path: string) => {
 	try {
@@ -27,12 +28,19 @@ export const createProgramsApi = (): PluginContext["programs"] => ({
 		}
 		return undefined;
 	},
-	run: (path, args) =>
+	run: (path, args, options?: ProgramOptions) =>
 		new Promise((resolve, reject) => {
 			const child = execFile(
 				path,
 				args,
-				{ timeout: TIMEOUT_MS },
+				{
+					timeout: options?.timeoutMs ?? TIMEOUT_MS,
+					maxBuffer: MAX_BUFFER,
+					...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
+					...(options?.env === undefined
+						? {}
+						: { env: { ...process.env, ...options.env } }),
+				},
 				(error, stdout, stderr) => {
 					if (error === null) resolve({ code: 0, stdout, stderr });
 					else if (typeof error.code === "number") {
@@ -40,6 +48,9 @@ export const createProgramsApi = (): PluginContext["programs"] => ({
 					} else reject(error);
 				},
 			);
+			if (options?.input !== undefined) {
+				child.stdin?.write(options.input);
+			}
 			child.stdin?.end();
 		}),
 });

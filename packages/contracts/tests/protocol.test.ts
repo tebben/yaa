@@ -2,7 +2,7 @@ import { createPortPair } from "@yaa/contracts/port-pair";
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import { createClient } from "../client.ts";
-import { defineProtocol, ProtocolError } from "../protocol.ts";
+import { defineProtocol, ProtocolError, splitPort } from "../protocol.ts";
 import { createServer, type Handlers } from "../server.ts";
 
 const testProtocol = defineProtocol({
@@ -189,5 +189,35 @@ describe("protocol", () => {
 		server.emit("tick", { n: 3 });
 		await client.request("add", { a: 0, b: 0 });
 		expect(ticks).toEqual([3]);
+	});
+
+	it("multiplexes independent bidirectional channels over one port pair", async () => {
+		const [leftEnd, rightEnd] = createPortPair();
+		const [leftA, leftB] = splitPort(leftEnd, "a", "b");
+		const [rightA, rightB] = splitPort(rightEnd, "a", "b");
+
+		const serverA = createServer(testProtocol, handlers, { onError: vi.fn() });
+		const serverB = createServer(testProtocol, handlers, { onError: vi.fn() });
+		serverA.connect(rightA);
+		serverB.connect(leftB);
+
+		const clientA = createClient(testProtocol);
+		const clientB = createClient(testProtocol);
+		clientA.attach(leftA);
+		clientB.attach(rightB);
+
+		const ticksA: number[] = [];
+		clientA.subscribe("tick", ({ n }) => ticksA.push(n));
+
+		const [sumA, sumB] = await Promise.all([
+			clientA.request("add", { a: 3, b: 4 }),
+			clientB.request("add", { a: 10, b: 20 }),
+		]);
+		expect(sumA).toEqual({ sum: 7 });
+		expect(sumB).toEqual({ sum: 30 });
+
+		serverA.emit("tick", { n: 9 });
+		await clientA.request("add", { a: 0, b: 0 });
+		expect(ticksA).toEqual([9]);
 	});
 });
