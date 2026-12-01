@@ -1,16 +1,8 @@
 // Switching worktrees while one streams.
 import type { Connection } from "../cdp.ts";
 import { frameGapsDuring, keyToPaintMs } from "../measure.ts";
-import { ALT, CHAT, FOOTER } from "./chat.ts";
-import {
-	click,
-	clickElement,
-	ENTER,
-	type Key,
-	press,
-	type,
-	waitFor,
-} from "./page.ts";
+import { ALT, CHAT, FOOTER, startAgent } from "./chat.ts";
+import { clickElement, ENTER, type Key, press, type, waitFor } from "./page.ts";
 import { DOCK } from "./panels.ts";
 import { createWorktree, HEADER } from "./projects.ts";
 
@@ -44,7 +36,7 @@ export const atDesktopSize = async <T>(
 // Opens a second worktree, where the fake agent streams a long reply.
 export const streamInWorktree = async (page: Connection): Promise<number[]> => {
 	await createWorktree(page, "2 stream");
-	await click(page, "Start Fake agent");
+	await startAgent(page, "Fake agent");
 	await waitFor(page, `document.activeElement === ${CHAT}`);
 	await type(page, "/str");
 	await waitFor(page, `(${DOCK}).querySelector('[role="option"]')`);

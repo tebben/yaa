@@ -27,11 +27,18 @@ export const NEXT_ATTENTION: Key = {
 
 export const CHAT = `(${DOCK}).querySelector('textarea[aria-label="Prompt"]')`;
 
+// Waits for a provider row in the new-chat picker to become ready and clicks it.
+export const startAgent = async (page: Connection, name: string) => {
+	const row = `[...(${DOCK}).querySelectorAll('button[data-provider][data-state="ready"]')].find((button) => button.textContent.includes(${JSON.stringify(name)}))`;
+	await waitFor(page, row);
+	await evaluate(page, `${row}.click()`, z.undefined());
+};
+
 // The edit turn asks for a permission and a question; answering both lets
 // it end. While it waits, the worktree needs attention, and a key leads back
 // to it from the project's overview.
 export const playFakeTurn = async (page: Connection) => {
-	await click(page, "Start Fake agent");
+	await startAgent(page, "Fake agent");
 	await waitFor(page, `document.activeElement === ${CHAT}`);
 	await type(page, "Make the greeting friendlier");
 	await press(page, ENTER);

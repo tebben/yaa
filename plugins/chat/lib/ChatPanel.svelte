@@ -1,6 +1,5 @@
 <script lang="ts">
 import type { PanelProps } from "@yaa/plugin-api/ui";
-import { Button } from "@yaa/ui";
 import ChatTitle from "./ChatTitle.svelte";
 import Composer from "./Composer.svelte";
 import { createChatPanel } from "./chat-panel.svelte.ts";
@@ -14,14 +13,23 @@ let { panel }: PanelProps = $props();
 const chat = createChatPanel(panel);
 // svelte-ignore state_referenced_locally
 const header = panel.header;
+const keyOf = (command: string) => panel.commands.keysFor(command)[0];
 </script>
 
 <div class="header" {@attach header}>
 	<ChatTitle
 		title={chat.title}
 		agent={chat.agent}
-		onswitch={chat.pickChat}
+		agentIcon={chat.agentIcon}
+		history={chat.history}
+		currentChat={chat.shown?.id ?? ""}
+		historyOpen={chat.historyOpen}
+		historyKey={keyOf("chat.switch")}
+		newKey={keyOf("chat.new")}
+		onhistoryopen={chat.setHistoryOpen}
+		onselectchat={chat.selectChat}
 		onnew={chat.newChat}
+		restoreFocus={chat.restoreFocus}
 	/>
 </div>
 
@@ -38,19 +46,19 @@ const header = panel.header;
 		<div class="start">
 			<ProviderList
 				providers={chat.providers}
+				picker={chat.picker}
 				starting={chat.starting}
 				refused={chat.refused}
-				onstart={chat.start}
+				failure={chat.failure}
+				hasChats={chat.hasChats}
 				onsignin={chat.signIn}
+				onback={chat.back}
 			/>
-			{#if chat.hasChats}
-				<Button onclick={chat.back}>Back to the chat</Button>
-			{/if}
 		</div>
 	{:else}
 		<div class="start"></div>
 	{/if}
-	{#if chat.failure}
+	{#if chat.shown && chat.failure}
 		<p class="failure" role="alert">{chat.failure}</p>
 	{/if}
 	{#if chat.shown}
@@ -60,7 +68,7 @@ const header = panel.header;
 			edited={chat.edited}
 			onreview={chat.review}
 			pickers={chat.pickers}
-			keys={(command) => panel.commands.keysFor(command)[0]}
+			keys={keyOf}
 			onmenu={chat.menuChange}
 			onselect={chat.selectOption}
 			onstop={chat.stop}
@@ -86,11 +94,9 @@ const header = panel.header;
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	align-items: flex-start;
-	gap: var(--spacing-4);
 	min-height: 0;
 	overflow-y: auto;
-	padding: var(--spacing-3);
+	padding: var(--spacing-4);
 }
 
 .failure {

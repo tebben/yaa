@@ -36,11 +36,16 @@ export const createProviders = (
 		},
 		title: (provider: string) =>
 			listed.find(({ id }) => id === provider)?.title ?? provider,
+		// The provider's resolved icon URL, if its manifest declared one.
+		icon: (provider: string) => listed.find(({ id }) => id === provider)?.icon,
 		// How the provider applies permission modes, if it does.
 		permissionModes: (provider: string) =>
 			listed.find(({ id }) => id === provider)?.permissionModes,
 		status: (provider: string) => statuses.get(provider),
 		checking: (provider: string) => checking.has(provider),
+		get anyChecking() {
+			return checking.size > 0;
+		},
 		check,
 		// Asks every provider again, as when its list comes on screen.
 		checkAll() {

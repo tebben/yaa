@@ -1,3 +1,4 @@
+import { pluginFileUrl } from "@yaa/contracts/app-urls";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { AgentReport } from "@yaa/contracts/providers";
@@ -23,7 +24,13 @@ export const createAgents = ({
 	const reports = new SvelteMap<string, AgentReport>();
 	const checking = new SvelteSet<string>();
 	const take = (plugins: readonly PluginManifest[]) => {
-		listed = plugins.flatMap(({ contributes }) => contributes.providers);
+		listed = plugins.flatMap(({ id, contributes }) =>
+			contributes.providers.map((provider) =>
+				provider.icon === undefined
+					? provider
+					: { ...provider, icon: pluginFileUrl(id, provider.icon) },
+			),
+		);
 	};
 	const loaded = manifests.then(take);
 	onManifestsChanged?.(take);

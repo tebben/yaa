@@ -1,6 +1,7 @@
 <script lang="ts">
+import Bot from "@lucide/svelte/icons/bot";
 import type { AgentReport } from "@yaa/contracts/providers";
-import { Button } from "@yaa/ui";
+import { Button, Icon } from "@yaa/ui";
 import { capabilityLabels, stateLabels } from "./agent-labels.ts";
 import type { ListedAgent } from "./agents.svelte.ts";
 
@@ -24,7 +25,10 @@ let {
 	aria-label={agent.title}
 >
 	<div class="flex items-center gap-3">
-		<h2 class="font-medium text-text">{agent.title}</h2>
+		<div class="flex items-center gap-2">
+			<Icon icon={agent.icon ?? Bot} class="size-4 shrink-0 text-text-soft" />
+			<h2 class="font-medium text-text">{agent.title}</h2>
+		</div>
 		<p
 			class={[
 				"flex-1 text-sm",
