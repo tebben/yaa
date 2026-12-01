@@ -1,5 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { UsageGroup, UsageTokens } from "@yaa/contracts/usage-protocol";
+import type {
+	ProjectWorktreeUsage,
+	UsageGroup,
+	UsageTokens,
+} from "@yaa/contracts/usage-protocol";
 import * as z from "zod";
 
 // One turn, or stretch of an agent's own work, as the usage table keeps it.
@@ -29,6 +33,9 @@ export type UsageStore = {
 	add(row: UsageRow): void;
 	// A worktree's usage by provider and model, the most agent time first.
 	worktree(id: string): UsageGroup[];
+	// A project's usage by worktree, the latest turn first, of the turns that
+	// ended at or after `since`; all of them when it is null.
+	project(project: string, since: number | null): ProjectWorktreeUsage[];
 	// Undefined for a worktree yaa never listed.
 	owner(worktree: string): UsageOwner | undefined;
 };
@@ -52,6 +59,15 @@ const groupRow = z
 				: { input, cached: cached ?? 0, output: output ?? 0 },
 	}));
 
+const lastTurnRow = z.object({
+	worktree_id: z.string(),
+	branch: z.string(),
+	removed: z.number(),
+	last_ended: z.number(),
+});
+
+const groupOwnerRow = z.object({ worktree_id: z.string() });
+
 const ownerRow = z.object({
 	project_id: z.string(),
 	branch: z.string(),
@@ -72,6 +88,23 @@ export const createUsageStore = (db: DatabaseSync): UsageStore => {
 			sum(output_tokens) AS output
 		FROM usage WHERE worktree_id = ?
 		GROUP BY provider, model
+		ORDER BY agent_time DESC, provider, model`,
+	);
+	// `branch` is the latest turn's: SQLite takes a bare column from the row
+	// that max() picks. A worktree is removed when the list no longer has it.
+	const selectLastTurns = db.prepare(
+		`SELECT worktree_id, branch, max(ended_at) AS last_ended,
+			worktree_id NOT IN (SELECT id FROM worktrees) AS removed
+		FROM usage WHERE project_id = ?1 AND (?2 IS NULL OR ended_at >= ?2)
+		GROUP BY worktree_id
+		ORDER BY last_ended DESC`,
+	);
+	const selectProjectGroups = db.prepare(
+		`SELECT worktree_id, provider, model, sum(agent_time) AS agent_time,
+			sum(input_tokens) AS input, sum(cached_tokens) AS cached,
+			sum(output_tokens) AS output
+		FROM usage WHERE project_id = ?1 AND (?2 IS NULL OR ended_at >= ?2)
+		GROUP BY worktree_id, provider, model
 		ORDER BY agent_time DESC, provider, model`,
 	);
 	const selectOwner = db.prepare(
@@ -97,6 +130,26 @@ export const createUsageStore = (db: DatabaseSync): UsageStore => {
 		},
 		worktree(id) {
 			return selectGroups.all(id).map((raw) => groupRow.parse(raw));
+		},
+		project(project, since) {
+			// Each group row says its worktree; a group's own fields leave that out.
+			const groups = selectProjectGroups.all(project, since).map((raw) => ({
+				worktree: groupOwnerRow.parse(raw).worktree_id,
+				group: groupRow.parse(raw),
+			}));
+			return selectLastTurns.all(project, since).map((raw) => {
+				const { worktree_id, branch, removed, last_ended } =
+					lastTurnRow.parse(raw);
+				return {
+					worktree: worktree_id,
+					branch,
+					removed: removed !== 0,
+					lastEnded: last_ended,
+					groups: groups
+						.filter((found) => found.worktree === worktree_id)
+						.map(({ group }) => group),
+				};
+			});
 		},
 		owner(worktree) {
 			const found = selectOwner.get(worktree);

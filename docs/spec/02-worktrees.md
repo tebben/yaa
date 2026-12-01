@@ -48,12 +48,12 @@ All worktrees of a project share one `.git` directory. The core git service queu
 
 **Project overview**
 
-Each project has an overview page, opened by selecting the project in the left menu. Until M4 it is a placeholder with the project's folder, its default branch and a button that opens it. In M4 it is a dock grid of project panels, arranged and picked with the panel picker as a worktree's are, with one layout per project (`docs/decisions/0086-project-overview-grid.md`). A button in its header edits the project's connector choices (`04-connectors.md`). Its panels:
+Each project has an overview page, opened by selecting the project in the left menu. It is a dock grid of project panels, arranged and picked with the panel picker as a worktree's are, with one layout per project (`docs/decisions/0086-project-overview-grid.md`) and a palette command to reset it to the default. A button in its header edits the project's connector choices (`04-connectors.md`). Its panels:
 
-- **Worktrees:** every worktree of the project, open, settled and removed, each with its state, branch, issue, pull or merge request, agent time, tokens, and the agents and models it used (`08-usage-cost.md`), newest activity first. Selecting an open or settled one opens it; a removed one only shows its history.
-- **Usage:** the project's tokens and agent time by provider and model, over a time range.
+- **Worktrees:** every worktree of the project — open, settled and, when it has usage in the chosen time range (7 days, 30 days or all time), removed — ordered open, then settled, then removed, with newest activity first inside each. Each row shows its branch, state, issue, pull or merge request, agent time and tokens with cached tokens apart (`08-usage-cost.md`), plus a project total. Selecting an open or settled one opens it; a removed one only shows its history.
+- **Usage:** the project's tokens and agent time by provider and model, over a time range (7 days, 30 days or all time).
 - **Git graph:** the git plugin's graph with all branches (`06-git-review-pr.md`).
 - **Pull or merge requests:** the project's open requests with their CI state, each opening its worktree or checked out into a new one (`06-git-review-pr.md`).
 - **Issues:** the chosen tracker's panel, from which a row starts a worktree (`04-connectors.md`).
 
-A new overview starts with Worktrees, Usage and the Git graph, and the issue tracker's panel joins it when one is chosen.
+A new overview starts with Worktrees on the left and Usage above the Git graph on the right, and the issue tracker's panel joins it when one is chosen.

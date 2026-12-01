@@ -43,7 +43,7 @@ A second panel of the git plugin, Git graph.
 - A row has the subject, its branches and tags, the author, the age and the short hash. As the panel narrows the hash, the author and then the age go, and branches show as icons alone; lanes beyond a quarter of the width share the last one. The panel never scrolls sideways.
 - A click or Enter unfolds one commit: its message and files with lines added and removed, against the first parent. A file opens as a read-only diff. The uncommitted row unfolds to the changes.
 - Resting the pointer on a row, or I, shows a card: the message, author, committer when another, date and age, change totals, branches and tags, parents, whether it is pushed, a button that copies the hash (Y), and for a pushed commit on GitHub, GitLab or Bitbucket a link to its page (O). Escape closes it.
-- In the project overview it is a project panel that reads the main checkout and starts on All branches (M4, `02-worktrees.md`).
+- In the project overview it is a project panel that reads the main checkout, starts on All branches and keeps its branch scope per project (M4, `02-worktrees.md`).
 - The graph changes nothing: checkout, reset, cherry-pick and branch actions are not part of it.
 
 **Annotations**

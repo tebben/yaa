@@ -28,7 +28,7 @@ const whereabouts = (
 	views: readonly View[],
 	open: readonly string[],
 ) => {
-	if (open.includes(kind)) return "in this view";
+	if (open.includes(kind)) return views.length > 0 ? "in this view" : "open";
 	const found = views.flatMap((view, position) =>
 		kindsOf(view).includes(kind) ? [`${position + 1} ${view.name}`] : [],
 	);

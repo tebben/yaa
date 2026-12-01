@@ -57,6 +57,16 @@ export const coreProtocol = defineProtocol({
 			params: z.object({ project: z.string(), views: z.array(view) }),
 			result: z.object({}),
 		},
+		// A project's overview layout, the renderer's serialized dock as text;
+		// null before the first save or when reset.
+		"overview.get": {
+			params: z.object({ project: z.string() }),
+			result: z.object({ layout: z.string().nullable() }),
+		},
+		"overview.save": {
+			params: z.object({ project: z.string(), layout: z.string().nullable() }),
+			result: z.object({}),
+		},
 		// The view a worktree shows, to show it again.
 		"views.activate": {
 			params: z.object({ worktree: z.string(), view: z.string() }),
@@ -114,6 +124,25 @@ export const coreProtocol = defineProtocol({
 			params: z.object({
 				plugin: pluginId,
 				key: z.string(),
+				value: z.string().nullable(),
+			}),
+			result: z.object({}),
+		},
+		// What a plugin keeps for a project, as it does for a worktree. A null
+		// value removes the key.
+		"projectStorage.get": {
+			params: z.object({
+				plugin: pluginId,
+				project: z.string(),
+				key: z.string().min(1),
+			}),
+			result: z.object({ value: z.string().nullable() }),
+		},
+		"projectStorage.set": {
+			params: z.object({
+				plugin: pluginId,
+				project: z.string(),
+				key: z.string().min(1),
 				value: z.string().nullable(),
 			}),
 			result: z.object({}),

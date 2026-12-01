@@ -215,4 +215,18 @@ export const migrations: Migrations = [
 		issue_tracker TEXT,
 		config TEXT NOT NULL DEFAULT '{}'
 	) STRICT;`,
+	// 19: a project's overview layout, and what plugins keep for a project
+	// (docs/spec/02-worktrees.md, docs/spec/03-plugins.md).
+	`CREATE TABLE project_overview (
+		project_id TEXT PRIMARY KEY REFERENCES projects (id) ON DELETE CASCADE,
+		layout TEXT NOT NULL
+	) STRICT;
+	CREATE TABLE plugin_project_storage (
+		plugin TEXT NOT NULL,
+		project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+		key TEXT NOT NULL,
+		value TEXT NOT NULL,
+		PRIMARY KEY (plugin, project_id, key)
+	) STRICT;
+	CREATE INDEX usage_by_project ON usage (project_id, ended_at);`,
 ];

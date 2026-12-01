@@ -91,6 +91,11 @@ const pluginSection = z.strictObject({
 	goToKeys: z.array(leaderSequence).exactOptional(),
 });
 
+// The grid a panel can be added to: a worktree's, or a project's overview.
+// A panel that lists both is the same component in each, given what each
+// scope offers.
+export const panelScope = z.enum(["worktree", "project"]);
+
 // A view in the grid. The icon is an SVG file in the plugin folder, so the
 // panel picker shows it before the plugin's UI module loads.
 const pluginPanel = z.strictObject({
@@ -99,6 +104,7 @@ const pluginPanel = z.strictObject({
 	// What the panel picker keeps it with, such as `Git`.
 	category: z.string().min(1),
 	icon: pluginPath,
+	scopes: z.array(panelScope).min(1).default(["worktree"]),
 	// Files opened from anywhere in the app go to this panel.
 	opensFiles: z.boolean().exactOptional(),
 	// Where terminals the app is asked to show go; the first panel that
@@ -254,14 +260,26 @@ export const pluginManifest = z
 			commandIds.add(id);
 		});
 		const panelIds = new Set<string>();
-		panels.forEach(({ id }, index) => {
-			const path = ["contributes", "panels", index, "id"];
-			if (!ownId(manifest.id, id)) {
-				issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
-			}
-			if (panelIds.has(id)) issue(path, `Panel ${id} is listed twice`);
-			panelIds.add(id);
-		});
+		panels.forEach(
+			({ id, scopes, opensFiles, showsTerminals, goToKeys }, index) => {
+				const path = ["contributes", "panels", index, "id"];
+				if (!ownId(manifest.id, id)) {
+					issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
+				}
+				if (panelIds.has(id)) issue(path, `Panel ${id} is listed twice`);
+				panelIds.add(id);
+				if (!scopes.includes("worktree")) {
+					const only = (field: string) =>
+						issue(
+							["contributes", "panels", index, field],
+							"Only a panel that can be in a worktree's grid has this",
+						);
+					if (opensFiles !== undefined) only("opensFiles");
+					if (showsTerminals !== undefined) only("showsTerminals");
+					if (goToKeys !== undefined) only("goToKeys");
+				}
+			},
+		);
 		const overlayIds = new Set<string>();
 		overlays.forEach(({ id }, index) => {
 			const path = ["contributes", "overlays", index, "id"];
@@ -397,6 +415,10 @@ export const pluginManifest = z
 			if (panel !== undefined && !panelIds.has(panel)) {
 				issue(path("panel"), "Expected a panel this plugin contributes");
 			}
+			const scopes = panels.find(({ id }) => id === panel)?.scopes;
+			if (reveal !== undefined && scopes && !scopes.includes("worktree")) {
+				issue(path("reveal"), "A project panel's command cannot reveal it");
+			}
 			if (overlay !== undefined && !overlayIds.has(overlay)) {
 				issue(path("overlay"), "Expected an overlay this plugin contributes");
 			}
@@ -436,6 +458,7 @@ export const pluginManifest = z
 export type PluginManifest = z.infer<typeof pluginManifest>;
 export type PluginCommand = z.infer<typeof pluginCommand>;
 export type PluginPanel = z.infer<typeof pluginPanel>;
+export type PanelScope = z.infer<typeof panelScope>;
 export type PluginOverlay = z.infer<typeof pluginOverlay>;
 export type PluginSection = z.infer<typeof pluginSection>;
 export type SectionPlacement = z.infer<typeof sectionPlacement>;

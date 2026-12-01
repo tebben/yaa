@@ -1,5 +1,6 @@
 <script lang="ts">
-import type { PanelProps } from "@yaa/plugin-api/ui";
+import type { LogScope } from "@yaa/contracts/git";
+import type { CheckoutContext } from "@yaa/plugin-api/ui";
 import { Button } from "@yaa/ui";
 import { untrack } from "svelte";
 import CommitCard from "./CommitCard.svelte";
@@ -10,8 +11,14 @@ import GraphRowView from "./GraphRowView.svelte";
 import { lanesShown } from "./graph-lanes.ts";
 import { createGraphPanel } from "./graph-panel.svelte.ts";
 
-let { panel }: PanelProps = $props();
-const graph = createGraphPanel(untrack(() => panel));
+let {
+	panel,
+	defaultScope = "branch",
+}: { panel: CheckoutContext; defaultScope?: LogScope } = $props();
+const graph = createGraphPanel(
+	untrack(() => panel),
+	untrack(() => defaultScope),
+);
 let width = $state(0);
 const shown = $derived(lanesShown(graph.lanes, width));
 const carded = $derived.by(() => {

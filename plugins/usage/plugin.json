@@ -4,6 +4,22 @@
 	"ui": "dist/ui.js",
 	"styles": "dist/ui.css",
 	"contributes": {
+		"panels": [
+			{
+				"id": "usage.worktrees",
+				"title": "Worktrees",
+				"category": "Project",
+				"icon": "worktrees.svg",
+				"scopes": ["project"]
+			},
+			{
+				"id": "usage",
+				"title": "Usage",
+				"category": "Project",
+				"icon": "usage.svg",
+				"scopes": ["project"]
+			}
+		],
 		"footerItems": [{ "id": "usage", "title": "Usage" }]
 	}
 }

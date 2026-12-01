@@ -1,11 +1,11 @@
 import type { CommitDetails } from "@yaa/contracts/git";
-import type { PanelContext } from "@yaa/plugin-api/ui";
+import type { CheckoutContext } from "@yaa/plugin-api/ui";
 import { SvelteMap } from "svelte/reactivity";
 
 // The details of the commits the graph has unfolded or shown a card for,
 // read once until `forget`, after which a push may have changed them.
 export const createCommitDetails = (
-	panel: PanelContext,
+	panel: CheckoutContext,
 	fail: (reason: unknown) => void,
 ) => {
 	const read = new SvelteMap<string, CommitDetails>();

@@ -1,4 +1,9 @@
-import type { PanelContext, PanelProps } from "@yaa/plugin-api/ui";
+import type {
+	PanelContext,
+	PanelProps,
+	ProjectPanelContext,
+	ProjectPanelProps,
+} from "@yaa/plugin-api/ui";
 import type { PanelFrame } from "@yaa/ui/dock";
 import { createContext } from "svelte";
 import type { MountedView } from "../mounted-view.ts";
@@ -11,6 +16,11 @@ export type PluginPanels = {
 		worktree: string,
 		frame: PanelFrame,
 	): MountedView<PanelContext, PanelProps>;
+	mountProject(
+		kind: string,
+		project: string,
+		frame: PanelFrame,
+	): MountedView<ProjectPanelContext, ProjectPanelProps>;
 };
 
 export const [getPluginPanels, setPluginPanels] = createContext<PluginPanels>();

@@ -24,8 +24,10 @@ import type { Worktrees } from "./projects/worktrees.ts";
 import type { AppSettings } from "./settings/app-settings.ts";
 import type { SettingsFile } from "./settings/watch-settings-file.ts";
 import type { StateTracker } from "./state/state-tracker.ts";
+import type { OverviewStore } from "./storage/overview-store.ts";
 import type { PlaceStore } from "./storage/place-store.ts";
 import type { PluginAppStore } from "./storage/plugin-app-store.ts";
+import type { PluginProjectStore } from "./storage/plugin-project-store.ts";
 import type { UsageStore } from "./storage/usage-store.ts";
 import type { ViewStore } from "./storage/view-store.ts";
 import { createTerminalRequests } from "./terminals/terminal-requests.ts";
@@ -39,6 +41,8 @@ export type CoreServerOptions = {
 	settings: AppSettings;
 	keybindings: SettingsFile<KeybindingsState>;
 	views: ViewStore;
+	overview: OverviewStore;
+	pluginProjectStore: PluginProjectStore;
 	usage: UsageStore;
 	place: PlaceStore;
 	pluginAppStore: PluginAppStore;
@@ -65,6 +69,8 @@ export const createCoreServer = ({
 	settings,
 	keybindings,
 	views,
+	overview,
+	pluginProjectStore,
 	usage,
 	place,
 	pluginAppStore,
@@ -128,6 +134,20 @@ export const createCoreServer = ({
 			"views.get": ({ project }) => views.get(project),
 			"views.save": (next) => {
 				views.save(next.project, next.views);
+				return {};
+			},
+			"overview.get": ({ project }) => ({
+				layout: overview.get(project) ?? null,
+			}),
+			"overview.save": ({ project, layout }) => {
+				overview.save(project, layout);
+				return {};
+			},
+			"projectStorage.get": (at) => ({
+				value: pluginProjectStore.get(at) ?? null,
+			}),
+			"projectStorage.set": ({ value, ...at }) => {
+				pluginProjectStore.set(at, value);
 				return {};
 			},
 			"views.activate": ({ worktree, view }) => {

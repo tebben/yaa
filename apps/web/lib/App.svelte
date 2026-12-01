@@ -5,6 +5,7 @@ import { untrack } from "svelte";
 import DockStack from "./DockStack.svelte";
 import { LeaderMenu } from "./leader/index.ts";
 import { OverlayHost } from "./overlays/index.ts";
+import { OverviewDock } from "./overview/index.ts";
 import { Palette } from "./palette/index.ts";
 import {
 	PluginFooterItem,
@@ -12,16 +13,18 @@ import {
 	setPluginManager,
 	setPluginPanels,
 } from "./plugins/index.ts";
-import { ProjectMenu, ProjectOverview } from "./projects/index.ts";
+import { ProjectMenu } from "./projects/index.ts";
 import type { SectionItem } from "./sections/index.ts";
 import { SettingsMenu, SettingsScreen } from "./settings/index.ts";
 import { Footer, Header, LeftMenu, LeftNav } from "./shell/index.ts";
 import { ViewBar } from "./views/index.ts";
+import WorktreeDock from "./WorktreeDock.svelte";
 import type { Workbench } from "./workbench.svelte.ts";
 
 let { workbench }: { workbench: Workbench } = $props();
 const {
 	views,
+	overview,
 	regions,
 	commands,
 	palette,
@@ -37,6 +40,8 @@ setPluginManager(untrack(() => workbench.plugins));
 setPluginPanels({
 	mount: (kind, worktree, frame) =>
 		workbench.plugins.panels.mount(kind, worktree, frame),
+	mountProject: (kind, project, frame) =>
+		workbench.plugins.panels.mountProject(kind, project, frame),
 });
 
 let menuHost = $state<HTMLElement>();
@@ -132,7 +137,7 @@ const sectionShortcut = (section: SectionItem) =>
 			{@attach regions.main}
 			class={[
 				"col-start-2 row-start-2 min-h-0 bg-grid p-panel-gap outline-none",
-				workbench.onScreen === undefined && "yaa-focus-region",
+				workbench.dock === undefined && "yaa-focus-region",
 			]}
 		>
 			{#if sections.activeId === "settings"}
@@ -148,24 +153,35 @@ const sectionShortcut = (section: SectionItem) =>
 						}}
 					/>
 				{/key}
-			{:else if projects.selected && projects.view === "overview"}
-				{@const project = projects.selected}
-				<ProjectOverview
-					{project}
-					onopenbranch={(worktree) =>
-						projects.go({ project: project.id, worktree })}
-				/>
 			{:else if projects.view === undefined}
 				<p class="p-3 text-text-muted">
 					Add a project, or pick one in the left menu.
 				</p>
 			{/if}
-			<DockStack
-				{views}
-				onScreen={workbench.onScreen}
-				addKeys={shortcut("panel.add")}
-				onadd={() => commands.run("panel.add")}
-			/>
+			<DockStack docks={views.docks} onScreen={workbench.onScreen}>
+				{#snippet children(worktree, dock, visible)}
+					<WorktreeDock
+						{worktree}
+						{dock}
+						{visible}
+						{views}
+						addKeys={shortcut("panel.add")}
+						onadd={() => commands.run("panel.add")}
+					/>
+				{/snippet}
+			</DockStack>
+			<DockStack docks={overview.docks} onScreen={workbench.overviewOnScreen}>
+				{#snippet children(project, dock, visible)}
+					<OverviewDock
+						{project}
+						{dock}
+						{visible}
+						{overview}
+						addKeys={shortcut("panel.add")}
+						onadd={() => commands.run("panel.add")}
+					/>
+				{/snippet}
+			</DockStack>
 		</main>
 		<Footer
 			status={projects.status}
@@ -191,7 +207,7 @@ const sectionShortcut = (section: SectionItem) =>
 	<LeaderMenu
 		menu={leader}
 		keysFor={commands.keysFor}
-		place={`${projects.worktree?.id} ${sections.activeId}`}
+		place={`${projects.selected?.id} ${projects.worktree?.id} ${sections.activeId}`}
 		covered={palette.open || overlays.open !== undefined}
 	/>
 </TooltipProvider>

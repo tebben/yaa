@@ -17,6 +17,7 @@
 				"title": "Git graph",
 				"category": "Git",
 				"icon": "graph.svg",
+				"scopes": ["worktree", "project"],
 				"goToKeys": ["leader g h"]
 			}
 		],
