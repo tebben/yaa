@@ -1,7 +1,10 @@
 import { join } from "node:path";
 import { errorMessage } from "@yaa/contracts/errors";
 import { errorData, type Logger, type LogRecord } from "@yaa/contracts/log";
-import type { PluginEvent } from "@yaa/contracts/plugin-host-protocol";
+import type {
+	PluginCoreProtocol,
+	PluginEvent,
+} from "@yaa/contracts/plugin-host-protocol";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type {
 	LoadedPlugin,
@@ -14,6 +17,7 @@ import type {
 } from "@yaa/contracts/plugins";
 import type { PluginBuild } from "@yaa/contracts/process-control";
 import type { SwitchedOff } from "@yaa/contracts/providers";
+import type { Caller, Handlers } from "@yaa/contracts/server";
 import { type AgentLaunch, nodeLaunch } from "../agents/agent-launch.ts";
 import { loadWatcher } from "./load-watcher.ts";
 import { createPluginHostSupervisor } from "./plugin-host-supervisor.ts";
@@ -50,6 +54,8 @@ export type PluginManagerOptions = {
 	write(record: LogRecord): void;
 	// An event a plugin's backend sends its UI.
 	onEvent(event: PluginEvent): void;
+	// Handles requests from the plugin host back into core.
+	coreHandlers: Handlers<PluginCoreProtocol, [Caller]>;
 	// The host went away, with everything its plugins held.
 	onLost(): void;
 };
@@ -82,6 +88,7 @@ export const createPluginManager = ({
 	stopHost,
 	write,
 	onEvent,
+	coreHandlers,
 	onLost,
 }: PluginManagerOptions) => {
 	const { plugins: found, refused: initialRefused } = resolvePlugins(
@@ -114,6 +121,7 @@ export const createPluginManager = ({
 
 	const owners = new Map<string, PluginManifest>();
 	const providers = new Map<string, PluginManifest>();
+	const connectors = new Map<string, PluginManifest>();
 	const changeListeners = new Set<(state: PluginsState) => void>();
 	const manifestListeners = new Set<
 		(plugins: readonly PluginManifest[]) => void
@@ -134,14 +142,23 @@ export const createPluginManager = ({
 	const rebuildIndexes = () => {
 		owners.clear();
 		providers.clear();
+		connectors.clear();
 		for (const plugin of currentManifests()) {
-			for (const { id, panel, overlay } of plugin.contributes.commands) {
-				if (panel === undefined && overlay === undefined) {
+			for (const { id, panel, overlay, section } of plugin.contributes
+				.commands) {
+				if (
+					panel === undefined &&
+					overlay === undefined &&
+					section === undefined
+				) {
 					owners.set(id, plugin);
 				}
 			}
 			for (const { id } of plugin.contributes.providers) {
 				providers.set(id, plugin);
+			}
+			for (const { id } of plugin.contributes.connectors) {
+				connectors.set(id, plugin);
 			}
 		}
 	};
@@ -190,6 +207,7 @@ export const createPluginManager = ({
 		stopHost,
 		write,
 		onEvent,
+		coreHandlers,
 		log,
 		// Everything the host had activated went with it.
 		onLost: () => {
@@ -211,10 +229,15 @@ export const createPluginManager = ({
 					id: plugin.id,
 					main: join(folderOf(plugin.id), main),
 					commands: plugin.contributes.commands.flatMap(
-						({ id, panel, overlay }) =>
-							panel === undefined && overlay === undefined ? [id] : [],
+						({ id, panel, overlay, section }) =>
+							panel === undefined &&
+							overlay === undefined &&
+							section === undefined
+								? [id]
+								: [],
 					),
 					providers: plugin.contributes.providers.map(({ id }) => id),
+					connectors: plugin.contributes.connectors.map(({ id }) => id),
 				});
 				const entry = loaded.get(plugin.id);
 				if (entry !== undefined) {
@@ -453,6 +476,16 @@ export const createPluginManager = ({
 		return owner;
 	};
 
+	// The plugin that contributes a connector, activated.
+	const connecting = async (connector: string) => {
+		const owner = connectors.get(connector);
+		if (owner === undefined) {
+			throw new Error(`No plugin contributes the connector ${connector}`);
+		}
+		await activate(owner);
+		return owner;
+	};
+
 	activateStartup();
 
 	return {
@@ -527,6 +560,28 @@ export const createPluginManager = ({
 		async providerStatus(provider: string) {
 			await providing(provider);
 			return host.client().request("provider.status", { provider });
+		},
+		connectorDef: (connector: string) =>
+			connectors
+				.get(connector)
+				?.contributes.connectors.find(({ id }) => id === connector),
+		async connectorStatus(connector: string) {
+			await connecting(connector);
+			return host.client().request("connector.status", { connector });
+		},
+		async connectorSignIn(connector: string, values: Record<string, string>) {
+			await connecting(connector);
+			return host.client().request("connector.signIn", { connector, values });
+		},
+		async connectorSignOut(connector: string) {
+			await connecting(connector);
+			return host.client().request("connector.signOut", { connector });
+		},
+		async connectorCall(connector: string, method: string, params: unknown) {
+			await connecting(connector);
+			return host
+				.client()
+				.request("connector.call", { connector, method, params });
 		},
 		// How the provider's agent takes the worktree's permission mode, if it
 		// does.

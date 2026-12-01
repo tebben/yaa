@@ -1,4 +1,5 @@
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
+import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type {
 	PanelSettings,
 	PickSource,
@@ -17,12 +18,14 @@ import {
 	createTracking,
 } from "./plugin-backend.ts";
 import type { SectionSlots } from "./plugin-sections.ts";
+import { createViewConnectors } from "./view-connectors.ts";
 
 export const SECTION_SCOPE = "__section__";
 
 export type SectionContextOptions = {
 	core: CoreConnection;
 	settings: PanelSettings;
+	connectors: () => Promise<readonly PluginConnector[]>;
 	commands: PanelHandlers<void>;
 	keysFor(command: string): readonly string[];
 	lists: ListViews;
@@ -52,8 +55,9 @@ const portal =
 // The context of one mounted top-level plugin section. `dispose` undoes every
 // registration made through it.
 export const createSectionContext = ({
-	core: { client },
+	core,
 	settings,
+	connectors,
 	commands,
 	keysFor,
 	lists,
@@ -68,6 +72,7 @@ export const createSectionContext = ({
 	slots,
 	onCrumbs,
 }: SectionContextOptions): { context: SectionContext; dispose(): void } => {
+	const { client } = core;
 	const { track, dispose } = createTracking();
 	const rootCrumb: Crumb = { icon: sectionIcon, label: sectionTitle };
 	onCrumbs([rootCrumb]);
@@ -125,6 +130,7 @@ export const createSectionContext = ({
 			watch: (listener) => track(projects.watch(listener)),
 			openWorktree: projects.openWorktree,
 		},
+		connectors: createViewConnectors({ core, connectors, track }),
 	};
 
 	return { context, dispose };

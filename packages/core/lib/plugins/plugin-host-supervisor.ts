@@ -1,11 +1,19 @@
 import { type Client, createClient } from "@yaa/contracts/client";
-import type { Logger, LogRecord } from "@yaa/contracts/log";
+import { errorData, type Logger, type LogRecord } from "@yaa/contracts/log";
 import {
+	type PluginCoreProtocol,
 	type PluginEvent,
 	type PluginHostProtocol,
+	pluginCoreProtocol,
+	pluginHostChannels,
 	pluginHostProtocol,
 } from "@yaa/contracts/plugin-host-protocol";
 import type { Port } from "@yaa/contracts/protocol";
+import {
+	type Caller,
+	createServer,
+	type Handlers,
+} from "@yaa/contracts/server";
 import { CRASH_LIMIT, recordCrash } from "./crash-budget.ts";
 
 export type PluginHostClient = Client<PluginHostProtocol>;
@@ -19,6 +27,8 @@ export type PluginHostSupervisorOptions = {
 	write(record: LogRecord): void;
 	// An event a plugin's backend sends its UI.
 	onEvent(event: PluginEvent): void;
+	// Handles plugin-host requests into core (secrets, app storage, connectors).
+	coreHandlers: Handlers<PluginCoreProtocol, [Caller]>;
 	log: Logger;
 	// The host went away. Whatever it had activated is gone with it.
 	onLost(): void;
@@ -35,6 +45,7 @@ export const createPluginHostSupervisor = ({
 	stopHost,
 	write,
 	onEvent,
+	coreHandlers,
 	log,
 	onLost,
 	now = Date.now,
@@ -46,6 +57,11 @@ export const createPluginHostSupervisor = ({
 	let generation = 0;
 	let crashes: number[] = [];
 	let stopped = false;
+
+	const coreServer = createServer(pluginCoreProtocol, coreHandlers, {
+		onError: (error) =>
+			log.error("plugin core request failed", errorData(error)),
+	});
 
 	const start = (): PluginHostClient => {
 		const client = createClient(pluginHostProtocol);
@@ -106,9 +122,11 @@ export const createPluginHostSupervisor = ({
 				return;
 			}
 			const attachedGeneration = generation;
-			currentPort = port;
-			current.attach(port);
-			port.onClose(() => {
+			const { host: hostPort, core: corePort } = pluginHostChannels(port);
+			currentPort = hostPort;
+			current.attach(hostPort);
+			coreServer.connect(corePort);
+			hostPort.onClose(() => {
 				if (generation === attachedGeneration) lost();
 			});
 		},

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { coreSettings } from "@yaa/contracts/settings";
 import { createGitService } from "@yaa/core/git";
 import { createProjects, createWorktrees } from "@yaa/core/projects";
-import { openDatabase } from "@yaa/core/storage";
+import { createProjectConnectorStore, openDatabase } from "@yaa/core/storage";
 import { createRepository, pushTeammate } from "./repository.ts";
 import { scenarios } from "./scenarios.ts";
 
@@ -29,6 +29,11 @@ const addToDatabase = async (
 		const projects = createProjects({ db, git, home: homedir() });
 		const added = await projects.add(repository.project);
 		if ("problem" in added) throw new Error(added.problem);
+		createProjectConnectorStore(db).set(added.project.id, {
+			sourceControl: "fake-connector",
+			issueTracker: "fake-connector",
+			config: {},
+		});
 		const worktrees = createWorktrees({
 			db,
 			git,

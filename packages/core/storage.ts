@@ -39,6 +39,15 @@ export {
 	type PluginStore,
 } from "./lib/storage/plugin-store.ts";
 export {
+	createProjectConnectorStore,
+	type ProjectConnectorStore,
+} from "./lib/storage/project-connector-store.ts";
+export {
+	createSecretStore,
+	type SecretCipher,
+	type SecretStore,
+} from "./lib/storage/secret-store.ts";
+export {
 	createUsageStore,
 	type UsageOwner,
 	type UsageRow,

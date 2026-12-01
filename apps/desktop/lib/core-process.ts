@@ -1,3 +1,5 @@
+import type { KeyringStatus } from "@yaa/contracts/connectors";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { LogRecord } from "@yaa/contracts/log";
 import {
 	fromCoreMessage,
@@ -40,6 +42,10 @@ type StartOptions = {
 	// The core asked for the system's picker: the paths chosen, none when
 	// cancelled.
 	onPick(target: PickTarget): Promise<string[]>;
+	// The core asked main to check or use the OS keyring.
+	onSecretStatus(): Promise<KeyringStatus>;
+	onSecretEncrypt(plain: string): Promise<string>;
+	onSecretDecrypt(cipher: string): Promise<string>;
 	// The core asked to look for a release of the app, or to install it.
 	onUpdateCheck(): void;
 	onUpdateInstall(): void;
@@ -55,6 +61,9 @@ export const startCoreProcess = ({
 	onStartPluginHost,
 	onStopPluginHost,
 	onPick,
+	onSecretStatus,
+	onSecretEncrypt,
+	onSecretDecrypt,
 	onUpdateCheck,
 	onUpdateInstall,
 }: StartOptions): CoreProcess => {
@@ -104,6 +113,46 @@ export const startCoreProcess = ({
 				case "pick":
 					void onPick(message.target).then((paths) =>
 						send({ kind: "picked", id: message.id, paths }),
+					);
+					return;
+				case "secret-status":
+					void onSecretStatus().then(
+						({ available, backend }) =>
+							send({
+								kind: "secret-status-result",
+								id: message.id,
+								available,
+								backend,
+							}),
+						() =>
+							send({
+								kind: "secret-status-result",
+								id: message.id,
+								available: false,
+								backend: "unknown",
+							}),
+					);
+					return;
+				case "secret-encrypt":
+					void onSecretEncrypt(message.plain).then(
+						(value) => send({ kind: "secret-ok", id: message.id, value }),
+						(error: unknown) =>
+							send({
+								kind: "secret-error",
+								id: message.id,
+								error: errorMessage(error),
+							}),
+					);
+					return;
+				case "secret-decrypt":
+					void onSecretDecrypt(message.cipher).then(
+						(value) => send({ kind: "secret-ok", id: message.id, value }),
+						(error: unknown) =>
+							send({
+								kind: "secret-error",
+								id: message.id,
+								error: errorMessage(error),
+							}),
 					);
 					return;
 			}

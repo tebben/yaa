@@ -3,6 +3,7 @@ import Download from "@lucide/svelte/icons/download";
 import FolderGit2 from "@lucide/svelte/icons/folder-git-2";
 import Keyboard from "@lucide/svelte/icons/keyboard";
 import Palette from "@lucide/svelte/icons/palette";
+import Plug from "@lucide/svelte/icons/plug";
 import Search from "@lucide/svelte/icons/search";
 import Settings from "@lucide/svelte/icons/settings";
 import Sparkles from "@lucide/svelte/icons/sparkles";
@@ -23,6 +24,7 @@ import type { CoreClient } from "../core-connection.ts";
 import type { Crumb } from "../shell/crumb.ts";
 import { createAgents } from "./agents.svelte.ts";
 import { appearanceVariables } from "./appearance.ts";
+import { createConnectors } from "./connectors.svelte.ts";
 import {
 	corePages,
 	pluginPages,
@@ -42,6 +44,8 @@ type SettingsOptions = {
 	// Runs after the appearance settings changed the tokens, for what reads
 	// them once, such as the dock grid's gaps.
 	restyle(): void;
+	activeWorktree(): string | undefined;
+	openTerminal(worktree: string, terminal: string): void;
 };
 
 const appearance = z.object(coreSettings).pick({
@@ -59,6 +63,7 @@ const appearance = z.object(coreSettings).pick({
 
 const coreIcons: Record<string, IconSource> = {
 	agents: Bot,
+	connectors: Plug,
 	appearance: Palette,
 	worktrees: FolderGit2,
 	keyboard: Keyboard,
@@ -76,6 +81,8 @@ export const createSettings = ({
 	onManifestsChanged,
 	report,
 	restyle,
+	activeWorktree,
+	openTerminal,
 }: SettingsOptions) => {
 	let state = $state<SettingsState>();
 	// Changes sent to core, shown until core has written them.
@@ -126,6 +133,14 @@ export const createSettings = ({
 		manifests,
 		...(onManifestsChanged === undefined ? {} : { onManifestsChanged }),
 	});
+	const connectors = createConnectors({
+		client,
+		manifests,
+		...(onManifestsChanged === undefined ? {} : { onManifestsChanged }),
+		activeWorktree,
+		openTerminal,
+		report,
+	});
 	const updatePages = (plugins: readonly PluginManifest[]) => {
 		pages = [...basePages, ...pluginPages(plugins)];
 	};
@@ -154,6 +169,7 @@ export const createSettings = ({
 				: setting.parse(values["appearance.viewNames"]);
 		},
 		agents,
+		connectors,
 		loaded,
 		get values() {
 			return values;

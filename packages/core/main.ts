@@ -1,5 +1,6 @@
 // Entry of the core process, forked by Electron main as a utilityProcess
 // (docs/decisions/0018-core-transport-messageport.md).
+import type { KeyringStatus } from "@yaa/contracts/connectors";
 import {
 	type FromCoreMessage,
 	type PickTarget,
@@ -7,12 +8,20 @@ import {
 } from "@yaa/contracts/process-control";
 import { fromMessagePortMain } from "@yaa/contracts/protocol";
 import { type Core, startCore } from "./lib/start-core.ts";
+import type { SecretCipher } from "./lib/storage/secret-store.ts";
 
 const parent = process.parentPort;
 let core: Core | undefined;
 // Picks waiting for main's answer, by id.
 const picks = new Map<number, (paths: string[]) => void>();
 let nextPick = 0;
+
+const secretStatuses = new Map<number, (status: KeyringStatus) => void>();
+const secretValues = new Map<
+	number,
+	{ resolve(value: string): void; reject(error: Error): void }
+>();
+let nextSecret = 0;
 
 const send = (message: FromCoreMessage) => parent.postMessage(message);
 
@@ -22,6 +31,27 @@ const pick = (target: PickTarget) =>
 		picks.set(id, resolve);
 		send({ kind: "pick", id, target });
 	});
+
+const secrets: SecretCipher = {
+	status: () =>
+		new Promise<KeyringStatus>((resolve) => {
+			const id = nextSecret++;
+			secretStatuses.set(id, resolve);
+			send({ kind: "secret-status", id });
+		}),
+	encrypt: (plain) =>
+		new Promise<string>((resolve, reject) => {
+			const id = nextSecret++;
+			secretValues.set(id, { resolve, reject });
+			send({ kind: "secret-encrypt", id, plain });
+		}),
+	decrypt: (cipher) =>
+		new Promise<string>((resolve, reject) => {
+			const id = nextSecret++;
+			secretValues.set(id, { resolve, reject });
+			send({ kind: "secret-decrypt", id, cipher });
+		}),
+};
 
 const started = (): Core => {
 	if (core === undefined) throw new Error("Message before start");
@@ -45,6 +75,7 @@ parent.on("message", (event) => {
 				requestPluginHost: () => send({ kind: "start-plugin-host" }),
 				stopPluginHost: () => send({ kind: "stop-plugin-host" }),
 				pick,
+				secrets,
 				checkForUpdate: () => send({ kind: "check-for-update" }),
 				installUpdate: () => send({ kind: "install-update" }),
 			});
@@ -72,6 +103,21 @@ parent.on("message", (event) => {
 		case "picked":
 			picks.get(message.id)?.(message.paths);
 			picks.delete(message.id);
+			return;
+		case "secret-status-result":
+			secretStatuses.get(message.id)?.({
+				available: message.available,
+				backend: message.backend,
+			});
+			secretStatuses.delete(message.id);
+			return;
+		case "secret-ok":
+			secretValues.get(message.id)?.resolve(message.value);
+			secretValues.delete(message.id);
+			return;
+		case "secret-error":
+			secretValues.get(message.id)?.reject(new Error(message.error));
+			secretValues.delete(message.id);
 			return;
 	}
 });

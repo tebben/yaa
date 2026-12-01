@@ -21,6 +21,7 @@ import {
 import { registerAppScheme, serveAppScheme } from "./lib/app-protocol.ts";
 import { contentSecurityPolicy } from "./lib/content-security-policy.ts";
 import { type CoreProcess, startCoreProcess } from "./lib/core-process.ts";
+import { createKeyring } from "./lib/keyring.ts";
 import { createPluginHostProcess } from "./lib/plugin-host-process.ts";
 import { childEnvironment } from "./lib/shell-environment.ts";
 import { createUpdater } from "./lib/updater.ts";
@@ -87,6 +88,7 @@ app.whenReady().then(() => {
 		onState: (state) => core.update(state),
 		log: (record) => core.log(record),
 	});
+	const keyring = createKeyring();
 	const pluginHost = createPluginHostProcess({
 		entry: join(here, "plugin-host.js"),
 		environment,
@@ -128,6 +130,9 @@ app.whenReady().then(() => {
 				: dialog.showOpenDialog(window, options));
 			return canceled ? [] : filePaths;
 		},
+		onSecretStatus: keyring.status,
+		onSecretEncrypt: keyring.encrypt,
+		onSecretDecrypt: keyring.decrypt,
 		onStartupFailure: (code) => {
 			const log = join(app.getPath("logs"), "yaa.log");
 			dialog.showErrorBox(

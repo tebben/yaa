@@ -193,8 +193,24 @@ export const buildPlugin = async (dir: string): Promise<PluginManifest> => {
 
 // The icons a manifest names, each once.
 export const iconFiles = ({ contributes }: PluginManifest): string[] => {
-	const { panels, commands, keyGroups, providers, settings } = contributes;
-	const named = [...panels, ...commands, ...keyGroups, ...providers, settings];
+	const {
+		panels,
+		commands,
+		keyGroups,
+		providers,
+		sections,
+		connectors,
+		settings,
+	} = contributes;
+	const named = [
+		...panels,
+		...commands,
+		...keyGroups,
+		...providers,
+		...sections,
+		...connectors,
+		settings,
+	];
 	return [...new Set(named.flatMap((entry) => entry?.icon ?? []))];
 };
 

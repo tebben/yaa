@@ -1,0 +1,267 @@
+import {
+	type ConnectorCallResult,
+	ConnectorError,
+	type ConnectorReport,
+	type ProjectConnectorConfig,
+} from "@yaa/contracts/connectors";
+import { errorMessage } from "@yaa/contracts/errors";
+import type { Logger } from "@yaa/contracts/log";
+import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
+import type { Project } from "@yaa/contracts/projects";
+import type {
+	ChangeRequestTerms,
+	RepoTarget,
+	SourceControlMatch,
+} from "@yaa/contracts/source-control";
+import type { ProjectConnectorStore } from "../storage/project-connector-store.ts";
+import type { Terminals } from "../terminals/terminals.ts";
+import {
+	type CacheChangedEvent,
+	createConnectorCache,
+} from "./connector-cache.ts";
+import { matchSourceControlConnector, parseRemoteUrl } from "./remote.ts";
+
+export type ConnectorPlugins = {
+	connectorDef(id: string): PluginConnector | undefined;
+	connectorStatus(id: string): Promise<ConnectorReport>;
+	connectorSignIn(
+		id: string,
+		values: Record<string, string>,
+	): Promise<ConnectorReport>;
+	connectorSignOut(id: string): Promise<ConnectorReport>;
+	connectorCall(
+		id: string,
+		method: string,
+		params: unknown,
+	): Promise<ConnectorCallResult>;
+};
+
+export type ConnectorsServiceOptions = {
+	plugins: ConnectorPlugins;
+	git: { remoteUrl(dir: string, remote?: string): Promise<string | undefined> };
+	projects: { list(): readonly Project[] };
+	terminals: Pick<Terminals, "task">;
+	projectConnectors: ProjectConnectorStore;
+	log: Logger;
+	onCacheChanged(event: CacheChangedEvent): void;
+};
+
+const DEFAULT_TERMS: ChangeRequestTerms = {
+	singular: "pull request",
+	plural: "pull requests",
+	short: "PR",
+};
+
+const syntheticRepo = (
+	project: Project,
+	remoteUrl: string | undefined,
+): RepoTarget => ({
+	host: "demo.local",
+	owner: "demo",
+	name: project.name,
+	fullPath: `demo/${project.name}`,
+	remoteUrl: remoteUrl ?? project.path,
+});
+
+// Core connector service: inspects connectors, manages terminal/form sign-in,
+// resolves each project's source-control connector from its `origin` remote and
+// CLI hosts, and owns the shared per-repository polling cache.
+export const createConnectorsService = ({
+	plugins,
+	git,
+	projects,
+	terminals,
+	projectConnectors,
+	log,
+	onCacheChanged,
+}: ConnectorsServiceOptions) => {
+	const knownHosts = new Map<string, readonly string[]>();
+
+	const cache = createConnectorCache({
+		fetch: (connector, method, params) =>
+			plugins.connectorCall(connector, method, params),
+		onChange: onCacheChanged,
+		log,
+	});
+
+	const recordHosts = (connector: string, report: ConnectorReport) => {
+		if (report.state !== "connected" && report.state !== "signed-out") return;
+		if (report.hosts === undefined) return;
+		knownHosts.set(
+			connector,
+			report.hosts
+				.filter(({ state }) => state === "connected")
+				.map(({ host }) => host),
+		);
+	};
+
+	const inspect = async (connector: string): Promise<ConnectorReport> => {
+		try {
+			const report = await plugins.connectorStatus(connector);
+			recordHosts(connector, report);
+			return report;
+		} catch (error) {
+			return { state: "failed", problem: errorMessage(error) };
+		}
+	};
+
+	const runTerminalAuth = (
+		connector: string,
+		worktree: string,
+		title: string,
+		command: string,
+	) => {
+		const terminal = terminals.task(worktree, title);
+		terminal.print(`$ ${command}`);
+		void terminal
+			.run({ command, signal: new AbortController().signal, line: () => {} })
+			.then(({ problem }) => {
+				terminal.print(
+					problem === undefined
+						? "Done. Check the connector again in Settings."
+						: `Failed: ${problem}`,
+				);
+				knownHosts.delete(connector);
+				cache.clearRateLimits(connector);
+				cache.invalidate({ connector });
+			});
+		return { kind: "terminal" as const, terminal: terminal.id };
+	};
+
+	return {
+		inspect,
+		async signIn({
+			connector,
+			worktree,
+			values,
+		}: {
+			connector: string;
+			worktree?: string | undefined;
+			values?: Record<string, string> | undefined;
+		}) {
+			const def = plugins.connectorDef(connector);
+			if (def === undefined) {
+				throw new Error(`No connector ${connector}`);
+			}
+			if (def.auth.kind === "terminal") {
+				if (worktree === undefined) {
+					throw new Error("Open a worktree to sign in via terminal");
+				}
+				return runTerminalAuth(
+					connector,
+					worktree,
+					`${def.title} sign in`,
+					def.auth.login,
+				);
+			}
+			const report = await plugins.connectorSignIn(connector, values ?? {});
+			recordHosts(connector, report);
+			cache.clearRateLimits(connector);
+			cache.invalidate({ connector });
+			return { kind: "report" as const, report };
+		},
+		async signOut({
+			connector,
+			worktree,
+		}: {
+			connector: string;
+			worktree?: string | undefined;
+		}) {
+			const def = plugins.connectorDef(connector);
+			if (def === undefined) {
+				throw new Error(`No connector ${connector}`);
+			}
+			if (def.auth.kind === "terminal") {
+				if (def.auth.logout === undefined) {
+					throw new Error(`Connector ${connector} names no sign-out command`);
+				}
+				if (worktree === undefined) {
+					throw new Error("Open a worktree to sign out via terminal");
+				}
+				return runTerminalAuth(
+					connector,
+					worktree,
+					`${def.title} sign out`,
+					def.auth.logout,
+				);
+			}
+			const report = await plugins.connectorSignOut(connector);
+			knownHosts.delete(connector);
+			cache.clearRateLimits(connector);
+			cache.invalidate({ connector });
+			return { kind: "report" as const, report };
+		},
+		async call({
+			connector,
+			method,
+			params,
+		}: {
+			connector: string;
+			method: string;
+			params: unknown;
+		}): Promise<{ result: unknown }> {
+			const reply = await plugins.connectorCall(connector, method, params);
+			if (!reply.ok) {
+				throw new ConnectorError(reply.kind, reply.message, reply.retryAfterMs);
+			}
+			return { result: reply.result };
+		},
+		rawCall: (connector: string, method: string, params: unknown) =>
+			plugins.connectorCall(connector, method, params),
+		projectConfig: (projectId: string): ProjectConnectorConfig =>
+			projectConnectors.get(projectId),
+		async resolveSourceControl(
+			projectId: string,
+		): Promise<SourceControlMatch | null> {
+			const project = projects.list().find(({ id }) => id === projectId);
+			if (project === undefined) throw new Error(`No project ${projectId}`);
+			const override = projectConnectors.get(projectId);
+			const remoteUrl = await git.remoteUrl(project.path);
+			const parsed =
+				remoteUrl === undefined ? undefined : parseRemoteUrl(remoteUrl);
+
+			if (override.sourceControl !== null) {
+				const def = plugins.connectorDef(override.sourceControl);
+				if (def === undefined || !def.categories.includes("source-control")) {
+					return null;
+				}
+				const repo =
+					parsed ??
+					(def.id === "fake-connector"
+						? syntheticRepo(project, remoteUrl)
+						: undefined);
+				if (repo === undefined) return null;
+				return {
+					connector: def.id,
+					repo,
+					terms: def.terms ?? DEFAULT_TERMS,
+				};
+			}
+
+			if (parsed === undefined) return null;
+			if (parsed.host !== "github.com" && parsed.host !== "gitlab.com") {
+				for (const id of ["gitlab", "github"]) {
+					if (!knownHosts.has(id) && plugins.connectorDef(id) !== undefined) {
+						await inspect(id);
+					}
+				}
+			}
+			const matched = matchSourceControlConnector(parsed, {
+				github: knownHosts.get("github") ?? [],
+				gitlab: knownHosts.get("gitlab") ?? [],
+			});
+			if (matched === undefined) return null;
+			const def = plugins.connectorDef(matched);
+			if (def === undefined) return null;
+			return {
+				connector: def.id,
+				repo: parsed,
+				terms: def.terms ?? DEFAULT_TERMS,
+			};
+		},
+		cache,
+		shutdown: () => cache.shutdown(),
+	};
+};
+
+export type ConnectorsService = ReturnType<typeof createConnectorsService>;

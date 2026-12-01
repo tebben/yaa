@@ -350,7 +350,7 @@ export type SettingsSection = {
 	description: string;
 	groups: readonly SettingsGroup[];
 	// Something of the app's own that the page shows below its groups.
-	view?: "agents";
+	view?: "agents" | "connectors";
 };
 
 // Core's pages, in the order the settings screen lists them.
@@ -450,6 +450,14 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 			{ title: "Tools", keys: ["agents.yaaTools"] },
 		],
 		view: "agents",
+	},
+	{
+		id: "connectors",
+		title: "Connectors",
+		description:
+			"Signed-in services for pull requests, merge requests, CI checks and issue trackers.",
+		groups: [],
+		view: "connectors",
 	},
 ];
 

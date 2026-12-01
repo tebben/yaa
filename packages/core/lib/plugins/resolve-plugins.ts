@@ -32,6 +32,7 @@ const manifestProblems = (
 		panels: Set<string>;
 		sections: Set<string>;
 		providers: Set<string>;
+		connectors: Set<string>;
 		ids: Set<string>;
 	},
 ): { manifest: PluginManifest } | { problems: FileProblem[] } => {
@@ -102,12 +103,21 @@ const manifestProblems = (
 			});
 		}
 	});
+	plugin.contributes.connectors.forEach(({ id }, index) => {
+		if (taken.connectors.has(id)) {
+			problems.push({
+				path: ["contributes", "connectors", index, "id"],
+				message: `Another plugin contributes ${id}`,
+			});
+		}
+	});
 	return problems.length > 0 ? { problems } : { manifest: plugin };
 };
 
 // Plugin folders to the plugins core loads. A plugin with any problem is
 // refused whole, so nothing half-loaded reaches the renderer; the first of
-// two plugins that claim the same id, command, panel, section or provider wins.
+// two plugins that claim the same id, command, panel, section, provider or
+// connector wins.
 export const resolvePlugins = (
 	folders: readonly PluginFolder[],
 ): ResolvedPlugins => {
@@ -117,6 +127,7 @@ export const resolvePlugins = (
 		panels: new Set<string>(),
 		sections: new Set<string>(),
 		providers: new Set<string>(),
+		connectors: new Set<string>(),
 	};
 	const plugins: ResolvedPlugin[] = [];
 	const refused: PluginProblems[] = [];
@@ -133,6 +144,9 @@ export const resolvePlugins = (
 		for (const { id } of manifest.contributes.sections) taken.sections.add(id);
 		for (const { id } of manifest.contributes.providers) {
 			taken.providers.add(id);
+		}
+		for (const { id } of manifest.contributes.connectors) {
+			taken.connectors.add(id);
 		}
 		plugins.push({ path, manifest });
 	}
@@ -151,6 +165,7 @@ export const resolveSinglePlugin = (
 		panels: new Set<string>(),
 		sections: new Set<string>(),
 		providers: new Set<string>(),
+		connectors: new Set<string>(),
 	};
 	for (const other of others) {
 		taken.ids.add(other.id);
@@ -158,6 +173,9 @@ export const resolveSinglePlugin = (
 		for (const { id } of other.contributes.panels) taken.panels.add(id);
 		for (const { id } of other.contributes.sections) taken.sections.add(id);
 		for (const { id } of other.contributes.providers) taken.providers.add(id);
+		for (const { id } of other.contributes.connectors) {
+			taken.connectors.add(id);
+		}
 	}
 	return manifestProblems(folder, taken);
 };
@@ -178,6 +196,7 @@ const backendSignature = (manifest: PluginManifest) =>
 				panel === undefined && overlay === undefined && section === undefined,
 		),
 		providers: manifest.contributes.providers,
+		connectors: manifest.contributes.connectors,
 	});
 
 const uiSignature = (manifest: PluginManifest) =>

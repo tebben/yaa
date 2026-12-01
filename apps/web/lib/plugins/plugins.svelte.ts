@@ -242,6 +242,21 @@ export const createPlugins = ({
 			),
 		);
 
+	const connectorsList = () =>
+		manifests.then(() =>
+			currentManifests().flatMap(({ id, contributes }) => {
+				const revision = activeRevisions.get(id);
+				return contributes.connectors.map((connector) =>
+					connector.icon === undefined
+						? connector
+						: {
+								...connector,
+								icon: pluginFileUrl(id, connector.icon, revision),
+							},
+				);
+			}),
+		);
+
 	const ensureModule = (
 		plugin: PluginManifest,
 	): Promise<{ revision: number; module: PluginUiModule }> => {
@@ -424,6 +439,7 @@ export const createPlugins = ({
 		return {
 			core,
 			settings,
+			connectors: connectorsList,
 			commands: viewCommands,
 			keysFor,
 			lists,
@@ -525,6 +541,7 @@ export const createPlugins = ({
 					component,
 					...createFooterItemContext({
 						core,
+						connectors: connectorsList,
 						worktree: listed(id),
 						providers,
 					}),
@@ -590,6 +607,7 @@ export const createPlugins = ({
 					const next = createSectionContext({
 						core,
 						settings,
+						connectors: connectorsList,
 						commands: viewCommands,
 						keysFor,
 						lists,
@@ -640,6 +658,7 @@ export const createPlugins = ({
 		panels,
 		mountOverlay,
 		mountSection,
+		showTerminal,
 		get footerItems() {
 			return footerItems;
 		},

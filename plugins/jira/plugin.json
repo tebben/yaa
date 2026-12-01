@@ -1,0 +1,43 @@
+{
+	"id": "jira",
+	"version": "0.1.0",
+	"main": "dist/main.js",
+	"contributes": {
+		"connectors": [
+			{
+				"id": "jira",
+				"title": "Jira Cloud",
+				"description": "Jira Cloud issues, transitions and comments via the Jira REST API.",
+				"icon": "icon.svg",
+				"categories": ["issue-tracker"],
+				"auth": {
+					"kind": "form",
+					"submitLabel": "Connect",
+					"fields": [
+						{
+							"key": "siteUrl",
+							"label": "Jira Cloud site URL",
+							"kind": "url",
+							"placeholder": "https://your-org.atlassian.net",
+							"required": true
+						},
+						{
+							"key": "email",
+							"label": "Email",
+							"kind": "text",
+							"placeholder": "you@example.com",
+							"required": true
+						},
+						{
+							"key": "token",
+							"label": "API token",
+							"kind": "secret",
+							"description": "Created in Atlassian Account > Security > API tokens. Stored in your operating system keyring.",
+							"required": true
+						}
+					]
+				}
+			}
+		]
+	}
+}

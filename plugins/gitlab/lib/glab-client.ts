@@ -1,0 +1,453 @@
+import type { GitIssuesProtocol } from "@yaa/contracts/issue-tracker";
+import type { Handlers } from "@yaa/contracts/server";
+import type {
+	RepoTarget,
+	SourceControlProtocol,
+} from "@yaa/contracts/source-control";
+import {
+	ConnectorError,
+	type Detection,
+	type PluginContext,
+} from "@yaa/plugin-api";
+import * as z from "zod";
+import {
+	classifyGlabError,
+	glabRepoArg,
+	parseGlabAuthStatus,
+	parseGlabDiscussions,
+	parseGlabIssueCounts,
+	parseGlabIssueDetail,
+	parseGlabIssueList,
+	parseGlabMergeRequest,
+	parseGlabMergeRequestList,
+	parseGlabPipelineJobs,
+	parseGlabVersion,
+	resolveGlabIssueId,
+} from "./parsers.ts";
+
+const MISSING =
+	"GitLab CLI was not found. Install `glab` and make sure it is on the PATH yaa starts with.";
+
+const GLAB_ENV = {
+	GLAB_CHECK_UPDATE: "false",
+	NO_COLOR: "1",
+} as const;
+
+const usernameSchema = z.object({ username: z.string() });
+
+export const createGlabClient = (programs: PluginContext["programs"]) => {
+	const installed = async () => {
+		const path = await programs.find("glab");
+		if (path === undefined) throw new ConnectorError("error", MISSING);
+		return path;
+	};
+
+	const runGlab = async (
+		args: string[],
+		options?: { input?: string; host?: string },
+	): Promise<string> => {
+		const bin = await installed();
+		const { code, stdout, stderr } = await programs.run(bin, args, {
+			env: {
+				...GLAB_ENV,
+				...(options?.host === undefined ? {} : { GITLAB_HOST: options.host }),
+			},
+			...(options?.input === undefined ? {} : { input: options.input }),
+		});
+		if (code !== 0) throw classifyGlabError(stderr, stdout);
+		return stdout;
+	};
+
+	const encodedProject = (repo: RepoTarget) =>
+		encodeURIComponent(repo.fullPath);
+
+	const getMr = async (repo: RepoTarget, ref: string | number) => {
+		const rawMr = JSON.parse(
+			await runGlab(
+				[
+					"mr",
+					"view",
+					String(ref),
+					"-R",
+					glabRepoArg(repo),
+					"--output",
+					"json",
+				],
+				{ host: repo.host },
+			),
+		);
+		const iid = z.object({ iid: z.number().int().positive() }).parse(rawMr).iid;
+		const [jobs, approvals] = await Promise.all([
+			runGlab(
+				[
+					"ci",
+					"get",
+					"--merge-request",
+					String(iid),
+					"--with-job-details",
+					"-R",
+					glabRepoArg(repo),
+					"--output",
+					"json",
+				],
+				{ host: repo.host },
+			)
+				.then((out) => parseGlabPipelineJobs(JSON.parse(out)))
+				.catch(() => undefined),
+			runGlab(
+				[
+					"api",
+					"--hostname",
+					repo.host,
+					`projects/${encodedProject(repo)}/merge_requests/${iid}/approvals`,
+				],
+				{ host: repo.host },
+			)
+				.then((out) => JSON.parse(out))
+				.catch(() => undefined),
+		]);
+		return parseGlabMergeRequest(rawMr, {
+			...(jobs === undefined ? {} : { jobs }),
+			...(approvals === undefined ? {} : { approvals }),
+		});
+	};
+
+	const getIssue = async (repo: RepoTarget, key: string) => {
+		const iid = resolveGlabIssueId(key);
+		const [rawIssue, notesOut] = await Promise.all([
+			runGlab(
+				["issue", "view", iid, "-R", glabRepoArg(repo), "--output", "json"],
+				{ host: repo.host },
+			),
+			runGlab(
+				[
+					"api",
+					"--hostname",
+					repo.host,
+					`projects/${encodedProject(repo)}/issues/${iid}/notes?per_page=100`,
+				],
+				{ host: repo.host },
+			).catch(() => "[]"),
+		]);
+		return parseGlabIssueDetail(JSON.parse(rawIssue), notesOut);
+	};
+
+	const sourceControl: Handlers<SourceControlProtocol> = {
+		"sc.listRequests": async ({ repo, state, branch }) => {
+			const args = [
+				"mr",
+				"list",
+				"-R",
+				glabRepoArg(repo),
+				"--output",
+				"json",
+				"-P",
+				"50",
+				...(state === "all" ? ["--all"] : []),
+				...(branch === undefined ? [] : ["--source-branch", branch]),
+			];
+			return {
+				requests: parseGlabMergeRequestList(
+					await runGlab(args, { host: repo.host }),
+				),
+			};
+		},
+		"sc.getRequest": async ({ repo, number, branch }) => {
+			if (number === undefined && branch === undefined) {
+				throw new ConnectorError("error", "Specify an MR number or branch");
+			}
+			if (number !== undefined) {
+				try {
+					return { request: await getMr(repo, number) };
+				} catch (error) {
+					if (error instanceof ConnectorError && error.kind === "not-found") {
+						return { request: null };
+					}
+					throw error;
+				}
+			}
+			const list = parseGlabMergeRequestList(
+				await runGlab(
+					[
+						"mr",
+						"list",
+						"-R",
+						glabRepoArg(repo),
+						"--all",
+						"--source-branch",
+						branch ?? "",
+						"--output",
+						"json",
+						"-P",
+						"5",
+					],
+					{ host: repo.host },
+				),
+			);
+			const target =
+				list.find((mr) => mr.state === "open" || mr.state === "draft") ??
+				list[0];
+			if (target === undefined) return { request: null };
+			return { request: await getMr(repo, target.number) };
+		},
+		"sc.createRequest": async ({
+			repo,
+			title,
+			description,
+			sourceBranch,
+			targetBranch,
+			draft,
+		}) => {
+			await runGlab(
+				[
+					"mr",
+					"create",
+					"-R",
+					glabRepoArg(repo),
+					"--title",
+					title,
+					"--description-file",
+					"-",
+					"--source-branch",
+					sourceBranch,
+					"--target-branch",
+					targetBranch,
+					"--push=false",
+					"--no-editor",
+					"--yes",
+					...(draft ? ["--draft"] : []),
+				],
+				{ input: description, host: repo.host },
+			);
+			return { request: await getMr(repo, sourceBranch) };
+		},
+		"sc.markReady": async ({ repo, number }) => {
+			await runGlab(
+				[
+					"mr",
+					"update",
+					String(number),
+					"-R",
+					glabRepoArg(repo),
+					"--ready",
+					"--yes",
+				],
+				{ host: repo.host },
+			);
+			return { request: await getMr(repo, number) };
+		},
+		"sc.mergeRequest": async ({ repo, number, method, headSha }) => {
+			const args = [
+				"mr",
+				"merge",
+				String(number),
+				"-R",
+				glabRepoArg(repo),
+				"--auto-merge=false",
+				"--yes",
+				...(method === "squash" ? ["--squash"] : []),
+				...(method === "rebase" ? ["--rebase"] : []),
+				...(headSha === undefined || headSha === "" ? [] : ["--sha", headSha]),
+			];
+			await runGlab(args, { host: repo.host });
+			return { merged: true };
+		},
+		"sc.getJobLog": async ({ repo, jobId }) => {
+			const log = await runGlab(
+				[
+					"api",
+					"--hostname",
+					repo.host,
+					`projects/${encodedProject(repo)}/jobs/${encodeURIComponent(jobId)}/trace`,
+				],
+				{ host: repo.host },
+			);
+			return { log };
+		},
+		"sc.getReviewComments": async ({ repo, number }) => {
+			const out = await runGlab(
+				[
+					"api",
+					"--hostname",
+					repo.host,
+					`projects/${encodedProject(repo)}/merge_requests/${number}/discussions?per_page=100`,
+				],
+				{ host: repo.host },
+			);
+			return { comments: parseGlabDiscussions(out) };
+		},
+	};
+
+	const issues: Handlers<GitIssuesProtocol> = {
+		"issues.resolveId": ({ input }) => ({ key: resolveGlabIssueId(input) }),
+		"issues.get": async ({ repo, key }) => {
+			if (repo === undefined) {
+				throw new ConnectorError(
+					"error",
+					"GitLab issues require a repository target",
+				);
+			}
+			return { issue: await getIssue(repo, key) };
+		},
+		"issues.list": async ({ repo, state, query, label, assignee, author }) => {
+			const args = [
+				"issue",
+				"list",
+				"-R",
+				glabRepoArg(repo),
+				"--output",
+				"json",
+				"-P",
+				"50",
+				...(state === "closed"
+					? ["--closed"]
+					: state === "all"
+						? ["--all"]
+						: []),
+				...(query ? ["--search", query] : []),
+				...(label ? ["--label", label] : []),
+				...(assignee ? ["--assignee", assignee] : []),
+				...(author ? ["--author", author] : []),
+			];
+			const [listOut, statsOut] = await Promise.all([
+				runGlab(args, { host: repo.host }),
+				runGlab(
+					[
+						"api",
+						"--hostname",
+						repo.host,
+						`projects/${encodedProject(repo)}/issues_statistics`,
+					],
+					{ host: repo.host },
+				),
+			]);
+			return {
+				issues: parseGlabIssueList(listOut),
+				counts: parseGlabIssueCounts(statsOut),
+			};
+		},
+		"issues.comment": async ({ repo, key, body }) => {
+			const iid = resolveGlabIssueId(key);
+			await runGlab(["issue", "note", iid, "-R", glabRepoArg(repo)], {
+				input: body,
+				host: repo.host,
+			});
+			const updated = await getIssue(repo, iid);
+			const comment = updated.comments.at(-1);
+			if (comment === undefined) {
+				throw new ConnectorError(
+					"error",
+					"Comment posted but could not read it",
+				);
+			}
+			return { comment };
+		},
+		"issues.setState": async ({ repo, key, state }) => {
+			const iid = resolveGlabIssueId(key);
+			await runGlab(
+				[
+					"issue",
+					state === "closed" ? "close" : "reopen",
+					iid,
+					"-R",
+					glabRepoArg(repo),
+				],
+				{ host: repo.host },
+			);
+			return { issue: await getIssue(repo, iid) };
+		},
+		"issues.assign": async ({ repo, key, assignee }) => {
+			const iid = resolveGlabIssueId(key);
+			await runGlab(
+				[
+					"issue",
+					"update",
+					iid,
+					"-R",
+					glabRepoArg(repo),
+					...(assignee === null ? ["--unassign"] : ["--assignee", assignee]),
+				],
+				{ host: repo.host },
+			);
+			return { issue: await getIssue(repo, iid) };
+		},
+		"issues.edit": async ({ repo, key, title, description }) => {
+			const iid = resolveGlabIssueId(key);
+			await runGlab(
+				[
+					"issue",
+					"update",
+					iid,
+					"-R",
+					glabRepoArg(repo),
+					"--title",
+					title,
+					"--description-file",
+					"-",
+				],
+				{ input: description, host: repo.host },
+			);
+			return { issue: await getIssue(repo, iid) };
+		},
+	};
+
+	return {
+		async detect(): Promise<Detection> {
+			const path = await programs.find("glab");
+			if (path === undefined) return { installed: false, problem: MISSING };
+			const { code, stdout, stderr } = await programs.run(path, ["--version"], {
+				env: GLAB_ENV,
+			});
+			const version = parseGlabVersion(stdout);
+			return code === 0 && version !== undefined
+				? { installed: true, version }
+				: {
+						installed: false,
+						problem: `\`${path} --version\` failed: ${(stderr || stdout).trim()}`,
+					};
+		},
+		async authStatus() {
+			const bin = await installed();
+			const { stdout, stderr } = await programs.run(
+				bin,
+				["auth", "status", "--all", "--output", "json"],
+				{ env: GLAB_ENV },
+			);
+			const status = parseGlabAuthStatus(stdout, stderr);
+			if (
+				status.state === "connected" &&
+				status.account === undefined &&
+				status.hosts !== undefined
+			) {
+				const primary = status.hosts.find((h) => h.state === "connected");
+				if (primary !== undefined) {
+					const userOut = await runGlab(
+						["api", "--hostname", primary.host, "user"],
+						{
+							host: primary.host,
+						},
+					).catch(() => undefined);
+					if (userOut !== undefined) {
+						const parsed = usernameSchema.safeParse(JSON.parse(userOut));
+						if (parsed.success) {
+							return {
+								...status,
+								account: parsed.data.username,
+								hosts: status.hosts.map((h) =>
+									h.host === primary.host
+										? { ...h, account: parsed.data.username }
+										: h,
+								),
+							};
+						}
+					}
+				}
+			}
+			return status;
+		},
+		handlers: {
+			...sourceControl,
+			...issues,
+		},
+	};
+};

@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { connectorCategory } from "./connectors.ts";
 import { keybinding, leaderSequence } from "./keybindings.ts";
 import { permissionModeMapping } from "./permission-modes.ts";
 import { providerCapability } from "./providers.ts";
@@ -8,6 +9,7 @@ import {
 	settingSchema,
 	settingSpec,
 } from "./settings.ts";
+import { changeRequestTerms } from "./source-control.ts";
 
 // plugin.json (docs/spec/03-plugins.md). Core reads it from disk and sends it
 // to the renderer, so both ends parse it with this schema.
@@ -133,6 +135,45 @@ const pluginProvider = z.strictObject({
 	permissionModes: permissionModeMapping.exactOptional(),
 });
 
+// A field in a connector's form-based sign-in (such as Jira site, email and
+// API token).
+const connectorFormField = z.strictObject({
+	key: z.string().min(1),
+	label: z.string().min(1),
+	kind: z.enum(["text", "secret", "url"]),
+	placeholder: z.string().exactOptional(),
+	description: z.string().exactOptional(),
+	required: z.boolean().default(true),
+});
+
+// How a user signs in to a connector.
+const connectorAuth = z.discriminatedUnion("kind", [
+	z.strictObject({
+		kind: z.literal("terminal"),
+		login: z.string().min(1),
+		logout: z.string().min(1).exactOptional(),
+	}),
+	z.strictObject({
+		kind: z.literal("form"),
+		submitLabel: z.string().min(1).exactOptional(),
+		fields: z.array(connectorFormField).min(1),
+	}),
+	z.strictObject({
+		kind: z.literal("none"),
+	}),
+]);
+
+// A signed-in service a plugin contributes (docs/spec/04-connectors.md).
+const pluginConnector = z.strictObject({
+	id: z.string(),
+	title: z.string().min(1),
+	description: z.string().min(1).exactOptional(),
+	icon: pluginPath.exactOptional(),
+	categories: z.array(connectorCategory).min(1),
+	auth: connectorAuth,
+	terms: changeRequestTerms.exactOptional(),
+});
+
 // The plugin's page of the settings screen: its settings, keyed
 // `<plugin>.<name>`, in titled groups.
 const pluginSettings = z.strictObject({
@@ -162,6 +203,7 @@ const contributions = z.strictObject({
 	sections: z.array(pluginSection).default([]),
 	footerItems: z.array(pluginFooterItem).default([]),
 	providers: z.array(pluginProvider).default([]),
+	connectors: z.array(pluginConnector).default([]),
 	settings: pluginSettings.exactOptional(),
 });
 
@@ -200,6 +242,7 @@ export const pluginManifest = z
 			sections,
 			footerItems,
 			providers,
+			connectors,
 		} = manifest.contributes;
 		const commandIds = new Set<string>();
 		commands.forEach(({ id }, index) => {
@@ -256,6 +299,29 @@ export const pluginManifest = z
 			}
 			if (providerIds.has(id)) issue(path, `Provider ${id} is listed twice`);
 			providerIds.add(id);
+		});
+		const connectorIds = new Set<string>();
+		connectors.forEach(({ id, categories, terms }, index) => {
+			const path = ["contributes", "connectors", index, "id"];
+			if (!ownId(manifest.id, id)) {
+				issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
+			}
+			if (connectorIds.has(id)) {
+				issue(path, `Connector ${id} is listed twice`);
+			}
+			connectorIds.add(id);
+			if (new Set(categories).size !== categories.length) {
+				issue(
+					["contributes", "connectors", index, "categories"],
+					"Connector categories must be unique",
+				);
+			}
+			if (terms !== undefined && !categories.includes("source-control")) {
+				issue(
+					["contributes", "connectors", index, "terms"],
+					"Terms apply only to source-control connectors",
+				);
+			}
 		});
 		const settingKeys = new Set<string>();
 		manifest.contributes.settings?.groups.forEach(({ settings }, group) => {
@@ -344,6 +410,9 @@ export const pluginManifest = z
 		if (providers.length > 0 && manifest.main === undefined) {
 			issue(["main"], "Providers need a backend module");
 		}
+		if (connectors.length > 0 && manifest.main === undefined) {
+			issue(["main"], "Connectors need a backend module");
+		}
 		if (manifest.agent !== undefined && providers.length === 0) {
 			issue(["agent"], "An agent module belongs to a provider");
 		}
@@ -371,6 +440,9 @@ export type PluginOverlay = z.infer<typeof pluginOverlay>;
 export type PluginSection = z.infer<typeof pluginSection>;
 export type SectionPlacement = z.infer<typeof sectionPlacement>;
 export type PluginProvider = z.infer<typeof pluginProvider>;
+export type ConnectorFormField = z.infer<typeof connectorFormField>;
+export type ConnectorAuth = z.infer<typeof connectorAuth>;
+export type PluginConnector = z.infer<typeof pluginConnector>;
 export type KeyTone = z.infer<typeof keyTone>;
 export type PluginSettings = z.infer<typeof pluginSettings>;
 

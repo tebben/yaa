@@ -200,4 +200,19 @@ export const migrations: Migrations = [
 		id TEXT NOT NULL UNIQUE,
 		removed_at INTEGER NOT NULL
 	) STRICT;`,
+	// 18: connector secrets (encrypted by Electron safeStorage) and per-project
+	// connector choices until M6 project settings take them over
+	// (docs/spec/04-connectors.md, docs/spec/11-platform-services.md).
+	`CREATE TABLE secrets (
+		plugin TEXT NOT NULL,
+		key TEXT NOT NULL,
+		ciphertext TEXT NOT NULL,
+		PRIMARY KEY (plugin, key)
+	) STRICT;
+	CREATE TABLE project_connectors (
+		project_id TEXT PRIMARY KEY REFERENCES projects (id) ON DELETE CASCADE,
+		source_control TEXT,
+		issue_tracker TEXT,
+		config TEXT NOT NULL DEFAULT '{}'
+	) STRICT;`,
 ];

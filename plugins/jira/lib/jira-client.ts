@@ -1,0 +1,307 @@
+import type { JiraProtocol } from "@yaa/contracts/jira";
+import type { Handlers } from "@yaa/contracts/server";
+import {
+	type ConnectorAuthStatus,
+	ConnectorError,
+	type Detection,
+	type PluginContext,
+} from "@yaa/plugin-api";
+import * as z from "zod";
+import {
+	buildJql,
+	normalizeSiteUrl,
+	parseJiraComment,
+	parseJiraError,
+	parseJiraIssueDetail,
+	parseJiraIssueSummary,
+	parseJiraUsers,
+	plainTextToAdf,
+	resolveJiraKey,
+	summarizeJiraStatuses,
+} from "./parsers.ts";
+
+const CONFIG_KEY = "config";
+const TOKEN_KEY = "apiToken";
+
+const storedConfigSchema = z.object({
+	siteUrl: z.string(),
+	email: z.string(),
+	accountId: z.string().optional(),
+	displayName: z.string().optional(),
+});
+
+const myselfSchema = z.object({
+	accountId: z.string(),
+	displayName: z.string(),
+	emailAddress: z.string().optional(),
+});
+
+const searchResponseSchema = z.object({
+	issues: z.array(z.unknown()),
+});
+
+const projectSchema = z.object({
+	key: z.string(),
+	name: z.string(),
+});
+
+const basicAuth = (email: string, token: string): string => {
+	const bytes = new TextEncoder().encode(`${email}:${token}`);
+	let binary = "";
+	for (const byte of bytes) binary += String.fromCharCode(byte);
+	return `Basic ${btoa(binary)}`;
+};
+
+export const createJiraClient = ({
+	secrets,
+	storage,
+}: Pick<PluginContext, "secrets" | "storage">) => {
+	const readStored = async () => {
+		const raw = await storage.get(CONFIG_KEY);
+		const parsed = storedConfigSchema.safeParse(raw);
+		if (!parsed.success) return undefined;
+		return parsed.data;
+	};
+
+	const requestJson = async (
+		siteUrl: string,
+		email: string,
+		token: string,
+		path: string,
+		init?: { method?: string; body?: unknown },
+	): Promise<unknown> => {
+		const response = await fetch(`${siteUrl}${path}`, {
+			method: init?.method ?? "GET",
+			headers: {
+				Authorization: basicAuth(email, token),
+				Accept: "application/json",
+				...(init?.body === undefined
+					? {}
+					: { "Content-Type": "application/json" }),
+			},
+			...(init?.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+		});
+		const text = await response.text();
+		if (!response.ok) {
+			throw parseJiraError(
+				response.status,
+				text,
+				response.headers.get("retry-after"),
+			);
+		}
+		if (text.trim() === "") return {};
+		return JSON.parse(text);
+	};
+
+	const credentials = async () => {
+		const keyring = await secrets.status();
+		if (!keyring.available) {
+			throw new ConnectorError(
+				"auth",
+				`Operating system keyring is unavailable (${keyring.backend}).`,
+			);
+		}
+		const config = await readStored();
+		const token = await secrets.get(TOKEN_KEY);
+		if (config === undefined || token === undefined) {
+			throw new ConnectorError(
+				"auth",
+				"Jira Cloud is signed out. Connect in Settings > Connectors.",
+			);
+		}
+		return { ...config, token };
+	};
+
+	const fetchIssue = async (key: string) => {
+		const { siteUrl, email, token } = await credentials();
+		const raw = await requestJson(
+			siteUrl,
+			email,
+			token,
+			`/rest/api/3/issue/${encodeURIComponent(key)}?expand=transitions`,
+		);
+		return parseJiraIssueDetail(raw, siteUrl);
+	};
+
+	const authStatus = async (): Promise<ConnectorAuthStatus> => {
+		const keyring = await secrets.status();
+		if (!keyring.available) {
+			return {
+				state: "signed-out",
+				how: `Operating system keyring is unavailable (${keyring.backend}). Enable a keyring to connect Jira Cloud.`,
+				details: { Keyring: keyring.backend },
+			};
+		}
+		const config = await readStored();
+		const token = await secrets.get(TOKEN_KEY);
+		if (config === undefined || token === undefined) {
+			return {
+				state: "signed-out",
+				how: "Enter your Jira Cloud site URL, email and API token to connect.",
+			};
+		}
+		const account = config.displayName
+			? `${config.displayName} (${config.email})`
+			: config.email;
+		return {
+			state: "connected",
+			account,
+			details: {
+				Site: config.siteUrl,
+				Email: config.email,
+			},
+		};
+	};
+
+	const signIn = async (
+		values: Readonly<Record<string, string>>,
+	): Promise<ConnectorAuthStatus> => {
+		const keyring = await secrets.status();
+		if (!keyring.available) {
+			throw new Error(
+				`Operating system keyring is unavailable (${keyring.backend}). Cannot store a Jira token without encryption.`,
+			);
+		}
+		const siteUrl = normalizeSiteUrl(values["siteUrl"] ?? "");
+		const email = (values["email"] ?? "").trim();
+		const token = (values["token"] ?? "").trim();
+		if (email === "") throw new Error("Enter your Atlassian account email");
+		if (token === "") throw new Error("Enter your Jira API token");
+
+		// Verify credentials against the Jira site before storing anything.
+		const myself = myselfSchema.parse(
+			await requestJson(siteUrl, email, token, "/rest/api/3/myself"),
+		);
+		await secrets.set(TOKEN_KEY, token);
+		await storage.set(CONFIG_KEY, {
+			siteUrl,
+			email,
+			accountId: myself.accountId,
+			displayName: myself.displayName,
+		});
+		return authStatus();
+	};
+
+	const signOut = async (): Promise<ConnectorAuthStatus> => {
+		await secrets.delete(TOKEN_KEY);
+		await storage.set(CONFIG_KEY, undefined);
+		return {
+			state: "signed-out",
+			how: "Enter your Jira Cloud site URL, email and API token to connect.",
+		};
+	};
+
+	const handlers: Handlers<JiraProtocol> = {
+		"issues.resolveId": ({ input, prefix }) => ({
+			key: resolveJiraKey(input, prefix),
+		}),
+		"issues.get": async ({ key }) => ({
+			issue: await fetchIssue(key.trim().toUpperCase()),
+		}),
+		"jira.listIssues": async (params) => {
+			const { siteUrl, email, token } = await credentials();
+			const jql = buildJql(params);
+			const raw = searchResponseSchema.parse(
+				await requestJson(siteUrl, email, token, "/rest/api/3/search/jql", {
+					method: "POST",
+					body: {
+						jql,
+						maxResults: 100,
+						fields: [
+							"summary",
+							"description",
+							"status",
+							"assignee",
+							"reporter",
+							"issuetype",
+							"priority",
+							"labels",
+							"sprint",
+						],
+					},
+				}),
+			);
+			const issues = raw.issues.map((item) =>
+				parseJiraIssueSummary(item, siteUrl),
+			);
+			return {
+				issues,
+				statuses: summarizeJiraStatuses(issues),
+			};
+		},
+		"jira.comment": async ({ key, body }) => {
+			const { siteUrl, email, token } = await credentials();
+			const raw = await requestJson(
+				siteUrl,
+				email,
+				token,
+				`/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
+				{
+					method: "POST",
+					body: { body: plainTextToAdf(body) },
+				},
+			);
+			return { comment: parseJiraComment(raw) };
+		},
+		"jira.transition": async ({ key, transitionId }) => {
+			const { siteUrl, email, token } = await credentials();
+			await requestJson(
+				siteUrl,
+				email,
+				token,
+				`/rest/api/3/issue/${encodeURIComponent(key)}/transitions`,
+				{
+					method: "POST",
+					body: { transition: { id: transitionId } },
+				},
+			);
+			return { issue: await fetchIssue(key) };
+		},
+		"jira.assign": async ({ key, accountId }) => {
+			const { siteUrl, email, token } = await credentials();
+			await requestJson(
+				siteUrl,
+				email,
+				token,
+				`/rest/api/3/issue/${encodeURIComponent(key)}/assignee`,
+				{
+					method: "PUT",
+					body: { accountId },
+				},
+			);
+			return { issue: await fetchIssue(key) };
+		},
+		"jira.searchUsers": async ({ query, projectKey }) => {
+			const { siteUrl, email, token } = await credentials();
+			const search = new URLSearchParams({ query, maxResults: "20" });
+			if (projectKey) search.set("project", projectKey);
+			const path = projectKey
+				? `/rest/api/3/user/assignable/search?${search.toString()}`
+				: `/rest/api/3/user/search?${search.toString()}`;
+			const raw = await requestJson(siteUrl, email, token, path);
+			return { users: parseJiraUsers(raw) };
+		},
+		"jira.listProjects": async () => {
+			const { siteUrl, email, token } = await credentials();
+			const raw = await requestJson(
+				siteUrl,
+				email,
+				token,
+				"/rest/api/3/project/search?maxResults=100",
+			);
+			const parsed = z.object({ values: z.array(projectSchema) }).parse(raw);
+			return { projects: parsed.values };
+		},
+	};
+
+	return {
+		detect: async (): Promise<Detection> => ({
+			installed: true,
+			version: "REST v3",
+		}),
+		authStatus,
+		signIn,
+		signOut,
+		handlers,
+	};
+};

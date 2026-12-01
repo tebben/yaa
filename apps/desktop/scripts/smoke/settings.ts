@@ -44,6 +44,31 @@ export const useSettings = async (page: Connection, dataDir: string) => {
 		page,
 		`document.querySelector('section[aria-label="Fake agent"]')?.textContent.includes("Fake Small")`,
 	);
+	await click(page, "Connectors");
+	await waitFor(
+		page,
+		`document.querySelector('section[aria-label="Fake connector"]')?.textContent.includes("Connected")`,
+	);
+	await waitFor(
+		page,
+		`["GitHub", "GitLab", "Jira Cloud"].every((title) => document.querySelector(\`section[aria-label="\${title}"]\`) !== null)`,
+	);
+	await clickElement(
+		page,
+		`[...document.querySelectorAll('section[aria-label="Fake connector"] button')].find((button) => button.textContent?.trim() === "Sign out")`,
+	);
+	await waitFor(
+		page,
+		`document.querySelector('section[aria-label="Fake connector"]')?.textContent.includes("Signed out")`,
+	);
+	await clickElement(
+		page,
+		`[...document.querySelectorAll('section[aria-label="Fake connector"] button')].find((button) => button.textContent?.trim() === "Sign in")`,
+	);
+	await waitFor(
+		page,
+		`document.querySelector('section[aria-label="Fake connector"]')?.textContent.includes("Connected")`,
+	);
 	await clickElement(
 		page,
 		`document.querySelector('nav[aria-label="Sections"] button[aria-label="Projects"]')`,

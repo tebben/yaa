@@ -1,3 +1,4 @@
+import type { ConnectorCallResult } from "@yaa/contracts/connectors";
 import { createLogger } from "@yaa/contracts/log";
 import { createPortPair } from "@yaa/contracts/port-pair";
 import { describe, expect, it } from "vitest";
@@ -224,6 +225,19 @@ describe("createPluginHostSupervisor.restart", () => {
 			},
 			write: () => undefined,
 			onEvent: () => undefined,
+			coreHandlers: {
+				"secrets.status": () => ({ available: false, backend: "none" }),
+				"secrets.get": () => ({ value: null }),
+				"secrets.set": () => ({}),
+				"secrets.delete": () => ({}),
+				"storage.get": () => ({ value: null }),
+				"storage.set": () => ({}),
+				"connector.call": (): ConnectorCallResult => ({
+					ok: false,
+					kind: "error",
+					message: "unavailable",
+				}),
+			},
 			log: createLogger(() => undefined, "core"),
 			onLost: () => {
 				lost += 1;
