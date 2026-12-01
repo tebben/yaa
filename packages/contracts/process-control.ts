@@ -6,9 +6,20 @@ import { updateState } from "./updates.ts";
 // They stay outside the core protocol: main only forks processes and hands
 // out ports (docs/decisions/0018-core-transport-messageport.md).
 
+// What core builds plugins with: the watcher module, the folder of modules
+// a plugin may import, and esbuild's program where esbuild cannot find it
+// itself, as in a packaged app.
+const pluginBuild = z.object({
+	watcher: z.string(),
+	modulesDir: z.string(),
+	esbuildBinary: z.string().optional(),
+});
+
+export type PluginBuild = z.infer<typeof pluginBuild>;
+
 // Main to core. `start` comes first and says where the core keeps its data
-// and finds the built-in plugins and ripgrep; the core answers `ready` once its database
-// is open. A `connect` message carries one MessagePort: a new client.
+// and finds the plugins, what builds them and ripgrep; the core answers
+// `ready` once its database is open. A `connect` message carries one MessagePort: a new client.
 // `plugin-host` carries the port to a plugin host main forked on the core's
 // request. `log` forwards a line from main. `picked` answers the core's
 // `pick` with the same id: the paths chosen, none when the dialog was
@@ -20,8 +31,9 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 		dataDir: z.string(),
 		logDir: z.string(),
 		pluginsDir: z.string(),
-		// Path to the dev-only plugin watcher module; absent in production.
-		pluginWatcher: z.string().optional(),
+		// The user's own plugins, which core builds from source.
+		userPluginsDir: z.string(),
+		pluginBuild,
 		ripgrepPath: z.string(),
 		dev: z.boolean(),
 	}),

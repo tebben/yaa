@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { errorMessage } from "@yaa/contracts/errors";
 import { errorData, type Logger, type LogRecord } from "@yaa/contracts/log";
 import type { PluginEvent } from "@yaa/contracts/plugin-host-protocol";
@@ -10,11 +9,11 @@ import type {
 	PluginsState,
 	PluginWatchEvent,
 	PluginWatcher,
-	StartPluginWatcher,
 } from "@yaa/contracts/plugins";
+import type { PluginBuild } from "@yaa/contracts/process-control";
 import type { SwitchedOff } from "@yaa/contracts/providers";
-import * as z from "zod";
 import { type AgentLaunch, nodeLaunch } from "../agents/agent-launch.ts";
+import { loadWatcher } from "./load-watcher.ts";
 import { createPluginHostSupervisor } from "./plugin-host-supervisor.ts";
 import { readPluginFolder, readPluginFolders } from "./read-plugin-folders.ts";
 import {
@@ -24,20 +23,23 @@ import {
 	resolveSinglePlugin,
 } from "./resolve-plugins.ts";
 
-const watcherModuleSchema = z.object({
-	startPluginWatcher: z.custom<StartPluginWatcher>(
-		(value) => typeof value === "function",
-		"Expected startPluginWatcher function",
-	),
-});
+// A folder of plugins, one folder per plugin.
+export type PluginRoot = {
+	dir: string;
+	// Whether a change to a plugin's sources rebuilds and reloads it.
+	watch: boolean;
+	// Whether the watcher builds each plugin at start, for sources that
+	// nothing else builds.
+	buildAtStart: boolean;
+};
 
 export type PluginManagerOptions = {
-	// The folder of built-in plugins, one folder per plugin.
-	dir: string;
+	// Where plugins are read from. Of two plugins that claim the same id,
+	// command, panel or provider, the one in the earlier folder wins.
+	roots: readonly PluginRoot[];
 	// Whether the plugins for dev mode only are loaded.
 	dev: boolean;
-	// Path to the dev-only plugin watcher module; absent in production.
-	pluginWatcher?: string;
+	build: PluginBuild;
 	log: Logger;
 	// Asks main to fork or stop a plugin host.
 	requestHost(): void;
@@ -51,6 +53,8 @@ export type PluginManagerOptions = {
 };
 
 type ManagedPlugin = {
+	// The plugin's folder.
+	path: string;
 	manifest: PluginManifest;
 	revision: number;
 	active: boolean;
@@ -59,13 +63,13 @@ type ManagedPlugin = {
 };
 
 // The plugin manager (docs/spec/03-plugins.md): reads the plugin folders at
-// start, activates backend modules in the host on demand, and in dev mode
-// watches plugin folders to hot-reload UI modules and restart the host on
+// start, activates backend modules in the host on demand, and watches the
+// folders it is told to, to hot-reload UI modules and restart the host on
 // backend changes (docs/decisions/0049-plugin-reload-restarts-the-host.md).
 export const createPluginManager = ({
-	dir,
+	roots,
 	dev,
-	pluginWatcher,
+	build,
 	log,
 	requestHost,
 	stopHost,
@@ -74,25 +78,29 @@ export const createPluginManager = ({
 	onLost,
 }: PluginManagerOptions) => {
 	const { plugins: found, refused: initialRefused } = resolvePlugins(
-		readPluginFolders(dir),
+		roots.flatMap(({ dir }) => readPluginFolders(dir)),
 	);
-	const initial = found.filter(({ devOnly }) => dev || !devOnly);
-	for (const { folder, problems } of initialRefused) {
-		log.warn(`plugin ${folder} was not loaded`, { dir, problems });
+	const initial = found.filter(({ manifest: { devOnly } }) => dev || !devOnly);
+	for (const { folder, path, problems } of initialRefused) {
+		log.warn(`plugin ${folder} was not loaded`, { path, problems });
 	}
-	log.info("plugins loaded", { dir, plugins: initial.map(({ id }) => id) });
+	log.info("plugins loaded", {
+		plugins: initial.map(({ manifest }) => manifest.id),
+	});
 
 	const loaded = new Map<string, ManagedPlugin>(
-		initial.map((manifest) => [
+		initial.map(({ path, manifest }) => [
 			manifest.id,
-			{ manifest, revision: 0, active: false },
+			{ path, manifest, revision: 0, active: false },
 		]),
 	);
+	// By the folder's path.
 	const refused = new Map<string, PluginProblems>(
-		initialRefused.map((entry) => [entry.folder, entry]),
+		initialRefused.map((entry) => [entry.path, entry]),
 	);
 	let watching = false;
-	let watcher: PluginWatcher | undefined;
+	let closed = false;
+	const watchers: PluginWatcher[] = [];
 
 	const owners = new Map<string, PluginManifest>();
 	const providers = new Map<string, PluginManifest>();
@@ -105,6 +113,13 @@ export const createPluginManager = ({
 		[...loaded.values()]
 			.sort((a, b) => a.manifest.id.localeCompare(b.manifest.id))
 			.map(({ manifest }) => manifest);
+
+	// A loaded plugin's folder.
+	const folderOf = (id: string) => {
+		const entry = loaded.get(id);
+		if (entry === undefined) throw new Error(`No plugin ${id}`);
+		return entry.path;
+	};
 
 	const rebuildIndexes = () => {
 		owners.clear();
@@ -184,7 +199,7 @@ export const createPluginManager = ({
 			activation = (async () => {
 				await host.client().request("plugin.activate", {
 					id: plugin.id,
-					main: join(dir, plugin.id, main),
+					main: join(folderOf(plugin.id), main),
 					commands: plugin.contributes.commands.flatMap(
 						({ id, panel, overlay }) =>
 							panel === undefined && overlay === undefined ? [id] : [],
@@ -226,30 +241,50 @@ export const createPluginManager = ({
 		}
 	};
 
+	// The plugin loaded from that folder, not one of the same name elsewhere.
+	const loadedFrom = (path: string, id: string) => {
+		const entry = loaded.get(id);
+		return entry?.path === path ? entry : undefined;
+	};
+
 	const recordFolderError = (
+		dir: string,
 		folder: string,
 		message: string,
 		problems?: PluginProblems["problems"],
 	) => {
-		const existing = loaded.get(folder);
+		const path = join(dir, folder);
+		const existing = loadedFrom(path, folder);
 		if (existing !== undefined) {
 			// Keep the previous working version running and show the error.
 			existing.buildError = message;
 		} else {
-			refused.set(folder, {
+			refused.set(path, {
 				folder,
+				path,
 				problems: problems ?? [{ path: [], message }],
 			});
 		}
-		log.warn(`plugin ${folder} reload failed`, { error: message });
+		log.warn(`plugin ${folder} reload failed`, { path, error: message });
 		notify();
 	};
 
-	const handleWatchEvent = (event: PluginWatchEvent) => {
+	// A folder's manifest as it is now, checked against every other plugin.
+	const resolveFolder = (dir: string, folder: string) =>
+		resolveSinglePlugin(
+			readPluginFolder(dir, folder),
+			[...loaded.values()]
+				.filter(({ path }) => path !== join(dir, folder))
+				.map(({ manifest }) => manifest),
+		);
+
+	// What the watcher of the folder of plugins `dir` found.
+	const handleWatchEvent = (dir: string, event: PluginWatchEvent) => {
+		const path = join(dir, event.folder);
 		switch (event.kind) {
 			case "removed": {
-				const hadRefused = refused.delete(event.folder);
-				const removed = loaded.get(event.folder);
+				const hadRefused = refused.delete(path);
+				const removed = loadedFrom(path, event.folder);
 				if (removed !== undefined) {
 					loaded.delete(event.folder);
 					rebuildIndexes();
@@ -266,19 +301,14 @@ export const createPluginManager = ({
 				return;
 			}
 			case "failed": {
-				recordFolderError(event.folder, event.error);
+				recordFolderError(dir, event.folder, event.error);
 				return;
 			}
 			case "manifest-invalid": {
-				const others = currentManifests().filter(
-					({ id }) => id !== event.folder,
-				);
-				const resolved = resolveSinglePlugin(
-					readPluginFolder(dir, event.folder),
-					others,
-				);
+				const resolved = resolveFolder(dir, event.folder);
 				if ("problems" in resolved) {
 					recordFolderError(
+						dir,
 						event.folder,
 						formatPluginProblems(resolved.problems),
 						resolved.problems,
@@ -287,15 +317,10 @@ export const createPluginManager = ({
 				return;
 			}
 			case "built": {
-				const others = currentManifests().filter(
-					({ id }) => id !== event.folder,
-				);
-				const resolved = resolveSinglePlugin(
-					readPluginFolder(dir, event.folder),
-					others,
-				);
+				const resolved = resolveFolder(dir, event.folder);
 				if ("problems" in resolved) {
 					recordFolderError(
+						dir,
 						event.folder,
 						formatPluginProblems(resolved.problems),
 						resolved.problems,
@@ -304,10 +329,11 @@ export const createPluginManager = ({
 				}
 				const next = resolved.manifest;
 				if (!dev && next.devOnly) return;
-				refused.delete(event.folder);
+				refused.delete(path);
 				const previous = loaded.get(next.id);
 				if (previous === undefined) {
 					loaded.set(next.id, {
+						path,
 						manifest: next,
 						revision: 1,
 						active: false,
@@ -364,25 +390,32 @@ export const createPluginManager = ({
 		}
 	};
 
-	if (dev && pluginWatcher !== undefined) {
-		void import(pathToFileURL(pluginWatcher).href)
-			.then((raw: unknown) => watcherModuleSchema.parse(raw))
+	const watched = roots.filter(({ watch }) => watch);
+	if (watched.length > 0) {
+		void loadWatcher(build)
 			.then(({ startPluginWatcher }) =>
-				startPluginWatcher({
-					dir,
-					onEvent: handleWatchEvent,
-					onError: (error) =>
-						log.error("plugin watcher error", errorData(error)),
-				}),
+				Promise.all(
+					watched.map(async ({ dir, buildAtStart }) => {
+						const watcher = await startPluginWatcher({
+							dir,
+							modulesDir: build.modulesDir,
+							buildAtStart,
+							onEvent: (event) => handleWatchEvent(dir, event),
+							onError: (error) =>
+								log.error("plugin watcher error", errorData(error)),
+						});
+						if (closed) await watcher.close();
+						else watchers.push(watcher);
+						log.info("watching plugins", { dir });
+					}),
+				),
 			)
-			.then((started) => {
-				watcher = started;
+			.then(() => {
 				watching = true;
-				log.info("watching plugins for hot reload", { dir });
 				notify();
 			})
 			.catch((error: unknown) => {
-				log.error("failed to start plugin watcher", errorData(error));
+				log.error("failed to start the plugin watcher", errorData(error));
 			});
 	}
 
@@ -413,8 +446,8 @@ export const createPluginManager = ({
 		},
 		attachHost: host.attach,
 		shutdown() {
-			void watcher?.close();
-			watcher = undefined;
+			closed = true;
+			for (const watcher of watchers.splice(0)) void watcher.close();
 		},
 		// A request from a plugin's UI to its backend.
 		async call(id: string, method: string, params: unknown) {
@@ -472,7 +505,7 @@ export const createPluginManager = ({
 				throw new Error(`Plugin ${owner.id} declares no agent module`);
 			}
 			return {
-				...nodeLaunch(join(dir, owner.id, owner.agent), args, env),
+				...nodeLaunch(join(folderOf(owner.id), owner.agent), args, env),
 				...meta,
 			};
 		},

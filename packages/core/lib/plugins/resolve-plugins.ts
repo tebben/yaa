@@ -4,16 +4,23 @@ import {
 	type PluginManifest,
 	pluginManifest,
 } from "@yaa/contracts/plugin-manifest";
+import type { PluginProblems } from "@yaa/contracts/plugins";
 import { issueProblems } from "../settings/issue-problems.ts";
 import { parseJson } from "../settings/parse-json.ts";
 
-// A plugin folder as read from disk: its name and its plugin.json, if any.
-export type PluginFolder = { folder: string; manifest: string | undefined };
+// A plugin folder as read from disk: its name, its full path and its
+// plugin.json, if any.
+export type PluginFolder = {
+	folder: string;
+	path: string;
+	manifest: string | undefined;
+};
 
-export type PluginProblems = { folder: string; problems: FileProblem[] };
+// A plugin core can load, and the folder it is in.
+export type ResolvedPlugin = { path: string; manifest: PluginManifest };
 
 export type ResolvedPlugins = {
-	plugins: PluginManifest[];
+	plugins: ResolvedPlugin[];
 	// Plugins that were refused, each with why.
 	refused: PluginProblems[];
 };
@@ -101,12 +108,12 @@ export const resolvePlugins = (
 		panels: new Set<string>(),
 		providers: new Set<string>(),
 	};
-	const plugins: PluginManifest[] = [];
+	const plugins: ResolvedPlugin[] = [];
 	const refused: PluginProblems[] = [];
-	for (const folder of folders) {
-		const result = manifestProblems(folder, taken);
+	for (const { folder, path, manifest: text } of folders) {
+		const result = manifestProblems({ folder, path, manifest: text }, taken);
 		if ("problems" in result) {
-			refused.push({ folder: folder.folder, problems: result.problems });
+			refused.push({ folder, path, problems: result.problems });
 			continue;
 		}
 		const { manifest } = result;
@@ -116,13 +123,13 @@ export const resolvePlugins = (
 		for (const { id } of manifest.contributes.providers) {
 			taken.providers.add(id);
 		}
-		plugins.push(manifest);
+		plugins.push({ path, manifest });
 	}
 	return { plugins, refused };
 };
 
 // Validates one plugin folder against the already-loaded plugins of every
-// other folder, used when reloading a plugin in dev mode.
+// other folder, used when reloading a plugin.
 export const resolveSinglePlugin = (
 	folder: PluginFolder,
 	others: readonly PluginManifest[],

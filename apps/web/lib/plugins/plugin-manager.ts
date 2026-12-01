@@ -16,6 +16,8 @@ export type PluginStatus =
 	| { kind: "error"; label: string; message: string; keptPrevious: boolean };
 
 export type PluginSummary = {
+	// Tells apart two folders of one name, one of which is refused.
+	key: string;
 	id: string;
 	version: string | undefined;
 	revision: number;
@@ -95,7 +97,8 @@ export const summarizePlugins = (
 	uiError: (id: string) => PluginUiError | undefined,
 ): PluginSummary[] => {
 	const refused: PluginSummary[] = state.refused.map(
-		({ folder, problems }) => ({
+		({ folder, path, problems }) => ({
+			key: path,
 			id: folder,
 			version: undefined,
 			revision: 0,
@@ -105,6 +108,7 @@ export const summarizePlugins = (
 		}),
 	);
 	const loaded: PluginSummary[] = state.plugins.map((entry) => ({
+		key: entry.manifest.id,
 		id: entry.manifest.id,
 		version: entry.manifest.version,
 		revision: entry.revision,

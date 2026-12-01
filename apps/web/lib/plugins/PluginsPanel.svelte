@@ -50,13 +50,13 @@ const errorCount = $derived(
 			<Icon icon={TriangleAlert} class="size-4 shrink-0" />
 			<p>
 				The plugin host stopped after repeated crashes. Restart yaa, or save a
-				backend fix in dev mode to start it again.
+				fix to the backend that crashed it to start it again.
 			</p>
 		</div>
 	{/if}
 
 	<div class="flex flex-col gap-2">
-		{#each list as plugin (plugin.id)}
+		{#each list as plugin (plugin.key)}
 			<PluginCard {plugin} watching={state.watching} />
 		{:else}
 			<p class="text-sm text-text-muted">No plugins found.</p>

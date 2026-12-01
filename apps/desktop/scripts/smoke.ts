@@ -10,7 +10,8 @@
 // by quick open, Space opens the leader menu in vim's normal mode and in the
 // terminal's, a command runs in the terminal, which keeps Ctrl W and is
 // still there after a reload, text search opens from the terminal and opens a
-// match in the editor, the palette runs the hello plugin's command, and
+// match in the editor, the palette runs the hello plugin's command, a plugin
+// in the user's folder is built from its sources, runs and shows, and
 // the fake agent plays a turn into the chat panel, with the worktree's state
 // following it, then a turn of markdown picked as a slash command, whose file
 // link opens the editor, where an annotation is made, goes stale and back as
@@ -66,12 +67,14 @@ import {
 	SWITCH_TARGET_MS,
 	WARM_LAUNCHES,
 } from "./smoke/timing.ts";
+import { addUserPlugin, useUserPlugin } from "./smoke/user-plugin.ts";
 import { useViews } from "./smoke/views.ts";
 
 const dataDir = await mkdtemp(join(tmpdir(), "yaa-smoke-"));
 const logFile = join(dataDir, "logs", "yaa.log");
 try {
 	await addRepo(dataDir, join(dataDir, "repo"));
+	await addUserPlugin(dataDir);
 	const first = await launch(dataDir);
 	console.log("The app started.");
 	await openProject(first.page);
@@ -114,6 +117,8 @@ try {
 	);
 	await runPluginCommand(first.page, logFile);
 	console.log("The palette ran the hello plugin's command.");
+	await useUserPlugin(first.page, logFile);
+	console.log("A plugin in the user's folder was built, ran and showed.");
 	await playFakeTurn(first.page);
 	console.log("The fake agent's turn played to its end.");
 	await readMarkdownTurn(first.page, join(dataDir, "repo"));

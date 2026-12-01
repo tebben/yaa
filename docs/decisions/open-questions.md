@@ -31,6 +31,6 @@ Each open question becomes a spike or a decision file in this folder. When one i
 ## Risks
 
 - **Agent capability gaps:** each agent exposes different data. The provider interface declares capabilities, and the UI hides what an agent cannot do instead of faking it.
-- **Plugin hot reload with Svelte** needs a compiler, but only in dev mode, which keeps the production build small. The M0 spike showed it works (`0015-plugin-ui-loading.md`).
+- **Plugin hot reload with Svelte** needs a compiler, which the app ships for the user's plugins (`0078-plugin-build-in-the-installed-app.md`). A replaced module is never evicted, so memory grows with each change until a reload.
 - **Prompt injection in unattended runs:** ticket and PR text becomes agent input. The guardrails in `docs/spec/10-workflows.md` limit what such a run may do.
 - **Scope:** the plugin platform and the built-in plugins grow together. Milestones keep the first slice small: shell, chat and worktrees before integrations.

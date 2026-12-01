@@ -5,7 +5,10 @@ import { pluginManifest } from "./plugin-manifest.ts";
 // A plugin folder that core refused to load, with every problem found in its
 // manifest or contributions.
 export const pluginProblems = z.object({
+	// The folder's name, and its full path, which tells apart folders of one
+	// name.
 	folder: z.string(),
+	path: z.string(),
 	problems: z.array(fileProblem),
 });
 
@@ -33,7 +36,7 @@ export type PluginProblems = z.infer<typeof pluginProblems>;
 export type LoadedPlugin = z.infer<typeof loadedPlugin>;
 export type PluginsState = z.infer<typeof pluginsState>;
 
-// Outcome reported by the dev-mode incremental plugin watcher for one folder.
+// Outcome reported by the incremental plugin watcher for one folder.
 export type PluginWatchEvent =
 	| {
 			kind: "built";
@@ -61,7 +64,13 @@ export type PluginWatcher = {
 };
 
 export type StartPluginWatcher = (options: {
+	// The folder of plugins, one folder per plugin.
 	dir: string;
+	// Where a plugin's imports are looked up when its own folders have no
+	// package of that name.
+	modulesDir: string;
+	// Builds every plugin once at start, for sources that nothing else builds.
+	buildAtStart: boolean;
 	onEvent(event: PluginWatchEvent): void;
 	onError(error: unknown): void;
 }) => Promise<PluginWatcher>;

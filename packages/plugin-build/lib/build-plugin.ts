@@ -28,11 +28,18 @@ const REQUIRE_BANNER = [
 	"const require = yaaCreateRequire(import.meta.url);",
 ].join("\n");
 
+// A plugin outside this repository has no packages of its own for what the
+// app offers it, so those are looked up in `modulesDir`.
+const lookUp = (modulesDir: string | undefined) =>
+	modulesDir === undefined ? {} : { nodePaths: [modulesDir] };
+
 export const nodeBuildOptions = (
 	dir: string,
 	source: string,
 	out: string,
+	modulesDir?: string,
 ): BuildOptions => ({
+	...lookUp(modulesDir),
 	entryPoints: [join(dir, source)],
 	banner: { js: REQUIRE_BANNER },
 	outfile: join(dir, out),
@@ -46,7 +53,12 @@ export const nodeBuildOptions = (
 	logLevel: "silent",
 });
 
-export const uiBuildOptions = (dir: string, out: string): BuildOptions => ({
+export const uiBuildOptions = (
+	dir: string,
+	out: string,
+	modulesDir?: string,
+): BuildOptions => ({
+	...lookUp(modulesDir),
 	// The entry re-exports the plugin's UI module and stamps the Svelte
 	// version it was compiled against; the loader runs it only on that one.
 	stdin: {

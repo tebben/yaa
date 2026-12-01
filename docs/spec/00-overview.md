@@ -12,7 +12,7 @@ A keyboard-first desktop IDE where every unit of work is a git worktree with its
 - Keyboard-navigable everywhere, with an optional vim layer, but a graphical grid UI and not a TUI.
 - Worktree-first: projects show their default branch and worktrees; creating, switching and closing worktrees is the main flow.
 - Simple and beautiful: a small set of design tokens and a small set of reusable components.
-- Extensible: plugins add panels, header and footer items, commands, settings, connectors and agent providers, expose functions to other plugins, and can be written by an agent and hot-reloaded in dev mode.
+- Extensible: plugins add panels, header and footer items, commands, settings, connectors and agent providers, expose functions to other plugins, and can be written by an agent and hot-reloaded.
 
 **Non-goals for v1**
 

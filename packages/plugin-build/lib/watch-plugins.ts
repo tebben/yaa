@@ -131,10 +131,12 @@ const folderExists = async (path: string): Promise<boolean> => {
 	}
 };
 
-// Watches plugin source folders in dev mode and runs incremental esbuild
-// rebuilds on change (docs/spec/03-plugins.md). Never bundled in production.
+// Watches plugin source folders and runs incremental esbuild rebuilds on
+// change (docs/spec/03-plugins.md).
 export const startPluginWatcher: StartPluginWatcher = async ({
 	dir,
+	modulesDir,
+	buildAtStart,
 	onEvent,
 	onError,
 }): Promise<PluginWatcher> => {
@@ -259,13 +261,23 @@ export const startPluginWatcher: StartPluginWatcher = async ({
 				kind: "main",
 				key: manifest.main,
 				options: () =>
-					nodeBuildOptions(state.dir, BACKEND_SOURCE, manifest.main ?? ""),
+					nodeBuildOptions(
+						state.dir,
+						BACKEND_SOURCE,
+						manifest.main ?? "",
+						modulesDir,
+					),
 			},
 			{
 				kind: "agent",
 				key: manifest.agent,
 				options: () =>
-					nodeBuildOptions(state.dir, AGENT_SOURCE, manifest.agent ?? ""),
+					nodeBuildOptions(
+						state.dir,
+						AGENT_SOURCE,
+						manifest.agent ?? "",
+						modulesDir,
+					),
 			},
 			{
 				kind: "ui",
@@ -273,7 +285,7 @@ export const startPluginWatcher: StartPluginWatcher = async ({
 					manifest.ui === undefined
 						? undefined
 						: `${manifest.ui}\0${manifest.styles ?? ""}`,
-				options: () => uiBuildOptions(state.dir, manifest.ui ?? ""),
+				options: () => uiBuildOptions(state.dir, manifest.ui ?? "", modulesDir),
 			},
 		];
 
@@ -446,7 +458,7 @@ export const startPluginWatcher: StartPluginWatcher = async ({
 		}
 		for (const folder of entries) {
 			if (!folders.has(folder)) {
-				await watchFolder(folder, !initial);
+				await watchFolder(folder, buildAtStart || !initial);
 			}
 		}
 	};

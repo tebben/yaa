@@ -49,6 +49,20 @@ export const bundles: BuildOptions[] = [
 		format: "esm",
 		outdir: outDir,
 	},
+	// Core imports it to build and watch plugins.
+	{
+		...common,
+		entryPoints: {
+			"plugin-watcher": fileURLToPath(
+				import.meta.resolve("@yaa/plugin-build/watch"),
+			),
+		},
+		// esbuild finds its program from its own package, and the compiler goes
+		// with it.
+		external: ["esbuild", "svelte", "svelte/*"],
+		format: "esm",
+		outdir: outDir,
+	},
 	{
 		...common,
 		entryPoints: { preload: join(desktop, "preload.ts") },

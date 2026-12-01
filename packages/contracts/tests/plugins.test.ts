@@ -30,6 +30,7 @@ describe("pluginsState", () => {
 			refused: [
 				{
 					folder: "broken",
+					path: "/plugins/broken",
 					problems: [{ path: [], message: "No plugin.json" }],
 				},
 			],
