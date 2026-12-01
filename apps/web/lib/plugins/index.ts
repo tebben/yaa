@@ -1,5 +1,7 @@
-// Plugins in the renderer: the shared modules, plugin panels, commands and
-// keys (docs/spec/03-plugins.md).
+// Plugins in the renderer: the shared modules, plugin panels, plugin manager,
+// commands and keys (docs/spec/03-plugins.md).
+export { default as PluginsPanel } from "./PluginsPanel.svelte";
+export { setPluginManager } from "./plugin-manager-context.ts";
 export { setPluginPanels } from "./plugin-panels.ts";
 export { createPlugins, type PluginsController } from "./plugins.svelte.ts";
 export { shareModules } from "./shared-modules.ts";

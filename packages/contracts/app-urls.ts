@@ -5,5 +5,11 @@ export const appScheme = "yaa";
 export const appOrigin = `${appScheme}://app`;
 export const pluginsOrigin = `${appScheme}://plugins`;
 
-export const pluginFileUrl = (plugin: string, path: string) =>
-	`${pluginsOrigin}/${plugin}/${path}`;
+export const pluginFileUrl = (
+	plugin: string,
+	path: string,
+	version?: number,
+) =>
+	version === undefined || version <= 0
+		? `${pluginsOrigin}/${plugin}/${path}`
+		: `${pluginsOrigin}/${plugin}/${path}?v=${version}`;

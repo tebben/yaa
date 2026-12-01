@@ -1,10 +1,15 @@
+import { createLogger } from "@yaa/contracts/log";
+import { createPortPair } from "@yaa/contracts/port-pair";
 import { describe, expect, it } from "vitest";
 import {
 	CRASH_LIMIT,
 	CRASH_WINDOW_MS,
+	createPluginHostSupervisor,
+	manifestChanges,
 	type PluginFolder,
 	recordCrash,
 	resolvePlugins,
+	resolveSinglePlugin,
 } from "../plugins.ts";
 
 const manifest = (id: string, contributes: object = {}) =>
@@ -91,5 +96,110 @@ describe("recordCrash", () => {
 			crashes: [CRASH_WINDOW_MS + CRASH_LIMIT],
 			exhausted: false,
 		});
+	});
+});
+
+describe("resolveSinglePlugin and manifestChanges", () => {
+	it("checks a reloaded plugin against every other loaded plugin", () => {
+		const { plugins } = resolvePlugins([
+			folder("a", manifest("a", { commands: [{ id: "a.go", title: "Go" }] })),
+		]);
+		const clash = resolveSinglePlugin(
+			folder(
+				"b",
+				manifest("b", { commands: [{ id: "a.go", title: "Clash" }] }),
+			),
+			plugins,
+		);
+		expect("problems" in clash).toBe(true);
+		const valid = resolveSinglePlugin(
+			folder("b", manifest("b", { commands: [{ id: "b.go", title: "Go" }] })),
+			plugins,
+		);
+		expect("manifest" in valid).toBe(true);
+	});
+
+	it("separates backend, UI and settings manifest changes", () => {
+		const base = resolvePlugins([
+			folder(
+				"a",
+				manifest("a", {
+					commands: [{ id: "a.run", title: "Run" }],
+					panels: [{ id: "a", title: "A", category: "App", icon: "icon.svg" }],
+				}),
+			),
+		]).plugins[0];
+		const uiOnly = resolvePlugins([
+			folder(
+				"a",
+				manifest("a", {
+					commands: [{ id: "a.run", title: "Run" }],
+					panels: [{ id: "a", title: "A2", category: "App", icon: "icon.svg" }],
+				}),
+			),
+		]).plugins[0];
+		if (base === undefined || uiOnly === undefined) {
+			throw new Error("Expected manifests");
+		}
+		expect(manifestChanges(base, uiOnly)).toEqual({
+			changed: true,
+			backendChanged: false,
+			uiChanged: true,
+			settingsChanged: false,
+		});
+	});
+});
+
+describe("createPluginHostSupervisor.restart", () => {
+	it("restarts cleanly without counting against the crash budget and recovers a stopped host", async () => {
+		let starts = 0;
+		let stops = 0;
+		let lost = 0;
+		let now = 1000;
+		const supervisor = createPluginHostSupervisor({
+			requestHost: () => {
+				starts += 1;
+			},
+			stopHost: () => {
+				stops += 1;
+			},
+			write: () => undefined,
+			onEvent: () => undefined,
+			log: createLogger(() => undefined, "core"),
+			onLost: () => {
+				lost += 1;
+			},
+			now: () => now,
+		});
+
+		// Exhaust the crash budget with CRASH_LIMIT unexpected closes.
+		for (let i = 0; i < CRASH_LIMIT; i += 1) {
+			now += 100;
+			supervisor.client();
+			const [corePort, hostPort] = createPortPair();
+			supervisor.attach(corePort);
+			hostPort.close();
+			await Promise.resolve();
+		}
+		expect(supervisor.isStopped()).toBe(true);
+		expect(() => supervisor.client()).toThrow();
+
+		// Intentional restart clears stopped state and does not count as a crash.
+		supervisor.restart();
+		await Promise.resolve();
+		expect(supervisor.isStopped()).toBe(false);
+		expect(stops).toBe(1);
+		expect(lost).toBe(CRASH_LIMIT + 1);
+
+		// Can start a fresh host and restart repeatedly without exhausting budget.
+		for (let i = 0; i < CRASH_LIMIT + 1; i += 1) {
+			supervisor.client();
+			const [corePort] = createPortPair();
+			supervisor.attach(corePort);
+			supervisor.restart();
+			await Promise.resolve();
+		}
+		expect(supervisor.isStopped()).toBe(false);
+		expect(starts).toBe(CRASH_LIMIT * 2 + 1);
 	});
 });

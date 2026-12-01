@@ -1,8 +1,8 @@
 // Dev mode: the Vite dev server for the renderer, esbuild watchers for main,
-// preload, core and plugin host, and an Electron process restarted after
-// each rebuild. The built-in plugins are built once at start and loaded
-// from the repository; rebuilding them on change comes with hot reload in
-// M3 (docs/spec/03-plugins.md).
+// preload, core, plugin host and the dev-only plugin watcher, and an Electron
+// process restarted after each rebuild. Built-in plugins are built once at
+// start and then rebuilt incrementally on change by the plugin watcher
+// (docs/spec/03-plugins.md).
 // A data folder without a database gets the demo project; --fresh removes this
 // worktree's dev data first, to get it again. Other arguments are passed to
 // Electron: pnpm run dev --remote-debugging-port=9222
@@ -10,9 +10,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { devInstance } from "@yaa/contracts/dev-instance";
 import { buildPlugin } from "@yaa/plugin-build";
-import { context, type Plugin } from "esbuild";
+import { type BuildOptions, context, type Plugin } from "esbuild";
 import { createServer } from "vite";
 import { bundles, outDir, pluginDirs, pluginsRoot, webRoot } from "./bundle.ts";
 import { seedDemo } from "./demo/seed.ts";
@@ -55,6 +56,7 @@ const startElectron = () => {
 			YAA_DEV: "1",
 			YAA_DEV_SERVER_URL: devServerUrl,
 			YAA_PLUGINS_DIR: pluginsRoot,
+			YAA_PLUGIN_WATCHER: join(outDir, "plugin-watcher.js"),
 		},
 	});
 	child.on("exit", (code, signal) => {
@@ -89,7 +91,26 @@ const restartOnBuild: Plugin = {
 	},
 };
 
+// Dev-only incremental plugin watcher, never built for production.
+const pluginWatcherBundle: BuildOptions = {
+	entryPoints: {
+		"plugin-watcher": fileURLToPath(
+			import.meta.resolve("@yaa/plugin-build/watch"),
+		),
+	},
+	bundle: true,
+	platform: "node",
+	target: "node24",
+	format: "esm",
+	outdir: outDir,
+	external: ["esbuild", "svelte", "svelte/*"],
+	sourcemap: "linked",
+	logLevel: "warning",
+};
+
 const contexts = await Promise.all(
-	bundles.map((options) => context({ ...options, plugins: [restartOnBuild] })),
+	[...bundles, pluginWatcherBundle].map((options) =>
+		context({ ...options, plugins: [restartOnBuild] }),
+	),
 );
 await Promise.all(contexts.map((ctx) => ctx.watch()));

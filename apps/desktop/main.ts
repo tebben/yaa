@@ -40,6 +40,10 @@ const here = import.meta.dirname;
 const pluginsDir = app.isPackaged
 	? join(process.resourcesPath, "plugins")
 	: (process.env["YAA_PLUGINS_DIR"] ?? join(here, "plugins"));
+// Dev-only incremental plugin watcher; never present in a packaged app.
+const pluginWatcher = app.isPackaged
+	? undefined
+	: process.env["YAA_PLUGIN_WATCHER"];
 const ripgrepPath = rgPath.replace("app.asar", "app.asar.unpacked");
 
 // Dev mode keeps its own settings, database and logs, so a development
@@ -87,11 +91,13 @@ app.whenReady().then(() => {
 			dataDir: app.getPath("userData"),
 			logDir: app.getPath("logs"),
 			pluginsDir,
+			...(pluginWatcher === undefined ? {} : { pluginWatcher }),
 			ripgrepPath,
 			dev,
 		},
 		environment,
 		onStartPluginHost: () => void pluginHost.start(),
+		onStopPluginHost: () => pluginHost.stop(),
 		onUpdateCheck: updater.check,
 		onUpdateInstall: updater.install,
 		onPick: async (target) => {

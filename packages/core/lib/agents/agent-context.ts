@@ -22,7 +22,7 @@ export type AgentContextOptions = {
 	// repository; throws for one that is gone.
 	worktree(id: string): { path: string; project: string; repository: string };
 	// The providers the loaded plugins contribute.
-	providers: readonly PluginProvider[];
+	providers: readonly PluginProvider[] | (() => readonly PluginProvider[]);
 	discover(
 		provider: string,
 		folders: { cwd: string; repository: string },
@@ -54,9 +54,10 @@ export const createAgentContext = ({
 	discover,
 }: AgentContextOptions) => {
 	const listeners = new Set<() => void>();
-	const listing = providers.filter(({ capabilities }) =>
-		capabilities.includes("discovery"),
-	);
+	const listing = () =>
+		(typeof providers === "function" ? providers() : providers).filter(
+			({ capabilities }) => capabilities.includes("discovery"),
+		);
 
 	const folders = (worktree: string) => {
 		const { path, repository } = listed(worktree);
@@ -95,7 +96,7 @@ export const createAgentContext = ({
 		discover(worktree: string): Promise<ProviderDiscovery[]> {
 			const where = folders(worktree);
 			return Promise.all(
-				listing.map(({ id: provider }) =>
+				listing().map(({ id: provider }) =>
 					discover(provider, where).then(
 						(discovery): ProviderDiscovery => ({
 							provider,
@@ -115,7 +116,7 @@ export const createAgentContext = ({
 		// configuration says.
 		forSession(worktree: string, provider: string): SessionOpening {
 			const nothingOff = Promise.resolve(UNLISTED.off);
-			const declared = listing.find(({ id }) => id === provider);
+			const declared = listing().find(({ id }) => id === provider);
 			if (declared === undefined) {
 				return { off: nothingOff, loaded: Promise.resolve(undefined) };
 			}

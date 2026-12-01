@@ -3,12 +3,23 @@ import type { PanelFrame } from "@yaa/ui/dock";
 import type { Component } from "svelte";
 import { createContext } from "svelte";
 
-// One plugin panel as it opens: the context its component gets, the
-// component once the plugin's UI module has loaded, and what to dispose
-// when the panel closes.
+// The current state of a mounted plugin panel. `version` increments on each
+// hot reload so the panel's error boundary resets and mounts the new version.
+export type MountedPanelState =
+	| { status: "loading"; version: number }
+	| {
+			status: "ready";
+			version: number;
+			context: PanelContext;
+			component: Component<PanelProps>;
+	  }
+	| { status: "error"; version: number; message: string };
+
+// One plugin panel as it opens: reactive state for its component and context,
+// render error reporting, and cleanup when the panel closes.
 export type MountedPanel = {
-	context: PanelContext;
-	component: Promise<Component<PanelProps>>;
+	readonly state: MountedPanelState;
+	reportRenderError(error: unknown): void;
 	dispose(): void;
 };
 

@@ -15,10 +15,11 @@ const report = (path: string, warnings: readonly { message: string }[]) =>
 // Compiles .svelte components and .svelte.ts modules for the app's runtime:
 // runes mode, no version beacon, and each component's scoped <style> as a
 // CSS module, which esbuild gathers into the plugin's one CSS file.
-export const sveltePlugin: Plugin = {
+// Factory so each incremental build context keeps its own styles map.
+export const createSveltePlugin = (): Plugin => ({
 	name: "yaa-svelte",
 	setup(build) {
-		const styles = new Map<string, string>();
+		const styles = new Map<string, { css: string; source: string }>();
 
 		build.onLoad({ filter: /\.svelte$/ }, async ({ path }) => {
 			const source = await readFile(path, "utf8");
@@ -34,7 +35,7 @@ export const sveltePlugin: Plugin = {
 				// Relative, so the comment esbuild writes above it in the CSS
 				// file names no folder on the build machine.
 				const id = `${relative(process.cwd(), path)}.css`;
-				styles.set(id, css.code);
+				styles.set(id, { css: css.code, source: path });
 				contents += `\nimport ${JSON.stringify(id)};`;
 			}
 			return { contents, loader: "js", warnings: report(path, warnings) };
@@ -44,10 +45,16 @@ export const sveltePlugin: Plugin = {
 			path,
 			namespace: cssNamespace,
 		}));
-		build.onLoad({ filter: /.*/, namespace: cssNamespace }, ({ path }) => ({
-			contents: styles.get(path) ?? "",
-			loader: "css",
-		}));
+		build.onLoad({ filter: /.*/, namespace: cssNamespace }, ({ path }) => {
+			const entry = styles.get(path);
+			return {
+				contents: entry?.css ?? "",
+				loader: "css",
+				// Tells incremental rebuilds to re-read this virtual CSS when its
+				// component changes.
+				...(entry === undefined ? {} : { watchFiles: [entry.source] }),
+			};
+		});
 
 		build.onLoad({ filter: /\.svelte\.ts$/ }, async ({ path }) => {
 			const source = await readFile(path, "utf8");
@@ -63,4 +70,4 @@ export const sveltePlugin: Plugin = {
 			};
 		});
 	},
-};
+});

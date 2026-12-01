@@ -46,12 +46,15 @@ export type CoreOptions = {
 	dataDir: string;
 	logDir: string;
 	pluginsDir: string;
+	// Path to the dev-only plugin watcher module; absent in production.
+	pluginWatcher?: string;
 	// The bundled ripgrep, which text search runs.
 	ripgrepPath: string;
 	dev: boolean;
-	// Asks main to fork a plugin host; its port arrives through
+	// Asks main to fork or stop a plugin host; its port arrives through
 	// `attachPluginHost`.
 	requestPluginHost(): void;
+	stopPluginHost(): void;
 	// Shows the system's folder picker through main.
 	pick(target: PickTarget): Promise<string[]>;
 	// Ask main to look for a release of the app, and to restart into it.
@@ -72,9 +75,11 @@ export const startCore = ({
 	dataDir,
 	logDir,
 	pluginsDir,
+	pluginWatcher,
 	ripgrepPath,
 	dev,
 	requestPluginHost,
+	stopPluginHost,
 	pick,
 	checkForUpdate,
 	installUpdate,
@@ -230,27 +235,36 @@ export const startCore = ({
 	const plugins = createPluginManager({
 		dir: pluginsDir,
 		dev,
+		...(pluginWatcher === undefined ? {} : { pluginWatcher }),
 		log,
 		requestHost: requestPluginHost,
+		stopHost: stopPluginHost,
 		write,
 		// A host runs only once a client or startup asks for a plugin, and
 		// `server` exists before either hears from it.
 		onEvent: (event) => server.emit("plugins.event", event),
 		onLost: () => server.emit("plugins.reset", {}),
 	});
+	process.on("exit", plugins.shutdown);
+	const allSettingDefinitions = (
+		manifests: readonly (typeof plugins.plugins)[number][],
+	) => ({
+		...Object.fromEntries(
+			manifests.flatMap((plugin) =>
+				Object.entries(pluginSettingDefinitions(plugin)),
+			),
+		),
+		...coreSettings,
+	});
 	// After the plugins, whose settings settings.json may hold too.
 	const settings = createAppSettings({
 		dir: dataDir,
-		definitions: {
-			...Object.fromEntries(
-				plugins.plugins.flatMap((plugin) =>
-					Object.entries(pluginSettingDefinitions(plugin)),
-				),
-			),
-			...coreSettings,
-		},
+		definitions: allSettingDefinitions(plugins.plugins),
 		log,
 	});
+	plugins.onManifestsChanged((manifests) =>
+		settings.setDefinitions(allSettingDefinitions(manifests)),
+	);
 	const agentContext = createAgentContext({
 		store: createContextStore(db),
 		worktree: (id) => {
@@ -266,9 +280,8 @@ export const startCore = ({
 			}
 			throw new Error(`No worktree ${id}`);
 		},
-		providers: plugins.plugins.flatMap(
-			(plugin) => plugin.contributes.providers,
-		),
+		providers: () =>
+			plugins.plugins.flatMap((plugin) => plugin.contributes.providers),
 		discover: (provider, folders) => plugins.discover(provider, folders),
 	});
 	const updates = createUpdates({

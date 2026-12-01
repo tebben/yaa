@@ -15,6 +15,26 @@ const FILTER_LIMIT = 100;
 export const createFilesPanel = (panel: PanelContext) => {
 	const files = createFileListing(panel);
 	let expanded = $state.raw<ReadonlySet<string>>(new Set());
+	let expandedDirty = false;
+	const saveExpanded = (next: ReadonlySet<string>) => {
+		expanded = next;
+		expandedDirty = true;
+		void panel.storage
+			.set("expanded", next.size === 0 ? undefined : [...next])
+			.catch(() => undefined);
+	};
+	void panel.storage.get("expanded").then(
+		(stored) => {
+			if (
+				!expandedDirty &&
+				Array.isArray(stored) &&
+				stored.every((entry): entry is string => typeof entry === "string")
+			) {
+				expanded = new Set(stored);
+			}
+		},
+		() => undefined,
+	);
 	let query = $state("");
 	// The row that had focus last.
 	let current = $state<string>();
@@ -52,14 +72,14 @@ export const createFilesPanel = (panel: PanelContext) => {
 		const next = new Set(expanded);
 		if (open) next.add(path);
 		else next.delete(path);
-		expanded = next;
+		saveExpanded(next);
 		if (open && lazy) void files.load(path);
 	};
 
 	// Shows the row of a path that was just made or moved.
 	const reveal = async (path: string) => {
 		query = "";
-		expanded = new Set([...expanded, ...ancestors(path)]);
+		saveExpanded(new Set([...expanded, ...ancestors(path)]));
 		current = path;
 		await focusPath(path);
 	};
@@ -72,7 +92,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 		list: () => list,
 		follow(path) {
 			current = path;
-			expanded = new Set([...expanded, ...ancestors(path)]);
+			saveExpanded(new Set([...expanded, ...ancestors(path)]));
 		},
 	});
 

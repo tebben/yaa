@@ -72,7 +72,7 @@ Backend plugin code runs in a separate plugin host process, so a crashing plugin
 - Plugin UI runs on the app's single Svelte runtime and the app's `ui` package, never a bundled copy. Two Svelte runtimes in one page break context and reactivity. The app exposes a registry of the shared modules' real namespaces (every public client entry of `svelte`, the private entries compiled code imports, and the `ui` package's `@yaa/ui`, `@yaa/ui/focus` and `@yaa/ui/scroll`), and the yaa plugin build compiles a plugin's imports of them into reads from that registry. Import maps do not work, because compiled Svelte code reads live bindings from the runtime (`docs/decisions/0015-plugin-ui-loading.md`).
 - The plugin build (esbuild plus the Svelte compiler) compiles in runes mode and stamps the Svelte version into the output. The loader runs a plugin only on the exact Svelte version it was built with; on a mismatch the plugin manager refuses it and shows the command that rebuilds it. A plugin folder ships its built output beside its source, and third-party plugins are rebuilt when an app upgrade changes Svelte.
 - The app's Tailwind CSS is compiled at app build time, so it does not contain classes that only a plugin uses. Plugins never rely on Tailwind classes: they style with `ui` components, the token CSS variables and scoped `<style>` blocks, which the plugin build extracts into one CSS file declared in the manifest.
-- Plugin UI modules, styles and icons are served from `yaa://plugins/<id>/`, which the renderer's CSP allows. The app renders each plugin panel inside its own tree, so context reaches it, wrapped in an error boundary keyed by the plugin version, so a plugin that throws shows an error in its panel and a fixed version renders again. Until hot reload (M3) the boundary is the dock's, around every panel.
+- Plugin UI modules, styles and icons are served from `yaa://plugins/<id>/`, which the renderer's CSP allows. The app renders each plugin panel inside its own tree, so context reaches it, wrapped in an error boundary keyed by the plugin version, so a plugin that throws shows an error in its panel and a fixed version renders again.
 
 **API stability**
 
@@ -87,7 +87,7 @@ The plugin API is public from M1: built-in, third-party and agent-written plugin
 
 - In dev mode only, a watcher on the plugin folders reloads a plugin on change. A backend change restarts the plugin host (`docs/decisions/0049-plugin-reload-restarts-the-host.md`); the UI module is re-imported under a new version and swapped in place, with its new CSS loaded before the old is removed, and what its manifest registered is replaced. Imported UI modules are never evicted, so a long dev session grows memory until the window reloads.
 - Plugin state lives in storage, not in module memory, so a reload is invisible to the user.
-- A failed load keeps the previous version running and shows the error in a plugin manager panel.
+- A failed build or load keeps the previous version running and shows the error in the Plugins panel (`leader x p`), along with refused manifests, activation and render errors, and Svelte version mismatches with their rebuild command.
 - Plugin UI in Svelte needs a build step, so dev mode runs the plugin build as an incremental watcher in the plugin host. Production builds load prebuilt plugins, with no watcher and no compiler; installing or updating a plugin takes effect after a restart.
 
 **Agent-authored plugins**

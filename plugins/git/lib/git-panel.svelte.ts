@@ -5,7 +5,7 @@ import type {
 	GitSection,
 } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { tick } from "svelte";
+import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import { createBranchActions, type Question } from "./branch-actions.svelte.ts";
 import { changeRows } from "./change-rows.ts";
@@ -20,18 +20,46 @@ export const createGitPanel = (panel: PanelContext) => {
 	// Undefined until core has answered once.
 	let changes = $state.raw<GitChange[]>();
 	let problem = $state<string>();
-	let message = $state("");
-	let busy = $state(false);
-	let generating = $state(false);
-	let tree = $state(true);
-	// The sections and folders that are folded, as `section` or `section/path`.
-	const closed = new SvelteSet<string>();
-	// What waits for an answer, and the row it was asked from.
-	let question = $state.raw<Question & { from: number }>();
 	const fail = (reason: string) => {
 		problem = reason;
 	};
 	const unread = (error: unknown) => fail(errorMessage(error));
+	let message = $state("");
+	let messageDirty = false;
+	let messageTimer: ReturnType<typeof setTimeout> | undefined;
+	const saveMessageNow = () => {
+		clearTimeout(messageTimer);
+		messageTimer = undefined;
+		panel.storage
+			.set("commitMessage", message === "" ? undefined : message)
+			.catch(unread);
+	};
+	const setMessage = (next: string, immediate = false) => {
+		message = next;
+		messageDirty = true;
+		if (immediate) saveMessageNow();
+		else {
+			clearTimeout(messageTimer);
+			messageTimer = setTimeout(saveMessageNow, 200);
+		}
+	};
+	let busy = $state(false);
+	let generating = $state(false);
+	let tree = $state(true);
+	let treeDirty = false;
+	void panel.storage.get("commitMessage").then((stored) => {
+		if (!messageDirty && typeof stored === "string") message = stored;
+	}, unread);
+	void panel.storage.get("tree").then((stored) => {
+		if (!treeDirty && typeof stored === "boolean") tree = stored;
+	}, unread);
+	onDestroy(() => {
+		if (messageTimer !== undefined) saveMessageNow();
+	});
+	// The sections and folders that are folded, as `section` or `section/path`.
+	const closed = new SvelteSet<string>();
+	// What waits for an answer, and the row it was asked from.
+	let question = $state.raw<Question & { from: number }>();
 	const readChanges = coalesce(async () => {
 		const unwatched = await watching.started().then(
 			() => undefined,
@@ -152,12 +180,12 @@ export const createGitPanel = (panel: PanelContext) => {
 		if (ofSection("staged").length === 0 || message.trim() === "") return;
 		void run(async () => {
 			await panel.git.commit(message);
-			message = "";
+			setMessage("", true);
 		});
 	};
 	// The typed message, if any, names the stash.
 	const stash = async () => {
-		if (await repo.run({ kind: "stash", message })) message = "";
+		if (await repo.run({ kind: "stash", message })) setMessage("", true);
 	};
 	const hasChanges = () => (changes?.length ?? 0) > 0;
 	// Writes the message from the changes, with what is typed as a hint. The
@@ -167,7 +195,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		generating = true;
 		problem = undefined;
 		try {
-			message = await panel.git.generateMessage(message);
+			setMessage(await panel.git.generateMessage(message), true);
 		} catch (error) {
 			problem = errorMessage(error);
 		} finally {
@@ -193,6 +221,8 @@ export const createGitPanel = (panel: PanelContext) => {
 	};
 	const toggleTree = () => {
 		tree = !tree;
+		treeDirty = true;
+		panel.storage.set("tree", tree).catch(unread);
 	};
 
 	const commands: Record<string, () => void> = {
@@ -299,7 +329,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			return message;
 		},
 		set message(value: string) {
-			message = value;
+			setMessage(value);
 		},
 		get question() {
 			return question;

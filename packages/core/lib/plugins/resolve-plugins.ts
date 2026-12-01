@@ -120,3 +120,74 @@ export const resolvePlugins = (
 	}
 	return { plugins, refused };
 };
+
+// Validates one plugin folder against the already-loaded plugins of every
+// other folder, used when reloading a plugin in dev mode.
+export const resolveSinglePlugin = (
+	folder: PluginFolder,
+	others: readonly PluginManifest[],
+): { manifest: PluginManifest } | { problems: FileProblem[] } => {
+	const taken = {
+		ids: new Set<string>(),
+		commands: new Set<string>(),
+		panels: new Set<string>(),
+		providers: new Set<string>(),
+	};
+	for (const other of others) {
+		taken.ids.add(other.id);
+		for (const { id } of other.contributes.commands) taken.commands.add(id);
+		for (const { id } of other.contributes.panels) taken.panels.add(id);
+		for (const { id } of other.contributes.providers) taken.providers.add(id);
+	}
+	return manifestProblems(folder, taken);
+};
+
+export type ManifestDiff = {
+	changed: boolean;
+	backendChanged: boolean;
+	uiChanged: boolean;
+	settingsChanged: boolean;
+};
+
+const backendSignature = (manifest: PluginManifest) =>
+	JSON.stringify({
+		main: manifest.main,
+		activationEvents: manifest.activationEvents,
+		commands: manifest.contributes.commands.filter(
+			({ panel, overlay }) => panel === undefined && overlay === undefined,
+		),
+		providers: manifest.contributes.providers,
+	});
+
+const uiSignature = (manifest: PluginManifest) =>
+	JSON.stringify({
+		ui: manifest.ui,
+		styles: manifest.styles,
+		panels: manifest.contributes.panels,
+		overlays: manifest.contributes.overlays,
+		commands: manifest.contributes.commands.filter(
+			({ panel, overlay }) => panel !== undefined || overlay !== undefined,
+		),
+	});
+
+// Tells which parts of a plugin changed between two valid manifests.
+export const manifestChanges = (
+	previous: PluginManifest,
+	next: PluginManifest,
+): ManifestDiff => ({
+	changed: JSON.stringify(previous) !== JSON.stringify(next),
+	backendChanged: backendSignature(previous) !== backendSignature(next),
+	uiChanged: uiSignature(previous) !== uiSignature(next),
+	settingsChanged:
+		JSON.stringify(previous.contributes.settings) !==
+		JSON.stringify(next.contributes.settings),
+});
+
+export const formatPluginProblems = (
+	problems: readonly FileProblem[],
+): string =>
+	problems
+		.map(({ path, message }) =>
+			path.length === 0 ? message : `${path.join(".")}: ${message}`,
+		)
+		.join("\n");

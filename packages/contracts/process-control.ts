@@ -20,6 +20,8 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 		dataDir: z.string(),
 		logDir: z.string(),
 		pluginsDir: z.string(),
+		// Path to the dev-only plugin watcher module; absent in production.
+		pluginWatcher: z.string().optional(),
 		ripgrepPath: z.string(),
 		dev: z.boolean(),
 	}),
@@ -45,6 +47,7 @@ const pickTarget = z.enum(["folder", "files"]);
 export const fromCoreMessage = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("ready") }),
 	z.object({ kind: z.literal("start-plugin-host") }),
+	z.object({ kind: z.literal("stop-plugin-host") }),
 	z.object({ kind: z.literal("check-for-update") }),
 	z.object({ kind: z.literal("install-update") }),
 	z.object({

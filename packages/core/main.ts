@@ -37,9 +37,13 @@ parent.on("message", (event) => {
 				dataDir: message.dataDir,
 				logDir: message.logDir,
 				pluginsDir: message.pluginsDir,
+				...(message.pluginWatcher === undefined
+					? {}
+					: { pluginWatcher: message.pluginWatcher }),
 				ripgrepPath: message.ripgrepPath,
 				dev: message.dev,
 				requestPluginHost: () => send({ kind: "start-plugin-host" }),
+				stopPluginHost: () => send({ kind: "stop-plugin-host" }),
 				pick,
 				checkForUpdate: () => send({ kind: "check-for-update" }),
 				installUpdate: () => send({ kind: "install-update" }),

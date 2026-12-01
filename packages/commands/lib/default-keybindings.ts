@@ -168,6 +168,7 @@ export const defaultKeybindings: readonly Keybinding[] = [
 			["leader w a", "worktree.nextAttention"],
 			["leader w j", "worktree.next"],
 			["leader w k", "worktree.previous"],
+			["leader x p", "panel.show.plugins"],
 		] as const
 	).map(([key, command]) => ({ key, command })),
 ];

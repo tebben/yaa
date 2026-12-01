@@ -1,6 +1,9 @@
+import Puzzle from "@lucide/svelte/icons/puzzle";
 import { defaultKeybindings } from "@yaa/commands/default-keybindings";
 import type { Context } from "@yaa/commands/when";
 import { errorMessage } from "@yaa/contracts/errors";
+import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
+import type { PanelKind } from "@yaa/ui/dock";
 import { isCheckable, isParked, isTextEntry, isTextField } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import { appCommands } from "./app-commands.ts";
@@ -14,7 +17,7 @@ import { createRegions } from "./focus/index.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
 import { createOverlays } from "./overlays/index.ts";
 import { createPalette } from "./palette/index.ts";
-import { createPlugins } from "./plugins/index.ts";
+import { createPlugins, PluginsPanel } from "./plugins/index.ts";
 import {
 	createProjects,
 	createWorktrees,
@@ -88,7 +91,20 @@ export const createWorkbench = (core: CoreConnection) => {
 			? lists.of(worktree.id, view)
 			: undefined;
 	};
-	const kinds = plugins.kinds();
+	const appKinds = new Map<string, PanelKind>([
+		[
+			"plugins",
+			{
+				title: "Plugins",
+				category: "App",
+				icon: Puzzle,
+				component: PluginsPanel,
+			},
+		],
+	]);
+	const allKindsOf = (manifests: readonly PluginManifest[]) =>
+		new Map([...appKinds, ...plugins.kindsOf(manifests)]);
+	const kinds = plugins.manifests.then(allKindsOf);
 	const views = createViews({
 		client,
 		kinds,
@@ -99,6 +115,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	const settings = createSettings({
 		client,
 		manifests: plugins.manifests,
+		onManifestsChanged: plugins.onManifestsChanged,
 		report,
 		restyle: () => {
 			for (const dock of views.docks.values()) dock.restyle();
@@ -232,23 +249,61 @@ export const createWorkbench = (core: CoreConnection) => {
 		}),
 		keybindings: [],
 	});
-	kinds.then((all) => {
-		commands.register({
-			commands: panelCommands(all, { views, onScreen }),
-			keybindings: [],
-		});
-	}, unreachable);
-	plugins.manifests.then((manifests) => {
+	commands.register({
+		commands: panelCommands(appKinds, { views, onScreen }),
+		keybindings: [],
+	});
+	// One disposable per loaded plugin, undone and replaced when a plugin hot
+	// reloads or is removed (docs/decisions/0049-plugin-reload-restarts-the-host.md).
+	const pluginRegistrations = new Map<
+		string,
+		{ signature: string; dispose(): void }
+	>();
+	const syncPluginContributions = (manifests: readonly PluginManifest[]) => {
+		views.setKinds(allKindsOf(manifests));
+		const present = new Set(manifests.map(({ id }) => id));
+		for (const [id, entry] of [...pluginRegistrations]) {
+			if (present.has(id)) continue;
+			entry.dispose();
+			pluginRegistrations.delete(id);
+		}
 		// One plugin that clashes with another contributor loses its
 		// commands; the rest still register.
 		for (const manifest of manifests) {
+			const pluginKinds = plugins.kindsOf([manifest]);
+			const signature = JSON.stringify({
+				manifest,
+				revision: plugins.revisionOf(manifest.id),
+			});
+			const existing = pluginRegistrations.get(manifest.id);
+			if (existing?.signature === signature) continue;
+			existing?.dispose();
+			pluginRegistrations.delete(manifest.id);
 			try {
-				commands.register(plugins.contributions(manifest));
+				const own = commands.register(plugins.contributions(manifest));
+				try {
+					const panels = commands.register({
+						commands: panelCommands(pluginKinds, { views, onScreen }),
+						keybindings: [],
+					});
+					pluginRegistrations.set(manifest.id, {
+						signature,
+						dispose() {
+							panels.dispose();
+							own.dispose();
+						},
+					});
+				} catch (error) {
+					own.dispose();
+					throw error;
+				}
 			} catch (error) {
 				report(`Plugin ${manifest.id}: ${errorMessage(error)}`);
 			}
 		}
-	}, unreachable);
+	};
+	plugins.onManifestsChanged(syncPluginContributions);
+	plugins.manifests.catch(unreachable);
 
 	return {
 		views,

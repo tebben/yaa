@@ -1,6 +1,10 @@
-import type { PromptAttachment } from "@yaa/contracts/agent-events";
+import {
+	type PromptAttachment,
+	promptAttachment,
+} from "@yaa/contracts/agent-events";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { editField } from "@yaa/ui/focus";
+import { onDestroy } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import type { Session } from "./sessions.svelte.ts";
 import {
@@ -16,6 +20,31 @@ export type Suggestion = { name: string; label: string; description: string };
 export type Draft = { text: string; attachments: PromptAttachment[] };
 
 const EMPTY: Draft = { text: "", attachments: [] };
+const SAVE_DELAY_MS = 200;
+
+const parseDrafts = (value: unknown): [string, Draft][] => {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		return [];
+	}
+	const entries: [string, Draft][] = [];
+	for (const [id, raw] of Object.entries(value)) {
+		if (typeof raw !== "object" || raw === null || Array.isArray(raw)) continue;
+		const text = "text" in raw && typeof raw.text === "string" ? raw.text : "";
+		const rawAttachments =
+			"attachments" in raw && Array.isArray(raw.attachments)
+				? raw.attachments
+				: [];
+		const attachments: PromptAttachment[] = [];
+		for (const item of rawAttachments) {
+			const parsed = promptAttachment.safeParse(item);
+			if (parsed.success) attachments.push(parsed.data);
+		}
+		if (text !== "" || attachments.length > 0) {
+			entries.push([id, { text, attachments }]);
+		}
+	}
+	return entries;
+};
 
 // An image pasted into the prompt, as the prompt carries it.
 const readImage = (file: File) =>
@@ -47,6 +76,31 @@ type ComposerOptions = {
 // sets up.
 export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 	const drafts = new SvelteMap<string, Draft>();
+	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	const saveDraftsNow = () => {
+		clearTimeout(saveTimer);
+		saveTimer = undefined;
+		const nonEmpty = Object.fromEntries(
+			[...drafts].filter(
+				([, value]) => value.text !== "" || value.attachments.length > 0,
+			),
+		);
+		panel.storage
+			.set("drafts", Object.keys(nonEmpty).length === 0 ? undefined : nonEmpty)
+			.catch(failed);
+	};
+	const scheduleSaveDrafts = () => {
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(saveDraftsNow, SAVE_DELAY_MS);
+	};
+	void panel.storage.get("drafts").then((stored) => {
+		for (const [id, restored] of parseDrafts(stored)) {
+			if (!drafts.has(id)) drafts.set(id, restored);
+		}
+	}, failed);
+	onDestroy(() => {
+		if (saveTimer !== undefined) saveDraftsNow();
+	});
 	// What was sent while a turn ran, in order, per chat: it goes out as the
 	// turn ends.
 	const queues = new SvelteMap<string, readonly Draft[]>();
@@ -92,6 +146,7 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 
 	const write = (id: string, change: Partial<Draft>) => {
 		drafts.set(id, { ...(drafts.get(id) ?? EMPTY), ...change });
+		scheduleSaveDrafts();
 	};
 	const setText = (text: string) => {
 		const id = session()?.id;
@@ -136,6 +191,7 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 		if (shown === undefined || !hasDraft) return;
 		const sent = draft;
 		drafts.delete(shown.id);
+		saveDraftsNow();
 		if (shown.transcript.running) {
 			queues.set(shown.id, [...(queues.get(shown.id) ?? []), sent]);
 		} else post(shown.id, sent);
@@ -150,8 +206,10 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 		const at = index ?? (hasDraft ? undefined : 0);
 		const sent = at === undefined ? draft : queue[at];
 		if (sent === undefined) return;
-		if (at === undefined) drafts.delete(shown.id);
-		else
+		if (at === undefined) {
+			drafts.delete(shown.id);
+			saveDraftsNow();
+		} else
 			queues.set(
 				shown.id,
 				queue.filter((_, place) => place !== at),

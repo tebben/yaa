@@ -39,22 +39,24 @@ const focus: Attachment<HTMLElement> = (node) => node.focus();
 				class="flex min-h-0 min-w-0 flex-1 outline-none"
 				role="dialog"
 				aria-modal="true"
-				aria-label={open.title}
+				aria-label={open.state.title}
 				tabindex="-1"
 				{@attach focus}
 			>
-				{#await open.component then Overlay}
-					<!-- Inside the await: a boundary around it misses what the
-					     component throws. -->
-					<svelte:boundary>
-						<Overlay overlay={open.context} />
-						{#snippet failed(error)}
-							{@render failure(open.title, error)}
-						{/snippet}
-					</svelte:boundary>
-				{:catch error}
-					{@render failure(open.title, error)}
-				{/await}
+				{#key open.state.version}
+					{#if open.state.status === "ready"}
+						{@const Overlay = open.state.component}
+						{@const context = open.state.context}
+						<svelte:boundary onerror={open.reportRenderError}>
+							<Overlay overlay={context} />
+							{#snippet failed(error)}
+								{@render failure(open.state.title, error)}
+							{/snippet}
+						</svelte:boundary>
+					{:else if open.state.status === "error"}
+						{@render failure(open.state.title, open.state.message)}
+					{/if}
+				{/key}
 			</div>
 		</div>
 	{/key}

@@ -56,6 +56,7 @@ export const serveAppScheme = ({ renderer, plugins }: Folders) => {
 			// lets the dev server's page load them as modules.
 			const headers = new Headers(response.headers);
 			headers.set("Access-Control-Allow-Origin", "*");
+			headers.set("Cache-Control", "no-store");
 			return new Response(response.body, {
 				status: response.status,
 				headers,

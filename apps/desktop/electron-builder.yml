@@ -10,6 +10,7 @@ directories:
 files:
   - dist/**
   - "!dist/plugins/**"
+  - "!dist/plugin-watcher.js*"
   - "!dist/third-party-licences.txt"
   - package.json
   # What node-pty is built from, and its programs for other systems.

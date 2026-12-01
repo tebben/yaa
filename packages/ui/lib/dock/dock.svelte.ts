@@ -96,11 +96,12 @@ const theme = {
 } as const;
 
 export const createDock = ({
-	kinds,
+	kinds: initialKinds,
 	onChange,
 	onClosed,
 	onSplit,
 }: DockOptions) => {
+	let kinds: ReadonlyMap<string, PanelKind> = initialKinds;
 	// Only ever pushed to and spliced, never reordered: a keyed each that moves
 	// an item would move its node back out of dockview.
 	const slots = $state<DockSlot[]>([]);
@@ -421,6 +422,22 @@ export const createDock = ({
 	return {
 		get slots(): readonly DockSlot[] {
 			return slots;
+		},
+		// Updates available panel kinds after a plugin hot reload, refreshing
+		// open tabs and slot components in place.
+		setKinds(next: ReadonlyMap<string, PanelKind>) {
+			kinds = next;
+			for (const entry of slots) {
+				const updated = next.get(entry.kindId);
+				entry.kind = updated;
+				if (updated !== undefined) entry.title = updated.title;
+			}
+			for (const panel of api?.panels ?? []) {
+				const updated = next.get(panel.id);
+				if (updated !== undefined && panel.title !== updated.title) {
+					panel.api.setTitle(updated.title);
+				}
+			}
 		},
 		attach,
 		// Attached to a hidden element, before `attach`.

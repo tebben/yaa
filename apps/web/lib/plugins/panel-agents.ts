@@ -6,7 +6,7 @@ import type { CoreClient } from "../core-connection.ts";
 type PanelAgentsOptions = {
 	client: CoreClient;
 	worktree: string;
-	providers: Promise<readonly PluginProvider[]>;
+	providers(): Promise<readonly PluginProvider[]>;
 	// Disposes what the panel leaves registered when it closes.
 	track(disposable: Disposable): Disposable;
 };
@@ -18,7 +18,7 @@ export const createPanelAgents = ({
 	providers,
 	track,
 }: PanelAgentsOptions): PanelAgents => ({
-	providers: () => providers,
+	providers,
 	status: (provider) => client.request("providers.status", { provider }),
 	subscribe(listener, failed) {
 		// How many events of each session the panel has had; undefined until
