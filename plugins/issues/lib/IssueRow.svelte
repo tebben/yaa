@@ -1,8 +1,6 @@
 <script lang="ts">
-import GitBranch from "@lucide/svelte/icons/git-branch";
-import Plus from "@lucide/svelte/icons/plus";
 import { type IssueSummary, issueLabel } from "@yaa/contracts/issue-tracker";
-import { Button, Icon } from "@yaa/ui";
+import { IssueWorktreeButton } from "@yaa/ui";
 import { isClosed } from "../issues.ts";
 import IssueIcon from "./IssueIcon.svelte";
 
@@ -59,16 +57,7 @@ let {
 			</button>
 		{/each}
 	</span>
-	<span class="action" data-action>
-		<Button
-			variant={worktree ? "ghost" : "default"}
-			title={worktree ? "Open the worktree" : "Start a worktree from the issue"}
-			onclick={onact}
-		>
-			<Icon icon={worktree ? GitBranch : Plus} class="size-3.5" />
-			<span class="words">{worktree ? worktree.branch : "New worktree"}</span>
-		</Button>
-	</span>
+	<IssueWorktreeButton {worktree} {onact} />
 </li>
 
 <style>
@@ -92,8 +81,7 @@ let {
 	min-width: 0;
 }
 .title,
-.meta,
-.words {
+.meta {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -130,23 +118,13 @@ let {
 .label:hover {
 	color: var(--color-text);
 }
-.action {
-	display: flex;
-	justify-content: flex-end;
-	min-width: 0;
-	max-width: 12rem;
-}
-.action :global(button) {
-	max-width: 100%;
-}
-/* Narrow: the labels go, and the button is its icon. */
-@container issues (max-width: 540px) {
+/* Narrow: the labels go. */
+@container (max-width: 540px) {
 	.row {
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		gap: var(--spacing-2);
 	}
-	.labels,
-	.action .words {
+	.labels {
 		display: none;
 	}
 }
