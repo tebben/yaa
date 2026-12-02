@@ -1,11 +1,11 @@
 <script lang="ts">
+import { markedTokens } from "@yaa/ui/markdown";
 import type { Token } from "marked";
 import ChatImage from "./ChatImage.svelte";
 import FileLink from "./FileLink.svelte";
 import { mentionedFile } from "./file-reference.ts";
 import { linkedImage } from "./image-references.ts";
 import Link from "./Link.svelte";
-import { markedTokens } from "./markdown-tokens.ts";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
 
 // The inline part of an agent's markdown.

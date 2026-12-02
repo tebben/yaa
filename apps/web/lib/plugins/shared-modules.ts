@@ -2,6 +2,7 @@ import { type SharedModule, sharedModulesKey } from "@yaa/contracts/plugin-ui";
 import * as ui from "@yaa/ui";
 import * as uiFocus from "@yaa/ui/focus";
 import * as uiImages from "@yaa/ui/images";
+import * as uiMarkdown from "@yaa/ui/markdown";
 import * as uiScroll from "@yaa/ui/scroll";
 import * as svelte from "svelte";
 import * as animate from "svelte/animate";
@@ -37,6 +38,7 @@ const registry: Record<SharedModule, object> = {
 	"@yaa/ui": ui,
 	"@yaa/ui/focus": uiFocus,
 	"@yaa/ui/images": uiImages,
+	"@yaa/ui/markdown": uiMarkdown,
 	"@yaa/ui/scroll": uiScroll,
 };
 

@@ -1,3 +1,4 @@
+import type { IssueSummary } from "@yaa/contracts/issue-tracker";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
 import type { Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
@@ -28,6 +29,8 @@ type ProjectPanelContextOptions = Omit<
 	): Disposable;
 	openWorktree(worktree: string): void;
 	createWorktreeFromRef(branch: string, ref: string): void;
+	createWorktreeFromIssue(issue: IssueSummary): void;
+	chooseConnectors(): void;
 	providers(): Promise<readonly PluginProvider[]>;
 	pick(source: PickSource): void;
 	frame: PanelFrame;
@@ -41,6 +44,8 @@ export const createProjectPanelContext = ({
 	watchProject,
 	openWorktree,
 	createWorktreeFromRef,
+	createWorktreeFromIssue,
+	chooseConnectors,
 	providers,
 	pick,
 	frame,
@@ -92,6 +97,8 @@ export const createProjectPanelContext = ({
 			watch: (listener) => track(watchProject(project.id, listener)),
 			openWorktree,
 			createWorktreeFromRef,
+			createWorktreeFromIssue,
+			chooseConnectors,
 		},
 		providers,
 		usage: createProjectUsage({ core, project: project.id, track }),

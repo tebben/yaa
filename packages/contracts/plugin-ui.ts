@@ -25,6 +25,7 @@ export const sharedModules = [
 	"@yaa/ui",
 	"@yaa/ui/focus",
 	"@yaa/ui/images",
+	"@yaa/ui/markdown",
 	"@yaa/ui/scroll",
 ] as const;
 

@@ -15,6 +15,8 @@ export type PaletteSource = {
 	// Names the dialog for screen readers.
 	label: string;
 	placeholder: string;
+	// What the field starts with, such as a name made from an issue.
+	initialQuery?: string;
 	// Lines above the list, such as what finishing a worktree would lose.
 	notes?: readonly string[];
 	items(query: string): readonly PaletteItem[];

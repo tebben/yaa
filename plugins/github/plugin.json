@@ -10,6 +10,7 @@
 				"description": "Pull requests, GitHub Actions checks and issues via the gh CLI.",
 				"icon": "icon.svg",
 				"categories": ["source-control", "issue-tracker"],
+				"issuePanels": { "project": "issues", "worktree": "issues.issue" },
 				"auth": {
 					"kind": "terminal",
 					"login": "gh auth login",

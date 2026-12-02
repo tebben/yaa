@@ -34,6 +34,37 @@ export const issueDetail = issueSummary.extend({
 	updatedAt: z.number(),
 });
 
+// The issue a worktree was started from, as core keeps it with the worktree:
+// the id of the tracker's connector, and what rows and chips show without
+// asking the tracker.
+export const issueRef = z.object({
+	tracker: z.string().min(1),
+	key: z.string().min(1),
+	title: z.string(),
+	url: z.string(),
+});
+
+// The connector that serves a project's issues, and the repository whose
+// issues it reads.
+export const issueTrackerMatch = z.object({
+	connector: z.string(),
+	repo: repoTarget,
+});
+
+// The key as its host writes it: "#12" for the number of a GitHub or GitLab
+// issue, and a Jira-style key as it is.
+export const issueLabel = (key: string): string =>
+	/^\d+$/.test(key) ? `#${key}` : key;
+
+// What a prompt carries of an issue: the text the agent reads.
+export const issueText = ({
+	key,
+	title,
+	description,
+	url,
+}: Pick<IssueSummary, "key" | "title" | "description" | "url">) =>
+	`Issue ${key}: ${title}\n${url}${description.trim() === "" ? "" : `\n\n${description.trim()}`}`;
+
 // Minimal generic issue-tracker interface used by core and worktree creation.
 export const issueTrackerProtocol = defineProtocol({
 	requests: {
@@ -116,5 +147,7 @@ export const gitIssuesProtocol = defineProtocol({
 export type IssueComment = z.infer<typeof issueComment>;
 export type IssueSummary = z.infer<typeof issueSummary>;
 export type IssueDetail = z.infer<typeof issueDetail>;
+export type IssueRef = z.infer<typeof issueRef>;
+export type IssueTrackerMatch = z.infer<typeof issueTrackerMatch>;
 export type IssueTrackerProtocol = typeof issueTrackerProtocol;
 export type GitIssuesProtocol = typeof gitIssuesProtocol;

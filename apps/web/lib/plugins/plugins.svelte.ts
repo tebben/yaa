@@ -1,5 +1,6 @@
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
 import { errorMessage } from "@yaa/contracts/errors";
+import type { IssueSummary } from "@yaa/contracts/issue-tracker";
 import type {
 	PanelScope,
 	PluginManifest,
@@ -92,6 +93,10 @@ type PluginsOptions = {
 	finishWorktree(project: string, worktree: string): void;
 	// Creates a worktree from a ref of the project's origin and opens it.
 	createWorktreeFromRef(project: string, branch: string, ref: string): void;
+	// Opens the naming step for a worktree started from an issue.
+	createWorktreeFromIssue(project: string, issue: IssueSummary): void;
+	// Opens the project's connector choices.
+	chooseConnectors(project: string): void;
 	// The project whose overview is on screen, if one is.
 	openOverview(): string | undefined;
 	// A project's overview dock, once it is there.
@@ -143,6 +148,8 @@ export const createPlugins = ({
 	openSettings,
 	finishWorktree,
 	createWorktreeFromRef,
+	createWorktreeFromIssue,
+	chooseConnectors,
 	openOverview,
 	overviewDock,
 	watchProject,
@@ -597,6 +604,9 @@ export const createPlugins = ({
 								openProjectWorktree(projectId, worktreeId),
 							createWorktreeFromRef: (branch, ref) =>
 								createWorktreeFromRef(projectId, branch, ref),
+							createWorktreeFromIssue: (issue) =>
+								createWorktreeFromIssue(projectId, issue),
+							chooseConnectors: () => chooseConnectors(projectId),
 							pick: (source) => {
 								if (
 									openOverview() === projectId &&
@@ -803,6 +813,8 @@ export const createPlugins = ({
 
 	return {
 		manifests,
+		// Every connector the loaded plugins contribute, with icon URLs.
+		connectors: connectorsList,
 		onManifestsChanged(listener: (list: readonly PluginManifest[]) => void) {
 			manifestListeners.add(listener);
 		},

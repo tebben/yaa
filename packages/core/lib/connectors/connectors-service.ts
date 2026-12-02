@@ -5,6 +5,7 @@ import {
 	type ProjectConnectorConfig,
 } from "@yaa/contracts/connectors";
 import { errorMessage } from "@yaa/contracts/errors";
+import type { IssueTrackerMatch } from "@yaa/contracts/issue-tracker";
 import type { Logger } from "@yaa/contracts/log";
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type { Project } from "@yaa/contracts/projects";
@@ -44,6 +45,10 @@ export type ConnectorsServiceOptions = {
 	projectConnectors: ProjectConnectorStore;
 	log: Logger;
 	onCacheChanged(event: CacheChangedEvent): void;
+	onProjectConfigChanged(event: {
+		project: string;
+		config: ProjectConnectorConfig;
+	}): void;
 };
 
 const DEFAULT_TERMS: ChangeRequestTerms = {
@@ -74,6 +79,7 @@ export const createConnectorsService = ({
 	projectConnectors,
 	log,
 	onCacheChanged,
+	onProjectConfigChanged,
 }: ConnectorsServiceOptions) => {
 	const knownHosts = new Map<string, readonly string[]>();
 
@@ -127,6 +133,31 @@ export const createConnectorsService = ({
 			});
 		return { kind: "terminal" as const, terminal: terminal.id };
 	};
+
+	// The project and what its `origin` remote says of its repository.
+	const originOf = async (projectId: string) => {
+		const project = projects.list().find(({ id }) => id === projectId);
+		if (project === undefined) throw new Error(`No project ${projectId}`);
+		const remoteUrl = await git.remoteUrl(project.path);
+		return {
+			project,
+			remoteUrl,
+			parsed: remoteUrl === undefined ? undefined : parseRemoteUrl(remoteUrl),
+		};
+	};
+
+	// The repository a chosen connector reads: the remote's, or for the fake
+	// connector a made-up one.
+	const repoFor = (
+		connector: string,
+		project: Project,
+		remoteUrl: string | undefined,
+		parsed: RepoTarget | undefined,
+	) =>
+		parsed ??
+		(connector === "fake-connector"
+			? syntheticRepo(project, remoteUrl)
+			: undefined);
 
 	return {
 		inspect,
@@ -210,26 +241,39 @@ export const createConnectorsService = ({
 			plugins.connectorCall(connector, method, params),
 		projectConfig: (projectId: string): ProjectConnectorConfig =>
 			projectConnectors.get(projectId),
+		setProjectConfig(projectId: string, config: ProjectConnectorConfig): void {
+			projectConnectors.set(projectId, config);
+			onProjectConfigChanged({ project: projectId, config });
+		},
+		async resolveIssueTracker(
+			projectId: string,
+		): Promise<IssueTrackerMatch | null> {
+			const { project, remoteUrl, parsed } = await originOf(projectId);
+			const chosen = projectConnectors.get(projectId).issueTracker;
+			if (chosen === null) return null;
+			const def = plugins.connectorDef(chosen);
+			if (def === undefined || !def.categories.includes("issue-tracker")) {
+				return null;
+			}
+			// A tracker that is no host's, such as Jira, reads no repository, so a
+			// project whose remote is none still has it.
+			const repo = def.categories.includes("source-control")
+				? repoFor(def.id, project, remoteUrl, parsed)
+				: (parsed ?? syntheticRepo(project, remoteUrl));
+			return repo === undefined ? null : { connector: def.id, repo };
+		},
 		async resolveSourceControl(
 			projectId: string,
 		): Promise<SourceControlMatch | null> {
-			const project = projects.list().find(({ id }) => id === projectId);
-			if (project === undefined) throw new Error(`No project ${projectId}`);
+			const { project, remoteUrl, parsed } = await originOf(projectId);
 			const override = projectConnectors.get(projectId);
-			const remoteUrl = await git.remoteUrl(project.path);
-			const parsed =
-				remoteUrl === undefined ? undefined : parseRemoteUrl(remoteUrl);
 
 			if (override.sourceControl !== null) {
 				const def = plugins.connectorDef(override.sourceControl);
 				if (def === undefined || !def.categories.includes("source-control")) {
 					return null;
 				}
-				const repo =
-					parsed ??
-					(def.id === "fake-connector"
-						? syntheticRepo(project, remoteUrl)
-						: undefined);
+				const repo = repoFor(def.id, project, remoteUrl, parsed);
 				if (repo === undefined) return null;
 				return {
 					connector: def.id,

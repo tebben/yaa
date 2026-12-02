@@ -1,5 +1,6 @@
 import type { CacheSnapshot } from "@yaa/contracts/connectors";
 import { errorMessage } from "@yaa/contracts/errors";
+import { issueTrackerProtocol } from "@yaa/contracts/issue-tracker";
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import {
 	type Disposable,
@@ -84,6 +85,46 @@ export const createConnectorAccess = ({
 				},
 			);
 			return match ?? undefined;
+		},
+		async issueTrackerFor(project) {
+			const { match } = await client.request("connectors.resolveIssueTracker", {
+				project,
+			});
+			return match ?? undefined;
+		},
+		watchIssueTracker(project, listener) {
+			let stopped = false;
+			const read = () =>
+				access.issueTrackerFor(project).then(
+					(match) => {
+						if (!stopped) listener(match);
+					},
+					() => {
+						if (!stopped) listener(undefined);
+					},
+				);
+			void read();
+			const changes = client.subscribe(
+				"connectors.projectConfigChanged",
+				(event) => {
+					if (event.project === project) void read();
+				},
+			);
+			return track({
+				dispose() {
+					stopped = true;
+					changes.dispose();
+				},
+			});
+		},
+		async issue(project, key) {
+			const match = await access.issueTrackerFor(project);
+			if (match === undefined)
+				throw new Error("The project has no issue tracker");
+			const { issue } = await access
+				.client(match.connector, issueTrackerProtocol)
+				.request("issues.get", { repo: match.repo, key });
+			return issue;
 		},
 		client: (connector, protocol) => ({
 			async request(method, params) {

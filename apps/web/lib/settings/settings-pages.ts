@@ -1,4 +1,5 @@
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
+import type { Project } from "@yaa/contracts/projects";
 import {
 	type SettingDefinitions,
 	type SettingSpec,
@@ -13,11 +14,28 @@ export type SettingsPageGroup = {
 };
 
 // A page of the settings screen, from core or from a plugin.
-export type SettingsPage = Omit<SettingsSection, "groups"> & {
+export type SettingsPage = Omit<SettingsSection, "groups" | "view"> & {
+	view?: SettingsSection["view"] | "project";
 	// The plugin that contributes it; core's pages have none.
 	plugin?: { id: string; icon: string | undefined };
+	// The project a page of its settings is for.
+	project?: string;
 	groups: readonly SettingsPageGroup[];
 };
+
+// One page per project, in the order projects were added: what the project
+// chooses for itself (docs/spec/11-platform-services.md).
+export const projectPages = (
+	projects: readonly Pick<Project, "id" | "name">[],
+): SettingsPage[] =>
+	projects.map(({ id, name }) => ({
+		id: `project:${id}`,
+		title: name,
+		description: "The project's issue tracker and how its requests are merged.",
+		view: "project",
+		project: id,
+		groups: [],
+	}));
 
 // Core's pages, with each setting's spec from its schema. A key without a
 // schema or a spec is left out.

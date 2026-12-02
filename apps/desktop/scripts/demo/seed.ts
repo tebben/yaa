@@ -63,6 +63,7 @@ const addToDatabase = async (
 				project: added.project.id,
 				text: scenario.name,
 				base: "main",
+				issue: scenario.issue,
 			});
 			if ("problem" in result) throw new Error(result.problem);
 			made.push({ scenario, worktree: result.worktree });

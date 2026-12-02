@@ -1,10 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
+	ISSUE_MENTION,
 	mentionQuery,
+	mentionsIssue,
 	suggestCommands,
 	suggestFiles,
 	withoutMention,
 } from "../composing.ts";
+
+describe("issue mention", () => {
+	it("leads from the first letter of issue on", () => {
+		expect(mentionsIssue("")).toBe(true);
+		expect(mentionsIssue("is")).toBe(true);
+		expect(mentionsIssue("ISSUE")).toBe(true);
+		expect(mentionsIssue("issues")).toBe(false);
+		expect(mentionsIssue("src")).toBe(false);
+	});
+
+	it("is named so that no file path is it", () => {
+		expect(ISSUE_MENTION.startsWith("/")).toBe(true);
+	});
+});
 
 const commands = [{ name: "edit" }, { name: "markdown" }, { name: "fail" }];
 

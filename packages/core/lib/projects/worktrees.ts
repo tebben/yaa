@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { errorMessage } from "@yaa/contracts/errors";
+import type { IssueRef } from "@yaa/contracts/issue-tracker";
 import type { PermissionMode } from "@yaa/contracts/permission-modes";
 import type {
 	BranchStatus,
@@ -28,10 +29,12 @@ import {
 export type Worktrees = {
 	// Local branches, then remote ones as `<remote>/<branch>`.
 	branches(project: string): Promise<string[]>;
+	// `issue` is the one the worktree is started from, kept with it.
 	create(params: {
 		project: string;
 		text: string;
 		base: string;
+		issue?: IssueRef | undefined;
 	}): Promise<CreateWorktreeResult>;
 	// Fetches `ref` of origin into a new local branch and checks it out in a
 	// worktree, as for a change request, a fork's included.
@@ -105,7 +108,7 @@ export const createWorktrees = ({
 		"SELECT idx FROM worktrees WHERE project_id = ?",
 	);
 	const insert = db.prepare(
-		"INSERT INTO worktrees (id, project_id, branch, path, idx, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+		"INSERT INTO worktrees (id, project_id, branch, path, idx, created_at, issue) VALUES (?, ?, ?, ?, ?, ?, ?)",
 	);
 	const removed = createRemovedStore(db, now);
 	const setSettled = db.prepare(
@@ -151,14 +154,16 @@ export const createWorktrees = ({
 		text: string,
 		base: string,
 		branches: { local: string[]; remote: string[] },
+		issue: IssueRef | undefined,
 	):
 		| { branch: string; options: string[]; start: string }
 		| { problem: string } => {
 		if (text.trim() !== "") {
 			const rules = settings();
+			// An issue's key is complete: the prefix is for ids typed bare.
 			const name = worktreeName(text, {
 				template: rules["worktree.branchTemplate"],
-				ticketPrefix: rules["worktree.ticketPrefix"],
+				ticketPrefix: issue === undefined ? rules["worktree.ticketPrefix"] : "",
 			});
 			if ("problem" in name) return name;
 			if (branches.local.includes(name.branch)) {
@@ -185,10 +190,12 @@ export const createWorktrees = ({
 		return { problem: `No branch ${base}` };
 	};
 
-	// Adds the worktree for a planned branch and records it.
+	// Adds the worktree for a planned branch and records it, with the issue it
+	// is started from.
 	const add = async (
 		repo: ProjectRow,
 		planned: { branch: string; options: string[]; start: string },
+		issue?: IssueRef,
 	): Promise<CreateWorktreeResult> => {
 		const directory = expandHome(settings()["worktree.directory"], home);
 		const path = join(
@@ -214,8 +221,17 @@ export const createWorktrees = ({
 			path,
 			index: nextIndex(repo.id),
 			settled: false,
+			...(issue === undefined ? {} : { issue }),
 		};
-		insert.run(added.id, repo.id, added.branch, path, added.index, now());
+		insert.run(
+			added.id,
+			repo.id,
+			added.branch,
+			path,
+			added.index,
+			now(),
+			issue === undefined ? null : JSON.stringify(issue),
+		);
 		changed();
 		// Setup may take long: the worktree is usable meanwhile, and the
 		// runner records how it went.
@@ -233,16 +249,16 @@ export const createWorktrees = ({
 			const { local, remote } = await git.branches(project(id).path);
 			return [...local, ...remote];
 		},
-		async create({ project: projectId, text, base }) {
+		async create({ project: projectId, text, base, issue }) {
 			const repo = project(projectId);
 			let planned: ReturnType<typeof plan>;
 			try {
-				planned = plan(text, base, await git.branches(repo.path));
+				planned = plan(text, base, await git.branches(repo.path), issue);
 			} catch (error) {
 				return { problem: errorMessage(error) };
 			}
 			if ("problem" in planned) return planned;
-			return add(repo, planned);
+			return add(repo, planned, issue);
 		},
 		async createFromRef({ project: projectId, branch, ref }) {
 			const repo = project(projectId);

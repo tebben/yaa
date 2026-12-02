@@ -38,3 +38,11 @@ export const suggestFiles = (
 	matchPaths(query, files, (path) => path)
 		.slice(0, MENTION_LIMIT)
 		.map(({ item }) => item);
+
+// The name of the suggestion for the worktree's issue. It starts with `/`, so
+// no file path of the worktree is it.
+export const ISSUE_MENTION = "/issue";
+
+// Whether what is typed after `@` leads to `@issue`.
+export const mentionsIssue = (query: string): boolean =>
+	"issue".startsWith(query.toLowerCase());

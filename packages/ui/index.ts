@@ -13,6 +13,7 @@ export { default as IconButton } from "./lib/IconButton.svelte";
 export type { IconSource } from "./lib/icon-source.ts";
 export { default as Kbd } from "./lib/Kbd.svelte";
 export { default as Menu } from "./lib/Menu.svelte";
+export { default as Markdown } from "./lib/markdown/Markdown.svelte";
 export type { MenuItem } from "./lib/menu-item.ts";
 export { default as NumberField } from "./lib/NumberField.svelte";
 export type { Option } from "./lib/option.ts";

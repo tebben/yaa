@@ -35,6 +35,11 @@ import type {
 	LogScope,
 	RepoState,
 } from "@yaa/contracts/git";
+import type {
+	IssueDetail,
+	IssueSummary,
+	IssueTrackerMatch,
+} from "@yaa/contracts/issue-tracker";
 import type { LogRecord } from "@yaa/contracts/log";
 import type {
 	PluginConnector,
@@ -471,6 +476,18 @@ export type ViewConnectors = {
 		listener: (news: RequestsNews) => void,
 		priority?: CachePriority,
 	): Disposable & { refresh(): Promise<void> };
+	// The connector that serves the project's issues, with the repository it
+	// reads; undefined without a choice, or for a repository it cannot read.
+	issueTrackerFor(projectId: string): Promise<IssueTrackerMatch | undefined>;
+	// Calls `listener` with it at once and again after the project's
+	// connector choices change.
+	watchIssueTracker(
+		projectId: string,
+		listener: (match: IssueTrackerMatch | undefined) => void,
+	): Disposable;
+	// An issue of the project's tracker by its key, as the tracker has it now.
+	// Rejects when there is no tracker or the tracker does not know the key.
+	issue(projectId: string, key: string): Promise<IssueDetail>;
 	// Typed client calling a connector's service through core.
 	client<P extends ProtocolDefinition>(
 		connector: string,
@@ -622,6 +639,12 @@ export type ProjectPanelContext = CheckoutContext & {
 		// origin, such as a change request's head, and opens it. Problems
 		// are shown by the app.
 		createWorktreeFromRef(branch: string, ref: string): void;
+		// Opens the naming step for a new worktree started from the issue, which
+		// the worktree keeps. Problems are shown by the app.
+		createWorktreeFromIssue(issue: IssueSummary): void;
+		// Shows the project's page in the settings screen: issue tracker, merge
+		// method and target branch.
+		chooseConnectors(): void;
 	};
 	readonly providers: PanelAgents["providers"];
 	readonly usage: ProjectUsage;

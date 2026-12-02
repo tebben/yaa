@@ -8,7 +8,7 @@ import {
 } from "@yaa/contracts/source-control";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { SvelteMap } from "svelte/reactivity";
-import { prefill } from "../prefill.ts";
+import { prefill, withClosing } from "../prefill.ts";
 import { createRequestSource } from "./request-source.svelte.ts";
 
 export const MERGE_METHODS: readonly { value: MergeMethod; label: string }[] = [
@@ -78,7 +78,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		unpushed = state.upstream === null ? null : state.upstream.ahead;
 		const start = prefill(listed, panel.worktree.branch);
 		title = start.title;
-		description = start.description;
+		description = withClosing(start.description, panel.worktree.issue?.key);
 	};
 	$effect(() => {
 		if (formRead || source.request !== null) return;
@@ -116,7 +116,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		try {
 			const written = await panel.git.generateRequest(target);
 			title = written.title;
-			description = written.description;
+			description = withClosing(written.description, panel.worktree.issue?.key);
 		} catch (error) {
 			fail(error);
 		} finally {

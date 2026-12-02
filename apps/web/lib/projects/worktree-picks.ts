@@ -50,12 +50,15 @@ export const namePick = ({
 	base,
 	defaultBranch,
 	rules,
+	initialQuery,
 	generate,
 	accept,
 }: {
 	base: string;
 	defaultBranch: string;
 	rules: NamingRules;
+	// The name to start from, such as an issue's key and title.
+	initialQuery?: string;
 	// A name from a description of the work.
 	generate: (description: string) => Promise<string>;
 	accept: (text: string, branch: string) => void;
@@ -67,6 +70,7 @@ export const namePick = ({
 		placeholder: checkout
 			? `Name or ticket id, or nothing to check out ${base}`
 			: "Name or ticket id",
+		...(initialQuery === undefined ? {} : { initialQuery }),
 		rewrite: { label: "a name", run: generate },
 		items(query) {
 			if (query.trim() === "") {
@@ -100,6 +104,21 @@ export const namePick = ({
 		accept: ({ label }, query) => accept(query, label),
 	};
 };
+
+// The id of an issue, typed to start a worktree from it. The tracker resolves
+// it, so a bare number or a key both do.
+export const issueIdPick = (
+	accept: (input: string) => void,
+): PaletteSource => ({
+	label: "New worktree from issue",
+	placeholder: "Issue number or key",
+	items: (query) =>
+		query.trim() === ""
+			? []
+			: [{ id: "look-up", label: query.trim(), mono: true, detail: "Look up" }],
+	empty: () => "",
+	accept: (_item, query) => accept(query.trim()),
+});
 
 // The settled worktrees of every project, to reopen one.
 export const settledPick = (

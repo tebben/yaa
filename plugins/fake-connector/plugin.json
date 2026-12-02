@@ -11,6 +11,7 @@
 				"description": "Scripted pull requests, CI runs and issues for the demo project in dev mode.",
 				"icon": "icon.svg",
 				"categories": ["source-control", "issue-tracker"],
+				"issuePanels": { "project": "issues", "worktree": "issues.issue" },
 				"auth": {
 					"kind": "none"
 				},

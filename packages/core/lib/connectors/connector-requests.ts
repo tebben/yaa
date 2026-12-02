@@ -13,8 +13,15 @@ export const createConnectorRequests = (
 	"connectors.resolveSourceControl": async ({ project }) => ({
 		match: await connectors.resolveSourceControl(project),
 	}),
+	"connectors.resolveIssueTracker": async ({ project }) => ({
+		match: await connectors.resolveIssueTracker(project),
+	}),
 	"connectors.projectConfig": ({ project }) =>
 		connectors.projectConfig(project),
+	"connectors.setProjectConfig": ({ project, config }) => {
+		connectors.setProjectConfig(project, config);
+		return {};
+	},
 	"connectors.watch": (params, caller) =>
 		connectors.cache.watch(params, caller),
 	"connectors.unwatch": ({ subscriptionId }) => {

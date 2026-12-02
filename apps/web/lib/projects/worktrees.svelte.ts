@@ -1,14 +1,17 @@
 import { errorMessage } from "@yaa/contracts/errors";
+import type { IssueRef, IssueSummary } from "@yaa/contracts/issue-tracker";
 import type { CreateWorktreeResult, Worktree } from "@yaa/contracts/projects";
 import { coreSettings } from "@yaa/contracts/settings";
 import type { NamingRules } from "@yaa/contracts/worktree-name";
 import * as z from "zod";
 import type { CoreClient } from "../core-connection.ts";
 import type { PaletteController } from "../palette/index.ts";
+import type { IssueLookup } from "./issue-lookup.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
 import {
 	branchPick,
 	finishPick,
+	issueIdPick,
 	namePick,
 	permissionModePick,
 	settledPick,
@@ -18,6 +21,7 @@ type WorktreesOptions = {
 	client: CoreClient;
 	projects: ProjectsController;
 	palette: PaletteController;
+	lookupIssue: IssueLookup;
 	report(message: string): void;
 };
 
@@ -33,6 +37,7 @@ export const createWorktrees = ({
 	client,
 	projects,
 	palette,
+	lookupIssue,
 	report,
 }: WorktreesOptions) => {
 	let rules = $state.raw<NamingRules>({ template: "", ticketPrefix: "" });
@@ -82,29 +87,79 @@ export const createWorktrees = ({
 		text: string,
 		base: string,
 		branch: string,
+		issue?: IssueRef,
 	) =>
 		start(
 			project,
 			branch,
-			client.request("worktrees.create", { project, text, base }),
+			client.request("worktrees.create", {
+				project,
+				text,
+				base,
+				...(issue === undefined ? {} : { issue }),
+			}),
 		);
 
-	// Asks for the name, then creates the worktree from `base`.
-	const named = (project: string, base?: string) => {
+	// Asks for the name, then creates the worktree from `base`. For an issue
+	// the name starts as its key and title, and a model writing it reads the
+	// issue's description too.
+	const named = (
+		project: string,
+		base?: string,
+		issue?: { tracker: string; detail: IssueSummary },
+	) => {
 		const found = find(project);
 		if (found === undefined) return;
 		const start = base ?? found.defaultBranch;
+		const { detail } = issue ?? {};
 		palette.pick(
 			namePick({
 				base: start,
 				defaultBranch: found.defaultBranch,
-				rules,
+				// An issue's key is complete: the prefix is for ids typed bare.
+				rules: detail === undefined ? rules : { ...rules, ticketPrefix: "" },
+				...(detail === undefined
+					? {}
+					: { initialQuery: `${detail.key} ${detail.title}` }),
 				generate: async (description) =>
-					(await client.request("worktrees.generateName", { description }))
-						.name,
-				accept: (text, branch) => create(project, text, start, branch),
+					(
+						await client.request("worktrees.generateName", {
+							description:
+								detail === undefined || detail.description.trim() === ""
+									? description
+									: `${description}\n\n${detail.description}`,
+						})
+					).name,
+				accept: (text, branch) =>
+					create(
+						project,
+						text,
+						start,
+						branch,
+						issue === undefined
+							? undefined
+							: {
+									tracker: issue.tracker,
+									key: issue.detail.key,
+									title: issue.detail.title,
+									url: issue.detail.url,
+								},
+					),
 			}),
 		);
+	};
+
+	// The naming step for an issue the project's tracker has.
+	const fromIssue = (project: string, detail: IssueSummary) => {
+		client
+			.request("connectors.resolveIssueTracker", { project })
+			.then(({ match }) => {
+				if (match === null) {
+					report("The project has no issue tracker");
+					return;
+				}
+				named(project, undefined, { tracker: match.connector, detail });
+			}, fail);
 	};
 
 	const reopen = (project: string, id: string) => {
@@ -144,6 +199,19 @@ export const createWorktrees = ({
 				branch,
 				client.request("worktrees.createFromRef", { project, branch, ref }),
 			),
+		createFromIssue: fromIssue,
+		// By the id of an issue, typed.
+		pickIssue(project: string) {
+			palette.pick(
+				issueIdPick((input) => {
+					lookupIssue(project, input, rules.ticketPrefix).then(
+						({ issue, tracker }) =>
+							named(project, undefined, { tracker, detail: issue }),
+						fail,
+					);
+				}),
+			);
+		},
 		// From the default branch.
 		create: (project: string) => named(project),
 		// From a branch picked first.

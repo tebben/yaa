@@ -10,6 +10,7 @@
 				"description": "Merge requests, GitLab CI/CD pipelines and issues via the glab CLI.",
 				"icon": "icon.svg",
 				"categories": ["source-control", "issue-tracker"],
+				"issuePanels": { "project": "issues", "worktree": "issues.issue" },
 				"auth": {
 					"kind": "terminal",
 					"login": "glab auth login",

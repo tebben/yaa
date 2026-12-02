@@ -175,6 +175,7 @@ export const defaultKeybindings: readonly Keybinding[] = [
 			["leader l x", "panel.close"],
 			["leader w n", "worktree.new"],
 			["leader w b", "worktree.newFrom"],
+			["leader w i", "worktree.newFromIssue"],
 			["leader w f", "worktree.finish"],
 			["leader w o", "worktree.reopen"],
 			["leader w d", "worktree.markDone"],

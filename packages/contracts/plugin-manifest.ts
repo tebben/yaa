@@ -178,6 +178,12 @@ const pluginConnector = z.strictObject({
 	categories: z.array(connectorCategory).min(1),
 	auth: connectorAuth,
 	terms: changeRequestTerms.exactOptional(),
+	// For an issue tracker: the ids of the project panel and the worktree panel
+	// that show its issues, which a plugin may contribute for several
+	// connectors.
+	issuePanels: z
+		.strictObject({ project: z.string().min(1), worktree: z.string().min(1) })
+		.exactOptional(),
 });
 
 // The plugin's page of the settings screen: its settings, keyed
@@ -319,7 +325,7 @@ export const pluginManifest = z
 			providerIds.add(id);
 		});
 		const connectorIds = new Set<string>();
-		connectors.forEach(({ id, categories, terms }, index) => {
+		connectors.forEach(({ id, categories, terms, issuePanels }, index) => {
 			const path = ["contributes", "connectors", index, "id"];
 			if (!ownId(manifest.id, id)) {
 				issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
@@ -338,6 +344,12 @@ export const pluginManifest = z
 				issue(
 					["contributes", "connectors", index, "terms"],
 					"Terms apply only to source-control connectors",
+				);
+			}
+			if (issuePanels !== undefined && !categories.includes("issue-tracker")) {
+				issue(
+					["contributes", "connectors", index, "issuePanels"],
+					"Issue panels apply only to issue-tracker connectors",
 				);
 			}
 		});

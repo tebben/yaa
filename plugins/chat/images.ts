@@ -1,2 +1,2 @@
+export { markedTokens } from "@yaa/ui/markdown";
 export { linkedImage, namedImages } from "./lib/image-references.ts";
-export { markedTokens } from "./lib/markdown-tokens.ts";
