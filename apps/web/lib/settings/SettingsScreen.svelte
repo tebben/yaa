@@ -3,6 +3,7 @@ import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
 import { Icon } from "@yaa/ui";
 import AgentsPage from "./AgentsPage.svelte";
 import ConnectorsPage from "./ConnectorsPage.svelte";
+import ProjectPage from "./ProjectPage.svelte";
 import SettingRow from "./SettingRow.svelte";
 import type { SettingsController } from "./settings.svelte.ts";
 
@@ -53,6 +54,11 @@ let { settings }: { settings: SettingsController } = $props();
 				<AgentsPage agents={settings.agents} />
 			{:else if page.view === "connectors"}
 				<ConnectorsPage connectors={settings.connectors} />
+			{:else if page.project !== undefined}
+				<ProjectPage
+					project={page.project}
+					connectors={settings.projectConnectors}
+				/>
 			{/if}
 		{:else}
 			<p class="pt-2 text-text-muted">No setting matches.</p>

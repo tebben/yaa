@@ -229,4 +229,7 @@ export const migrations: Migrations = [
 		PRIMARY KEY (plugin, project_id, key)
 	) STRICT;
 	CREATE INDEX usage_by_project ON usage (project_id, ended_at);`,
+	// 20: the issue a worktree was started from, as JSON
+	// (docs/spec/04-connectors.md).
+	"ALTER TABLE worktrees ADD COLUMN issue TEXT;",
 ];

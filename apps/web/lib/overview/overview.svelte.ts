@@ -2,7 +2,7 @@ import type { Project } from "@yaa/contracts/projects";
 import { createDock, type DockController, type PanelKind } from "@yaa/ui/dock";
 import { SvelteMap } from "svelte/reactivity";
 import type { CoreClient } from "../core-connection.ts";
-import { defaultOverviewColumns } from "./overview-layout.ts";
+import { overviewColumns } from "./overview-layout.ts";
 
 // The single grid id of a project's overview dock.
 const VIEW_ID = "overview";
@@ -16,6 +16,9 @@ type OverviewOptions = {
 	fail(reason: unknown): void;
 	// The user asked for a panel beside the focused one of the grid on screen.
 	onSplit(): void;
+	// The project panel of the project's chosen issue tracker, which a layout
+	// never saved includes.
+	trackerPanel(project: string): string | undefined;
 };
 
 // One dock grid per opened project overview, keeping panel state across
@@ -26,6 +29,7 @@ export const createOverview = ({
 	kinds,
 	fail,
 	onSplit,
+	trackerPanel,
 }: OverviewOptions) => {
 	// Saved layouts by project: null means the default columns.
 	const layouts = new SvelteMap<string, string | null>();
@@ -73,14 +77,16 @@ export const createOverview = ({
 	};
 
 	// Shows the project's overview layout in its dock, which must be on screen.
+	// A layout never saved is the default, with the chosen tracker's panel.
 	const sync = (project: string) => {
 		if (!layouts.has(project)) return;
 		const layout = layouts.get(project) ?? null;
+		const tracker = trackerPanel(project);
 		docks.get(project)?.load({
 			id: VIEW_ID,
-			source: layout,
+			source: layout ?? (tracker === undefined ? null : `default ${tracker}`),
 			layout: layout ?? undefined,
-			columns: defaultOverviewColumns,
+			columns: overviewColumns(tracker),
 		});
 	};
 

@@ -197,6 +197,37 @@ describe("worktrees", () => {
 		]);
 	});
 
+	it("keeps the issue a worktree is started from, across a restart", async () => {
+		const db = openDatabase(":memory:");
+		const { projects, worktrees } = await withProject({ db });
+		const issue = {
+			tracker: "github",
+			key: "12",
+			title: "Tiles flicker",
+			url: "https://github.com/acme/maps/issues/12",
+		};
+		const made = await worktrees.create({
+			project: "id1",
+			text: "12 Tiles flicker",
+			base: "main",
+			issue,
+		});
+		expect(made).toMatchObject({
+			worktree: { branch: "12-tiles-flicker", issue },
+		});
+		await worktrees.create({ project: "id1", text: "13 other", base: "main" });
+		expect(
+			projects.list()[0]?.worktrees.map(({ branch, issue }) => [branch, issue]),
+		).toEqual([
+			["main", undefined],
+			["12-tiles-flicker", issue],
+			["PROJ-13-other", undefined],
+		]);
+		expect(setup({ db }).projects.list()[0]?.worktrees[1]?.issue).toEqual(
+			issue,
+		);
+	});
+
 	it("gives a worktree a permission mode of its own, and takes it away again", async () => {
 		const { projects, worktrees } = await withProject();
 		const listed = () => projects.list()[0]?.worktrees[0];

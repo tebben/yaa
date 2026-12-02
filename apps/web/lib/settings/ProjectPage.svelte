@@ -1,0 +1,108 @@
+<script lang="ts">
+import { mergeMethod } from "@yaa/contracts/source-control";
+import { type Option, Select } from "@yaa/ui";
+import type { Snippet } from "svelte";
+import {
+	MERGE_METHOD_LABELS,
+	readChoices,
+} from "../overview/connector-choices.ts";
+import type { ProjectConnectors } from "../overview/index.ts";
+
+// What one project chooses for itself: where its issues are, and how its
+// pull or merge requests are merged and against which branch
+// (docs/spec/04-connectors.md).
+let {
+	project,
+	connectors,
+}: { project: string; connectors: ProjectConnectors } = $props();
+
+const config = $derived(connectors.config(project));
+const choices = $derived(config && readChoices(config));
+const defaultBranch = $derived(connectors.defaultBranch(project) ?? "");
+const trackers = $derived<Option[]>([
+	{ value: "", label: "None" },
+	...connectors
+		.trackers(project)
+		.map(({ id, title }) => ({ value: id, label: title })),
+]);
+const methods = mergeMethod.options.map((value) => ({
+	value,
+	label: MERGE_METHOD_LABELS[value],
+}));
+const targets = $derived<Option[]>([
+	{ value: "", label: `${defaultBranch} (default)` },
+	...connectors
+		.branches(project)
+		.filter((branch) => branch !== defaultBranch)
+		.map((branch) => ({ value: branch, label: branch })),
+]);
+</script>
+
+{#snippet row(title: string, description: string, control: Snippet)}
+	<div class="flex items-center gap-3 px-3 py-2.5">
+		<div class="min-w-0 flex-1">
+			<p class="text-text">{title}</p>
+			<p class="text-sm text-text-muted">{description}</p>
+		</div>
+		<div class="shrink-0">{@render control()}</div>
+	</div>
+{/snippet}
+
+{#if choices}
+	<section class="flex flex-col gap-2">
+		<h2 class="px-3 font-medium text-text">Issues</h2>
+		<div class="divide-y divide-border rounded-panel bg-menu">
+			{#snippet tracker()}
+				<Select
+					label="Issue tracker"
+					value={choices.tracker ?? ""}
+					options={trackers}
+					onchange={(value) =>
+						connectors.setTracker(project, value === "" ? null : value)}
+				/>
+			{/snippet}
+			{@render row(
+				"Issue tracker",
+				"Where the project's issues are. Its panel joins the overview.",
+				tracker,
+			)}
+		</div>
+	</section>
+	<section class="flex flex-col gap-2">
+		<h2 class="px-3 font-medium text-text">Requests</h2>
+		<div class="divide-y divide-border rounded-panel bg-menu">
+			{#snippet method()}
+				<Select
+					label="Merge method"
+					value={choices.method}
+					options={methods}
+					onchange={(value) => {
+						const chosen = mergeMethod.safeParse(value);
+						if (chosen.success) connectors.setMethod(project, chosen.data);
+					}}
+				/>
+			{/snippet}
+			{#snippet target()}
+				<Select
+					label="Target branch"
+					value={choices.target ?? ""}
+					options={targets}
+					onchange={(value) =>
+						connectors.setTarget(project, value === "" ? undefined : value)}
+				/>
+			{/snippet}
+			{@render row(
+				"Merge method",
+				"How a pull or merge request is merged.",
+				method,
+			)}
+			{@render row(
+				"Target branch",
+				"The branch new requests are opened against.",
+				target,
+			)}
+		</div>
+	</section>
+{:else}
+	<p class="text-text-muted">Reading the project's settings…</p>
+{/if}

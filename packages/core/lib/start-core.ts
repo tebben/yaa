@@ -327,6 +327,8 @@ export const startCore = ({
 		terminals,
 		projectConnectors,
 		log,
+		onProjectConfigChanged: (event) =>
+			server.emit("connectors.projectConfigChanged", event),
 		onCacheChanged: (event) => {
 			server.emit("connectors.cacheChanged", event);
 			watchMerges(event).catch((error: unknown) =>

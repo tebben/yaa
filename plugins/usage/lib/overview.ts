@@ -33,6 +33,8 @@ export type WorktreeRowKind = "open" | "settled" | "removed";
 export type WorktreeOverviewRow = {
 	id: string;
 	branch: string;
+	// The key of the issue the worktree was started from.
+	issue: string | undefined;
 	main: boolean;
 	kind: WorktreeRowKind;
 	state: WorktreeState | undefined;
@@ -104,6 +106,7 @@ export const worktreeRows = (
 			row: {
 				id: worktree.id,
 				branch: worktree.branch,
+				issue: worktree.issue?.key,
 				main: worktree.index === 0,
 				kind,
 				state: worktree.settled ? undefined : (states[worktree.id] ?? "idle"),
@@ -119,6 +122,7 @@ export const worktreeRows = (
 			row: {
 				id: entry.worktree,
 				branch: entry.branch,
+				issue: undefined,
 				main: false,
 				kind: "removed" as const,
 				state: undefined,

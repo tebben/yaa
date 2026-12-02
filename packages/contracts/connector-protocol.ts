@@ -5,6 +5,7 @@ import {
 	connectorReport,
 	projectConnectorConfig,
 } from "./connectors.ts";
+import { issueTrackerMatch } from "./issue-tracker.ts";
 import { sourceControlMatch } from "./source-control.ts";
 
 // Requests and events for connectors and their shared per-repository polling
@@ -48,9 +49,23 @@ export const connectorRequests = {
 		params: z.object({ project: z.string() }),
 		result: z.object({ match: sourceControlMatch.nullable() }),
 	},
+	// The connector that serves the project's issues, from its choice and its
+	// `origin` remote; null without a choice or a repository it can read.
+	"connectors.resolveIssueTracker": {
+		params: z.object({ project: z.string() }),
+		result: z.object({ match: issueTrackerMatch.nullable() }),
+	},
 	"connectors.projectConfig": {
 		params: z.object({ project: z.string() }),
 		result: projectConnectorConfig,
+	},
+	// Replaces the project's choices; `connectors.projectConfigChanged` says so.
+	"connectors.setProjectConfig": {
+		params: z.object({
+			project: z.string(),
+			config: projectConnectorConfig,
+		}),
+		result: z.object({}),
 	},
 	"connectors.watch": {
 		params: z.object({
@@ -91,6 +106,10 @@ export const connectorRequests = {
 };
 
 export const connectorEvents = {
+	"connectors.projectConfigChanged": z.object({
+		project: z.string(),
+		config: projectConnectorConfig,
+	}),
 	// The request of a worktree's branch was merged while core watched it; core
 	// has marked the worktree done. The app offers to finish it.
 	"connectors.requestMerged": z.object({

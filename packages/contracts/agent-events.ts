@@ -127,7 +127,8 @@ export const stopReason = z.enum([
 ]);
 
 // What a prompt carries besides its text: a file on this machine, which the
-// agent reads itself, or an image sent with the prompt, in base64.
+// agent reads itself, an image sent with the prompt, in base64, or an issue,
+// sent as text (docs/spec/04-connectors.md).
 export const promptAttachment = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("file"), path: z.string() }),
 	z.object({
@@ -136,12 +137,26 @@ export const promptAttachment = z.discriminatedUnion("type", [
 		mimeType: z.string(),
 		data: z.string(),
 	}),
+	z.object({
+		type: z.literal("issue"),
+		key: z.string(),
+		title: z.string(),
+		description: z.string(),
+		url: z.string(),
+	}),
 ]);
 
-// An attachment as the prompt event keeps it, without an image's data.
+// An attachment as the prompt event keeps it, without an image's data or an
+// issue's description.
 const sentAttachment = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("file"), path: z.string() }),
 	z.object({ type: z.literal("image"), name: z.string() }),
+	z.object({
+		type: z.literal("issue"),
+		key: z.string(),
+		title: z.string(),
+		url: z.string(),
+	}),
 ]);
 
 const events = z.discriminatedUnion("type", [

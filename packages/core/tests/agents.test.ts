@@ -475,6 +475,31 @@ describe("promptContent", () => {
 		expect(sent).toEqual([file, { type: "image", name: "shot.png" }]);
 	});
 
+	it("sends an issue as text and keeps no description of it", () => {
+		const issue = {
+			type: "issue",
+			key: "12",
+			title: "Tiles flicker",
+			description: "On zoom.",
+			url: "https://example.test/12",
+		} as const;
+		const { blocks, sent } = promptContent("", [issue], { images: false });
+		expect(blocks).toEqual([
+			{
+				type: "text",
+				text: "Issue 12: Tiles flicker\nhttps://example.test/12\n\nOn zoom.",
+			},
+		]);
+		expect(sent).toEqual([
+			{
+				type: "issue",
+				key: "12",
+				title: "Tiles flicker",
+				url: "https://example.test/12",
+			},
+		]);
+	});
+
 	it("refuses an image the agent does not take, and an empty prompt", () => {
 		expect(() => promptContent("", [image], { images: false })).toThrow(
 			"takes no images",

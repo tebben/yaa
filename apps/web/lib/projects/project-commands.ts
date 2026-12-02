@@ -5,6 +5,8 @@ import type { WorktreesController } from "./worktrees.svelte.ts";
 type ProjectCommandsOptions = {
 	projects: ProjectsController;
 	worktrees: WorktreesController;
+	// Shows the project's page in the settings screen.
+	openProjectSettings(project: string): void;
 	// Shows the left menu if it is hidden, resolving once it is on screen.
 	showMenu(): Promise<void>;
 	highlight(): void;
@@ -14,9 +16,20 @@ type ProjectCommandsOptions = {
 export const projectCommands = ({
 	projects,
 	worktrees,
+	openProjectSettings,
 	showMenu,
 	highlight,
 }: ProjectCommandsOptions): Command[] => [
+	{
+		id: "project.settings",
+		title: "Project settings",
+		category: "Project",
+		when: "project.selected",
+		run: () => {
+			const { selected } = projects;
+			if (selected !== undefined) openProjectSettings(selected.id);
+		},
+	},
 	{
 		id: "project.add",
 		title: "Add project",
@@ -51,6 +64,16 @@ export const projectCommands = ({
 		run: () => {
 			const { selected } = projects;
 			if (selected !== undefined) worktrees.createFrom(selected.id);
+		},
+	},
+	{
+		id: "worktree.newFromIssue",
+		title: "New worktree from issue",
+		category: "Worktree",
+		when: "project.selected",
+		run: () => {
+			const { selected } = projects;
+			if (selected !== undefined) worktrees.pickIssue(selected.id);
 		},
 	},
 	{

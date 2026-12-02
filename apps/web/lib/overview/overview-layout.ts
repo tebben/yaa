@@ -15,3 +15,23 @@ export const defaultOverviewColumns: readonly DockColumn[] = [
 		],
 	},
 ];
+
+// The default layout with the chosen issue tracker's panel under Worktrees.
+export const overviewColumns = (
+	trackerPanel: string | undefined,
+): readonly DockColumn[] => {
+	const [left, ...rest] = defaultOverviewColumns;
+	if (trackerPanel === undefined || left === undefined) {
+		return defaultOverviewColumns;
+	}
+	return [
+		{
+			...left,
+			panels: [
+				{ kind: "usage.worktrees", height: 55 },
+				{ kind: trackerPanel, height: 45 },
+			],
+		},
+		...rest,
+	];
+};

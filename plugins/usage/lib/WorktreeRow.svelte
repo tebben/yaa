@@ -3,6 +3,7 @@ import {
 	type RequestBadge,
 	requestLabel,
 } from "@yaa/contracts/change-requests";
+import { issueLabel } from "@yaa/contracts/issue-tracker";
 import { RequestIcon } from "@yaa/ui";
 import { stateLabels, type WorktreeOverviewRow } from "./overview.ts";
 import WorktreeUsageCells from "./WorktreeUsageCells.svelte";
@@ -28,6 +29,11 @@ let {
 			<span class="badge">default</span>
 		{:else if row.kind === "removed"}
 			<span class="badge">removed</span>
+		{/if}
+		{#if row.issue}
+			<span class="badge issue" title="Started from the issue"
+				>{issueLabel(row.issue)}</span
+			>
 		{/if}
 	</span>
 	<span class="state-cell">
@@ -116,6 +122,9 @@ button.row:focus-visible {
 	border-radius: var(--radius-chip);
 	color: var(--color-text-muted);
 	font-size: var(--text-3xs);
+}
+.badge.issue {
+	font-family: var(--font-mono);
 }
 .dot {
 	flex: none;

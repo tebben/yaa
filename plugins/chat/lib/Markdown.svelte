@@ -1,10 +1,10 @@
 <script lang="ts">
+import { markedTokens, parseMarkdown } from "@yaa/ui/markdown";
 import type { MarkedToken } from "marked";
 import ChatImage from "./ChatImage.svelte";
 import CodeBlock from "./CodeBlock.svelte";
 import Inline from "./Inline.svelte";
 import { namedImages } from "./image-references.ts";
-import { markedTokens, parseMarkdown } from "./markdown-tokens.ts";
 import Table from "./Table.svelte";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
 

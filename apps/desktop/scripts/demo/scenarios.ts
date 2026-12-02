@@ -2,6 +2,7 @@
 // try it on gets a change here, or a worktree of its own.
 import { appendFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { IssueRef } from "@yaa/contracts/issue-tracker";
 import { commit, edit, git } from "./git.ts";
 import { greeting } from "./greeting.ts";
 import { pixel } from "./repository.ts";
@@ -13,6 +14,8 @@ export type Scenario = {
 	settled?: boolean;
 	// Finished after recording usage, kept in removed_worktrees for the overview.
 	removed?: boolean;
+	// The fake connector's issue the worktree was started from.
+	issue?: IssueRef;
 	prepare(dir: string): Promise<void>;
 };
 
@@ -20,6 +23,12 @@ export type Scenario = {
 // unstaged and untracked changes and a stash.
 const search: Scenario = {
 	name: "search",
+	issue: {
+		tracker: "fake-connector",
+		key: "DEMO-1",
+		title: "Support case-insensitive search",
+		url: "https://demo.local/demo/parser-playground/issues/1",
+	},
 	async prepare(dir) {
 		await edit(
 			dir,

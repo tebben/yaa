@@ -16,10 +16,11 @@ import type { CoreConnection } from "./core-connection.ts";
 import { createRegions } from "./focus/index.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
 import { createOverlays } from "./overlays/index.ts";
-import { createOverview } from "./overview/index.ts";
+import { createOverview, createProjectConnectors } from "./overview/index.ts";
 import { createPalette } from "./palette/index.ts";
 import { createPlugins, overviewScope, PluginsPanel } from "./plugins/index.ts";
 import {
+	createIssueLookup,
 	createProjects,
 	createWorktrees,
 	projectCommands,
@@ -70,6 +71,11 @@ export const createWorkbench = (core: CoreConnection) => {
 		sections.activeId === "projects" && projects.view === "overview"
 			? projects.selected?.id
 			: undefined;
+	// Shows the project's page in the settings screen.
+	const openProjectSettings = (project: string) => {
+		settings.show(`project:${project}`);
+		openSection("settings");
+	};
 	const prepareWorktree = async (projectId: string, worktreeId: string) => {
 		projects.go({ project: projectId, worktree: worktreeId });
 		openSection("projects");
@@ -114,6 +120,9 @@ export const createWorkbench = (core: CoreConnection) => {
 		finishWorktree: (project, worktree) => worktrees.finish(project, worktree),
 		createWorktreeFromRef: (project, branch, ref) =>
 			worktrees.createFromRef(project, branch, ref),
+		createWorktreeFromIssue: (project, issue) =>
+			worktrees.createFromIssue(project, issue),
+		chooseConnectors: (project) => openProjectSettings(project),
 		openOverview: overviewOnScreen,
 		overviewDock: (id) => overview.docks.get(id),
 		watchProject: (projectId, listener) =>
@@ -192,11 +201,22 @@ export const createWorkbench = (core: CoreConnection) => {
 		// Splits run only once the commands do.
 		onSplit: () => commands.run("panel.split.right"),
 	});
+	// The projects' settings pages read and write the choices; the overview
+	// and the plugins' panels follow them.
+	const projectConnectors = createProjectConnectors({
+		client,
+		connectors: plugins.connectors,
+		project: (id) => projects.projects.find((listed) => listed.id === id),
+		showPanel: (project, panel) => overview.goTo(project, panel),
+		report,
+	});
 	const overview = createOverview({
 		client,
 		kinds: plugins.manifests.then(projectKindsOf),
 		fail: unreachable,
 		onSplit: () => commands.run("panel.split.right"),
+		trackerPanel: (project) =>
+			projectConnectors.trackerOf(project)?.issuePanels?.project,
 	});
 	const settings = createSettings({
 		client,
@@ -213,6 +233,8 @@ export const createWorkbench = (core: CoreConnection) => {
 			projects.projects
 				.flatMap(({ worktrees }) => worktrees)
 				.find(({ settled }) => !settled)?.id,
+		projects: () => projects.projects,
+		projectConnectors,
 		openTerminal: (worktreeId, terminalId) => {
 			const project = projects.projects.find(({ worktrees }) =>
 				worktrees.some(({ id }) => id === worktreeId),
@@ -320,7 +342,13 @@ export const createWorkbench = (core: CoreConnection) => {
 		keysFor: commands.keysFor,
 		run: commands.run,
 	});
-	const worktrees = createWorktrees({ client, projects, palette, report });
+	const worktrees = createWorktrees({
+		client,
+		projects,
+		palette,
+		lookupIssue: createIssueLookup(core),
+		report,
+	});
 	const requests = createRequests({
 		core,
 		projectOf: (worktree) =>
@@ -365,6 +393,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		commands: projectCommands({
 			projects,
 			worktrees,
+			openProjectSettings,
 			showMenu: () => {
 				sections.show("projects");
 				menuOpen = true;
@@ -510,6 +539,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		projects,
 		worktrees,
+		projectConnectors,
 		requests,
 		settings,
 		sections,

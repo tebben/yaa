@@ -1,5 +1,6 @@
 import Bot from "@lucide/svelte/icons/bot";
 import Download from "@lucide/svelte/icons/download";
+import Folder from "@lucide/svelte/icons/folder";
 import FolderGit2 from "@lucide/svelte/icons/folder-git-2";
 import Keyboard from "@lucide/svelte/icons/keyboard";
 import Palette from "@lucide/svelte/icons/palette";
@@ -10,6 +11,7 @@ import Sparkles from "@lucide/svelte/icons/sparkles";
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
+import type { Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
 import {
 	coreSettings,
@@ -21,6 +23,7 @@ import type { IconSource } from "@yaa/ui";
 import { SvelteMap } from "svelte/reactivity";
 import * as z from "zod";
 import type { CoreClient } from "../core-connection.ts";
+import type { ProjectConnectors } from "../overview/index.ts";
 import type { Crumb } from "../shell/crumb.ts";
 import { createAgents } from "./agents.svelte.ts";
 import { appearanceVariables } from "./appearance.ts";
@@ -28,6 +31,7 @@ import { createConnectors } from "./connectors.svelte.ts";
 import {
 	corePages,
 	pluginPages,
+	projectPages,
 	type SettingsPage,
 	searchSettings,
 } from "./settings-pages.ts";
@@ -46,6 +50,9 @@ type SettingsOptions = {
 	restyle(): void;
 	activeWorktree(): string | undefined;
 	openTerminal(worktree: string, terminal: string): void;
+	// The listed projects, which each have a page.
+	projects(): readonly Project[];
+	projectConnectors: ProjectConnectors;
 };
 
 const appearance = z.object(coreSettings).pick({
@@ -83,6 +90,8 @@ export const createSettings = ({
 	restyle,
 	activeWorktree,
 	openTerminal,
+	projects,
+	projectConnectors,
 }: SettingsOptions) => {
 	let state = $state<SettingsState>();
 	// Changes sent to core, shown until core has written them.
@@ -127,7 +136,12 @@ export const createSettings = ({
 	client.subscribe("settings.changed", take);
 
 	const basePages = corePages(coreSettingsSections, coreSettings);
-	let pages = $state<readonly SettingsPage[]>(basePages);
+	let plugins = $state<readonly SettingsPage[]>([]);
+	const pages = $derived<readonly SettingsPage[]>([
+		...basePages,
+		...plugins,
+		...projectPages(projects()),
+	]);
 	const agents = createAgents({
 		client,
 		manifests,
@@ -141,8 +155,8 @@ export const createSettings = ({
 		openTerminal,
 		report,
 	});
-	const updatePages = (plugins: readonly PluginManifest[]) => {
-		pages = [...basePages, ...pluginPages(plugins)];
+	const updatePages = (manifests: readonly PluginManifest[]) => {
+		plugins = pluginPages(manifests);
 	};
 	manifests.then(
 		updatePages,
@@ -154,11 +168,13 @@ export const createSettings = ({
 	let query = $state("");
 	const page = $derived(pages.find(({ id }) => id === pageId) ?? pages[0]);
 	const iconOf = (page: SettingsPage): IconSource =>
-		page.plugin === undefined
-			? (coreIcons[page.id] ?? Settings)
-			: page.plugin.icon === undefined
-				? Settings
-				: pluginFileUrl(page.plugin.id, page.plugin.icon);
+		page.project !== undefined
+			? Folder
+			: page.plugin === undefined
+				? (coreIcons[page.id] ?? Settings)
+				: page.plugin.icon === undefined
+					? Settings
+					: pluginFileUrl(page.plugin.id, page.plugin.icon);
 
 	return {
 		// Which views the header shows the names of.
@@ -170,6 +186,7 @@ export const createSettings = ({
 		},
 		agents,
 		connectors,
+		projectConnectors,
 		loaded,
 		get values() {
 			return values;

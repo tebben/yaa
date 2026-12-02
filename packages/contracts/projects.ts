@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { gitOperation } from "./git.ts";
+import { issueRef } from "./issue-tracker.ts";
 import { permissionMode } from "./permission-modes.ts";
 
 // A git worktree of a project (docs/spec/02-worktrees.md). `index` is its
@@ -8,7 +9,8 @@ import { permissionMode } from "./permission-modes.ts";
 // of the project held when it was created. A settled worktree is put away:
 // nothing runs in it, and its folder, branch, chats and layout are kept
 // until it is reopened or removed. Its agents run in its permission mode,
-// or without one in the default of the `agents.permissionMode` setting.
+// or without one in the default of the `agents.permissionMode` setting. A
+// worktree started from an issue keeps it (docs/spec/04-connectors.md).
 export const worktree = z.object({
 	id: z.string(),
 	branch: z.string(),
@@ -16,6 +18,7 @@ export const worktree = z.object({
 	index: z.number().int().nonnegative(),
 	settled: z.boolean(),
 	permissionMode: permissionMode.exactOptional(),
+	issue: issueRef.exactOptional(),
 });
 
 // A git repository added by folder (docs/spec/02-worktrees.md). `path` is

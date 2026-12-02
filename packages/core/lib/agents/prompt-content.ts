@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ContentBlock } from "@agentclientprotocol/sdk/unstable";
 import type { AgentEvent, PromptAttachment } from "@yaa/contracts/agent-events";
+import { issueText } from "@yaa/contracts/issue-tracker";
 
 type Sent = Extract<AgentEvent, { type: "prompt" }>["attachments"];
 
@@ -23,6 +24,14 @@ export const promptContent = (
 				uri: pathToFileURL(attachment.path).href,
 			});
 			sent.push(attachment);
+		} else if (attachment.type === "issue") {
+			blocks.push({ type: "text", text: issueText(attachment) });
+			sent.push({
+				type: "issue",
+				key: attachment.key,
+				title: attachment.title,
+				url: attachment.url,
+			});
 		} else {
 			if (!images) throw new Error("This agent takes no images");
 			const { name, mimeType, data } = attachment;

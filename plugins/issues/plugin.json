@@ -1,0 +1,92 @@
+{
+	"id": "issues",
+	"version": "0.1.0",
+	"ui": "dist/ui.js",
+	"styles": "dist/ui.css",
+	"contributes": {
+		"panels": [
+			{
+				"id": "issues.issue",
+				"title": "Issue",
+				"category": "Project",
+				"icon": "icon.svg"
+			},
+			{
+				"id": "issues",
+				"title": "Issues",
+				"category": "Project",
+				"icon": "icon.svg",
+				"scopes": ["project"]
+			}
+		],
+		"footerItems": [{ "id": "issues.issue", "title": "Issue" }],
+		"commands": [
+			{
+				"id": "issues.issue.send",
+				"title": "Send the issue to the active chat",
+				"category": "Project",
+				"panel": "issues.issue"
+			},
+			{
+				"id": "issues.issue.open",
+				"title": "Open the issue in the browser",
+				"category": "Project",
+				"panel": "issues.issue"
+			},
+			{
+				"id": "issues.issue.toggle",
+				"title": "Close or reopen the issue",
+				"category": "Project",
+				"panel": "issues.issue"
+			},
+			{
+				"id": "issues.issue.comment",
+				"title": "Post the comment",
+				"panel": "issues.issue"
+			},
+			{
+				"id": "issues.issue.refresh",
+				"title": "Refresh the issue",
+				"category": "Project",
+				"panel": "issues.issue"
+			},
+			{
+				"id": "issues.list.refresh",
+				"title": "Refresh the issues",
+				"category": "Project",
+				"panel": "issues"
+			}
+		],
+		"keybindings": [
+			{
+				"key": "ctrl+enter",
+				"command": "issues.issue.comment"
+			},
+			{
+				"key": "s",
+				"command": "issues.issue.send",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "o",
+				"command": "issues.issue.open",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "x",
+				"command": "issues.issue.toggle",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "r",
+				"command": "issues.issue.refresh",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "r",
+				"command": "issues.list.refresh",
+				"when": "!inputFocus"
+			}
+		]
+	}
+}

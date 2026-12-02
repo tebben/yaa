@@ -8,13 +8,16 @@ import { onDestroy } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import type { Session } from "./sessions.svelte.ts";
 import {
+	ISSUE_MENTION,
 	mentionQuery,
+	mentionsIssue,
 	suggestCommands,
 	suggestFiles,
 	withoutMention,
 } from "./suggestions.ts";
 
-// One line of the list that opens over the prompt: a command or a file.
+// One line of the list that opens over the prompt: a command, a file or the
+// worktree's issue.
 export type Suggestion = { name: string; label: string; description: string };
 
 export type Draft = { text: string; attachments: PromptAttachment[] };
@@ -121,18 +124,31 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 	let files = $state.raw<readonly string[]>([]);
 	let mentioning = false;
 	const mention = $derived(mentionQuery(draft.text));
+	// The issue the worktree was started from, which `@issue` attaches.
+	const issue = $derived(panel.worktree.issue);
 	const suggestions = $derived<readonly Suggestion[]>(
 		draft.text === dismissed
 			? []
 			: mention !== undefined
-				? suggestFiles(mention, files).map((path) => {
-						const at = path.lastIndexOf("/");
-						return {
-							name: path,
-							label: path.slice(at + 1),
-							description: at < 0 ? "" : path.slice(0, at),
-						};
-					})
+				? [
+						...(issue !== undefined && mentionsIssue(mention)
+							? [
+									{
+										name: ISSUE_MENTION,
+										label: "@issue",
+										description: `${issue.key} ${issue.title}`,
+									},
+								]
+							: []),
+						...suggestFiles(mention, files).map((path) => {
+							const at = path.lastIndexOf("/");
+							return {
+								name: path,
+								label: path.slice(at + 1),
+								description: at < 0 ? "" : path.slice(0, at),
+							};
+						}),
+					]
 				: suggestCommands(draft.text, session()?.transcript.commands ?? []).map(
 						({ name, description }) => ({
 							name,
@@ -259,14 +275,30 @@ export const createComposer = ({ panel, session, failed }: ComposerOptions) => {
 		}
 	});
 
-	// Takes the suggestion: a command goes into the prompt, and a file the
-	// user mentioned becomes an attachment, with the mention taken out.
+	// The issue as the tracker has it now, attached to the draft.
+	const attachIssue = (key: string) => {
+		panel.connectors
+			.issue(panel.project.id, key)
+			.then(
+				({ title, description, url }) =>
+					attach([{ type: "issue", key, title, description, url }]),
+				failed,
+			);
+	};
+
+	// Takes the suggestion: a command goes into the prompt, and a file or the
+	// issue the user mentioned becomes an attachment, with the mention taken
+	// out.
 	const accept = (name = suggestions[current]?.name) => {
 		if (name === undefined) return;
 		if (mention === undefined) setText(`/${name} `);
 		else {
 			setText(withoutMention(draft.text));
-			attach([{ type: "file", path: `${panel.worktree.path}/${name}` }]);
+			if (name === ISSUE_MENTION) {
+				if (issue !== undefined) attachIssue(issue.key);
+			} else {
+				attach([{ type: "file", path: `${panel.worktree.path}/${name}` }]);
+			}
 		}
 		focus();
 	};

@@ -1,5 +1,6 @@
 // Projects and worktrees: part of the core protocol.
 import * as z from "zod";
+import { issueRef } from "./issue-tracker.ts";
 import { permissionMode } from "./permission-modes.ts";
 import {
 	addProjectResult,
@@ -50,11 +51,13 @@ export const projectRequests = {
 		params: z.object({ description: z.string().min(1) }),
 		result: z.object({ name: z.string() }),
 	},
+	// `issue` is the one the worktree is started from, which core keeps with it.
 	"worktrees.create": {
 		params: z.object({
 			project: z.string(),
 			text: z.string(),
 			base: z.string(),
+			issue: issueRef.exactOptional(),
 		}),
 		result: createWorktreeResult,
 	},

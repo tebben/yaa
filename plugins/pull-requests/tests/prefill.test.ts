@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { prefill, titleFromBranch } from "../prefill.ts";
+import { prefill, titleFromBranch, withClosing } from "../prefill.ts";
+
+describe("withClosing", () => {
+	it("adds the line to a description, or makes it the description", () => {
+		expect(withClosing("- feat: a", "12")).toBe("- feat: a\n\nCloses #12");
+		expect(withClosing("", "12")).toBe("Closes #12");
+	});
+
+	it("leaves a description that closes the issue already", () => {
+		expect(withClosing("Fix.\n\ncloses #12", "12")).toBe("Fix.\n\ncloses #12");
+		expect(withClosing("Closes #123", "12")).toBe("Closes #123\n\nCloses #12");
+	});
+
+	it("leaves it for no issue, or a key that is not a number", () => {
+		expect(withClosing("Fix.", undefined)).toBe("Fix.");
+		expect(withClosing("Fix.", "PROJ-12")).toBe("Fix.");
+	});
+});
 
 describe("titleFromBranch", () => {
 	it("reads the last part as words", () => {

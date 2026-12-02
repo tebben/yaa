@@ -5,11 +5,14 @@ import type { SettingsController } from "./settings.svelte.ts";
 import type { SettingsPage } from "./settings-pages.ts";
 
 // The left menu while the settings section is active: the search field and
-// the pages, core's first and then the plugins'.
+// the pages: core's, the plugins' and one for each project.
 let { settings }: { settings: SettingsController } = $props();
 
-const app = $derived(settings.pages.filter(({ plugin }) => !plugin));
+const app = $derived(
+	settings.pages.filter(({ plugin, project }) => !plugin && !project),
+);
 const plugins = $derived(settings.pages.filter(({ plugin }) => plugin));
+const projects = $derived(settings.pages.filter(({ project }) => project));
 const row =
 	"flex h-control w-full cursor-pointer items-center gap-2 px-3 text-left outline-none hover:bg-hover focus-visible:bg-hover";
 </script>
@@ -29,6 +32,9 @@ const row =
 	{@render list("App", app)}
 	{#if plugins.length > 0}
 		{@render list("Plugins", plugins)}
+	{/if}
+	{#if projects.length > 0}
+		{@render list("Projects", projects)}
 	{/if}
 </div>
 

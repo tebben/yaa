@@ -4,6 +4,7 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./connector-choices": "./connector-choices.ts",
 		"./overview-layout": "./overview-layout.ts",
 		"./section-list": "./section-list.ts",
 		"./update-notice": "./update-notice.ts",

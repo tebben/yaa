@@ -76,7 +76,7 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 		}
 		source?.preview?.end();
 		source = next;
-		query = "";
+		query = next.initialQuery ?? "";
 		const initial = next.preview?.initial;
 		selected = Math.max(
 			items.findIndex(({ id }) => id === initial),

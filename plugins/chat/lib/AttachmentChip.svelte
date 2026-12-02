@@ -1,29 +1,34 @@
 <script lang="ts">
+import CircleDot from "@lucide/svelte/icons/circle-dot";
 import File from "@lucide/svelte/icons/file";
 import Image from "@lucide/svelte/icons/image";
 import X from "@lucide/svelte/icons/x";
 import { Icon } from "@yaa/ui";
+import { attachmentLabel, type ChipAttachment } from "./attachment-label.ts";
 
-// A file or image a prompt carries.
+// A file, image or issue a prompt carries.
 let {
 	attachment,
 	onopen,
 	onremove,
 }: {
-	attachment: { type: "file"; path: string } | { type: "image"; name: string };
+	attachment: ChipAttachment;
 	onopen?: (() => void) | undefined;
 	onremove?: () => void;
 } = $props();
 
-const name = $derived(
+const { name, title } = $derived(attachmentLabel(attachment));
+const icon = $derived(
 	attachment.type === "file"
-		? (attachment.path.split("/").at(-1) ?? attachment.path)
-		: attachment.name,
+		? File
+		: attachment.type === "issue"
+			? CircleDot
+			: Image,
 );
 </script>
 
-<span class="chip" title={attachment.type === "file" ? attachment.path : name}>
-	<Icon icon={attachment.type === "file" ? File : Image} />
+<span class="chip" {title}>
+	<Icon {icon} />
 	{#if onopen}
 		<button type="button" class="name" onclick={onopen}>{name}</button>
 	{:else}

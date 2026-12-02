@@ -1,0 +1,26 @@
+{
+	"name": "@yaa/plugin-issues",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./ui": "./ui.ts",
+		"./absence": "./absence.ts",
+		"./issues": "./issues.ts",
+		"./plugin.json": "./plugin.json"
+	},
+	"scripts": {
+		"build": "yaa-plugin-build .",
+		"test": "vitest run --passWithNoTests"
+	},
+	"dependencies": {
+		"@lucide/svelte": "~1.79.0",
+		"@yaa/contracts": "workspace:*",
+		"@yaa/plugin-api": "workspace:*",
+		"@yaa/ui": "workspace:*"
+	},
+	"devDependencies": {
+		"@yaa/plugin-build": "workspace:*",
+		"svelte": "~5.59.1"
+	}
+}

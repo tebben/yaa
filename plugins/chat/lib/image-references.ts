@@ -1,7 +1,7 @@
 import { imageMime } from "@yaa/contracts/worktree-files";
+import { markedTokens } from "@yaa/ui/markdown";
 import type { MarkedToken, Token } from "marked";
 import { linkedFile, mentionedFile } from "./file-reference.ts";
-import { markedTokens } from "./markdown-tokens.ts";
 
 // The worktree's image a markdown link or image points to, if it does.
 export const linkedImage = (href: string, root: string): string | undefined => {

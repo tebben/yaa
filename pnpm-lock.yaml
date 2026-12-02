@@ -405,6 +405,9 @@ importers:
       dompurify:
         specifier: ^3.4.17
         version: 3.4.17
+      marked:
+        specifier: ^18.3.0
+        version: 18.3.0
       svelte:
         specifier: ~5.59.1
         version: 5.59.1
@@ -697,6 +700,28 @@ importers:
 
   plugins/hello:
     dependencies:
+      '@yaa/plugin-api':
+        specifier: workspace:*
+        version: link:../../packages/plugin-api
+      '@yaa/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+    devDependencies:
+      '@yaa/plugin-build':
+        specifier: workspace:*
+        version: link:../../packages/plugin-build
+      svelte:
+        specifier: ~5.59.1
+        version: 5.59.1
+
+  plugins/issues:
+    dependencies:
+      '@lucide/svelte':
+        specifier: ~1.79.0
+        version: 1.79.0(svelte@5.59.1)
+      '@yaa/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@yaa/plugin-api':
         specifier: workspace:*
         version: link:../../packages/plugin-api

@@ -1,4 +1,7 @@
-import { defaultOverviewColumns } from "@yaa/web/overview-layout";
+import {
+	defaultOverviewColumns,
+	overviewColumns,
+} from "@yaa/web/overview-layout";
 import { describe, expect, it } from "vitest";
 
 describe("default overview layout", () => {
@@ -12,6 +15,20 @@ describe("default overview layout", () => {
 					{ kind: "git.graph", height: 55 },
 				],
 			},
+		]);
+	});
+
+	it("puts the chosen issue tracker's panel under Worktrees", () => {
+		expect(overviewColumns(undefined)).toBe(defaultOverviewColumns);
+		expect(overviewColumns("issues")).toEqual([
+			{
+				width: 65,
+				panels: [
+					{ kind: "usage.worktrees", height: 55 },
+					{ kind: "issues", height: 45 },
+				],
+			},
+			defaultOverviewColumns[1],
 		]);
 	});
 });
