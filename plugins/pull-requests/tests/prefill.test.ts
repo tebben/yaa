@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { prefill, titleFromBranch, withClosing } from "../prefill.ts";
+import {
+	prefill,
+	titleFromBranch,
+	withClosing,
+	withIssue,
+	withTicket,
+} from "../prefill.ts";
 
 describe("withClosing", () => {
 	it("adds the line to a description, or makes it the description", () => {
@@ -15,6 +21,34 @@ describe("withClosing", () => {
 	it("leaves it for no issue, or a key that is not a number", () => {
 		expect(withClosing("Fix.", undefined)).toBe("Fix.");
 		expect(withClosing("Fix.", "PROJ-12")).toBe("Fix.");
+	});
+});
+
+describe("withTicket", () => {
+	it("puts a Jira key in front of the title", () => {
+		expect(withTicket("Fix the tiles", "PROJ-12")).toBe(
+			"PROJ-12: Fix the tiles",
+		);
+	});
+
+	it("leaves a title that starts with the key, a number and no issue", () => {
+		expect(withTicket("proj-12: Fix", "PROJ-12")).toBe("proj-12: Fix");
+		expect(withTicket("Fix", "12")).toBe("Fix");
+		expect(withTicket("Fix", undefined)).toBe("Fix");
+	});
+});
+
+describe("withIssue", () => {
+	it("ties a draft to the issue the way its tracker reads", () => {
+		const draft = { title: "Fix", description: "Details" };
+		expect(withIssue(draft, "12")).toEqual({
+			title: "Fix",
+			description: "Details\n\nCloses #12",
+		});
+		expect(withIssue(draft, "PROJ-12")).toEqual({
+			title: "PROJ-12: Fix",
+			description: "Details",
+		});
 	});
 });
 

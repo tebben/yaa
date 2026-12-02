@@ -425,7 +425,6 @@ export const parseGlabIssueSummary = (raw: unknown): IssueSummary => {
 		key: String(issue.iid),
 		title: issue.title,
 		description: issue.description ?? "",
-		descriptionFormat: "markdown",
 		state: closed ? "closed" : "open",
 		stateCategory: closed ? "done" : "todo",
 		assignee:
@@ -445,7 +444,6 @@ export const parseGlabIssueNotes = (stdout: string): IssueComment[] =>
 			id: String(note.id),
 			author: note.author?.username ?? "unknown",
 			body: note.body,
-			bodyFormat: "markdown",
 			createdAt: timestamp(note.created_at) ?? 0,
 		}));
 

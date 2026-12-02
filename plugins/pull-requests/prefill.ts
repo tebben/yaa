@@ -26,6 +26,29 @@ export const withClosing = (
 	return text === "" ? line : `${text}\n\n${line}`;
 };
 
+// The title with the issue's key in front, `PROJ-123: Fix the tiles`, for a
+// tracker whose keys are not plain numbers, which Jira reads to link the
+// request to the ticket. A title that starts with the key already, and a
+// number, which `Closes` takes, change nothing.
+export const withTicket = (
+	title: string,
+	issueKey: string | undefined,
+): string => {
+	if (issueKey === undefined || /^\d+$/.test(issueKey)) return title;
+	if (title.toUpperCase().startsWith(issueKey.toUpperCase())) return title;
+	return `${issueKey}: ${title}`;
+};
+
+// A title and description tied to the worktree's issue, by whichever of the
+// two its tracker reads.
+export const withIssue = (
+	draft: { title: string; description: string },
+	issueKey: string | undefined,
+): { title: string; description: string } => ({
+	title: withTicket(draft.title, issueKey),
+	description: withClosing(draft.description, issueKey),
+});
+
 // One commit gives its subject as the title and its body to the description
 // as nothing; several give the branch's name as the title and the subjects
 // as a list.

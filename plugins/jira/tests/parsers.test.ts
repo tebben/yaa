@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-	adfToPlainText,
+	adfToMarkdown,
 	buildJql,
 	normalizeSiteUrl,
 	parseJiraError,
 	parseJiraIssueDetail,
 	plainTextToAdf,
 	resolveJiraKey,
-	summarizeJiraStatuses,
 } from "../parsers.ts";
 
 describe("jira parsers", () => {
@@ -25,60 +24,110 @@ describe("jira parsers", () => {
 		expect(() => resolveJiraKey("42", "")).toThrow("prefix");
 	});
 
-	it("builds JQL from project keys, parent, filters and JQL override", () => {
-		expect(
-			buildJql({
-				projectKeys: ["proj", "ops"],
-				parent: "proj-1",
-				query: "login",
-				assignee: "@me",
-				issueType: "Bug",
-				sprint: "Sprint 5",
-			}),
-		).toBe(
-			'project in ("PROJ", "OPS") AND parent = "PROJ-1" AND summary ~ "login" AND assignee = currentUser() AND issuetype = "Bug" AND sprint = "Sprint 5" ORDER BY updated DESC',
+	it("builds JQL from project keys and parent, or takes the JQL as written", () => {
+		expect(buildJql({ projectKeys: ["proj", "ops"], parent: "proj-1" })).toBe(
+			'project in ("PROJ", "OPS") AND parent = "PROJ-1" ORDER BY updated DESC',
 		);
-
+		expect(buildJql({ parent: "proj-1" })).toBe(
+			'parent = "PROJ-1" ORDER BY updated DESC',
+		);
 		expect(
 			buildJql({
 				projectKeys: ["IGNORED"],
 				jql: "labels = urgent ORDER BY priority DESC",
-				query: "PROJ-9",
 			}),
-		).toBe(
-			'(labels = urgent) AND (key = "PROJ-9" OR summary ~ "PROJ-9") ORDER BY priority DESC',
-		);
+		).toBe("labels = urgent ORDER BY priority DESC");
+		expect(buildJql({ projectKeys: [" "], jql: "  " })).toBeUndefined();
 	});
 
-	it("converts ADF to plain text and plain text to ADF", () => {
+	it("converts ADF to markdown, and plain text to ADF", () => {
+		const text = (value: string, ...marks: string[]) => ({
+			type: "text",
+			text: value,
+			...(marks.length === 0 ? {} : { marks: marks.map((type) => ({ type })) }),
+		});
+		const paragraph = (...content: unknown[]) => ({
+			type: "paragraph",
+			content,
+		});
 		const adf = {
 			type: "doc",
 			version: 1,
 			content: [
 				{
-					type: "paragraph",
-					content: [
-						{ type: "text", text: "Hello " },
-						{ type: "mention", attrs: { text: "@Alice" } },
-					],
+					type: "heading",
+					attrs: { level: 2 },
+					content: [text("Goal")],
 				},
+				paragraph(
+					text("Hello "),
+					{ type: "mention", attrs: { text: "@Alice" } },
+					text(", see "),
+					text("this", "strong"),
+					text(" and "),
+					{
+						type: "text",
+						text: "docs",
+						marks: [{ type: "link", attrs: { href: "https://example.com" } }],
+					},
+				),
 				{
 					type: "bulletList",
 					content: [
+						{ type: "listItem", content: [paragraph(text("First item"))] },
 						{
 							type: "listItem",
 							content: [
+								paragraph(text("Second")),
 								{
-									type: "paragraph",
-									content: [{ type: "text", text: "First item" }],
+									type: "orderedList",
+									content: [
+										{ type: "listItem", content: [paragraph(text("Nested"))] },
+									],
 								},
+							],
+						},
+					],
+				},
+				{
+					type: "codeBlock",
+					attrs: { language: "ts" },
+					content: [text("const a = 1;")],
+				},
+				{ type: "blockquote", content: [paragraph(text("Quoted"))] },
+				{
+					type: "table",
+					content: [
+						{
+							type: "tableRow",
+							content: [
+								{ type: "tableHeader", content: [paragraph(text("A"))] },
+								{ type: "tableHeader", content: [paragraph(text("B"))] },
+							],
+						},
+						{
+							type: "tableRow",
+							content: [
+								{ type: "tableCell", content: [paragraph(text("1"))] },
+								{ type: "tableCell", content: [paragraph(text("2"))] },
 							],
 						},
 					],
 				},
 			],
 		};
-		expect(adfToPlainText(adf)).toBe("Hello @Alice\n- First item");
+		expect(adfToMarkdown(adf)).toBe(
+			[
+				"## Goal",
+				"Hello @Alice, see **this** and [docs](https://example.com)",
+				"- First item\n- Second\n  1. Nested",
+				"```ts\nconst a = 1;\n```",
+				"> Quoted",
+				"| A | B |\n| --- | --- |\n| 1 | 2 |",
+			].join("\n\n"),
+		);
+		expect(adfToMarkdown(null)).toBe("");
+		expect(adfToMarkdown({ nothing: true })).toBe("");
 		expect(plainTextToAdf("Line one\nLine two")).toEqual({
 			type: "doc",
 			version: 1,
@@ -153,15 +202,11 @@ describe("jira parsers", () => {
 			},
 			"https://example.atlassian.net",
 		);
-		expect(detail.plainDescription).toBe("Read-only ADF");
+		expect(detail.description).toBe("Read-only ADF");
 		expect(detail.sprint).toBe("Sprint 10");
 		expect(detail.stateCategory).toBe("in-progress");
 		expect(detail.comments[0]?.body).toBe("Looks good");
 		expect(detail.transitions[0]?.toCategory).toBe("done");
-
-		expect(summarizeJiraStatuses([detail])).toEqual([
-			{ name: "In Progress", category: "in-progress", count: 1 },
-		]);
 
 		const rateErr = parseJiraError(429, '{"message":"Rate limited"}', "15");
 		expect(rateErr.kind).toBe("rate-limit");

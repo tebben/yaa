@@ -17,11 +17,12 @@ import {
 	parseJiraUsers,
 	plainTextToAdf,
 	resolveJiraKey,
-	summarizeJiraStatuses,
 } from "./parsers.ts";
 
 const CONFIG_KEY = "config";
 const TOKEN_KEY = "apiToken";
+// How Jira Software types its Sprint field.
+const SPRINT_FIELD_TYPE = "com.pyxis.greenhopper.jira:gh-sprint";
 
 const storedConfigSchema = z.object({
 	siteUrl: z.string(),
@@ -112,6 +113,31 @@ export const createJiraClient = ({
 		return { ...config, token };
 	};
 
+	// The id of the site's Sprint field, which is custom and so differs per
+	// site, found once and kept until the next sign-in. A site without
+	// Jira Software has none.
+	let sprintField: Promise<string | undefined> | undefined;
+	const sprintFieldOf = (siteUrl: string, email: string, token: string) => {
+		sprintField ??= requestJson(siteUrl, email, token, "/rest/api/3/field")
+			.then(
+				(raw) =>
+					z
+						.array(
+							z.object({
+								id: z.string(),
+								schema: z.object({ custom: z.string().optional() }).optional(),
+							}),
+						)
+						.parse(raw)
+						.find(({ schema }) => schema?.custom === SPRINT_FIELD_TYPE)?.id,
+			)
+			.catch((reason: unknown) => {
+				sprintField = undefined;
+				throw reason;
+			});
+		return sprintField;
+	};
+
 	const fetchIssue = async (key: string) => {
 		const { siteUrl, email, token } = await credentials();
 		const raw = await requestJson(
@@ -172,6 +198,7 @@ export const createJiraClient = ({
 		const myself = myselfSchema.parse(
 			await requestJson(siteUrl, email, token, "/rest/api/3/myself"),
 		);
+		sprintField = undefined;
 		await secrets.set(TOKEN_KEY, token);
 		await storage.set(CONFIG_KEY, {
 			siteUrl,
@@ -198,9 +225,16 @@ export const createJiraClient = ({
 		"issues.get": async ({ key }) => ({
 			issue: await fetchIssue(key.trim().toUpperCase()),
 		}),
-		"jira.listIssues": async (params) => {
+		"jira.listIssues": async (scope) => {
 			const { siteUrl, email, token } = await credentials();
-			const jql = buildJql(params);
+			const jql = buildJql(scope);
+			if (jql === undefined) {
+				throw new ConnectorError(
+					"error",
+					"Choose project keys, a parent or JQL for the project",
+				);
+			}
+			const sprintField = await sprintFieldOf(siteUrl, email, token);
 			const raw = searchResponseSchema.parse(
 				await requestJson(siteUrl, email, token, "/rest/api/3/search/jql", {
 					method: "POST",
@@ -216,17 +250,13 @@ export const createJiraClient = ({
 							"issuetype",
 							"priority",
 							"labels",
-							"sprint",
+							...(sprintField === undefined ? [] : [sprintField]),
 						],
 					},
 				}),
 			);
-			const issues = raw.issues.map((item) =>
-				parseJiraIssueSummary(item, siteUrl),
-			);
 			return {
-				issues,
-				statuses: summarizeJiraStatuses(issues),
+				issues: raw.issues.map((item) => parseJiraIssueSummary(item, siteUrl)),
 			};
 		},
 		"jira.comment": async ({ key, body }) => {

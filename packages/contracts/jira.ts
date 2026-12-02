@@ -32,18 +32,18 @@ export const jiraIssueSummary = issueSummary.extend({
 });
 
 export const jiraIssueDetail = jiraIssueSummary.extend({
-	plainDescription: z.string(),
-	adfDescription: z.unknown(),
 	comments: z.array(issueComment),
 	transitions: z.array(jiraTransition),
 	createdAt: z.number(),
 	updatedAt: z.number(),
 });
 
-export const jiraStatusCount = z.object({
-	name: z.string(),
-	category: z.enum(["todo", "in-progress", "done"]),
-	count: z.number().int().nonnegative(),
+// What a project's Jira panel reads: the issues its scope selects. The panel
+// filters and groups them itself.
+export const jiraScope = z.object({
+	projectKeys: z.array(z.string()).default([]),
+	parent: z.string().optional(),
+	jql: z.string().optional(),
 });
 
 export const jiraProtocol = defineProtocol({
@@ -57,19 +57,8 @@ export const jiraProtocol = defineProtocol({
 			result: z.object({ issue: jiraIssueDetail }),
 		},
 		"jira.listIssues": {
-			params: z.object({
-				projectKeys: z.array(z.string()).default([]),
-				parent: z.string().optional(),
-				jql: z.string().optional(),
-				query: z.string().optional(),
-				assignee: z.string().optional(),
-				issueType: z.string().optional(),
-				sprint: z.string().optional(),
-			}),
-			result: z.object({
-				issues: z.array(jiraIssueSummary),
-				statuses: z.array(jiraStatusCount),
-			}),
+			params: jiraScope,
+			result: z.object({ issues: z.array(jiraIssueSummary) }),
 		},
 		"jira.comment": {
 			params: z.object({
@@ -113,5 +102,5 @@ export type JiraTransition = z.infer<typeof jiraTransition>;
 export type JiraUser = z.infer<typeof jiraUser>;
 export type JiraIssueSummary = z.infer<typeof jiraIssueSummary>;
 export type JiraIssueDetail = z.infer<typeof jiraIssueDetail>;
-export type JiraStatusCount = z.infer<typeof jiraStatusCount>;
+export type JiraScope = z.infer<typeof jiraScope>;
 export type JiraProtocol = typeof jiraProtocol;

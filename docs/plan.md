@@ -4,9 +4,9 @@ Order matters. Each milestone ends on something usable and has an exit check: wh
 
 ## Where we stand
 
-Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1, 2, 3 and 4 are done. M5 and M6 are not started, apart from packaging and releases, which M3 step 15 brought forward.
+Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 6 are done. M5 and M6 are not started, apart from packaging and releases, which M3 step 15 brought forward.
 
-Next: M4 step 5 (issue trackers).
+Next: M4 step 7 (exit check).
 
 ## Before M0: repo foundation (do first, no feature code)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -104,8 +104,8 @@ Build order, one pull request each. A step can start once the steps it names und
 2. **Done.** Connectors (`docs/spec/04-connectors.md`): the contribution point in plugin-api, contracts and core (detection, sign-in state, sign-in by a terminal command or a form, and a service other plugins call through core); the shared cache per repository that polls what is on screen, with backoff and rate limits; secrets in the keyring; the Connectors settings page. The fake connector with scripted requests, CI runs and issues, wired into the demo project. The GitHub, GitLab and Jira plugins with their connectors' detection, sign-in and the calls later steps need, GitLab hosts from `glab auth status`. Settle what `glab` covers and how core reaches the keyring.
 3. **Done.** Project overview, after 1 (`docs/spec/02-worktrees.md`): project panels in the plugin API, the overview grid with the panel picker and its saved layout, replacing the placeholder; the Worktrees and Usage panels, and the git graph as a project panel on all branches.
 4. **Done.** Pull requests, after 2 and 3 (`docs/spec/06-git-review-pr.md`): the source-control interface over `gh` and `glab`, picked by the remote; the worktree panel with create, the generated title and description, state, reviews and checks per job, fix with agent for a failed job, open in browser, ready and merge; Done on merge with the offer to finish; the footer chip and the left-menu badge; the overview's requests panel, with a new worktree from a request.
-5. Issue trackers, after 2 and 3 (`docs/spec/04-connectors.md`, `docs/decisions/0090-issue-tracker-flows.md`): the tracker, merge method and target branch per project from the overview's header; the issue stored with the worktree; new worktree from an issue, from a panel row or by id in the palette, with the branch from the template or a model; `@issue` in the composer and a button that sends the issue to the active chat; the `Closes` line in a generated change request. GitHub and GitLab issues: the overview panel and the worktree's issue panel with comment, close and reopen, assign and edit.
-6. Jira, after 5: project keys, parent and JQL; the overview panel as a list, then as a board grouping the results by status, with assignee, type and sprint filters; the worktree's ticket panel with the description read-only, comment, transitions and assign; the title prefix in a generated change request.
+5. **Done.** Issue trackers, after 2 and 3 (`docs/spec/04-connectors.md`, `docs/decisions/0090-issue-tracker-flows.md`): the tracker, merge method and target branch per project from the overview's header; the issue stored with the worktree; new worktree from an issue, from a panel row or by id in the palette, with the branch from the template or a model; `@issue` in the composer and a button that sends the issue to the active chat; the `Closes` line in a generated change request. GitHub and GitLab issues: the overview panel and the worktree's issue panel with comment, close and reopen, assign and edit.
+6. **Done.** Jira, after 5 (`docs/decisions/0091-jira-panels.md`): project keys, parent and JQL; the overview panel as a list, then as a board grouping the results by status, with assignee, type and sprint filters; the worktree's ticket panel with the description read-only, comment, transitions and assign; the title prefix in a generated change request.
 7. Exit check, after all the others: the smoke test opens the overview and its panels on the demo project with the fake agent and the fake connector, creates a change request and sees its checks finish.
 
 Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitLab, see their CI state, and see the worktree's tokens and agent time in the overview after it is removed.

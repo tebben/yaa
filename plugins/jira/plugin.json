@@ -2,6 +2,8 @@
 	"id": "jira",
 	"version": "0.1.0",
 	"main": "dist/main.js",
+	"ui": "dist/ui.js",
+	"styles": "dist/ui.css",
 	"contributes": {
 		"connectors": [
 			{
@@ -10,6 +12,27 @@
 				"description": "Jira Cloud issues, transitions and comments via the Jira REST API.",
 				"icon": "icon.svg",
 				"categories": ["issue-tracker"],
+				"issuePanels": { "project": "jira", "worktree": "jira.ticket" },
+				"projectFields": [
+					{
+						"key": "projectKeys",
+						"label": "Project keys",
+						"description": "The Jira projects whose tickets the overview shows, separated by commas.",
+						"placeholder": "APP, WEB"
+					},
+					{
+						"key": "parent",
+						"label": "Parent",
+						"description": "Only the tickets under this epic or parent.",
+						"placeholder": "APP-1"
+					},
+					{
+						"key": "jql",
+						"label": "JQL",
+						"description": "A query that replaces the keys and the parent.",
+						"placeholder": "project = APP AND sprint in openSprints()"
+					}
+				],
 				"auth": {
 					"kind": "form",
 					"submitLabel": "Connect",
@@ -37,6 +60,78 @@
 						}
 					]
 				}
+			}
+		],
+		"panels": [
+			{
+				"id": "jira.ticket",
+				"title": "Jira ticket",
+				"category": "Project",
+				"icon": "icon.svg"
+			},
+			{
+				"id": "jira",
+				"title": "Jira",
+				"category": "Project",
+				"icon": "icon.svg",
+				"scopes": ["project"]
+			}
+		],
+		"commands": [
+			{
+				"id": "jira.ticket.send",
+				"title": "Send the ticket to the active chat",
+				"category": "Project",
+				"panel": "jira.ticket"
+			},
+			{
+				"id": "jira.ticket.open",
+				"title": "Open the ticket in the browser",
+				"category": "Project",
+				"panel": "jira.ticket"
+			},
+			{
+				"id": "jira.ticket.comment",
+				"title": "Post the comment",
+				"panel": "jira.ticket"
+			},
+			{
+				"id": "jira.ticket.refresh",
+				"title": "Refresh the ticket",
+				"category": "Project",
+				"panel": "jira.ticket"
+			},
+			{
+				"id": "jira.list.refresh",
+				"title": "Refresh the tickets",
+				"category": "Project",
+				"panel": "jira"
+			}
+		],
+		"keybindings": [
+			{
+				"key": "ctrl+enter",
+				"command": "jira.ticket.comment"
+			},
+			{
+				"key": "s",
+				"command": "jira.ticket.send",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "o",
+				"command": "jira.ticket.open",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "r",
+				"command": "jira.ticket.refresh",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "r",
+				"command": "jira.list.refresh",
+				"when": "!inputFocus"
 			}
 		]
 	}

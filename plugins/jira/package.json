@@ -5,6 +5,8 @@
 	"type": "module",
 	"exports": {
 		"./main": "./main.ts",
+		"./ui": "./ui.ts",
+		"./board": "./board.ts",
 		"./parsers": "./parsers.ts",
 		"./plugin.json": "./plugin.json"
 	},
@@ -13,11 +15,14 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"@lucide/svelte": "~1.79.0",
 		"@yaa/contracts": "workspace:*",
 		"@yaa/plugin-api": "workspace:*",
+		"@yaa/ui": "workspace:*",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@yaa/plugin-build": "workspace:*"
+		"@yaa/plugin-build": "workspace:*",
+		"svelte": "~5.59.1"
 	}
 }

@@ -1,11 +1,14 @@
 import { gitIssuesProtocol } from "@yaa/contracts/issue-tracker";
+import { jiraProtocol } from "@yaa/contracts/jira";
 import { defineProtocol } from "@yaa/contracts/protocol";
 import { sourceControlProtocol } from "@yaa/contracts/source-control";
 import {
 	type ConnectorAuthStatus,
 	ConnectorError,
+	type Detection,
 	type PluginBackend,
 } from "@yaa/plugin-api";
+import { createScriptedJira } from "./lib/scripted-jira.ts";
 import { createScriptedStore } from "./lib/scripted-store.ts";
 
 const fakeProtocol = defineProtocol({
@@ -61,8 +64,12 @@ export const activate: PluginBackend["activate"] = ({
 		};
 	};
 
-	connectors.register("fake-connector", {
-		detect: async () => ({ installed: true, version: "0.1.0" }),
+	// Both fake connectors are signed in and out together.
+	const access = {
+		detect: async (): Promise<Detection> => ({
+			installed: true,
+			version: "0.1.0",
+		}),
 		authStatus: authState,
 		async signIn() {
 			await storage.set(STORAGE_KEY, true);
@@ -72,6 +79,26 @@ export const activate: PluginBackend["activate"] = ({
 			await storage.set(STORAGE_KEY, false);
 			return authState();
 		},
+	};
+
+	const jira = createScriptedJira();
+	connectors.register("fake-connector.jira", {
+		...access,
+		protocol: jiraProtocol,
+		handlers: {
+			"issues.resolveId": wrap(jira["issues.resolveId"]),
+			"issues.get": wrap(jira["issues.get"]),
+			"jira.listIssues": wrap(jira["jira.listIssues"]),
+			"jira.comment": wrap(jira["jira.comment"]),
+			"jira.transition": wrap(jira["jira.transition"]),
+			"jira.assign": wrap(jira["jira.assign"]),
+			"jira.searchUsers": wrap(jira["jira.searchUsers"]),
+			"jira.listProjects": wrap(jira["jira.listProjects"]),
+		},
+	});
+
+	connectors.register("fake-connector", {
+		...access,
 		protocol: fakeProtocol,
 		handlers: {
 			"sc.listRequests": wrap(store["sc.listRequests"]),

@@ -20,6 +20,37 @@
 					"plural": "pull requests",
 					"short": "PR"
 				}
+			},
+			{
+				"id": "fake-connector.jira",
+				"title": "Fake Jira",
+				"description": "Scripted Jira tickets, with statuses, comments and people, for the demo project in dev mode.",
+				"icon": "icon.svg",
+				"categories": ["issue-tracker"],
+				"issuePanels": { "project": "jira", "worktree": "jira.ticket" },
+				"projectFields": [
+					{
+						"key": "projectKeys",
+						"label": "Project keys",
+						"description": "The Jira projects whose tickets the overview shows, separated by commas.",
+						"placeholder": "APP, WEB"
+					},
+					{
+						"key": "parent",
+						"label": "Parent",
+						"description": "Only the tickets under this epic or parent.",
+						"placeholder": "APP-1"
+					},
+					{
+						"key": "jql",
+						"label": "JQL",
+						"description": "A query that replaces the keys and the parent.",
+						"placeholder": "project = APP AND sprint in openSprints()"
+					}
+				],
+				"auth": {
+					"kind": "none"
+				}
 			}
 		]
 	}

@@ -126,16 +126,13 @@ describe("connector contracts", () => {
 			],
 			counts: { open: 1, closed: 0 },
 		});
-		expect(gitList.issues[0]?.descriptionFormat).toBe("markdown");
+		expect(gitList.issues[0]?.labels).toEqual([]);
 
 		const jiraDetail = resultSchema(jiraProtocol, "issues.get").parse({
 			issue: {
 				key: "PROJ-12",
 				title: "Connector",
 				description: "Plain text",
-				descriptionFormat: "plain",
-				plainDescription: "Plain text",
-				adfDescription: { type: "doc", version: 1, content: [] },
 				state: "In Progress",
 				stateCategory: "in-progress",
 				assignee: "Alice",

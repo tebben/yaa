@@ -2,12 +2,12 @@ import type { IssueComment } from "@yaa/contracts/issue-tracker";
 import type {
 	JiraIssueDetail,
 	JiraIssueSummary,
-	JiraStatusCount,
 	JiraTransition,
 	JiraUser,
 } from "@yaa/contracts/jira";
 import { ConnectorError } from "@yaa/plugin-api";
 import * as z from "zod";
+import { adfToMarkdown } from "./adf.ts";
 
 export const normalizeSiteUrl = (raw: string): string => {
 	const trimmed = raw.trim();
@@ -53,134 +53,33 @@ export const resolveJiraKey = (input: string, prefix: string): string => {
 const quoteJql = (value: string): string =>
 	`"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
-export const buildJql = (params: {
+// The query a project's Jira scope makes: its own JQL as written, or its
+// project keys and parent together, the latest changed first. Jira refuses a
+// query with no condition, so a scope with none gives nothing to run.
+export const buildJql = ({
+	projectKeys = [],
+	parent,
+	jql,
+}: {
 	projectKeys?: readonly string[] | undefined;
 	parent?: string | undefined;
 	jql?: string | undefined;
-	query?: string | undefined;
-	assignee?: string | undefined;
-	issueType?: string | undefined;
-	sprint?: string | undefined;
-}): string => {
+}): string | undefined => {
+	const custom = jql?.trim() ?? "";
+	if (custom !== "") return custom;
 	const clauses: string[] = [];
-	const customJql = params.jql?.trim() ?? "";
-	if (customJql !== "") {
-		// Split any trailing ORDER BY so extra filters stay syntactically valid.
-		const orderMatch = /\s+order\s+by\s+[\s\S]+$/i.exec(customJql);
-		const core =
-			orderMatch === null
-				? customJql
-				: customJql.slice(0, orderMatch.index).trim();
-		const trailingOrder = orderMatch?.[0] ?? "";
-		if (core !== "") clauses.push(`(${core})`);
-		addFilterClauses(clauses, params);
-		return trailingOrder !== ""
-			? `${clauses.join(" AND ")}${trailingOrder}`
-			: `${clauses.join(" AND ")} ORDER BY updated DESC`;
-	}
-
-	const keys = (params.projectKeys ?? [])
-		.map((k) => k.trim().toUpperCase())
+	const keys = projectKeys
+		.map((key) => key.trim().toUpperCase())
 		.filter(Boolean);
-	if (keys.length === 1 && keys[0] !== undefined) {
-		clauses.push(`project = ${quoteJql(keys[0])}`);
-	} else if (keys.length > 1) {
+	if (keys.length > 0) {
 		clauses.push(`project in (${keys.map(quoteJql).join(", ")})`);
 	}
-	const parent = params.parent?.trim();
-	if (parent) clauses.push(`parent = ${quoteJql(parent.toUpperCase())}`);
-	addFilterClauses(clauses, params);
-	if (clauses.length === 0) return "ORDER BY updated DESC";
-	return `${clauses.join(" AND ")} ORDER BY updated DESC`;
+	const epic = parent?.trim();
+	if (epic) clauses.push(`parent = ${quoteJql(epic.toUpperCase())}`);
+	return clauses.length === 0
+		? undefined
+		: `${clauses.join(" AND ")} ORDER BY updated DESC`;
 };
-
-const addFilterClauses = (
-	clauses: string[],
-	params: {
-		query?: string | undefined;
-		assignee?: string | undefined;
-		issueType?: string | undefined;
-		sprint?: string | undefined;
-	},
-) => {
-	const query = params.query?.trim();
-	if (query) {
-		if (/^[A-Za-z][A-Za-z0-9_]*-\d+$/.test(query)) {
-			clauses.push(
-				`(key = ${quoteJql(query.toUpperCase())} OR summary ~ ${quoteJql(query)})`,
-			);
-		} else {
-			clauses.push(`summary ~ ${quoteJql(query)}`);
-		}
-	}
-	const assignee = params.assignee?.trim();
-	if (assignee) {
-		if (assignee.toLowerCase() === "unassigned") {
-			clauses.push("assignee is EMPTY");
-		} else if (assignee === "@me") {
-			clauses.push("assignee = currentUser()");
-		} else {
-			clauses.push(`assignee = ${quoteJql(assignee)}`);
-		}
-	}
-	const issueType = params.issueType?.trim();
-	if (issueType) clauses.push(`issuetype = ${quoteJql(issueType)}`);
-	const sprint = params.sprint?.trim();
-	if (sprint) clauses.push(`sprint = ${quoteJql(sprint)}`);
-};
-
-const adfNode = z.object({
-	type: z.string(),
-	text: z.string().optional(),
-	attrs: z.record(z.string(), z.unknown()).optional(),
-	content: z.array(z.unknown()).optional(),
-});
-
-const extractNodeText = (node: unknown): string => {
-	if (node === null || node === undefined) return "";
-	if (typeof node === "string") return node;
-	const parsed = adfNode.safeParse(node);
-	if (!parsed.success) return "";
-	const { type, text, attrs, content } = parsed.data;
-	switch (type) {
-		case "text":
-			return text ?? "";
-		case "hardBreak":
-			return "\n";
-		case "mention":
-			return typeof attrs?.["text"] === "string" ? attrs["text"] : "@user";
-		case "emoji":
-			return typeof attrs?.["text"] === "string"
-				? attrs["text"]
-				: typeof attrs?.["shortName"] === "string"
-					? attrs["shortName"]
-					: "";
-		case "inlineCard":
-			return typeof attrs?.["url"] === "string" ? attrs["url"] : "";
-		case "paragraph":
-		case "heading":
-		case "blockquote":
-		case "codeBlock":
-		case "listItem":
-			return `${(content ?? []).map(extractNodeText).join("")}\n`;
-		case "bulletList":
-		case "orderedList":
-			return (content ?? [])
-				.map((item, idx) => {
-					const prefix = type === "orderedList" ? `${idx + 1}. ` : "- ";
-					const body = extractNodeText(item).trimEnd();
-					return body ? `${prefix}${body}\n` : "";
-				})
-				.join("");
-		default:
-			return (content ?? []).map(extractNodeText).join("");
-	}
-};
-
-export const adfToPlainText = (adf: unknown): string =>
-	extractNodeText(adf)
-		.replace(/\n{3,}/g, "\n\n")
-		.trim();
 
 export const plainTextToAdf = (text: string) => {
 	const paragraphs = text
@@ -295,12 +194,10 @@ export const parseJiraIssueSummary = (
 	siteUrl: string,
 ): JiraIssueSummary => {
 	const issue = jiraIssueJson.parse(raw);
-	const plain = adfToPlainText(issue.fields.description);
 	return {
 		key: issue.key,
 		title: issue.fields.summary,
-		description: plain,
-		descriptionFormat: "plain",
+		description: adfToMarkdown(issue.fields.description),
 		state: issue.fields.status.name,
 		stateCategory: mapStatusCategory(issue.fields.status.statusCategory?.key),
 		assignee: issue.fields.assignee?.displayName ?? null,
@@ -324,8 +221,7 @@ export const parseJiraComment = (raw: unknown): IssueComment => {
 	return {
 		id: c.id,
 		author: c.author?.displayName ?? "unknown",
-		body: adfToPlainText(c.body),
-		bodyFormat: "plain",
+		body: adfToMarkdown(c.body),
 		createdAt: timestamp(c.created),
 	};
 };
@@ -348,36 +244,11 @@ export const parseJiraIssueDetail = (
 				}));
 	return {
 		...summary,
-		plainDescription: summary.description,
-		adfDescription: issue.fields.description ?? null,
 		comments: (issue.fields.comment?.comments ?? []).map(parseJiraComment),
 		transitions,
 		createdAt: timestamp(issue.fields.created),
 		updatedAt: timestamp(issue.fields.updated),
 	};
-};
-
-export const summarizeJiraStatuses = (
-	issues: readonly JiraIssueSummary[],
-): JiraStatusCount[] => {
-	const counts = new Map<string, JiraStatusCount>();
-	for (const issue of issues) {
-		const existing = counts.get(issue.state);
-		if (existing === undefined) {
-			counts.set(issue.state, {
-				name: issue.state,
-				category: issue.stateCategory ?? "todo",
-				count: 1,
-			});
-		} else {
-			existing.count += 1;
-		}
-	}
-	const rank = { todo: 0, "in-progress": 1, done: 2 } as const;
-	return [...counts.values()].sort(
-		(a, b) =>
-			rank[a.category] - rank[b.category] || a.name.localeCompare(b.name),
-	);
 };
 
 export const parseJiraUsers = (raw: unknown): JiraUser[] =>

@@ -1,6 +1,8 @@
 import {
 	eligibleTrackers,
+	projectFieldKey,
 	readChoices,
+	readFields,
 	withChoice,
 } from "@yaa/web/connector-choices";
 import { describe, expect, it } from "vitest";
@@ -70,5 +72,32 @@ describe("choices", () => {
 		expect(
 			withChoice(chosen, { kind: "tracker", connector: "jira" }).issueTracker,
 		).toBe("jira");
+	});
+
+	it("keeps what a tracker asks of the project under its id, and drops blank text", () => {
+		const jira = {
+			...connector("jira", ["issue-tracker"]),
+			projectFields: [
+				{ key: "projectKeys", label: "Keys", description: "Keys" },
+				{ key: "parent", label: "Parent", description: "Parent" },
+			],
+		};
+		const keyed = withChoice(config, {
+			kind: "field",
+			name: projectFieldKey("jira", "projectKeys"),
+			text: " APP, WEB ",
+		});
+		expect(keyed.config).toEqual({ "jira.projectKeys": "APP, WEB" });
+		expect(readFields(keyed, jira)).toEqual({
+			projectKeys: "APP, WEB",
+			parent: "",
+		});
+		expect(
+			withChoice(keyed, {
+				kind: "field",
+				name: "jira.projectKeys",
+				text: "  ",
+			}).config,
+		).toEqual({});
 	});
 });

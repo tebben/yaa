@@ -10,7 +10,6 @@ export const issueComment = z.object({
 	id: z.string(),
 	author: z.string(),
 	body: z.string(),
-	bodyFormat: z.enum(["markdown", "adf", "plain"]).default("markdown"),
 	createdAt: z.number(),
 	url: z.string().optional(),
 });
@@ -18,8 +17,8 @@ export const issueComment = z.object({
 export const issueSummary = z.object({
 	key: z.string().min(1),
 	title: z.string(),
+	// Markdown, whatever the tracker writes it in.
 	description: z.string(),
-	descriptionFormat: z.enum(["markdown", "adf", "plain"]).default("markdown"),
 	state: z.string(),
 	stateCategory: z.enum(["todo", "in-progress", "done"]).optional(),
 	assignee: z.string().nullable(),
