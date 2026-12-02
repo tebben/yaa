@@ -1,7 +1,7 @@
 import type { JiraIssueSummary } from "@yaa/contracts/jira";
 import { describe, expect, it } from "vitest";
 import {
-	facetValues,
+	assignees,
 	groupByStatus,
 	isHidden,
 	isScoped,
@@ -108,16 +108,16 @@ describe("groupByStatus", () => {
 	});
 });
 
-describe("facetValues", () => {
-	it("lists each value once, with Unassigned for nobody and none for no sprint", () => {
+describe("assignees", () => {
+	it("lists each person once by name, with Unassigned last when a ticket has nobody", () => {
 		const tickets = [
-			ticket("A-1", "To Do", "todo", { assignee: "Ann", sprint: "S1" }),
+			ticket("A-1", "To Do", "todo", { assignee: "Bo" }),
 			ticket("A-2", "To Do", "todo", { assignee: "Ann" }),
-			ticket("A-3", "To Do", "todo", { issueType: "Bug" }),
+			ticket("A-3", "To Do", "todo", { assignee: "Bo" }),
+			ticket("A-4", "To Do", "todo"),
 		];
-		expect(facetValues(tickets, "assignee")).toEqual(["Ann", "Unassigned"]);
-		expect(facetValues(tickets, "issueType")).toEqual(["Task", "Bug"]);
-		expect(facetValues(tickets, "sprint")).toEqual(["S1"]);
+		expect(assignees(tickets)).toEqual(["Ann", "Bo", "Unassigned"]);
+		expect(assignees(tickets.slice(0, 3))).toEqual(["Ann", "Bo"]);
 	});
 });
 

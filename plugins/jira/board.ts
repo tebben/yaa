@@ -109,19 +109,16 @@ export const toggleStatus = (
 	return next;
 };
 
-// The values a facet has among the tickets, to say what can be clicked.
-export const facetValues = (
-	tickets: readonly JiraIssueSummary[],
-	facet: Facet,
-): string[] => [
-	...new Set(
-		tickets.flatMap((ticket) => {
-			const value =
-				facet === "assignee" ? (ticket.assignee ?? UNASSIGNED) : ticket[facet];
-			return value === null ? [] : [value];
-		}),
-	),
-];
+// The people the project's tickets are given to, by name, with Unassigned
+// last when some ticket has nobody: those of the scope, not the site's.
+export const assignees = (tickets: readonly JiraIssueSummary[]): string[] => {
+	const names = [
+		...new Set(tickets.flatMap(({ assignee }) => (assignee ? [assignee] : []))),
+	].sort((a, b) => a.localeCompare(b));
+	return tickets.some(({ assignee }) => !assignee)
+		? [...names, UNASSIGNED]
+		: names;
+};
 
 const list = (text: unknown): string[] =>
 	typeof text === "string"

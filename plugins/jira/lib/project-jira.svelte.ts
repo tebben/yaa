@@ -12,6 +12,7 @@ import type {
 } from "@yaa/plugin-api/ui";
 import { type Absence, absenceOf, worktreeOfIssue } from "@yaa/ui";
 import {
+	assignees,
 	type Facet,
 	groupByStatus,
 	isHidden,
@@ -87,6 +88,7 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 	}, fail);
 
 	const tickets = $derived(snapshot?.data?.issues ?? []);
+	const people = $derived(assignees(tickets));
 	// What the text and the clicked facets leave, which the strip counts.
 	const matching = $derived(
 		tickets.filter((ticket) => matchesTicket(ticket, filter)),
@@ -163,8 +165,16 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 				[facet]: filter[facet] === value ? undefined : value,
 			};
 		},
+		// The assignee chosen from the list; "" is everyone.
+		setAssignee(name: string) {
+			filter = { ...filter, assignee: name === "" ? undefined : name };
+		},
 		clear(facet: Facet) {
 			filter = { ...filter, [facet]: undefined };
+		},
+		// Who the scope's tickets are given to, for the assignee choice.
+		get people() {
+			return people;
 		},
 		get statuses() {
 			return statuses;

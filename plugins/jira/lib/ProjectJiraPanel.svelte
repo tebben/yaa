@@ -6,9 +6,11 @@ import type { ProjectPanelProps } from "@yaa/plugin-api/ui";
 import {
 	Button,
 	Icon,
+	IconButton,
 	IssueAbsence,
 	NoticeCard,
 	Segmented,
+	Select,
 	TextField,
 } from "@yaa/ui";
 import { untrack } from "svelte";
@@ -27,8 +29,13 @@ const views = [
 	{ value: "list", label: "List" },
 	{ value: "board", label: "Board" },
 ];
+// Everyone first, then the people the scope's tickets are given to.
+const people = $derived([
+	{ value: "", label: "Everyone" },
+	...jira.people.map((name) => ({ value: name, label: name })),
+]);
 const facets = $derived(
-	(["assignee", "issueType", "sprint"] as const).flatMap((facet: Facet) => {
+	(["issueType", "sprint"] as const).flatMap((facet: Facet) => {
 		const value = jira.filter[facet];
 		return value === undefined ? [] : [{ facet, value }];
 	}),
@@ -60,6 +67,12 @@ const facets = $derived(
 				label="How to show the tickets"
 				onchange={jira.setView}
 			/>
+			<Select
+				label="Assignee"
+				value={jira.filter.assignee ?? ""}
+				options={people}
+				onchange={(value) => jira.setAssignee(value)}
+			/>
 			{#each facets as { facet, value } (facet)}
 				<button
 					type="button"
@@ -82,6 +95,12 @@ const facets = $derived(
 					}
 				/>
 			</span>
+			<IconButton
+				icon={Settings}
+				label="Change which tickets this shows"
+				shortcut={undefined}
+				onclick={jira.choose}
+			/>
 		</div>
 		<StatusStrip statuses={jira.statuses} ontoggle={jira.toggleStatus} />
 		{#if jira.view === "board"}
@@ -119,6 +138,7 @@ const facets = $derived(
 .bar {
 	display: flex;
 	flex: none;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-2);
 	min-height: var(--spacing-panel-header);
