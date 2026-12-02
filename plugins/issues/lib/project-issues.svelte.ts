@@ -9,7 +9,7 @@ import type {
 	ProjectSnapshot,
 	TypedCacheSnapshot,
 } from "@yaa/plugin-api/ui";
-import { type Absence, absenceOf } from "../absence.ts";
+import { type Absence, absenceOf } from "@yaa/ui";
 import { type IssueFilter, matchesIssue, worktreeOfIssue } from "../issues.ts";
 
 type IssueState = "open" | "closed";

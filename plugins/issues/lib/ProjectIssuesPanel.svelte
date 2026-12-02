@@ -2,9 +2,9 @@
 import Search from "@lucide/svelte/icons/search";
 import X from "@lucide/svelte/icons/x";
 import type { ProjectPanelProps } from "@yaa/plugin-api/ui";
-import { Icon, Segmented, TextField } from "@yaa/ui";
+import { Icon, IssueAbsence, Segmented, TextField } from "@yaa/ui";
 import { untrack } from "svelte";
-import AbsenceCard from "./AbsenceCard.svelte";
+
 import IssueRow from "./IssueRow.svelte";
 import { createProjectIssues } from "./project-issues.svelte.ts";
 
@@ -29,7 +29,7 @@ const facets = $derived(
 	{#if issues.absence?.kind === "loading"}
 		<p class="note">Reading the issues…</p>
 	{:else if issues.absence}
-		<AbsenceCard
+		<IssueAbsence
 			absence={issues.absence}
 			onchoose={issues.choose}
 			onsignin={issues.signIn}

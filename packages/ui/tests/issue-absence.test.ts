@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absenceOf } from "../absence.ts";
+import { absenceOf } from "../index.ts";
 
 const match = {
 	connector: "github",
