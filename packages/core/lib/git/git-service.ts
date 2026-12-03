@@ -106,6 +106,7 @@ export type GitService = WorktreeChanges &
 		// The unified diff from one commit to another, as a review of a change
 		// request shows it: from where `to` left `from`.
 		diffBetween(dir: string, from: string, to: string): Promise<string>;
+		changedSince(dir: string, commit: string): Promise<string[]>;
 	};
 
 // How many ignored files are listed: enough for Go to file, and few enough to
@@ -228,6 +229,26 @@ export const createGitService = (
 				"-M",
 				`${from}...${to}`,
 			]),
+		async changedSince(dir, commit) {
+			const [tracked, others] = await Promise.all([
+				run(dir, [
+					"diff",
+					"--no-ext-diff",
+					"--no-color",
+					"--name-only",
+					commit,
+				]),
+				run(dir, ["ls-files", "--others", "--exclude-standard"]),
+			]);
+			return [
+				...new Set(
+					`${tracked}\n${others}`
+						.split("\n")
+						.map((line) => line.trim())
+						.filter((line) => line !== ""),
+				),
+			];
+		},
 		async branchChanges(dir, target) {
 			const none = { base: null, files: [] };
 			if ((await refs.currentBranch(dir)) === target) return none;

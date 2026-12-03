@@ -87,6 +87,7 @@ export type ReviewGit = {
 	branchChanges(dir: string, target: string): Promise<BranchChanges>;
 	subjectsSince(dir: string, commit: string): Promise<string[]>;
 	diffBetween(dir: string, from: string, to: string): Promise<string>;
+	changedSince(dir: string, commit: string): Promise<string[]>;
 	commitOf(dir: string, revision: string): Promise<string | undefined>;
 	// The text of a file in the source; undefined when there is none.
 	read(
@@ -486,6 +487,7 @@ export const createReviews = ({
 			if (options.config !== undefined) {
 				await agents.setConfig(chat, options.config.id, options.config.value);
 			}
+			const head = await git.commitOf(tree.path, "HEAD");
 			const review: Review = {
 				worktree: id,
 				base,
@@ -498,6 +500,7 @@ export const createReviews = ({
 					? {}
 					: { focus: options.focus.trim() }),
 				...(before?.summary === undefined ? {} : { summary: before.summary }),
+				...(head === undefined ? {} : { reviewedCommit: head }),
 				startedAt: before?.startedAt ?? now(),
 			};
 			save(review);
@@ -538,11 +541,24 @@ export const createReviews = ({
 		},
 
 		async rereview(id: string) {
-			found(id);
+			const review = found(id);
+			const dir = worktree(id).path;
 			const open = annotations
 				.current(id)
 				.filter((one) => one.state === "open" || one.state === "sent");
-			await send(id, rereviewMessage(open), []);
+			const since =
+				review.reviewedCommit === undefined
+					? undefined
+					: {
+							commit: review.reviewedCommit,
+							commits: await git.subjectsSince(dir, review.reviewedCommit),
+							changedFiles: await git.changedSince(dir, review.reviewedCommit),
+						};
+			const head = await git.commitOf(dir, "HEAD");
+			if (head !== undefined && head !== review.reviewedCommit) {
+				save({ ...review, reviewedCommit: head });
+			}
+			await send(id, rereviewMessage(open, since), []);
 		},
 
 		async rebase(id: string) {

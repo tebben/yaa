@@ -88,13 +88,50 @@ export const fixMessage = (annotations: readonly Annotation[]): string =>
 		listed(annotations),
 	].join("\n\n");
 
-export const rereviewMessage = (annotations: readonly Annotation[]): string =>
-	[
-		"Review the branch again. Check every open finding against the current code: resolve what is fixed with review_update_finding, and add what is new with review_add_finding. Update the summary with review_set_summary. Do not change files.",
-		annotations.length === 0
-			? "There are no open findings."
-			: listed(annotations),
+export type RereviewSince = {
+	commit: string;
+	commits: readonly string[];
+	changedFiles: readonly string[];
+};
+
+const touchedBy = (one: Annotation, changed: ReadonlySet<string>): boolean => {
+	if (one.stale || one.anchor.scope === "change") return true;
+	return changed.has(one.anchor.path);
+};
+
+export const rereviewMessage = (
+	annotations: readonly Annotation[],
+	since?: RereviewSince,
+): string => {
+	if (since === undefined) {
+		return [
+			"Review the branch again. Check every open finding against the current code: resolve what is fixed with review_update_finding, and add what is new with review_add_finding. Update the summary with review_set_summary. Do not change files.",
+			annotations.length === 0
+				? "There are no open findings."
+				: listed(annotations),
+		].join("\n\n");
+	}
+	const changed = new Set(since.changedFiles);
+	const toCheck = annotations.filter((one) => touchedBy(one, changed));
+	const untouched = annotations.length - toCheck.length;
+	return [
+		`Review the branch again — only what changed since ${since.commit.slice(0, 7)}. Inspect \`git diff ${since.commit}...HEAD\`, \`git diff ${since.commit}\` for uncommitted edits, and \`git ls-files --others --exclude-standard\` for untracked files. Do not re-read unchanged parts of the branch. Re-check the open findings on changed code below (resolve what is fixed with review_update_finding) and add findings only for what is new with review_add_finding. Update the summary with review_set_summary. Do not change files.`,
+		since.commits.length === 0
+			? "New commits since last review: none (only uncommitted changes)."
+			: `New commits since last review, oldest first:\n${since.commits.map((subject) => `- ${subject}`).join("\n")}`,
+		since.changedFiles.length === 0
+			? "Changed files since last review: none."
+			: `Changed files since last review:\n${since.changedFiles.map((path) => `- ${path}`).join("\n")}`,
+		toCheck.length === 0
+			? "Open findings on changed code: none."
+			: `Open findings on changed code to re-check:\n\n${listed(toCheck)}`,
+		...(untouched > 0
+			? [
+					`${untouched} other open ${untouched === 1 ? "finding is" : "findings are"} on unchanged files; leave them as they are.`,
+				]
+			: []),
 	].join("\n\n");
+};
 
 // Issues a request's description says it closes, such as `Closes #12`.
 export const closedIssues = (description: string): string[] => [

@@ -52,7 +52,12 @@ const DIFF = `diff --git a/a.ts b/a.ts
 `;
 
 const setUp = (
-	options: { found?: HostRequest | null; comments?: ReviewComment[] } = {},
+	options: {
+		found?: HostRequest | null;
+		comments?: ReviewComment[];
+		changedSince?: (commit: string) => string[];
+		head?: () => string;
+	} = {},
 ) => {
 	const db = openDatabase(":memory:");
 	migrate(db, migrations);
@@ -101,8 +106,16 @@ const setUp = (
 			}),
 			subjectsSince: async () => ["Greet twice"],
 			diffBetween: async () => DIFF,
-			commitOf: async (_dir, revision) =>
-				revision === "HEAD" || revision === HEAD ? HEAD : undefined,
+			changedSince: async (_dir, commit) =>
+				options.changedSince?.(commit) ?? [],
+			commitOf: async (_dir, revision) => {
+				const currentHead = options.head?.() ?? HEAD;
+				return revision === "HEAD"
+					? currentHead
+					: revision === HEAD
+						? HEAD
+						: undefined;
+			},
 			read: (_dir, source, path) => read(source, path),
 		},
 		host: {
@@ -160,6 +173,7 @@ const setUp = (
 	return {
 		reviews,
 		annotations,
+		files,
 		prompts,
 		views,
 		submitted,
@@ -422,6 +436,46 @@ describe("a review", () => {
 			{ text: "Agreed" },
 			{ author: { kind: "you" }, text: "Because twice" },
 		]);
+	});
+
+	it("re-reviews only what changed since the last reviewed commit", async () => {
+		let currentHead = HEAD;
+		const nextHead = "d".repeat(40);
+		const { reviews, prompts, files } = setUp({
+			changedSince: () => ["a.ts"],
+			head: () => currentHead,
+		});
+		files.set("worktree:b.ts", "untouched\n");
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		expect(reviews.get("w")?.reviewedCommit).toBe(HEAD);
+		const onChanged = await reviews.tools.addFinding("w", {
+			axis: "correctness",
+			weight: "must",
+			title: "Bug in a",
+			body: "Breaks on empty input",
+			path: "a.ts",
+			startLine: 1,
+		});
+		const onUnchanged = await reviews.tools.addFinding("w", {
+			axis: "standards",
+			weight: "could",
+			title: "Nit in b",
+			body: "Rename variable",
+			path: "b.ts",
+			startLine: 1,
+		});
+		currentHead = nextHead;
+		await reviews.rereview("w");
+		const prompt = prompts.at(-1) ?? "";
+		expect(prompt).toContain(`git diff ${HEAD}...HEAD`);
+		expect(prompt).toContain(onChanged.id);
+		expect(prompt).not.toContain(onUnchanged.id);
+		expect(prompt).toContain("1 other open finding is on unchanged files");
+		expect(reviews.get("w")?.reviewedCommit).toBe(nextHead);
 	});
 });
 

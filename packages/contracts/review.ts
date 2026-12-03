@@ -4,7 +4,7 @@
 import * as z from "zod";
 import { yaaServerState } from "./agent-context.ts";
 import { reviewOutcome } from "./source-control.ts";
-import { branchBase } from "./worktree-files.ts";
+import { branchBase, commitHash } from "./worktree-files.ts";
 
 // What the change is checked against. A request or an issue is read from its
 // connector each time the agent is told about it.
@@ -65,6 +65,9 @@ export const review = z.object({
 	agent: z.string(),
 	focus: z.string().optional(),
 	summary: reviewSummary.optional(),
+	// HEAD when the branch was last reviewed or re-reviewed, so the next
+	// re-review can inspect only what changed since.
+	reviewedCommit: commitHash.optional(),
 	startedAt: z.number().int(),
 });
 

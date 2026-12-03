@@ -388,6 +388,7 @@ export const startCore = ({
 			branchChanges: git.branchChanges,
 			subjectsSince: git.subjectsSince,
 			diffBetween: git.diffBetween,
+			changedSince: git.changedSince,
 			commitOf: git.commitOf,
 			async read(dir, source, path) {
 				const content = await (source === "worktree"
