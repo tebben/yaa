@@ -18,11 +18,16 @@ export const gitEnv = {
 	GIT_SEQUENCE_EDITOR: "true",
 };
 
-const gitMessage = (stderr: string) =>
-	stderr
+const gitMessage = (stderr: string) => {
+	const lines = stderr
 		.trim()
-		.split("\n")[0]
-		?.replace(/^(fatal|error): /, "");
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line !== "");
+	const headline =
+		lines.find((line) => /^(fatal|error): /.test(line)) ?? lines[0];
+	return headline?.replace(/^(fatal|error): /, "");
+};
 
 export const runGit: RunGit = (dir, args, input) =>
 	new Promise((resolve, reject) => {

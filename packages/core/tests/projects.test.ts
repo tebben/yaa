@@ -1,4 +1,8 @@
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { createGitService } from "../git.ts";
 import { createProjects, createWorktrees } from "../projects.ts";
 import { createUsageStore, openDatabase } from "../storage.ts";
 
@@ -355,6 +359,109 @@ describe("worktrees", () => {
 			"/repo fetch --quiet origin pull/42/head",
 			"/repo worktree add --detach /home/me/wt/repo/feature FETCH_HEAD",
 		]);
+	});
+
+	it("creates a detached review worktree with real git when another worktree already checks out the branch", async () => {
+		const root = mkdtempSync(join(tmpdir(), "yaa-worktree-detached-"));
+		try {
+			const git = createGitService();
+			const origin = join(root, "origin.git");
+			const repo = join(root, "companion-parent");
+			const external = join(root, "external-wt");
+			const wtRoot = join(root, "wt");
+			const gitEnvArgs = [
+				"-c",
+				"user.name=Test",
+				"-c",
+				"user.email=test@example.com",
+			];
+			await git.shared(root, ["init", "--bare", "-b", "dev", origin]);
+			await git.shared(root, ["clone", origin, repo]);
+			writeFileSync(join(repo, "base.txt"), "base\n");
+			await git.shared(repo, ["add", "base.txt"]);
+			await git.shared(repo, [...gitEnvArgs, "commit", "-m", "initial"]);
+			await git.shared(repo, ["push", "-u", "origin", "dev"]);
+
+			await git.shared(repo, ["checkout", "-b", "f/INNO-1094-usage-billing"]);
+			writeFileSync(join(repo, "billing.txt"), "usage\n");
+			await git.shared(repo, ["add", "billing.txt"]);
+			await git.shared(repo, [...gitEnvArgs, "commit", "-m", "billing"]);
+			await git.shared(repo, [
+				"push",
+				"-u",
+				"origin",
+				"f/INNO-1094-usage-billing",
+			]);
+			await git.shared(repo, [
+				"push",
+				"origin",
+				"HEAD:refs/merge-requests/42/head",
+			]);
+			await git.shared(repo, ["checkout", "dev"]);
+			await git.shared(repo, [
+				"worktree",
+				"add",
+				external,
+				"f/INNO-1094-usage-billing",
+			]);
+
+			const db = openDatabase(":memory:");
+			let n = 0;
+			const newId = () => `id${++n}`;
+			const projects = createProjects({ db, git, home: root, newId });
+			const added = await projects.add(repo);
+			if ("problem" in added) throw new Error(added.problem);
+
+			const worktrees = createWorktrees({
+				db,
+				git,
+				settings: () => ({
+					"worktree.directory": wtRoot,
+					"worktree.branchTemplate": "",
+					"worktree.ticketPrefix": "",
+				}),
+				steps: {
+					setup: async () => ({}),
+					teardown: async () => ({}),
+					stop: async () => {},
+				},
+				home: root,
+				exists: existsSync,
+				newId,
+			});
+
+			const created = await worktrees.createFromRef({
+				project: added.project.id,
+				branch: "f/INNO-1094-usage-billing",
+				ref: "merge-requests/42/head",
+			});
+			expect(created).toMatchObject({
+				worktree: {
+					branch: "f/INNO-1094-usage-billing",
+					path: join(wtRoot, "companion-parent", "f-INNO-1094-usage-billing"),
+				},
+			});
+			if ("problem" in created) throw new Error(created.problem);
+			expect(existsSync(join(created.worktree.path, "billing.txt"))).toBe(true);
+			expect(
+				projects
+					.list()[0]
+					?.worktrees.some((wt) => wt.id === created.worktree.id),
+			).toBe(true);
+
+			const status = await git.status(created.worktree.path);
+			expect(status.changes).toBe(0);
+			const changes = await git.branchChanges(created.worktree.path, "dev");
+			expect(changes.files.map((f) => f.path)).toEqual(["billing.txt"]);
+			const state = await git.state(created.worktree.path, "dev");
+			expect(state.branch).toBeNull();
+
+			await expect(
+				worktrees.finish(created.worktree.id, "remove", false),
+			).resolves.toEqual({});
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 
 	it("tells what finishing would lose, and never finishes the main checkout", async () => {
