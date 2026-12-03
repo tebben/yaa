@@ -73,7 +73,7 @@ const settleWorktree = async (page: Connection, branch: string) => {
 
 // Leaves the main checkout open, the review worktrees settled.
 export const useReview = async (page: Connection, dataDir: string) => {
-	await createWorktree(page, "3 review");
+	await createWorktree(page, "3-review");
 	const dir = join(dataDir, "worktrees", "repo", "3-review");
 	await writeFile(join(dir, "review-smoke.ts"), "export const review = 1;\n");
 	const git = (cwd: string, ...args: string[]) =>

@@ -85,7 +85,7 @@ export const atDesktopSize = async <T>(
 
 // Opens a second worktree, where the fake agent streams a long reply.
 export const streamInWorktree = async (page: Connection): Promise<number[]> => {
-	await createWorktree(page, "2 stream");
+	await createWorktree(page, "2-stream");
 	await startAgent(page, "Fake agent");
 	await waitFor(page, `document.activeElement === ${CHAT}`);
 	await type(page, "/str");
