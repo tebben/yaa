@@ -43,8 +43,12 @@ export const createEditorPanel = (panel: PanelContext) => {
 		failure = errorMessage(reason);
 	};
 
-	const view = createEditorView(() => saveActive(), panel.captureKeys);
-	const diffView = createDiffView(() => saveActive(), panel.captureKeys);
+	const vimHost = {
+		save: () => saveActive(),
+		run: (command: string) => panel.commands.run(command),
+	};
+	const view = createEditorView(vimHost, panel.captureKeys);
+	const diffView = createDiffView(vimHost, panel.captureKeys);
 	const diffs = createDiffModels(panel, fail);
 	// The latest settings, which come before the panel renders.
 	let latest: EditorSettings | undefined;

@@ -444,6 +444,10 @@ export type PanelAnnotations = {
 	// Sends the user's open ones to the review chat, or without a review the
 	// worktree's active chat, as one message.
 	send(): Promise<void>;
+	// Adds a question and sends it at once: to the review's agent, which
+	// answers in its thread, or without a review with the open ones to the
+	// active chat. The new annotation's id.
+	ask(draft: AnnotationDraft): Promise<string>;
 	// The annotation the worktree's views have selected: the review panel
 	// and the editor follow each other. `ask` opens its reply field.
 	select(selection: AnnotationSelection): void;

@@ -692,7 +692,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		openChat: () => {
 			if (review == null) return;
 			panel.agents.activate(review.chat).catch(fail);
-			panel.showPanel("chat.chat");
+			panel.showPanel("chat");
 		},
 	};
 };

@@ -237,13 +237,22 @@ export const createGitService = (
 			const commit = await found(run(dir, ["merge-base", "HEAD", ref]));
 			if (commit === undefined) return none;
 			const diff = ["diff", "--no-ext-diff", "--no-color", "-z", "-M"];
-			const [nameStatus, numstat] = await Promise.all([
+			const [nameStatus, numstat, others] = await Promise.all([
 				run(dir, [...diff, "--name-status", commit]),
 				run(dir, [...diff, "--numstat", commit]),
+				run(dir, ["ls-files", "-z", "--others", "--exclude-standard"]),
 			]);
 			return {
 				base: { target, ref, commit },
-				files: parseBranchChanges(nameStatus, numstat),
+				files: [
+					...parseBranchChanges(nameStatus, numstat),
+					...splitNul(others).map((path) => ({
+						path,
+						kind: "untracked" as const,
+						added: null,
+						removed: null,
+					})),
+				],
 			};
 		},
 		async files(dir) {

@@ -70,6 +70,16 @@ export const createPanelAnnotations = ({
 	async send() {
 		await client.request("annotations.send", { worktree });
 	},
+	async ask(draft) {
+		const { id } = await client.request("annotations.add", { worktree, draft });
+		const { review } = await client.request("review.get", { worktree });
+		if (review === null) {
+			await client.request("annotations.send", { worktree });
+		} else {
+			await client.request("review.ask", { worktree, id });
+		}
+		return id;
+	},
 	select: (selection) => selected.select(worktree, selection),
 	watchSelected: (listener) => track(selected.watch(worktree, listener)),
 });

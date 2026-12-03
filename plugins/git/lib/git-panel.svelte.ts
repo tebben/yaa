@@ -241,7 +241,33 @@ export const createGitPanel = (panel: PanelContext) => {
 		panel.storage.set("tree", tree).catch(unread);
 	};
 
+	// A question about the focused file, typed in the palette, for the
+	// review's agent (docs/spec/14-review.md).
+	const askAbout = () => {
+		const { section, path } = focusedData();
+		if (path === undefined || section === "stashes") return;
+		const at = current();
+		if (at !== undefined && at.row.paths.join() !== path) return;
+		panel.pick({
+			label: `Ask about ${path}`,
+			placeholder: `Ask about ${path}`,
+			items: (query) =>
+				query.trim() === ""
+					? []
+					: [{ id: query.trim(), label: query.trim(), detail: path }],
+			empty: () => "Type the question; Enter sends it",
+			accept: ({ id }) =>
+				void run(async () => {
+					await panel.annotations.ask({
+						anchor: { scope: "file", path },
+						text: id,
+					});
+				}),
+		});
+	};
+
 	const commands: Record<string, () => void> = {
+		"git.ask": askAbout,
 		"git.stage": () => {
 			const at = current();
 			if (at === undefined) return;

@@ -86,13 +86,13 @@ export const createAnnotations = ({
 			),
 		ask: (one) => {
 			panel.annotations.select({ id: one.id, ask: true, reveal: false });
-			panel.showPanel("review.review");
+			panel.showPanel("review");
 		},
 		dismiss: (one) =>
 			run(panel.annotations.update(one.id, { state: "dismissed" })),
 		open: (one) => {
 			panel.annotations.select({ id: one.id, ask: false, reveal: false });
-			panel.showPanel("review.review");
+			panel.showPanel("review");
 		},
 	};
 	const layers: (ReturnType<typeof createAnnotationLayer> | undefined)[] = [];
@@ -171,12 +171,9 @@ export const createAnnotations = ({
 		const { anchor, ask } = writing;
 		saving = true;
 		try {
-			const id = await panel.annotations.add({ anchor, text });
-			if (ask) {
-				await (review === null
-					? panel.annotations.send()
-					: panel.review.ask(id));
-			}
+			await (ask
+				? panel.annotations.ask({ anchor, text })
+				: panel.annotations.add({ anchor, text }));
 			close();
 		} catch (error) {
 			fail(error);

@@ -127,6 +127,8 @@ export const branchChange = z.object({
 		"renamed",
 		"copied",
 		"typeChanged",
+		// New and not yet tracked: its lines are not counted.
+		"untracked",
 	]),
 	added: z.number().int().nonnegative().nullable(),
 	removed: z.number().int().nonnegative().nullable(),

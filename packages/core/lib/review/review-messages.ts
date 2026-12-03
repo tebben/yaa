@@ -44,7 +44,7 @@ export const reviewFacts = ({
 }: ReviewFacts): string => {
 	const { base } = review;
 	return [
-		`Base: ${base.target} (${base.ref}) at ${base.commit}. The change to review: \`git diff ${base.commit}...HEAD\`, and \`git diff ${base.commit}\` with what is not committed yet.`,
+		`Base: ${base.target} (${base.ref}) at ${base.commit}. The change to review: \`git diff ${base.commit}...HEAD\`, \`git diff ${base.commit}\` with what is not committed yet, and the new files git does not track yet (\`git ls-files --others --exclude-standard\`).`,
 		commits.length === 0
 			? "Commits: none yet; the change is not committed."
 			: `Commits, oldest first:\n${commits.map((subject) => `- ${subject}`).join("\n")}`,
