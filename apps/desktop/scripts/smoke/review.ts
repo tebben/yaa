@@ -1,10 +1,11 @@
 // A review: started on a branch with the fake agent, whose turn writes
 // findings and a summary with the review tools, then sent to be fixed.
 import { execFileSync } from "node:child_process";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Connection } from "../cdp.ts";
 import { FOOTER } from "./chat.ts";
+import { editorTab } from "./editor.ts";
 import {
 	clickElement,
 	ENTER,
@@ -15,7 +16,7 @@ import {
 	waitFor,
 } from "./page.ts";
 import { DOCK } from "./panels.ts";
-import { createWorktree, HEADER, MENU } from "./projects.ts";
+import { createWorktree, HEADER, MENU, menuButton } from "./projects.ts";
 
 const REVIEW = `(${DOCK}).querySelector('[aria-label="Review"]')`;
 const SPEC = "The reference's last point is not done";
@@ -32,24 +33,11 @@ const run = async (page: Connection, command: string) => {
 	await press(page, ENTER);
 };
 
-// Leaves the main checkout open, the review's worktree settled.
-export const useReview = async (page: Connection, dataDir: string) => {
-	await createWorktree(page, "3 review");
-	const dir = join(dataDir, "worktrees", "repo", "3-review");
-	await writeFile(join(dir, "review-smoke.ts"), "export const review = 1;\n");
-	const git = (...args: string[]) =>
-		execFileSync("git", ["-C", dir, ...args], { stdio: "ignore" });
-	git("add", "review-smoke.ts");
-	git(
-		"-c",
-		"user.name=yaa",
-		"-c",
-		"user.email=yaa@localhost",
-		"commit",
-		"--message=feat: review me",
-	);
+// A row button in the visible review panel whose text includes `title`.
+const reviewRow = (title: string) =>
+	`[...${REVIEW}.querySelectorAll("button[data-annotation]")].find((button) => button.textContent.includes(${JSON.stringify(title)}))`;
 
-	await run(page, "Start a review of this branch");
+const pickFakeAgentAndStart = async (page: Connection) => {
 	await waitFor(page, `${REVIEW}?.textContent.includes("Check against")`);
 	await clickElement(
 		page,
@@ -67,6 +55,46 @@ export const useReview = async (page: Connection, dataDir: string) => {
 		`${REVIEW}.textContent.includes(${JSON.stringify(SPEC)}) && ${REVIEW}.textContent.includes(${JSON.stringify(STANDARDS)}) && ${REVIEW}.textContent.includes("Needs changes")`,
 	);
 	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+};
+
+const settleWorktree = async (page: Connection, branch: string) => {
+	await run(page, "Finish worktree");
+	await waitFor(
+		page,
+		`document.querySelector('[role="dialog"][aria-label="Finish ${branch}"]')`,
+	);
+	await type(page, "Settle");
+	await press(page, ENTER);
+	await waitFor(
+		page,
+		`${HEADER}.textContent.includes("main") && !${MENU}.textContent.includes(${JSON.stringify(branch)})`,
+	);
+};
+
+// Leaves the main checkout open, the review worktrees settled.
+export const useReview = async (page: Connection, dataDir: string) => {
+	await createWorktree(page, "3 review");
+	const dir = join(dataDir, "worktrees", "repo", "3-review");
+	await writeFile(join(dir, "review-smoke.ts"), "export const review = 1;\n");
+	const git = (cwd: string, ...args: string[]) =>
+		execFileSync("git", ["-C", cwd, ...args], { stdio: "ignore" });
+	git(dir, "add", "review-smoke.ts");
+	git(
+		dir,
+		"-c",
+		"user.name=yaa",
+		"-c",
+		"user.email=yaa@localhost",
+		"commit",
+		"--message=feat: review me",
+	);
+
+	await run(page, "Start a review of this branch");
+	await pickFakeAgentAndStart(page);
+
+	// Open the report in the editor's read view.
+	await run(page, "Open the review's report");
+	await waitFor(page, editorTab("Review report"));
 
 	// Fixed, they leave the open ones the list shows.
 	await clickElement(page, reviewButton("Send 2 to fix"));
@@ -76,15 +104,77 @@ export const useReview = async (page: Connection, dataDir: string) => {
 	);
 	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
 
-	await run(page, "Finish worktree");
+	await settleWorktree(page, "3-review");
+
+	// Exit check: review someone else's request from the overview, dismiss one
+	// finding, ask about another, and publish to the fake connector.
+	const repo = join(dataDir, "repo");
+	const bare = join(dataDir, "origin.git");
+	await mkdir(bare);
+	git(bare, "init", "--bare");
+	git(repo, "remote", "add", "origin", bare);
+	git(repo, "push", "origin", "main");
+	git(repo, "checkout", "-b", "feature/ideas");
+	await writeFile(join(repo, "ideas.ts"), "export const ideas = 1;\n");
+	git(repo, "add", "ideas.ts");
+	git(
+		repo,
+		"-c",
+		"user.name=ann",
+		"-c",
+		"user.email=ann@localhost",
+		"commit",
+		"--message=docs: capture ideas",
+	);
+	git(repo, "push", "origin", "HEAD:refs/heads/feature/ideas");
+	git(repo, "push", "origin", "HEAD:refs/pull/11/head");
+	git(repo, "checkout", "main");
+	git(repo, "branch", "-D", "feature/ideas");
+
+	await clickElement(page, menuButton("repo"));
+	const overview = `document.querySelector('[aria-label="Project overview"]')`;
+	await waitFor(page, overview);
+	await run(page, "Go to Pull requests panel");
+	await clickElement(
+		page,
+		`(${overview}).querySelector('button[aria-label="Review #11"]')`,
+	);
+	await waitFor(page, `${HEADER}.textContent.includes("feature/ideas")`);
+	await pickFakeAgentAndStart(page);
+
+	// Dismiss the first finding.
+	await clickElement(page, reviewRow(SPEC));
+	await clickElement(page, reviewButton("Dismiss"));
 	await waitFor(
 		page,
-		`document.querySelector('[role="dialog"][aria-label="Finish 3-review"]')`,
+		`!${REVIEW}.textContent.includes(${JSON.stringify(SPEC)})`,
 	);
-	await type(page, "Settle");
+
+	// Ask about the second finding and wait for the agent's reply in its thread.
+	await clickElement(page, reviewRow(STANDARDS));
+	const askField = `${REVIEW}.querySelector('textarea[aria-label="Ask the agent"]')`;
+	await clickElement(page, askField);
+	await type(page, "Why?");
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`${HEADER}.textContent.includes("main") && !${MENU}.textContent.includes("3-review")`,
+		`${REVIEW}.textContent.includes("Because the reference asks for it, in its last point.")`,
 	);
+	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+
+	// Publish the remaining finding to the fake connector.
+	await clickElement(page, reviewButton("Publish review"));
+	const form = `${REVIEW}.querySelector('form[aria-label="Publish"]')`;
+	await waitFor(page, form);
+	await clickElement(page, reviewRow(STANDARDS));
+	await clickElement(
+		page,
+		`[...(${form}).querySelectorAll("button")].find((button) => button.textContent.trim() === "Publish review")`,
+	);
+	await waitFor(
+		page,
+		`!(${form}) && !${REVIEW}.textContent.includes(${JSON.stringify(STANDARDS)})`,
+	);
+
+	await settleWorktree(page, "feature/ideas");
 };

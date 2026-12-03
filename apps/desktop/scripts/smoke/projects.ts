@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createGitService } from "@yaa/core/git";
 import { createProjects } from "@yaa/core/projects";
-import { openDatabase } from "@yaa/core/storage";
+import { createProjectConnectorStore, openDatabase } from "@yaa/core/storage";
 import type { Connection } from "../cdp.ts";
 import { poll } from "./app.ts";
 import {
@@ -66,6 +66,13 @@ export const addRepo = async (dataDir: string, dir: string) => {
 		home: homedir(),
 	});
 	const added = await projects.add(dir);
+	if (!("problem" in added)) {
+		createProjectConnectorStore(db).set(added.project.id, {
+			sourceControl: "fake-connector",
+			issueTracker: "fake-connector",
+			config: {},
+		});
+	}
 	db.close();
 	if ("problem" in added) throw new Error(added.problem);
 };
