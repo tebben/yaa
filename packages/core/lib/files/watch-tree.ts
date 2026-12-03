@@ -30,6 +30,7 @@ const CHECKOUT_FILES: ReadonlySet<string> = new Set([
 	"REVERT_HEAD",
 	"rebase-merge",
 	"rebase-apply",
+	"config.worktree",
 ]);
 
 // A folder that is gone, or that belongs to someone else, such as a volume

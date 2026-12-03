@@ -110,7 +110,7 @@ const primary = $derived(pr.primary);
 			variant="primary"
 			disabled={pr.busy || primary.blocked !== undefined}
 			onclick={pr.submit}
-			title={primary.blocked}
+			title={primary.blocked || undefined}
 		>
 			{#if pr.busy}
 				<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />

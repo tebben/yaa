@@ -123,6 +123,9 @@ export const createProjects = ({
 	client.subscribe("files.changed", ({ worktree }) => {
 		if (worktree === place?.worktree) readStatus(worktree);
 	});
+	client.subscribe("git.task", ({ worktree, task }) => {
+		if (task === null && worktree === place?.worktree) readStatus(worktree);
+	});
 
 	const update = (next: readonly Project[]) => {
 		projects = next;

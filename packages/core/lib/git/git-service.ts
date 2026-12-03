@@ -62,6 +62,10 @@ export type GitService = WorktreeChanges &
 		stashes(dir: string): Promise<GitStash[]>;
 		// The subjects of the latest commits, newest first.
 		subjects(dir: string, count: number): Promise<string[]>;
+		// The subjects of the commits the checkout's branch holds that `target`
+		// lacks, oldest first. Compared with the target's remote copy when there
+		// is one; rejects when neither exists.
+		branchSubjects(dir: string, target: string): Promise<string[]>;
 		// What the checkout's branch holds that `target` lacks: the subjects of
 		// its commits, oldest first, and the diff from where it left `target`.
 		// Compared with the target's remote copy when there is one; rejects when
@@ -142,6 +146,20 @@ export const createGitService = (
 		return { own, common };
 	};
 
+	const targetBase = async (dir: string, target: string) => {
+		const remote = await refs.publishRemote(dir, await refs.currentBranch(dir));
+		if (
+			remote !== undefined &&
+			(await refs.exists(dir, `${remote}/${target}`))
+		) {
+			return `${remote}/${target}`;
+		}
+		if (remote !== "origin" && (await refs.exists(dir, `origin/${target}`))) {
+			return `origin/${target}`;
+		}
+		return target;
+	};
+
 	return {
 		...changes,
 		...createHistory(repository, refs),
@@ -197,10 +215,21 @@ export const createGitService = (
 				: (await run(dir, ["log", `--max-count=${count}`, "--format=%s"]))
 						.split("\n")
 						.filter(Boolean),
+		async branchSubjects(dir, target) {
+			const base = await targetBase(dir, target);
+			if (!(await refs.exists(dir, base))) {
+				throw new Error(`The branch ${target} does not exist`);
+			}
+			const subjects = await run(dir, [
+				"log",
+				"--reverse",
+				"--format=%s",
+				`${base}..HEAD`,
+			]);
+			return subjects.split("\n").filter(Boolean);
+		},
 		async branchWork(dir, target) {
-			const base = (await refs.exists(dir, `origin/${target}`))
-				? `origin/${target}`
-				: target;
+			const base = await targetBase(dir, target);
 			if (!(await refs.exists(dir, base))) {
 				throw new Error(`The branch ${target} does not exist`);
 			}
@@ -252,9 +281,7 @@ export const createGitService = (
 		async branchChanges(dir, target) {
 			const none = { base: null, files: [] };
 			if ((await refs.currentBranch(dir)) === target) return none;
-			const ref = (await refs.exists(dir, `origin/${target}`))
-				? `origin/${target}`
-				: target;
+			const ref = await targetBase(dir, target);
 			const commit = await found(run(dir, ["merge-base", "HEAD", ref]));
 			if (commit === undefined) return none;
 			const diff = ["diff", "--no-ext-diff", "--no-color", "-z", "-M"];

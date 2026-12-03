@@ -11,6 +11,16 @@ import type { GitPanelController } from "./git-panel.svelte.ts";
 let { git }: { git: GitPanelController } = $props();
 const state = $derived(git.repo.state);
 const upstream = $derived(state?.upstream);
+// When the upstream shares the branch's name, show just the remote so a long
+// branch name never pushes the upstream out of sight.
+const upstreamLabel = $derived.by(() => {
+	if (!upstream) return undefined;
+	const suffix = state?.branch ? `/${state.branch}` : undefined;
+	if (suffix !== undefined && upstream.name.endsWith(suffix)) {
+		return upstream.name.slice(0, -suffix.length);
+	}
+	return upstream.name;
+});
 // With changes to commit the foot's button commits, so syncing is here.
 const syncHere = $derived(git.hasChanges ? git.branch.step : undefined);
 </script>
@@ -22,9 +32,9 @@ const syncHere = $derived(git.hasChanges ? git.branch.step : undefined);
 			class="branch"
 			title={upstream ? `Tracks ${upstream.name}` : "Not published"}
 		>
-			{state.branch ?? "detached"}
-			{#if upstream}
-				<span class="upstream">→ {upstream.name}</span>
+			<span class="name">{state.branch ?? "detached"}</span>
+			{#if upstreamLabel}
+				<span class="upstream">→ {upstreamLabel}</span>
 			{/if}
 		</span>
 		{#if syncHere}
@@ -74,12 +84,24 @@ const syncHere = $derived(git.hasChanges ? git.branch.step : undefined);
 }
 
 .branch {
+	display: flex;
 	flex: 1;
+	align-items: center;
+	gap: var(--spacing-1);
+	min-width: 0;
+	font-family: var(--font-mono);
+	white-space: nowrap;
+}
+
+.name {
+	flex: 0 1 auto;
 	min-width: 0;
 	overflow: hidden;
-	font-family: var(--font-mono);
 	text-overflow: ellipsis;
-	white-space: nowrap;
+}
+
+.upstream {
+	flex: none;
 }
 
 .upstream,

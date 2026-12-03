@@ -22,7 +22,7 @@ export type GitRequestsOptions = {
 		| "read"
 		| "change"
 		| "commit"
-		| "branchWork"
+		| "branchSubjects"
 		| "branchChanges"
 		| "state"
 		| "perform"
@@ -90,7 +90,7 @@ export const createGitRequests = ({
 			message: await generate.commitMessage(pathOf(worktree), hint),
 		}),
 		"git.branchSubjects": async ({ worktree, target }) => ({
-			subjects: (await git.branchWork(pathOf(worktree), target)).subjects,
+			subjects: await git.branchSubjects(pathOf(worktree), target),
 		}),
 		"git.generateRequest": ({ worktree, target }) =>
 			generate.changeRequest(pathOf(worktree), target),

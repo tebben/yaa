@@ -46,7 +46,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	let confirming = $state(false);
 	let method = $state<MergeMethod>("merge");
 	let problem = $state<string>();
-	let problemFromGit = false;
+	let problemFromGit = $state(false);
 	let sent = $state<string>();
 	let chat: string | undefined;
 	let configRead = false;
@@ -141,11 +141,8 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	const watching = panel.files.watch(() => {
 		if (source.request === null) void readGit();
 	});
-	let taskRunning = false;
 	panel.git.watchTask((task) => {
-		const finished = taskRunning && task === null;
-		taskRunning = task !== null;
-		if (finished && source.request === null) void readGit();
+		if (task === null && source.request === null) void readGit();
 	});
 	onDestroy(() => {
 		clearTimeout(targetTimer);
@@ -273,8 +270,11 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 					unpushed === null
 						? `Publish and create ${singular}`
 						: `Create ${singular}`,
-				blocked:
-					subjects.length === 0 ? "The branch has no commits yet" : undefined,
+				blocked: problemFromGit
+					? ""
+					: subjects.length === 0
+						? "The branch has no commits yet"
+						: undefined,
 			} as const;
 		}
 		if (request.state === "merged") {
