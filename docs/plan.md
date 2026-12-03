@@ -4,7 +4,7 @@ Order matters. Each milestone ends on something usable and has an exit check: wh
 
 ## Where we stand
 
-Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 6 are done. M5 and M6 are not started, apart from packaging and releases, which M3 step 15 brought forward.
+Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 6 are done. M5 is under way: reviews are built, apart from the items listed under M5. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward.
 
 Next: M4 step 7 (exit check).
 
@@ -110,10 +110,12 @@ Build order, one pull request each. A step can start once the steps it names und
 
 Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitLab, see their CI state, and see the worktree's tokens and agent time in the overview after it is removed.
 
-## M5: workflows and notifications
-Workflow engine in core with durable state, manual triggers and the runs panel first, then event and sensor triggers, HITL and auto steps, guardrails for unattended runs, notifications.
+## M5: reviews, workflows and notifications
+Reviews with an agent first (`docs/spec/14-review.md`, `docs/decisions/0092-reviews-with-an-agent.md`): branch changes, annotations with authors and threads, the review with its agent tools, a new Review panel as the report (replacing the M3 annotations list), and publishing to the change request with reviewers' comments brought in. Then the workflow engine in core with durable state, manual triggers and the runs panel, then event and sensor triggers, HITL and auto steps, guardrails for unattended runs, notifications. The "review a PR" workflow starts a review with a step instead of a prompt of its own.
 
-Exit: the "review a PR" example workflow runs from a manual trigger and survives an app restart while waiting for approval.
+Reviews are built: branch changes (including untracked files) with the `base` annotation source; annotation authors, threads, file and change anchors and the dismissed state, with their migration; the review store, the review tools on the `yaa` MCP server, `review.prompt`, the start card with model picker and `yaa` server toggle, and entry points from the overview's requests panel and the pull request panel (including Review first before creating a PR); the Review panel with its keys, the editor's cards, `]a`/`[a` in vim, Ask from the editor and git panel, the report in the editor's read view, and Generate for the publish summary; publishing through `sc.submitReview` and `sc.replyToThread` on GitHub, GitLab (draft notes) and the fake connector, and reviewers' comments as annotations; incremental re-review of commits and files changed since the last reviewed commit; reproducible evidence on findings and automatic fix verification after Send to fix; suggested reading order in the panel and report; agent-drafted replies and fixes for reviewers' threads with user approval; and independent second-opinion reviews with agreed-finding markers. The smoke test covers reviewing a branch, opening the report, fixing and verifying findings, reviewing a request from the overview, dismissing, asking and publishing to the fake connector.
+
+Exit: review a pull request from the overview with an agent against its issue, go through its findings in the panel and the editor, have the agent fix one, and publish a review with two inline comments; then the "review a PR" example workflow runs from a manual trigger and survives an app restart while waiting for approval.
 
 ## M6: polish and packaging
 Plugin API review and freeze as `1.0`, with version checks in the plugin manager. yaa's light theme, following the operating system and user themes, first-run doctor, project and worktree settings layers, the URL scheme handler, and the licence allow-list in CI.

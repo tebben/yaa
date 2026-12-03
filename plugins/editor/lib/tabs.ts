@@ -5,21 +5,31 @@ const CLOSED_LIMIT = 20;
 export const NO_TABS: TabsState = { open: [], active: null, closed: [] };
 
 export const targetKey = (target: EditorTarget): string => {
-	const { kind, path } = target;
-	switch (kind) {
+	switch (target.kind) {
 		case "file":
 		case "merge":
-			return JSON.stringify([kind, path]);
+			return JSON.stringify([target.kind, target.path]);
 		case "diff":
-			return JSON.stringify([kind, target.section, path]);
+			return JSON.stringify([target.kind, target.section, target.path]);
 		case "commit":
-			return JSON.stringify([kind, target.commit, path]);
+			return JSON.stringify([target.kind, target.commit, target.path]);
+		case "branch":
+			return JSON.stringify([target.kind, target.base, target.path]);
+		case "report":
+			return JSON.stringify([target.kind]);
 	}
 };
 
+export const targetPath = (target: EditorTarget): string | undefined =>
+	target.kind === "report" ? undefined : target.path;
+
 // Whether the target shows the worktree's file, which the editor holds and
-// may save; a commit's diff shows git's copies.
-export const usesFile = (target: EditorTarget) => target.kind !== "commit";
+// may save; a commit's diff shows git's copies and the review report is not a
+// file on disk.
+export const usesFile = (
+	target: EditorTarget,
+): target is Exclude<EditorTarget, { kind: "commit" | "report" }> =>
+	target.kind !== "commit" && target.kind !== "report";
 
 // What a file can show besides its text: `markdown` its read view, `svg` the
 // image it draws, and `image` is one with no text to show.
@@ -32,17 +42,21 @@ export const previewKind = (path: string): PreviewKind | undefined => {
 	return mime === "image/svg+xml" ? "svg" : "image";
 };
 
-// Whether saving applies: a staged diff and a commit's are read-only, and an
-// image shown as one has no text.
-export const writable = (target: EditorTarget) =>
+// Whether saving applies: a staged diff, a commit's diff and the review
+// report are read-only, and an image shown as one has no text.
+export const writable = (
+	target: EditorTarget,
+): target is Exclude<EditorTarget, { kind: "commit" | "report" }> =>
 	(target.kind === "file" && previewKind(target.path) !== "image") ||
 	target.kind === "merge" ||
+	target.kind === "branch" ||
 	(target.kind === "diff" && target.section === "unstaged");
 
 // What a tab says after its name about what it shows.
 export const tabDetail = (target: EditorTarget): string | undefined => {
 	switch (target.kind) {
 		case "file":
+		case "report":
 			return undefined;
 		case "diff":
 			return target.section;
@@ -50,6 +64,8 @@ export const tabDetail = (target: EditorTarget): string | undefined => {
 			return "merge";
 		case "commit":
 			return target.commit.slice(0, 7);
+		case "branch":
+			return `since ${target.base.slice(0, 7)}`;
 	}
 };
 

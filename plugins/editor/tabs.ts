@@ -12,6 +12,7 @@ export {
 	tabDetail,
 	tabLabels,
 	targetKey,
+	targetPath,
 	usesFile,
 	writable,
 } from "./lib/tabs.ts";

@@ -8,17 +8,17 @@ let { annotations }: { annotations: EditorAnnotations } = $props();
 const lines = $derived.by(() => {
 	const { writing } = annotations;
 	if (writing === undefined) return "";
-	const { startLine, endLine, source } = writing;
+	const { startLine, endLine, source, path } = writing.anchor;
 	const range =
 		startLine === endLine ? `${startLine}` : `${startLine}-${endLine}`;
-	return `${writing.path}:${range} (${source === "worktree" ? "new" : "old"})`;
+	return `${path}:${range} (${source === "worktree" ? "new" : "old"})`;
 });
 </script>
 
 {#if annotations.writing}
 	<form
 		class="composer"
-		aria-label="New annotation"
+		aria-label={annotations.writing.ask ? "New question" : "New annotation"}
 		onsubmit={(event) => {
 			event.preventDefault();
 			annotations.save();
@@ -26,8 +26,10 @@ const lines = $derived.by(() => {
 	>
 		<p class="place">{lines}</p>
 		<TextArea
-			aria-label="Comment"
-			placeholder="Comment for the agent"
+			aria-label={annotations.writing.ask ? "Question" : "Comment"}
+			placeholder={annotations.writing.ask
+				? "Ask the agent about these lines"
+				: "Comment for the agent"}
 			bind:value={annotations.text}
 			{@attach annotations.field}
 		/>
@@ -38,7 +40,7 @@ const lines = $derived.by(() => {
 				variant="primary"
 				disabled={annotations.saving || annotations.text.trim() === ""}
 			>
-				Annotate
+				{annotations.writing.ask ? "Ask" : "Annotate"}
 			</Button>
 		</div>
 	</form>

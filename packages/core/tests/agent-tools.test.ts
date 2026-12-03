@@ -6,10 +6,11 @@ import { pluginManifest } from "@yaa/contracts/plugin-manifest";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	checkReport,
-	createPluginTools,
 	createToolServer,
+	createYaaTools,
 	pluginLogLines,
 	pluginTemplate,
+	pluginTools,
 	typeErrors,
 } from "../agent-tools.ts";
 
@@ -103,14 +104,15 @@ describe("createToolServer", () => {
 	const start = () => {
 		const server = createToolServer({
 			bridge: fileURLToPath(import.meta.resolve("@yaa/core/mcp-bridge")),
-			tools: () =>
-				createPluginTools({
+			tools: createYaaTools([
+				pluginTools({
 					userDir: "/none",
 					modulesDir: "/none",
 					check: async () => ({ path: "/none/a", state: "missing" }),
 					loaded: () => [],
 					logs: () => [],
 				}),
+			]),
 			log: createLogger(() => undefined, "core"),
 		});
 		closers.push(server.shutdown);

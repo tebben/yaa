@@ -35,6 +35,18 @@
 				"panel": "git"
 			},
 			{
+				"id": "git.ask",
+				"title": "Ask the review's agent about the selected file",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.branchChanges",
+				"title": "Fold or unfold the branch's changes since its base",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
 				"id": "git.stageAll",
 				"title": "Stage all changes",
 				"category": "Git",
@@ -187,6 +199,16 @@
 			]
 		},
 		"keybindings": [
+			{
+				"key": "q",
+				"command": "git.ask",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "b",
+				"command": "git.branchChanges",
+				"when": "!inputFocus"
+			},
 			{
 				"key": "s",
 				"command": "git.stage",

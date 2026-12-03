@@ -4,16 +4,25 @@ import { describe, expect, it } from "vitest";
 import { placeAnnotations, selectedLines } from "../annotation-places.ts";
 
 const lines = ["one", "two", "three"];
-const annotation: Annotation = {
-	id: "1",
+const anchor = {
+	scope: "lines",
 	path: "a.txt",
 	source: "worktree",
 	startLine: 2,
 	endLine: 2,
 	snippet: snippetAt(lines, 2, 2),
+} as const;
+const annotation: Annotation = {
+	id: "1",
+	anchor,
+	author: { kind: "you" },
 	text: "Say deux",
 	state: "open",
 	stale: false,
+	replies: [],
+	pick: "no",
+	unread: false,
+	at: 0,
 };
 const text = { path: "a.txt", source: "worktree", exact: true } as const;
 const place = (shown: string[], exact = true, one = annotation) =>
@@ -35,8 +44,32 @@ describe("placeAnnotations", () => {
 		expect(place(lines, true, { ...annotation, state: "resolved" })).toEqual(
 			[],
 		);
-		expect(place(lines, true, { ...annotation, source: "head" })).toEqual([]);
-		expect(place(lines, true, { ...annotation, path: "b.txt" })).toEqual([]);
+		expect(
+			place(lines, true, {
+				...annotation,
+				anchor: { ...anchor, source: "head" },
+			}),
+		).toEqual([]);
+		expect(
+			place(lines, true, {
+				...annotation,
+				anchor: { ...anchor, path: "b.txt" },
+			}),
+		).toEqual([]);
+		expect(
+			place(lines, true, {
+				...annotation,
+				anchor: { ...anchor, source: { commit: "abcd" } },
+			}),
+		).toEqual([]);
+		expect(
+			placeAnnotations(
+				[{ ...annotation, anchor: { ...anchor, source: { commit: "abcd" } } }],
+				{ ...text, source: { commit: "abcd" } },
+				lines,
+				new Map(),
+			),
+		).toHaveLength(1);
 	});
 });
 

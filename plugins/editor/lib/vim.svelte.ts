@@ -4,18 +4,59 @@ import type { editor } from "monaco-editor/editor";
 import { initVimMode, type VimAdapterInstance, VimMode } from "monaco-vim";
 import { isVimIdle } from "./vim-idle.ts";
 
-// monaco-vim has one `:w` for every editor, so each editor's save is kept here.
-const saves = new WeakMap<editor.ICodeEditor, () => void>();
+// What vim's own keys do outside the text: `:w` saves, and `]a` and `[a`
+// step through the worktree's open annotations with the review panel's
+// commands (docs/spec/14-review.md).
+export type VimHost = {
+	save(): void;
+	run(command: string): void;
+};
+
+// monaco-vim has one `:w` and one key map for every editor, so each editor's
+// host is kept here.
+const hosts = new WeakMap<editor.ICodeEditor, VimHost>();
+type Adapter = { editor: editor.ICodeEditor };
 Object.assign(VimMode.commands, {
-	save: (vim: { editor: editor.ICodeEditor }) => saves.get(vim.editor)?.(),
+	save: (vim: Adapter) => hosts.get(vim.editor)?.save(),
 });
+
+// The part of CodeMirror's vim API monaco-vim has but does not type.
+type VimApi = {
+	defineAction(name: string, action: (adapter: Adapter) => void): void;
+	mapCommand(
+		keys: string,
+		type: "action",
+		name: string,
+		args: object,
+		extra: { context: "normal" },
+	): void;
+};
+const isVimApi = (value: unknown): value is VimApi =>
+	typeof value === "object" &&
+	value !== null &&
+	"defineAction" in value &&
+	typeof value.defineAction === "function" &&
+	"mapCommand" in value &&
+	typeof value.mapCommand === "function";
+
+const ANNOTATION_KEYS = [
+	{ keys: "]a", command: "review.next" },
+	{ keys: "[a", command: "review.previous" },
+] as const;
+const vimApi = "Vim" in VimMode ? VimMode.Vim : undefined;
+if (isVimApi(vimApi)) {
+	for (const { keys, command } of ANNOTATION_KEYS) {
+		vimApi.defineAction(command, (vim) => hosts.get(vim.editor)?.run(command));
+		vimApi.mapCommand(keys, "action", command, {}, { context: "normal" });
+	}
+}
 
 export const attachVim = (
 	target: editor.IStandaloneCodeEditor,
 	status: HTMLElement,
-	save: () => void,
+	host: VimHost,
 ): VimAdapterInstance => {
-	saves.set(target, save);
+	hosts.set(target, host);
 	return initVimMode(target, status);
 };
 

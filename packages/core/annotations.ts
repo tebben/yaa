@@ -1,5 +1,11 @@
 export {
+	type AnnotationExtra,
+	type Annotations,
 	type AnnotationsOptions,
 	createAnnotations,
 } from "./lib/annotations/annotations.ts";
-export { reviewMessage } from "./lib/annotations/review-message.ts";
+export {
+	annotationPlace,
+	describeAnnotation,
+	reviewMessage,
+} from "./lib/annotations/review-message.ts";

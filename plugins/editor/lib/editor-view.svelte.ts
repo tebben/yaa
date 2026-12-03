@@ -10,16 +10,16 @@ import {
 	remeasureFonts,
 	settingsOptions,
 } from "./monaco.svelte.ts";
-import { attachVim, editorTakesText } from "./vim.svelte.ts";
+import { attachVim, editorTakesText, type VimHost } from "./vim.svelte.ts";
 
 type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
 
 // The panel's one Monaco editor, showing one file's model at a time and
 // coming back to each where it was left, set up by the editor's settings,
-// with vim keys whose `:w` calls `save` while they are on. Through
+// with vim keys, which reach `vimHost`, while they are on. Through
 // `captureKeys` the editor takes the keys the app does not keep.
 export const createEditorView = (
-	save: () => void,
+	vimHost: VimHost,
 	captureKeys: PanelContext["captureKeys"],
 ) => {
 	let view = $state.raw<editor.IStandaloneCodeEditor>();
@@ -60,7 +60,7 @@ export const createEditorView = (
 	const useVim = (on: boolean) => {
 		if (view === undefined || status === undefined) return;
 		status.hidden = !on;
-		if (on) vim ??= attachVim(view, status, save);
+		if (on) vim ??= attachVim(view, status, vimHost);
 		else {
 			vim?.dispose();
 			vim = undefined;

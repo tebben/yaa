@@ -1,6 +1,7 @@
 export {
 	classifyGhError,
 	ghRepoArg,
+	ghReviewPayload,
 	parseGhAuthStatus,
 	parseGhIssueCounts,
 	parseGhIssueDetail,
@@ -8,7 +9,9 @@ export {
 	parseGhIssueSummary,
 	parseGhPullRequest,
 	parseGhPullRequestList,
+	parseGhReply,
 	parseGhReviewComments,
+	parseGhSubmittedReview,
 	parseGhVersion,
 	resolveGhIssueId,
 } from "./lib/parsers.ts";

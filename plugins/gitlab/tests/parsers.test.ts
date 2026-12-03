@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	classifyGlabError,
+	glabBulkPublish,
+	glabDraftNote,
 	glabRepoArg,
 	parseGlabAuthStatus,
 	parseGlabDiscussions,
@@ -8,7 +10,9 @@ import {
 	parseGlabIssueDetail,
 	parseGlabMergeRequest,
 	parseGlabPipelineJobs,
+	parseGlabReply,
 	parseGlabVersion,
+	recordedOutcome,
 	resolveGlabIssueId,
 } from "../parsers.ts";
 
@@ -211,5 +215,75 @@ describe("gitlab parsers", () => {
 		);
 		expect(classifyGlabError("401 Unauthorized", "").kind).toBe("auth");
 		expect(classifyGlabError("404 Not Found", "").kind).toBe("not-found");
+	});
+});
+
+describe("glabDraftNote", () => {
+	it("places a comment on the last line of its range, on its side", () => {
+		const refs = { base_sha: "b", start_sha: "s", head_sha: "h" };
+		expect(
+			glabDraftNote(
+				{ path: "a.ts", side: "old", startLine: 2, endLine: 4, body: "x" },
+				refs,
+			),
+		).toEqual({
+			note: "x",
+			position: {
+				position_type: "text",
+				base_sha: "b",
+				start_sha: "s",
+				head_sha: "h",
+				old_path: "a.ts",
+				new_path: "a.ts",
+				old_line: 4,
+			},
+		});
+	});
+});
+
+describe("glabBulkPublish", () => {
+	it("asks for changes through the reviewer state, with the summary", () => {
+		expect(glabBulkPublish("requestChanges", "Fix it")).toEqual({
+			note: "Fix it",
+			reviewer_state: "requested_changes",
+		});
+		expect(glabBulkPublish("approve", " ")).toEqual({});
+	});
+});
+
+describe("recordedOutcome", () => {
+	const reviewers = (state: string) =>
+		JSON.stringify([
+			{ user: { username: "ann" }, state: "reviewed" },
+			{ user: { username: "me" }, state },
+		]);
+	it("reads whether GitLab kept the request for changes", () => {
+		expect(recordedOutcome(reviewers("requested_changes"), "me")).toBe(
+			"requestChanges",
+		);
+		expect(recordedOutcome(reviewers("reviewed"), "me")).toBe("comment");
+	});
+});
+
+describe("parseGlabReply", () => {
+	it("reads the note into its discussion", () => {
+		const place = {
+			path: "a.ts",
+			side: "new",
+			startLine: 1,
+			endLine: 1,
+		} as const;
+		expect(
+			parseGlabReply(
+				JSON.stringify({
+					id: 9,
+					author: { username: "ann" },
+					body: "ok",
+					created_at: "2026-01-01T00:00:00Z",
+				}),
+				"D1",
+				place,
+			),
+		).toMatchObject({ id: "9", threadId: "D1", author: "ann", body: "ok" });
 	});
 });

@@ -5,6 +5,7 @@ import type { PanelProps } from "@yaa/plugin-api/ui";
 import { IconButton } from "@yaa/ui";
 import { untrack } from "svelte";
 import BranchBar from "./BranchBar.svelte";
+import BranchSection from "./BranchSection.svelte";
 import ChangeSection from "./ChangeSection.svelte";
 import CommitBox from "./CommitBox.svelte";
 import ConflictSection from "./ConflictSection.svelte";
@@ -59,6 +60,7 @@ const openTerminal = async () => {
 		{#if git.loaded && !git.hasChanges}
 			<p class="note">No changes.</p>
 		{/if}
+		<BranchSection {git} />
 		<StashSection {git} />
 	</div>
 	<GitStatus {git} onterminal={openTerminal} />

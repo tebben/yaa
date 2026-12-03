@@ -9,7 +9,7 @@ import {
 	type PluginBackend,
 } from "@yaa/plugin-api";
 import { createScriptedJira } from "./lib/scripted-jira.ts";
-import { createScriptedStore } from "./lib/scripted-store.ts";
+import { ACCOUNT, createScriptedStore } from "./lib/scripted-store.ts";
 
 const fakeProtocol = defineProtocol({
 	requests: {
@@ -22,7 +22,7 @@ const fakeProtocol = defineProtocol({
 const STORAGE_KEY = "connected";
 const CONNECTED_HOST = {
 	host: "demo.local",
-	account: "demo-user",
+	account: ACCOUNT,
 	state: "connected" as const,
 };
 
@@ -41,7 +41,7 @@ export const activate: PluginBackend["activate"] = ({
 		(await isConnected())
 			? {
 					state: "connected",
-					account: "demo-user",
+					account: ACCOUNT,
 					hosts: [CONNECTED_HOST],
 					details: { Mode: "Scripted dev fixture" },
 				}
@@ -108,6 +108,8 @@ export const activate: PluginBackend["activate"] = ({
 			"sc.mergeRequest": wrap(store["sc.mergeRequest"]),
 			"sc.getJobLog": wrap(store["sc.getJobLog"]),
 			"sc.getReviewComments": wrap(store["sc.getReviewComments"]),
+			"sc.submitReview": wrap(store["sc.submitReview"]),
+			"sc.replyToThread": wrap(store["sc.replyToThread"]),
 			"issues.resolveId": wrap(store["issues.resolveId"]),
 			"issues.get": wrap(store["issues.get"]),
 			"issues.list": wrap(store["issues.list"]),

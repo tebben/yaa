@@ -8,9 +8,11 @@ import type {
 	ChangeRequestState,
 	CheckJob,
 	CheckStatus,
+	DraftReviewComment,
 	Mergeability,
 	RepoTarget,
 	ReviewComment,
+	ReviewOutcome,
 	ReviewState,
 } from "@yaa/contracts/source-control";
 import {
@@ -489,4 +491,92 @@ export const resolveGlabIssueId = (input: string): string => {
 		);
 	}
 	return cleaned;
+};
+
+const glabDiffRefs = z.object({
+	diff_refs: z.object({
+		base_sha: z.string(),
+		start_sha: z.string(),
+		head_sha: z.string(),
+	}),
+	web_url: z.string(),
+});
+
+// What a merge request's comments are placed against: its diff's commits,
+// and its page.
+export const parseGlabDiffRefs = (stdout: string) => {
+	const { diff_refs, web_url } = glabDiffRefs.parse(JSON.parse(stdout));
+	return { ...diff_refs, url: web_url };
+};
+
+// A draft note on a line of the diff. GitLab places a comment on one line,
+// the last of its range.
+export const glabDraftNote = (
+	{ path, side, endLine, body }: DraftReviewComment,
+	refs: { base_sha: string; start_sha: string; head_sha: string },
+) => ({
+	note: body,
+	position: {
+		position_type: "text",
+		base_sha: refs.base_sha,
+		start_sha: refs.start_sha,
+		head_sha: refs.head_sha,
+		old_path: path,
+		new_path: path,
+		...(side === "old" ? { old_line: endLine } : { new_line: endLine }),
+	},
+});
+
+// Publishing the drafts: the summary, and the reviewer state that asks for
+// changes. Approving is a call of its own.
+export const glabBulkPublish = (outcome: ReviewOutcome, body: string) => ({
+	...(body.trim() === "" ? {} : { note: body }),
+	...(outcome === "requestChanges"
+		? { reviewer_state: "requested_changes" }
+		: {}),
+});
+
+const glabReviewers = z.array(
+	z.object({ user: z.object({ username: z.string() }), state: z.string() }),
+);
+
+// GitLab records a request for changes as a plain review on tiers without
+// it or for someone who may not approve, and says so only in the reviewer
+// list.
+export const recordedOutcome = (
+	stdout: string,
+	username: string,
+): ReviewOutcome =>
+	glabReviewers
+		.parse(JSON.parse(stdout))
+		.some(
+			(one) =>
+				one.user.username === username && one.state === "requested_changes",
+		)
+		? "requestChanges"
+		: "comment";
+
+const glabNote = z.object({
+	id: z.union([z.number(), z.string()]),
+	author: z.object({ username: z.string() }).nullable().optional(),
+	body: z.string(),
+	created_at: z.string(),
+});
+
+// A reply as GitLab returns it, in the discussion it was posted to.
+export const parseGlabReply = (
+	stdout: string,
+	threadId: string,
+	place: Pick<ReviewComment, "path" | "side" | "startLine" | "endLine">,
+): ReviewComment => {
+	const note = glabNote.parse(JSON.parse(stdout));
+	return {
+		id: String(note.id),
+		threadId,
+		author: note.author?.username ?? "unknown",
+		body: note.body,
+		...place,
+		resolved: false,
+		createdAt: timestamp(note.created_at) ?? 0,
+	};
 };

@@ -64,6 +64,15 @@ export const editorTarget = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("diff"), path: z.string(), section: gitSection }),
 	// A conflicted file, to resolve.
 	z.object({ kind: z.literal("merge"), path: z.string() }),
+	// What the branch changed in a file since its base, the merge-base with
+	// its target: the base's text against the worktree's file, which can be
+	// edited.
+	z.object({
+		kind: z.literal("branch"),
+		path: z.string(),
+		originalPath: z.string().optional(),
+		base: commitHash,
+	}),
 	// What a commit did to a file, against its parent; read-only.
 	z.object({
 		kind: z.literal("commit"),
@@ -72,6 +81,9 @@ export const editorTarget = z.discriminatedUnion("kind", [
 		commit: commitHash,
 		parent: commitHash.nullable(),
 	}),
+	// The worktree's review report as read-only Markdown, kept up to date as
+	// the review changes.
+	z.object({ kind: z.literal("report") }),
 ]);
 
 // How the two sides of a conflict clash; `current` and `incoming` are the
@@ -96,6 +108,40 @@ export const gitChange = z.object({
 	unstaged: gitChangeKind.nullable(),
 	// For an unmerged file.
 	conflict: gitConflict.optional(),
+});
+
+// Where a branch left its target: the target's name, the ref read for it
+// (its remote copy when there is one) and the merge-base commit.
+export const branchBase = z.object({
+	target: z.string(),
+	ref: z.string(),
+	commit: commitHash,
+});
+
+// A file the branch changed since its base, uncommitted changes included,
+// with the lines added and removed; null for a binary file.
+export const branchChange = z.object({
+	path: z.string(),
+	originalPath: z.string().optional(),
+	kind: z.enum([
+		"added",
+		"modified",
+		"deleted",
+		"renamed",
+		"copied",
+		"typeChanged",
+		// New and not yet tracked: its lines are not counted.
+		"untracked",
+	]),
+	added: z.number().int().nonnegative().nullable(),
+	removed: z.number().int().nonnegative().nullable(),
+});
+
+// The branch's changes since its base; no base on the target itself, or
+// when the target cannot be found.
+export const branchChanges = z.object({
+	base: branchBase.nullable(),
+	files: z.array(branchChange),
 });
 
 export const dirEntry = z.object({
@@ -146,6 +192,9 @@ export type GitSource = z.infer<typeof gitSource>;
 export type GitRevision = z.infer<typeof gitRevision>;
 export type GitConflict = z.infer<typeof gitConflict>;
 export type EditorTarget = z.infer<typeof editorTarget>;
+export type BranchBase = z.infer<typeof branchBase>;
+export type BranchChange = z.infer<typeof branchChange>;
+export type BranchChanges = z.infer<typeof branchChanges>;
 export type DirEntry = z.infer<typeof dirEntry>;
 export type FileContent = z.infer<typeof fileContent>;
 export type FileBytes = z.infer<typeof fileBytes>;

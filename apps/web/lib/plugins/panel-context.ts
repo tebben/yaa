@@ -12,6 +12,8 @@ import { createPanelAgents } from "./panel-agents.ts";
 import { createPanelAnnotations } from "./panel-annotations.ts";
 import type { PanelHandlers } from "./panel-handlers.ts";
 import { createPanelLogs } from "./panel-logs.ts";
+import { createPanelReview } from "./panel-review.ts";
+import type { SelectedAnnotations } from "./selected-annotations.ts";
 import type { ShownFiles } from "./shown-files.ts";
 import { createViewContext, type ViewContextOptions } from "./view-context.ts";
 
@@ -25,6 +27,8 @@ type PanelContextOptions = Omit<ViewContextOptions, "view"> & {
 	pick(source: PickSource): void;
 	providers(): Promise<readonly PluginProvider[]>;
 	shownFiles: ShownFiles;
+	selectedAnnotations: SelectedAnnotations;
+	showPanel(kind: string): void;
 	frame: PanelFrame;
 	kind: string;
 };
@@ -39,6 +43,8 @@ export const createPanelContext = ({
 	pick,
 	providers,
 	shownFiles,
+	selectedAnnotations,
+	showPanel,
 	frame,
 	kind,
 	...view
@@ -76,7 +82,10 @@ export const createPanelContext = ({
 			worktree: worktree.id,
 			files: shared.files,
 			track,
+			selected: selectedAnnotations,
 		}),
+		review: createPanelReview({ core, worktree: worktree.id, track }),
+		showPanel,
 		async pickFiles() {
 			return (await client.request("dialog.pickFiles", {})).paths;
 		},

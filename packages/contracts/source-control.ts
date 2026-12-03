@@ -104,6 +104,19 @@ export const reviewComment = z.object({
 	url: z.string().optional(),
 });
 
+// How a posted review ends: a comment, or approving or asking for changes,
+// which hosts refuse on one's own request.
+export const reviewOutcome = z.enum(["comment", "approve", "requestChanges"]);
+
+// A comment of a posted review, on lines of the request's diff at its head.
+export const draftReviewComment = z.object({
+	path: z.string().min(1),
+	side: z.enum(["old", "new"]),
+	startLine: z.number().int().positive(),
+	endLine: z.number().int().positive(),
+	body: z.string().min(1),
+});
+
 // The polling cache's resource that holds a repository's requests, open and
 // settled, as `sc.listRequests` with state `all` returns them. The app, core
 // and the pull requests plugin share it, so one poll serves them all.
@@ -169,6 +182,31 @@ export const sourceControlProtocol = defineProtocol({
 			}),
 			result: z.object({ comments: z.array(reviewComment) }),
 		},
+		// Posts one review, its comments together with its body and outcome,
+		// on the request at `headSha`. `outcome` is what the host recorded,
+		// which can be less than what was asked.
+		"sc.submitReview": {
+			params: z.object({
+				repo: repoTarget,
+				number: z.number().int().positive(),
+				headSha: z.string().min(1),
+				outcome: reviewOutcome,
+				body: z.string(),
+				comments: z.array(draftReviewComment),
+			}),
+			result: z.object({ url: z.string(), outcome: reviewOutcome }),
+		},
+		// Replies in the thread of a review comment.
+		"sc.replyToThread": {
+			params: z.object({
+				repo: repoTarget,
+				number: z.number().int().positive(),
+				commentId: z.string().min(1),
+				threadId: z.string().optional(),
+				body: z.string().min(1),
+			}),
+			result: z.object({ comment: reviewComment }),
+		},
 	},
 	events: {},
 });
@@ -184,4 +222,6 @@ export type CheckStatus = z.infer<typeof checkStatus>;
 export type CheckJob = z.infer<typeof checkJob>;
 export type ChangeRequest = z.infer<typeof changeRequest>;
 export type ReviewComment = z.infer<typeof reviewComment>;
+export type ReviewOutcome = z.infer<typeof reviewOutcome>;
+export type DraftReviewComment = z.infer<typeof draftReviewComment>;
 export type SourceControlProtocol = typeof sourceControlProtocol;

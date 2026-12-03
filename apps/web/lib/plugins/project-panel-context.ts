@@ -27,8 +27,8 @@ type ProjectPanelContextOptions = Omit<
 		project: string,
 		listener: (snapshot: ProjectSnapshot) => void,
 	): Disposable;
-	openWorktree(worktree: string): void;
-	createWorktreeFromRef(branch: string, ref: string): void;
+	openWorktree(worktree: string, command?: string): void;
+	createWorktreeFromRef(branch: string, ref: string, command?: string): void;
 	createWorktreeFromIssue(issue: IssueSummary): void;
 	chooseConnectors(): void;
 	providers(): Promise<readonly PluginProvider[]>;

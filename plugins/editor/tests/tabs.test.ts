@@ -10,12 +10,14 @@ import {
 	type TabsState,
 	tabLabels,
 	targetKey,
+	targetPath,
 	writable,
 } from "../tabs.ts";
 
 const file = (path: string) => ({ kind: "file" as const, path });
 const key = (path: string) => targetKey(file(path));
-const paths = (tabs: TabsState) => tabs.open.map((tab) => tab.target.path);
+const paths = (tabs: TabsState) =>
+	tabs.open.map((tab) => targetPath(tab.target));
 const three = ["a", "b", "c"].reduce(
 	(tabs, path) => openTab(tabs, file(path), true),
 	NO_TABS,
@@ -104,5 +106,16 @@ describe("tabs", () => {
 			{ path: "y/index.ts", name: "index.ts", folder: "y" },
 			{ path: "y/a.ts", name: "a.ts", folder: undefined },
 		]);
+	});
+
+	it("opens and closes the read-only review report tab", () => {
+		const report = { kind: "report" } as const;
+		expect(writable(report)).toBe(false);
+		const tabs = openTab(openTab(NO_TABS, file("a.ts"), true), report, true);
+		expect(tabs.open).toHaveLength(2);
+		expect(tabs.active).toBe(targetKey(report));
+		expect(closeTab(tabs, targetKey(report)).active).toBe(
+			targetKey(file("a.ts")),
+		);
 	});
 });

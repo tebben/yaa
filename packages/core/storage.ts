@@ -52,6 +52,10 @@ export {
 	type ProjectConnectorStore,
 } from "./lib/storage/project-connector-store.ts";
 export {
+	createReviewStore,
+	type ReviewStore,
+} from "./lib/storage/review-store.ts";
+export {
 	createSecretStore,
 	type SecretCipher,
 	type SecretStore,

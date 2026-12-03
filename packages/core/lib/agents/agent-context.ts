@@ -6,6 +6,7 @@ import {
 	resolveToggle,
 	setToggle,
 	YAA_SERVER,
+	type YaaServerState,
 } from "@yaa/contracts/agent-context";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
@@ -132,6 +133,12 @@ export const createAgentContext = ({
 					),
 				),
 			);
+		},
+		yaaServer(worktree: string): YaaServerState {
+			if (!yaaTools()) return "setting";
+			return resolveToggle(toggles(worktree), "mcpServers", YAA_SERVER).enabled
+				? "on"
+				: "switched";
 		},
 		// A provider that lists nothing has its agent load what its
 		// configuration says.

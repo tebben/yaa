@@ -5,6 +5,7 @@ import ExternalLink from "@lucide/svelte/icons/external-link";
 import GitMerge from "@lucide/svelte/icons/git-merge";
 import Info from "@lucide/svelte/icons/info";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+import ScanSearch from "@lucide/svelte/icons/scan-search";
 import { Button, Icon, IconButton, Select } from "@yaa/ui";
 import {
 	MERGE_METHODS,
@@ -82,6 +83,12 @@ const merging = $derived(primary?.kind === "merge" && pr.confirming);
 			{:else}
 				<span class="grow"></span>
 			{/if}
+			<IconButton
+				icon={ScanSearch}
+				label="Review this branch"
+				shortcut={keys("pull-requests.request.review")}
+				onclick={pr.reviewBranch}
+			/>
 			<IconButton
 				icon={Copy}
 				label="Copy link"

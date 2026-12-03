@@ -82,6 +82,14 @@ export const createWorkbench = (core: CoreConnection) => {
 		await views.whenOpen(worktreeId);
 		await tick();
 	};
+	// Runs a worktree panel's command once the worktree's grid is there.
+	const runIn = (project: string, worktree: string, command?: string) => {
+		if (command === undefined) return;
+		prepareWorktree(project, worktree).then(
+			() => commands.run(command),
+			(reason: unknown) => report(errorMessage(reason)),
+		);
+	};
 	const lists = createListViews();
 	const plugins = createPlugins({
 		core,
@@ -118,8 +126,10 @@ export const createWorkbench = (core: CoreConnection) => {
 			openSection("settings");
 		},
 		finishWorktree: (project, worktree) => worktrees.finish(project, worktree),
-		createWorktreeFromRef: (project, branch, ref) =>
-			worktrees.createFromRef(project, branch, ref),
+		createWorktreeFromRef: (project, branch, ref, command) =>
+			worktrees.createFromRef(project, branch, ref, (worktree) =>
+				runIn(project, worktree, command),
+			),
 		createWorktreeFromIssue: (project, issue) =>
 			worktrees.createFromIssue(project, issue),
 		chooseConnectors: (project) => openProjectSettings(project),
@@ -127,15 +137,18 @@ export const createWorkbench = (core: CoreConnection) => {
 		overviewDock: (id) => overview.docks.get(id),
 		watchProject: (projectId, listener) =>
 			projects.watchProject(projectId, listener),
-		openProjectWorktree(projectId, worktreeId) {
+		openProjectWorktree(projectId, worktreeId, command) {
 			const found = projects.projects
 				.find(({ id }) => id === projectId)
 				?.worktrees.find(({ id }) => id === worktreeId);
 			if (found === undefined) return;
 			if (found.settled) {
-				worktrees.reopen(projectId, found.id);
+				worktrees.reopen(projectId, found.id, () =>
+					runIn(projectId, found.id, command),
+				);
 			} else {
 				projects.go({ project: projectId, worktree: found.id });
+				runIn(projectId, found.id, command);
 			}
 			openSection("projects");
 		},
@@ -147,6 +160,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		pick: (source) => palette.pick(source),
 		keysFor: (command) => commands.keysFor(command),
+		runCommand: (command) => commands.run(command),
 		sections: {
 			activeId: () => sections.activeId,
 			show: (id) => openSection(id),

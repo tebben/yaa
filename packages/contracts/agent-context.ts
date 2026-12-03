@@ -10,6 +10,11 @@ export const contextKind = z.enum(["mcpServers", "skills"]);
 // The MCP server yaa itself adds to every session, which carries its tools.
 export const YAA_SERVER = "yaa";
 
+// Whether core adds its `yaa` server to a worktree's sessions: on, off by the
+// `agents.yaaTools` setting, or switched off at a layer.
+export const yaaServerState = z.enum(["on", "setting", "switched"]);
+export type YaaServerState = z.infer<typeof yaaServerState>;
+
 // The app's default, the project's, and the worktree's own.
 export const contextLayer = z.enum(["app", "project", "worktree"]);
 

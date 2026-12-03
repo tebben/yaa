@@ -26,7 +26,7 @@ A view is a named grid of panels (`docs/decisions/0069-views.md`).
 - **Showing:** a click, Alt 1 to 9 by place, or Space V and the number. Space V lists the views by name. Alt 0 shows the view shown before.
 - **Managing:** a view's context menu has Rename, Duplicate, Move left, Move right, Reset layout, Delete view and New view. A double click renames, and dragging moves a view. The commands act on the view on screen: Space V then N new, R rename, C duplicate, D delete, [ and ] move, 0 reset. New and Rename ask in the palette. Reset gives a view its preset's layout again, or empties one made without a preset.
 - **Deleting:** acts at once; the footer offers Undo for ten seconds, which puts the view back in its place with its panels as they were. A project's only view cannot be deleted.
-- **Presets:** Code (a narrow column of files over changes, the editor over a short terminal in half the width, chat on the right in a third), Review (changes, editor, chat) and Agent (chat, with the editor over the terminal). A new view starts empty or from a preset.
+- **Presets:** Code (a narrow column of files over changes, the editor over a short terminal in half the width, chat on the right in a third), Review (the review panel over changes in a column, the editor in about half the width, chat over the pull request on the right, `14-review.md`) and Agent (chat, with the editor over the terminal). A new view starts empty or from a preset.
 - **Empty view:** a view without panels shows its name, an Add panel button and the presets in the grid's place. Moving focus to the grid lands on the button.
 - Attention marks on views whose panels need the user arrive with the panels that report it. Lands in: M4 (proposed).
 
@@ -111,7 +111,7 @@ Each follows the leader. A capital is the letter with Shift. A panel's own keys 
 | l layout | a add panel, g go to panel, s then h j k l add a panel on that side; h j k l focus; H J K L resize; n next tab, p previous tab; z full screen, x close panel |
 | m MCP and skills | m go to panel, r read again, l choose where to switch |
 | p project | a add, d remove from the list, s search |
-| r review | r go to panel, a annotate the selected lines, s send the open annotations; in the review panel: e edit, x resolve or reopen, d delete |
+| r review | r go to panel, a annotate the selected lines, q ask about them, s send the open ones to fix, v start review, n and p next and previous annotation, o open the report (the panel's own keys in `14-review.md`) |
 | s search | s in files, p projects, c commands |
 | t terminal | t focus, n new, x close, j next, k previous, y copy selection |
 | tab sections | 1 to 9 show a section in rail order, tab previous section, g go to section, [ and ] step rail, p Projects, s Settings |

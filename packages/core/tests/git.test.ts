@@ -3,6 +3,7 @@ import {
 	createGitService,
 	mainWorktree,
 	outputTail,
+	parseBranchChanges,
 	parseBranches,
 	parseCommitFiles,
 	parseIgnoredFiles,
@@ -243,5 +244,47 @@ describe("git service", () => {
 			return "main\n";
 		});
 		await expect(local.defaultBranch("/r")).resolves.toBe("main");
+	});
+});
+
+describe("parseBranchChanges", () => {
+	it("reads kinds, renames and line counts, binary files without counts", () => {
+		const nameStatus = [
+			"M",
+			"src/a.ts",
+			"A",
+			"src/new.ts",
+			"R087",
+			"src/old.ts",
+			"src/moved.ts",
+			"D",
+			"logo.png",
+			"",
+		].join("\0");
+		const numstat = [
+			"3\t1\tsrc/a.ts",
+			"10\t0\tsrc/new.ts",
+			"2\t2\t",
+			"src/old.ts",
+			"src/moved.ts",
+			"-\t-\tlogo.png",
+			"",
+		].join("\0");
+		expect(parseBranchChanges(nameStatus, numstat)).toEqual([
+			{ path: "src/a.ts", kind: "modified", added: 3, removed: 1 },
+			{ path: "src/new.ts", kind: "added", added: 10, removed: 0 },
+			{
+				path: "src/moved.ts",
+				originalPath: "src/old.ts",
+				kind: "renamed",
+				added: 2,
+				removed: 2,
+			},
+			{ path: "logo.png", kind: "deleted", added: null, removed: null },
+		]);
+	});
+
+	it("reads nothing from an empty diff", () => {
+		expect(parseBranchChanges("", "")).toEqual([]);
 	});
 });

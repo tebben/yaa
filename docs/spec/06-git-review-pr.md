@@ -2,7 +2,7 @@
 
 ## Git panel, diffs and annotations
 
-Lands in: M3.
+Lands in: M3. Branch changes, the `base` side, authors, threads and file or change anchors: M5 (`docs/decisions/0092-reviews-with-an-agent.md`).
 
 The git panel is a built-in plugin that uses the `git` CLI through the core's git service.
 
@@ -12,8 +12,9 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 - The two groups are sections with a heading, a count and a fold. The staged one shows only while something is staged. A heading's buttons stage all and discard all unstaged changes, or unstage all; the top heading also switches between list and tree.
 - A row is one line: file icon, name, in a list the folder after it, and the status letter in its state's colour. Names too long for the panel are cut off, never wrapped. In a tree, folders come first, fold, and share a row with a folder that is all they hold. A row's discard and stage buttons show while it is hovered or focused, as a heading's buttons do.
 - Discard affects only the selected staged or unstaged changes and asks for confirmation. If the staged changes cannot be removed without disturbing unstaged edits, discard fails without changing them. An unstaged diff's worktree side is editable.
-- Keys, while the git panel is focused: the list keys move between the changes, Enter opens one, S stages or unstages the selected file or folder, D discards it after asking, A stages all, T switches between list and tree, Ctrl G generates the commit message, and Ctrl Enter commits.
+- Keys, while the git panel is focused: the list keys move between the changes, Enter opens one, S stages or unstages the selected file or folder, D discards it after asking, A stages all, Q asks the review's agent about the selected file (`14-review.md`), T switches between list and tree, Ctrl G generates the commit message, and Ctrl Enter commits.
 - Clicking a file opens its diff as a tab in the editor area (Monaco diff editor). A single click opens a reusable preview tab, and a second click or an edit pins it.
+- **Branch changes:** a folded section under the uncommitted ones lists what the branch changed since its base, committed or not, new files git does not track yet included (their lines are not counted), the merge-base with its target (`14-review.md`), with lines added and removed per file and a count of open annotations. A file opens as a diff from the base to the worktree. B folds and unfolds it. Stage and discard do not apply there.
 
 **Remotes and branches** (`docs/decisions/0072-sync-conflicts-and-the-commit-graph.md`)
 
@@ -54,10 +55,10 @@ Annotations turn review into a loop with the agent. Core stores them and knows e
    - The `+` the gutter shows at the line under the pointer annotates that line, or the selected lines when it is one of them. Ctrl Shift A, or Space, R, A, annotates the selection, or the cursor's line, on the side of a diff that has focus, else the new side.
    - The comment is written in a box under the code, naming the file, lines and side: Ctrl Enter or its button adds it, Escape or Cancel drops it. As in any text field, the first Escape leaves the text and the next one closes the box.
    - Annotated lines are tinted and marked in the gutter, with the state and comment under the last of them. Resolved ones are not drawn, and a stale one shows where it was, marked stale. In a diff the narrow, inline view shows only the new side's (`docs/decisions/0071-annotations.md`).
-2. Each annotation stores the file, line range, side (old or new), a snippet of the surrounding code, the text, and a state (open, sent, resolved). The old side also names where its text is, HEAD or the index (`docs/decisions/0071-annotations.md`).
-3. A review panel lists all annotations for the worktree. A key sends the open ones, stale ones included and marked so, to the active chat as one structured message: file and lines, the snippet, and the comment. They become sent once the chat takes it; without a chat, or while its turn runs, nothing is sent and the panel says why.
-   - It is a built-in plugin of its own. A row has the file name, line and side, the state, and the comment, ordered by file and line. Clicking one shows its lines: the file for the new side, the diff the old side is in. A click previews, Enter moves into the editor and a double click keeps the tab. A row's buttons edit, resolve or reopen, and delete, which asks first. The button at the foot sends the open ones.
-   - Keys, while the panel is focused: the list keys move between the annotations, Enter opens one, S sends the open ones, E edits, R resolves or reopens and D deletes after asking. While editing, Ctrl Enter saves and Escape cancels.
+2. Each annotation stores the file, line range, side (old or new), a snippet of the surrounding code, the text, and a state (open, sent, resolved). The old side also names where its text is, HEAD or the index (`docs/decisions/0071-annotations.md`), or, in a review, the base commit.
+   - In M5 (`14-review.md`): an author (you, an agent with its provider, or a reviewer on the host), a thread of replies under the comment, and an anchor that is lines, a whole file or the whole change. A finding, an agent's annotation in a review, adds an axis, a weight, a title, a suggested change and the dismissed state.
+3. The review panel (`14-review.md`) lists all annotations for the worktree. Without a review, a key sends the open ones, stale ones included and marked so, to the active chat as one structured message: file and lines, the snippet, and the comment. They become sent once the chat takes it; without a chat, or while its turn runs, nothing is sent and the panel says why. With a review they go to its chat, queued while its turn runs.
+   - It is a built-in plugin of its own; its rows, cards and keys are in `14-review.md`, which replaced the M3 list.
 4. When the agent edits the file, annotations are re-anchored by matching the stored snippet. When that fails, the annotation is marked stale instead of silently moving, and found again if its lines come back. Core does this while a panel that shows annotations is open, and whenever it reads or sends them.
 
 **Commit**
@@ -67,7 +68,7 @@ Annotations turn review into a loop with the agent. Core stores them and knows e
 
 ## Pull and merge requests
 
-Lands in: M4. Review comments as annotations: Later.
+Lands in: M4. Review comments as annotations: M5 (proposed, `14-review.md`).
 
 A pull requests plugin, built on the source-control connector of the project's remote (`04-connectors.md`), covers the path from a finished worktree to a merged change. GitHub and GitLab implement the same interface, so the plugin has no host-specific code. In code and docs both are a **change request**; the UI uses the host's own words: pull request and PR on GitHub, merge request and MR on GitLab (`docs/decisions/0084-connectors-and-issue-trackers.md`).
 
@@ -82,4 +83,4 @@ A pull requests plugin, built on the source-control connector of the project's r
 - **Done on merge:** core watches the requests of each project's repository through the polling cache, and when the latest request of a worktree's branch is merged it marks the worktree done, as the user does, once while core runs. If it saw the request open before, the app also offers to finish the worktree, in a card above the footer; starting the app with an old merge marks the worktree without asking again.
 - **Surfacing:** the left menu's badge and the Worktrees panel's request cell read the same cache at background priority, so a request nobody looks at is polled slowly; the footer chip and the panel poll fast while checks run.
 
-**Review comments:** reviewer comments on a pull request are pulled in through the connector and shown as annotations in the diff, marked as coming from the reviewer, so they can be sent to the agent the same way as your own.
+**Review comments:** reviewers' comments come in as annotations by their author, replies go back to the host, and the user publishes a review from the review panel (`14-review.md`).

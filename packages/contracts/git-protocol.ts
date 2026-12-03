@@ -12,6 +12,7 @@ import {
 	repoState,
 } from "./git.ts";
 import {
+	branchChanges,
 	commitHash,
 	fileContent,
 	gitAction,
@@ -75,6 +76,12 @@ export const gitRequests = {
 		result: z.object({ message: z.string() }),
 	},
 	// The subjects of the branch's commits that `target` lacks, oldest first.
+	// What the branch changed since it left `target`, the project's default
+	// branch when left out (docs/spec/06-git-review-pr.md).
+	"git.branchChanges": {
+		params: z.object({ ...inWorktree, target: z.string().min(1).optional() }),
+		result: branchChanges,
+	},
 	"git.branchSubjects": {
 		params: z.object({ ...inWorktree, target: z.string().min(1) }),
 		result: z.object({ subjects: z.array(z.string()) }),

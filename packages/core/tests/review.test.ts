@@ -1,0 +1,732 @@
+import type { Annotation, AnnotationSource } from "@yaa/contracts/annotations";
+import type { ReviewView } from "@yaa/contracts/review";
+import type {
+	ChangeRequest,
+	ReviewComment,
+} from "@yaa/contracts/source-control";
+import { describe, expect, it } from "vitest";
+import { createAnnotations } from "../annotations.ts";
+import {
+	createReviews,
+	diffLines,
+	type HostRequest,
+	publishPlan,
+} from "../review.ts";
+import {
+	createAnnotationStore,
+	createReviewStore,
+	migrate,
+	migrations,
+	openDatabase,
+} from "../storage.ts";
+
+const BASE = "b".repeat(40);
+const HEAD = "c".repeat(40);
+
+const request = (author: string): ChangeRequest => ({
+	number: 7,
+	title: "Greet more",
+	description: "Closes #3",
+	state: "open",
+	url: "https://host/pr/7",
+	author,
+	sourceBranch: "feature",
+	targetBranch: "main",
+	fetchRef: "pull/7/head",
+	headSha: HEAD,
+	reviewState: "none",
+	mergeability: "mergeable",
+	canMerge: true,
+	checks: [],
+	createdAt: 0,
+	updatedAt: 0,
+});
+
+const DIFF = `diff --git a/a.ts b/a.ts
+--- a/a.ts
++++ b/a.ts
+@@ -1,2 +1,3 @@
+ one
++two
+ three
+`;
+
+const setUp = (
+	options: {
+		found?: HostRequest | null;
+		comments?: ReviewComment[];
+		changedSince?: (commit: string) => string[];
+		head?: () => string;
+	} = {},
+) => {
+	const db = openDatabase(":memory:");
+	migrate(db, migrations);
+	db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+		INSERT INTO worktrees VALUES ('w', 'p', 'feature', '/r', 0, 0, NULL, 'ask', NULL);`);
+	const files = new Map<string, string>([
+		["worktree:a.ts", "one\ntwo\nthree\n"],
+		[`${HEAD}:a.ts`, "one\ntwo\nthree\n"],
+		[`${BASE}:a.ts`, "one\nthree\n"],
+	]);
+	const read = async (source: AnnotationSource, path: string) =>
+		files.get(`${typeof source === "string" ? source : source.commit}:${path}`);
+	const annotations = createAnnotations({
+		store: createAnnotationStore(db),
+		read: (_worktree, source, path) => read(source, path),
+		send: async () => {},
+		changed: () => {},
+	});
+	const prompts: string[] = [];
+	const views: (ReviewView | null)[] = [];
+	const submitted: unknown[] = [];
+	const configs: unknown[] = [];
+	let working = false;
+	let workingChat: string | undefined;
+	let chatCount = 0;
+	const found =
+		options.found === undefined
+			? {
+					request: request("ann"),
+					term: "Pull request",
+					fork: false,
+					account: "me",
+				}
+			: options.found;
+	const reviews = createReviews({
+		store: createReviewStore(db),
+		annotations,
+		worktree: () => ({
+			path: "/r",
+			target: "main",
+			issue: undefined,
+			bypass: false,
+		}),
+		git: {
+			branchChanges: async () => ({
+				base: { target: "main", ref: "main", commit: BASE },
+				files: [{ path: "a.ts", kind: "modified", added: 1, removed: 0 }],
+			}),
+			subjectsSince: async () => ["Greet twice"],
+			diffBetween: async () => DIFF,
+			changedSince: async (_dir, commit) =>
+				options.changedSince?.(commit) ?? [],
+			commitOf: async (_dir, revision) => {
+				const currentHead = options.head?.() ?? HEAD;
+				return revision === "HEAD"
+					? currentHead
+					: revision === HEAD
+						? HEAD
+						: undefined;
+			},
+			read: (_dir, source, path) => read(source, path),
+		},
+		host: {
+			request: async () => found,
+			issue: async (_worktree, key) => ({
+				title: `Issue ${key}`,
+				description: "Say hi twice",
+				url: `https://host/issues/${key}`,
+			}),
+			async submit(_worktree, review) {
+				submitted.push(review);
+				return { url: "https://host/pr/7#review", outcome: "comment" as const };
+			},
+			reply: async (_worktree, reply) => ({
+				id: "r2",
+				threadId: reply.threadId,
+				author: "me",
+				body: reply.body,
+				path: "a.ts",
+				side: "new",
+				startLine: 2,
+				endLine: 2,
+				resolved: false,
+				createdAt: 5,
+			}),
+			comments: async () => options.comments ?? [],
+		},
+		agents: {
+			start: async () => `chat-${++chatCount}`,
+			async prompt(_chat, text) {
+				prompts.push(text);
+			},
+			working: (chat) => working || workingChat === chat,
+			name: (provider) => (provider === "copilot" ? "Copilot" : "Claude"),
+			provider: () => "claude",
+			async setConfig(chat, id, value) {
+				configs.push({ chat, id, value });
+			},
+			yaaServer: () => "on",
+		},
+		instructions: () => "Review it well.",
+		skill: async () => false,
+		changed: (_worktree, view) => views.push(view),
+		failed: (_worktree, what, error) => {
+			throw new Error(`${what}: ${String(error)}`);
+		},
+		now: () => 1,
+	});
+	const start = () =>
+		reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+	return {
+		reviews,
+		annotations,
+		files,
+		prompts,
+		views,
+		submitted,
+		configs,
+		start,
+		work: (on: boolean) => {
+			working = on;
+		},
+		setWorkingChat: (chat: string | undefined) => {
+			workingChat = chat;
+		},
+	};
+};
+
+describe("a review", () => {
+	it("finds what it compares with, and what it is checked against", async () => {
+		const { reviews } = setUp();
+		const start = await reviews.prepare("w");
+		expect(start).toMatchObject({
+			base: { commit: BASE },
+			files: 1,
+			added: 1,
+			own: false,
+			tools: "on",
+			references: [
+				{ kind: "request", number: 7 },
+				{ kind: "issue", key: "3", title: "Issue 3" },
+			],
+		});
+	});
+
+	it("is the user's own without a request, or on one they opened", async () => {
+		expect((await setUp({ found: null }).reviews.prepare("w")).own).toBe(true);
+		const mine = setUp({
+			found: {
+				request: request("Me"),
+				term: "Pull request",
+				fork: false,
+				account: "me",
+			},
+		});
+		expect((await mine.reviews.prepare("w")).own).toBe(true);
+	});
+
+	it("starts one chat with the model picked, and tells it the review's facts", async () => {
+		const { reviews, prompts, configs } = setUp();
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+			config: { id: "model", value: "opus" },
+		});
+		expect(reviews.chat("w")).toBe("chat-1");
+		expect(configs).toEqual([{ chat: "chat-1", id: "model", value: "opus" }]);
+		expect(prompts).toHaveLength(1);
+		expect(prompts[0]).toContain("Review it well.");
+		expect(prompts[0]).toContain("Greet twice");
+	});
+
+	it("queues what it sends while the chat's turn runs, and sends it at its end", async () => {
+		const { reviews, annotations, prompts, start, work } = setUp();
+		await start();
+		const one = await reviews.tools.addFinding("w", {
+			path: "a.ts",
+			startLine: 2,
+			title: "Two is not enough",
+			body: "Greet three times",
+			axis: "spec",
+			weight: "must",
+		});
+		work(true);
+		await reviews.fix("w", [one.id]);
+		await reviews.ask("w", one.id, "Why three?");
+		expect(reviews.get("w")).toMatchObject({ queued: [one.id], waiting: 2 });
+		expect(prompts).toHaveLength(1);
+		expect(annotations.current("w")).toMatchObject([
+			{
+				state: "sent",
+				replies: [{ author: { kind: "you" }, text: "Why three?" }],
+			},
+		]);
+
+		work(false);
+		reviews.turnEnded("other-chat");
+		expect(prompts).toHaveLength(1);
+		reviews.turnEnded("chat-1");
+		expect(reviews.get("w")).toMatchObject({ queued: [], waiting: 0 });
+		expect(prompts).toHaveLength(2);
+		expect(prompts[1]).toContain("Greet three times");
+		expect(prompts[1]).toContain("Why three?");
+	});
+
+	it("anchors findings on the new side, the base's, a file or the whole change", async () => {
+		const { reviews, start } = setUp();
+		await start();
+		const finding = {
+			title: "T",
+			body: "B",
+			axis: "correctness",
+			weight: "could",
+		} as const;
+		const added = [
+			await reviews.tools.addFinding("w", {
+				...finding,
+				path: "a.ts",
+				startLine: 2,
+			}),
+			await reviews.tools.addFinding("w", {
+				...finding,
+				path: "a.ts",
+				startLine: 2,
+				side: "base",
+			}),
+			await reviews.tools.addFinding("w", { ...finding, path: "a.ts" }),
+			await reviews.tools.addFinding("w", finding),
+		];
+		expect(added.map(({ anchor }) => anchor)).toMatchObject([
+			{ scope: "lines", source: "worktree", snippet: { lines: ["two"] } },
+			{
+				scope: "lines",
+				source: { commit: BASE },
+				snippet: { lines: ["three"] },
+			},
+			{ scope: "file", path: "a.ts" },
+			{ scope: "change" },
+		]);
+		expect(added[0]).toMatchObject({
+			author: { kind: "agent", name: "Claude" },
+			unread: true,
+		});
+		await expect(
+			reviews.tools.addFinding("w", { ...finding, path: "a.ts", startLine: 9 }),
+		).rejects.toThrow("lines 9-9 are not in it");
+	});
+
+	it("lets the agent change only its own findings, and reply to any", async () => {
+		const { reviews, annotations, start } = setUp();
+		await start();
+		const theirs = await annotations.add("w", {
+			anchor: { scope: "change" },
+			text: "Mine",
+		});
+		await expect(
+			reviews.tools.updateFinding("w", { id: theirs.id, body: "Changed" }),
+		).rejects.toThrow("Only your own findings");
+		await reviews.tools.reply("w", theirs.id, "Fair point");
+		await reviews.tools.updateFinding("w", {
+			id: theirs.id,
+			state: "resolved",
+		});
+		expect(annotations.current("w")).toMatchObject([
+			{
+				text: "Mine",
+				state: "resolved",
+				replies: [{ author: { kind: "agent" }, text: "Fair point" }],
+			},
+		]);
+	});
+
+	it("publishes picked findings inline where the request's diff shows their lines", async () => {
+		const { reviews, start, submitted } = setUp();
+		await start();
+		const inline = await reviews.tools.addFinding("w", {
+			path: "a.ts",
+			startLine: 2,
+			title: "Name",
+			body: "Say why",
+			axis: "standards",
+			weight: "could",
+			suggestion: "two // twice",
+		});
+		const whole = await reviews.tools.addFinding("w", {
+			title: "Tests",
+			body: "None added",
+			axis: "correctness",
+			weight: "must",
+		});
+		expect(await reviews.plan("w", [inline.id, whole.id])).toEqual({
+			inline: [inline.id],
+			summary: [{ id: whole.id, why: "change" }],
+			needsPush: false,
+		});
+		expect(
+			await reviews.publish(
+				"w",
+				[inline.id, whole.id],
+				"requestChanges",
+				"See",
+			),
+		).toEqual({ url: "https://host/pr/7#review", verdict: "comment" });
+		expect(submitted).toMatchObject([
+			{
+				number: 7,
+				headSha: HEAD,
+				outcome: "requestChanges",
+				comments: [
+					{
+						path: "a.ts",
+						side: "new",
+						startLine: 2,
+						body: "**Name**\n\nSay why\n\n```suggestion\ntwo // twice\n```",
+					},
+				],
+			},
+		]);
+		expect(reviews.get("w")).not.toBeNull();
+	});
+
+	it("publishes only a comment on the user's own request", async () => {
+		const { reviews, start } = setUp({
+			found: {
+				request: request("me"),
+				term: "Pull request",
+				fork: false,
+				account: "me",
+			},
+		});
+		await start();
+		await expect(reviews.publish("w", [], "approve", "Fine")).rejects.toThrow(
+			"only comments on your own request",
+		);
+	});
+
+	it("shows reviewers' threads as their annotations, once", async () => {
+		const comment = (extra: Partial<ReviewComment>): ReviewComment => ({
+			id: "c1",
+			threadId: "t1",
+			author: "bob",
+			body: "Why two?",
+			path: "a.ts",
+			side: "new",
+			startLine: 2,
+			endLine: 2,
+			resolved: false,
+			createdAt: 1,
+			...extra,
+		});
+		const { reviews, annotations, start } = setUp({
+			comments: [
+				comment({}),
+				comment({ id: "c2", author: "ann", body: "Agreed", createdAt: 2 }),
+				comment({ id: "c3", threadId: "t3", author: "me", body: "My own" }),
+			],
+		});
+		await start();
+		// The panel reads them as starting does.
+		await Promise.all([reviews.syncComments("w"), reviews.syncComments("w")]);
+		expect(annotations.current("w")).toMatchObject([
+			{
+				author: { kind: "reviewer", login: "bob" },
+				thread: "t1",
+				anchor: { scope: "lines", startLine: 2 },
+				replies: [
+					{ author: { kind: "reviewer", login: "ann" }, text: "Agreed" },
+				],
+			},
+		]);
+
+		const [thread] = annotations.current("w");
+		if (thread === undefined) throw new Error("No thread");
+		await reviews.replyToHost("w", thread.id, "Because twice");
+		expect(annotations.current("w")[0]?.replies).toMatchObject([
+			{ text: "Agreed" },
+			{ author: { kind: "you" }, text: "Because twice" },
+		]);
+	});
+
+	it("re-reviews only what changed since the last reviewed commit", async () => {
+		let currentHead = HEAD;
+		const nextHead = "d".repeat(40);
+		const { reviews, prompts, files } = setUp({
+			changedSince: () => ["a.ts"],
+			head: () => currentHead,
+		});
+		files.set("worktree:b.ts", "untouched\n");
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		expect(reviews.get("w")?.reviewedCommit).toBe(HEAD);
+		const onChanged = await reviews.tools.addFinding("w", {
+			axis: "correctness",
+			weight: "must",
+			title: "Bug in a",
+			body: "Breaks on empty input",
+			path: "a.ts",
+			startLine: 1,
+		});
+		const onUnchanged = await reviews.tools.addFinding("w", {
+			axis: "standards",
+			weight: "could",
+			title: "Nit in b",
+			body: "Rename variable",
+			path: "b.ts",
+			startLine: 1,
+		});
+		currentHead = nextHead;
+		await reviews.rereview("w");
+		const prompt = prompts.at(-1) ?? "";
+		expect(prompt).toContain(`git diff ${HEAD}...HEAD`);
+		expect(prompt).toContain(onChanged.id);
+		expect(prompt).not.toContain(onUnchanged.id);
+		expect(prompt).toContain("1 other open finding is on unchanged files");
+		expect(reviews.get("w")?.reviewedCommit).toBe(nextHead);
+	});
+
+	it("stores reproducible evidence on findings and updates", async () => {
+		const { reviews, annotations } = setUp();
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		const added = await reviews.tools.addFinding("w", {
+			axis: "correctness",
+			weight: "must",
+			title: "Null dereference",
+			body: "Crashes when empty",
+			path: "a.ts",
+			startLine: 1,
+			evidence: {
+				command: "vitest run a.test.ts",
+				output: "FAIL a.test.ts",
+				passed: false,
+			},
+		});
+		expect(added.finding?.evidence).toEqual({
+			command: "vitest run a.test.ts",
+			output: "FAIL a.test.ts",
+			passed: false,
+		});
+		await reviews.tools.updateFinding("w", {
+			id: added.id,
+			state: "resolved",
+			evidence: {
+				command: "vitest run a.test.ts",
+				output: "PASS a.test.ts",
+				passed: true,
+			},
+		});
+		expect(annotations.current("w")[0]?.finding?.evidence).toEqual({
+			command: "vitest run a.test.ts",
+			output: "PASS a.test.ts",
+			passed: true,
+		});
+	});
+
+	it("follows Send to fix with a verification turn for just those findings", async () => {
+		const { reviews, prompts } = setUp();
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		const first = await reviews.tools.addFinding("w", {
+			axis: "correctness",
+			weight: "must",
+			title: "First bug",
+			body: "Broken",
+			path: "a.ts",
+			startLine: 1,
+		});
+		const second = await reviews.tools.addFinding("w", {
+			axis: "standards",
+			weight: "could",
+			title: "Other nit",
+			body: "Keep open",
+			path: "a.ts",
+			startLine: 2,
+		});
+		await reviews.fix("w", [first.id]);
+		expect(prompts.at(-1)).toContain("Fix these review findings");
+		expect(prompts.at(-1)).toContain(first.id);
+		const chat = reviews.get("w")?.chat;
+		expect(chat).toBeDefined();
+		if (chat !== undefined) reviews.turnEnded(chat);
+		expect(prompts.at(-1)).toContain("Verify just these fixed findings");
+		expect(prompts.at(-1)).toContain(first.id);
+		expect(prompts.at(-1)).not.toContain(second.id);
+		// A second turnEnded does not verify again.
+		const count = prompts.length;
+		if (chat !== undefined) reviews.turnEnded(chat);
+		expect(prompts.length).toBe(count);
+	});
+
+	it("stores the agent's suggested reading order", async () => {
+		const { reviews } = setUp();
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		reviews.tools.setReadingOrder("w", [
+			{ path: "a.ts", risk: "high", summary: "Main entry point." },
+		]);
+		expect(reviews.get("w")?.readingOrder).toEqual([
+			{ path: "a.ts", risk: "high", summary: "Main entry point." },
+		]);
+	});
+
+	it("drafts replies for reviewers' threads and clears them when posted or discarded", async () => {
+		const { reviews, annotations, prompts } = setUp({
+			comments: [
+				{
+					id: "c1",
+					threadId: "t1",
+					author: "ann",
+					body: "Why not cache this?",
+					path: "a.ts",
+					side: "new",
+					startLine: 2,
+					endLine: 2,
+					resolved: false,
+					createdAt: 1,
+				},
+			],
+		});
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		const thread = annotations.current("w")[0];
+		expect(thread).toBeDefined();
+		if (thread === undefined) return;
+		await reviews.draftReplies("w", [thread.id]);
+		expect(prompts.at(-1)).toContain("review_draft_reply");
+		expect(prompts.at(-1)).toContain(thread.id);
+		await reviews.tools.draftReply(
+			"w",
+			thread.id,
+			"reply",
+			"Good catch, added a cache.",
+		);
+		expect(annotations.current("w")[0]?.draft).toEqual({
+			kind: "reply",
+			text: "Good catch, added a cache.",
+			at: 1,
+		});
+		await reviews.replyToHost("w", thread.id, "Good catch, added a cache.");
+		expect(annotations.current("w")[0]?.draft).toBeUndefined();
+		await reviews.tools.draftReply("w", thread.id, "fix", "Extract helper.");
+		await reviews.clearDraft("w", thread.id);
+		expect(annotations.current("w")[0]?.draft).toBeUndefined();
+	});
+
+	it("runs an independent second opinion and marks agreed findings", async () => {
+		const { reviews, annotations, prompts, setWorkingChat } = setUp();
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		const primary = await reviews.tools.addFinding("w", {
+			axis: "correctness",
+			weight: "must",
+			title: "Missing null check",
+			body: "Crashes on null",
+			path: "a.ts",
+			startLine: 2,
+		});
+		await reviews.secondOpinion("w", {
+			provider: "copilot",
+			skill: false,
+		});
+		const second = reviews.get("w")?.secondOpinion;
+		expect(second).toMatchObject({ agent: "Copilot" });
+		// The second-opinion prompt hides the first agent's findings.
+		expect(prompts.at(-1)).toContain("independent second opinion");
+		expect(prompts.at(-1)).not.toContain(primary.id);
+		if (second === undefined) return;
+		setWorkingChat(second.chat);
+		// Overlapping finding on same axis marks the existing one agreed.
+		const agreed = await reviews.tools.addFinding("w", {
+			axis: "correctness",
+			weight: "must",
+			title: "Null dereference",
+			body: "Confirmed crash on null",
+			path: "a.ts",
+			startLine: 2,
+		});
+		expect(agreed.id).toBe(primary.id);
+		expect(annotations.current("w")).toHaveLength(1);
+		expect(annotations.current("w")[0]?.finding?.agreedBy).toEqual(["Copilot"]);
+		// A distinct finding on another axis is added under the second agent.
+		const unique = await reviews.tools.addFinding("w", {
+			axis: "standards",
+			weight: "could",
+			title: "Extract helper",
+			body: "Function is long",
+			path: "a.ts",
+			startLine: 1,
+		});
+		expect(unique.author).toEqual({ kind: "agent", name: "Copilot" });
+		expect(annotations.current("w")).toHaveLength(2);
+		reviews.tools.setSummary("w", {
+			verdict: "needsChanges",
+			text: "Confirmed null bug.",
+		});
+		expect(reviews.get("w")?.secondOpinion?.summary).toEqual({
+			verdict: "needsChanges",
+			text: "Confirmed null bug.",
+		});
+		setWorkingChat(undefined);
+	});
+});
+
+describe("the lines a diff shows", () => {
+	it("are each hunk's, on both sides", () => {
+		expect(diffLines(DIFF).get("a.ts")).toEqual({
+			old: [{ start: 1, end: 2 }],
+			new: [{ start: 1, end: 3 }],
+		});
+	});
+
+	it("put a finding outside them, or on changed text, in the summary", () => {
+		const anchor: Annotation["anchor"] & { scope: "lines" } = {
+			scope: "lines",
+			path: "a.ts",
+			source: "worktree",
+			startLine: 5,
+			endLine: 5,
+			snippet: { before: [], lines: ["x"], after: [] },
+		};
+		const one: Annotation = {
+			id: "1",
+			anchor,
+			author: { kind: "you" },
+			text: "T",
+			state: "open",
+			stale: false,
+			replies: [],
+			pick: "yes",
+			unread: false,
+			at: 0,
+		};
+		const facts = {
+			lines: diffLines(DIFF),
+			base: BASE,
+			changedSinceHead: new Set<string>(),
+			needsPush: true,
+		};
+		expect(publishPlan([one], facts).summary).toEqual([
+			{ id: "1", why: "notInDiff" },
+		]);
+		expect(
+			publishPlan(
+				[{ ...one, anchor: { ...anchor, startLine: 2, endLine: 2 } }],
+				{ ...facts, changedSinceHead: new Set(["a.ts"]) },
+			).summary,
+		).toEqual([{ id: "1", why: "changed" }]);
+	});
+});

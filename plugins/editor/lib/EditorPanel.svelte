@@ -57,7 +57,7 @@ const showsText = $derived(
 		class={["code", { hidden: !showsText, result: kind === "merge" }]}
 		{@attach editor.view.attach}
 	></div>
-	{#if kind === "diff" || kind === "commit"}
+	{#if kind === "diff" || kind === "commit" || kind === "branch"}
 		<div class="code" {@attach editor.diffView.attach}></div>
 		{#if editor.diffProblem}
 			<p class="note">{editor.diffProblem}</p>
@@ -69,6 +69,10 @@ const showsText = $derived(
 		<p class="note">
 			No file is open. Pick one in the files panel, or use Go to file.
 		</p>
+	{:else if kind === "report" &&
+		editor.report.loaded &&
+		editor.report.text === undefined}
+		<p class="note">No review for this worktree.</p>
 	{:else if reason && kind === "file" && editor.read.current !== "image"}
 		<p class="note">{unreadable[reason]}</p>
 	{/if}

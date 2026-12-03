@@ -112,6 +112,7 @@ export const clickElement = async (page: Connection, element: string) => {
 		page,
 		`(() => {
 			const target = (${element});
+			if (target.disabled || target.getAttribute("aria-disabled") === "true") return false;
 			const rect = target.getBoundingClientRect();
 			return target.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
 		})()`,

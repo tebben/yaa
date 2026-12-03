@@ -69,13 +69,18 @@ export const createWorktrees = ({
 		project: string,
 		branch: string,
 		request: Promise<CreateWorktreeResult>,
+		opened?: (worktree: string) => void,
 	) => {
 		const pending = { project, branch };
 		creating = [...creating, pending];
 		request
 			.then((result) => {
-				if ("problem" in result) report(result.problem);
-				else projects.go({ project, worktree: result.worktree.id });
+				if ("problem" in result) {
+					report(result.problem);
+					return;
+				}
+				projects.go({ project, worktree: result.worktree.id });
+				opened?.(result.worktree.id);
 			}, fail)
 			.finally(() => {
 				creating = creating.filter((item) => item !== pending);
@@ -162,10 +167,14 @@ export const createWorktrees = ({
 			}, fail);
 	};
 
-	const reopen = (project: string, id: string) => {
+	const reopen = (project: string, id: string, opened?: () => void) => {
 		client.request("worktrees.reopen", { id }).then(({ problem }) => {
-			if (problem === undefined) projects.go({ project, worktree: id });
-			else report(problem);
+			if (problem !== undefined) {
+				report(problem);
+				return;
+			}
+			projects.go({ project, worktree: id });
+			opened?.();
 		}, fail);
 	};
 
@@ -193,11 +202,17 @@ export const createWorktrees = ({
 		},
 		// From a ref of origin, such as a change request's head, fetched into a
 		// new local branch.
-		createFromRef: (project: string, branch: string, ref: string) =>
+		createFromRef: (
+			project: string,
+			branch: string,
+			ref: string,
+			opened?: (worktree: string) => void,
+		) =>
 			start(
 				project,
 				branch,
 				client.request("worktrees.createFromRef", { project, branch, ref }),
+				opened,
 			),
 		createFromIssue: fromIssue,
 		// By the id of an issue, typed.

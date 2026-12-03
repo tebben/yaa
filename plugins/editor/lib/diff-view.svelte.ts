@@ -10,7 +10,7 @@ import {
 	settingsOptions,
 } from "./monaco.svelte.ts";
 import { diffScrollbarOptions } from "./scrollbar.svelte.ts";
-import { attachVim, editorTakesText } from "./vim.svelte.ts";
+import { attachVim, editorTakesText, type VimHost } from "./vim.svelte.ts";
 
 // The diff on screen: the tab it is for, and its two texts.
 type Shown = {
@@ -29,7 +29,7 @@ type Side = {
 type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
 
 export const createDiffView = (
-	save: () => void,
+	vimHost: VimHost,
 	captureKeys: PanelContext["captureKeys"],
 ) => {
 	let view = $state.raw<editor.IStandaloneDiffEditor>();
@@ -72,7 +72,7 @@ export const createDiffView = (
 	const useVim = () => {
 		for (const side of sides) {
 			if (settings?.["editor.vim"] === true) {
-				side.vim ??= attachVim(side.editor, side.status, save);
+				side.vim ??= attachVim(side.editor, side.status, vimHost);
 			} else leaveVim(side);
 		}
 		showStatus();

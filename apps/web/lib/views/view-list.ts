@@ -39,7 +39,23 @@ export const presets: readonly Preset[] = [
 	{
 		id: "review",
 		title: "Review",
-		columns: [column(1, "git"), column(1, "editor"), column(1, "chat")],
+		columns: [
+			{
+				width: 270,
+				panels: [
+					{ kind: "review", height: 65 },
+					{ kind: "git", height: 35 },
+				],
+			},
+			column(480, "editor"),
+			{
+				width: 250,
+				panels: [
+					{ kind: "chat", height: 65 },
+					{ kind: "pull-requests.request", height: 35 },
+				],
+			},
+		],
 	},
 	{
 		id: "agent",

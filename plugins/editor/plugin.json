@@ -127,6 +127,12 @@
 				"panel": "editor"
 			},
 			{
+				"id": "editor.ask",
+				"title": "Ask the agent about the selected lines",
+				"category": "Review",
+				"panel": "editor"
+			},
+			{
 				"id": "editor.annotation.save",
 				"panel": "editor"
 			},
@@ -242,6 +248,10 @@
 			{
 				"key": "ctrl+shift+a",
 				"command": "editor.annotate"
+			},
+			{
+				"key": "ctrl+shift+q",
+				"command": "editor.ask"
 			},
 			{
 				"key": "ctrl+enter",
@@ -378,6 +388,11 @@
 			{
 				"key": "leader r a",
 				"command": "editor.annotate",
+				"global": true
+			},
+			{
+				"key": "leader r q",
+				"command": "editor.ask",
 				"global": true
 			},
 			{

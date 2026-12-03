@@ -4,11 +4,15 @@ export {
 } from "./lib/agent-tools/plugin-report.ts";
 export { pluginTemplate } from "./lib/agent-tools/plugin-template.ts";
 export {
-	createPluginTools,
 	type PluginToolsOptions,
+	pluginTools,
 } from "./lib/agent-tools/plugin-tools.ts";
 export {
 	createToolServer,
 	type ToolSession,
 } from "./lib/agent-tools/tool-server.ts";
 export { typeErrors } from "./lib/agent-tools/type-errors.ts";
+export {
+	createYaaTools,
+	type ToolPart,
+} from "./lib/agent-tools/yaa-tools.ts";

@@ -1,7 +1,10 @@
 export {
 	classifyGlabError,
+	glabBulkPublish,
+	glabDraftNote,
 	glabRepoArg,
 	parseGlabAuthStatus,
+	parseGlabDiffRefs,
 	parseGlabDiscussions,
 	parseGlabIssueCounts,
 	parseGlabIssueDetail,
@@ -11,6 +14,8 @@ export {
 	parseGlabMergeRequest,
 	parseGlabMergeRequestList,
 	parseGlabPipelineJobs,
+	parseGlabReply,
 	parseGlabVersion,
+	recordedOutcome,
 	resolveGlabIssueId,
 } from "./lib/parsers.ts";

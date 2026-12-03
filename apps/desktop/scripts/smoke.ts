@@ -51,6 +51,7 @@ import {
 	createAndFinishWorktree,
 	openProject,
 } from "./smoke/projects.ts";
+import { useReview } from "./smoke/review.ts";
 import { useSearch } from "./smoke/search.ts";
 import { useSettings } from "./smoke/settings.ts";
 import {
@@ -132,6 +133,10 @@ try {
 	await useAnnotations(first.page, join(dataDir, "repo"));
 	console.log(
 		"Annotations on a file and a diff followed their lines and were sent to the chat from the review panel.",
+	);
+	await useReview(first.page, dataDir);
+	console.log(
+		"A review by the fake agent wrote findings and a summary, which were fixed.",
 	);
 	const streamed = await streamInWorktree(first.page);
 	// The files panel the main checkout opened is the project's view's.

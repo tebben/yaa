@@ -63,6 +63,18 @@
 				"panel": "pull-requests.request"
 			},
 			{
+				"id": "pull-requests.list.review",
+				"title": "Review the request",
+				"category": "Project",
+				"panel": "pull-requests"
+			},
+			{
+				"id": "pull-requests.request.review",
+				"title": "Review this branch",
+				"category": "Git",
+				"panel": "pull-requests.request"
+			},
+			{
 				"id": "pull-requests.list.refresh",
 				"title": "Refresh the pull or merge requests",
 				"category": "Project",
@@ -101,6 +113,16 @@
 			{
 				"key": "escape",
 				"command": "pull-requests.request.cancel",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "v",
+				"command": "pull-requests.list.review",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "v",
+				"command": "pull-requests.request.review",
 				"when": "!inputFocus"
 			},
 			{

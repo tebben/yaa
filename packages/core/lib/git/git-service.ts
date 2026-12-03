@@ -6,6 +6,7 @@ import type {
 } from "@yaa/contracts/git";
 import type { BranchStatus } from "@yaa/contracts/projects";
 import type {
+	BranchChanges,
 	GitFiles,
 	IgnoredFiles,
 	LastChange,
@@ -14,6 +15,7 @@ import { createActions, type RunContext } from "./actions.ts";
 import { createHistory, type History } from "./history.ts";
 import { createNetworkTasks } from "./network-tasks.ts";
 import { readOperation } from "./operation.ts";
+import { parseBranchChanges } from "./parse-branch-changes.ts";
 import { parseBranches } from "./parse-branches.ts";
 import { parseFiles, parseIgnoredFiles, splitNul } from "./parse-files.ts";
 import { parseStatus } from "./parse-status.ts";
@@ -68,6 +70,10 @@ export type GitService = WorktreeChanges &
 			dir: string,
 			target: string,
 		): Promise<{ subjects: string[]; patch: string }>;
+		// What the checkout changed since it left `target`, uncommitted changes
+		// included: against the target's remote copy when there is one. No base
+		// while the checkout is on the target, or the target is not there.
+		branchChanges(dir: string, target: string): Promise<BranchChanges>;
 		// Tracked and untracked files, ignored ones left out.
 		files(dir: string): Promise<GitFiles>;
 		// The ignored files and folders; a folder ends with `/` and stands for
@@ -93,6 +99,14 @@ export type GitService = WorktreeChanges &
 		): Promise<{ remote: string; branch: string } | undefined>;
 		// The URL configured for `remote` (default `origin`), or undefined.
 		remoteUrl(dir: string, remote?: string): Promise<string | undefined>;
+		// The commit a revision names; undefined when it names none here.
+		commitOf(dir: string, revision: string): Promise<string | undefined>;
+		// The subjects of the commits after `commit` up to HEAD, oldest first.
+		subjectsSince(dir: string, commit: string): Promise<string[]>;
+		// The unified diff from one commit to another, as a review of a change
+		// request shows it: from where `to` left `from`.
+		diffBetween(dir: string, from: string, to: string): Promise<string>;
+		changedSince(dir: string, commit: string): Promise<string[]>;
 	};
 
 // How many ignored files are listed: enough for Go to file, and few enough to
@@ -197,6 +211,69 @@ export const createGitService = (
 			return {
 				subjects: subjects.split("\n").filter(Boolean),
 				patch,
+			};
+		},
+		commitOf: (dir, revision) =>
+			found(
+				run(dir, ["rev-parse", "--verify", "--quiet", `${revision}^{commit}`]),
+			),
+		subjectsSince: async (dir, commit) =>
+			(await run(dir, ["log", "--reverse", "--format=%s", `${commit}..HEAD`]))
+				.split("\n")
+				.filter((line) => line !== ""),
+		diffBetween: (dir, from, to) =>
+			run(dir, [
+				"diff",
+				"--no-ext-diff",
+				"--no-color",
+				"-M",
+				`${from}...${to}`,
+			]),
+		async changedSince(dir, commit) {
+			const [tracked, others] = await Promise.all([
+				run(dir, [
+					"diff",
+					"--no-ext-diff",
+					"--no-color",
+					"--name-only",
+					commit,
+				]),
+				run(dir, ["ls-files", "--others", "--exclude-standard"]),
+			]);
+			return [
+				...new Set(
+					`${tracked}\n${others}`
+						.split("\n")
+						.map((line) => line.trim())
+						.filter((line) => line !== ""),
+				),
+			];
+		},
+		async branchChanges(dir, target) {
+			const none = { base: null, files: [] };
+			if ((await refs.currentBranch(dir)) === target) return none;
+			const ref = (await refs.exists(dir, `origin/${target}`))
+				? `origin/${target}`
+				: target;
+			const commit = await found(run(dir, ["merge-base", "HEAD", ref]));
+			if (commit === undefined) return none;
+			const diff = ["diff", "--no-ext-diff", "--no-color", "-z", "-M"];
+			const [nameStatus, numstat, others] = await Promise.all([
+				run(dir, [...diff, "--name-status", commit]),
+				run(dir, [...diff, "--numstat", commit]),
+				run(dir, ["ls-files", "-z", "--others", "--exclude-standard"]),
+			]);
+			return {
+				base: { target, ref, commit },
+				files: [
+					...parseBranchChanges(nameStatus, numstat),
+					...splitNul(others).map((path) => ({
+						path,
+						kind: "untracked" as const,
+						added: null,
+						removed: null,
+					})),
+				],
 			};
 		},
 		async files(dir) {

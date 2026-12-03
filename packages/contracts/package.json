@@ -11,6 +11,8 @@
 		"./agent-protocol": "./agent-protocol.ts",
 		"./annotations": "./annotations.ts",
 		"./annotation-anchor": "./annotation-anchor.ts",
+		"./review": "./review.ts",
+		"./review-report": "./review-report.ts",
 		"./terminal-protocol": "./terminal-protocol.ts",
 		"./project-protocol": "./project-protocol.ts",
 		"./worktree-protocol": "./worktree-protocol.ts",

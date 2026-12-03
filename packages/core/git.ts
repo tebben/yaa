@@ -2,6 +2,7 @@ export {
 	createGitService,
 	type GitService,
 } from "./lib/git/git-service.ts";
+export { parseBranchChanges } from "./lib/git/parse-branch-changes.ts";
 export { parseBranches } from "./lib/git/parse-branches.ts";
 export { parseChanges } from "./lib/git/parse-changes.ts";
 export { parseCommitFiles } from "./lib/git/parse-commit-files.ts";

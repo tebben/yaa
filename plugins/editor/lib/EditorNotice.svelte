@@ -25,15 +25,17 @@ const focus: Attachment<HTMLElement> = (node) => {
 		<Button onclick={() => editor.discardAndClose(path)}>Discard</Button>
 		<Button onclick={editor.keepOpen}>Cancel</Button>
 	</div>
-{:else if editor.active?.document?.disk === "changed"}
-	{@const { path } = editor.active}
+{:else if editor.active?.document?.disk === "changed" &&
+	editor.active.path !== undefined}
+	{@const path = editor.active.path}
 	<div class="notice" role="alert">
 		<p>This file changed on disk while you had unsaved changes.</p>
 		<Button onclick={() => editor.overwrite(path)}>Overwrite it</Button>
 		<Button onclick={() => editor.revert(path)}>Discard mine</Button>
 	</div>
-{:else if editor.active?.document?.disk === "deleted"}
-	{@const { path } = editor.active}
+{:else if editor.active?.document?.disk === "deleted" &&
+	editor.active.path !== undefined}
+	{@const path = editor.active.path}
 	<div class="notice" role="alert">
 		<p>This file was deleted on disk.</p>
 		<Button onclick={() => editor.save(path)}>Save it again</Button>
