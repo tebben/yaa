@@ -34,7 +34,7 @@ A review checks a worktree's branch against what it was meant to do, with an age
 
 - **Spec:** what the reference asks for that is missing or partial, what was built that it did not ask for, and what looks done but is wrong; each finding quotes the line of the reference. Without a reference, see Reference above.
 - **Standards:** each place the diff breaks a rule the repository writes down (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, coding-standard files and the files they point to), naming the file and rule; and the baseline smells (mysterious name, duplicated code, feature envy, data clumps, primitive obsession, repeated switches, shotgun surgery, divergent change, speculative generality, message chains, middle man, refused bequest), always as judgement calls. The repository's rules win over the baseline; what a linter or formatter enforces is skipped.
-- **Correctness:** bugs a reader can show from the diff, with the input that breaks it.
+- **Correctness:** bugs a reader can show from the diff, with the input that breaks it; where possible, write a failing test or run the check and attach the command and output as evidence (proposed).
 - The axes are not ranked against each other. The agent may run them as parallel sub-agents where it can.
 - The agent writes each finding with `review_add_finding`, sets the summary with `review_set_summary`, does not change files, and ends its turn with one line: how many findings per axis. Its chat reply stays short, since the report is the panel.
 
@@ -46,7 +46,9 @@ A finding is an annotation whose author is an agent, with:
 - a **weight**: Must (a bug, a broken rule, a missing requirement) or Could (a judgement call);
 - a **title** of one line, and the body in markdown;
 - an **anchor**: lines on the new or base side, a whole file, or the whole change;
-- optionally a **suggested change**: the lines that replace the anchored ones.
+- optionally a **suggested change**: the lines that replace the anchored ones;
+- optionally **evidence**: a command, its output, and whether it passed — a failing test or check reproducing a Correctness finding, or a passing check proving a fix (proposed);
+- optionally **agreed by**: other agents that raised the same finding in a second opinion (proposed).
 
 On top of an annotation's states (`06-git-review-pr.md`), a finding can be **dismissed**, with an optional reason the agent reads next time. Separately, it can be **picked to publish**. An agent's finding the user has not looked at yet is marked new until selected.
 
@@ -62,6 +64,8 @@ Core's `yaa` MCP server (`docs/decisions/0079-agent-tools-over-mcp.md`) has thes
 | `review_reply` | replies in an annotation's thread, any author's |
 | `review_set_summary` | the summary: a verdict (looks good, needs changes, needs discussion) and a paragraph |
 | `review_suggest_publish` | marks findings as worth publishing; the user confirms |
+| `review_set_reading_order` | sets a suggested reading order through the changed files, riskiest first, with one line on what each file does (proposed) |
+| `review_draft_reply` | drafts a reply or fix for a reviewer's thread, for the user to approve before anything is posted or changed (proposed) |
 
 None of them posts to the host or changes files. An anchor the agent gives is checked against the base diff and the worktree's files; one that names no lines there is refused with why, so the agent can fix it.
 
@@ -73,10 +77,11 @@ A new Review panel replaces the annotations list of M3 (`06-git-review-pr.md`), 
 - **Filter and grouping:** one filter button that names what shows ("Open · everyone") and opens a menu of states (Open, Dismissed, Resolved, Published), axes and authors (you, the agent, reviewers), each with its count; and a button that groups by axis (the default, as the method reports) or by file, in the diff's order. Nothing else sits between the head and the list.
 - **A row:** weight icon, title, the place (file and line, or the line alone when grouped by file) in Geist Mono, queued or sent while it waits for or is with the review chat, and the number of replies when there are any. An unread finding has a dot. Who wrote it shows in the card, not the row.
 - **The card:** a selected row unfolds into it: who and where, the body, the excerpt with the anchored lines marked or the suggested change as a small diff, the whole thread, and the reply field. Typing there and pressing Enter asks the agent; on a reviewer's thread the field replies to the host instead and says so. Under it, at most three buttons: Fix (to the review chat), Apply when there is a suggested change, and Dismiss; a `⋯` menu holds Resolve, Pick to publish, Edit and Delete for one's own, and Copy.
-- **Foot:** one primary button, with what the review needs next, and a menu beside it with the rest (Re-review: the agent checks every open finding against the current code, resolves what is fixed and adds what is new; Open report; Copy report; Rebase base; Start again).
+- **Foot:** one primary button, with what the review needs next, and a menu beside it with the rest (Re-review: checks only what changed since the last reviewed commit, re-checking open findings on changed files and adding what is new (proposed); Second opinion: a second agent reviews the same branch independently, marking findings both raise as agreed (proposed); Open report; Copy report; Rebase base; Start again).
   - Before a review: Start review.
-  - Your own branch: Send n to fix, the open findings the user has not dismissed. Publish comments is in the menu, and only while a request exists.
+  - Your own branch: Send n to fix, the open findings the user has not dismissed. After the fix turn finishes, a verification turn re-checks just those findings and marks them resolved with passing evidence rather than on the agent's word alone (proposed). Publish comments is in the menu, and only while a request exists.
   - Someone else's request: Publish review, which opens publishing. Send n to fix is in the menu, for a reviewer who fixes things on the author's branch.
+- **Reading order (proposed):** when the agent sets a reading order, the panel shows a collapsible list of changed files ordered riskiest first (`High`, `Medium`, `Low`) with one line on what each file does; clicking one opens its branch diff. The report includes the same order.
 - **Selection follows the editor:** moving through annotations in the editor selects them here, and selecting here shows them there, as a click previews and Enter moves into the editor.
 - Keys, while the panel is focused, with the list keys: Enter open, F fix the selected one, S send the open ones to fix, A ask (into the reply field), D dismiss a finding or delete one's own annotation after asking, X resolve or reopen, E edit, Y apply, P publish, T pick or unpick while publishing (Space is the leader), R re-review, G group by axis or file, / filter, N and Shift N the next and previous new finding. While editing or publishing, Ctrl Enter saves or posts and Escape leaves.
 
@@ -108,6 +113,7 @@ The user, never the agent, posts to the change request, through the source-contr
 
 - While the worktree has a change request, its review comments come in through the source-control connector's cache (`04-connectors.md`) as annotations by their author, threads included, marked resolved where the host says so. They show in the panel under Reviewers and in the editor, and the agent reads them through `review_context`.
 - A reply to one is posted to the host's thread at once, after the field's Send, and shows in the thread. Fix sends it to the agent as one's own are sent.
+- **Drafting replies and fixes (proposed):** the user can ask the agent to draft a reply or a fix for a reviewer's thread (or all open reviewer threads). Each draft appears on its card for the user to approve and post (or send to fix), edit, or discard; the agent never posts to the host on its own.
 
 **Agent and host limits**
 

@@ -113,15 +113,16 @@ Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitL
 ## M5: reviews, workflows and notifications
 Reviews with an agent first (`docs/spec/14-review.md`, `docs/decisions/0091-reviews-with-an-agent.md`): branch changes, annotations with authors and threads, the review with its agent tools, a new Review panel as the report (replacing the M3 annotations list), and publishing to the change request with reviewers' comments brought in. Then the workflow engine in core with durable state, manual triggers and the runs panel, then event and sensor triggers, HITL and auto steps, guardrails for unattended runs, notifications. The "review a PR" workflow starts a review with a step instead of a prompt of its own.
 
-Reviews are built, in one pull request instead of the five steps planned: branch changes with the `base` annotation source; annotation authors, threads, file and change anchors and the dismissed state, with their migration; the review store, the review tools on the `yaa` MCP server, `review.prompt` and the start card; the Review panel with its keys, the editor's cards, Ask from the editor and the report; publishing through `sc.submitReview` and `sc.replyToThread` on GitHub, GitLab and the fake connector, and reviewers' comments as annotations. The fake agent has scripted review, ask, fix and re-review turns that call the tools, and the smoke test starts a review with it and sends the findings to fix.
+Reviews are built: branch changes (including untracked files) with the `base` annotation source; annotation authors, threads, file and change anchors and the dismissed state, with their migration; the review store, the review tools on the `yaa` MCP server, `review.prompt`, the start card with model picker and `yaa` server toggle, and entry points from the overview's requests panel and the pull request panel (including Review first before creating a PR); the Review panel with its keys, the editor's cards, `]a`/`[a` in vim, Ask from the editor and git panel, the report in the editor's read view, and Generate for the publish summary; publishing through `sc.submitReview` and `sc.replyToThread` on GitHub, GitLab (draft notes) and the fake connector, and reviewers' comments as annotations. The smoke test covers reviewing a branch, opening the report, fixing findings, reviewing a request from the overview, dismissing, asking and publishing to the fake connector.
 
-Still to build for reviews (proposed):
+Next for reviews (proposed):
 
-1. Entry points: Review on the overview's request row, which also opens the Review view and the start card, and Review this branch in the pull request panel; the Review view preset of `docs/spec/01-ui-layout-theming.md`.
-2. Keys and places: `]a` and `[a` in vim normal mode, Ask on a file in the git panel, and untracked files in branch changes.
-3. The start card's model picker, the active chat's agent as its default, and the offer to switch on the `yaa` server when it is off.
-4. The report in the editor's read view, and Generate for the publish summary.
-5. Exit check, after 1: the smoke test starts a review on the demo project's request, dismisses one finding, asks about another, and publishes to the fake connector.
+1. **Review only what's new:** track the last reviewed commit so Re-review inspects commits and files changed since the last review and re-checks findings on changed code.
+2. **Evidence in findings:** attach reproducible command/output evidence to findings (especially Correctness) in the card and report.
+3. **Prove the fix:** after Send to fix, automatically re-check just those findings and mark them resolved with verification evidence.
+4. **Reading order:** agent-suggested file order (riskiest first, one-line summary per file) in the Review panel and report.
+5. **Help with reviewers' comments:** draft a reply or fix for each reviewer thread for the user to approve, edit or discard.
+6. **Second opinion:** run a second agent independently on the same branch and mark findings both raise as agreed.
 
 Exit: review a pull request from the overview with an agent against its issue, go through its findings in the panel and the editor, have the agent fix one, and publish a review with two inline comments; then the "review a PR" example workflow runs from a manual trigger and survives an app restart while waiting for approval.
 
