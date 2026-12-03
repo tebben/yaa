@@ -6,6 +6,7 @@ import { gitEvents, gitRequests } from "./git-protocol.ts";
 import { keybindingsState } from "./keybindings.ts";
 import { defineProtocol } from "./lib/define.ts";
 import { numberedLogRecord } from "./log.ts";
+import { menuWidth } from "./menu.ts";
 import { pluginEvent } from "./plugin-host-protocol.ts";
 import { pluginId } from "./plugin-manifest.ts";
 import { pluginsState } from "./plugins.ts";
@@ -81,6 +82,14 @@ export const coreProtocol = defineProtocol({
 			result: z.object({ place: place.nullable() }),
 		},
 		"place.save": { params: place, result: z.object({}) },
+		"menu.getWidth": {
+			params: z.object({}),
+			result: z.object({ width: menuWidth.nullable() }),
+		},
+		"menu.saveWidth": {
+			params: z.object({ width: menuWidth }),
+			result: z.object({}),
+		},
 		// The system's folder picker, shown by Electron main: the folder
 		// chosen, or null when cancelled.
 		"dialog.pickFolder": {

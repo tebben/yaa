@@ -32,6 +32,7 @@ import {
 	sectionCommands,
 } from "./sections/index.ts";
 import { createSettings, settingsCommands } from "./settings/index.ts";
+import { createMenuWidth } from "./shell/index.ts";
 import { createTerminalLinks } from "./terminals/index.ts";
 import { createUpdates, updateCommands } from "./updates/index.ts";
 import {
@@ -54,6 +55,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	};
 	const unreachable = (reason: unknown) =>
 		report(`Core unreachable: ${errorMessage(reason)}`);
+	const menuWidth = createMenuWidth(client, report);
 
 	const sections = createSections();
 	// Forwarded to `createPlugins`, bound to `showSection` once regions exist.
@@ -572,6 +574,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		get menuOpen() {
 			return menuOpen;
 		},
+		menuWidth,
 		get menuVisible() {
 			return menuVisible;
 		},

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import {
 	editSettingsText,
+	migrateSettingsText,
 	resolveKeybindings,
 	resolveSettings,
 } from "../settings.ts";
@@ -13,6 +14,22 @@ const definitions = {
 
 const settings = (file: unknown) =>
 	resolveSettings(definitions, JSON.stringify(file));
+
+describe("settings migration", () => {
+	it("removes the old menu width while keeping other settings", () => {
+		const migrated = migrateSettingsText(
+			'{"appearance.menuWidth":320,"editor.wrap":true}',
+		);
+		expect(migrated && JSON.parse(migrated)).toEqual({ "editor.wrap": true });
+		expect(migrateSettingsText(migrated)).toBe(migrated);
+	});
+
+	it("leaves missing, invalid and unrelated files unchanged", () => {
+		for (const text of [undefined, "{", "[]", '{"editor.wrap":true}']) {
+			expect(migrateSettingsText(text)).toBe(text);
+		}
+	});
+});
 
 describe("resolveSettings", () => {
 	it("gives the defaults for a missing or blank file", () => {

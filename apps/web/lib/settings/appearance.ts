@@ -14,7 +14,6 @@ export type AppearanceSettings = Pick<
 	| "appearance.panelGap"
 	| "appearance.panelRadius"
 	| "appearance.focusEdge"
-	| "appearance.menuWidth"
 >;
 
 const channels = (hex: string) =>
@@ -65,7 +64,6 @@ export const appearanceVariables = (
 				? "var(--color-border)"
 				: "transparent",
 		"radius-panel": px(settings["appearance.panelRadius"]),
-		"spacing-menu": px(settings["appearance.menuWidth"]),
 		"spacing-focus-side":
 			settings["appearance.focusEdge"] === "top"
 				? "0px"

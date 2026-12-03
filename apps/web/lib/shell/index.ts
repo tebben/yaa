@@ -5,3 +5,4 @@ export { default as Footer } from "./Footer.svelte";
 export { default as Header } from "./Header.svelte";
 export { default as LeftMenu } from "./LeftMenu.svelte";
 export { default as LeftNav } from "./LeftNav.svelte";
+export { createMenuWidth } from "./menu-width.svelte.ts";

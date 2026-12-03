@@ -6,6 +6,7 @@ import {
 	createChatStore,
 	createContextStore,
 	createEventLog,
+	createMenuStore,
 	createOverviewStore,
 	createPlaceStore,
 	createPluginAppStore,
@@ -29,6 +30,25 @@ const tables = (db: DatabaseSync) =>
 		)
 		.all()
 		.map((row) => row["name"]);
+
+describe("menu width", () => {
+	it("restores the saved width from app state in a new store", () => {
+		const db = openDatabase(":memory:");
+		const menu = createMenuStore(db);
+		expect(menu.getWidth()).toBeUndefined();
+		menu.saveWidth(360);
+		expect(createMenuStore(db).getWidth()).toBe(360);
+	});
+
+	it("rejects out-of-range widths without replacing the saved width", () => {
+		const menu = createMenuStore(openDatabase(":memory:"));
+		menu.saveWidth(248);
+		for (const width of [179, 481, Number.NaN]) {
+			expect(() => menu.saveWidth(width)).toThrow();
+		}
+		expect(menu.getWidth()).toBe(248);
+	});
+});
 
 describe("migrate", () => {
 	const migrations = [
