@@ -26,9 +26,14 @@ const SPRINT_FIELD_TYPE = "com.pyxis.greenhopper.jira:gh-sprint";
 
 const storedConfigSchema = z.object({
 	siteUrl: z.string(),
+	apiBaseUrl: z.string().optional(),
 	email: z.string(),
 	accountId: z.string().optional(),
 	displayName: z.string().optional(),
+});
+
+const tenantInfoSchema = z.object({
+	cloudId: z.string().min(1),
 });
 
 const myselfSchema = z.object({
@@ -94,6 +99,22 @@ export const createJiraClient = ({
 		return JSON.parse(text);
 	};
 
+	const gatewayBaseUrl = async (
+		siteUrl: string,
+	): Promise<string | undefined> => {
+		try {
+			const response = await fetch(`${siteUrl}/_edge/tenant_info`, {
+				headers: { Accept: "application/json" },
+			});
+			if (!response.ok) return undefined;
+			const parsed = tenantInfoSchema.safeParse(await response.json());
+			if (!parsed.success) return undefined;
+			return `https://api.atlassian.com/ex/jira/${encodeURIComponent(parsed.data.cloudId)}`;
+		} catch {
+			return undefined;
+		}
+	};
+
 	const credentials = async () => {
 		const keyring = await secrets.status();
 		if (!keyring.available) {
@@ -110,7 +131,11 @@ export const createJiraClient = ({
 				"Jira Cloud is signed out. Connect in Settings > Connectors.",
 			);
 		}
-		return { ...config, token };
+		return {
+			...config,
+			apiBaseUrl: config.apiBaseUrl ?? config.siteUrl,
+			token,
+		};
 	};
 
 	// The id of the site's Sprint field, which is custom and so differs per
@@ -139,9 +164,9 @@ export const createJiraClient = ({
 	};
 
 	const fetchIssue = async (key: string) => {
-		const { siteUrl, email, token } = await credentials();
+		const { siteUrl, apiBaseUrl, email, token } = await credentials();
 		const raw = await requestJson(
-			siteUrl,
+			apiBaseUrl,
 			email,
 			token,
 			`/rest/api/3/issue/${encodeURIComponent(key)}?expand=transitions`,
@@ -195,13 +220,30 @@ export const createJiraClient = ({
 		if (token === "") throw new Error("Enter your Jira API token");
 
 		// Verify credentials against the Jira site before storing anything.
-		const myself = myselfSchema.parse(
-			await requestJson(siteUrl, email, token, "/rest/api/3/myself"),
-		);
+		// Scoped Atlassian API tokens are rejected on <site>.atlassian.net and
+		// must go through api.atlassian.com/ex/jira/<cloudId>.
+		let apiBaseUrl = siteUrl;
+		let myself: z.infer<typeof myselfSchema>;
+		try {
+			myself = myselfSchema.parse(
+				await requestJson(apiBaseUrl, email, token, "/rest/api/3/myself"),
+			);
+		} catch (error) {
+			if (!(error instanceof ConnectorError) || error.kind !== "auth") {
+				throw error;
+			}
+			const gateway = await gatewayBaseUrl(siteUrl);
+			if (gateway === undefined) throw error;
+			apiBaseUrl = gateway;
+			myself = myselfSchema.parse(
+				await requestJson(apiBaseUrl, email, token, "/rest/api/3/myself"),
+			);
+		}
 		sprintField = undefined;
 		await secrets.set(TOKEN_KEY, token);
 		await storage.set(CONFIG_KEY, {
 			siteUrl,
+			...(apiBaseUrl === siteUrl ? {} : { apiBaseUrl }),
 			email,
 			accountId: myself.accountId,
 			displayName: myself.displayName,
@@ -226,7 +268,7 @@ export const createJiraClient = ({
 			issue: await fetchIssue(key.trim().toUpperCase()),
 		}),
 		"jira.listIssues": async (scope) => {
-			const { siteUrl, email, token } = await credentials();
+			const { siteUrl, apiBaseUrl, email, token } = await credentials();
 			const jql = buildJql(scope);
 			if (jql === undefined) {
 				throw new ConnectorError(
@@ -234,9 +276,9 @@ export const createJiraClient = ({
 					"Choose project keys, a parent or JQL for the project",
 				);
 			}
-			const sprintField = await sprintFieldOf(siteUrl, email, token);
+			const sprintField = await sprintFieldOf(apiBaseUrl, email, token);
 			const raw = searchResponseSchema.parse(
-				await requestJson(siteUrl, email, token, "/rest/api/3/search/jql", {
+				await requestJson(apiBaseUrl, email, token, "/rest/api/3/search/jql", {
 					method: "POST",
 					body: {
 						jql,
@@ -260,9 +302,9 @@ export const createJiraClient = ({
 			};
 		},
 		"jira.comment": async ({ key, body }) => {
-			const { siteUrl, email, token } = await credentials();
+			const { apiBaseUrl, email, token } = await credentials();
 			const raw = await requestJson(
-				siteUrl,
+				apiBaseUrl,
 				email,
 				token,
 				`/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
@@ -274,9 +316,9 @@ export const createJiraClient = ({
 			return { comment: parseJiraComment(raw) };
 		},
 		"jira.transition": async ({ key, transitionId }) => {
-			const { siteUrl, email, token } = await credentials();
+			const { apiBaseUrl, email, token } = await credentials();
 			await requestJson(
-				siteUrl,
+				apiBaseUrl,
 				email,
 				token,
 				`/rest/api/3/issue/${encodeURIComponent(key)}/transitions`,
@@ -288,9 +330,9 @@ export const createJiraClient = ({
 			return { issue: await fetchIssue(key) };
 		},
 		"jira.assign": async ({ key, accountId }) => {
-			const { siteUrl, email, token } = await credentials();
+			const { apiBaseUrl, email, token } = await credentials();
 			await requestJson(
-				siteUrl,
+				apiBaseUrl,
 				email,
 				token,
 				`/rest/api/3/issue/${encodeURIComponent(key)}/assignee`,
@@ -302,19 +344,19 @@ export const createJiraClient = ({
 			return { issue: await fetchIssue(key) };
 		},
 		"jira.searchUsers": async ({ query, projectKey }) => {
-			const { siteUrl, email, token } = await credentials();
+			const { apiBaseUrl, email, token } = await credentials();
 			const search = new URLSearchParams({ query, maxResults: "20" });
 			if (projectKey) search.set("project", projectKey);
 			const path = projectKey
 				? `/rest/api/3/user/assignable/search?${search.toString()}`
 				: `/rest/api/3/user/search?${search.toString()}`;
-			const raw = await requestJson(siteUrl, email, token, path);
+			const raw = await requestJson(apiBaseUrl, email, token, path);
 			return { users: parseJiraUsers(raw) };
 		},
 		"jira.listProjects": async () => {
-			const { siteUrl, email, token } = await credentials();
+			const { apiBaseUrl, email, token } = await credentials();
 			const raw = await requestJson(
-				siteUrl,
+				apiBaseUrl,
 				email,
 				token,
 				"/rest/api/3/project/search?maxResults=100",
