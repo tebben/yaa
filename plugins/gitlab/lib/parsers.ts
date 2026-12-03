@@ -12,6 +12,7 @@ import type {
 	Mergeability,
 	RepoTarget,
 	ReviewComment,
+	ReviewOutcome,
 	ReviewState,
 } from "@yaa/contracts/source-control";
 import {
@@ -508,13 +509,13 @@ export const parseGlabDiffRefs = (stdout: string) => {
 	return { ...diff_refs, url: web_url };
 };
 
-// The body of the call that starts a discussion on a line of the diff.
-// GitLab places a comment on one line, the last of its range.
-export const glabDiscussionPayload = (
+// A draft note on a line of the diff. GitLab places a comment on one line,
+// the last of its range.
+export const glabDraftNote = (
 	{ path, side, endLine, body }: DraftReviewComment,
 	refs: { base_sha: string; start_sha: string; head_sha: string },
 ) => ({
-	body,
+	note: body,
 	position: {
 		position_type: "text",
 		base_sha: refs.base_sha,
@@ -525,6 +526,35 @@ export const glabDiscussionPayload = (
 		...(side === "old" ? { old_line: endLine } : { new_line: endLine }),
 	},
 });
+
+// Publishing the drafts: the summary, and the reviewer state that asks for
+// changes. Approving is a call of its own.
+export const glabBulkPublish = (outcome: ReviewOutcome, body: string) => ({
+	...(body.trim() === "" ? {} : { note: body }),
+	...(outcome === "requestChanges"
+		? { reviewer_state: "requested_changes" }
+		: {}),
+});
+
+const glabReviewers = z.array(
+	z.object({ user: z.object({ username: z.string() }), state: z.string() }),
+);
+
+// GitLab records a request for changes as a plain review on tiers without
+// it or for someone who may not approve, and says so only in the reviewer
+// list.
+export const recordedOutcome = (
+	stdout: string,
+	username: string,
+): ReviewOutcome =>
+	glabReviewers
+		.parse(JSON.parse(stdout))
+		.some(
+			(one) =>
+				one.user.username === username && one.state === "requested_changes",
+		)
+		? "requestChanges"
+		: "comment";
 
 const glabNote = z.object({
 	id: z.union([z.number(), z.string()]),

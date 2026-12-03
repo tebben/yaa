@@ -164,7 +164,8 @@ export const reviewRequests = {
 			verdict: publishVerdict,
 			body: z.string(),
 		}),
-		result: z.object({ url: z.string() }),
+		// The verdict the host recorded, which can be less than the one asked.
+		result: z.object({ url: z.string(), verdict: publishVerdict }),
 	},
 	// Replies in a reviewer's thread on the host.
 	"review.replyToHost": {

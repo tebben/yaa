@@ -121,9 +121,14 @@ const toggle = (value: string) => {
 			</div>
 		{/if}
 	{/if}
-	{#if review.problem}
-		<button type="button" class="note problem" onclick={review.dismissProblem}>
-			{review.problem}
+	{#if review.message}
+		<button
+			type="button"
+			class="note"
+			class:problem={review.message.problem}
+			onclick={review.dismissMessage}
+		>
+			{review.message.text}
 		</button>
 	{/if}
 	{#if review.publishing}

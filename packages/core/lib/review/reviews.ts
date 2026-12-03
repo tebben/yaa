@@ -68,7 +68,7 @@ export type ReviewHost = {
 			body: string;
 			comments: DraftReviewComment[];
 		},
-	): Promise<{ url: string }>;
+	): Promise<{ url: string; outcome: PublishVerdict }>;
 	reply(
 		worktree: string,
 		reply: {
@@ -583,7 +583,7 @@ export const createReviews = ({
 			const comments = placed.flatMap(({ placed: where }) =>
 				"inline" in where ? [where.inline] : [],
 			);
-			const { url } = await host.submit(id, {
+			const { url, outcome: recorded } = await host.submit(id, {
 				number: request.request.number,
 				headSha: request.request.headSha,
 				outcome,
@@ -595,7 +595,7 @@ export const createReviews = ({
 				pick: "yes",
 				published: { url },
 			}));
-			return { url };
+			return { url, verdict: recorded };
 		},
 
 		async replyToHost(id: string, annotationId: string, text: string) {

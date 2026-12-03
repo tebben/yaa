@@ -296,8 +296,8 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 			]);
 			return { comments: parseGhReviewComments(out) };
 		},
-		"sc.submitReview": async ({ repo, number, ...review }) => {
-			const out = await runGh(
+		"sc.submitReview": async ({ repo, number, ...review }) => ({
+			...(await runGh(
 				[
 					"api",
 					...hostFlag(repo),
@@ -308,9 +308,9 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 					"-",
 				],
 				JSON.stringify(ghReviewPayload(review)),
-			);
-			return parseGhSubmittedReview(out);
-		},
+			).then(parseGhSubmittedReview)),
+			outcome: review.outcome,
+		}),
 		"sc.replyToThread": async ({ repo, number, commentId, threadId, body }) => {
 			const out = await runGh([
 				"api",

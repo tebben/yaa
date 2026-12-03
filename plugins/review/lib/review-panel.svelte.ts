@@ -52,7 +52,8 @@ export const createReviewPanel = (panel: PanelContext) => {
 	let review = $state.raw<ReviewView | null>();
 	// Undefined until core has answered once.
 	let annotations = $state.raw<readonly Annotation[]>();
-	let problem = $state<string>();
+	// A line under the list: what went wrong, or what the host did instead.
+	let message = $state<{ text: string; problem: boolean }>();
 	let busy = $state(false);
 	let filter = $state.raw<ListFilter>(DEFAULT_FILTER);
 	let grouping = $state<Grouping>("axis");
@@ -71,10 +72,10 @@ export const createReviewPanel = (panel: PanelContext) => {
 	let moreOpen = $state(false);
 
 	const fail = (reason: unknown) => {
-		problem = errorMessage(reason);
+		message = { text: errorMessage(reason), problem: true };
 	};
 	const run = async (task: () => Promise<unknown>) => {
-		problem = undefined;
+		message = undefined;
 		busy = true;
 		try {
 			await task();
@@ -368,7 +369,10 @@ export const createReviewPanel = (panel: PanelContext) => {
 	};
 	const openPublishing = () => {
 		if (review?.request == null) {
-			problem = "This branch has no change request to publish to";
+			message = {
+				text: "This branch has no change request to publish to",
+				problem: true,
+			};
 			return;
 		}
 		publishing = {
@@ -397,12 +401,19 @@ export const createReviewPanel = (panel: PanelContext) => {
 		form.posting = true;
 		void run(async () => {
 			try {
-				await panel.review.publish(
+				const asked = review?.own ? "comment" : form.verdict;
+				const { verdict } = await panel.review.publish(
 					[...form.picked],
-					review?.own ? "comment" : form.verdict,
+					asked,
 					form.body,
 				);
 				publishing = undefined;
+				if (verdict !== asked) {
+					message = {
+						text: "Posted as a comment: the host did not record the request for changes. It needs a tier that has it and the right to approve.",
+						problem: false,
+					};
+				}
 			} finally {
 				form.posting = false;
 			}
@@ -532,11 +543,11 @@ export const createReviewPanel = (panel: PanelContext) => {
 		get selected() {
 			return selected;
 		},
-		get problem() {
-			return problem;
+		get message() {
+			return message;
 		},
-		dismissProblem() {
-			problem = undefined;
+		dismissMessage() {
+			message = undefined;
 		},
 		get busy() {
 			return busy;

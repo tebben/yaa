@@ -183,7 +183,8 @@ export const sourceControlProtocol = defineProtocol({
 			result: z.object({ comments: z.array(reviewComment) }),
 		},
 		// Posts one review, its comments together with its body and outcome,
-		// on the request at `headSha`.
+		// on the request at `headSha`. `outcome` is what the host recorded,
+		// which can be less than what was asked.
 		"sc.submitReview": {
 			params: z.object({
 				repo: repoTarget,
@@ -193,7 +194,7 @@ export const sourceControlProtocol = defineProtocol({
 				body: z.string(),
 				comments: z.array(draftReviewComment),
 			}),
-			result: z.object({ url: z.string() }),
+			result: z.object({ url: z.string(), outcome: reviewOutcome }),
 		},
 		// Replies in the thread of a review comment.
 		"sc.replyToThread": {

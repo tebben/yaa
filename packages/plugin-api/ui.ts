@@ -485,11 +485,12 @@ export type PanelReview = {
 	rereview(): Promise<void>;
 	rebase(): Promise<void>;
 	plan(ids: readonly string[]): Promise<PublishPlan>;
+	// The verdict the host recorded, which can be less than the one asked.
 	publish(
 		ids: readonly string[],
 		verdict: PublishVerdict,
 		body: string,
-	): Promise<string>;
+	): Promise<{ url: string; verdict: PublishVerdict }>;
 	// Replies in a reviewer's thread on the host.
 	replyToHost(id: string, text: string): Promise<void>;
 	// Reads the reviewers' comments on the request again.

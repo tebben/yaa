@@ -488,7 +488,7 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 				...(reviewComments.get(number) ?? []),
 				...posted,
 			]);
-			return { url: `${found.url}#pullrequestreview-${review}` };
+			return { url: `${found.url}#pullrequestreview-${review}`, outcome };
 		},
 		"sc.replyToThread": ({ number, commentId, threadId, body }) => {
 			const thread = reviewComments.get(number) ?? [];

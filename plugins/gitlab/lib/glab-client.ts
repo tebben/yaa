@@ -12,7 +12,8 @@ import {
 import * as z from "zod";
 import {
 	classifyGlabError,
-	glabDiscussionPayload,
+	glabBulkPublish,
+	glabDraftNote,
 	glabRepoArg,
 	parseGlabAuthStatus,
 	parseGlabDiffRefs,
@@ -25,6 +26,7 @@ import {
 	parseGlabPipelineJobs,
 	parseGlabReply,
 	parseGlabVersion,
+	recordedOutcome,
 	resolveGlabIssueId,
 } from "./parsers.ts";
 
@@ -279,13 +281,9 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 			);
 			return { comments: parseGlabDiscussions(out) };
 		},
+		// Comments go in as draft notes and are published together, with the
+		// summary and the reviewer state, as GitLab's own review does.
 		"sc.submitReview": async ({ repo, number, outcome, body, comments }) => {
-			if (outcome === "requestChanges") {
-				throw new ConnectorError(
-					"error",
-					"GitLab's API has no request for changes: publish the review as a comment",
-				);
-			}
 			const request = `projects/${encodedProject(repo)}/merge_requests/${number}`;
 			const api = (path: string, payload?: object) =>
 				runGlab(
@@ -293,8 +291,7 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 						"api",
 						"--hostname",
 						repo.host,
-						"--method",
-						"POST",
+						...(payload === undefined ? [] : ["--method", "POST"]),
 						path,
 						...(payload === undefined
 							? []
@@ -307,20 +304,24 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 							: { input: JSON.stringify(payload) }),
 					},
 				);
-			const refs = parseGlabDiffRefs(
-				await runGlab(["api", "--hostname", repo.host, request], {
-					host: repo.host,
-				}),
-			);
+			const refs = parseGlabDiffRefs(await api(request));
 			for (const comment of comments) {
-				await api(
-					`${request}/discussions`,
-					glabDiscussionPayload(comment, refs),
-				);
+				await api(`${request}/draft_notes`, glabDraftNote(comment, refs));
 			}
-			if (body.trim() !== "") await api(`${request}/notes`, { body });
-			if (outcome === "approve") await api(`${request}/approve`);
-			return { url: refs.url };
+			await api(
+				`${request}/draft_notes/bulk_publish`,
+				glabBulkPublish(outcome, body),
+			);
+			if (outcome === "approve") await api(`${request}/approve`, {});
+			if (outcome !== "requestChanges") return { url: refs.url, outcome };
+			const account = usernameSchema.parse(JSON.parse(await api("user")));
+			return {
+				url: refs.url,
+				outcome: recordedOutcome(
+					await api(`${request}/reviewers`),
+					account.username,
+				),
+			};
 		},
 		"sc.replyToThread": async ({ repo, number, threadId, body }) => {
 			if (threadId === undefined) {

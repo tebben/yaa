@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	classifyGlabError,
-	glabDiscussionPayload,
+	glabBulkPublish,
+	glabDraftNote,
 	glabRepoArg,
 	parseGlabAuthStatus,
 	parseGlabDiscussions,
@@ -11,6 +12,7 @@ import {
 	parseGlabPipelineJobs,
 	parseGlabReply,
 	parseGlabVersion,
+	recordedOutcome,
 	resolveGlabIssueId,
 } from "../parsers.ts";
 
@@ -216,16 +218,16 @@ describe("gitlab parsers", () => {
 	});
 });
 
-describe("glabDiscussionPayload", () => {
+describe("glabDraftNote", () => {
 	it("places a comment on the last line of its range, on its side", () => {
 		const refs = { base_sha: "b", start_sha: "s", head_sha: "h" };
 		expect(
-			glabDiscussionPayload(
+			glabDraftNote(
 				{ path: "a.ts", side: "old", startLine: 2, endLine: 4, body: "x" },
 				refs,
 			),
 		).toEqual({
-			body: "x",
+			note: "x",
 			position: {
 				position_type: "text",
 				base_sha: "b",
@@ -236,6 +238,30 @@ describe("glabDiscussionPayload", () => {
 				old_line: 4,
 			},
 		});
+	});
+});
+
+describe("glabBulkPublish", () => {
+	it("asks for changes through the reviewer state, with the summary", () => {
+		expect(glabBulkPublish("requestChanges", "Fix it")).toEqual({
+			note: "Fix it",
+			reviewer_state: "requested_changes",
+		});
+		expect(glabBulkPublish("approve", " ")).toEqual({});
+	});
+});
+
+describe("recordedOutcome", () => {
+	const reviewers = (state: string) =>
+		JSON.stringify([
+			{ user: { username: "ann" }, state: "reviewed" },
+			{ user: { username: "me" }, state },
+		]);
+	it("reads whether GitLab kept the request for changes", () => {
+		expect(recordedOutcome(reviewers("requested_changes"), "me")).toBe(
+			"requestChanges",
+		);
+		expect(recordedOutcome(reviewers("reviewed"), "me")).toBe("comment");
 	});
 });
 

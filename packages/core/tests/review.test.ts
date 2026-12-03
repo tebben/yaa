@@ -113,7 +113,7 @@ const setUp = (
 			}),
 			async submit(_worktree, review) {
 				submitted.push(review);
-				return { url: "https://host/pr/7#review" };
+				return { url: "https://host/pr/7#review", outcome: "comment" as const };
 			},
 			reply: async (_worktree, reply) => ({
 				id: "r2",
@@ -326,7 +326,14 @@ describe("a review", () => {
 			summary: [{ id: whole.id, why: "change" }],
 			needsPush: false,
 		});
-		await reviews.publish("w", [inline.id, whole.id], "requestChanges", "See");
+		expect(
+			await reviews.publish(
+				"w",
+				[inline.id, whole.id],
+				"requestChanges",
+				"See",
+			),
+		).toEqual({ url: "https://host/pr/7#review", verdict: "comment" });
 		expect(submitted).toMatchObject([
 			{
 				number: 7,
