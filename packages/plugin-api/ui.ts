@@ -589,6 +589,8 @@ export type CheckoutContext = {
 		register(command: string, handler: () => void): Disposable;
 		// The current bindings for a command, including the user's overrides.
 		keysFor(command: string): readonly string[];
+		// Runs any command, as the palette does, such as another plugin's.
+		run(command: string): void;
 	};
 	// Shows the panel that opens files, with the file in it.
 	openDocument(document: OpenDocument): void;
@@ -701,12 +703,13 @@ export type ProjectPanelContext = CheckoutContext & {
 		// Calls `listener` with the project at once and after each change.
 		watch(listener: (snapshot: ProjectSnapshot) => void): Disposable;
 		// Opens an open worktree, or reopens and opens a settled one; one that
-		// is removed stays as it is.
-		openWorktree(worktree: string): void;
+		// is removed stays as it is. `command`, one of a worktree panel's,
+		// then runs there, as from the palette.
+		openWorktree(worktree: string, command?: string): void;
 		// Creates a worktree on a new local branch fetched from `ref` of
-		// origin, such as a change request's head, and opens it. Problems
-		// are shown by the app.
-		createWorktreeFromRef(branch: string, ref: string): void;
+		// origin, such as a change request's head, and opens it, then runs
+		// `command` as `openWorktree` does. Problems are shown by the app.
+		createWorktreeFromRef(branch: string, ref: string, command?: string): void;
 		// Opens the naming step for a new worktree started from the issue, which
 		// the worktree keeps. Problems are shown by the app.
 		createWorktreeFromIssue(issue: IssueSummary): void;

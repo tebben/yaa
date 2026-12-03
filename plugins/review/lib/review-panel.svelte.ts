@@ -485,7 +485,13 @@ export const createReviewPanel = (panel: PanelContext) => {
 		"review.previousNew": () => stepNew(-1),
 		"review.next": () => stepOpen(1),
 		"review.previous": () => stepOpen(-1),
-		"review.start": () => void openStart(),
+		// With a review there already, the panel coming into view shows it;
+		// Start again is in the foot's menu.
+		"review.start": () => {
+			void loaded.then(() => {
+				if (review === null) void openStart();
+			});
+		},
 		"review.report": toggleReport,
 	};
 	for (const [command, handler] of Object.entries(commands)) {

@@ -1,5 +1,10 @@
+import {
+	type Annotation,
+	isOpen as stillOpen,
+} from "@yaa/contracts/annotations";
 import { fixRequest, mergeBlocker } from "@yaa/contracts/change-requests";
 import { errorMessage } from "@yaa/contracts/errors";
+import type { ReviewView } from "@yaa/contracts/review";
 import {
 	type CheckJob,
 	type MergeMethod,
@@ -50,6 +55,29 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	panel.agents.watchActive((sessionId) => {
 		chat = sessionId;
 	}, fail);
+
+	// The branch's review, so the request is made after it
+	// (docs/spec/14-review.md).
+	let review = $state.raw<ReviewView | null>(null);
+	let annotations = $state.raw<readonly Annotation[]>([]);
+	panel.review.watch((next) => {
+		review = next;
+	}, fail);
+	panel.annotations.watch((next) => {
+		annotations = next;
+	}, fail);
+	const reviewed = $derived(
+		review === null
+			? null
+			: {
+					verdict: review.summary?.verdict,
+					must: annotations.filter(
+						(one) => stillOpen(one) && one.finding?.weight === "must",
+					).length,
+				},
+	);
+	const reviewBranch = () => panel.commands.run("review.start");
+	const showReview = () => panel.showPanel("review");
 
 	const calls = () => {
 		const { match } = source;
@@ -312,6 +340,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		"pull-requests.request.open": openLink,
 		"pull-requests.request.copy": copyLink,
 		"pull-requests.request.refresh": () => void source.refresh().catch(fail),
+		"pull-requests.request.review": reviewBranch,
 	};
 	for (const [command, run] of Object.entries(commands)) {
 		panel.commands.register(command, run);
@@ -389,6 +418,12 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		get branch() {
 			return panel.worktree.branch;
 		},
+		// The review's verdict and open Must findings, null without one.
+		get reviewed() {
+			return reviewed;
+		},
+		reviewBranch,
+		showReview,
 		canGenerate: () => subjects.length > 0 && !generating,
 		generate: () => void generate(),
 		submit,

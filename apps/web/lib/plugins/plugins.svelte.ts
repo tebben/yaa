@@ -93,7 +93,12 @@ type PluginsOptions = {
 	// Asks what finishing the worktree would lose, and how far to go.
 	finishWorktree(project: string, worktree: string): void;
 	// Creates a worktree from a ref of the project's origin and opens it.
-	createWorktreeFromRef(project: string, branch: string, ref: string): void;
+	createWorktreeFromRef(
+		project: string,
+		branch: string,
+		ref: string,
+		command?: string,
+	): void;
 	// Opens the naming step for a worktree started from an issue.
 	createWorktreeFromIssue(project: string, issue: IssueSummary): void;
 	// Opens the project's connector choices.
@@ -106,7 +111,11 @@ type PluginsOptions = {
 		project: string,
 		listener: (snapshot: ProjectSnapshot) => void,
 	): Disposable;
-	openProjectWorktree(project: string, worktree: string): void;
+	openProjectWorktree(
+		project: string,
+		worktree: string,
+		command?: string,
+	): void;
 	// Opens the worktree and waits for its dock to mount so a document can open.
 	prepareWorktree(project: string, worktree: string): Promise<void>;
 	overlays: {
@@ -119,6 +128,7 @@ type PluginsOptions = {
 	// Opens the palette on a plugin's list.
 	pick(source: PickSource): void;
 	keysFor(command: string): readonly string[];
+	runCommand(command: string): void;
 	// Where views register their lists for the app's list keys.
 	lists: ListViews;
 	sections: {
@@ -159,6 +169,7 @@ export const createPlugins = ({
 	overlays,
 	pick,
 	keysFor,
+	runCommand,
 	lists,
 	sections,
 	projects,
@@ -514,6 +525,7 @@ export const createPlugins = ({
 			connectors: connectorsList,
 			commands: viewCommands,
 			keysFor,
+			runCommand,
 			lists,
 			worktrees,
 			openDocument: (file: OpenDocument) => openDocument(found.id, file),
@@ -593,6 +605,7 @@ export const createPlugins = ({
 							providers,
 							commands: viewCommands,
 							keysFor,
+							runCommand,
 							lists,
 							worktrees,
 							openDocument: (file) =>
@@ -604,10 +617,10 @@ export const createPlugins = ({
 							declared: commandIds,
 							project: found,
 							watchProject,
-							openWorktree: (worktreeId) =>
-								openProjectWorktree(projectId, worktreeId),
-							createWorktreeFromRef: (branch, ref) =>
-								createWorktreeFromRef(projectId, branch, ref),
+							openWorktree: (worktreeId, command) =>
+								openProjectWorktree(projectId, worktreeId, command),
+							createWorktreeFromRef: (branch, ref, command) =>
+								createWorktreeFromRef(projectId, branch, ref, command),
 							createWorktreeFromIssue: (issue) =>
 								createWorktreeFromIssue(projectId, issue),
 							chooseConnectors: () => chooseConnectors(projectId),

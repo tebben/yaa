@@ -6,6 +6,7 @@ import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import Sparkles from "@lucide/svelte/icons/sparkles";
 import { Button, Icon, Switch, TextArea, TextField } from "@yaa/ui";
 import type { PullRequestPanel } from "./pull-request-panel.svelte.ts";
+import ReviewFirst from "./ReviewFirst.svelte";
 
 // The new request: title and description, which a model can write, the
 // branch it goes into and whether it is a draft.
@@ -83,6 +84,7 @@ const primary = $derived(pr.primary);
 	{#if pr.problem}
 		<p class="problem" role="alert">{pr.problem}</p>
 	{/if}
+	<ReviewFirst {pr} />
 	{#if pr.unpushed === null}
 		<p class="reason">
 			<Icon icon={Info} class="size-3.5" />

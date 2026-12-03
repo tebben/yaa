@@ -1,6 +1,7 @@
 <script lang="ts">
 import GitBranch from "@lucide/svelte/icons/git-branch";
 import Plus from "@lucide/svelte/icons/plus";
+import ScanSearch from "@lucide/svelte/icons/scan-search";
 import Search from "@lucide/svelte/icons/search";
 import type { ProjectPanelProps } from "@yaa/plugin-api/ui";
 import { CheckIcon, Icon, RequestIcon, Segmented, TextField } from "@yaa/ui";
@@ -55,7 +56,7 @@ const checkStatus = {
 		</div>
 		<ul {@attach requests.attachList}>
 			{#each requests.rows as row (row.request.number)}
-				<li>
+				<li class="item">
 					<button
 						type="button"
 						class="row"
@@ -89,6 +90,16 @@ const checkStatus = {
 								>{row.worktree ? row.worktree.branch : "New worktree"}</span
 							>
 						</span>
+					</button>
+					<button
+						type="button"
+						class="review-button"
+						tabindex="-1"
+						title="Review (V)"
+						aria-label="Review #{row.request.number}"
+						onclick={() => requests.review(row)}
+					>
+						<Icon icon={ScanSearch} class="size-3.5" />
 					</button>
 				</li>
 			{:else}
@@ -129,6 +140,31 @@ ul {
 	min-height: 0;
 	overflow: hidden auto;
 }
+.item {
+	display: flex;
+	align-items: center;
+	border-bottom: 1px solid var(--color-border);
+}
+.item:hover,
+.item:focus-within {
+	background: var(--color-hover);
+}
+.review-button {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--spacing-control);
+	height: var(--spacing-control);
+	margin-right: var(--spacing-3);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-control);
+	background: var(--color-raised);
+	color: var(--color-text-soft);
+	cursor: pointer;
+}
+.review-button:hover {
+	color: var(--color-text);
+}
 .row {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr) 9rem 6rem 9rem;
@@ -137,7 +173,6 @@ ul {
 	width: 100%;
 	min-height: calc(var(--spacing-control) + var(--spacing-3));
 	padding: var(--spacing-1_5) var(--spacing-3);
-	border-bottom: 1px solid var(--color-border);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
 	text-align: left;
@@ -146,7 +181,6 @@ ul {
 }
 .row:hover,
 .row:focus-visible {
-	background: var(--color-hover);
 	color: var(--color-text);
 }
 .what {

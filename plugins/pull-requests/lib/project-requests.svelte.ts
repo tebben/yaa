@@ -89,6 +89,27 @@ export const createProjectRequests = (panel: ProjectPanelContext) => {
 		previous: () => focusRow(focused() - 1),
 		enabled: () => !(document.activeElement instanceof HTMLInputElement),
 	});
+	type Row = (typeof rows)[number];
+	// Opens the request's worktree, or makes one on its branch, and then runs
+	// `command` there.
+	const open = ({ request, worktree }: Row, command?: string) => {
+		if (worktree === undefined) {
+			panel.project.createWorktreeFromRef(
+				localBranch(request),
+				request.fetchRef,
+				command,
+			);
+		} else {
+			panel.project.openWorktree(worktree.id, command);
+		}
+	};
+	// The worktree's review panel, with the start card while it has no review
+	// (docs/spec/14-review.md).
+	const review = (row: Row) => open(row, "review.start");
+	panel.commands.register("pull-requests.list.review", () => {
+		const row = rows[focused()];
+		if (row !== undefined) review(row);
+	});
 	panel.commands.register("pull-requests.list.refresh", () => {
 		watching.refresh().catch((reason: unknown) => {
 			problem = reason instanceof Error ? reason.message : String(reason);
@@ -127,23 +148,8 @@ export const createProjectRequests = (panel: ProjectPanelContext) => {
 			);
 		},
 		count,
-		// Opens the request's worktree, or makes one on its branch.
-		act({
-			request,
-			worktree,
-		}: {
-			request: ChangeRequest;
-			worktree?: { id: string } | undefined;
-		}) {
-			if (worktree === undefined) {
-				panel.project.createWorktreeFromRef(
-					localBranch(request),
-					request.fetchRef,
-				);
-			} else {
-				panel.project.openWorktree(worktree.id);
-			}
-		},
+		act: (row: Row) => open(row),
+		review,
 		signIn: () => panel.openSettings("connectors"),
 		attachList: (element: HTMLElement) => {
 			list = element;
