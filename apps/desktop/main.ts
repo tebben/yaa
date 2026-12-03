@@ -26,6 +26,7 @@ import { createPluginHostProcess } from "./lib/plugin-host-process.ts";
 import { childEnvironment } from "./lib/shell-environment.ts";
 import { createUpdater } from "./lib/updater.ts";
 import { hardenSession, openWindow } from "./lib/window.ts";
+import { linuxPasswordStore } from "./password-store.ts";
 
 // Dev mode, set by scripts/dev.ts and scripts/smoke.ts: its own data
 // folder, debug logs and the dev-only plugins. The dev server URL, set by
@@ -59,6 +60,14 @@ const ripgrepPath = unpacked(rgPath);
 // this repository gets its own.
 app.setName(dev ? devInstance(process.env["YAA_WORKTREE_INDEX"]).name : "yaa");
 registerAppScheme();
+const passwordStore = linuxPasswordStore({
+	platform: process.platform,
+	hasSwitch: app.commandLine.hasSwitch("password-store"),
+	env: process.env,
+});
+if (passwordStore !== undefined) {
+	app.commandLine.appendSwitch("password-store", passwordStore);
+}
 
 const givePort = (core: CoreProcess, contents: WebContents) => {
 	const { port1, port2 } = new MessageChannelMain();
