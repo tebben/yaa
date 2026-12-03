@@ -69,6 +69,18 @@ export const createJiraClient = ({
 		return parsed.data;
 	};
 
+	const describeFetchError = (siteUrl: string, error: unknown): string => {
+		const message = error instanceof Error ? error.message : String(error);
+		const cause =
+			error instanceof Error && "cause" in error ? error.cause : undefined;
+		const causeMessage = cause instanceof Error ? cause.message : undefined;
+		const detail =
+			causeMessage && causeMessage !== message
+				? `${message} (${causeMessage})`
+				: message;
+		return `Could not reach ${siteUrl}: ${detail}`;
+	};
+
 	const requestJson = async (
 		siteUrl: string,
 		email: string,
@@ -76,17 +88,24 @@ export const createJiraClient = ({
 		path: string,
 		init?: { method?: string; body?: unknown },
 	): Promise<unknown> => {
-		const response = await fetch(`${siteUrl}${path}`, {
-			method: init?.method ?? "GET",
-			headers: {
-				Authorization: basicAuth(email, token),
-				Accept: "application/json",
+		let response: Response;
+		try {
+			response = await fetch(`${siteUrl}${path}`, {
+				method: init?.method ?? "GET",
+				headers: {
+					Authorization: basicAuth(email, token),
+					Accept: "application/json",
+					...(init?.body === undefined
+						? {}
+						: { "Content-Type": "application/json" }),
+				},
 				...(init?.body === undefined
 					? {}
-					: { "Content-Type": "application/json" }),
-			},
-			...(init?.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-		});
+					: { body: JSON.stringify(init.body) }),
+			});
+		} catch (error) {
+			throw new ConnectorError("error", describeFetchError(siteUrl, error));
+		}
 		const text = await response.text();
 		if (!response.ok) {
 			throw parseJiraError(

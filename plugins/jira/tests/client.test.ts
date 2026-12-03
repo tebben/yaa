@@ -111,4 +111,26 @@ describe("Jira scoped API token gateway fallback", () => {
 			"https://api.atlassian.com/ex/jira/cloud-123/rest/api/3/issue/APP-42?expand=transitions",
 		]);
 	});
+
+	it("includes the underlying cause when fetch fails", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				throw new TypeError("fetch failed", {
+					cause: new Error("getaddrinfo ENOTFOUND sogelink.alassian.net"),
+				});
+			}),
+		);
+
+		const jira = setupJira();
+		await expect(
+			jira.signIn({
+				siteUrl: "https://sogelink.alassian.net",
+				email: "teebs@example.com",
+				token: "token",
+			}),
+		).rejects.toThrow(
+			"Could not reach https://sogelink.alassian.net: fetch failed (getaddrinfo ENOTFOUND sogelink.alassian.net)",
+		);
+	});
 });
