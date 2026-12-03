@@ -3,6 +3,7 @@ import Ellipsis from "@lucide/svelte/icons/ellipsis";
 import { type Annotation, authorName } from "@yaa/contracts/annotations";
 import { axisTitle, placeLabel } from "@yaa/contracts/review-report";
 import { Button, Markdown, Menu, TextArea } from "@yaa/ui";
+import FindingEvidence from "./FindingEvidence.svelte";
 import type { ReviewPanelController } from "./review-panel.svelte.ts";
 
 // A selected row unfolded: who and where, the body, the lines or the
@@ -89,6 +90,9 @@ const choose = (value: string) => {
 </span>{/each}</pre>
 	{:else if lines.length > 0}
 		<pre class="lines">{lines.join("\n")}</pre>
+	{/if}
+	{#if annotation.finding?.evidence}
+		<FindingEvidence evidence={annotation.finding.evidence} />
 	{/if}
 	{#if annotation.reason}
 		<p class="reason">Dismissed: {annotation.reason}</p>

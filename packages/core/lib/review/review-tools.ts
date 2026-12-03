@@ -1,4 +1,8 @@
-import { findingAxis, findingWeight } from "@yaa/contracts/annotations";
+import {
+	findingAxis,
+	findingEvidence,
+	findingWeight,
+} from "@yaa/contracts/annotations";
 import { reviewVerdict } from "@yaa/contracts/review";
 import { verdictTitle } from "@yaa/contracts/review-report";
 import * as z from "zod";
@@ -82,6 +86,11 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 						.string()
 						.optional()
 						.describe("The lines that replace the anchored lines"),
+					evidence: findingEvidence
+						.optional()
+						.describe(
+							"Reproducible proof, such as a failing test or check command and its output.",
+						),
 				}),
 			},
 			async (input) => {
@@ -101,6 +110,11 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 					body: z.string().min(1).optional(),
 					weight: findingWeight.optional(),
 					suggestion: z.string().optional(),
+					evidence: findingEvidence
+						.optional()
+						.describe(
+							"Verification evidence, such as a test or check that now passes.",
+						),
 					state: z.enum(["resolved", "withdrawn"]).optional(),
 					note: z.string().min(1).optional(),
 				}),

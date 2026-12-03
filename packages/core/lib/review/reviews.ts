@@ -145,6 +145,7 @@ export type FindingUpdate = {
 	body?: string | undefined;
 	weight?: Finding["weight"] | undefined;
 	suggestion?: string | undefined;
+	evidence?: Finding["evidence"] | undefined;
 	state?: "resolved" | "withdrawn" | undefined;
 	note?: string | undefined;
 };
@@ -684,6 +685,9 @@ export const createReviews = ({
 							...(input.suggestion === undefined
 								? {}
 								: { suggestion: input.suggestion }),
+							...(input.evidence === undefined
+								? {}
+								: { evidence: input.evidence }),
 						},
 						unread: true,
 					},
@@ -720,6 +724,9 @@ export const createReviews = ({
 									...(update.suggestion === undefined
 										? {}
 										: { suggestion: update.suggestion }),
+									...(update.evidence === undefined
+										? {}
+										: { evidence: update.evidence }),
 								},
 							}),
 					state: update.state === "resolved" ? "resolved" : current.state,

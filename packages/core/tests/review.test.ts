@@ -477,6 +477,47 @@ describe("a review", () => {
 		expect(prompt).toContain("1 other open finding is on unchanged files");
 		expect(reviews.get("w")?.reviewedCommit).toBe(nextHead);
 	});
+
+	it("stores reproducible evidence on findings and updates", async () => {
+		const { reviews, annotations } = setUp();
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		const added = await reviews.tools.addFinding("w", {
+			axis: "correctness",
+			weight: "must",
+			title: "Null dereference",
+			body: "Crashes when empty",
+			path: "a.ts",
+			startLine: 1,
+			evidence: {
+				command: "vitest run a.test.ts",
+				output: "FAIL a.test.ts",
+				passed: false,
+			},
+		});
+		expect(added.finding?.evidence).toEqual({
+			command: "vitest run a.test.ts",
+			output: "FAIL a.test.ts",
+			passed: false,
+		});
+		await reviews.tools.updateFinding("w", {
+			id: added.id,
+			state: "resolved",
+			evidence: {
+				command: "vitest run a.test.ts",
+				output: "PASS a.test.ts",
+				passed: true,
+			},
+		});
+		expect(annotations.current("w")[0]?.finding?.evidence).toEqual({
+			command: "vitest run a.test.ts",
+			output: "PASS a.test.ts",
+			passed: true,
+		});
+	});
 });
 
 describe("the lines a diff shows", () => {

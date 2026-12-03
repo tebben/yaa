@@ -56,11 +56,19 @@ export const annotationReply = z.object({
 // What an agent's review finding adds (docs/spec/14-review.md).
 export const findingAxis = z.enum(["spec", "standards", "correctness"]);
 export const findingWeight = z.enum(["must", "could"]);
+// Reproducible proof for a finding (e.g. a failing test) or its fix (a passing
+// check).
+export const findingEvidence = z.object({
+	command: z.string().trim().min(1).optional(),
+	output: z.string().trim().min(1),
+	passed: z.boolean().optional(),
+});
 export const finding = z.object({
 	axis: findingAxis,
 	weight: findingWeight,
 	// The lines that replace the anchored ones.
 	suggestion: z.string().optional(),
+	evidence: findingEvidence.optional(),
 });
 
 // `sent` went to an agent and waits for it; `dismissed` is a finding the user
@@ -177,6 +185,7 @@ export type AnnotationAuthor = z.infer<typeof annotationAuthor>;
 export type AnnotationReply = z.infer<typeof annotationReply>;
 export type FindingAxis = z.infer<typeof findingAxis>;
 export type FindingWeight = z.infer<typeof findingWeight>;
+export type FindingEvidence = z.infer<typeof findingEvidence>;
 export type Finding = z.infer<typeof finding>;
 export type AnnotationState = z.infer<typeof annotationState>;
 export type AnnotationDraft = z.infer<typeof annotationDraft>;

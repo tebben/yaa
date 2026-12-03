@@ -34,7 +34,7 @@ A review checks a worktree's branch against what it was meant to do, with an age
 
 - **Spec:** what the reference asks for that is missing or partial, what was built that it did not ask for, and what looks done but is wrong; each finding quotes the line of the reference. Without a reference, see Reference above.
 - **Standards:** each place the diff breaks a rule the repository writes down (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, coding-standard files and the files they point to), naming the file and rule; and the baseline smells (mysterious name, duplicated code, feature envy, data clumps, primitive obsession, repeated switches, shotgun surgery, divergent change, speculative generality, message chains, middle man, refused bequest), always as judgement calls. The repository's rules win over the baseline; what a linter or formatter enforces is skipped.
-- **Correctness:** bugs a reader can show from the diff, with the input that breaks it; where possible, write a failing test or run the check and attach the command and output as evidence (proposed).
+- **Correctness:** bugs a reader can show from the diff, with the input that breaks it; where possible, write a failing test or run the check and attach the command and output as evidence.
 - The axes are not ranked against each other. The agent may run them as parallel sub-agents where it can.
 - The agent writes each finding with `review_add_finding`, sets the summary with `review_set_summary`, does not change files, and ends its turn with one line: how many findings per axis. Its chat reply stays short, since the report is the panel.
 
@@ -47,7 +47,7 @@ A finding is an annotation whose author is an agent, with:
 - a **title** of one line, and the body in markdown;
 - an **anchor**: lines on the new or base side, a whole file, or the whole change;
 - optionally a **suggested change**: the lines that replace the anchored ones;
-- optionally **evidence**: a command, its output, and whether it passed — a failing test or check reproducing a Correctness finding, or a passing check proving a fix (proposed);
+- optionally **evidence**: a command, its output, and whether it passed — a failing test or check reproducing a Correctness finding, or a passing check proving a fix;
 - optionally **agreed by**: other agents that raised the same finding in a second opinion (proposed).
 
 On top of an annotation's states (`06-git-review-pr.md`), a finding can be **dismissed**, with an optional reason the agent reads next time. Separately, it can be **picked to publish**. An agent's finding the user has not looked at yet is marked new until selected.

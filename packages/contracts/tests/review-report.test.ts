@@ -97,4 +97,24 @@ describe("the review report", () => {
 			]),
 		).toBe("One requirement is missing.\n\n- **Tests**\n  None");
 	});
+
+	it("includes reproducible evidence in the report", () => {
+		const report = reviewReport(review, [
+			finding({
+				id: "e",
+				title: "Throws on empty input",
+				finding: {
+					axis: "correctness",
+					weight: "must",
+					evidence: {
+						command: "pnpm test search.test.ts",
+						output: "AssertionError: expected [] to equal ['a']",
+						passed: false,
+					},
+				},
+			}),
+		]);
+		expect(report).toContain("Reproduced (`pnpm test search.test.ts`):");
+		expect(report).toContain("AssertionError: expected [] to equal ['a']");
+	});
 });

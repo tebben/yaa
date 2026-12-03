@@ -93,10 +93,25 @@ const entry = (one: Annotation): string => {
 		one.finding?.suggestion === undefined
 			? ""
 			: `Suggested change:\n\n\`\`\`\n${one.finding.suggestion}\n\`\`\``;
+	const evidence =
+		one.finding?.evidence === undefined
+			? ""
+			: (() => {
+					const { command, output, passed } = one.finding.evidence;
+					const label =
+						passed === true
+							? "Verified"
+							: passed === false
+								? "Reproduced"
+								: "Evidence";
+					const heading =
+						command === undefined ? `${label}:` : `${label} (\`${command}\`):`;
+					return `${heading}\n\n\`\`\`\n${output}\n\`\`\``;
+				})();
 	const thread = one.replies.map(
 		(reply) => `**${authorName(reply.author)}:**\n${quote(reply.text)}`,
 	);
-	return [head, meta, body, suggestion, ...thread]
+	return [head, meta, body, suggestion, evidence, ...thread]
 		.filter((part) => part !== "")
 		.join("\n\n");
 };
