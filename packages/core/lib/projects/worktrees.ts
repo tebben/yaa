@@ -263,15 +263,28 @@ export const createWorktrees = ({
 		async createFromRef({ project: projectId, branch, ref }) {
 			const repo = project(projectId);
 			try {
-				if ((await git.branches(repo.path)).local.includes(branch)) {
-					return { problem: `Branch ${branch} exists already` };
+				const existsLocally = (await git.branches(repo.path)).local.includes(
+					branch,
+				);
+				if (existsLocally) {
+					// Fast-forward an existing local branch to the request's ref when
+					// possible; if it has local commits or diverged, keep it as-is.
+					await git
+						.shared(repo.path, [
+							"fetch",
+							"--quiet",
+							"origin",
+							`${ref}:refs/heads/${branch}`,
+						])
+						.catch(() => undefined);
+				} else {
+					await git.shared(repo.path, [
+						"fetch",
+						"--quiet",
+						"origin",
+						`${ref}:refs/heads/${branch}`,
+					]);
 				}
-				await git.shared(repo.path, [
-					"fetch",
-					"--quiet",
-					"origin",
-					`${ref}:refs/heads/${branch}`,
-				]);
 			} catch (error) {
 				return { problem: errorMessage(error) };
 			}

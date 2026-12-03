@@ -274,6 +274,25 @@ describe("worktrees", () => {
 		expect(projects.list()[0]?.worktrees).toEqual([main]);
 	});
 
+	it("creates a worktree from a request ref even when the local branch exists already", async () => {
+		const { worktrees, shared } = await withProject();
+		const created = await worktrees.createFromRef({
+			project: "id1",
+			branch: "feature",
+			ref: "pull/42/head",
+		});
+		expect(created).toMatchObject({
+			worktree: {
+				branch: "feature",
+				path: "/home/me/wt/repo/feature",
+			},
+		});
+		expect(shared).toEqual([
+			"/repo fetch --quiet origin pull/42/head:refs/heads/feature",
+			"/repo worktree add /home/me/wt/repo/feature feature",
+		]);
+	});
+
 	it("tells what finishing would lose, and never finishes the main checkout", async () => {
 		const { worktrees, folders } = await withProject();
 		await worktrees.create({ project: "id1", text: "", base: "feature" });
