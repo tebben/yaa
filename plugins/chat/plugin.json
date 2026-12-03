@@ -117,6 +117,12 @@
 				"panel": "chat"
 			},
 			{
+				"id": "chat.scrollToEnd",
+				"title": "Scroll to bottom",
+				"category": "Chat",
+				"panel": "chat"
+			},
+			{
 				"id": "chat.acceptSuggestion",
 				"panel": "chat"
 			},
@@ -226,6 +232,11 @@
 			{
 				"key": "pagedown",
 				"command": "chat.pageDown"
+			},
+			{
+				"key": "shift+g",
+				"command": "chat.scrollToEnd",
+				"when": "!inputFocus"
 			},
 			{
 				"key": "leader ,",

@@ -1,4 +1,6 @@
 <script lang="ts">
+import ArrowDown from "@lucide/svelte/icons/arrow-down";
+import { IconButton } from "@yaa/ui";
 import { followEnd } from "@yaa/ui/scroll";
 import { VList, type VListHandle } from "virtua/svelte";
 import { blocks } from "./activity.ts";
@@ -13,12 +15,13 @@ let { transcript, view }: { transcript: Transcript; view: TranscriptView } =
 	$props();
 
 let list = $state<VListHandle>();
-const laidOut = $derived(blocks(transcript.items));
+const items = $derived(transcript.items);
+const laidOut = $derived(blocks(items));
 const follow = followEnd(
 	() => list,
-	() => transcript.items,
+	() => laidOut,
 );
-$effect(() => view.scrolls(follow.page));
+$effect(() => view.scrolls(follow));
 </script>
 
 <div class="transcript" {@attach view.holds}>
@@ -44,12 +47,54 @@ $effect(() => view.scrolls(follow.page));
 			{/snippet}
 		</VList>
 	{/if}
+	{#if !follow.atEnd}
+		<div class="scroll-end">
+			<IconButton
+				icon={ArrowDown}
+				label={follow.unseen
+					? "Scroll to bottom, new content"
+					: "Scroll to bottom"}
+				onclick={follow.scrollToEnd}
+			/>
+			{#if follow.unseen}
+				<span class="dot" aria-hidden="true"></span>
+			{/if}
+		</div>
+	{/if}
 </div>
 
 <style>
 .transcript {
+	position: relative;
 	flex: 1;
 	min-height: 0;
+}
+
+.scroll-end {
+	position: absolute;
+	bottom: var(--spacing-2);
+	left: 50%;
+	transform: translateX(-50%);
+}
+
+.scroll-end :global(button) {
+	width: var(--spacing-rail-button);
+	height: var(--spacing-rail-button);
+	border: 1px solid var(--color-border-strong);
+	border-radius: 50%;
+	background: var(--color-raised);
+	color: var(--color-text);
+}
+
+.dot {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: var(--spacing-2);
+	height: var(--spacing-2);
+	border-radius: 50%;
+	background: var(--color-accent);
+	pointer-events: none;
 }
 
 .empty,

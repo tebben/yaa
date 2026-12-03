@@ -28,7 +28,7 @@ export const createTranscriptView = ({
 	const answers = new SvelteMap<string, FieldValues>();
 	// The step each question is at.
 	const steps = new SvelteMap<string, number>();
-	let scroller: ((pages: number) => void) | undefined;
+	let scroller: { page(pages: number): void; scrollToEnd(): void } | undefined;
 	let transcript: HTMLElement | undefined;
 
 	const entry = (key: number) => `${session()?.id} ${key}`;
@@ -90,13 +90,14 @@ export const createTranscriptView = ({
 			send((id) => panel.agents.answerQuestion(id, requestId, answer));
 		},
 		// The list on screen says how it scrolls.
-		scrolls(by: (pages: number) => void) {
-			scroller = by;
+		scrolls(scroll: { page(pages: number): void; scrollToEnd(): void }) {
+			scroller = scroll;
 			return () => {
-				if (scroller === by) scroller = undefined;
+				if (scroller === scroll) scroller = undefined;
 			};
 		},
-		scroll: (pages: number) => scroller?.(pages),
+		scroll: (pages: number) => scroller?.page(pages),
+		scrollToEnd: () => scroller?.scrollToEnd(),
 		// The element around the transcript, which the keys move through.
 		holds(element: HTMLElement) {
 			transcript = element;
@@ -116,7 +117,7 @@ export const createTranscriptView = ({
 			const next =
 				at < 0 ? (direction > 0 ? 0 : rows.length - 1) : at + direction;
 			const row = rows[next];
-			if (row === undefined) scroller?.(direction);
+			if (row === undefined) scroller?.page(direction);
 			else row.focus({ preventScroll: false });
 		},
 	};

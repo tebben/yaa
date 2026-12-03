@@ -25,6 +25,16 @@ describe("appendEvents", () => {
 		expect(second.count).toBe(3);
 	});
 
+	it("keeps the items array when events do not change the transcript", () => {
+		const first = read([prompt]);
+		const second = appendEvents(first, [
+			{ type: "agent.working", working: true },
+		]);
+		expect(second.items).toBe(first.items);
+		const third = appendEvents(second, [{ type: "message", text: "Hello" }]);
+		expect(third.items).not.toBe(second.items);
+	});
+
 	it("replaces a tool call's output with what an update names", () => {
 		const { items } = read([
 			{

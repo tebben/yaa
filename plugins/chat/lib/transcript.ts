@@ -416,5 +416,10 @@ export const appendEvents = (
 ): Transcript => {
 	const draft: Draft = { ...before, items: [...before.items] };
 	for (const event of events) apply(draft, event);
+	if (
+		draft.items.length === before.items.length &&
+		draft.items.every((item, index) => item === before.items[index])
+	)
+		return { ...draft, items: before.items };
 	return draft;
 };
