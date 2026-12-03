@@ -117,4 +117,20 @@ describe("the review report", () => {
 		expect(report).toContain("Reproduced (`pnpm test search.test.ts`):");
 		expect(report).toContain("AssertionError: expected [] to equal ['a']");
 	});
+
+	it("includes the reading order in the report", () => {
+		const report = reviewReport(
+			{
+				...review,
+				readingOrder: [
+					{ path: "src/auth.ts", risk: "high", summary: "Token validation." },
+					{ path: "src/ui.ts", risk: "low", summary: "Label copy." },
+				],
+			},
+			[],
+		);
+		expect(report).toContain("## Reading order");
+		expect(report).toContain("1. **High** `src/auth.ts` — Token validation.");
+		expect(report).toContain("2. **Low** `src/ui.ts` — Label copy.");
+	});
 });

@@ -556,6 +556,21 @@ describe("a review", () => {
 		if (chat !== undefined) reviews.turnEnded(chat);
 		expect(prompts.length).toBe(count);
 	});
+
+	it("stores the agent's suggested reading order", async () => {
+		const { reviews } = setUp();
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		reviews.tools.setReadingOrder("w", [
+			{ path: "a.ts", risk: "high", summary: "Main entry point." },
+		]);
+		expect(reviews.get("w")?.readingOrder).toEqual([
+			{ path: "a.ts", risk: "high", summary: "Main entry point." },
+		]);
+	});
 });
 
 describe("the lines a diff shows", () => {

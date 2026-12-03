@@ -10,6 +10,7 @@ import type {
 import type {
 	PublishPlan,
 	PublishVerdict,
+	ReadingOrderEntry,
 	Review,
 	ReviewReference,
 	ReviewRequest,
@@ -504,6 +505,9 @@ export const createReviews = ({
 					? {}
 					: { focus: options.focus.trim() }),
 				...(before?.summary === undefined ? {} : { summary: before.summary }),
+				...(before?.readingOrder === undefined
+					? {}
+					: { readingOrder: before.readingOrder }),
 				...(head === undefined ? {} : { reviewedCommit: head }),
 				startedAt: before?.startedAt ?? now(),
 			};
@@ -784,6 +788,9 @@ export const createReviews = ({
 			},
 			setSummary(id: string, summary: ReviewSummary) {
 				save({ ...found(id), summary });
+			},
+			setReadingOrder(id: string, files: ReadingOrderEntry[]) {
+				save({ ...found(id), readingOrder: files });
 			},
 			async suggestPublish(id: string, ids: readonly string[]) {
 				found(id);

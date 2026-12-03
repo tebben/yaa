@@ -9,6 +9,7 @@ import { IconButton, Menu } from "@yaa/ui";
 import { untrack } from "svelte";
 import FindingRow from "./FindingRow.svelte";
 import PublishForm from "./PublishForm.svelte";
+import ReadingOrder from "./ReadingOrder.svelte";
 import ReviewFoot from "./ReviewFoot.svelte";
 import ReviewHead from "./ReviewHead.svelte";
 import { filterLabel, type ListAuthor, type ListState } from "./review-list.ts";
@@ -61,6 +62,7 @@ const toggle = (value: string) => {
 		<StartCard panel={review} />
 	{:else}
 		<ReviewHead panel={review} />
+		<ReadingOrder panel={review} />
 		<div class="bar">
 			<Menu
 				icon={ListFilter}

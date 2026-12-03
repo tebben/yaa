@@ -39,6 +39,14 @@ export const reviewSummary = z.object({
 	found: z.string().optional(),
 });
 
+// One file in the agent's suggested reading order, riskiest first.
+export const readingOrderRisk = z.enum(["high", "medium", "low"]);
+export const readingOrderEntry = z.object({
+	path: z.string().min(1),
+	risk: readingOrderRisk,
+	summary: z.string().trim().min(1),
+});
+
 // The change request the branch has, as the review keeps it.
 export const reviewRequest = z.object({
 	number: z.number().int().positive(),
@@ -65,6 +73,7 @@ export const review = z.object({
 	agent: z.string(),
 	focus: z.string().optional(),
 	summary: reviewSummary.optional(),
+	readingOrder: z.array(readingOrderEntry).optional(),
 	// HEAD when the branch was last reviewed or re-reviewed, so the next
 	// re-review can inspect only what changed since.
 	reviewedCommit: commitHash.optional(),
@@ -205,6 +214,8 @@ export const reviewEvents = {
 export type ReviewReference = z.infer<typeof reviewReference>;
 export type ReviewVerdict = z.infer<typeof reviewVerdict>;
 export type ReviewSummary = z.infer<typeof reviewSummary>;
+export type ReadingOrderRisk = z.infer<typeof readingOrderRisk>;
+export type ReadingOrderEntry = z.infer<typeof readingOrderEntry>;
 export type ReviewRequest = z.infer<typeof reviewRequest>;
 export type Review = z.infer<typeof review>;
 export type ReviewView = z.infer<typeof reviewView>;

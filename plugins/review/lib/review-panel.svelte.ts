@@ -778,6 +778,14 @@ export const createReviewPanel = (panel: PanelContext) => {
 		post,
 		openReport,
 		copyReport,
+		openBranchFile(path: string) {
+			if (review == null) return;
+			panel.openDocument({
+				target: { kind: "branch", path, base: review.base.commit },
+				keep: false,
+				focus: true,
+			});
+		},
 		openChat: () => {
 			if (review == null) return;
 			panel.agents.activate(review.chat).catch(fail);

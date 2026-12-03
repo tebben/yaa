@@ -149,6 +149,19 @@ export const reviewReport = (
 		].join("  \n"),
 		review.summary?.text ?? "",
 	];
+	const riskTitle = { high: "High", medium: "Medium", low: "Low" } as const;
+	const readingOrder =
+		review.readingOrder === undefined || review.readingOrder.length === 0
+			? []
+			: [
+					"## Reading order",
+					review.readingOrder
+						.map(
+							(file, index) =>
+								`${index + 1}. **${riskTitle[file.risk]}** \`${file.path}\` — ${file.summary}`,
+						)
+						.join("\n"),
+				];
 	const axes = AXES.flatMap((axis) => {
 		const of = findings
 			.filter((one) => one.finding?.axis === axis)
@@ -159,6 +172,7 @@ export const reviewReport = (
 		list.length === 0 ? [] : [`## ${title}`, ...list.map(entry)];
 	return [
 		...head,
+		...readingOrder,
 		...axes,
 		...section("Questions and notes", others),
 		...section("Reviewers", reviewers),

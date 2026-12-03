@@ -64,7 +64,7 @@ Core's `yaa` MCP server (`docs/decisions/0079-agent-tools-over-mcp.md`) has thes
 | `review_reply` | replies in an annotation's thread, any author's |
 | `review_set_summary` | the summary: a verdict (looks good, needs changes, needs discussion) and a paragraph |
 | `review_suggest_publish` | marks findings as worth publishing; the user confirms |
-| `review_set_reading_order` | sets a suggested reading order through the changed files, riskiest first, with one line on what each file does (proposed) |
+| `review_set_reading_order` | sets a suggested reading order through the changed files, riskiest first, with one line on what each file does |
 | `review_draft_reply` | drafts a reply or fix for a reviewer's thread, for the user to approve before anything is posted or changed (proposed) |
 
 None of them posts to the host or changes files. An anchor the agent gives is checked against the base diff and the worktree's files; one that names no lines there is refused with why, so the agent can fix it.
@@ -81,7 +81,7 @@ A new Review panel replaces the annotations list of M3 (`06-git-review-pr.md`), 
   - Before a review: Start review.
   - Your own branch: Send n to fix, the open findings the user has not dismissed. After the fix turn finishes, a verification turn re-checks just those findings and marks them resolved with passing evidence rather than on the agent's word alone. Publish comments is in the menu, and only while a request exists.
   - Someone else's request: Publish review, which opens publishing. Send n to fix is in the menu, for a reviewer who fixes things on the author's branch.
-- **Reading order (proposed):** when the agent sets a reading order, the panel shows a collapsible list of changed files ordered riskiest first (`High`, `Medium`, `Low`) with one line on what each file does; clicking one opens its branch diff. The report includes the same order.
+- **Reading order:** when the agent sets a reading order, the panel shows a collapsible list of changed files ordered riskiest first (`High`, `Medium`, `Low`) with one line on what each file does; clicking one opens its branch diff. The report includes the same order.
 - **Selection follows the editor:** moving through annotations in the editor selects them here, and selecting here shows them there, as a click previews and Enter moves into the editor.
 - Keys, while the panel is focused, with the list keys: Enter open, F fix the selected one, S send the open ones to fix, A ask (into the reply field), D dismiss a finding or delete one's own annotation after asking, X resolve or reopen, E edit, Y apply, P publish, T pick or unpick while publishing (Space is the leader), R re-review, G group by axis or file, / filter, N and Shift N the next and previous new finding. While editing or publishing, Ctrl Enter saves or posts and Escape leaves.
 

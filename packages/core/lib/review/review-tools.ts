@@ -3,7 +3,7 @@ import {
 	findingEvidence,
 	findingWeight,
 } from "@yaa/contracts/annotations";
-import { reviewVerdict } from "@yaa/contracts/review";
+import { readingOrderEntry, reviewVerdict } from "@yaa/contracts/review";
 import { verdictTitle } from "@yaa/contracts/review-report";
 import * as z from "zod";
 import { type ToolPart, text } from "../agent-tools/yaa-tools.ts";
@@ -177,6 +177,21 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 			async ({ ids }) => {
 				await tools.suggestPublish(worktree, ids);
 				return done(`Suggested ${ids.length} to publish.`);
+			},
+		);
+
+		server.registerTool(
+			"review_set_reading_order",
+			{
+				description:
+					"Sets a suggested reading order through the changed files for a human reviewer, riskiest first, with one line on what each file does.",
+				inputSchema: z.object({
+					files: z.array(readingOrderEntry),
+				}),
+			},
+			async ({ files }) => {
+				tools.setReadingOrder(worktree, files);
+				return done(`Reading order set (${files.length} files).`);
 			},
 		);
 	},
