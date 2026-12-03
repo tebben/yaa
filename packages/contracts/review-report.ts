@@ -58,7 +58,9 @@ const stateLabel = (one: Annotation): string | undefined => {
 		case "sent":
 			return "sent to fix";
 		case "resolved":
-			return "resolved";
+			return one.finding?.evidence?.passed === true
+				? "resolved · verified"
+				: "resolved";
 		case "dismissed":
 			return one.reason === undefined
 				? "dismissed"

@@ -25,6 +25,7 @@ import {
 	reviewAskTurn,
 	reviewFixTurn,
 	reviewTurn,
+	reviewVerifyTurn,
 } from "../turns/review.ts";
 import { streamTurn } from "../turns/stream.ts";
 import { connectMcp, type McpConnection } from "./mcp-client.ts";
@@ -69,6 +70,7 @@ const scripts: readonly TurnScript[] = [
 	rereviewTurn,
 	reviewAskTurn,
 	reviewFixTurn,
+	reviewVerifyTurn,
 ];
 
 const promptText = (prompt: PromptRequest["prompt"]) => {

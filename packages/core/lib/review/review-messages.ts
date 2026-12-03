@@ -84,7 +84,13 @@ export const askMessage = (one: Annotation, question?: string): string =>
 
 export const fixMessage = (annotations: readonly Annotation[]): string =>
 	[
-		"Fix these review findings in the code. After each, mark it resolved with review_update_finding, or say in review_reply why you did not fix it.",
+		"Fix these review findings in the code. Do not mark them resolved yet — a verification pass will re-check them right after this turn. If you cannot fix one, say why in review_reply.",
+		listed(annotations),
+	].join("\n\n");
+
+export const verifyFixMessage = (annotations: readonly Annotation[]): string =>
+	[
+		"Verify just these fixed findings. Check each one against the current code and run the relevant test or check. Mark a finding resolved with review_update_finding and attach proof in evidence ({ command, output, passed: true }) only when verified; if a fix is incomplete or still fails, say why in review_reply. Do not change files.",
 		listed(annotations),
 	].join("\n\n");
 

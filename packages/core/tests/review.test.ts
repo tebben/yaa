@@ -518,6 +518,44 @@ describe("a review", () => {
 			passed: true,
 		});
 	});
+
+	it("follows Send to fix with a verification turn for just those findings", async () => {
+		const { reviews, prompts } = setUp();
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		const first = await reviews.tools.addFinding("w", {
+			axis: "correctness",
+			weight: "must",
+			title: "First bug",
+			body: "Broken",
+			path: "a.ts",
+			startLine: 1,
+		});
+		const second = await reviews.tools.addFinding("w", {
+			axis: "standards",
+			weight: "could",
+			title: "Other nit",
+			body: "Keep open",
+			path: "a.ts",
+			startLine: 2,
+		});
+		await reviews.fix("w", [first.id]);
+		expect(prompts.at(-1)).toContain("Fix these review findings");
+		expect(prompts.at(-1)).toContain(first.id);
+		const chat = reviews.get("w")?.chat;
+		expect(chat).toBeDefined();
+		if (chat !== undefined) reviews.turnEnded(chat);
+		expect(prompts.at(-1)).toContain("Verify just these fixed findings");
+		expect(prompts.at(-1)).toContain(first.id);
+		expect(prompts.at(-1)).not.toContain(second.id);
+		// A second turnEnded does not verify again.
+		const count = prompts.length;
+		if (chat !== undefined) reviews.turnEnded(chat);
+		expect(prompts.length).toBe(count);
+	});
 });
 
 describe("the lines a diff shows", () => {

@@ -35,6 +35,7 @@ import {
 	type ReferenceText,
 	rereviewMessage,
 	startMessage,
+	verifyFixMessage,
 } from "./review-messages.ts";
 
 // The worktree as a review needs it.
@@ -187,6 +188,8 @@ export const createReviews = ({
 	now = Date.now,
 }: ReviewsOptions) => {
 	const waiting = new Map<string, Waiting[]>();
+	// Findings sent to fix whose verification turn runs once the fix turn ends.
+	const pendingVerify = new Map<string, string[]>();
 	// Worktrees whose review chat is starting: its agent reads its tools
 	// before the review is saved.
 	const starting = new Set<string>();
@@ -538,6 +541,9 @@ export const createReviews = ({
 				state: "sent",
 				unread: false,
 			}));
+			pendingVerify.set(id, [
+				...new Set([...(pendingVerify.get(id) ?? []), ...ids]),
+			]);
 			await send(id, fixMessage(fixing), ids);
 		},
 
@@ -584,6 +590,28 @@ export const createReviews = ({
 					.prompt(chat, queue.map(({ text }) => text).join("\n\n---\n\n"))
 					.catch((error: unknown) => {
 						failed(id, "sending queued review messages", error);
+					});
+				return;
+			}
+			for (const [id, ids] of pendingVerify) {
+				const review = store.get(id);
+				if (review?.chat !== chat || ids.length === 0) continue;
+				pendingVerify.delete(id);
+				const toVerify = annotations
+					.current(id)
+					.filter(
+						(one) =>
+							ids.includes(one.id) &&
+							!(
+								one.state === "resolved" &&
+								one.finding?.evidence?.passed === true
+							),
+					);
+				if (toVerify.length === 0) continue;
+				agents
+					.prompt(chat, verifyFixMessage(toVerify))
+					.catch((error: unknown) => {
+						failed(id, "verifying fixed review findings", error);
 					});
 			}
 		},

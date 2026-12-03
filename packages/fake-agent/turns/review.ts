@@ -167,22 +167,41 @@ export const reviewAskTurn: TurnScript = {
 	stop: { reason: "end_turn" },
 };
 
-// Fixing findings: each is marked resolved, as the agent would after its
-// edit.
+// Fixing findings: edits the code and leaves resolution to the verification
+// pass that follows.
 export const reviewFixTurn: TurnScript = {
 	name: "review-fix",
 	description: "Fix review findings",
 	matches: (prompt) => prompt.startsWith("Fix these review findings"),
+	steps: [say(200, "Applied the fixes.")],
+	stop: { reason: "end_turn" },
+};
+
+// Verifying fixed findings: re-checks just those findings and marks them
+// resolved with passing evidence.
+export const reviewVerifyTurn: TurnScript = {
+	name: "review-verify",
+	description: "Verify fixed review findings",
+	matches: (prompt) => prompt.startsWith("Verify just these fixed findings"),
 	steps: [
 		{
-			after: 300,
+			after: 200,
 			tools: ({ prompt }) =>
 				listedIds(prompt).map((id) => ({
 					name: "review_update_finding",
-					args: { id, state: "resolved", note: "Fixed." },
+					args: {
+						id,
+						state: "resolved",
+						note: "Verified after fix.",
+						evidence: {
+							command: "pnpm test",
+							output: "All checks passed.",
+							passed: true,
+						},
+					},
 				})),
 		},
-		say(100, "Fixed them."),
+		say(100, "Verified the fixes."),
 	],
 	stop: { reason: "end_turn" },
 };
