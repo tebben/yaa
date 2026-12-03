@@ -82,18 +82,22 @@ describe("requestPrompt", () => {
 });
 
 describe("generatedName", () => {
-	it("takes the first line", () => {
-		expect(generatedName("log out is broken", "fix-logout\n\nwhy")).toBe(
-			"fix-logout",
+	it("takes the first non-empty line without code fences", () => {
+		expect(generatedName("feat/fix-logout\n\nwhy")).toBe("feat/fix-logout");
+		expect(generatedName("```text\n\nfix/157-resize\n```")).toBe(
+			"fix/157-resize",
 		);
 	});
 
-	it("keeps the ticket id in front, which the model does not see", () => {
-		expect(generatedName("geo-12 log out is broken", "fix-logout")).toBe(
-			"geo-12 fix-logout",
-		);
-		expect(branchPrompt("Name it", "123: log out")).toBe(
-			"Name it\n\n## Task\nlog out",
+	it("formats the issue key, title, description and optional hint into the branch prompt", () => {
+		expect(
+			branchPrompt(
+				"Name it",
+				{ key: "GEO-12", title: "Log out broken", description: "Details" },
+				"prefer fix/",
+			),
+		).toBe(
+			"Name it\n\n## Issue\nKey: GEO-12\nTitle: Log out broken\n\nDetails\n\n## Hint\nprefer fix/",
 		);
 	});
 });
@@ -186,12 +190,95 @@ describe("createGeneratedText", () => {
 		await expect(text.changeRequest(dir, "main")).rejects.toThrow("no commits");
 	});
 
-	it("asks for a model to be picked first", async () => {
-		const text = createGeneratedText({
+	it("generates a branch name only when enabled on the project, using project overrides over global defaults", async () => {
+		const issue = {
+			key: "157",
+			title: "Resize menu",
+			description: "Drag edge",
+		};
+		const disabled = createGeneratedText({
+			settings: () => ({
+				"generate.branchModel": { provider: "fake", model: "global" },
+				"generate.branchPrompt": "Global prompt",
+			}),
+			projectConfig: () => ({
+				sourceControl: null,
+				issueTracker: null,
+				config: {},
+			}),
+			complete: async () => "feat/157-resize",
+			git: createGitService(),
+		});
+		await expect(disabled.worktreeName("p1", issue)).rejects.toThrow(
+			"not enabled",
+		);
+
+		const noModel = createGeneratedText({
 			settings: () => ({}),
+			projectConfig: () => ({
+				sourceControl: null,
+				issueTracker: null,
+				config: { "branchName.auto": true },
+			}),
 			complete: async () => "name",
 			git: createGitService(),
 		});
-		await expect(text.worktreeName("a task")).rejects.toThrow("Pick a model");
+		await expect(noModel.worktreeName("p1", issue)).rejects.toThrow(
+			"Pick a model",
+		);
+
+		let usedModel: unknown;
+		let usedPrompt = "";
+		const withDefaults = createGeneratedText({
+			settings: () => ({
+				"generate.branchModel": { provider: "fake", model: "global" },
+				"generate.branchPrompt": "Global prompt",
+			}),
+			projectConfig: () => ({
+				sourceControl: null,
+				issueTracker: null,
+				config: { "branchName.auto": true },
+			}),
+			complete: async (choice, prompt) => {
+				usedModel = choice;
+				usedPrompt = prompt;
+				return "feat/157-resize";
+			},
+			git: createGitService(),
+		});
+		await expect(withDefaults.worktreeName("p1", issue)).resolves.toBe(
+			"feat/157-resize",
+		);
+		expect(usedModel).toEqual({ provider: "fake", model: "global" });
+		expect(usedPrompt).toContain("Global prompt");
+		expect(usedPrompt).toContain("Key: 157");
+
+		const withOverrides = createGeneratedText({
+			settings: () => ({
+				"generate.branchModel": { provider: "fake", model: "global" },
+				"generate.branchPrompt": "Global prompt",
+			}),
+			projectConfig: () => ({
+				sourceControl: null,
+				issueTracker: null,
+				config: {
+					"branchName.auto": true,
+					"branchName.model": { provider: "claude", model: "haiku" },
+					"branchName.prompt": "Project prompt",
+				},
+			}),
+			complete: async (choice, prompt) => {
+				usedModel = choice;
+				usedPrompt = prompt;
+				return "fix/157-drag";
+			},
+			git: createGitService(),
+		});
+		await expect(withOverrides.worktreeName("p1", issue)).resolves.toBe(
+			"fix/157-drag",
+		);
+		expect(usedModel).toEqual({ provider: "claude", model: "haiku" });
+		expect(usedPrompt).toContain("Project prompt");
+		expect(usedPrompt).not.toContain("Global prompt");
 	});
 });

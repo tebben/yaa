@@ -31,8 +31,8 @@ export const createProjectRequests = ({
 	"projects.branches": async ({ id }) => ({
 		branches: await worktrees.branches(id),
 	}),
-	"worktrees.generateName": async ({ description }) => ({
-		name: await generate.worktreeName(description),
+	"worktrees.generateName": async ({ project, issue, hint }) => ({
+		name: await generate.worktreeName(project, issue, hint),
 	}),
 	"worktrees.create": (params) => worktrees.create(params),
 	"worktrees.createFromRef": (params) => worktrees.createFromRef(params),

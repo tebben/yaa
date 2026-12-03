@@ -41,24 +41,29 @@ export const projectRequests = {
 		params: z.object({ id: z.string() }),
 		result: z.object({ branches: z.array(z.string()) }),
 	},
-	// Creates a worktree from `base`. With `branch`, creates that exact branch
-	// without running the naming template; otherwise `text` goes through the
-	// naming strategy into a new branch, and when empty the worktree checks
-	// out `base` itself, a remote branch as a local one that tracks it.
-	// A name for a new worktree from a description, by the model in
-	// settings, to type into the name step; a ticket id at the start of the
-	// description stays in front.
+	// A branch name generated for a worktree started from an issue, using the
+	// project's branch naming settings (and optional overrides of the global
+	// model and prompt).
 	"worktrees.generateName": {
-		params: z.object({ description: z.string().min(1) }),
+		params: z.object({
+			project: z.string(),
+			issue: z.object({
+				key: z.string(),
+				title: z.string(),
+				description: z.string(),
+			}),
+			hint: z.string().exactOptional(),
+		}),
 		result: z.object({ name: z.string() }),
 	},
-	// `issue` is the one the worktree is started from, which core keeps with it.
+	// Creates a worktree from `base`. With `branch`, creates that new branch
+	// without tracking `base`; empty, checks out `base` itself, a remote branch
+	// as a local one that tracks it. `issue` is kept with the worktree.
 	"worktrees.create": {
 		params: z.object({
 			project: z.string(),
-			text: z.string(),
+			branch: z.string(),
 			base: z.string(),
-			branch: z.string().exactOptional(),
 			issue: issueRef.exactOptional(),
 		}),
 		result: createWorktreeResult,

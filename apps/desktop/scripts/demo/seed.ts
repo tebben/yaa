@@ -4,7 +4,6 @@ import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { coreSettings } from "@yaa/contracts/settings";
 import { createGitService } from "@yaa/core/git";
 import { createProjects, createWorktrees } from "@yaa/core/projects";
 import {
@@ -45,10 +44,6 @@ const addToDatabase = async (
 			home: homedir(),
 			settings: () => ({
 				"worktree.directory": worktreeFolder,
-				"worktree.branchTemplate":
-					coreSettings["worktree.branchTemplate"].parse(undefined),
-				"worktree.ticketPrefix":
-					coreSettings["worktree.ticketPrefix"].parse(undefined),
 			}),
 			// The seeded worktrees run no steps; ones made in the app do.
 			steps: {
@@ -62,7 +57,7 @@ const addToDatabase = async (
 		for (const scenario of scenarios) {
 			const result = await worktrees.create({
 				project: added.project.id,
-				text: scenario.name,
+				branch: scenario.name,
 				base: "main",
 				issue: scenario.issue,
 			});

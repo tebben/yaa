@@ -13,7 +13,7 @@ import type {
 	Worktree,
 } from "@yaa/contracts/projects";
 import type { CoreSettings } from "@yaa/contracts/settings";
-import { branchName, worktreeName } from "@yaa/contracts/worktree-name";
+import { branchName } from "@yaa/contracts/worktree-name";
 import type { GitService } from "../git/git-service.ts";
 import type { StepsRunner } from "../steps/worktree-steps.ts";
 import { createRemovedStore } from "../storage/removed-store.ts";
@@ -29,13 +29,13 @@ import {
 export type Worktrees = {
 	// Local branches, then remote ones as `<remote>/<branch>`.
 	branches(project: string): Promise<string[]>;
-	// `issue` is the one the worktree is started from, kept with it. `branch`
-	// uses an exact branch name instead of running `text` through the template.
+	// `issue` is the one the worktree is started from, kept with it. With
+	// `branch` non-empty, creates that branch from `base`; empty, checks out
+	// `base` itself.
 	create(params: {
 		project: string;
-		text: string;
+		branch: string;
 		base: string;
-		branch?: string | undefined;
 		issue?: IssueRef | undefined;
 	}): Promise<CreateWorktreeResult>;
 	// Fetches `ref` of origin into a new local branch and checks it out in a
@@ -67,10 +67,7 @@ type WorktreesOptions = {
 		GitService,
 		"shared" | "status" | "branches" | "unpushed" | "upstream"
 	>;
-	settings(): Pick<
-		CoreSettings,
-		"worktree.directory" | "worktree.branchTemplate" | "worktree.ticketPrefix"
-	>;
+	settings(): Pick<CoreSettings, "worktree.directory">;
 	steps: Pick<StepsRunner, "setup" | "teardown" | "stop">;
 	// What a leading ~ in a path stands for.
 	home: string;
@@ -153,25 +150,14 @@ export const createWorktrees = ({
 	// The worktree's branch, and what `git worktree add` gets before and
 	// after the path.
 	const plan = (
-		text: string,
+		branch: string,
 		base: string,
 		branches: { local: string[]; remote: string[] },
-		issue: IssueRef | undefined,
-		exactBranch: string | undefined,
 	):
 		| { branch: string; options: string[]; start: string }
 		| { problem: string } => {
-		if (exactBranch !== undefined || text.trim() !== "") {
-			const rules = settings();
-			// An issue's key is complete: the prefix is for ids typed bare.
-			const name =
-				exactBranch !== undefined
-					? branchName(exactBranch)
-					: worktreeName(text, {
-							template: rules["worktree.branchTemplate"],
-							ticketPrefix:
-								issue === undefined ? rules["worktree.ticketPrefix"] : "",
-						});
+		if (branch.trim() !== "") {
+			const name = branchName(branch);
 			if ("problem" in name) return name;
 			if (branches.local.includes(name.branch)) {
 				return {
@@ -256,17 +242,11 @@ export const createWorktrees = ({
 			const { local, remote } = await git.branches(project(id).path);
 			return [...local, ...remote];
 		},
-		async create({ project: projectId, text, base, branch, issue }) {
+		async create({ project: projectId, branch, base, issue }) {
 			const repo = project(projectId);
 			let planned: ReturnType<typeof plan>;
 			try {
-				planned = plan(
-					text,
-					base,
-					await git.branches(repo.path),
-					issue,
-					branch,
-				);
+				planned = plan(branch, base, await git.branches(repo.path));
 			} catch (error) {
 				return { problem: errorMessage(error) };
 			}

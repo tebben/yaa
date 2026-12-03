@@ -52,6 +52,7 @@ describe("choices", () => {
 			tracker: null,
 			method: "merge",
 			target: undefined,
+			branchName: { auto: false, model: undefined, prompt: undefined },
 		});
 	});
 
@@ -64,6 +65,7 @@ describe("choices", () => {
 			tracker: null,
 			method: "squash",
 			target: "develop",
+			branchName: { auto: false, model: undefined, prompt: undefined },
 		});
 		expect(
 			readChoices(withChoice(chosen, { kind: "target", branch: undefined }))
@@ -72,6 +74,29 @@ describe("choices", () => {
 		expect(
 			withChoice(chosen, { kind: "tracker", connector: "jira" }).issueTracker,
 		).toBe("jira");
+	});
+
+	it("stores per-project auto branch naming and model or prompt overrides", () => {
+		const enabled = withChoice(
+			withChoice(withChoice(config, { kind: "branchAuto", enabled: true }), {
+				kind: "branchModel",
+				model: { provider: "claude", model: "sonnet" },
+			}),
+			{ kind: "branchPrompt", text: "Use feat/<key>-<slug>" },
+		);
+		expect(readChoices(enabled).branchName).toEqual({
+			auto: true,
+			model: { provider: "claude", model: "sonnet" },
+			prompt: "Use feat/<key>-<slug>",
+		});
+		const reset = withChoice(
+			withChoice(withChoice(enabled, { kind: "branchAuto", enabled: false }), {
+				kind: "branchModel",
+				model: null,
+			}),
+			{ kind: "branchPrompt", text: "   " },
+		);
+		expect(reset.config).toEqual({});
 	});
 
 	it("keeps what a tracker asks of the project under its id, and drops blank text", () => {

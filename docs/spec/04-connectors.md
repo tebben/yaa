@@ -20,6 +20,7 @@ Each project keeps its connector choices in the database until project settings 
 - The issue tracker: none, or a connector with the issue-tracker category that can serve the project: the one for the host of its `origin` (GitHub issues for a GitHub remote, not GitLab's), and those that serve any repository, such as Jira. One per project. Choosing one adds its panel to the overview. A connector says which panels show its issues, `issuePanels` in its manifest: GitHub, GitLab and the fake connector share the issues plugin's; Jira has its own. A tracker may ask more of each project with `projectFields` in its manifest, shown under the tracker as text fields and kept with the project's choices as `<connector id>.<key>` (`docs/decisions/0091-jira-panels.md`).
 - For Jira: the site, project key or keys, an optional parent (epic) to scope to, and an optional JQL filter that overrides the rest.
 - The merge method and target branch for pull or merge requests.
+- Automatic branch name generation from issues (off by default), with optional per-project overrides for the agent model and prompt from Generated text (`02-worktrees.md`, `05-agents-chat.md`).
 
 An issue tracker on GitHub or GitLab reads the repository of the project's `origin`, as the source-control connector does. The source-control connector follows the project's `origin` remote: GitHub for a github.com host, GitLab for gitlab.com or any host `glab auth status` lists, so a self-hosted GitLab is found once `glab` is signed in to it.
 
@@ -41,8 +42,8 @@ A worktree started from an issue knows it: core stores the tracker, key, title a
 **Flows**
 
 - From the tracker's overview panel: filter or search issues, then start a worktree from a row.
-- From the palette, New worktree from issue: enter a ticket id; the connector resolves it with the ticket prefix and reads the issue, and the naming step opens with it. One that is not found is reported and nothing is created.
-- The naming step starts with the issue's key and title and is the one a typed name goes through (`02-worktrees.md`): the template with the ticket prefix, or, on Ctrl G, a model that gets the issue's key, title and description with the branch-name prompt the user can change. The ticket prefix does not apply to an issue's key, which is complete. The branch is shown as it is typed, so the user can change it before the worktree is created. The prefix, template and prompt are app settings, per project from M6.
+- From the palette, New worktree from issue: enter a ticket id or key; the connector resolves and reads the issue, and the naming step opens for it. One that is not found is reported and nothing is created.
+- The naming step lets the user type a branch name directly (`02-worktrees.md`). Only when the project has enabled automatic branch name generation does it ask the model (using the project's model and prompt overrides, or the defaults in Generated text) to write a branch name from the issue's key, title and description; the user can edit or accept it with Enter, or type their own name at any time.
 - There is no automatic first prompt: the app has no default agent to start. The composer's `@issue` attaches the issue, and the issue panel's button sends it to the active chat (`docs/decisions/0090-issue-tracker-flows.md`).
 - yaa does not move an issue's status by itself. Moving a ticket to In progress when its worktree starts, or to In review when its request opens, is a workflow (`10-workflows.md`).
 

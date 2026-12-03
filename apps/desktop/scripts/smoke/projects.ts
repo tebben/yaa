@@ -133,7 +133,7 @@ export const createAndFinishWorktree = async (
 	page: Connection,
 	dataDir: string,
 ) => {
-	await createWorktree(page, "1 smoke");
+	await createWorktree(page, "1-smoke");
 	const folder = join(dataDir, "worktrees", "repo", "1-smoke");
 	await poll("the worktree's setup", async () =>
 		(await readFile(join(folder, ".env.setup"), "utf8").catch(() => "")) ===
