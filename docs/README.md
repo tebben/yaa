@@ -25,5 +25,6 @@ Read this first. Authority order when sources disagree:
 | spec/11-platform-services | sessions, permissions, notifications, search, settings, logs |
 | spec/12-stack-packaging | stack, performance, Linux packaging |
 | spec/13-repo-conventions | repo layout, Svelte structure, AGENTS.md, testing |
+| spec/14-review | reviews with an agent: findings, the report, publishing (proposed) |
 
 Milestones are in `docs/plan.md`.
