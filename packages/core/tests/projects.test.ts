@@ -293,6 +293,70 @@ describe("worktrees", () => {
 		]);
 	});
 
+	it("falls back to a detached checkout when the branch is already used by another worktree", async () => {
+		const { db, projects, shared, folders } = setup();
+		await projects.add("/repo");
+		let firstAdd = true;
+		const worktrees = createWorktrees({
+			db,
+			git: {
+				branches: async () => ({
+					local: ["main", "feature"],
+					remote: [],
+				}),
+				shared: async (dir, args) => {
+					shared.push(`${dir} ${args.join(" ")}`);
+					if (args[0] === "worktree" && args[1] === "add" && firstAdd) {
+						firstAdd = false;
+						throw new Error(
+							"fatal: 'feature' is already used by worktree at '/other'",
+						);
+					}
+					return "";
+				},
+				status: async () => ({
+					branch: "feature",
+					upstream: null,
+					ahead: 0,
+					behind: 0,
+					changes: 0,
+					conflicts: 0,
+					operation: null,
+				}),
+				unpushed: async () => 0,
+				upstream: async () => undefined,
+			},
+			settings: () => ({
+				"worktree.directory": "~/wt",
+				"worktree.branchTemplate": "",
+				"worktree.ticketPrefix": "",
+			}),
+			steps: {
+				setup: async () => ({}),
+				teardown: async () => ({}),
+				stop: async () => {},
+			},
+			home: "/home/me",
+			exists: (path) => folders.has(path),
+			newId: () => "id-detached",
+		});
+		const created = await worktrees.createFromRef({
+			project: "id1",
+			branch: "feature",
+			ref: "pull/42/head",
+		});
+		expect(created).toMatchObject({
+			worktree: {
+				branch: "feature",
+				path: "/home/me/wt/repo/feature",
+			},
+		});
+		expect(shared.slice(-2)).toEqual([
+			"/repo fetch --quiet origin pull/42/head",
+			"/repo worktree add --detach /home/me/wt/repo/feature FETCH_HEAD",
+		]);
+	});
+
 	it("tells what finishing would lose, and never finishes the main checkout", async () => {
 		const { worktrees, folders } = await withProject();
 		await worktrees.create({ project: "id1", text: "", base: "feature" });

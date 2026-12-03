@@ -268,7 +268,8 @@ export const createWorktrees = ({
 				);
 				if (existsLocally) {
 					// Fast-forward an existing local branch to the request's ref when
-					// possible; if it has local commits or diverged, keep it as-is.
+					// possible; if it has local commits, diverged, or is checked out
+					// elsewhere, keep it as-is.
 					await git
 						.shared(repo.path, [
 							"fetch",
@@ -288,7 +289,23 @@ export const createWorktrees = ({
 			} catch (error) {
 				return { problem: errorMessage(error) };
 			}
-			return add(repo, { branch, options: [], start: branch });
+			const result = await add(repo, { branch, options: [], start: branch });
+			if (
+				"problem" in result &&
+				/already (?:used by worktree|checked out)/i.test(result.problem)
+			) {
+				try {
+					await git.shared(repo.path, ["fetch", "--quiet", "origin", ref]);
+				} catch (error) {
+					return { problem: errorMessage(error) };
+				}
+				return add(repo, {
+					branch,
+					options: ["--detach"],
+					start: "FETCH_HEAD",
+				});
+			}
+			return result;
 		},
 		folder: (id) => worktree(id).path,
 		async status(id) {
