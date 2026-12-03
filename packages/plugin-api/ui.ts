@@ -479,6 +479,8 @@ export type PanelReview = {
 		references: readonly ReviewReference[];
 		focus?: string | undefined;
 		skill: boolean;
+		// A config option to set on a new review chat, such as its model.
+		config?: { id: string; value: string } | undefined;
 	}): Promise<void>;
 	addReference(reference: ReviewReference): Promise<void>;
 	// Asks the review's agent about an annotation; waits in the chat's queue

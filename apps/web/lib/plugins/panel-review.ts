@@ -47,13 +47,14 @@ export const createPanelReview = ({
 		});
 	},
 	prepare: () => client.request("review.prepare", { worktree }),
-	async start({ provider, references, focus, skill }) {
+	async start({ provider, references, focus, skill, config }) {
 		await client.request("review.start", {
 			worktree,
 			provider,
 			references: [...references],
 			...(focus === undefined ? {} : { focus }),
 			skill,
+			...(config === undefined ? {} : { config }),
 		});
 	},
 	async addReference(reference) {

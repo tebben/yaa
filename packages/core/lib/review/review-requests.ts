@@ -10,8 +10,8 @@ export const createReviewRequests = (
 ): Pick<Handlers<CoreProtocol>, keyof typeof reviewRequests> => ({
 	"review.get": async ({ worktree }) => ({ review: reviews.get(worktree) }),
 	"review.prepare": ({ worktree }) => reviews.prepare(worktree),
-	"review.start": async ({ worktree, provider, references, focus, skill }) => {
-		await reviews.start(worktree, { provider, references, focus, skill });
+	"review.start": async ({ worktree, ...options }) => {
+		await reviews.start(worktree, options);
 		return done;
 	},
 	"review.reference": async ({ worktree, reference }) => {

@@ -11,6 +11,7 @@ import {
 	TextField,
 } from "@yaa/ui";
 import type { ReviewPanelController } from "./review-panel.svelte.ts";
+import ToolsLine from "./ToolsLine.svelte";
 
 // What a review starts from: the reference it found, with a switch each and
 // a way to add one; the base; the agent; the instructions; what to look at
@@ -124,6 +125,15 @@ const add = () => {
 			}))}
 			onchange={(provider) => (form.provider = provider)}
 		/>
+		{#if panel.models}
+			<Select
+				label="Model"
+				value={form.model ?? ""}
+				options={panel.models.choices}
+				onchange={(model) => (form.model = model)}
+			/>
+		{/if}
+		<ToolsLine {panel} tools={form.facts.tools} />
 		{#if form.facts.skill}
 			<Segmented
 				label="Instructions"

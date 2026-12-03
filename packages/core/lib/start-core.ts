@@ -405,6 +405,9 @@ export const startCore = ({
 		}),
 		agents: {
 			start: (id, provider) => agents.start(id, provider),
+			setConfig: (chat, configId, value) =>
+				agents.setConfig(chat, configId, value),
+			yaaServer: (id) => agentContext.yaaServer(id),
 			prompt: (chat, text) => agents.prompt(chat, text, []),
 			working: agents.working,
 			provider: agents.provider,

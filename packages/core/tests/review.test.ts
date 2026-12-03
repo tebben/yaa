@@ -74,6 +74,7 @@ const setUp = (
 	const prompts: string[] = [];
 	const views: (ReviewView | null)[] = [];
 	const submitted: unknown[] = [];
+	const configs: unknown[] = [];
 	let working = false;
 	const found =
 		options.found === undefined
@@ -137,6 +138,10 @@ const setUp = (
 			working: () => working,
 			name: () => "Claude",
 			provider: () => "claude",
+			async setConfig(chat, id, value) {
+				configs.push({ chat, id, value });
+			},
+			yaaServer: () => "on",
 		},
 		instructions: () => "Review it well.",
 		skill: async () => false,
@@ -158,6 +163,7 @@ const setUp = (
 		prompts,
 		views,
 		submitted,
+		configs,
 		start,
 		work: (on: boolean) => {
 			working = on;
@@ -174,6 +180,7 @@ describe("a review", () => {
 			files: 1,
 			added: 1,
 			own: false,
+			tools: "on",
 			references: [
 				{ kind: "request", number: 7 },
 				{ kind: "issue", key: "3", title: "Issue 3" },
@@ -194,10 +201,16 @@ describe("a review", () => {
 		expect((await mine.reviews.prepare("w")).own).toBe(true);
 	});
 
-	it("starts one chat, and tells it the review's facts", async () => {
-		const { reviews, prompts, start } = setUp();
-		await start();
+	it("starts one chat with the model picked, and tells it the review's facts", async () => {
+		const { reviews, prompts, configs } = setUp();
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+			config: { id: "model", value: "opus" },
+		});
 		expect(reviews.chat("w")).toBe("chat-1");
+		expect(configs).toEqual([{ chat: "chat-1", id: "model", value: "opus" }]);
 		expect(prompts).toHaveLength(1);
 		expect(prompts[0]).toContain("Review it well.");
 		expect(prompts[0]).toContain("Greet twice");

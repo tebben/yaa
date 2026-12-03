@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { YaaServerState } from "@yaa/contracts/agent-context";
 import { snippetAt, textLines } from "@yaa/contracts/annotation-anchor";
 import type {
 	Annotation,
@@ -96,6 +97,9 @@ export type ReviewGit = {
 
 export type ReviewAgents = {
 	start(worktree: string, provider: string): Promise<string>;
+	setConfig(chat: string, configId: string, value: string): Promise<void>;
+	// Whether the worktree's agents get the `yaa` server, with the review tools.
+	yaaServer(worktree: string): YaaServerState;
 	prompt(chat: string, text: string): Promise<void>;
 	// Whether the chat's turn runs.
 	working(chat: string): boolean;
@@ -431,6 +435,7 @@ export const createReviews = ({
 				own: isOwn(found),
 				bypass: tree.bypass,
 				skill: await skill(tree.path),
+				tools: agents.yaaServer(id),
 			};
 		},
 
@@ -441,6 +446,7 @@ export const createReviews = ({
 				references: ReviewReference[];
 				focus?: string | undefined;
 				skill: boolean;
+				config?: { id: string; value: string } | undefined;
 			},
 		) {
 			const tree = worktree(id);
@@ -476,6 +482,9 @@ export const createReviews = ({
 				agents.provider(before.chat) === options.provider
 					? before.chat
 					: await startChat();
+			if (options.config !== undefined) {
+				await agents.setConfig(chat, options.config.id, options.config.value);
+			}
 			const review: Review = {
 				worktree: id,
 				base,

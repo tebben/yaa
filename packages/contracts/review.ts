@@ -2,6 +2,7 @@
 // meant to do, whose findings are annotations (docs/spec/14-review.md,
 // docs/decisions/0091-reviews-with-an-agent.md). Part of the core protocol.
 import * as z from "zod";
+import { yaaServerState } from "./agent-context.ts";
 import { reviewOutcome } from "./source-control.ts";
 import { branchBase } from "./worktree-files.ts";
 
@@ -91,6 +92,10 @@ export const reviewStart = z.object({
 	// A `code-review` skill the worktree has, to use instead of the built-in
 	// instructions.
 	skill: z.boolean(),
+	// Whether core gives the worktree's agents its `yaa` server, which has the
+	// review tools: off by the `agents.yaaTools` setting, or switched off for
+	// the worktree, its project or the app (docs/spec/09-mcp-skills.md).
+	tools: yaaServerState,
 });
 
 export const publishVerdict = reviewOutcome;
@@ -130,6 +135,10 @@ export const reviewRequests = {
 			references: z.array(reviewReference),
 			focus: z.string().optional(),
 			skill: z.boolean(),
+			// A config option to set on a new review chat, such as its model.
+			config: z
+				.object({ id: z.string().min(1), value: z.string().min(1) })
+				.optional(),
 		}),
 		result: done,
 	},

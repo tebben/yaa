@@ -1,6 +1,8 @@
+import { YAA_SERVER } from "@yaa/contracts/agent-context";
 import type { Annotation, FindingAxis } from "@yaa/contracts/annotations";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
+import type { Disposable } from "@yaa/contracts/protocol";
 import type {
 	PublishPlan,
 	PublishVerdict,
@@ -10,9 +12,14 @@ import type {
 } from "@yaa/contracts/review";
 import { publishBody, reviewReport } from "@yaa/contracts/review-report";
 import type { EditorTarget } from "@yaa/contracts/worktree-files";
-import type { PanelContext } from "@yaa/plugin-api/ui";
+import type {
+	PanelAgents,
+	PanelContext,
+	SessionNews,
+} from "@yaa/plugin-api/ui";
 import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
+import { type ActiveChat, activeChatOf } from "./active-chat.ts";
 import {
 	applySuggestion,
 	DEFAULT_FILTER,
@@ -33,6 +40,10 @@ type StartForm = {
 	// The references switched off.
 	off: SvelteSet<number>;
 	provider: string;
+	// The active chat's agent and its models; a review with that agent can
+	// pick one of them.
+	chat: ActiveChat | undefined;
+	model: string | undefined;
 	skill: boolean;
 	focus: string;
 };
@@ -44,6 +55,31 @@ type Publishing = {
 	plan: PublishPlan | undefined;
 	posting: boolean;
 };
+
+// Reads the worktree's active chat once.
+const readActiveChat = (agents: PanelAgents): Promise<ActiveChat | undefined> =>
+	new Promise((resolve, reject) => {
+		let active: { id: string | undefined } | undefined;
+		let news: readonly SessionNews[] | undefined;
+		const watching: Disposable[] = [];
+		const settle = () => {
+			if (active === undefined || news === undefined) return;
+			resolve(activeChatOf(news, active.id));
+			queueMicrotask(() => {
+				for (const one of watching) one.dispose();
+			});
+		};
+		watching.push(
+			agents.watchActive((id) => {
+				active ??= { id };
+				settle();
+			}, reject),
+			agents.subscribe((first) => {
+				news ??= first;
+				settle();
+			}, reject),
+		);
+	});
 
 // The review panel: the worktree's review and its annotations, the start
 // card, and publishing (docs/spec/14-review.md). Call while the component
@@ -295,7 +331,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 	// The start card, with what the app found.
 	const openStart = () =>
 		run(async () => {
-			const [facts, statuses] = await Promise.all([
+			const [facts, statuses, chat] = await Promise.all([
 				panel.review.prepare(),
 				Promise.all(
 					providers.map(async ({ id }) => ({
@@ -303,9 +339,12 @@ export const createReviewPanel = (panel: PanelContext) => {
 						status: await panel.agents.status(id),
 					})),
 				),
+				readActiveChat(panel.agents),
 			]);
-			// The first agent that can start, signed in if one is.
+			// The active chat's agent, else the first that can start, signed in
+			// if one is.
 			const active = (
+				statuses.find(({ id }) => id === chat?.provider) ??
 				statuses.find(({ status }) => status.state === "ready") ??
 				statuses.find(({ status }) => status.state !== "missing") ??
 				statuses[0]
@@ -315,10 +354,21 @@ export const createReviewPanel = (panel: PanelContext) => {
 				references: [...facts.references],
 				off: new SvelteSet(),
 				provider: active ?? "",
+				chat,
+				model: chat?.model?.value,
 				skill: facts.skill,
 				focus: "",
 			};
 		});
+	// The model picked, while the review's agent is the active chat's.
+	const modelChoice = (form: StartForm) =>
+		form.chat?.provider === form.provider ? form.chat.model : undefined;
+	const modelConfig = (form: StartForm) => {
+		const choice = modelChoice(form);
+		return choice === undefined || form.model === undefined
+			? undefined
+			: { id: choice.configId, value: form.model };
+	};
 	const beginReview = () => {
 		const form = start;
 		if (form === undefined || form.provider === "") return;
@@ -331,6 +381,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 					.filter((_, index) => !form.off.has(index)),
 				focus: form.focus,
 				skill: form.skill,
+				config: modelConfig(form),
 			});
 			start = undefined;
 		});
@@ -658,6 +709,27 @@ export const createReviewPanel = (panel: PanelContext) => {
 		get start() {
 			return start;
 		},
+		// The models the start card offers, while its agent is the active
+		// chat's.
+		get models() {
+			return start === undefined ? undefined : modelChoice(start);
+		},
+		// Switches the `yaa` server on for the worktree, so the agent gets the
+		// review tools.
+		switchToolsOn() {
+			void run(async () => {
+				await panel.agentContext.set({
+					layer: "worktree",
+					kind: "mcpServers",
+					name: YAA_SERVER,
+					enabled: true,
+				});
+				if (start !== undefined) {
+					start.facts = { ...start.facts, tools: "on" };
+				}
+			});
+		},
+		openAgentSettings: () => panel.openSettings("agents"),
 		get providers() {
 			return providers;
 		},
