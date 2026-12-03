@@ -40,8 +40,20 @@ const slugOf = (text: string) => {
 
 // What git accepts as a branch name, narrowed to plain characters.
 const validBranch = (name: string) =>
+	name !== "HEAD" &&
 	/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(name) &&
-	!/\.\.|\/\/|\/\.|\.lock$|\.$|\/$/.test(name);
+	!/\.\.|\/\/|\/\.|\.lock(?:\/|$)|\.$|\/$/.test(name);
+
+// Validates a branch name typed directly, without running it through the
+// naming template.
+export const branchName = (text: string): WorktreeName => {
+	const branch = text.trim();
+	if (branch === "") return { problem: "Type a branch name" };
+	if (!validBranch(branch)) {
+		return { problem: `“${branch}” is not a branch name git takes` };
+	}
+	return { branch, folder: branch.replaceAll("/", "-") };
+};
 
 export const worktreeName = (
 	text: string,

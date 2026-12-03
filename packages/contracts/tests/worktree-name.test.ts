@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { worktreeName } from "../worktree-name.ts";
+import { branchName, worktreeName } from "../worktree-name.ts";
 
 const rules = { template: "{ticketId}-{slug}", ticketPrefix: "PROJ-" };
 
@@ -57,5 +57,34 @@ describe("worktreeName", () => {
 		expect(
 			worktreeName("x", { template: "{slug}~", ticketPrefix: "" }),
 		).toMatchObject({ problem: expect.stringContaining("branchTemplate") });
+	});
+});
+
+describe("branchName", () => {
+	it("accepts a typed branch name verbatim and turns / into - for the folder", () => {
+		expect(branchName("  feat/157-left_menu.v2  ")).toEqual({
+			branch: "feat/157-left_menu.v2",
+			folder: "feat-157-left_menu.v2",
+		});
+	});
+
+	it("rejects empty, spaced or invalid git branch names", () => {
+		expect(branchName("   ")).toEqual({ problem: "Type a branch name" });
+		for (const bad of [
+			"has space",
+			"feat..bar",
+			"feat//bar",
+			"feat/.bar",
+			"feat.lock",
+			"feat.lock/bar",
+			"feat/",
+			"/feat",
+			"-feat",
+			"HEAD",
+		]) {
+			expect(branchName(bad)).toEqual({
+				problem: expect.stringContaining("not a branch name"),
+			});
+		}
 	});
 });

@@ -201,6 +201,48 @@ describe("worktrees", () => {
 		]);
 	});
 
+	it("creates a worktree on an exact branch name without running the template", async () => {
+		const { worktrees, shared } = await withProject();
+		const created = await worktrees.create({
+			project: "id1",
+			text: "",
+			base: "main",
+			branch: "feat/157-Left_Menu",
+		});
+		expect(created).toEqual({
+			worktree: {
+				id: "id3",
+				branch: "feat/157-Left_Menu",
+				path: "/home/me/wt/repo/feat-157-Left_Menu",
+				index: 1,
+				settled: false,
+			},
+		});
+		expect(shared).toEqual([
+			"/repo worktree add --no-track -b feat/157-Left_Menu /home/me/wt/repo/feat-157-Left_Menu main",
+		]);
+		await expect(
+			worktrees.create({
+				project: "id1",
+				text: "",
+				base: "main",
+				branch: "bad branch",
+			}),
+		).resolves.toEqual({
+			problem: expect.stringContaining("not a branch name"),
+		});
+		await expect(
+			worktrees.create({
+				project: "id1",
+				text: "",
+				base: "main",
+				branch: "feature",
+			}),
+		).resolves.toEqual({
+			problem: expect.stringContaining("exists already"),
+		});
+	});
+
 	it("keeps the issue a worktree is started from, across a restart", async () => {
 		const db = openDatabase(":memory:");
 		const { projects, worktrees } = await withProject({ db });

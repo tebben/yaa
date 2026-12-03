@@ -41,9 +41,10 @@ export const projectRequests = {
 		params: z.object({ id: z.string() }),
 		result: z.object({ branches: z.array(z.string()) }),
 	},
-	// Creates a worktree from `base`. With a name, `text` goes through the
-	// naming strategy into a new branch; empty, the worktree checks out
-	// `base` itself, a remote branch as a local one that tracks it.
+	// Creates a worktree from `base`. With `branch`, creates that exact branch
+	// without running the naming template; otherwise `text` goes through the
+	// naming strategy into a new branch, and when empty the worktree checks
+	// out `base` itself, a remote branch as a local one that tracks it.
 	// A name for a new worktree from a description, by the model in
 	// settings, to type into the name step; a ticket id at the start of the
 	// description stays in front.
@@ -57,6 +58,7 @@ export const projectRequests = {
 			project: z.string(),
 			text: z.string(),
 			base: z.string(),
+			branch: z.string().exactOptional(),
 			issue: issueRef.exactOptional(),
 		}),
 		result: createWorktreeResult,

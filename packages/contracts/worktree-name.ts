@@ -1,4 +1,5 @@
 export {
+	branchName,
 	type NamingRules,
 	splitTicket,
 	type WorktreeName,

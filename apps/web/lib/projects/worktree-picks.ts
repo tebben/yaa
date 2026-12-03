@@ -10,7 +10,11 @@ import {
 	finishAction,
 	type Project,
 } from "@yaa/contracts/projects";
-import { type NamingRules, worktreeName } from "@yaa/contracts/worktree-name";
+import {
+	branchName,
+	type NamingRules,
+	worktreeName,
+} from "@yaa/contracts/worktree-name";
 import type { PaletteItem, PaletteSource } from "../palette/index.ts";
 
 const plural = (count: number, one: string, many: string) =>
@@ -43,9 +47,11 @@ export const branchPick = (
 	};
 };
 
-// The new worktree's name, shown as the branch it makes while typing.
-// Starting from a branch other than the default one, an empty name checks
-// that branch out instead (docs/spec/02-worktrees.md).
+// The new worktree's name, shown as the branch it makes while typing. When
+// the typed text is itself a valid branch name and differs from the
+// template's result, it is also offered as an exact branch name (first when
+// it contains `/`). Starting from a branch other than the default one, an
+// empty name checks that branch out instead (docs/spec/02-worktrees.md).
 export const namePick = ({
 	base,
 	defaultBranch,
@@ -61,15 +67,15 @@ export const namePick = ({
 	initialQuery?: string;
 	// A name from a description of the work.
 	generate: (description: string) => Promise<string>;
-	accept: (text: string, branch: string) => void;
+	accept: (choice: { text: string; branch: string; exact: boolean }) => void;
 }): PaletteSource => {
 	const checkout = base !== defaultBranch;
 	const result = (query: string) => worktreeName(query, rules);
 	return {
 		label: "New worktree",
 		placeholder: checkout
-			? `Name or ticket id, or nothing to check out ${base}`
-			: "Name or ticket id",
+			? `Name, ticket id or branch, or nothing to check out ${base}`
+			: "Name, ticket id or branch",
 		...(initialQuery === undefined ? {} : { initialQuery }),
 		rewrite: { label: "a name", run: generate },
 		items(query) {
@@ -85,23 +91,41 @@ export const namePick = ({
 						]
 					: [];
 			}
-			const name = result(query);
-			return "problem" in name
-				? []
-				: [
-						{
+			const templated = result(query);
+			const exact = branchName(query);
+			const createItem: PaletteItem | undefined =
+				"problem" in templated
+					? undefined
+					: {
 							id: "create",
-							label: name.branch,
+							label: templated.branch,
 							mono: true,
 							detail: `New branch from ${base}`,
-						},
-					];
+						};
+			const exactItem: PaletteItem | undefined =
+				"problem" in exact ||
+				(createItem !== undefined && exact.branch === createItem.label)
+					? undefined
+					: {
+							id: "exact",
+							label: exact.branch,
+							mono: true,
+							detail: `Exact branch from ${base}`,
+						};
+			const both =
+				exactItem !== undefined &&
+				createItem !== undefined &&
+				exactItem.label.includes("/")
+					? [exactItem, createItem]
+					: [createItem, exactItem];
+			return both.filter((item): item is PaletteItem => item !== undefined);
 		},
 		empty(query) {
 			const name = result(query);
 			return "problem" in name ? name.problem : "";
 		},
-		accept: ({ label }, query) => accept(query, label),
+		accept: ({ id, label }, query) =>
+			accept({ text: query, branch: label, exact: id === "exact" }),
 	};
 };
 

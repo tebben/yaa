@@ -273,6 +273,9 @@ describe("watchTree", () => {
 			change = next();
 			await writeFile(join(gitDir, "index"), "");
 			await change;
+			change = next();
+			await writeFile(join(gitDir, "config"), "");
+			await change;
 		} finally {
 			watcher?.close();
 		}

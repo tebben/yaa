@@ -89,18 +89,18 @@ export const createWorktrees = ({
 
 	const create = (
 		project: string,
-		text: string,
 		base: string,
-		branch: string,
+		choice: { text: string; branch: string; exact: boolean },
 		issue?: IssueRef,
 	) =>
 		start(
 			project,
-			branch,
+			choice.branch,
 			client.request("worktrees.create", {
 				project,
-				text,
+				text: choice.exact ? "" : choice.text,
 				base,
+				...(choice.exact ? { branch: choice.branch } : {}),
 				...(issue === undefined ? {} : { issue }),
 			}),
 		);
@@ -135,12 +135,11 @@ export const createWorktrees = ({
 									: `${description}\n\n${detail.description}`,
 						})
 					).name,
-				accept: (text, branch) =>
+				accept: (choice) =>
 					create(
 						project,
-						text,
 						start,
-						branch,
+						choice,
 						issue === undefined
 							? undefined
 							: {
