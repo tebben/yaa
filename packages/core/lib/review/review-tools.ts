@@ -1,4 +1,5 @@
 import {
+	annotationRef,
 	findingAxis,
 	findingEvidence,
 	findingWeight,
@@ -95,7 +96,7 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 			},
 			async (input) => {
 				const added = await tools.addFinding(worktree, input);
-				return done(`Added finding ${added.id}.`);
+				return done(`Added finding ${annotationRef(added)}.`);
 			},
 		);
 

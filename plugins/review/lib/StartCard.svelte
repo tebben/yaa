@@ -1,6 +1,5 @@
 <script lang="ts">
 import FileText from "@lucide/svelte/icons/file-text";
-import Hash from "@lucide/svelte/icons/hash";
 import { referenceTitle } from "@yaa/contracts/review-report";
 import {
 	Button,
@@ -10,6 +9,7 @@ import {
 	TextArea,
 	TextField,
 } from "@yaa/ui";
+import IssuePicker from "./IssuePicker.svelte";
 import type { ReviewPanelController } from "./review-panel.svelte.ts";
 import ToolsLine from "./ToolsLine.svelte";
 
@@ -21,15 +21,19 @@ const form = $derived(panel.start);
 let adding = $state<"issue" | "file" | "text">();
 let value = $state("");
 
+const addedIssueKeys = $derived(
+	new Set(
+		(form?.references ?? []).flatMap((ref) =>
+			ref.kind === "issue" ? [ref.key] : [],
+		),
+	),
+);
+
 const add = () => {
 	const text = value.trim();
-	if (text === "" || adding === undefined) return;
+	if (text === "" || adding === undefined || adding === "issue") return;
 	panel.addReference(
-		adding === "issue"
-			? { kind: "issue", key: text.replace(/^#/, ""), title: "", url: "" }
-			: adding === "file"
-				? { kind: "file", path: text }
-				: { kind: "text", text },
+		adding === "file" ? { kind: "file", path: text } : { kind: "text", text },
 	);
 	adding = undefined;
 	value = "";
@@ -68,7 +72,17 @@ const add = () => {
 				</li>
 			{/each}
 		</ul>
-		{#if adding}
+		{#if adding === "issue"}
+			<IssuePicker
+				{panel}
+				addedKeys={addedIssueKeys}
+				onadd={(reference) => {
+					panel.addReference(reference);
+					adding = undefined;
+				}}
+				oncancel={() => (adding = undefined)}
+			/>
+		{:else if adding}
 			<div class="adding">
 				{#if adding === "text"}
 					<TextArea
@@ -78,9 +92,9 @@ const add = () => {
 					/>
 				{:else}
 					<TextField
-						icon={adding === "issue" ? Hash : FileText}
-						aria-label={adding === "issue" ? "Issue key" : "File"}
-						placeholder={adding === "issue" ? "PROJ-12 or 42" : "docs/spec.md"}
+						icon={FileText}
+						aria-label="File"
+						placeholder="docs/spec.md"
 						bind:value
 					/>
 				{/if}
@@ -130,7 +144,7 @@ const add = () => {
 				value: id,
 				label: title,
 			}))}
-			onchange={(provider) => (form.provider = provider)}
+			onchange={panel.setStartProvider}
 		/>
 		{#if panel.models}
 			<Select
@@ -139,6 +153,8 @@ const add = () => {
 				options={panel.models.choices}
 				onchange={(model) => (form.model = model)}
 			/>
+		{:else if panel.loadingModels}
+			<p class="note">Loading models…</p>
 		{/if}
 		<ToolsLine {panel} tools={form.facts.tools} />
 		{#if form.facts.skill}

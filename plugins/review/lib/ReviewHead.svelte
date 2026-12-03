@@ -1,15 +1,15 @@
 <script lang="ts">
+import FileText from "@lucide/svelte/icons/file-text";
 import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
 import MessageSquare from "@lucide/svelte/icons/message-square";
 import { referenceTitle, verdictTitle } from "@yaa/contracts/review-report";
 import { Icon, IconButton } from "@yaa/ui";
 import type { ReviewPanelController } from "./review-panel.svelte.ts";
 
-// What the review is of and against, whose change it is, the base, the
-// verdict and the summary.
+// What the review is of and against, whose change it is, the base, and
+// compact status/count badges (the full summary lives in the editor report).
 let { panel }: { panel: ReviewPanelController } = $props();
 const review = $derived(panel.review);
-let unfolded = $state(false);
 </script>
 
 {#if review}
@@ -23,6 +23,12 @@ let unfolded = $state(false);
 			{:else}
 				<span class="title">This branch</span>
 			{/if}
+			<IconButton
+				size="row"
+				icon={FileText}
+				label="Open review report"
+				onclick={panel.openReport}
+			/>
 			<IconButton
 				size="row"
 				icon={MessageSquare}
@@ -39,10 +45,23 @@ let unfolded = $state(false);
 			<span class="mono">
 				{review.base.target}@{review.base.commit.slice(0, 7)} → HEAD
 			</span>
+		</div>
+		<div class="line badges">
 			{#if review.summary}
 				<span class={["pill", review.summary.verdict]}>
 					{verdictTitle[review.summary.verdict]}
 				</span>
+			{:else}
+				<span class="pill running">Reviewing…</span>
+			{/if}
+			{#if panel.mustCount > 0}
+				<span class="pill must">{panel.mustCount} must</span>
+			{/if}
+			{#if panel.couldCount > 0}
+				<span class="pill">{panel.couldCount} could</span>
+			{/if}
+			{#if panel.resolvedCount > 0}
+				<span class="pill resolved">{panel.resolvedCount} resolved</span>
 			{/if}
 			{#if review.secondOpinion}
 				<span class="pill">
@@ -53,7 +72,7 @@ let unfolded = $state(false);
 				</span>
 			{/if}
 			{#if review.waiting > 0}
-				<span class="queued">{review.waiting} queued</span>
+				<span class="pill running">{review.waiting} queued</span>
 			{/if}
 		</div>
 		<p class="reference">
@@ -65,16 +84,6 @@ let unfolded = $state(false);
 				No spec: reviewed on Standards and Correctness
 			{/if}
 		</p>
-		{#if review.summary}
-			<button
-				type="button"
-				class={["summary", { unfolded }]}
-				aria-expanded={unfolded}
-				onclick={() => (unfolded = !unfolded)}
-			>
-				{review.summary.text}
-			</button>
-		{/if}
 	</header>
 {/if}
 
@@ -114,18 +123,28 @@ let unfolded = $state(false);
 	font-family: var(--font-mono);
 }
 
+.badges {
+	flex-wrap: wrap;
+	gap: var(--spacing-1_5);
+	margin-top: var(--spacing-0_5);
+	font-size: var(--text-xs);
+}
+
 .pill {
-	padding: 0 var(--spacing-1_5);
+	padding: var(--spacing-0_5) var(--spacing-2);
+	border: 1px solid var(--color-border);
 	border-radius: var(--radius-chip);
 	background: var(--color-raised);
 	color: var(--color-text-soft);
 }
 
-.pill.needsChanges {
+.pill.needsChanges,
+.pill.must {
 	color: var(--color-state-error);
 }
 
-.pill.looksGood {
+.pill.looksGood,
+.pill.resolved {
 	color: var(--color-state-done);
 }
 
@@ -133,27 +152,12 @@ let unfolded = $state(false);
 	color: var(--color-state-attention);
 }
 
-.queued {
+.pill.running {
 	color: var(--color-state-running);
 }
 
 .reference {
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
-}
-
-.summary {
-	display: -webkit-box;
-	overflow: hidden;
-	color: var(--color-text-soft);
-	font-size: var(--text-sm);
-	text-align: left;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
-}
-
-.summary.unfolded {
-	display: block;
 }
 </style>

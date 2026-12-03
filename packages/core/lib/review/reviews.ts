@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { YaaServerState } from "@yaa/contracts/agent-context";
 import { snippetAt, textLines } from "@yaa/contracts/annotation-anchor";
-import type {
-	Annotation,
-	AnnotationAnchor,
-	AnnotationSource,
-	Finding,
+import {
+	type Annotation,
+	type AnnotationAnchor,
+	type AnnotationSource,
+	type Finding,
+	matchesAnnotationId,
 } from "@yaa/contracts/annotations";
 import type {
 	PublishPlan,
@@ -257,7 +258,7 @@ export const createReviews = ({
 	const annotation = (id: string, annotationId: string): Annotation => {
 		const one = annotations
 			.current(id)
-			.find((other) => other.id === annotationId);
+			.find((other) => matchesAnnotationId(other, annotationId));
 		if (one === undefined) throw new Error(`No annotation ${annotationId}`);
 		return one;
 	};
@@ -861,10 +862,10 @@ export const createReviews = ({
 					);
 				}
 				if (update.state === "withdrawn") {
-					await annotations.remove(id, update.id);
+					await annotations.remove(id, one.id);
 					return;
 				}
-				await annotations.edit(id, [update.id], (current) => ({
+				await annotations.edit(id, [one.id], (current) => ({
 					...current,
 					title: update.title ?? current.title,
 					text: update.body ?? current.text,
@@ -899,10 +900,10 @@ export const createReviews = ({
 			},
 			async reply(id: string, annotationId: string, text: string) {
 				const review = found(id);
-				annotation(id, annotationId);
+				const one = annotation(id, annotationId);
 				await annotations.reply(
 					id,
-					annotationId,
+					one.id,
 					{ kind: "agent", name: review.agent },
 					text,
 				);
@@ -943,7 +944,7 @@ export const createReviews = ({
 				if (one.author.kind !== "reviewer") {
 					throw new Error("Only a reviewer's thread can have a drafted reply");
 				}
-				await annotations.edit(id, [annotationId], (current) => ({
+				await annotations.edit(id, [one.id], (current) => ({
 					...current,
 					draft: { kind, text, at: now() },
 				}));

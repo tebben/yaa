@@ -27,6 +27,7 @@
 		"@iconify-json/catppuccin": "1.2.17",
 		"@lucide/svelte": "~1.79.0",
 		"@yaa/contracts": "workspace:*",
+		"@yaa/syntax": "workspace:*",
 		"bits-ui": "^2.22.0",
 		"dockview": "8.9.1",
 		"dockview-core": "8.9.1",

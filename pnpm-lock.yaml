@@ -393,6 +393,9 @@ importers:
       '@yaa/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@yaa/syntax':
+        specifier: workspace:*
+        version: link:../syntax
       bits-ui:
         specifier: ^2.22.0
         version: 2.22.0(@internationalized/date@3.12.4)(svelte@5.59.1)

@@ -1,5 +1,9 @@
 // The Shiki highlighter with the app's grammars.
-import { createHighlighterCore, type HighlighterCore } from "shiki/core";
+import {
+	createHighlighterCore,
+	type HighlighterCore,
+	type ThemedToken,
+} from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import astro from "shiki/langs/astro.mjs";
 import bash from "shiki/langs/bash.mjs";
@@ -137,4 +141,42 @@ let highlighter: Promise<HighlighterCore> | undefined;
 export const loadHighlighter = (): Promise<HighlighterCore> => {
 	highlighter ??= create();
 	return highlighter;
+};
+
+export type CodeLines = ThemedToken[][];
+
+const CACHED_BLOCKS = 200;
+const LONGEST_BLOCK = 50_000;
+const blockCache = new Map<string, Promise<CodeLines | undefined>>();
+
+const tokenizeBlock = async (
+	code: string,
+	language: string,
+): Promise<CodeLines | undefined> => {
+	if (language === "") return undefined;
+	const shiki = await loadHighlighter();
+	if (!shiki.getLoadedLanguages().includes(language)) return undefined;
+	return shiki.codeToTokensBase(code, { lang: language, theme: THEME });
+};
+
+// Highlights a code block into themed token lines; returns undefined for
+// unknown languages or oversized blocks so callers fall back to plain text.
+export const highlightCode = (
+	code: string,
+	language: string,
+): Promise<CodeLines | undefined> => {
+	if (code.length > LONGEST_BLOCK) return Promise.resolve(undefined);
+	const lang = language.split(/\s/)[0]?.toLowerCase() ?? "";
+	if (lang === "") return Promise.resolve(undefined);
+	const key = `${lang}\n${code}`;
+	let lines = blockCache.get(key);
+	if (lines === undefined) {
+		lines = tokenizeBlock(code, lang);
+		blockCache.set(key, lines);
+		const [oldest] = blockCache.keys();
+		if (blockCache.size > CACHED_BLOCKS && oldest !== undefined) {
+			blockCache.delete(oldest);
+		}
+	}
+	return lines;
 };

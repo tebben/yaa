@@ -6,6 +6,7 @@ import {
 	type AnnotationChange,
 	type AnnotationDraft,
 	type AnnotationSource,
+	matchesAnnotationId,
 	sourceKey,
 } from "@yaa/contracts/annotations";
 import { createKeyedQueue } from "../git/keyed-queue.ts";
@@ -113,7 +114,9 @@ export const createAnnotations = ({
 	};
 
 	const found = (worktree: string, id: string) => {
-		const one = store.list(worktree).find((other) => other.id === id);
+		const one = store
+			.list(worktree)
+			.find((other) => matchesAnnotationId(other, id));
 		if (one === undefined) throw new Error(`No annotation ${id}`);
 		return one;
 	};
@@ -124,9 +127,13 @@ export const createAnnotations = ({
 		extra: AnnotationExtra = {},
 	) =>
 		queue.run(worktree, async () => {
+			const existing = store.list(worktree);
+			const nextNumber =
+				existing.reduce((max, one) => Math.max(max, one.number ?? 0), 0) + 1;
 			const made: Annotation = {
 				...draft,
 				id: randomUUID(),
+				number: nextNumber,
 				author: { kind: "you" },
 				state: "open",
 				stale: false,

@@ -477,8 +477,8 @@ describe("a review", () => {
 		await reviews.rereview("w");
 		const prompt = prompts.at(-1) ?? "";
 		expect(prompt).toContain(`git diff ${HEAD}...HEAD`);
-		expect(prompt).toContain(onChanged.id);
-		expect(prompt).not.toContain(onUnchanged.id);
+		expect(prompt).toContain(`[#${onChanged.number}]`);
+		expect(prompt).not.toContain(`[#${onUnchanged.number}]`);
 		expect(prompt).toContain("1 other open finding is on unchanged files");
 		expect(reviews.get("w")?.reviewedCommit).toBe(nextHead);
 	});
@@ -549,13 +549,13 @@ describe("a review", () => {
 		});
 		await reviews.fix("w", [first.id]);
 		expect(prompts.at(-1)).toContain("Fix these review findings");
-		expect(prompts.at(-1)).toContain(first.id);
+		expect(prompts.at(-1)).toContain(`[#${first.number}]`);
 		const chat = reviews.get("w")?.chat;
 		expect(chat).toBeDefined();
 		if (chat !== undefined) reviews.turnEnded(chat);
 		expect(prompts.at(-1)).toContain("Verify just these fixed findings");
-		expect(prompts.at(-1)).toContain(first.id);
-		expect(prompts.at(-1)).not.toContain(second.id);
+		expect(prompts.at(-1)).toContain(`[#${first.number}]`);
+		expect(prompts.at(-1)).not.toContain(`[#${second.number}]`);
 		// A second turnEnded does not verify again.
 		const count = prompts.length;
 		if (chat !== undefined) reviews.turnEnded(chat);
@@ -604,10 +604,10 @@ describe("a review", () => {
 		if (thread === undefined) return;
 		await reviews.draftReplies("w", [thread.id]);
 		expect(prompts.at(-1)).toContain("review_draft_reply");
-		expect(prompts.at(-1)).toContain(thread.id);
+		expect(prompts.at(-1)).toContain(`[#${thread.number}]`);
 		await reviews.tools.draftReply(
 			"w",
-			thread.id,
+			`#${thread.number}`,
 			"reply",
 			"Good catch, added a cache.",
 		);

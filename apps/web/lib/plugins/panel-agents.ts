@@ -20,6 +20,7 @@ export const createPanelAgents = ({
 }: PanelAgentsOptions): PanelAgents => ({
 	providers,
 	status: (provider) => client.request("providers.status", { provider }),
+	inspect: (provider) => client.request("providers.inspect", { provider }),
 	subscribe(listener, failed) {
 		// How many events of each session the panel has had; undefined until
 		// the history is read. Core answers in order with its events, so one

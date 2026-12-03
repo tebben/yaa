@@ -92,7 +92,8 @@ const entry = (one: Annotation): string => {
 		one.finding?.agreedBy && one.finding.agreedBy.length > 0
 			? `agreed by ${one.finding.agreedBy.join(", ")}`
 			: undefined;
-	const head = `### ${weight}${one.title ?? one.text.split("\n")[0]}`;
+	const num = one.number === undefined ? "" : `#${one.number} `;
+	const head = `### ${num}${weight}${one.title ?? one.text.split("\n")[0]}`;
 	const meta = [`\`${placeLabel(one)}\``, agreed, state]
 		.filter(Boolean)
 		.join(" · ");

@@ -20,6 +20,7 @@ export { type Absence, absenceOf } from "./lib/issue-absence.ts";
 export { ago, worktreeOfIssue } from "./lib/issue-lists.ts";
 export { default as Kbd } from "./lib/Kbd.svelte";
 export { default as Menu } from "./lib/Menu.svelte";
+export { default as CodeBlock } from "./lib/markdown/CodeBlock.svelte";
 export { default as Markdown } from "./lib/markdown/Markdown.svelte";
 export type { MenuItem } from "./lib/menu-item.ts";
 export { default as NoticeCard } from "./lib/NoticeCard.svelte";

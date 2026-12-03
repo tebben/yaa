@@ -1,4 +1,4 @@
-import type { Annotation } from "@yaa/contracts/annotations";
+import { type Annotation, annotationRef } from "@yaa/contracts/annotations";
 import type { Review } from "@yaa/contracts/review";
 import { describeAnnotation } from "../annotations/review-message.ts";
 
@@ -31,7 +31,10 @@ const stateNote = (one: Annotation) => {
 
 const listed = (annotations: readonly Annotation[]) =>
 	annotations
-		.map((one) => `[${one.id}] ${stateNote(one)}\n${describeAnnotation(one)}`)
+		.map(
+			(one) =>
+				`[${annotationRef(one)}] ${stateNote(one)}\n${describeAnnotation(one)}`,
+		)
 		.join("\n\n");
 
 // What the agent is told about the review: core's facts below the
@@ -70,7 +73,7 @@ export const startMessage = (
 ): string =>
 	[
 		skill
-			? "Review this branch with your code-review skill. Write every finding with the yaa review_add_finding tool and the summary with review_set_summary, and do not change files."
+			? "Review this branch thoroughly with your code-review skill. Do not hold back or cap findings: report every must and could finding (including whole-file or whole-change concerns by omitting startLine or path) with the yaa review_add_finding tool, the reading order with review_set_reading_order, and the summary with review_set_summary. Do not change files."
 			: instructions.trim(),
 		reviewFacts(facts),
 	].join("\n\n");
@@ -85,7 +88,7 @@ export const secondOpinionMessage = (
 	[
 		"You are giving an independent second opinion on this branch. Review it on your own without relying on any prior review.",
 		skill
-			? "Review this branch with your code-review skill. Write every finding with the yaa review_add_finding tool and the summary with review_set_summary, and do not change files."
+			? "Review this branch thoroughly with your code-review skill. Do not hold back or cap findings: report every must and could finding (including whole-file or whole-change concerns by omitting startLine or path) with the yaa review_add_finding tool, the reading order with review_set_reading_order, and the summary with review_set_summary. Do not change files."
 			: instructions.trim(),
 		reviewFacts(facts, { hideFindings: true }),
 	].join("\n\n");
@@ -94,7 +97,7 @@ export const secondOpinionMessage = (
 // question.
 export const askMessage = (one: Annotation, question?: string): string =>
 	[
-		`A question about [${one.id}]. Answer it with review_reply on that id, and keep your chat reply short. Add findings with review_add_finding if the answer shows any; do not change files.`,
+		`A question about [${annotationRef(one)}]. Answer it with review_reply on that id, and keep your chat reply short. Add findings with review_add_finding if the answer shows any; do not change files.`,
 		describeAnnotation(one),
 		...(question === undefined ? [] : [`Question: ${question}`]),
 	].join("\n\n");

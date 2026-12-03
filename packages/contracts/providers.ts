@@ -112,6 +112,8 @@ export const agentReport = z.discriminatedUnion("state", [
 		models: z.array(z.object({ value: z.string(), label: z.string() })),
 		// The model a new session starts on.
 		model: z.string().optional(),
+		// The ACP config option id for selecting the model.
+		modelConfigId: z.string().optional(),
 	}),
 	z.object({ state: z.literal("failed"), problem: z.string() }),
 ]);

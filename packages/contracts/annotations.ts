@@ -100,6 +100,8 @@ export const annotationDraft = z.object({
 // where they were last.
 export const annotation = z.object({
 	id: z.string(),
+	// Sequential integer per worktree (#1, #2, ...) for human & agent reference.
+	number: z.number().int().positive().optional(),
 	anchor: annotationAnchor,
 	author: annotationAuthor,
 	// A finding's one-line title; the text is its body.
@@ -187,6 +189,22 @@ export const authorName = (author: AnnotationAuthor): string => {
 		case "reviewer":
 			return author.login;
 	}
+};
+
+// Short human-readable reference (#1, #2, ...) falling back to the UUID.
+export const annotationRef = (
+	one: Pick<Annotation, "id" | "number">,
+): string => (one.number === undefined ? one.id : `#${one.number}`);
+
+// Matches either an annotation's exact UUID or its sequential number (`#1` or `1`).
+export const matchesAnnotationId = (
+	one: Pick<Annotation, "id" | "number">,
+	query: string,
+): boolean => {
+	if (one.id === query) return true;
+	if (one.number === undefined) return false;
+	const match = /^#?(\d+)$/.exec(query.trim());
+	return match !== null && Number(match[1]) === one.number;
 };
 
 export type AnnotationSource = z.infer<typeof annotationSource>;

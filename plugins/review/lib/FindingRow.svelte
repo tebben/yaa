@@ -84,6 +84,9 @@ const status = $derived(
 		{#if annotation.replies.length > 0}
 			<span class="replies">{annotation.replies.length}</span>
 		{/if}
+		{#if annotation.number !== undefined}
+			<span class="num">#{annotation.number}</span>
+		{/if}
 	</button>
 	{#if selected && !ticking}
 		<FindingCard {panel} {annotation} />
@@ -97,8 +100,10 @@ const status = $derived(
 }
 
 .item.selected {
-	border-color: var(--color-border);
-	background: var(--color-surface);
+	margin-block: var(--spacing-1);
+	border-color: var(--color-border-strong);
+	border-radius: var(--radius-panel);
+	background: var(--color-raised);
 }
 
 .row {
@@ -120,6 +125,11 @@ const status = $derived(
 .row:focus-visible {
 	background: var(--color-hover);
 	color: var(--color-text);
+}
+
+.item.selected > .row {
+	color: var(--color-text);
+	font-weight: var(--font-weight-medium);
 }
 
 .dot {
@@ -170,6 +180,17 @@ const status = $derived(
 .replies {
 	flex: none;
 	color: var(--color-text-muted);
+	font-size: var(--text-3xs);
+}
+
+.num {
+	flex: none;
+	padding: 0 var(--spacing-1_5);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-chip);
+	background: var(--color-chrome);
+	color: var(--color-text-muted);
+	font-family: var(--font-mono);
 	font-size: var(--text-3xs);
 }
 </style>

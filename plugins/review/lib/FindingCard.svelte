@@ -108,8 +108,10 @@ const choose = (value: string) => {
 	{#if annotation.replies.length > 0}
 		<ol class="thread">
 			{#each annotation.replies as reply (reply.id)}
-				<li>
-					<span class="who">{authorName(reply.author)}</span>
+				<li class={reply.author.kind === "you" ? "bubble-you" : "bubble-reply"}>
+					{#if reply.author.kind !== "you"}
+						<span class="who">{authorName(reply.author)}</span>
+					{/if}
 					<Markdown text={reply.text} />
 				</li>
 			{/each}
@@ -177,13 +179,15 @@ const choose = (value: string) => {
 .card {
 	display: flex;
 	flex-direction: column;
-	gap: var(--spacing-2);
-	padding: 0 var(--spacing-3) var(--spacing-3);
+	gap: var(--spacing-3);
+	padding: var(--spacing-2_5) var(--spacing-3) var(--spacing-3);
+	border-top: 1px solid var(--color-border);
 }
 
 .meta {
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
 }
 
 .mono {
@@ -203,11 +207,17 @@ const choose = (value: string) => {
 	font-size: var(--text-sm);
 }
 
+.body :global(.yaa-prose > * + *),
+.thread :global(.yaa-prose > * + *) {
+	margin-top: var(--spacing-2);
+}
+
 pre {
 	overflow: auto;
-	padding: var(--spacing-1_5) var(--spacing-2);
+	padding: var(--spacing-2) var(--spacing-2_5);
+	border: 1px solid var(--color-border);
 	border-radius: var(--radius-control);
-	background: var(--color-raised);
+	background: var(--color-chrome);
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 }
@@ -229,18 +239,42 @@ pre {
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-2);
-	padding-left: var(--spacing-2);
-	border-left: 2px solid var(--color-border);
+	padding-top: var(--spacing-2);
+	border-top: 1px solid var(--color-border);
 	font-size: var(--text-sm);
+}
+
+.bubble-you {
+	width: fit-content;
+	max-width: 88%;
+	margin-left: auto;
+	padding: var(--spacing-2) var(--spacing-3);
+	border-radius: var(--radius-bubble);
+	border-bottom-right-radius: var(--radius-control);
+	background: var(--color-selection);
+	color: var(--color-text);
+}
+
+.bubble-reply {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-1);
+	padding: var(--spacing-2) var(--spacing-2_5);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-control);
+	background: var(--color-surface);
+	color: var(--color-text);
 }
 
 .who {
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
+	font-weight: var(--font-weight-medium);
 }
 
 .buttons {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: flex-end;
 	gap: var(--spacing-1_5);

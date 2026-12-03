@@ -19,6 +19,7 @@ const models = (events: readonly AgentEvent[]) => {
 	return {
 		models: option?.choices ?? [],
 		...(typeof option?.value === "string" ? { model: option.value } : {}),
+		...(option === undefined ? {} : { modelConfigId: option.id }),
 	};
 };
 

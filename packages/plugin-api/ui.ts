@@ -53,7 +53,7 @@ import type {
 	RequestName,
 	ResultOut,
 } from "@yaa/contracts/protocol";
-import type { ProviderStatus } from "@yaa/contracts/providers";
+import type { AgentReport, ProviderStatus } from "@yaa/contracts/providers";
 import type {
 	PublishPlan,
 	PublishVerdict,
@@ -282,6 +282,8 @@ export type PanelAgents = {
 	providers(): Promise<readonly PluginProvider[]>;
 	// Whether a chat can start with the provider, checked anew on each call.
 	status(provider: string): Promise<ProviderStatus>;
+	// Opens a probe session to check connection and list the provider's models.
+	inspect(provider: string): Promise<AgentReport>;
 	// Calls the listener first with every session, oldest first, and the
 	// events each has so far, an empty list when there is none, and then with
 	// each event as it arrives; none twice and none left out. `failed` is

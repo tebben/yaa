@@ -1,6 +1,11 @@
 import { YAA_SERVER } from "@yaa/contracts/agent-context";
 import type { Annotation, FindingAxis } from "@yaa/contracts/annotations";
 import { errorMessage } from "@yaa/contracts/errors";
+import {
+	gitIssuesProtocol,
+	type IssueSummary,
+	type IssueTrackerMatch,
+} from "@yaa/contracts/issue-tracker";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type {
@@ -19,7 +24,11 @@ import type {
 } from "@yaa/plugin-api/ui";
 import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
-import { type ActiveChat, activeChatOf } from "./active-chat.ts";
+import {
+	type ActiveChat,
+	activeChatOf,
+	type ModelChoice,
+} from "./active-chat.ts";
 import {
 	applySuggestion,
 	DEFAULT_FILTER,
@@ -57,6 +66,10 @@ type Publishing = {
 	posting: boolean;
 	generating: boolean;
 };
+
+// Cached model lists per provider across start-card opens so picking an agent
+// shows its models without waiting for a new probe every time.
+const inspectedModels = new Map<string, ModelChoice | null>();
 
 // Reads the worktree's active chat once.
 const readActiveChat = (agents: PanelAgents): Promise<ActiveChat | undefined> =>
@@ -104,6 +117,11 @@ export const createReviewPanel = (panel: PanelContext) => {
 	let deleting = $state<string>();
 	let start = $state<StartForm>();
 	let providers = $state.raw<readonly PluginProvider[]>([]);
+	let loadingModels = $state(false);
+	let modelRevision = $state(0);
+	let trackerMatch = $state.raw<IssueTrackerMatch | undefined | null>(null);
+	let trackerIssues = $state.raw<readonly IssueSummary[]>([]);
+	let loadingIssues = $state(false);
 	let publishing = $state<Publishing>();
 	let filterOpen = $state(false);
 	let moreOpen = $state(false);
@@ -138,6 +156,17 @@ export const createReviewPanel = (panel: PanelContext) => {
 		const had = review;
 		review = next;
 		if (next !== null && had === null) start = undefined;
+		if (
+			had !== undefined &&
+			had?.summary === undefined &&
+			next?.summary !== undefined
+		) {
+			panel.openDocument({
+				target: { kind: "report" },
+				keep: true,
+				focus: false,
+			});
+		}
 		readReview();
 	}, fail);
 	panel.annotations.watch((next) => {
@@ -145,7 +174,45 @@ export const createReviewPanel = (panel: PanelContext) => {
 		readAnnotations();
 	}, fail);
 	const watching = panel.files.watch(() => void readOrder());
-	onDestroy(() => watching.dispose());
+	let issuesWatch: Disposable | undefined;
+	const trackerWatch = panel.connectors.watchIssueTracker(
+		panel.project.id,
+		(found) => {
+			trackerMatch = found;
+			issuesWatch?.dispose();
+			issuesWatch = undefined;
+			trackerIssues = [];
+			if (!found) {
+				loadingIssues = false;
+				return;
+			}
+			loadingIssues = true;
+			issuesWatch = panel.connectors.watch(
+				{
+					connector: found.connector,
+					repository: found.repo.fullPath,
+					resource: "issues/open",
+					protocol: gitIssuesProtocol,
+					method: "issues.list",
+					params: { repo: found.repo, state: "open" },
+					priority: "background",
+				},
+				(snapshot) => {
+					if (snapshot.data !== undefined) {
+						trackerIssues = snapshot.data.issues;
+						loadingIssues = false;
+					} else if (snapshot.status === "error") {
+						loadingIssues = false;
+					}
+				},
+			);
+		},
+	);
+	onDestroy(() => {
+		watching.dispose();
+		issuesWatch?.dispose();
+		trackerWatch.dispose();
+	});
 	void readOrder();
 	void panel.agents.providers().then((found) => {
 		providers = found;
@@ -332,6 +399,53 @@ export const createReviewPanel = (panel: PanelContext) => {
 		});
 	};
 
+	const loadModelsFor = (provider: string) => {
+		if (provider === "") return;
+		if (start?.chat?.provider === provider && start.chat.model !== undefined) {
+			if (start.model === undefined) start.model = start.chat.model.value;
+			return;
+		}
+		if (inspectedModels.has(provider)) {
+			const cached = inspectedModels.get(provider);
+			if (start?.provider === provider && cached) {
+				start.model = cached.value;
+			}
+			return;
+		}
+		loadingModels = true;
+		void panel.agents
+			.inspect(provider)
+			.then((report) => {
+				const choice: ModelChoice | null =
+					report.state === "connected" &&
+					report.models.length > 0 &&
+					report.modelConfigId !== undefined
+						? {
+								configId: report.modelConfigId,
+								value: report.model ?? report.models[0]?.value ?? "",
+								choices: report.models,
+							}
+						: null;
+				inspectedModels.set(provider, choice);
+				modelRevision += 1;
+				if (start?.provider === provider && choice !== null) {
+					start.model = choice.value;
+				}
+			})
+			.catch(() => {
+				inspectedModels.set(provider, null);
+				modelRevision += 1;
+			})
+			.finally(() => {
+				if (start?.provider === provider) loadingModels = false;
+			});
+	};
+	const setStartProvider = (provider: string) => {
+		if (start === undefined) return;
+		start.provider = provider;
+		start.model = undefined;
+		loadModelsFor(provider);
+	};
 	// The start card, with what the app found.
 	const openStart = (secondOpinion = false) =>
 		run(async () => {
@@ -363,21 +477,32 @@ export const createReviewPanel = (panel: PanelContext) => {
 						statuses.find(({ status }) => status.state !== "missing") ??
 						statuses[0]
 					)?.id;
+			const provider = active ?? "";
 			start = {
 				facts,
 				references: [...facts.references],
 				off: new SvelteSet(),
-				provider: active ?? "",
+				provider,
 				chat,
-				model: chat?.model?.value,
+				model: chat?.provider === provider ? chat.model?.value : undefined,
 				skill: facts.skill,
 				focus: "",
 				secondOpinion,
 			};
+			loadModelsFor(provider);
 		});
-	// The model picked, while the review's agent is the active chat's.
-	const modelChoice = (form: StartForm) =>
-		form.chat?.provider === form.provider ? form.chat.model : undefined;
+	// The models for the start card's chosen agent: from the active chat if it
+	// matches, otherwise from the cached provider inspection.
+	const modelChoice = (form: StartForm) => {
+		void modelRevision;
+		if (
+			form.chat?.provider === form.provider &&
+			form.chat.model !== undefined
+		) {
+			return form.chat.model;
+		}
+		return inspectedModels.get(form.provider) ?? undefined;
+	};
 	const modelConfig = (form: StartForm) => {
 		const choice = modelChoice(form);
 		return choice === undefined || form.model === undefined
@@ -761,6 +886,36 @@ export const createReviewPanel = (panel: PanelContext) => {
 		// chat's.
 		get models() {
 			return start === undefined ? undefined : modelChoice(start);
+		},
+		get loadingModels() {
+			return loadingModels;
+		},
+		setStartProvider,
+		get trackerIssues() {
+			return trackerIssues;
+		},
+		get loadingIssues() {
+			return loadingIssues;
+		},
+		get hasIssueTracker() {
+			return trackerMatch != null;
+		},
+		get mustCount() {
+			return all.filter(
+				(one) =>
+					one.finding?.weight === "must" &&
+					(one.state === "open" || one.state === "sent"),
+			).length;
+		},
+		get couldCount() {
+			return all.filter(
+				(one) =>
+					one.finding?.weight === "could" &&
+					(one.state === "open" || one.state === "sent"),
+			).length;
+		},
+		get resolvedCount() {
+			return all.filter((one) => one.state === "resolved").length;
 		},
 		// Switches the `yaa` server on for the worktree, so the agent gets the
 		// review tools.

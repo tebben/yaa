@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { MarkedToken, Token } from "marked";
+import CodeBlock from "./CodeBlock.svelte";
 import { markedTokens, parseMarkdown } from "./markdown-tokens.ts";
 
 // Markdown written by others, such as an issue or its comments, drawn as
@@ -64,7 +65,7 @@ const tokens = $derived(parseMarkdown(text));
 				{@render inline(token.tokens)}
 			</svelte:element>
 		{:else if token.type === "code"}
-			<pre><code>{token.text}</code></pre>
+			<CodeBlock code={token.text} language={token.lang ?? ""} />
 		{:else if token.type === "blockquote"}
 			<blockquote>{@render blocks(markedTokens(token.tokens))}</blockquote>
 		{:else if token.type === "list"}
