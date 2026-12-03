@@ -77,6 +77,14 @@ export const createPanelReview = ({
 		await client.request("review.rebase", { worktree });
 	},
 	plan: (ids) => client.request("review.plan", { worktree, ids: [...ids] }),
+	async generateSummary(ids) {
+		return (
+			await client.request("review.generateSummary", {
+				worktree,
+				ids: [...ids],
+			})
+		).text;
+	},
 	publish: (ids, verdict, body) =>
 		client.request("review.publish", {
 			worktree,

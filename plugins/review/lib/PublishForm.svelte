@@ -1,5 +1,7 @@
 <script lang="ts">
-import { Button, Segmented, TextArea } from "@yaa/ui";
+import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+import Sparkles from "@lucide/svelte/icons/sparkles";
+import { Button, Icon, Segmented, TextArea } from "@yaa/ui";
 import type { ReviewPanelController } from "./review-panel.svelte.ts";
 
 // Publishing in place at the foot: the verdict the host allows, the summary,
@@ -51,8 +53,23 @@ const WHY = {
 		<TextArea
 			aria-label="Summary"
 			placeholder="Summary"
+			readonly={form.generating}
 			bind:value={form.body}
 		/>
+		<div class="generate">
+			<Button
+				variant="ghost"
+				disabled={form.generating}
+				onclick={panel.generateSummary}
+				title="Write the summary from the review and the ticked findings"
+			>
+				<Icon
+					icon={form.generating ? LoaderCircle : Sparkles}
+					class="size-3.5"
+				/>
+				{form.generating ? "Generating" : "Generate"}
+			</Button>
+		</div>
 		{#if form.plan}
 			<p class="note">
 				{form.plan.inline.length} inline, {form.plan.summary.length} in the

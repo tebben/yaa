@@ -54,6 +54,7 @@ type Publishing = {
 	body: string;
 	plan: PublishPlan | undefined;
 	posting: boolean;
+	generating: boolean;
 };
 
 // Reads the worktree's active chat once.
@@ -436,8 +437,21 @@ export const createReviewPanel = (panel: PanelContext) => {
 			body: "",
 			plan: undefined,
 			posting: false,
+			generating: false,
 		};
 		replan();
+	};
+	const generateSummary = () => {
+		const form = publishing;
+		if (form === undefined || form.generating) return;
+		form.generating = true;
+		void run(async () => {
+			try {
+				form.body = await panel.review.generateSummary([...form.picked]);
+			} finally {
+				form.generating = false;
+			}
+		});
 	};
 	const pick = (id: string) => {
 		const form = publishing;
@@ -551,11 +565,16 @@ export const createReviewPanel = (panel: PanelContext) => {
 	// Registered only while there is something to tick, save or back out of.
 	$effect(() => {
 		if (publishing === undefined) return;
-		const command = panel.commands.register(
-			"review.pick",
-			withCurrent((one) => pick(one.id)),
-		);
-		return () => command.dispose();
+		const registered = [
+			panel.commands.register(
+				"review.pick",
+				withCurrent((one) => pick(one.id)),
+			),
+			panel.commands.register("review.generate", generateSummary),
+		];
+		return () => {
+			for (const command of registered) command.dispose();
+		};
 	});
 	$effect(() => {
 		if (editing === undefined) return;
@@ -748,6 +767,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 			return publishable;
 		},
 		openPublishing,
+		generateSummary,
 		closePublishing() {
 			publishing = undefined;
 		},

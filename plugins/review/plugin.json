@@ -58,6 +58,12 @@
 				"panel": "review"
 			},
 			{
+				"id": "review.generate",
+				"title": "Generate the summary to publish",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
 				"id": "review.publish",
 				"title": "Publish the review to the change request",
 				"category": "Review",
@@ -135,6 +141,10 @@
 			}
 		],
 		"keybindings": [
+			{
+				"key": "ctrl+g",
+				"command": "review.generate"
+			},
 			{
 				"key": "f",
 				"command": "review.fix",

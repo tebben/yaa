@@ -8,6 +8,7 @@ import {
 	generatedName,
 	requestPrompt,
 	requestText,
+	reviewSummaryPrompt,
 	splitPatch,
 	unwrapReply,
 } from "./prompt-text.ts";
@@ -86,6 +87,12 @@ export const createGeneratedText = ({
 				subjects: work.subjects,
 			});
 			return requestText(await complete(choice, prompt));
+		},
+		// By the change requests' model, which writes for the same reader.
+		async reviewSummary(report: string) {
+			const choice = settings.parse(values())["generate.requestModel"];
+			if (choice === null) throw unpicked("change requests");
+			return unwrapReply(await complete(choice, reviewSummaryPrompt(report)));
 		},
 		async worktreeName(description: string) {
 			const read = settings.parse(values());

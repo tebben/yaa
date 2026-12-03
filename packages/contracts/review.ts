@@ -165,6 +165,12 @@ export const reviewRequests = {
 		params: z.object({ ...inWorktree, ids: z.array(z.string()) }),
 		result: publishPlan,
 	},
+	// A summary for publishing, written by the change requests' model from
+	// the review and the picked annotations; takes seconds.
+	"review.generateSummary": {
+		params: z.object({ ...inWorktree, ids: z.array(z.string()) }),
+		result: z.object({ text: z.string() }),
+	},
 	// Posts the picked annotations as one review on the host.
 	"review.publish": {
 		params: z.object({

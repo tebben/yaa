@@ -54,7 +54,7 @@ export type CoreServerOptions = {
 	agentInspector: AgentInspector;
 	annotations: Annotations;
 	reviews: Reviews;
-	generate: Pick<GeneratedText, "worktreeName">;
+	generate: Pick<GeneratedText, "worktreeName" | "reviewSummary">;
 	projects: Projects;
 	worktrees: Worktrees;
 	states: StateTracker;
@@ -115,7 +115,7 @@ export const createCoreServer = ({
 				signIn: createSignIn({ login: plugins.login, terminals }),
 			}),
 			...createAnnotationRequests(annotations),
-			...createReviewRequests(reviews),
+			...createReviewRequests(reviews, generate),
 			...worktreeRequests,
 			...gitRequests,
 			...createUsageRequests(usage),

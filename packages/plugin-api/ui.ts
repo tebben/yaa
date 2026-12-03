@@ -491,6 +491,8 @@ export type PanelReview = {
 	rereview(): Promise<void>;
 	rebase(): Promise<void>;
 	plan(ids: readonly string[]): Promise<PublishPlan>;
+	// A summary written by the change requests' model from the picked ones.
+	generateSummary(ids: readonly string[]): Promise<string>;
 	// The verdict the host recorded, which can be less than the one asked.
 	publish(
 		ids: readonly string[],

@@ -17,6 +17,7 @@ import type {
 	ReviewSummary,
 	ReviewView,
 } from "@yaa/contracts/review";
+import { reviewReport } from "@yaa/contracts/review-report";
 import type {
 	ChangeRequest,
 	DraftReviewComment,
@@ -571,6 +572,16 @@ export const createReviews = ({
 		},
 
 		syncComments,
+
+		// The report of the review with only the annotations picked to
+		// publish, for a summary to be written from.
+		report(id: string, ids: readonly string[]): string {
+			const picked = new Set(ids);
+			return reviewReport(
+				found(id),
+				annotations.current(id).filter((one) => picked.has(one.id)),
+			);
+		},
 
 		async plan(id: string, ids: readonly string[]): Promise<PublishPlan> {
 			return (await planFacts(id, ids)).plan;

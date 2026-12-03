@@ -1,13 +1,18 @@
 import type { CoreProtocol } from "@yaa/contracts/core-protocol";
 import type { reviewRequests } from "@yaa/contracts/review";
 import type { Handlers } from "@yaa/contracts/server";
+import type { GeneratedText } from "../generate/generated-text.ts";
 import type { Reviews } from "./reviews.ts";
 
 const done = {};
 
 export const createReviewRequests = (
 	reviews: Reviews,
+	generate: Pick<GeneratedText, "reviewSummary">,
 ): Pick<Handlers<CoreProtocol>, keyof typeof reviewRequests> => ({
+	"review.generateSummary": async ({ worktree, ids }) => ({
+		text: await generate.reviewSummary(reviews.report(worktree, ids)),
+	}),
 	"review.get": async ({ worktree }) => ({ review: reviews.get(worktree) }),
 	"review.prepare": ({ worktree }) => reviews.prepare(worktree),
 	"review.start": async ({ worktree, ...options }) => {
