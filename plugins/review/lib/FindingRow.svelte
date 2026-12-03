@@ -69,6 +69,14 @@ const status = $derived(
 		<span class="title"
 			>{annotation.title ?? annotation.text.split("\n")[0]}</span
 		>
+		{#if annotation.finding?.agreedBy && annotation.finding.agreedBy.length > 0}
+			<span
+				class="agreed"
+				title="Agreed by {annotation.finding.agreedBy.join(", ")}"
+			>
+				agreed
+			</span>
+		{/if}
 		<span class="place">{place}</span>
 		{#if status !== undefined}
 			<span class="status">{status}</span>
@@ -126,6 +134,12 @@ const status = $derived(
 .status {
 	flex: none;
 	color: var(--color-accent);
+	font-size: var(--text-3xs);
+}
+
+.agreed {
+	flex: none;
+	color: var(--color-state-done);
 	font-size: var(--text-3xs);
 }
 

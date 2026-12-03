@@ -36,6 +36,7 @@ import {
 	fixMessage,
 	type ReferenceText,
 	rereviewMessage,
+	secondOpinionMessage,
 	startMessage,
 	verifyFixMessage,
 } from "./review-messages.ts";
@@ -173,6 +174,30 @@ const isOwn = (found: HostRequest | null) =>
 	found === null ||
 	(found.account !== undefined &&
 		found.account.toLowerCase() === found.request.author.toLowerCase());
+
+// Whether a second-opinion finding matches an existing finding on the same
+// axis and overlapping place, so it can be marked agreed instead of duplicated.
+const sameFinding = (
+	existing: Annotation,
+	axis: Finding["axis"],
+	anchor: AnnotationAnchor,
+	callerAgent: string,
+): boolean => {
+	if (
+		existing.finding === undefined ||
+		existing.finding.axis !== axis ||
+		(existing.state !== "open" && existing.state !== "sent") ||
+		(existing.author.kind === "agent" && existing.author.name === callerAgent)
+	) {
+		return false;
+	}
+	const a = existing.anchor;
+	if (a.scope === "change" && anchor.scope === "change") return true;
+	if (a.scope === "change" || anchor.scope === "change") return false;
+	if (a.path !== anchor.path) return false;
+	if (a.scope === "file" || anchor.scope === "file") return true;
+	return a.startLine <= anchor.endLine + 2 && anchor.startLine <= a.endLine + 2;
+};
 
 // Worktrees' reviews, the queue of what waits for their chat's turn, and what
 // the review tools and the panel do with them (docs/spec/14-review.md).
@@ -509,6 +534,9 @@ export const createReviews = ({
 				...(before?.readingOrder === undefined
 					? {}
 					: { readingOrder: before.readingOrder }),
+				...(before?.secondOpinion === undefined
+					? {}
+					: { secondOpinion: before.secondOpinion }),
 				...(head === undefined ? {} : { reviewedCommit: head }),
 				startedAt: before?.startedAt ?? now(),
 			};
@@ -720,6 +748,30 @@ export const createReviews = ({
 			await annotations.edit(id, [annotationId], ({ draft: _, ...one }) => one);
 		},
 
+		async secondOpinion(
+			id: string,
+			options: {
+				provider: string;
+				skill: boolean;
+				config?: { id: string; value: string } | undefined;
+			},
+		) {
+			const review = found(id);
+			const chat = await agents.start(id, options.provider);
+			if (options.config !== undefined) {
+				await agents.setConfig(chat, options.config.id, options.config.value);
+			}
+			const next: Review = {
+				...review,
+				secondOpinion: { chat, agent: agents.name(options.provider) },
+			};
+			save(next);
+			await agents.prompt(
+				chat,
+				secondOpinionMessage(instructions(), options.skill, await facts(next)),
+			);
+		},
+
 		// The tools' side (docs/spec/14-review.md, Tools the agent gets).
 		tools: {
 			async context(id: string) {
@@ -729,11 +781,56 @@ export const createReviews = ({
 			async addFinding(id: string, input: FindingInput) {
 				const review = found(id);
 				const anchor = await anchorFor(id, review, input);
+				const isSecond =
+					review.secondOpinion !== undefined &&
+					agents.working(review.secondOpinion.chat) &&
+					!agents.working(review.chat);
+				const caller =
+					isSecond && review.secondOpinion !== undefined
+						? review.secondOpinion.agent
+						: review.agent;
+				if (isSecond) {
+					const match = annotations
+						.current(id)
+						.find((one) => sameFinding(one, input.axis, anchor, caller));
+					if (match !== undefined) {
+						const [updated] = await annotations.edit(
+							id,
+							[match.id],
+							(current) => ({
+								...current,
+								...(current.finding === undefined
+									? {}
+									: {
+											finding: {
+												...current.finding,
+												agreedBy: [
+													...new Set([
+														...(current.finding.agreedBy ?? []),
+														caller,
+													]),
+												],
+											},
+										}),
+								replies: [
+									...current.replies,
+									{
+										id: randomUUID(),
+										author: { kind: "agent", name: caller },
+										text: `Agreed: ${input.title}\n\n${input.body}`,
+										at: now(),
+									},
+								],
+							}),
+						);
+						if (updated !== undefined) return updated;
+					}
+				}
 				return annotations.add(
 					id,
 					{ anchor, text: input.body },
 					{
-						author: { kind: "agent", name: review.agent },
+						author: { kind: "agent", name: caller },
 						title: input.title,
 						finding: {
 							axis: input.axis,
@@ -811,7 +908,19 @@ export const createReviews = ({
 				);
 			},
 			setSummary(id: string, summary: ReviewSummary) {
-				save({ ...found(id), summary });
+				const review = found(id);
+				const isSecond =
+					review.secondOpinion !== undefined &&
+					agents.working(review.secondOpinion.chat) &&
+					!agents.working(review.chat);
+				if (isSecond && review.secondOpinion !== undefined) {
+					save({
+						...review,
+						secondOpinion: { ...review.secondOpinion, summary },
+					});
+					return;
+				}
+				save({ ...review, summary });
 			},
 			setReadingOrder(id: string, files: ReadingOrderEntry[]) {
 				save({ ...found(id), readingOrder: files });

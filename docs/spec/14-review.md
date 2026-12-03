@@ -48,7 +48,7 @@ A finding is an annotation whose author is an agent, with:
 - an **anchor**: lines on the new or base side, a whole file, or the whole change;
 - optionally a **suggested change**: the lines that replace the anchored ones;
 - optionally **evidence**: a command, its output, and whether it passed — a failing test or check reproducing a Correctness finding, or a passing check proving a fix;
-- optionally **agreed by**: other agents that raised the same finding in a second opinion (proposed).
+- optionally **agreed by**: other agents that raised the same finding in a second opinion.
 
 On top of an annotation's states (`06-git-review-pr.md`), a finding can be **dismissed**, with an optional reason the agent reads next time. Separately, it can be **picked to publish**. An agent's finding the user has not looked at yet is marked new until selected.
 
@@ -77,7 +77,7 @@ A new Review panel replaces the annotations list of M3 (`06-git-review-pr.md`), 
 - **Filter and grouping:** one filter button that names what shows ("Open · everyone") and opens a menu of states (Open, Dismissed, Resolved, Published), axes and authors (you, the agent, reviewers), each with its count; and a button that groups by axis (the default, as the method reports) or by file, in the diff's order. Nothing else sits between the head and the list.
 - **A row:** weight icon, title, the place (file and line, or the line alone when grouped by file) in Geist Mono, queued or sent while it waits for or is with the review chat, and the number of replies when there are any. An unread finding has a dot. Who wrote it shows in the card, not the row.
 - **The card:** a selected row unfolds into it: who and where, the body, the excerpt with the anchored lines marked or the suggested change as a small diff, the whole thread, and the reply field. Typing there and pressing Enter asks the agent; on a reviewer's thread the field replies to the host instead and says so. Under it, at most three buttons: Fix (to the review chat), Apply when there is a suggested change, and Dismiss; a `⋯` menu holds Resolve, Pick to publish, Edit and Delete for one's own, and Copy.
-- **Foot:** one primary button, with what the review needs next, and a menu beside it with the rest (Re-review: checks only what changed since the last reviewed commit, re-checking open findings on changed files and adding what is new; Second opinion: a second agent reviews the same branch independently, marking findings both raise as agreed (proposed); Open report; Copy report; Rebase base; Start again).
+- **Foot:** one primary button, with what the review needs next, and a menu beside it with the rest (Re-review: checks only what changed since the last reviewed commit, re-checking open findings on changed files and adding what is new; Second opinion: a second agent reviews the same branch independently, marking findings both raise as agreed; Open report; Copy report; Rebase base; Start again).
   - Before a review: Start review.
   - Your own branch: Send n to fix, the open findings the user has not dismissed. After the fix turn finishes, a verification turn re-checks just those findings and marks them resolved with passing evidence rather than on the agent's word alone. Publish comments is in the menu, and only while a request exists.
   - Someone else's request: Publish review, which opens publishing. Send n to fix is in the menu, for a reviewer who fixes things on the author's branch.

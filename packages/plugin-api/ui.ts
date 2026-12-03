@@ -505,6 +505,12 @@ export type PanelReview = {
 	draftReplies(ids: readonly string[]): Promise<void>;
 	// Discards a drafted reply or fix on a reviewer's thread.
 	clearDraft(id: string): Promise<void>;
+	// Starts an independent second opinion with another agent.
+	secondOpinion(options: {
+		provider: string;
+		skill: boolean;
+		config?: { id: string; value: string } | undefined;
+	}): Promise<void>;
 	// Reads the reviewers' comments on the request again.
 	syncComments(): Promise<void>;
 };

@@ -77,6 +77,8 @@ export const finding = z.object({
 	// The lines that replace the anchored ones.
 	suggestion: z.string().optional(),
 	evidence: findingEvidence.optional(),
+	// Other agents that independently raised the same finding in a second opinion.
+	agreedBy: z.array(z.string().min(1)).optional(),
 });
 
 // `sent` went to an agent and waits for it; `dismissed` is a finding the user

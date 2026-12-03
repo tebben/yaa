@@ -36,12 +36,10 @@ const listed = (annotations: readonly Annotation[]) =>
 
 // What the agent is told about the review: core's facts below the
 // instructions (docs/spec/14-review.md).
-export const reviewFacts = ({
-	review,
-	commits,
-	references,
-	annotations,
-}: ReviewFacts): string => {
+export const reviewFacts = (
+	{ review, commits, references, annotations }: ReviewFacts,
+	options: { hideFindings?: boolean } = {},
+): string => {
 	const { base } = review;
 	return [
 		`Base: ${base.target} (${base.ref}) at ${base.commit}. The change to review: \`git diff ${base.commit}...HEAD\`, \`git diff ${base.commit}\` with what is not committed yet, and the new files git does not track yet (\`git ls-files --others --exclude-standard\`).`,
@@ -54,9 +52,13 @@ export const reviewFacts = ({
 		...(review.focus === undefined
 			? []
 			: [`The user asks you to look most at: ${review.focus}`]),
-		annotations.length === 0
-			? "Findings and comments so far: none."
-			: `Findings and comments so far, with how the user answered them; do not report these again:\n\n${listed(annotations)}`,
+		...(options.hideFindings
+			? []
+			: [
+					annotations.length === 0
+						? "Findings and comments so far: none."
+						: `Findings and comments so far, with how the user answered them; do not report these again:\n\n${listed(annotations)}`,
+				]),
 	].join("\n\n");
 };
 
@@ -71,6 +73,21 @@ export const startMessage = (
 			? "Review this branch with your code-review skill. Write every finding with the yaa review_add_finding tool and the summary with review_set_summary, and do not change files."
 			: instructions.trim(),
 		reviewFacts(facts),
+	].join("\n\n");
+
+// The message an independent second-opinion agent receives: omits the primary
+// agent's findings so both reviews are independent.
+export const secondOpinionMessage = (
+	instructions: string,
+	skill: boolean,
+	facts: ReviewFacts,
+): string =>
+	[
+		"You are giving an independent second opinion on this branch. Review it on your own without relying on any prior review.",
+		skill
+			? "Review this branch with your code-review skill. Write every finding with the yaa review_add_finding tool and the summary with review_set_summary, and do not change files."
+			: instructions.trim(),
+		reviewFacts(facts, { hideFindings: true }),
 	].join("\n\n");
 
 // A question in an annotation's thread; without one, the annotation is the

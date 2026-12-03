@@ -81,6 +81,8 @@ const setUp = (
 	const submitted: unknown[] = [];
 	const configs: unknown[] = [];
 	let working = false;
+	let workingChat: string | undefined;
+	let chatCount = 0;
 	const found =
 		options.found === undefined
 			? {
@@ -144,12 +146,12 @@ const setUp = (
 			comments: async () => options.comments ?? [],
 		},
 		agents: {
-			start: async () => "chat-1",
+			start: async () => `chat-${++chatCount}`,
 			async prompt(_chat, text) {
 				prompts.push(text);
 			},
-			working: () => working,
-			name: () => "Claude",
+			working: (chat) => working || workingChat === chat,
+			name: (provider) => (provider === "copilot" ? "Copilot" : "Claude"),
 			provider: () => "claude",
 			async setConfig(chat, id, value) {
 				configs.push({ chat, id, value });
@@ -181,6 +183,9 @@ const setUp = (
 		start,
 		work: (on: boolean) => {
 			working = on;
+		},
+		setWorkingChat: (chat: string | undefined) => {
+			workingChat = chat;
 		},
 	};
 };
@@ -616,6 +621,66 @@ describe("a review", () => {
 		await reviews.tools.draftReply("w", thread.id, "fix", "Extract helper.");
 		await reviews.clearDraft("w", thread.id);
 		expect(annotations.current("w")[0]?.draft).toBeUndefined();
+	});
+
+	it("runs an independent second opinion and marks agreed findings", async () => {
+		const { reviews, annotations, prompts, setWorkingChat } = setUp();
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		const primary = await reviews.tools.addFinding("w", {
+			axis: "correctness",
+			weight: "must",
+			title: "Missing null check",
+			body: "Crashes on null",
+			path: "a.ts",
+			startLine: 2,
+		});
+		await reviews.secondOpinion("w", {
+			provider: "copilot",
+			skill: false,
+		});
+		const second = reviews.get("w")?.secondOpinion;
+		expect(second).toMatchObject({ agent: "Copilot" });
+		// The second-opinion prompt hides the first agent's findings.
+		expect(prompts.at(-1)).toContain("independent second opinion");
+		expect(prompts.at(-1)).not.toContain(primary.id);
+		if (second === undefined) return;
+		setWorkingChat(second.chat);
+		// Overlapping finding on same axis marks the existing one agreed.
+		const agreed = await reviews.tools.addFinding("w", {
+			axis: "correctness",
+			weight: "must",
+			title: "Null dereference",
+			body: "Confirmed crash on null",
+			path: "a.ts",
+			startLine: 2,
+		});
+		expect(agreed.id).toBe(primary.id);
+		expect(annotations.current("w")).toHaveLength(1);
+		expect(annotations.current("w")[0]?.finding?.agreedBy).toEqual(["Copilot"]);
+		// A distinct finding on another axis is added under the second agent.
+		const unique = await reviews.tools.addFinding("w", {
+			axis: "standards",
+			weight: "could",
+			title: "Extract helper",
+			body: "Function is long",
+			path: "a.ts",
+			startLine: 1,
+		});
+		expect(unique.author).toEqual({ kind: "agent", name: "Copilot" });
+		expect(annotations.current("w")).toHaveLength(2);
+		reviews.tools.setSummary("w", {
+			verdict: "needsChanges",
+			text: "Confirmed null bug.",
+		});
+		expect(reviews.get("w")?.secondOpinion?.summary).toEqual({
+			verdict: "needsChanges",
+			text: "Confirmed null bug.",
+		});
+		setWorkingChat(undefined);
 	});
 });
 

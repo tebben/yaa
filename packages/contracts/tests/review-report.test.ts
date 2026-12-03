@@ -133,4 +133,33 @@ describe("the review report", () => {
 		expect(report).toContain("1. **High** `src/auth.ts` — Token validation.");
 		expect(report).toContain("2. **Low** `src/ui.ts` — Label copy.");
 	});
+
+	it("marks findings agreed by a second opinion and shows its summary", () => {
+		const report = reviewReport(
+			{
+				...review,
+				secondOpinion: {
+					chat: "c2",
+					agent: "Copilot",
+					summary: { verdict: "needsChanges", text: "Same bug confirmed." },
+				},
+			},
+			[
+				finding({
+					id: "a",
+					title: "Race condition",
+					finding: {
+						axis: "correctness",
+						weight: "must",
+						agreedBy: ["Copilot"],
+					},
+				}),
+			],
+		);
+		expect(report).toContain("Second opinion (Copilot): Needs changes");
+		expect(report).toContain(
+			"**Second opinion (Copilot):** Same bug confirmed.",
+		);
+		expect(report).toContain("`src/a.ts:3–4` · agreed by Copilot");
+	});
 });

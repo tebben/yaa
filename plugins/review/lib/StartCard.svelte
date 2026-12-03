@@ -115,6 +115,13 @@ const add = () => {
 			</p>
 		{/if}
 
+		{#if form.secondOpinion}
+			<h3>Second opinion</h3>
+			<p class="note">
+				Reviews the same branch independently; findings both agents raise are
+				marked as agreed.
+			</p>
+		{/if}
 		<h3>Agent</h3>
 		<Select
 			label="Agent"
@@ -145,11 +152,13 @@ const add = () => {
 				onchange={(choice) => (form.skill = choice === "skill")}
 			/>
 		{/if}
-		<TextArea
-			aria-label="What to look at most"
-			placeholder="What to look at most (optional)"
-			bind:value={form.focus}
-		/>
+		{#if !form.secondOpinion}
+			<TextArea
+				aria-label="What to look at most"
+				placeholder="What to look at most (optional)"
+				bind:value={form.focus}
+			/>
+		{/if}
 		{#if form.facts.bypass && form.facts.request?.fork}
 			<p class="note problem">
 				This request is from a fork and the worktree bypasses permission
@@ -165,7 +174,7 @@ const add = () => {
 					form.facts.base === null ||
 					form.provider === ""}
 			>
-				Start review
+				{form.secondOpinion ? "Start second opinion" : "Start review"}
 			</Button>
 		</div>
 	</form>

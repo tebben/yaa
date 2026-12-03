@@ -20,6 +20,7 @@ const items = $derived(
 					? [{ value: "drafts", label: "Draft replies to reviewers" }]
 					: []),
 				{ value: "rereview", label: "Re-review" },
+				{ value: "second", label: "Second opinion" },
 				{ value: "report", label: "Open report" },
 				{ value: "copy", label: "Copy report" },
 				{ value: "rebase", label: "Rebase base" },
@@ -32,6 +33,7 @@ const choose = (value: string) => {
 	else if (value === "fix") panel.sendAll();
 	else if (value === "drafts") panel.draftAllReviewerThreads();
 	else if (value === "rereview") panel.rereview();
+	else if (value === "second") panel.openSecondOpinion();
 	else if (value === "report") panel.openReport();
 	else if (value === "copy") panel.copyReport();
 	else if (value === "rebase") panel.rebase();

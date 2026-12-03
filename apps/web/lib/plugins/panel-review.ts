@@ -101,6 +101,14 @@ export const createPanelReview = ({
 	async clearDraft(id) {
 		await client.request("review.clearDraft", { worktree, id });
 	},
+	async secondOpinion({ provider, skill, config }) {
+		await client.request("review.secondOpinion", {
+			worktree,
+			provider,
+			skill,
+			...(config === undefined ? {} : { config }),
+		});
+	},
 	async syncComments() {
 		await client.request("review.syncComments", { worktree });
 	},

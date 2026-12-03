@@ -88,8 +88,14 @@ const entry = (one: Annotation): string => {
 				? "**Must** "
 				: "Could ";
 	const state = stateLabel(one);
+	const agreed =
+		one.finding?.agreedBy && one.finding.agreedBy.length > 0
+			? `agreed by ${one.finding.agreedBy.join(", ")}`
+			: undefined;
 	const head = `### ${weight}${one.title ?? one.text.split("\n")[0]}`;
-	const meta = [`\`${placeLabel(one)}\``, state].filter(Boolean).join(" · ");
+	const meta = [`\`${placeLabel(one)}\``, agreed, state]
+		.filter(Boolean)
+		.join(" · ");
 	const body = one.title === undefined ? "" : one.text;
 	const suggestion =
 		one.finding?.suggestion === undefined
@@ -146,8 +152,18 @@ export const reviewReport = (
 				? "Not reviewed yet"
 				: `Verdict: ${verdictTitle[review.summary.verdict]}`,
 			`${findings.filter(isOpen).length} open of ${findings.length} findings`,
+			...(review.secondOpinion?.summary === undefined
+				? []
+				: [
+						`Second opinion (${review.secondOpinion.agent}): ${verdictTitle[review.secondOpinion.summary.verdict]}`,
+					]),
 		].join("  \n"),
 		review.summary?.text ?? "",
+		...(review.secondOpinion?.summary === undefined
+			? []
+			: [
+					`**Second opinion (${review.secondOpinion.agent}):** ${review.secondOpinion.summary.text}`,
+				]),
 	];
 	const riskTitle = { high: "High", medium: "Medium", low: "Low" } as const;
 	const readingOrder =

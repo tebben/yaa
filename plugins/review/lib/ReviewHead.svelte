@@ -44,6 +44,14 @@ let unfolded = $state(false);
 					{verdictTitle[review.summary.verdict]}
 				</span>
 			{/if}
+			{#if review.secondOpinion}
+				<span class="pill">
+					2nd: {review.secondOpinion.agent}
+					{#if review.secondOpinion.summary}
+						· {verdictTitle[review.secondOpinion.summary.verdict]}
+					{/if}
+				</span>
+			{/if}
 			{#if review.waiting > 0}
 				<span class="queued">{review.waiting} queued</span>
 			{/if}

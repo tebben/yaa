@@ -54,6 +54,10 @@ export const createReviewRequests = (
 		await reviews.clearDraft(worktree, id);
 		return done;
 	},
+	"review.secondOpinion": async ({ worktree, ...options }) => {
+		await reviews.secondOpinion(worktree, options);
+		return done;
+	},
 	"review.syncComments": async ({ worktree }) => {
 		await reviews.syncComments(worktree);
 		return done;

@@ -74,6 +74,14 @@ export const review = z.object({
 	focus: z.string().optional(),
 	summary: reviewSummary.optional(),
 	readingOrder: z.array(readingOrderEntry).optional(),
+	// A second agent's independent review of the same branch.
+	secondOpinion: z
+		.object({
+			chat: z.string(),
+			agent: z.string(),
+			summary: reviewSummary.optional(),
+		})
+		.optional(),
 	// HEAD when the branch was last reviewed or re-reviewed, so the next
 	// re-review can inspect only what changed since.
 	reviewedCommit: commitHash.optional(),
@@ -211,6 +219,18 @@ export const reviewRequests = {
 	// Discards an agent-drafted reply or fix on a reviewer's thread.
 	"review.clearDraft": {
 		params: z.object({ ...inWorktree, id: z.string() }),
+		result: done,
+	},
+	// Starts an independent second opinion with another agent.
+	"review.secondOpinion": {
+		params: z.object({
+			...inWorktree,
+			provider: z.string().min(1),
+			skill: z.boolean(),
+			config: z
+				.object({ id: z.string().min(1), value: z.string().min(1) })
+				.optional(),
+		}),
 		result: done,
 	},
 	// Reads the reviewers' comments on the request again.

@@ -52,6 +52,13 @@ const choose = (value: string) => {
 		{authorName(annotation.author)}
 		{#if annotation.finding}
 			· {axisTitle[annotation.finding.axis]}
+			{#if annotation.finding.agreedBy &&
+				annotation.finding.agreedBy.length > 0}
+				·
+				<span class="added">
+					agreed by {annotation.finding.agreedBy.join(", ")}
+				</span>
+			{/if}
 		{/if}
 		· <span class="mono">{placeLabel(annotation)}</span>
 		{#if annotation.stale}

@@ -46,6 +46,7 @@ type StartForm = {
 	model: string | undefined;
 	skill: boolean;
 	focus: string;
+	secondOpinion: boolean;
 };
 
 type Publishing = {
@@ -332,26 +333,36 @@ export const createReviewPanel = (panel: PanelContext) => {
 	};
 
 	// The start card, with what the app found.
-	const openStart = () =>
+	const openStart = (secondOpinion = false) =>
 		run(async () => {
 			const [facts, statuses, chat] = await Promise.all([
 				panel.review.prepare(),
 				Promise.all(
-					providers.map(async ({ id }) => ({
+					providers.map(async ({ id, title }) => ({
 						id,
+						title,
 						status: await panel.agents.status(id),
 					})),
 				),
 				readActiveChat(panel.agents),
 			]);
-			// The active chat's agent, else the first that can start, signed in
-			// if one is.
-			const active = (
-				statuses.find(({ id }) => id === chat?.provider) ??
-				statuses.find(({ status }) => status.state === "ready") ??
-				statuses.find(({ status }) => status.state !== "missing") ??
-				statuses[0]
-			)?.id;
+			// For a second opinion, prefer a ready agent different from the primary
+			// review's agent; otherwise the active chat's agent, else the first ready.
+			const active = secondOpinion
+				? (
+						statuses.find(
+							({ title, status }) =>
+								title !== review?.agent && status.state === "ready",
+						) ??
+						statuses.find(({ title }) => title !== review?.agent) ??
+						statuses[0]
+					)?.id
+				: (
+						statuses.find(({ id }) => id === chat?.provider) ??
+						statuses.find(({ status }) => status.state === "ready") ??
+						statuses.find(({ status }) => status.state !== "missing") ??
+						statuses[0]
+					)?.id;
 			start = {
 				facts,
 				references: [...facts.references],
@@ -361,6 +372,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 				model: chat?.model?.value,
 				skill: facts.skill,
 				focus: "",
+				secondOpinion,
 			};
 		});
 	// The model picked, while the review's agent is the active chat's.
@@ -376,16 +388,24 @@ export const createReviewPanel = (panel: PanelContext) => {
 		const form = start;
 		if (form === undefined || form.provider === "") return;
 		void run(async () => {
-			await panel.review.start({
-				provider: form.provider,
-				// Plain data: the request crosses to the plugin host.
-				references: $state
-					.snapshot(form.references)
-					.filter((_, index) => !form.off.has(index)),
-				focus: form.focus,
-				skill: form.skill,
-				config: modelConfig(form),
-			});
+			if (form.secondOpinion) {
+				await panel.review.secondOpinion({
+					provider: form.provider,
+					skill: form.skill,
+					config: modelConfig(form),
+				});
+			} else {
+				await panel.review.start({
+					provider: form.provider,
+					// Plain data: the request crosses to the plugin host.
+					references: $state
+						.snapshot(form.references)
+						.filter((_, index) => !form.off.has(index)),
+					focus: form.focus,
+					skill: form.skill,
+					config: modelConfig(form),
+				});
+			}
 			start = undefined;
 		});
 	};
@@ -761,7 +781,8 @@ export const createReviewPanel = (panel: PanelContext) => {
 		get providers() {
 			return providers;
 		},
-		openStart: () => void openStart(),
+		openStart: () => void openStart(false),
+		openSecondOpinion: () => void openStart(true),
 		closeStart() {
 			start = undefined;
 		},
