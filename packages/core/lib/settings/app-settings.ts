@@ -4,7 +4,7 @@ import type {
 	SettingDefinitions,
 	SettingsState,
 } from "@yaa/contracts/settings";
-import { editSettingsText } from "./edit-settings-text.ts";
+import { editSettingsText, migrateSettingsText } from "./edit-settings-text.ts";
 import { resolveSettings } from "./resolve-settings.ts";
 import { type SettingsFile, watchSettingsFile } from "./watch-settings-file.ts";
 
@@ -40,6 +40,9 @@ export const createAppSettings = <D extends SettingDefinitions>({
 		resolve: (text) => resolveSettings(currentDefinitions, text),
 		log,
 	});
+	const previous = file.text();
+	const migrated = migrateSettingsText(previous);
+	if (migrated !== undefined && migrated !== previous) file.write(migrated);
 	return {
 		current: file.current,
 		onChange: file.onChange,

@@ -47,6 +47,7 @@ import { createChatStore } from "./storage/chat-store.ts";
 import { createContextStore } from "./storage/context-store.ts";
 import { openDatabase } from "./storage/database.ts";
 import { createEventLog } from "./storage/event-log.ts";
+import { createMenuStore } from "./storage/menu-store.ts";
 import { createOverviewStore } from "./storage/overview-store.ts";
 import { createPlaceStore } from "./storage/place-store.ts";
 import { createPluginAppStore } from "./storage/plugin-app-store.ts";
@@ -508,6 +509,7 @@ export const startCore = ({
 		pluginProjectStore: createPluginProjectStore(db),
 		usage,
 		place: createPlaceStore(db),
+		menu: createMenuStore(db),
 		pluginAppStore,
 		plugins,
 		agents,

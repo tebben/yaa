@@ -26,6 +26,7 @@ import type { Reviews } from "./review/reviews.ts";
 import type { AppSettings } from "./settings/app-settings.ts";
 import type { SettingsFile } from "./settings/watch-settings-file.ts";
 import type { StateTracker } from "./state/state-tracker.ts";
+import type { MenuStore } from "./storage/menu-store.ts";
 import type { OverviewStore } from "./storage/overview-store.ts";
 import type { PlaceStore } from "./storage/place-store.ts";
 import type { PluginAppStore } from "./storage/plugin-app-store.ts";
@@ -47,6 +48,7 @@ export type CoreServerOptions = {
 	pluginProjectStore: PluginProjectStore;
 	usage: UsageStore;
 	place: PlaceStore;
+	menu: MenuStore;
 	pluginAppStore: PluginAppStore;
 	plugins: PluginManager;
 	agents: AgentSessions;
@@ -76,6 +78,7 @@ export const createCoreServer = ({
 	pluginProjectStore,
 	usage,
 	place,
+	menu,
 	pluginAppStore,
 	plugins,
 	agents,
@@ -160,6 +163,11 @@ export const createCoreServer = ({
 				return {};
 			},
 			"place.get": () => ({ place: place.get() ?? null }),
+			"menu.getWidth": () => ({ width: menu.getWidth() ?? null }),
+			"menu.saveWidth": ({ width }) => {
+				menu.saveWidth(width);
+				return {};
+			},
 			"place.save": (next) => {
 				place.save(next);
 				return {};

@@ -122,14 +122,6 @@ export const coreSettings = {
 			{ value: "top", label: "Top line" },
 		],
 	}),
-	"appearance.menuWidth": numberSetting({
-		title: "Left menu width",
-		default: 248,
-		min: 200,
-		max: 400,
-		step: 8,
-		unit: "px",
-	}),
 	"appearance.viewNames": choiceSetting({
 		title: "View names",
 		description:
@@ -406,7 +398,6 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 					"appearance.panelGap",
 					"appearance.panelRadius",
 					"appearance.focusEdge",
-					"appearance.menuWidth",
 				],
 			},
 			{ title: "Header", keys: ["appearance.viewNames"] },

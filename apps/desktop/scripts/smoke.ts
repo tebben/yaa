@@ -43,6 +43,7 @@ import {
 	useLeaderMenu,
 } from "./smoke/leader.ts";
 import { useMarkdownPreview } from "./smoke/markdown.ts";
+import { menuWidthRestored, useMenuWidth } from "./smoke/menu.ts";
 import { waitFor } from "./smoke/page.ts";
 import { paletteOpenMs, runPluginCommand } from "./smoke/palette.ts";
 import { checkPanelPlacement, DOCK } from "./smoke/panels.ts";
@@ -164,6 +165,8 @@ try {
 		paletteTimes.push(await paletteOpenMs(first.page));
 	}
 	console.log("The palette opened and closed.");
+	await useMenuWidth(first.page);
+	console.log("The left menu resized by dragging and keyboard, and reset.");
 	await quit(first);
 
 	const warmTimes: number[] = [];
@@ -171,6 +174,7 @@ try {
 	const firstSwitchTimes: number[] = [];
 	for (let run = 0; run < WARM_LAUNCHES; run += 1) {
 		const app = await launch(dataDir);
+		await menuWidthRestored(app.page);
 		warmTimes.push(app.launchMs);
 		await waitFor(app.page, editorTab("first.ts"));
 		await waitFor(app.page, editorShows("hi"));

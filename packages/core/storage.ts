@@ -18,6 +18,7 @@ export {
 	type EventLog,
 	type StoredEvent,
 } from "./lib/storage/event-log.ts";
+export { createMenuStore, type MenuStore } from "./lib/storage/menu-store.ts";
 export {
 	type Migrations,
 	migrate,

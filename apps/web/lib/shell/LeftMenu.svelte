@@ -16,7 +16,8 @@ let {
 </script>
 
 <nav
-	class="yaa-focus-region flex min-h-0 w-menu flex-col bg-menu py-1"
+	id="left-menu"
+	class="yaa-focus-region flex min-h-0 min-w-0 w-menu shrink-0 flex-col bg-menu py-1"
 	aria-label={label}
 	{@attach region}
 >

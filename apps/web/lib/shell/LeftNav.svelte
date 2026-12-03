@@ -1,9 +1,10 @@
 <script lang="ts">
 import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
-import { BrandMark, IconButton } from "@yaa/ui";
+import { BrandMark, IconButton, ResizeHandle } from "@yaa/ui";
 import type { Snippet } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import type { SectionItem } from "../sections/index.ts";
+import type { createMenuWidth } from "./menu-width.svelte.ts";
 import SectionRail from "./SectionRail.svelte";
 
 // Full-height left navigation column: the brand row (wordmark + collapse when
@@ -15,6 +16,7 @@ let {
 	bottom,
 	activeId,
 	menuVisible,
+	menuWidth,
 	canCollapse,
 	menuShortcut,
 	sectionShortcut,
@@ -27,6 +29,7 @@ let {
 	bottom: readonly SectionItem[];
 	activeId: string;
 	menuVisible: boolean;
+	menuWidth: ReturnType<typeof createMenuWidth>;
 	canCollapse: boolean;
 	menuShortcut: readonly string[] | undefined;
 	sectionShortcut: (section: SectionItem) => readonly string[] | undefined;
@@ -37,7 +40,8 @@ let {
 </script>
 
 <div
-	class="col-start-1 row-span-2 row-start-1 flex min-h-0 flex-col border-r border-border bg-menu"
+	class="relative col-start-1 row-span-2 row-start-1 flex min-h-0 min-w-0 flex-col border-r border-border bg-menu"
+	style:--spacing-menu={`${menuWidth.value}px`}
 >
 	<div class="flex h-header shrink-0 items-center">
 		{#if menuVisible}
@@ -77,4 +81,17 @@ let {
 			{@render drawer?.()}
 		{/if}
 	</div>
+	{#if menuVisible}
+		<ResizeHandle
+			label="Left menu width"
+			controls="left-menu"
+			value={menuWidth.value}
+			min={menuWidth.min}
+			max={menuWidth.max}
+			step={menuWidth.step}
+			defaultValue={menuWidth.defaultValue}
+			onchange={menuWidth.onchange}
+			oncommit={menuWidth.oncommit}
+		/>
+	{/if}
 </div>

@@ -27,6 +27,7 @@
 		"./file-problem": "./file-problem.ts",
 		"./settings": "./settings.ts",
 		"./keybindings": "./keybindings.ts",
+		"./menu": "./menu.ts",
 		"./plugin-manifest": "./plugin-manifest.ts",
 		"./plugin-host-protocol": "./plugin-host-protocol.ts",
 		"./plugin-ui": "./plugin-ui.ts",

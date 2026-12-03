@@ -26,3 +26,15 @@ export const editSettingsText = (
 	const next = value === undefined ? rest : { ...file, [key]: value };
 	return `${JSON.stringify(next, null, "\t")}\n`;
 };
+
+export const migrateSettingsText = (text: string | undefined) => {
+	const parsed = parseJson(text);
+	if (
+		parsed.kind !== "json" ||
+		!isObject(parsed.data) ||
+		!Object.hasOwn(parsed.data, "appearance.menuWidth")
+	) {
+		return text;
+	}
+	return editSettingsText(text, "appearance.menuWidth", undefined);
+};
