@@ -2,10 +2,15 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import { arrive, editField } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import * as z from "zod";
 import { createFileEdits } from "./file-edits.svelte.ts";
 import { createFileFollower } from "./file-follower.svelte.ts";
 import { createFileListing } from "./file-listing.svelte.ts";
 import { ancestors, filterFiles, parentOf, visibleRows } from "./file-tree.ts";
+
+const settings = z.object({
+	"files.showFolderIcons": z.boolean(),
+});
 
 // How many matches the filter shows.
 const FILTER_LIMIT = 100;
@@ -14,6 +19,10 @@ const FILTER_LIMIT = 100;
 // panel's commands.
 export const createFilesPanel = (panel: PanelContext) => {
 	const files = createFileListing(panel);
+	let showFolderIcons = $state(false);
+	panel.settings.watch((values) => {
+		showFolderIcons = settings.parse(values)["files.showFolderIcons"];
+	});
 	let expanded = $state.raw<ReadonlySet<string>>(new Set());
 	let expandedDirty = false;
 	const saveExpanded = (next: ReadonlySet<string>) => {
@@ -171,6 +180,9 @@ export const createFilesPanel = (panel: PanelContext) => {
 		},
 		get current() {
 			return current;
+		},
+		get showFolderIcons() {
+			return showFolderIcons;
 		},
 		get query() {
 			return query;

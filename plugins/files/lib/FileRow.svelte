@@ -8,12 +8,14 @@ import type { Row } from "./file-tree.ts";
 let {
 	row,
 	current,
+	folderIcons = false,
 	onfocus,
 	onclick,
 	ondblclick,
 }: {
 	row: Row;
 	current: boolean;
+	folderIcons?: boolean;
 	onfocus: () => void;
 	onclick: (event: MouseEvent) => void;
 	ondblclick: () => void;
@@ -38,18 +40,23 @@ const letters = {
 	{onclick}
 	{ondblclick}
 >
-	<span class="icon">
-		{#if row.folder}
+	{#if row.folder}
+		<span class="icon">
 			<Icon icon={row.expanded ? ChevronDown : ChevronRight} />
+		</span>
+		{#if folderIcons}
+			<span class="icon">
+				<Icon icon={Folder} />
+			</span>
 		{/if}
-	</span>
-	<span class="icon">
-		{#if row.folder}
-			<Icon icon={Folder} />
-		{:else}
+	{:else}
+		{#if folderIcons && !row.positions}
+			<span class="icon"></span>
+		{/if}
+		<span class="icon">
 			<FileIcon path={row.path} />
-		{/if}
-	</span>
+		</span>
+	{/if}
 	<span class="name">
 		{#if row.positions}
 			<FilePath path={row.path} positions={row.positions} />
@@ -66,17 +73,33 @@ const letters = {
 
 <style>
 .row {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-1_5);
 	width: 100%;
 	height: var(--spacing-row);
 	padding-right: var(--spacing-3);
-	padding-left: calc(var(--spacing-3) + var(--depth) * var(--spacing-3));
+	padding-left: calc(var(--spacing-3) + var(--depth) * var(--spacing-4));
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
 	text-align: left;
 	outline: none;
+}
+
+.row::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(var(--spacing-3) + var(--spacing-3_5) / 2);
+	width: calc(var(--depth) * var(--spacing-4));
+	background-image: repeating-linear-gradient(
+		to right,
+		var(--color-border-strong) 0 1px,
+		transparent 1px var(--spacing-4)
+	);
+	pointer-events: none;
 }
 
 .row:hover,

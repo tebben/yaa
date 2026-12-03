@@ -57,6 +57,7 @@ const { files, edits } = view;
 				<FileRow
 					{row}
 					current={row.path === view.current}
+					folderIcons={view.showFolderIcons}
 					onfocus={() => view.focused(row.path)}
 					onclick={(event) =>
 						// A key press makes a click without a click count.

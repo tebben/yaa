@@ -142,6 +142,24 @@
 				"category": "Files",
 				"icon": "icon.svg"
 			}
-		]
+		],
+		"settings": {
+			"title": "Files",
+			"description": "How the files panel draws its tree.",
+			"icon": "icon.svg",
+			"groups": [
+				{
+					"title": "Tree",
+					"settings": {
+						"files.showFolderIcons": {
+							"type": "boolean",
+							"title": "Show folder icons",
+							"description": "Show a folder icon beside each folder's chevron.",
+							"default": false
+						}
+					}
+				}
+			]
+		}
 	}
 }
