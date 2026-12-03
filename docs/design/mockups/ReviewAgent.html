@@ -39,27 +39,22 @@
 				</div>
 				<div class="rhead">
 					<div class="ref"><span class="c-green"><i data-i="pr"></i></span><span class="grow cut" style="font-weight:500">Cancel stale tile fetches when the zoom changes</span><span class="pill orange">Needs changes</span></div>
-					<div class="meta"><span class="mono">#214</span><span>·</span><span class="key">GEO-512</span><span>·</span><span class="mono">main@4f2a9c1 → HEAD</span><span>·</span><span>9 files</span><span class="c-green mono">+312</span><span class="c-red mono">−74</span></div>
+					<div class="meta"><span>Ann Visser's</span><span class="mono">#214</span><span>·</span><span class="key">GEO-512</span><span>·</span><span class="mono">main@4f2a9c1 → HEAD</span><span>·</span><span>9 files</span><span class="c-green mono">+312</span><span class="c-red mono">−74</span></div>
 					<div class="sum">Zoom changes cancel stale fetches as GEO-512 asks, but panning does not, and an aborted fetch can still write into the cache. The rest is small.</div>
 				</div>
 				<div class="filters">
-					<span class="tog on">Open <span class="n">6</span></span>
-					<span class="tog">Dismissed <span class="n">1</span></span>
-					<span class="tog">Resolved <span class="n">1</span></span>
-					<span class="sep"></span>
-					<span class="tog"><i data-i="bot"></i><span class="n">7</span></span>
-					<span class="tog"><i data-i="user"></i><span class="n">1</span></span>
-					<span class="tog"><i data-i="users"></i><span class="n">0</span></span>
+					<span class="tog on" style="gap:6px">Open · everyone<i data-i="open"></i></span>
+					<span class="muted xs">6 of 8</span>
 					<span class="grow"></span>
-					<span class="ib" style="width:22px;height:22px"><i data-i="layers"></i></span>
+					<span class="ib" style="width:22px;height:22px" title="Group by file"><i data-i="layers"></i></span>
 				</div>
 				<div class="body">
 					<div class="ghead"><span class="c-blue"><i data-i="target"></i></span>Spec <span class="n">2</span></div>
-					<div class="fr"><span class="c-red"><i data-i="must"></i></span><span class="t">Panning keeps stale fetches running</span><span class="loc">tile-cache.ts:42</span><span class="pub"><i data-i="share"></i></span></div>
-					<div class="fr"><span class="c-muted"><i data-i="could"></i></span><span class="t">Adds a retry setting the ticket did not ask for</span><span class="loc">settings.ts:12</span><span class="pub off"><i data-i="share"></i></span></div>
+					<div class="fr"><span class="c-red"><i data-i="must"></i></span><span class="t">Panning keeps stale fetches running</span><span class="loc">tile-cache.ts:42</span></div>
+					<div class="fr"><span class="c-muted"><i data-i="could"></i></span><span class="t">Adds a retry setting the ticket did not ask for</span><span class="loc">settings.ts:12</span></div>
 
 					<div class="ghead"><span class="c-orange"><i data-i="bug"></i></span>Correctness <span class="n">1</span></div>
-					<div class="fr sel"><span class="c-red"><i data-i="must"></i></span><span class="t" style="color:var(--text)">An aborted fetch still writes into the cache</span><span class="loc">tile-cache.ts:57</span><span class="sm"><i data-i="chat"></i>2</span><span class="pub"><i data-i="share"></i></span></div>
+					<div class="fr sel"><span class="c-red"><i data-i="must"></i></span><span class="t" style="color:var(--text)">An aborted fetch still writes into the cache</span><span class="loc">tile-cache.ts:57</span><span class="sm"><i data-i="chat"></i>2</span></div>
 					<div class="fcard">
 						<div class="hd"><span class="av agent"><i data-i="bot"></i></span>Claude Code<span>·</span><span class="c-orange">Correctness</span><span>·</span><span class="c-red">Must</span><span class="grow"></span><span class="mono">tile-cache.ts:57</span></div>
 						<div class="bd"><code>abort()</code> rejects the promise, but a response already read resolves first, and <code>set()</code> runs for the old zoom. Zoom from 12 to 13 while tile 12/2104/1361 arrives: it is cached and drawn at 13.</div>
@@ -67,29 +62,26 @@
 							<div class="reply"><span class="av you lg">T</span><div class="grow"><div class="who">You <span class="muted">· 2m</span></div><div class="txt">Doesn't the <code>signal.aborted</code> check on line 52 cover it?</div></div></div>
 							<div class="reply"><span class="av agent lg"><i data-i="bot"></i></span><div class="grow"><div class="who">Claude Code <span class="muted">· 1m</span></div><div class="txt">No: it runs before <code>await res.blob()</code>. The check has to follow the await. Suggested change below.</div></div></div>
 						</div>
-						<div class="rfield"><span class="grow">Reply, or ask the agent…</span><span class="btn ghost">Reply</span><span class="btn soft"><i data-i="bot"></i>Ask</span></div>
+						<div class="rfield"><span class="grow">Ask the agent about this…</span><span class="kbd">↵</span></div>
 						<div class="acts">
 							<span class="btn primary"><i data-i="wrench"></i>Fix</span>
 							<span class="btn"><i data-i="apply"></i>Apply</span>
 							<span class="btn ghost"><i data-i="eyeoff"></i>Dismiss</span>
-							<span class="btn ghost"><i data-i="check"></i>Resolve</span>
 							<span class="grow"></span>
-							<span class="btn ghost pub"><i data-i="share"></i>Picked</span>
+							<span class="ib" style="width:24px;height:24px"><i data-i="more"></i></span>
 						</div>
 					</div>
 
 					<div class="ghead"><span class="c-cyan"><i data-i="ruler"></i></span>Standards <span class="n">2</span></div>
-					<div class="fr"><span class="newdot"></span><span class="c-red"><i data-i="must"></i></span><span class="t">Literal colour in the debug overlay</span><span class="loc">overlay.svelte:18</span><span class="pub off"><i data-i="share"></i></span></div>
-					<div class="fr"><span class="newdot"></span><span class="c-muted"><i data-i="could"></i></span><span class="t">Possible feature envy: <span class="mono xs">keyFor</span> reads only the cache</span><span class="loc">loader.ts:30</span><span class="pub off"><i data-i="share"></i></span></div>
+					<div class="fr"><span class="newdot"></span><span class="c-red"><i data-i="must"></i></span><span class="t">Literal colour in the debug overlay</span><span class="loc">overlay.svelte:18</span></div>
+					<div class="fr"><span class="newdot"></span><span class="c-muted"><i data-i="could"></i></span><span class="t">Possible feature envy: <span class="mono xs">keyFor</span> reads only the cache</span><span class="loc">loader.ts:30</span></div>
 
 					<div class="ghead"><span class="c-purple"><i data-i="question"></i></span>Questions <span class="n">1</span></div>
-					<div class="fr"><span class="av you">T</span><span class="t">Why is the zoom kept twice?</span><span class="loc">tile-cache.ts:13</span><span class="sm"><i data-i="chat"></i>1</span></div>
+					<div class="fr"><span class="c-purple"><i data-i="question"></i></span><span class="t">Why is the zoom kept twice?</span><span class="loc">tile-cache.ts:13</span><span class="sm"><i data-i="chat"></i>1</span></div>
 				</div>
 				<div class="foot" style="flex-direction:row;align-items:center;gap:6px">
-					<span class="btn primary grow"><i data-i="share"></i>Publish 2 to pull request</span>
-					<span class="ib" title="Send open to fix"><i data-i="wrench"></i></span>
-					<span class="ib" title="Re-review"><i data-i="fetch"></i></span>
-					<span class="ib" title="Open report"><i data-i="doc"></i></span>
+					<span class="btn primary grow"><i data-i="share"></i>Publish review</span>
+					<span class="ib" title="More: send to fix, re-review, report"><i data-i="open"></i></span>
 				</div>
 			</div>
 		</div>
@@ -135,7 +127,8 @@
 						<div class="wid">
 							<div class="hd"><span class="c-red"><i data-i="must"></i></span><span style="color:var(--text);font-weight:500">An aborted fetch still writes into the cache</span><span class="grow"></span><span class="av agent"><i data-i="bot"></i></span><span class="av you">T</span></div>
 							<div class="excerpt" style="margin:8px 0 6px"><div class="del"><span class="ln">57</span>    this.set(key, await res.blob());</div><div class="add"><span class="ln">57</span>    const blob = await res.blob();</div><div class="add"><span class="ln">58</span>    if (ctl.signal.aborted) return;</div><div class="add"><span class="ln">59</span>    this.set(key, blob);</div></div>
-							<div class="acts"><span class="btn primary"><i data-i="wrench"></i>Fix</span><span class="btn"><i data-i="apply"></i>Apply</span><span class="btn ghost"><i data-i="bot"></i>Ask</span><span class="btn ghost"><i data-i="eyeoff"></i>Dismiss</span><span class="grow"></span><span class="muted xs">3 of 6</span><span class="kbd">␣</span><span class="kbd">r</span><span class="kbd">n</span></div>
+							<div class="xs" style="display:flex;gap:6px;align-items:center;margin-bottom:8px;color:var(--soft)"><span class="av agent"><i data-i="bot"></i></span><span class="grow cut">No: it runs before the await. The check has to follow it.</span><span class="muted">+1 reply</span></div>
+							<div class="acts"><span class="btn primary"><i data-i="wrench"></i>Fix</span><span class="btn ghost"><i data-i="bot"></i>Ask</span><span class="btn ghost"><i data-i="eyeoff"></i>Dismiss</span><span class="grow"></span><span class="muted xs">3 of 6</span></div>
 						</div>
 						<div class="dl"><span class="g">58</span>  }</div>
 						<div class="dl"><span class="g">59</span></div>
@@ -157,17 +150,10 @@
 				<div class="chat">
 					<div class="msgs">
 						<div class="bubble">Review this branch against PR #214 and GEO-512, on Spec, Standards and Correctness. Look most at cancelling.<div class="xs" style="margin-top:4px">Start review · built-in instructions</div></div>
-						<div>
-							<div class="act muted"><i data-i="shut"></i>Worked for 2m 41s · read 14 files · 2 sub-agents</div>
-							<div class="act"><span class="c-cyan"><i data-i="plug"></i></span>review_add_finding <span class="muted">× 7</span></div>
-							<div class="act"><span class="c-cyan"><i data-i="plug"></i></span>review_set_summary <span class="muted">needs changes</span></div>
-						</div>
+						<div class="act muted"><i data-i="shut"></i>Worked for 2m 41s · read 14 files · wrote 7 findings</div>
 						<div>7 findings: Spec 2, Standards 3, Correctness 2. Worst: an aborted fetch can still be cached. They're in the review panel.</div>
 						<div class="bubble">Doesn't the <code class="mono xs">signal.aborted</code> check on line 52 cover it?<div class="xs" style="margin-top:4px">Asked on tile-cache.ts:57</div></div>
-						<div>
-							<div class="act"><span class="c-cyan"><i data-i="plug"></i></span>review_reply <span class="muted">tile-cache.ts:57</span></div>
-							<div class="act"><span class="c-cyan"><i data-i="plug"></i></span>review_update_finding <span class="muted">suggested change</span></div>
-						</div>
+						<div class="act muted"><i data-i="shut"></i>Worked for 12s · replied on tile-cache.ts:57</div>
 						<div>Answered in the thread, with a suggested change.</div>
 					</div>
 					<div class="composer">Ask about the review…
@@ -184,7 +170,7 @@
 <div class="footer">
 	<i data-i="branch"></i><span class="mono">pr-214-cancel-stale-tiles</span>
 	<span class="grow"></span>
-	<span class="chip"><i data-i="review"></i>Review <span class="c-soft">6 open · 2 to publish</span></span>
+	<span class="chip"><i data-i="review"></i>Review <span class="c-soft">6 open</span></span>
 	<span class="chip"><span class="c-green"><i data-i="pr"></i></span><span class="mono">#214</span><span class="c-green">5/5</span></span>
 	<span class="c-muted">● Idle</span>
 </div>

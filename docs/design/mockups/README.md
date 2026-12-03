@@ -23,7 +23,7 @@ The git, pull request and review boards are plain HTML (`PullRequests` and `Pull
 | Git graph | `GitGraph.png` | `GitGraph.html` | commit graph at three widths, an unfolded commit, the hover card |
 | Pull request | `PullRequests.png` | `PullRequests.html` | create, checks running, a failed check with fix with agent, merge confirm |
 | Pull requests around | `PullRequestsAround.png` | `PullRequestsAround.html` | overview panel wide and narrow, Worktrees panel cell, left-menu badge, footer chip, merged, finish offer, signed out, settings |
-| Review with an agent (proposed) | `ReviewAgent.png` | `ReviewAgent.html` | the Review view: review panel with findings by axis and an unfolded thread, the diff with a finding and its suggested change, the agent's tool calls in the chat, footer chip |
-| Review panel (proposed) | `ReviewPanel.png` | `ReviewPanel.html` | Review on a request and the start card, findings arriving grouped by file with an answered question, publishing in place, the report in the editor |
+| Review with an agent (proposed) | `ReviewAgent.png` | `ReviewAgent.html` | the Review view on someone else's request: one filter button, findings by axis with an unfolded card, the compact card in the diff with a suggested change, the review chat, Publish review at the foot |
+| Review panel (proposed) | `ReviewPanel.png` | `ReviewPanel.html` | Review on a request and the start card, your own branch with findings arriving by file and Fix leading, publishing as a checklist, the report in the editor |
 
 When a board changes, export its PNG again and commit both files together. A canvas board is exported from the canvas; a git board with `chromium --headless --allow-file-access-from-files --hide-scrollbars --window-size=1440,900 --screenshot=<png> file://<html>`.

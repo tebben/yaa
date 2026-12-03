@@ -48,23 +48,22 @@
 
 <!-- 2 · Arriving -->
 <div class="col">
-<div class="caption">2 · Findings arrive while the agent works, grouped by file</div>
+<div class="caption">2 · Your own branch: findings arrive, Fix leads</div>
 <div class="panel">
 	<div class="head"><i data-i="review"></i><span class="grow">Review</span></div>
 	<div class="rhead">
-		<div class="ref"><span class="c-green"><i data-i="pr"></i></span><span class="grow cut" style="font-weight:500">Cancel stale tile fetches when the zoom…</span><span class="pill blue"><span class="spin c-blue"><i data-i="spin"></i></span>Reviewing</span></div>
-		<div class="meta"><span class="mono">#214</span><span>·</span><span class="key">GEO-512</span><span>·</span><span>5 findings so far</span></div>
+		<div class="ref"><span class="c-muted"><i data-i="branch"></i></span><span class="grow cut" style="font-weight:500">Cancel stale tile fetches</span><span class="pill blue"><span class="spin c-blue"><i data-i="spin"></i></span>Reviewing</span></div>
+		<div class="meta"><span>Your branch, no request yet</span><span>·</span><span class="key">GEO-512</span><span>·</span><span>5 so far</span></div>
 	</div>
 	<div class="filters">
-		<span class="tog on">Open <span class="n">5</span></span><span class="tog">Dismissed <span class="n">0</span></span><span class="sep"></span>
-		<span class="tog"><i data-i="target" class="c-blue"></i><span class="n">2</span></span><span class="tog"><i data-i="ruler" class="c-cyan"></i><span class="n">2</span></span><span class="tog"><i data-i="bug" class="c-orange"></i><span class="n">1</span></span>
-		<span class="grow"></span><span class="ib on" style="width:22px;height:22px"><i data-i="file"></i></span>
+		<span class="tog on" style="gap:6px">Open · everyone<i data-i="open"></i></span><span class="muted xs">5</span>
+		<span class="grow"></span><span class="ib on" style="width:22px;height:22px" title="Grouped by file"><i data-i="file"></i></span>
 	</div>
 	<div class="body">
 		<div class="ghead" style="text-transform:none"><i data-i="file"></i><span class="mono" style="font-weight:400">src/tile-cache.ts</span><span class="n">3</span></div>
 		<div class="fr"><span class="newdot"></span><span class="c-red"><i data-i="must"></i></span><span class="t">Panning keeps stale fetches running</span><span class="loc">42</span><i data-i="target" class="c-blue"></i></div>
 		<div class="fr"><span class="newdot"></span><span class="c-red"><i data-i="must"></i></span><span class="t">An aborted fetch still writes into the cache</span><span class="loc">57</span><i data-i="bug" class="c-orange"></i></div>
-		<div class="fr sel"><span class="av you">T</span><span class="t" style="color:var(--text)">Why is the zoom kept twice?</span><span class="loc">13</span><i data-i="question" class="c-purple"></i></div>
+		<div class="fr sel"><span class="c-purple"><i data-i="question"></i></span><span class="t" style="color:var(--text)">Why is the zoom kept twice?</span><span class="loc">13</span><span class="sm"><i data-i="chat"></i>1</span></div>
 		<div class="fcard">
 			<div class="hd"><span class="av you">T</span>You asked<span>·</span><span class="mono">tile-cache.ts:13–14</span></div>
 			<div class="excerpt"><div><span class="ln">12</span>  private tiles = new Map();</div><div class="on"><span class="ln">13</span>  private zoom = 0;</div><div class="on"><span class="ln">14</span>  private lastZoom = 0;</div></div>
@@ -72,8 +71,8 @@
 				<div class="reply"><span class="av you lg">T</span><div class="grow"><div class="who">You <span class="muted">· 1m</span></div><div class="txt">Why is the zoom kept twice?</div></div></div>
 				<div class="reply"><span class="av agent lg"><i data-i="bot"></i></span><div class="grow"><div class="who">Claude Code <span class="muted">· now</span></div><div class="txt"><code>lastZoom</code> is only read by <code>evictWhere</code> to find the old level. It can be a local there; I added that as a Could finding.</div></div></div>
 			</div>
-			<div class="rfield"><span class="grow">Reply, or ask the agent…</span><span class="btn soft"><i data-i="bot"></i>Ask</span></div>
-			<div class="acts"><span class="btn ghost"><i data-i="check"></i>Resolve</span><span class="btn ghost"><i data-i="trash"></i>Delete</span><span class="grow"></span><span class="muted xs">Questions are not published</span></div>
+			<div class="rfield"><span class="grow">Ask a follow-up…</span><span class="kbd">↵</span></div>
+			<div class="acts"><span class="btn ghost"><i data-i="check"></i>Resolve</span><span class="grow"></span><span class="ib" style="width:24px;height:24px"><i data-i="more"></i></span></div>
 		</div>
 		<div class="ghead" style="text-transform:none"><i data-i="file"></i><span class="mono" style="font-weight:400">src/settings.ts</span><span class="n">1</span></div>
 		<div class="fr"><span class="newdot"></span><span class="c-muted"><i data-i="could"></i></span><span class="t">Adds a retry setting the ticket did not ask for</span><span class="loc">12</span><i data-i="target" class="c-blue"></i></div>
@@ -82,27 +81,26 @@
 	</div>
 	<div class="foot">
 		<div class="reason"><span class="spin c-blue"><i data-i="spin"></i></span>Claude Code is reviewing. What you send now is queued.</div>
-		<span class="btn primary"><i data-i="wrench"></i>Queue 3 to fix</span>
+		<div class="btns"><span class="btn primary grow"><i data-i="wrench"></i>Queue 4 to fix</span><span class="ib"><i data-i="open"></i></span></div>
 	</div>
 </div>
 </div>
 
 <!-- 3 · Publish -->
 <div class="col">
-<div class="caption">3 · Publish: one review on the host, asked in place</div>
+<div class="caption">3 · Their request: publish as a checklist, in place</div>
 <div class="panel">
 	<div class="head"><i data-i="review"></i><span class="grow">Review</span></div>
 	<div class="rhead">
 		<div class="ref"><span class="c-green"><i data-i="pr"></i></span><span class="grow cut" style="font-weight:500">Cancel stale tile fetches when the zoom…</span><span class="pill orange">Needs changes</span></div>
-		<div class="meta"><span class="mono">#214</span><span>·</span><span class="key">GEO-512</span><span>·</span><span>6 open · 4 picked</span></div>
+		<div class="meta"><span>Ann Visser's</span><span class="mono">#214</span><span>·</span><span class="key">GEO-512</span><span>·</span><span>4 of 5 ticked</span></div>
 	</div>
 	<div class="body">
-		<div class="fr"><span class="c-red"><i data-i="must"></i></span><span class="t">Panning keeps stale fetches running</span><span class="loc">tile-cache.ts:42</span><span class="pub"><i data-i="share"></i></span></div>
-		<div class="fr"><span class="c-red"><i data-i="must"></i></span><span class="t">An aborted fetch still writes into…</span><span class="loc">tile-cache.ts:57</span><span class="pub"><i data-i="share"></i></span></div>
-		<div class="fr"><span class="c-red"><i data-i="must"></i></span><span class="t">Literal colour in the debug overlay</span><span class="loc">overlay.svelte:18</span><span class="pub"><i data-i="share"></i></span></div>
-		<div class="fr"><span class="c-muted"><i data-i="could"></i></span><span class="t">No test covers cancelling on pan</span><span class="loc">change</span><span class="pub"><i data-i="share"></i></span></div>
-		<div class="fr dim"><span class="c-muted"><i data-i="could"></i></span><span class="t">Possible feature envy in keyFor</span><span class="loc">loader.ts:30</span><span class="pub off"><i data-i="share"></i></span></div>
-		<div class="fr done"><span class="c-muted"><i data-i="could"></i></span><span class="t">Mysterious name: doIt</span><span class="loc">lru.ts:41</span><span class="c-muted xs">dismissed</span></div>
+		<div class="fr"><span class="c-accent"><i data-i="checked"></i></span><span class="c-red"><i data-i="must"></i></span><span class="t">Panning keeps stale fetches running</span><span class="loc">tile-cache.ts:42</span></div>
+		<div class="fr"><span class="c-accent"><i data-i="checked"></i></span><span class="c-red"><i data-i="must"></i></span><span class="t">An aborted fetch still writes into…</span><span class="loc">tile-cache.ts:57</span></div>
+		<div class="fr"><span class="c-accent"><i data-i="checked"></i></span><span class="c-red"><i data-i="must"></i></span><span class="t">Literal colour in the debug overlay</span><span class="loc">overlay.svelte:18</span></div>
+		<div class="fr"><span class="c-accent"><i data-i="checked"></i></span><span class="c-muted"><i data-i="could"></i></span><span class="t">No test covers cancelling on pan</span><span class="loc">change</span></div>
+		<div class="fr dim"><span class="c-muted"><i data-i="square"></i></span><span class="c-muted"><i data-i="could"></i></span><span class="t">Possible feature envy in keyFor</span><span class="loc">loader.ts:30</span></div>
 	</div>
 	<div class="foot pubbox">
 		<div style="font-weight:500">Publish a review on #214?</div>
