@@ -1,0 +1,70 @@
+{
+	"kind": "dark",
+	"color": {
+		"chrome": "#16161d",
+		"grid": "#181820",
+		"menu": "#1a1a22",
+		"surface": "#1f1f28",
+		"panelHeader": "#1a1a22",
+		"panelHeaderHover": "#1f1f28",
+		"raised": "#2a2a37",
+		"overlay": "#2a2a37",
+		"hover": "#2a2a37",
+		"pressed": "#363646",
+		"selection": "#223249",
+		"border": "#2a2a37",
+		"borderStrong": "#54546d",
+		"text": "#dcd7ba",
+		"textSoft": "#c8c093",
+		"textMuted": "#938aa9",
+		"accent": "#7e9cd8",
+		"accentSoft": "#252535",
+		"focus": "#2d4f67",
+		"tone": {
+			"blue": "#7e9cd8",
+			"green": "#98bb6c",
+			"orange": "#ffa066",
+			"red": "#e46876",
+			"purple": "#957fb8",
+			"cyan": "#6a9589",
+			"neutral": "#c8c093"
+		},
+		"state": {
+			"idle": "#938aa9",
+			"running": "#6a9589",
+			"attention": "#ff9e3b",
+			"error": "#e82424",
+			"done": "#98bb6c"
+		},
+		"syntax": {
+			"keyword": "#957fb8",
+			"string": "#98bb6c",
+			"number": "#d27e99",
+			"comment": "#938aa9",
+			"type": "#7aa89f"
+		},
+		"terminal": {
+			"black": "#16161d",
+			"red": "#c34043",
+			"green": "#76946a",
+			"yellow": "#c0a36e",
+			"blue": "#7e9cd8",
+			"magenta": "#957fb8",
+			"cyan": "#6a9589",
+			"white": "#c8c093",
+			"brightBlack": "#727169",
+			"brightRed": "#e82424",
+			"brightGreen": "#98bb6c",
+			"brightYellow": "#e6c384",
+			"brightBlue": "#7fb4ca",
+			"brightMagenta": "#938aa9",
+			"brightCyan": "#7aa89f",
+			"brightWhite": "#dcd7ba"
+		},
+		"diff": {
+			"added": "rgba(43, 51, 40, 0.13)",
+			"removed": "rgba(67, 36, 43, 0.13)",
+			"changed": "rgba(37, 37, 53, 0.13)"
+		}
+	}
+}

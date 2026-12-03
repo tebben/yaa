@@ -35,6 +35,8 @@ export const themeChoices = [
 	{ value: "catppuccin-mocha", label: "Catppuccin Mocha" },
 	{ value: "everforest-dark", label: "Everforest Dark" },
 	{ value: "gruvbox-dark", label: "Gruvbox Dark" },
+	{ value: "kanagawa-wave", label: "Kanagawa Wave" },
+	{ value: "kanagawa-dragon", label: "Kanagawa Dragon" },
 	{ value: "one-dark-pro", label: "One Dark Pro" },
 	{ value: "rose-pine", label: "Rosé Pine" },
 	{ value: "tokyo-night", label: "Tokyo Night" },
