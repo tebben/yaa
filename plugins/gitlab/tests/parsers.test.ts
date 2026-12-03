@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	classifyGlabError,
+	glabDiscussionPayload,
 	glabRepoArg,
 	parseGlabAuthStatus,
 	parseGlabDiscussions,
@@ -8,6 +9,7 @@ import {
 	parseGlabIssueDetail,
 	parseGlabMergeRequest,
 	parseGlabPipelineJobs,
+	parseGlabReply,
 	parseGlabVersion,
 	resolveGlabIssueId,
 } from "../parsers.ts";
@@ -211,5 +213,51 @@ describe("gitlab parsers", () => {
 		);
 		expect(classifyGlabError("401 Unauthorized", "").kind).toBe("auth");
 		expect(classifyGlabError("404 Not Found", "").kind).toBe("not-found");
+	});
+});
+
+describe("glabDiscussionPayload", () => {
+	it("places a comment on the last line of its range, on its side", () => {
+		const refs = { base_sha: "b", start_sha: "s", head_sha: "h" };
+		expect(
+			glabDiscussionPayload(
+				{ path: "a.ts", side: "old", startLine: 2, endLine: 4, body: "x" },
+				refs,
+			),
+		).toEqual({
+			body: "x",
+			position: {
+				position_type: "text",
+				base_sha: "b",
+				start_sha: "s",
+				head_sha: "h",
+				old_path: "a.ts",
+				new_path: "a.ts",
+				old_line: 4,
+			},
+		});
+	});
+});
+
+describe("parseGlabReply", () => {
+	it("reads the note into its discussion", () => {
+		const place = {
+			path: "a.ts",
+			side: "new",
+			startLine: 1,
+			endLine: 1,
+		} as const;
+		expect(
+			parseGlabReply(
+				JSON.stringify({
+					id: 9,
+					author: { username: "ann" },
+					body: "ok",
+					created_at: "2026-01-01T00:00:00Z",
+				}),
+				"D1",
+				place,
+			),
+		).toMatchObject({ id: "9", threadId: "D1", author: "ann", body: "ok" });
 	});
 });

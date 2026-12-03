@@ -23,6 +23,7 @@ export type GitRequestsOptions = {
 		| "change"
 		| "commit"
 		| "branchWork"
+		| "branchChanges"
 		| "state"
 		| "perform"
 		| "cancel"
@@ -70,6 +71,8 @@ export const createGitRequests = ({
 		"git.lastChange": async ({ worktree, path }) => ({
 			change: await git.lastChange(pathOf(worktree), path),
 		}),
+		"git.branchChanges": ({ worktree, target }) =>
+			git.branchChanges(pathOf(worktree), target ?? defaultBranch(worktree)),
 		"git.changes": async (params) => ({
 			changes: await git.changes(pathOf(params.worktree)),
 		}),

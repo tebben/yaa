@@ -55,6 +55,13 @@ import type {
 } from "@yaa/contracts/protocol";
 import type { ProviderStatus } from "@yaa/contracts/providers";
 import type {
+	PublishPlan,
+	PublishVerdict,
+	ReviewReference,
+	ReviewStart,
+	ReviewView,
+} from "@yaa/contracts/review";
+import type {
 	ChangeRequest,
 	SourceControlMatch,
 } from "@yaa/contracts/source-control";
@@ -65,6 +72,7 @@ import type {
 	UsageGroup,
 } from "@yaa/contracts/usage-protocol";
 import type {
+	BranchChanges,
 	DirEntry,
 	EditorTarget,
 	FileBytes,
@@ -142,6 +150,9 @@ export type ViewGit = {
 	// seconds. `hint` is what is typed already. Rejects with what is wrong,
 	// such as that no model is picked.
 	generateMessage(hint: string): Promise<string>;
+	// What the branch changed since it left `target`, or the project's default
+	// branch, uncommitted changes included: the base and the files.
+	branchChanges(target?: string): Promise<BranchChanges>;
 	// The subjects of the branch's commits that `target` lacks, oldest first.
 	branchSubjects(target: string): Promise<string[]>;
 	// A change request's title and description from the branch's commits and
@@ -426,11 +437,63 @@ export type PanelAnnotations = {
 		listener: (annotations: readonly Annotation[]) => void,
 		failed: (reason: unknown) => void,
 	): Disposable;
-	add(draft: AnnotationDraft): Promise<void>;
+	// The new annotation's id.
+	add(draft: AnnotationDraft): Promise<string>;
 	update(id: string, change: AnnotationChange): Promise<void>;
 	remove(id: string): Promise<void>;
-	// Sends the open ones to the worktree's active chat as one message.
+	// Sends the user's open ones to the review chat, or without a review the
+	// worktree's active chat, as one message.
 	send(): Promise<void>;
+	// The annotation the worktree's views have selected: the review panel
+	// and the editor follow each other. `ask` opens its reply field.
+	select(selection: AnnotationSelection): void;
+	watchSelected(
+		listener: (selection: AnnotationSelection | undefined) => void,
+	): Disposable;
+};
+
+export type AnnotationSelection = {
+	id: string;
+	ask: boolean;
+	// Shows it in the editor too, opening its diff.
+	reveal: boolean;
+};
+
+// The worktree's review (docs/spec/14-review.md). The calls reject with
+// core's reason.
+export type PanelReview = {
+	// Calls the listener with the review, null while there is none, and after
+	// each change. `failed` is called when it cannot be read.
+	watch(
+		listener: (review: ReviewView | null) => void,
+		failed: (reason: unknown) => void,
+	): Disposable;
+	// What the start card offers.
+	prepare(): Promise<ReviewStart>;
+	start(options: {
+		provider: string;
+		references: readonly ReviewReference[];
+		focus?: string | undefined;
+		skill: boolean;
+	}): Promise<void>;
+	addReference(reference: ReviewReference): Promise<void>;
+	// Asks the review's agent about an annotation; waits in the chat's queue
+	// while its turn runs, as Fix and Re-review do.
+	// Without text the annotation is the question.
+	ask(id: string, text?: string): Promise<void>;
+	fix(ids: readonly string[]): Promise<void>;
+	rereview(): Promise<void>;
+	rebase(): Promise<void>;
+	plan(ids: readonly string[]): Promise<PublishPlan>;
+	publish(
+		ids: readonly string[],
+		verdict: PublishVerdict,
+		body: string,
+	): Promise<string>;
+	// Replies in a reviewer's thread on the host.
+	replyToHost(id: string, text: string): Promise<void>;
+	// Reads the reviewers' comments on the request again.
+	syncComments(): Promise<void>;
 };
 
 export type TypedCacheSnapshot<T> = {
@@ -562,6 +625,10 @@ export type PanelContext = ViewContext & {
 	readonly agents: PanelAgents;
 	readonly agentContext: PanelAgentContext;
 	readonly annotations: PanelAnnotations;
+	readonly review: PanelReview;
+	// Brings the worktree's panel of this kind into view, in whichever of its
+	// views has it, or adds it when none does.
+	showPanel(panel: string): void;
 	// The system's picker for files: their absolute paths, none when
 	// cancelled.
 	pickFiles(): Promise<readonly string[]>;

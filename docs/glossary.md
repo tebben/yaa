@@ -21,7 +21,7 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **State source:** one thing a worktree's state comes from: a chat, a workflow run, its setup and teardown steps, or the done mark.
 - **Event log:** the append-only record of core events in SQLite that state is derived from.
 - **Annotation:** a comment on a line range in a diff or file, sent to the agent as review.
-- **Review:** a worktree's check of its branch against its base and reference (change request, issue), with findings and a summary; at most one per worktree (proposed).
+- **Review:** a worktree's check of its branch against its base and reference (change request, issue), with findings and a summary; at most one per worktree.
 - **Base:** the merge-base of a branch with its target, kept as a commit, that a review's diff starts from.
 - **Finding:** an annotation an agent writes in a review, with an axis (Spec, Standards, Correctness) and a weight (Must, Could).
 - **Publish:** posting a review's picked findings to its change request as one host review; only the user does it.

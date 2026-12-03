@@ -6,10 +6,20 @@ import { tick } from "svelte";
 import { createModel } from "./monaco.svelte.ts";
 import { targetKey } from "./tabs.ts";
 
-export type DiffTarget = Extract<EditorTarget, { kind: "diff" | "commit" }>;
+export type DiffTarget = Extract<
+	EditorTarget,
+	{ kind: "diff" | "commit" | "branch" }
+>;
 export const isDiff = (
 	target: EditorTarget | undefined,
-): target is DiffTarget => target?.kind === "diff" || target?.kind === "commit";
+): target is DiffTarget =>
+	target?.kind === "diff" ||
+	target?.kind === "commit" ||
+	target?.kind === "branch";
+// Whether the diff's new side is the worktree's file, which can be edited.
+export const editsFile = (target: DiffTarget) =>
+	target.kind === "branch" ||
+	(target.kind === "diff" && target.section === "unstaged");
 type DiffModels = {
 	// The tab's key, and what it compares.
 	key: string;
@@ -58,6 +68,14 @@ export const createDiffModels = (
 			]);
 			return { originalPath, before, after };
 		}
+		if (target.kind === "branch") {
+			const originalPath = target.originalPath ?? target.path;
+			const before = await panel.git.read(
+				{ commit: target.base },
+				originalPath,
+			);
+			return { originalPath, before, after: undefined };
+		}
 		const staged = target.section === "staged";
 		const changes = await panel.git.changes();
 		const change = changes.find((item) => item.path === target.path);
@@ -90,7 +108,7 @@ export const createDiffModels = (
 				replace(undefined);
 				return;
 			}
-			const unstaged = target.kind === "diff" && target.section === "unstaged";
+			const unstaged = editsFile(target);
 			if (unstaged && (unreadable === "binary" || unreadable === "tooLarge")) {
 				problem = "This diff is binary or too large to open.";
 				replace(undefined);

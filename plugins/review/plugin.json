@@ -15,15 +15,27 @@
 		],
 		"commands": [
 			{
-				"id": "review.send",
-				"title": "Send open annotations to the chat",
+				"id": "review.fix",
+				"title": "Send the selected finding to fix",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.sendAll",
+				"title": "Send the open findings and notes to fix",
 				"category": "Review",
 				"panel": "review",
 				"reveal": true
 			},
 			{
-				"id": "review.edit",
-				"title": "Edit the selected annotation",
+				"id": "review.ask",
+				"title": "Ask the agent about the selected finding",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.dismiss",
+				"title": "Dismiss the selected finding, or delete your own annotation",
 				"category": "Review",
 				"panel": "review"
 			},
@@ -34,9 +46,83 @@
 				"panel": "review"
 			},
 			{
-				"id": "review.delete",
-				"title": "Delete the selected annotation",
+				"id": "review.edit",
+				"title": "Edit the selected annotation",
 				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.apply",
+				"title": "Apply the selected finding's suggested change",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.publish",
+				"title": "Publish the review to the change request",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.rereview",
+				"title": "Review the branch again",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.group",
+				"title": "Group findings by axis or by file",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.filter",
+				"title": "Filter the review's list",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.nextNew",
+				"title": "Go to the next new finding",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.previousNew",
+				"title": "Go to the previous new finding",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.next",
+				"title": "Go to the next open annotation",
+				"category": "Review",
+				"panel": "review",
+				"reveal": true
+			},
+			{
+				"id": "review.previous",
+				"title": "Go to the previous open annotation",
+				"category": "Review",
+				"panel": "review",
+				"reveal": true
+			},
+			{
+				"id": "review.start",
+				"title": "Start a review of this branch",
+				"category": "Review",
+				"panel": "review",
+				"reveal": true
+			},
+			{
+				"id": "review.report",
+				"title": "Open or close the review's report",
+				"category": "Review",
+				"panel": "review",
+				"reveal": true
+			},
+			{
+				"id": "review.pick",
 				"panel": "review"
 			},
 			{
@@ -50,8 +136,28 @@
 		],
 		"keybindings": [
 			{
+				"key": "f",
+				"command": "review.fix",
+				"when": "!inputFocus"
+			},
+			{
 				"key": "s",
-				"command": "review.send",
+				"command": "review.sendAll",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "a",
+				"command": "review.ask",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "d",
+				"command": "review.dismiss",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "x",
+				"command": "review.resolve",
 				"when": "!inputFocus"
 			},
 			{
@@ -60,13 +166,43 @@
 				"when": "!inputFocus"
 			},
 			{
-				"key": "r",
-				"command": "review.resolve",
+				"key": "y",
+				"command": "review.apply",
 				"when": "!inputFocus"
 			},
 			{
-				"key": "d",
-				"command": "review.delete",
+				"key": "p",
+				"command": "review.publish",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "t",
+				"command": "review.pick",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "r",
+				"command": "review.rereview",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "g",
+				"command": "review.group",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "/",
+				"command": "review.filter",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "n",
+				"command": "review.nextNew",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "shift+n",
+				"command": "review.previousNew",
 				"when": "!inputFocus"
 			},
 			{
@@ -79,21 +215,29 @@
 				"when": "!inputFocus"
 			},
 			{
-				"key": "leader r s",
-				"command": "review.send",
+				"key": "leader r v",
+				"command": "review.start",
 				"global": true
 			},
 			{
-				"key": "leader r e",
-				"command": "review.edit"
+				"key": "leader r n",
+				"command": "review.next",
+				"global": true
 			},
 			{
-				"key": "leader r x",
-				"command": "review.resolve"
+				"key": "leader r p",
+				"command": "review.previous",
+				"global": true
 			},
 			{
-				"key": "leader r d",
-				"command": "review.delete"
+				"key": "leader r o",
+				"command": "review.report",
+				"global": true
+			},
+			{
+				"key": "leader r s",
+				"command": "review.sendAll",
+				"global": true
 			}
 		]
 	}

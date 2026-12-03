@@ -1,205 +1,584 @@
-import type { Annotation } from "@yaa/contracts/annotations";
+import type { Annotation, FindingAxis } from "@yaa/contracts/annotations";
 import { errorMessage } from "@yaa/contracts/errors";
+import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
+import type {
+	PublishPlan,
+	PublishVerdict,
+	ReviewReference,
+	ReviewStart,
+	ReviewView,
+} from "@yaa/contracts/review";
+import { publishBody, reviewReport } from "@yaa/contracts/review-report";
+import type { EditorTarget } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { tick } from "svelte";
+import { onDestroy, tick } from "svelte";
+import { SvelteSet } from "svelte/reactivity";
+import {
+	applySuggestion,
+	DEFAULT_FILTER,
+	type Grouping,
+	groupAnnotations,
+	type ListAuthor,
+	type ListFilter,
+	type ListState,
+	listState,
+	nextUnread,
+	shows,
+} from "./review-list.ts";
 
-// The review panel: the worktree's annotations, what can be done with each,
-// and sending the open ones. Call while the component sets up.
+// What the start card holds until Start review.
+type StartForm = {
+	facts: ReviewStart;
+	references: ReviewReference[];
+	// The references switched off.
+	off: SvelteSet<number>;
+	provider: string;
+	skill: boolean;
+	focus: string;
+};
+
+type Publishing = {
+	picked: SvelteSet<string>;
+	verdict: PublishVerdict;
+	body: string;
+	plan: PublishPlan | undefined;
+	posting: boolean;
+};
+
+// The review panel: the worktree's review and its annotations, the start
+// card, and publishing (docs/spec/14-review.md). Call while the component
+// sets up.
 export const createReviewPanel = (panel: PanelContext) => {
+	let review = $state.raw<ReviewView | null>();
 	// Undefined until core has answered once.
 	let annotations = $state.raw<readonly Annotation[]>();
 	let problem = $state<string>();
-	let sending = $state(false);
-	// The annotation whose text is being changed, and the text so far.
-	let editing = $state.raw<string>();
-	let text = $state("");
-	// The one whose deletion waits for an answer.
-	let deleting = $state.raw<string>();
+	let busy = $state(false);
+	let filter = $state.raw<ListFilter>(DEFAULT_FILTER);
+	let grouping = $state<Grouping>("axis");
+	let fileOrder = $state.raw<readonly string[]>([]);
+	let selected = $state<string>();
+	let reply = $state("");
+	let replyField: HTMLTextAreaElement | undefined;
+	let editing = $state<string>();
+	let editText = $state("");
+	let deleting = $state<string>();
+	let start = $state<StartForm>();
+	let providers = $state.raw<readonly PluginProvider[]>([]);
+	let publishing = $state<Publishing>();
+	let showingReport = $state(false);
+	let filterOpen = $state(false);
+	let moreOpen = $state(false);
+
 	const fail = (reason: unknown) => {
 		problem = errorMessage(reason);
 	};
+	const run = async (task: () => Promise<unknown>) => {
+		problem = undefined;
+		busy = true;
+		try {
+			await task();
+		} catch (error) {
+			fail(error);
+		} finally {
+			busy = false;
+		}
+	};
+
+	const readOrder = () =>
+		panel.git.branchChanges().then((changes) => {
+			fileOrder = changes.files.map(({ path }) => path);
+		}, fail);
+	// A command can run as the palette opens the panel, before either has
+	// answered.
+	const { promise: reviewRead, resolve: readReview } =
+		Promise.withResolvers<void>();
+	const { promise: annotationsRead, resolve: readAnnotations } =
+		Promise.withResolvers<void>();
+	const loaded = Promise.all([reviewRead, annotationsRead]);
+	panel.review.watch((next) => {
+		const had = review;
+		review = next;
+		if (next !== null && had === null) start = undefined;
+		readReview();
+	}, fail);
 	panel.annotations.watch((next) => {
 		annotations = next;
+		readAnnotations();
 	}, fail);
+	const watching = panel.files.watch(() => void readOrder());
+	onDestroy(() => watching.dispose());
+	void readOrder();
+	void panel.agents.providers().then((found) => {
+		providers = found;
+	}, fail);
+	// Reviewers' comments come in as the panel opens.
+	$effect(() => {
+		if (review?.request == null) return;
+		panel.review.syncComments().catch(fail);
+	});
 
-	const sorted = $derived(
-		(annotations ?? []).toSorted(
-			(a, b) => a.path.localeCompare(b.path) || a.startLine - b.startLine,
+	const all = $derived(annotations ?? []);
+	const visible = $derived(all.filter((one) => shows(one, filter)));
+	const groups = $derived(groupAnnotations(visible, grouping, fileOrder));
+	const ordered = $derived(groups.flatMap(({ items }) => items));
+	const current = $derived(all.find((one) => one.id === selected));
+	const openFindings = $derived(
+		all.filter(
+			(one) =>
+				one.state === "open" &&
+				one.published === undefined &&
+				one.author.kind !== "reviewer",
 		),
 	);
-	const open = $derived(sorted.filter(({ state }) => state === "open").length);
 
-	// The annotations' rows, which the list keys move between.
+	// The diff an annotation is in, or its file: the branch's diff while there
+	// is a review, the uncommitted one otherwise.
+	const targetOf = (one: Annotation): EditorTarget | undefined => {
+		const { anchor } = one;
+		if (anchor.scope === "change") return undefined;
+		if (review != null) {
+			return { kind: "branch", path: anchor.path, base: review.base.commit };
+		}
+		if (anchor.scope === "lines" && anchor.source === "head") {
+			return { kind: "diff", path: anchor.path, section: "staged" };
+		}
+		if (anchor.scope === "lines" && anchor.source === "index") {
+			return { kind: "diff", path: anchor.path, section: "unstaged" };
+		}
+		return { kind: "file", path: anchor.path };
+	};
+	const show = (one: Annotation, enter: boolean) => {
+		const target = targetOf(one);
+		if (target === undefined) return;
+		const { anchor } = one;
+		const old = anchor.scope === "lines" && anchor.source !== "worktree";
+		panel.openDocument({
+			target,
+			...(anchor.scope === "lines"
+				? {
+						at: {
+							line: anchor.startLine,
+							...(old ? { side: "old" as const } : {}),
+						},
+					}
+				: {}),
+			focus: enter,
+		});
+	};
+
+	// Selecting one marks it read and shows it in the editor too.
+	const select = (one: Annotation, reveal = true) => {
+		if (selected !== one.id) {
+			reply = "";
+			editing = undefined;
+			deleting = undefined;
+		}
+		selected = one.id;
+		if (one.unread) {
+			panel.annotations.update(one.id, { read: true }).catch(fail);
+		}
+		if (reveal) {
+			show(one, false);
+			panel.annotations.select({ id: one.id, ask: false, reveal: true });
+		}
+	};
+	panel.annotations.watchSelected((selection) => {
+		if (selection === undefined) return;
+		const one = all.find(({ id }) => id === selection.id);
+		if (one === undefined) return;
+		// The panel shows what is selected, whatever filter it had.
+		if (!shows(one, filter)) filter = DEFAULT_FILTER;
+		select(one, false);
+		if (selection.ask) void tick().then(() => replyField?.focus());
+	});
+
+	// The rows, which the list keys move between.
 	let list: HTMLElement | undefined;
 	const rows = () => [
 		...(list?.querySelectorAll<HTMLButtonElement>("button[data-annotation]") ??
 			[]),
 	];
-	// The row focus is in, its buttons included.
-	const focused = () =>
-		rows().findIndex((row) =>
-			row.closest("li")?.contains(document.activeElement),
-		);
-	const focusRow = (index: number) =>
-		rows()[Math.min(Math.max(index, 0), rows().length - 1)]?.focus({
-			focusVisible: true,
-		});
+	const focusRow = (id: string | undefined) =>
+		rows()
+			.find((row) => row.dataset["annotation"] === id)
+			?.focus({ focusVisible: true });
+	const step = (by: 1 | -1) => {
+		const at = ordered.findIndex(({ id }) => id === selected);
+		const next = ordered.at(Math.min(Math.max(at + by, 0), ordered.length - 1));
+		if (next === undefined) return;
+		select(next);
+		void tick().then(() => focusRow(next.id));
+	};
 	panel.list({
-		next: () => focusRow(focused() + 1),
-		previous: () => focusRow(focused() - 1),
-		// A comment being changed keeps its arrows.
-		enabled: () => !(document.activeElement instanceof HTMLTextAreaElement),
+		next: () => step(1),
+		previous: () => step(-1),
+		enabled: () =>
+			!(document.activeElement instanceof HTMLTextAreaElement) &&
+			!(document.activeElement instanceof HTMLInputElement),
 	});
-	const current = () => {
-		const id = rows()[focused()]?.dataset["annotation"];
-		return sorted.find((one) => one.id === id);
-	};
 
-	const run = (task: () => Promise<void>) => {
-		problem = undefined;
-		task().catch(fail);
+	const withCurrent = (act: (one: Annotation) => void) => () => {
+		if (current !== undefined) act(current);
 	};
-
-	const send = async () => {
-		if (sending) return;
-		sending = true;
-		problem = undefined;
-		try {
-			await panel.annotations.send();
-		} catch (error) {
-			fail(error);
-		} finally {
-			sending = false;
-		}
+	const fix = (ids: readonly string[]) =>
+		run(() =>
+			review == null ? panel.annotations.send() : panel.review.fix(ids),
+		);
+	const ask = async () => {
+		const one = current;
+		const text = reply.trim();
+		if (one === undefined || text === "") return;
+		await run(async () => {
+			if (one.author.kind === "reviewer") {
+				await panel.review.replyToHost(one.id, text);
+			} else if (review == null) {
+				throw new Error("Start a review to ask its agent");
+			} else {
+				await panel.review.ask(one.id, text);
+			}
+			reply = "";
+		});
 	};
-
-	// Shows the lines: in the file for the new side, in the diff they are the
-	// old side of otherwise.
-	const show = async (one: Annotation, enter: boolean, keep: boolean) => {
-		const at = { line: one.startLine };
-		if (one.source === "worktree") {
-			panel.openDocument({
-				target: { kind: "file", path: one.path },
-				at,
-				keep,
-				focus: enter,
-			});
+	const dismiss = (one: Annotation) => {
+		if (one.author.kind === "you") {
+			deleting = one.id;
 			return;
 		}
-		const section = one.source === "head" ? "staged" : "unstaged";
-		const change = (await panel.git.changes()).find(
-			(other) =>
-				other[section] !== null &&
-				(section === "staged"
-					? (other.originalPath ?? other.path)
-					: other.path) === one.path,
-		);
-		if (change === undefined) {
-			throw new Error(`${one.path} has no ${section} changes any more`);
-		}
-		panel.openDocument({
-			target: { kind: "diff", path: change.path, section },
-			at: { ...at, side: "old" },
-			keep,
-			focus: enter,
-		});
-	};
-
-	// Back to the row once what was in its place is gone.
-	const refocus = (index: number) => {
-		void tick().then(() => focusRow(index));
-	};
-	const close = () => {
-		const at = sorted.findIndex(({ id }) => id === (editing ?? deleting));
-		editing = undefined;
-		deleting = undefined;
-		refocus(at);
-	};
-	const edit = (one: Annotation) => {
-		deleting = undefined;
-		editing = one.id;
-		text = one.text;
-	};
-	const save = () => {
-		const id = editing;
-		if (id === undefined || text.trim() === "") return;
-		run(async () => {
-			await panel.annotations.update(id, { text });
-			close();
-		});
-	};
-	const toggleResolved = ({ id, state }: Annotation) =>
-		run(() =>
-			panel.annotations.update(id, {
-				state: state === "resolved" ? "open" : "resolved",
+		void run(() =>
+			panel.annotations.update(one.id, {
+				state: one.state === "dismissed" ? "open" : "dismissed",
+				...(reply.trim() === "" ? {} : { reason: reply.trim() }),
 			}),
 		);
-	const askDelete = ({ id }: Annotation) => {
-		editing = undefined;
-		deleting = id;
 	};
-	const remove = (id: string) => {
-		const at = sorted.findIndex((one) => one.id === id);
+	const resolve = (one: Annotation) =>
+		run(() =>
+			panel.annotations.update(one.id, {
+				state: one.state === "resolved" ? "open" : "resolved",
+			}),
+		);
+	const apply = (one: Annotation) =>
+		run(async () => {
+			if (one.anchor.scope !== "lines") return;
+			const file = await panel.files.read(one.anchor.path);
+			if (file.kind !== "text") throw new Error("The file cannot be read");
+			const changed = applySuggestion(file.text, one);
+			if (changed === undefined) {
+				throw new Error(
+					"The suggested change no longer fits: its lines have changed",
+				);
+			}
+			await panel.files.write(one.anchor.path, changed, file.version);
+			await panel.annotations.update(one.id, { state: "resolved" });
+		});
+	const remove = (id: string) =>
 		run(async () => {
 			await panel.annotations.remove(id);
 			deleting = undefined;
-			refocus(at);
+		});
+	const edit = (one: Annotation) => {
+		if (one.author.kind !== "you") return;
+		editing = one.id;
+		editText = one.text;
+	};
+	const saveEdit = () => {
+		const id = editing;
+		if (id === undefined || editText.trim() === "") return;
+		void run(async () => {
+			await panel.annotations.update(id, { text: editText });
+			editing = undefined;
 		});
 	};
 
-	const onCurrent = (act: (one: Annotation) => void) => () => {
-		const one = current();
-		if (one !== undefined) act(one);
+	// The start card, with what the app found.
+	const openStart = () =>
+		run(async () => {
+			const [facts, statuses] = await Promise.all([
+				panel.review.prepare(),
+				Promise.all(
+					providers.map(async ({ id }) => ({
+						id,
+						status: await panel.agents.status(id),
+					})),
+				),
+			]);
+			// The first agent that can start, signed in if one is.
+			const active = (
+				statuses.find(({ status }) => status.state === "ready") ??
+				statuses.find(({ status }) => status.state !== "missing") ??
+				statuses[0]
+			)?.id;
+			start = {
+				facts,
+				references: [...facts.references],
+				off: new SvelteSet(),
+				provider: active ?? "",
+				skill: facts.skill,
+				focus: "",
+			};
+		});
+	const beginReview = () => {
+		const form = start;
+		if (form === undefined || form.provider === "") return;
+		void run(async () => {
+			await panel.review.start({
+				provider: form.provider,
+				// Plain data: the request crosses to the plugin host.
+				references: $state
+					.snapshot(form.references)
+					.filter((_, index) => !form.off.has(index)),
+				focus: form.focus,
+				skill: form.skill,
+			});
+			start = undefined;
+		});
 	};
+	const addReference = (reference: ReviewReference) => {
+		if (start !== undefined) {
+			start.references = [...start.references, reference];
+			return;
+		}
+		void run(() => panel.review.addReference(reference));
+	};
+
+	// Publishing opens in place at the foot: the open and dismissed-for-now
+	// ones, ticked where picked or suggested.
+	const publishable = $derived(
+		all.filter(
+			(one) =>
+				one.published === undefined &&
+				one.author.kind !== "reviewer" &&
+				(one.state === "open" ||
+					one.state === "sent" ||
+					one.state === "dismissed"),
+		),
+	);
+	const replan = () => {
+		const form = publishing;
+		if (form === undefined) return;
+		panel.review.plan([...form.picked]).then((plan) => {
+			if (publishing !== form) return;
+			form.plan = plan;
+			const summaryOnly = plan.summary.flatMap(
+				({ id }) => all.find((one) => one.id === id) ?? [],
+			);
+			if (review != null) form.body = publishBody(review, summaryOnly);
+		}, fail);
+	};
+	const openPublishing = () => {
+		if (review?.request == null) {
+			problem = "This branch has no change request to publish to";
+			return;
+		}
+		publishing = {
+			picked: new SvelteSet(
+				publishable
+					.filter((one) => one.pick !== "no" && one.state !== "dismissed")
+					.map(({ id }) => id),
+			),
+			verdict: "comment",
+			body: "",
+			plan: undefined,
+			posting: false,
+		};
+		replan();
+	};
+	const pick = (id: string) => {
+		const form = publishing;
+		if (form === undefined) return;
+		if (!publishable.some((one) => one.id === id)) return;
+		if (!form.picked.delete(id)) form.picked.add(id);
+		replan();
+	};
+	const post = () => {
+		const form = publishing;
+		if (form === undefined || form.posting) return;
+		form.posting = true;
+		void run(async () => {
+			try {
+				await panel.review.publish(
+					[...form.picked],
+					review?.own ? "comment" : form.verdict,
+					form.body,
+				);
+				publishing = undefined;
+			} finally {
+				form.posting = false;
+			}
+		});
+	};
+
+	const report = $derived(
+		review == null ? undefined : reviewReport(review, all),
+	);
+	const copyReport = () => {
+		if (report !== undefined) {
+			navigator.clipboard.writeText(report).catch(fail);
+		}
+	};
+
+	const toggled = <T>(set: ReadonlySet<T>, value: T) => {
+		const next = new Set(set);
+		if (!next.delete(value)) next.add(value);
+		return next;
+	};
+
+	const stepNew = (by: 1 | -1) => {
+		const next = nextUnread(ordered, selected, by);
+		if (next !== undefined) {
+			select(next);
+			void tick().then(() => focusRow(next.id));
+		}
+	};
+	// Next and previous annotation, from anywhere, in the panel's order.
+	const stepOpen = (by: 1 | -1) => {
+		const open = ordered.filter(
+			(one) => one.state === "open" || one.state === "sent",
+		);
+		const at = open.findIndex(({ id }) => id === selected);
+		const next = open.at((at + by) % Math.max(open.length, 1));
+		if (next !== undefined) select(next);
+	};
+
+	const sendAll = () =>
+		void loaded.then(() => {
+			if (openFindings.length > 0) {
+				void fix(openFindings.map(({ id }) => id));
+			}
+		});
+	const rereview = () => void run(() => panel.review.rereview());
+	const toggleReport = () => {
+		showingReport = !showingReport;
+	};
+
+	const toggleGrouping = () => {
+		grouping = grouping === "axis" ? "file" : "axis";
+	};
+
 	const commands: Record<string, () => void> = {
-		"review.send": () => void send(),
-		"review.edit": onCurrent(edit),
-		"review.resolve": onCurrent(toggleResolved),
-		"review.delete": onCurrent(askDelete),
+		"review.fix": withCurrent((one) => void fix([one.id])),
+		"review.sendAll": sendAll,
+		"review.ask": () => void tick().then(() => replyField?.focus()),
+		"review.dismiss": withCurrent(dismiss),
+		"review.resolve": withCurrent((one) => void resolve(one)),
+		"review.edit": withCurrent(edit),
+		"review.apply": withCurrent((one) => void apply(one)),
+		"review.publish": openPublishing,
+		"review.rereview": rereview,
+		"review.group": toggleGrouping,
+		"review.filter": () => {
+			filterOpen = true;
+		},
+		"review.nextNew": () => stepNew(1),
+		"review.previousNew": () => stepNew(-1),
+		"review.next": () => stepOpen(1),
+		"review.previous": () => stepOpen(-1),
+		"review.start": () => void openStart(),
+		"review.report": toggleReport,
 	};
 	for (const [command, handler] of Object.entries(commands)) {
 		panel.commands.register(command, handler);
 	}
-	// Registered only while there is something to save or back out of.
+	// Registered only while there is something to tick, save or back out of.
 	$effect(() => {
-		if (editing === undefined) return;
-		const command = panel.commands.register("review.save", save);
+		if (publishing === undefined) return;
+		const command = panel.commands.register(
+			"review.pick",
+			withCurrent((one) => pick(one.id)),
+		);
 		return () => command.dispose();
 	});
 	$effect(() => {
-		if (editing === undefined && deleting === undefined) return;
-		const command = panel.commands.register("review.cancel", close);
+		if (editing === undefined) return;
+		const command = panel.commands.register("review.save", saveEdit);
+		return () => command.dispose();
+	});
+	$effect(() => {
+		if (
+			editing === undefined &&
+			deleting === undefined &&
+			publishing === undefined &&
+			start === undefined &&
+			!showingReport
+		) {
+			return;
+		}
+		const command = panel.commands.register("review.cancel", () => {
+			if (editing !== undefined || deleting !== undefined) {
+				editing = undefined;
+				deleting = undefined;
+			} else if (publishing !== undefined) publishing = undefined;
+			else if (showingReport) showingReport = false;
+			else start = undefined;
+			void tick().then(() => focusRow(selected));
+		});
 		return () => command.dispose();
 	});
 
 	return {
 		get loaded() {
-			return annotations !== undefined;
+			return annotations !== undefined && review !== undefined;
 		},
-		get annotations() {
-			return sorted;
+		get review() {
+			return review ?? null;
 		},
-		get openCount() {
-			return open;
+		get groups() {
+			return groups;
+		},
+		get count() {
+			return all.length;
+		},
+		get selected() {
+			return selected;
 		},
 		get problem() {
 			return problem;
 		},
-		get sending() {
-			return sending;
+		dismissProblem() {
+			problem = undefined;
 		},
-		get editing() {
-			return editing;
+		get busy() {
+			return busy;
 		},
-		get deleting() {
-			return deleting;
+		get filter() {
+			return filter;
 		},
-		get text() {
-			return text;
+		countState: (state: ListState) =>
+			all.filter((one) => listState(one) === state).length,
+		countAxis: (axis: FindingAxis) =>
+			all.filter((one) => one.finding?.axis === axis).length,
+		countAuthor: (author: ListAuthor) =>
+			all.filter((one) => one.author.kind === author).length,
+		toggleState(state: ListState) {
+			filter = { ...filter, states: toggled(filter.states, state) };
 		},
-		set text(next: string) {
-			text = next;
+		toggleAxis(axis: FindingAxis) {
+			filter = { ...filter, axes: toggled(filter.axes, axis) };
 		},
+		toggleAuthor(author: ListAuthor) {
+			filter = { ...filter, authors: toggled(filter.authors, author) };
+		},
+		get filterOpen() {
+			return filterOpen;
+		},
+		set filterOpen(open: boolean) {
+			filterOpen = open;
+		},
+		get moreOpen() {
+			return moreOpen;
+		},
+		set moreOpen(open: boolean) {
+			moreOpen = open;
+		},
+		get grouping() {
+			return grouping;
+		},
+		toggleGrouping,
+		get openFindings() {
+			return openFindings.length;
+		},
+		isQueued: (id: string) => review?.queued.includes(id) ?? false,
 		keysFor: panel.commands.keysFor,
 		attachList(element: HTMLElement) {
 			list = element;
@@ -207,15 +586,97 @@ export const createReviewPanel = (panel: PanelContext) => {
 				list = undefined;
 			};
 		},
-		show: (one: Annotation, enter: boolean, keep = false) =>
-			run(() => show(one, enter, keep)),
-		send: () => void send(),
+		attachReply(element: HTMLTextAreaElement) {
+			replyField = element;
+			return () => {
+				replyField = undefined;
+			};
+		},
+		select,
+		open: (one: Annotation, enter: boolean) => {
+			select(one, false);
+			show(one, enter);
+			panel.annotations.select({ id: one.id, ask: false, reveal: true });
+		},
+		get reply() {
+			return reply;
+		},
+		set reply(text: string) {
+			reply = text;
+		},
+		ask: () => void ask(),
+		fix: (one: Annotation) => void fix([one.id]),
+		sendAll,
+		dismiss,
+		resolve: (one: Annotation) => void resolve(one),
+		apply: (one: Annotation) => void apply(one),
+		copy: (one: Annotation) => {
+			navigator.clipboard.writeText(one.text).catch(fail);
+		},
+		togglePick: (one: Annotation) =>
+			void run(() =>
+				panel.annotations.update(one.id, { pick: one.pick !== "yes" }),
+			),
+		get editing() {
+			return editing;
+		},
+		get editText() {
+			return editText;
+		},
+		set editText(text: string) {
+			editText = text;
+		},
 		edit,
-		save,
-		cancel: close,
-		toggleResolved,
-		askDelete,
-		remove,
+		saveEdit,
+		cancelEdit() {
+			editing = undefined;
+		},
+		get deleting() {
+			return deleting;
+		},
+		remove: (id: string) => void remove(id),
+		cancelDelete() {
+			deleting = undefined;
+		},
+		get start() {
+			return start;
+		},
+		get providers() {
+			return providers;
+		},
+		openStart: () => void openStart(),
+		closeStart() {
+			start = undefined;
+		},
+		beginReview,
+		addReference,
+		rereview,
+		rebase: () => void run(() => panel.review.rebase()),
+		get publishing() {
+			return publishing;
+		},
+		get publishable() {
+			return publishable;
+		},
+		openPublishing,
+		closePublishing() {
+			publishing = undefined;
+		},
+		pick,
+		post,
+		get report() {
+			return report;
+		},
+		get showingReport() {
+			return showingReport;
+		},
+		toggleReport,
+		copyReport,
+		openChat: () => {
+			if (review == null) return;
+			panel.agents.activate(review.chat).catch(fail);
+			panel.showPanel("chat.chat");
+		},
 	};
 };
 

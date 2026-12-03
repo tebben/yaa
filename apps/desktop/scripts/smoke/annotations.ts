@@ -84,7 +84,7 @@ export const useAnnotations = async (page: Connection, repo: string) => {
 
 	await press(page, OPEN_PALETTE);
 	await waitFor(page, PALETTE);
-	await type(page, "Send open annotations");
+	await type(page, "Send the open findings and notes to fix");
 	await press(page, ENTER);
 	await waitFor(
 		page,
@@ -92,9 +92,12 @@ export const useAnnotations = async (page: Connection, repo: string) => {
 	);
 	await waitFor(
 		page,
-		`${REVIEW}?.textContent.includes("greeting.ts:2 (new)") && ${REVIEW}?.textContent.includes("deleted-smoke.txt:1 (new)")`,
+		`${REVIEW}?.textContent.includes("greeting.ts") && ${REVIEW}?.textContent.includes("deleted-smoke.txt")`,
 	);
-	await waitFor(page, `${REVIEW}.textContent.includes("Sent")`);
+	await waitFor(
+		page,
+		`[...${REVIEW}.querySelectorAll(".status")].filter((status) => status.textContent === "sent").length === 2`,
+	);
 	await click(page, "Allow");
 	await click(page, "Skip all");
 	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);

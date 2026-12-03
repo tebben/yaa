@@ -171,6 +171,9 @@ const toSummary = ({
 	...summary
 }: IssueDetail): IssueSummary => summary;
 
+// Who the fake connector is signed in as.
+export const ACCOUNT = "demo-user";
+
 export const createScriptedStore = (now: () => number = Date.now) => {
 	const startedAt = now();
 	let nextNumber = 13;
@@ -451,6 +454,59 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 		"sc.getReviewComments": ({ number }) => ({
 			comments: reviewComments.get(number) ?? [],
 		}),
+		// The review's comments join the request's as the signed-in user's.
+		"sc.submitReview": ({ number, outcome, comments }) => {
+			const found = requests.get(number);
+			if (found === undefined) {
+				throw new ConnectorError(
+					"not-found",
+					`Pull request #${number} not found`,
+				);
+			}
+			if (found.author === ACCOUNT && outcome !== "comment") {
+				throw new ConnectorError(
+					"error",
+					"Can not approve or request changes on your own pull request",
+				);
+			}
+			const review = nextCommentId++;
+			const posted = comments.map(
+				(comment): ReviewComment => ({
+					id: `rc-${nextCommentId++}`,
+					threadId: `thread-${review}-${comment.path}-${comment.endLine}`,
+					author: ACCOUNT,
+					body: comment.body,
+					path: comment.path,
+					side: comment.side,
+					startLine: comment.startLine,
+					endLine: comment.endLine,
+					resolved: false,
+					createdAt: now(),
+				}),
+			);
+			reviewComments.set(number, [
+				...(reviewComments.get(number) ?? []),
+				...posted,
+			]);
+			return { url: `${found.url}#pullrequestreview-${review}` };
+		},
+		"sc.replyToThread": ({ number, commentId, threadId, body }) => {
+			const thread = reviewComments.get(number) ?? [];
+			const answered = thread.find((comment) => comment.id === commentId);
+			if (answered === undefined) {
+				throw new ConnectorError("not-found", `No comment ${commentId}`);
+			}
+			const comment: ReviewComment = {
+				...answered,
+				id: `rc-${nextCommentId++}`,
+				threadId: threadId ?? answered.threadId ?? answered.id,
+				author: ACCOUNT,
+				body,
+				createdAt: now(),
+			};
+			reviewComments.set(number, [...thread, comment]);
+			return { comment };
+		},
 	};
 
 	const issueHandlers: Handlers<GitIssuesProtocol> = {

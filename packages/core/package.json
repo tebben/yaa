@@ -13,6 +13,7 @@
 		"./plugins": "./plugins.ts",
 		"./agents": "./agents.ts",
 		"./annotations": "./annotations.ts",
+		"./review": "./review.ts",
 		"./git": "./git.ts",
 		"./files": "./files.ts",
 		"./projects": "./projects.ts",

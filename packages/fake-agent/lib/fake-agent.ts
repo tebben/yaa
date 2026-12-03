@@ -4,6 +4,7 @@ import {
 	type AgentContext,
 	agent,
 	type ClientCapabilities,
+	type McpServer,
 	ndJsonStream,
 	PROTOCOL_VERSION,
 	type PromptRequest,
@@ -19,8 +20,20 @@ import { failingTurn } from "../turns/failing.ts";
 import { imagesTurn } from "../turns/images.ts";
 import { markdownTurn } from "../turns/markdown.ts";
 import { replyTurn } from "../turns/reply.ts";
+import {
+	rereviewTurn,
+	reviewAskTurn,
+	reviewFixTurn,
+	reviewTurn,
+} from "../turns/review.ts";
 import { streamTurn } from "../turns/stream.ts";
-import type { TurnScript, TurnStep } from "./turn-script.ts";
+import { connectMcp, type McpConnection } from "./mcp-client.ts";
+import type {
+	ToolCall,
+	TurnContext,
+	TurnScript,
+	TurnStep,
+} from "./turn-script.ts";
 
 // The part of a steering request the fake reads: the session, and the text of
 // the first block.
@@ -52,16 +65,36 @@ const scripts: readonly TurnScript[] = [
 	streamTurn,
 	failingTurn,
 	replyTurn,
+	reviewTurn,
+	rereviewTurn,
+	reviewAskTurn,
+	reviewFixTurn,
 ];
 
-// A prompt that is a script's slash command plays that script.
-const scriptFor = (prompt: PromptRequest["prompt"]): TurnScript => {
+const promptText = (prompt: PromptRequest["prompt"]) => {
 	const [first] = prompt;
-	const text = first?.type === "text" ? first.text.trim() : "";
+	return first?.type === "text" ? first.text.trim() : "";
+};
+
+// A prompt that is a script's slash command plays that script, or else the
+// first script it matches.
+const scriptFor = (text: string): TurnScript => {
 	// The command may be followed by more on the lines below it, as in a
 	// prompt for generated text.
 	const [command = ""] = text.split("\n");
-	return scripts.find(({ name }) => command === `/${name}`) ?? editTurn;
+	return (
+		scripts.find(({ name }) => command === `/${name}`) ??
+		scripts.find(({ matches }) => matches?.(text) === true) ??
+		editTurn
+	);
+};
+
+// A session's folder and the yaa MCP server it was given, which the fake
+// connects to on its first tool call.
+type SessionPlace = {
+	cwd: string;
+	server: McpServer | undefined;
+	tools?: McpConnection;
 };
 
 type Choice = { value: string; name: string };
@@ -147,15 +180,66 @@ export const createFakeAgent = ({
 	const turns = new Map<string, AbortController>();
 	let capabilities: ClientCapabilities = {};
 	const configs = new Map<string, Config>();
+	const places = new Map<string, SessionPlace>();
+
+	const placeOf = (sessionId: string): SessionPlace => {
+		const place = places.get(sessionId);
+		if (place === undefined) throw new Error(`No session ${sessionId}`);
+		return place;
+	};
+
+	// Calls each tool, shown as a tool call that ends with its answer.
+	const callTools = async (
+		client: AgentContext,
+		sessionId: string,
+		calls: readonly ToolCall[],
+	) => {
+		const place = placeOf(sessionId);
+		const server = place.server;
+		if (server === undefined) {
+			throw RequestError.internalError(undefined, "No yaa tools were given");
+		}
+		place.tools ??= connectMcp(server);
+		for (const { name, args } of calls) {
+			const toolCallId = randomUUID();
+			await client.notify("session/update", {
+				sessionId,
+				update: {
+					sessionUpdate: "tool_call",
+					toolCallId,
+					title: name,
+					kind: "other",
+					status: "in_progress",
+					rawInput: args,
+				},
+			});
+			const answer = await place.tools.call(name, args);
+			await client.notify("session/update", {
+				sessionId,
+				update: {
+					sessionUpdate: "tool_call_update",
+					toolCallId,
+					status: answer.error ? "failed" : "completed",
+					content: [
+						{ type: "content", content: { type: "text", text: answer.text } },
+					],
+				},
+			});
+		}
+	};
 
 	const play = async (
 		client: AgentContext,
 		sessionId: string,
 		step: TurnStep,
 		signal: AbortSignal,
+		prompt = "",
 	) => {
 		await wait(step.after * delayScale, signal);
-		if ("claude" in step) {
+		if ("tools" in step) {
+			const context: TurnContext = { prompt, cwd: placeOf(sessionId).cwd };
+			await callTools(client, sessionId, step.tools(context));
+		} else if ("claude" in step) {
 			await client.notify("_claude/sdkMessage", {
 				sessionId,
 				message: step.claude,
@@ -213,14 +297,15 @@ export const createFakeAgent = ({
 		turns.get(sessionId)?.abort();
 		const turn = new AbortController();
 		turns.set(sessionId, turn);
-		const script = scriptFor(prompt);
+		const text = promptText(prompt);
+		const script = scriptFor(text);
 		const done = () => {
 			if (turns.get(sessionId) === turn) turns.delete(sessionId);
 		};
 		let goesOn = false;
 		try {
 			for (const step of script.steps) {
-				await play(client, sessionId, step, turn.signal);
+				await play(client, sessionId, step, turn.signal, text);
 			}
 			if (script.later !== undefined) {
 				goesOn = true;
@@ -242,7 +327,16 @@ export const createFakeAgent = ({
 	};
 
 	// A session opening: its options, after the commands it offers.
-	const open = async (client: AgentContext, sessionId: string) => {
+	const open = async (
+		client: AgentContext,
+		sessionId: string,
+		{ cwd, mcpServers }: { cwd: string; mcpServers: McpServer[] },
+	) => {
+		places.get(sessionId)?.tools?.close();
+		places.set(sessionId, {
+			cwd,
+			server: mcpServers.find(({ name }) => name === "yaa"),
+		});
 		const config = configs.get(sessionId) ?? {
 			model: "fake-large",
 			effort: "medium",
@@ -281,14 +375,20 @@ export const createFakeAgent = ({
 					},
 				};
 			})
-			.onRequest("session/new", async ({ client }) => {
+			.onRequest("session/new", async ({ client, params }) => {
 				const sessionId = randomUUID();
-				return { sessionId, configOptions: await open(client, sessionId) };
+				return {
+					sessionId,
+					configOptions: await open(client, sessionId, params),
+				};
 			})
 			// It keeps no context, so any session resumes, with the options it had
 			// in this process or the defaults.
 			.onRequest("session/resume", async ({ client, params }) => ({
-				configOptions: await open(client, params.sessionId),
+				configOptions: await open(client, params.sessionId, {
+					cwd: params.cwd,
+					mcpServers: params.mcpServers ?? [],
+				}),
 			}))
 			.onRequest("session/set_config_option", ({ params }) => {
 				const { sessionId, configId, value } = params;

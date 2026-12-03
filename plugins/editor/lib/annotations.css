@@ -31,13 +31,16 @@
 	content: "+";
 }
 
+/* The card under the lines: a head row, the body, a suggested change, the
+   latest reply and its actions. */
 .yaa-annotation {
 	display: flex;
-	align-items: baseline;
-	gap: var(--spacing-2);
-	width: fit-content;
+	flex-direction: column;
+	gap: var(--spacing-1);
+	box-sizing: border-box;
+	width: min(100%, var(--spacing-reading));
 	margin-block: var(--spacing-1);
-	padding: var(--spacing-1_5) var(--spacing-2);
+	padding: var(--spacing-2) var(--spacing-3);
 	border: 1px solid var(--color-border-strong);
 	border-radius: var(--radius-control);
 	background: var(--color-raised);
@@ -47,25 +50,121 @@
 	line-height: var(--leading-tight);
 }
 
+.yaa-annotation .head {
+	display: flex;
+	align-items: baseline;
+	gap: var(--spacing-2);
+	min-width: 0;
+}
+
+.yaa-annotation .kind,
 .yaa-annotation .state {
 	flex: none;
+	font-size: var(--text-3xs);
 	font-weight: var(--font-weight-medium);
 }
 
-.yaa-annotation .open {
-	color: var(--color-state-attention);
+.yaa-annotation .kind {
+	color: var(--color-text-muted);
 }
 
-.yaa-annotation .sent {
-	color: var(--color-state-running);
-}
-
-.yaa-annotation .stale {
+.yaa-annotation .must {
 	color: var(--color-state-error);
 }
 
-.yaa-annotation p {
+.yaa-annotation .could {
+	color: var(--color-state-attention);
+}
+
+.yaa-annotation .title {
+	flex: 1;
 	min-width: 0;
+	overflow: hidden;
+	color: var(--color-text);
+	font-weight: var(--font-weight-medium);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.yaa-annotation .state.open {
+	color: var(--color-state-attention);
+}
+
+.yaa-annotation .state.sent {
+	color: var(--color-state-running);
+}
+
+.yaa-annotation .state.resolved {
+	color: var(--color-state-done);
+}
+
+.yaa-annotation .state.dismissed {
+	color: var(--color-text-muted);
+}
+
+.yaa-annotation .state.stale {
+	color: var(--color-state-error);
+}
+
+.yaa-annotation .who {
+	flex: none;
+	color: var(--color-text-muted);
+	font-size: var(--text-3xs);
+}
+
+.yaa-annotation p {
+	margin: 0;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+}
+
+/* The whole text is in the review panel. */
+.yaa-annotation .body {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+}
+
+.yaa-annotation .suggestion {
+	margin: 0;
+	padding: var(--spacing-1) var(--spacing-2);
+	overflow-x: auto;
+	border-radius: var(--radius-chip);
+	background: var(--color-diff-added);
+	color: var(--color-text);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+}
+
+.yaa-annotation .reply {
+	padding-left: var(--spacing-2);
+	border-left: 2px solid var(--color-border-strong);
+	color: var(--color-text-muted);
+}
+
+.yaa-annotation .reply b {
+	color: var(--color-text-soft);
+	font-weight: var(--font-weight-medium);
+}
+
+.yaa-annotation .actions {
+	display: flex;
+	gap: var(--spacing-1);
+}
+
+.yaa-annotation .actions button {
+	padding: var(--spacing-0_5) var(--spacing-2);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-chip);
+	background: transparent;
+	color: var(--color-text-soft);
+	font: inherit;
+	font-size: var(--text-xs);
+	cursor: pointer;
+}
+
+.yaa-annotation .actions button:hover {
+	background: var(--color-hover);
+	color: var(--color-text);
 }

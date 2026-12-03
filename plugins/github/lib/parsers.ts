@@ -4,9 +4,11 @@ import type {
 	ChangeRequestState,
 	CheckJob,
 	CheckStatus,
+	DraftReviewComment,
 	Mergeability,
 	RepoTarget,
 	ReviewComment,
+	ReviewOutcome,
 	ReviewState,
 } from "@yaa/contracts/source-control";
 import {
@@ -497,4 +499,77 @@ export const resolveGhIssueId = (input: string): string => {
 		);
 	}
 	return cleaned;
+};
+
+const GH_EVENTS = {
+	comment: "COMMENT",
+	approve: "APPROVE",
+	requestChanges: "REQUEST_CHANGES",
+} as const;
+
+// The body of the REST call that posts one review with its comments.
+export const ghReviewPayload = ({
+	headSha,
+	outcome,
+	body,
+	comments,
+}: {
+	headSha: string;
+	outcome: ReviewOutcome;
+	body: string;
+	comments: readonly DraftReviewComment[];
+}) => ({
+	commit_id: headSha,
+	event: GH_EVENTS[outcome],
+	body,
+	comments: comments.map(({ path, side, startLine, endLine, body: text }) => {
+		const ghSide = side === "old" ? "LEFT" : "RIGHT";
+		return {
+			path,
+			body: text,
+			line: endLine,
+			side: ghSide,
+			...(startLine < endLine
+				? { start_line: startLine, start_side: ghSide }
+				: {}),
+		};
+	}),
+});
+
+export const parseGhSubmittedReview = (stdout: string): { url: string } => ({
+	url: z.object({ html_url: z.string() }).parse(JSON.parse(stdout)).html_url,
+});
+
+const ghRestComment = z.object({
+	id: z.number(),
+	user: z.object({ login: z.string() }).nullable(),
+	body: z.string(),
+	path: z.string(),
+	line: z.number().nullable().optional(),
+	start_line: z.number().nullable().optional(),
+	side: z.enum(["LEFT", "RIGHT"]).nullable().optional(),
+	created_at: z.string(),
+	html_url: z.string(),
+});
+
+// A reply as the REST API returns it, in the thread it was posted to.
+export const parseGhReply = (
+	stdout: string,
+	threadId: string | undefined,
+): ReviewComment => {
+	const comment = ghRestComment.parse(JSON.parse(stdout));
+	const end = comment.line ?? 1;
+	return {
+		id: String(comment.id),
+		...(threadId === undefined ? {} : { threadId }),
+		author: comment.user?.login ?? "unknown",
+		body: comment.body,
+		path: comment.path,
+		side: comment.side === "LEFT" ? "old" : "new",
+		startLine: comment.start_line ?? end,
+		endLine: end,
+		resolved: false,
+		createdAt: timestamp(comment.created_at) ?? 0,
+		url: comment.html_url,
+	};
 };

@@ -1,3 +1,4 @@
+import type { Annotation } from "@yaa/contracts/annotations";
 import { errorMessage } from "@yaa/contracts/errors";
 import type {
 	GitAction,
@@ -8,6 +9,7 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import { createBranchActions, type Question } from "./branch-actions.svelte.ts";
+import { createBranchChanges } from "./branch-changes.svelte.ts";
 import { changeRows } from "./change-rows.ts";
 import { coalesce } from "./coalesce.ts";
 import { createConflictActions } from "./conflict-actions.svelte.ts";
@@ -79,7 +81,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		stashes.read(list);
 	}, unread);
 	const refresh = async () => {
-		await Promise.all([readChanges(), readRepo()]);
+		await Promise.all([readChanges(), readRepo(), branchChanges.read()]);
 	};
 	// The changes' rows, which the list keys move between.
 	let list: HTMLElement | undefined;
@@ -102,6 +104,20 @@ export const createGitPanel = (panel: PanelContext) => {
 		void tick().then(() => focusRow(at));
 	};
 
+	const branchChanges = createBranchChanges(panel, unread);
+	// The open annotations on each file, which its rows count.
+	let annotations = $state.raw<readonly Annotation[]>([]);
+	const watchedAnnotations = panel.annotations.watch((next) => {
+		annotations = next;
+	}, unread);
+	onDestroy(() => watchedAnnotations.dispose());
+	const openAnnotations = (path: string) =>
+		annotations.filter(
+			(one) =>
+				(one.state === "open" || one.state === "sent") &&
+				one.anchor.scope !== "change" &&
+				one.anchor.path === path,
+		).length;
 	const repo = createRepo(panel, refresh);
 	const stashes = createStashes(panel, () => repo.state?.branch, fail);
 	const branch = createBranchActions({ panel, repo, ask, fail });
@@ -237,6 +253,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			if (at !== undefined) askDiscard(at.section, at.row.paths);
 		},
 		"git.stageAll": stageAll,
+		"git.branchChanges": branchChanges.toggle,
 		"git.commit": commit,
 		"git.generate": () => void generate(),
 		"git.toggleView": toggleTree,
@@ -275,6 +292,8 @@ export const createGitPanel = (panel: PanelContext) => {
 	return {
 		repo,
 		branch,
+		branchChanges,
+		openAnnotations,
 		conflicts,
 		stashes,
 		get loaded() {

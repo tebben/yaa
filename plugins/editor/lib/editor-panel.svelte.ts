@@ -5,7 +5,7 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy, tick, untrack } from "svelte";
 import * as z from "zod";
 import { createAnnotations } from "./annotations.svelte.ts";
-import { createDiffModels, isDiff } from "./diff-models.svelte.ts";
+import { createDiffModels, editsFile, isDiff } from "./diff-models.svelte.ts";
 import { createDiffView } from "./diff-view.svelte.ts";
 import { createDocuments } from "./documents.svelte.ts";
 import { type EditorSettings, editorSettings } from "./editor-options.ts";
@@ -121,7 +121,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 			documents
 				.open(target.path)
 				.then(() => {
-					if (target.kind === "diff" && target.section === "unstaged") {
+					if (isDiff(target) && editsFile(target)) {
 						documents.createMissing(target.path);
 					}
 				})
@@ -222,12 +222,14 @@ export const createEditorPanel = (panel: PanelContext) => {
 				text: () => {
 					const shown = diffs.models;
 					// Not on a commit's diff, whose texts annotations do not name.
-					return selectedTarget?.kind === "diff" && shown
+					return (selectedTarget?.kind === "diff" ||
+						selectedTarget?.kind === "branch") &&
+						shown
 						? {
 								model: shown.modified,
 								path: selectedTarget.path,
 								source: "worktree",
-								exact: selectedTarget.section === "unstaged",
+								exact: editsFile(selectedTarget),
 							}
 						: undefined;
 				},
@@ -236,14 +238,25 @@ export const createEditorPanel = (panel: PanelContext) => {
 				editor: () => diffView.original,
 				text: () => {
 					const shown = diffs.models;
-					return selectedTarget?.kind === "diff" && shown
-						? {
+					if (shown === undefined) return undefined;
+					switch (selectedTarget?.kind) {
+						case "diff":
+							return {
 								model: shown.original,
 								path: shown.originalPath,
 								source: selectedTarget.section === "staged" ? "head" : "index",
 								exact: true,
-							}
-						: undefined;
+							};
+						case "branch":
+							return {
+								model: shown.original,
+								path: shown.originalPath,
+								source: { commit: selectedTarget.base },
+								exact: true,
+							};
+						default:
+							return undefined;
+					}
 				},
 			},
 		],

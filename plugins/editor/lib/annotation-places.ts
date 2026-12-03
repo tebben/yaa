@@ -1,6 +1,10 @@
 // Where a text a view shows has the worktree's annotations.
 import { locate } from "@yaa/contracts/annotation-anchor";
-import type { Annotation, AnnotationSource } from "@yaa/contracts/annotations";
+import {
+	type Annotation,
+	type AnnotationSource,
+	sourceKey,
+} from "@yaa/contracts/annotations";
 
 export type AnnotatedText = {
 	path: string;
@@ -19,7 +23,7 @@ export type Placed = {
 	stale: boolean;
 };
 
-// The text's annotations that are not resolved, at their lines now. `previous`
+// The text's annotations on lines that are not resolved or dismissed, at their lines now. `previous`
 // has the line each was last placed at here, where an edit may have left it.
 export const placeAnnotations = (
 	annotations: readonly Annotation[],
@@ -28,14 +32,17 @@ export const placeAnnotations = (
 	previous: ReadonlyMap<string, number>,
 ): Placed[] =>
 	annotations.flatMap((annotation) => {
-		const { id, snippet, startLine, state } = annotation;
+		const { id, anchor, state } = annotation;
 		if (
-			annotation.path !== path ||
-			annotation.source !== source ||
-			state === "resolved"
+			anchor.scope !== "lines" ||
+			anchor.path !== path ||
+			sourceKey(anchor.source) !== sourceKey(source) ||
+			state === "resolved" ||
+			state === "dismissed"
 		) {
 			return [];
 		}
+		const { snippet, startLine } = anchor;
 		const near = previous.get(id) ?? startLine;
 		const found = locate(snippet, lines, near);
 		if (found === undefined && !exact) return [];

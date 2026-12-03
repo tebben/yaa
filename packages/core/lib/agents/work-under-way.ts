@@ -3,7 +3,7 @@ import type { AgentEvent } from "@yaa/contracts/agent-events";
 // What starts work in a chat, and what ends it. A session opening sends
 // `capabilities` first, which ends a resume.
 const STARTS = new Set<AgentEvent["type"]>(["prompt", "resuming"]);
-const ENDS = new Set<AgentEvent["type"]>([
+export const TURN_ENDS = new Set<AgentEvent["type"]>([
 	"capabilities",
 	"turn.end",
 	"error",
@@ -13,7 +13,7 @@ const ENDS = new Set<AgentEvent["type"]>([
 // The events that say whether work is under way: of each group, the last one
 // decides.
 export const WORK_EVENTS: readonly (readonly AgentEvent["type"][])[] = [
-	[...STARTS, ...ENDS],
+	[...STARTS, ...TURN_ENDS],
 	["agent.working"],
 	["agent.waiting"],
 ];
@@ -21,7 +21,7 @@ export const WORK_EVENTS: readonly (readonly AgentEvent["type"][])[] = [
 // Whether a turn, or a resume, runs that nothing ended.
 export const turnUnderWay = (events: readonly AgentEvent[]) => {
 	const last = events.findLast(
-		({ type }) => STARTS.has(type) || ENDS.has(type),
+		({ type }) => STARTS.has(type) || TURN_ENDS.has(type),
 	);
 	return last !== undefined && STARTS.has(last.type);
 };

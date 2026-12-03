@@ -10,8 +10,8 @@ export const createAnnotationRequests = (
 		annotations: await annotations.list(worktree),
 	}),
 	"annotations.add": async ({ worktree, draft }) => {
-		await annotations.add(worktree, draft);
-		return {};
+		const { id } = await annotations.add(worktree, draft);
+		return { id };
 	},
 	"annotations.update": async ({ worktree, id, change }) => {
 		await annotations.update(worktree, id, change);

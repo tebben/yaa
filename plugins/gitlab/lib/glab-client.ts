@@ -12,8 +12,10 @@ import {
 import * as z from "zod";
 import {
 	classifyGlabError,
+	glabDiscussionPayload,
 	glabRepoArg,
 	parseGlabAuthStatus,
+	parseGlabDiffRefs,
 	parseGlabDiscussions,
 	parseGlabIssueCounts,
 	parseGlabIssueDetail,
@@ -21,6 +23,7 @@ import {
 	parseGlabMergeRequest,
 	parseGlabMergeRequestList,
 	parseGlabPipelineJobs,
+	parseGlabReply,
 	parseGlabVersion,
 	resolveGlabIssueId,
 } from "./parsers.ts";
@@ -275,6 +278,79 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 				{ host: repo.host },
 			);
 			return { comments: parseGlabDiscussions(out) };
+		},
+		"sc.submitReview": async ({ repo, number, outcome, body, comments }) => {
+			if (outcome === "requestChanges") {
+				throw new ConnectorError(
+					"error",
+					"GitLab's API has no request for changes: publish the review as a comment",
+				);
+			}
+			const request = `projects/${encodedProject(repo)}/merge_requests/${number}`;
+			const api = (path: string, payload?: object) =>
+				runGlab(
+					[
+						"api",
+						"--hostname",
+						repo.host,
+						"--method",
+						"POST",
+						path,
+						...(payload === undefined
+							? []
+							: ["--header", "Content-Type: application/json", "--input", "-"]),
+					],
+					{
+						host: repo.host,
+						...(payload === undefined
+							? {}
+							: { input: JSON.stringify(payload) }),
+					},
+				);
+			const refs = parseGlabDiffRefs(
+				await runGlab(["api", "--hostname", repo.host, request], {
+					host: repo.host,
+				}),
+			);
+			for (const comment of comments) {
+				await api(
+					`${request}/discussions`,
+					glabDiscussionPayload(comment, refs),
+				);
+			}
+			if (body.trim() !== "") await api(`${request}/notes`, { body });
+			if (outcome === "approve") await api(`${request}/approve`);
+			return { url: refs.url };
+		},
+		"sc.replyToThread": async ({ repo, number, threadId, body }) => {
+			if (threadId === undefined) {
+				throw new ConnectorError(
+					"error",
+					"A GitLab reply needs its discussion",
+				);
+			}
+			const out = await runGlab(
+				[
+					"api",
+					"--hostname",
+					repo.host,
+					"--method",
+					"POST",
+					`projects/${encodedProject(repo)}/merge_requests/${number}/discussions/${threadId}/notes`,
+					"--field",
+					`body=${body}`,
+				],
+				{ host: repo.host },
+			);
+			// The reply's place is its thread's, which the note does not repeat.
+			return {
+				comment: parseGlabReply(out, threadId, {
+					path: "",
+					side: "new",
+					startLine: 1,
+					endLine: 1,
+				}),
+			};
 		},
 	};
 

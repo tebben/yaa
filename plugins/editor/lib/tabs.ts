@@ -14,6 +14,8 @@ export const targetKey = (target: EditorTarget): string => {
 			return JSON.stringify([kind, target.section, path]);
 		case "commit":
 			return JSON.stringify([kind, target.commit, path]);
+		case "branch":
+			return JSON.stringify([kind, target.base, path]);
 	}
 };
 
@@ -37,6 +39,7 @@ export const previewKind = (path: string): PreviewKind | undefined => {
 export const writable = (target: EditorTarget) =>
 	(target.kind === "file" && previewKind(target.path) !== "image") ||
 	target.kind === "merge" ||
+	target.kind === "branch" ||
 	(target.kind === "diff" && target.section === "unstaged");
 
 // What a tab says after its name about what it shows.
@@ -50,6 +53,8 @@ export const tabDetail = (target: EditorTarget): string | undefined => {
 			return "merge";
 		case "commit":
 			return target.commit.slice(0, 7);
+		case "branch":
+			return `since ${target.base.slice(0, 7)}`;
 	}
 };
 

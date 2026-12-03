@@ -1,12 +1,14 @@
 // The editor panel's annotations: drawn in its editors, and the one being
 // written.
 import { snippetAt } from "@yaa/contracts/annotation-anchor";
-import type { Annotation, AnnotationDraft } from "@yaa/contracts/annotations";
+import type { Annotation, LinesAnchor } from "@yaa/contracts/annotations";
+import type { ReviewView } from "@yaa/contracts/review";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { editor } from "monaco-editor/editor";
 import { tick } from "svelte";
 import {
 	type AnnotatedModel,
+	type CardActions,
 	createAnnotationLayer,
 } from "./annotation-layer.svelte.ts";
 import { selectedLines } from "./annotation-places.ts";
@@ -25,7 +27,10 @@ type AnnotationsOptions = {
 	fail(reason: unknown): void;
 };
 
-type Writing = Omit<AnnotationDraft, "text"> & {
+type Writing = {
+	anchor: LinesAnchor;
+	// A question goes to the review's agent at once.
+	ask: boolean;
 	// Takes focus back once the annotation is written.
 	editor: editor.ICodeEditor;
 };
@@ -37,6 +42,10 @@ export const createAnnotations = ({
 	fail,
 }: AnnotationsOptions) => {
 	let annotations = $state.raw<readonly Annotation[]>([]);
+	let review = $state.raw<ReviewView | null>(null);
+	panel.review.watch((next) => {
+		review = next;
+	}, fail);
 	let writing = $state.raw<Writing>();
 	let text = $state("");
 	let saving = $state(false);
@@ -49,30 +58,63 @@ export const createAnnotations = ({
 		on: editor.ICodeEditor,
 		{ model, path, source }: AnnotatedModel,
 		{ startLine, endLine }: { startLine: number; endLine: number },
+		ask = false,
 	) => {
 		writing = {
 			editor: on,
-			path,
-			source,
-			startLine,
-			endLine,
-			snippet: snippetAt(model.getLinesContent(), startLine, endLine),
+			ask,
+			anchor: {
+				scope: "lines",
+				path,
+				source,
+				startLine,
+				endLine,
+				snippet: snippetAt(model.getLinesContent(), startLine, endLine),
+			},
 		};
 		void tick().then(() => field?.focus());
 	};
 
-	for (const target of targets) {
+	const run = (task: Promise<unknown>) => {
+		task.catch(fail);
+	};
+	// The card's buttons; a question's thread is the review panel's.
+	const actions: CardActions = {
+		fix: (one) =>
+			run(
+				review === null ? panel.annotations.send() : panel.review.fix([one.id]),
+			),
+		ask: (one) => {
+			panel.annotations.select({ id: one.id, ask: true, reveal: false });
+			panel.showPanel("review.review");
+		},
+		dismiss: (one) =>
+			run(panel.annotations.update(one.id, { state: "dismissed" })),
+		open: (one) => {
+			panel.annotations.select({ id: one.id, ask: false, reveal: false });
+			panel.showPanel("review.review");
+		},
+	};
+	const layers: (ReturnType<typeof createAnnotationLayer> | undefined)[] = [];
+
+	for (const [index, target] of targets.entries()) {
 		let layer = $state.raw<ReturnType<typeof createAnnotationLayer>>();
 		$effect(() => {
 			const on = target.editor();
 			if (on === undefined) return;
-			const made = createAnnotationLayer(on, (lines) => {
-				const shown = target.text();
-				if (shown !== undefined) write(on, shown, lines);
-			});
+			const made = createAnnotationLayer(
+				on,
+				(lines) => {
+					const shown = target.text();
+					if (shown !== undefined) write(on, shown, lines);
+				},
+				actions,
+			);
 			layer = made;
+			layers[index] = made;
 			return () => {
 				layer = undefined;
+				layers[index] = undefined;
 				made.dispose();
 			};
 		});
@@ -85,20 +127,37 @@ export const createAnnotations = ({
 			const shown = target.text();
 			return on && shown ? [{ on, shown }] : [];
 		});
-	const annotate = () => {
+	const annotate = (ask: boolean) => {
 		const found = annotatable();
 		const target = found.find(({ on }) => on.hasTextFocus()) ?? found[0];
 		const selection = target?.on.getSelection();
 		if (target && selection) {
-			write(target.on, target.shown, selectedLines(selection));
+			write(target.on, target.shown, selectedLines(selection), ask);
 		}
 	};
 	// Registered only while there is a text to annotate.
 	const can = $derived(targets.some((target) => target.text() !== undefined));
 	$effect(() => {
 		if (!can) return;
-		const command = panel.commands.register("editor.annotate", annotate);
-		return () => command.dispose();
+		const commands = [
+			panel.commands.register("editor.annotate", () => annotate(false)),
+			panel.commands.register("editor.ask", () => annotate(true)),
+		];
+		return () => {
+			for (const command of commands) command.dispose();
+		};
+	});
+	// Moving through annotations in the review panel shows them here, once
+	// the diff that has them is drawn.
+	panel.annotations.watchSelected((selection) => {
+		if (selection === undefined || !selection.reveal) return;
+		let tries = 0;
+		const reveal = () => {
+			if (layers.some((layer) => layer?.reveal(selection.id))) return;
+			tries += 1;
+			if (tries < 20) setTimeout(reveal, 50);
+		};
+		reveal();
 	});
 
 	const close = () => {
@@ -109,10 +168,15 @@ export const createAnnotations = ({
 	};
 	const save = async () => {
 		if (writing === undefined || saving || text.trim() === "") return;
-		const { editor: _, ...place } = writing;
+		const { anchor, ask } = writing;
 		saving = true;
 		try {
-			await panel.annotations.add({ ...place, text });
+			const id = await panel.annotations.add({ anchor, text });
+			if (ask) {
+				await (review === null
+					? panel.annotations.send()
+					: panel.review.ask(id));
+			}
 			close();
 		} catch (error) {
 			fail(error);

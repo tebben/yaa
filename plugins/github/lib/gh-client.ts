@@ -12,13 +12,16 @@ import {
 import {
 	classifyGhError,
 	ghRepoArg,
+	ghReviewPayload,
 	parseGhAuthStatus,
 	parseGhIssueCounts,
 	parseGhIssueDetail,
 	parseGhIssueList,
 	parseGhPullRequest,
 	parseGhPullRequestList,
+	parseGhReply,
 	parseGhReviewComments,
+	parseGhSubmittedReview,
 	parseGhVersion,
 	resolveGhIssueId,
 } from "./parsers.ts";
@@ -292,6 +295,33 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 				`query=${REVIEW_THREADS_QUERY}`,
 			]);
 			return { comments: parseGhReviewComments(out) };
+		},
+		"sc.submitReview": async ({ repo, number, ...review }) => {
+			const out = await runGh(
+				[
+					"api",
+					...hostFlag(repo),
+					"--method",
+					"POST",
+					`repos/${repo.owner}/${repo.name}/pulls/${number}/reviews`,
+					"--input",
+					"-",
+				],
+				JSON.stringify(ghReviewPayload(review)),
+			);
+			return parseGhSubmittedReview(out);
+		},
+		"sc.replyToThread": async ({ repo, number, commentId, threadId, body }) => {
+			const out = await runGh([
+				"api",
+				...hostFlag(repo),
+				"--method",
+				"POST",
+				`repos/${repo.owner}/${repo.name}/pulls/${number}/comments/${commentId}/replies`,
+				"-f",
+				`body=${body}`,
+			]);
+			return { comment: parseGhReply(out, threadId) };
 		},
 	};
 

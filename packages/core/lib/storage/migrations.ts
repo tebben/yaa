@@ -232,4 +232,30 @@ export const migrations: Migrations = [
 	// 20: the issue a worktree was started from, as JSON
 	// (docs/spec/04-connectors.md).
 	"ALTER TABLE worktrees ADD COLUMN issue TEXT;",
+	// 21: an annotation's lines become one of its anchors, and it gains an
+	// author, a thread and what a review keeps; a worktree's review
+	// (docs/spec/14-review.md), as JSON.
+	`UPDATE annotations SET annotation = json_object(
+		'id', annotation ->> '$.id',
+		'anchor', json_object(
+			'scope', 'lines',
+			'path', annotation ->> '$.path',
+			'source', annotation ->> '$.source',
+			'startLine', annotation ->> '$.startLine',
+			'endLine', annotation ->> '$.endLine',
+			'snippet', annotation -> '$.snippet'
+		),
+		'author', json_object('kind', 'you'),
+		'text', annotation ->> '$.text',
+		'state', annotation ->> '$.state',
+		'stale', annotation -> '$.stale',
+		'replies', json_array(),
+		'pick', 'no',
+		'unread', json('false'),
+		'at', CAST(unixepoch('subsec') * 1000 AS INTEGER)
+	);
+	CREATE TABLE reviews (
+		worktree_id TEXT PRIMARY KEY REFERENCES worktrees (id) ON DELETE CASCADE,
+		review TEXT NOT NULL
+	) STRICT;`,
 ];

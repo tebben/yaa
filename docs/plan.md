@@ -4,7 +4,7 @@ Order matters. Each milestone ends on something usable and has an exit check: wh
 
 ## Where we stand
 
-Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 6 are done. M5 and M6 are not started (M5 now opens with reviews, proposed), apart from packaging and releases, which M3 step 15 brought forward.
+Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 6 are done. M5 is under way: reviews are built, apart from the items listed under M5. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward.
 
 Next: M4 step 7 (exit check).
 
@@ -111,16 +111,17 @@ Build order, one pull request each. A step can start once the steps it names und
 Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitLab, see their CI state, and see the worktree's tokens and agent time in the overview after it is removed.
 
 ## M5: reviews, workflows and notifications
-Reviews with an agent first (proposed, `docs/spec/14-review.md`, `docs/decisions/0091-reviews-with-an-agent.md`): branch changes, annotations with authors and threads, the review with its agent tools, a new Review panel as the report (replacing the M3 annotations list), and publishing to the change request with reviewers' comments brought in. Then the workflow engine in core with durable state, manual triggers and the runs panel, then event and sensor triggers, HITL and auto steps, guardrails for unattended runs, notifications. The "review a PR" workflow starts a review with a step instead of a prompt of its own.
+Reviews with an agent first (`docs/spec/14-review.md`, `docs/decisions/0091-reviews-with-an-agent.md`): branch changes, annotations with authors and threads, the review with its agent tools, a new Review panel as the report (replacing the M3 annotations list), and publishing to the change request with reviewers' comments brought in. Then the workflow engine in core with durable state, manual triggers and the runs panel, then event and sensor triggers, HITL and auto steps, guardrails for unattended runs, notifications. The "review a PR" workflow starts a review with a step instead of a prompt of its own.
 
-Build order for reviews, one pull request each (proposed). A step can start once the steps it names under "after" are merged.
+Reviews are built, in one pull request instead of the five steps planned: branch changes with the `base` annotation source; annotation authors, threads, file and change anchors and the dismissed state, with their migration; the review store, the review tools on the `yaa` MCP server, `review.prompt` and the start card; the Review panel with its keys, the editor's cards, Ask from the editor and the report; publishing through `sc.submitReview` and `sc.replyToThread` on GitHub, GitLab and the fake connector, and reviewers' comments as annotations. The fake agent has scripted review, ask, fix and re-review turns that call the tools, and the smoke test starts a review with it and sends the findings to fix.
 
-1. Branch changes (`docs/spec/06-git-review-pr.md`): the base as a pure function of the target and the merge-base, the git panel's Branch changes section, diffs from the base, and the `base` annotation source with re-anchoring against it.
-2. Annotation threads, after 1: the author, replies, file and change anchors, and the dismissed state in contracts, core and the plugin API; the editor draws a thread under its lines with a reply field; next and previous annotation keys; the review message names authors and threads. Migration for stored annotations.
-3. The review, after 2: the review store in core, the reference read from the change request and the worktree's issue, the review tools on the `yaa` MCP server with anchor checks, `review.prompt` and its Review settings page, the start card and Start review from the request row, the pull request panel and the palette. The fake agent gets a scripted turn that calls the tools, so the demo project shows a review without a real agent.
-4. The Review panel, after 3, replacing the M3 annotations list and its keys: head, filters, grouping, rows that unfold into cards, Fix, Ask, Dismiss, Apply for suggested changes, Re-review, the editor's selection kept in step, Ask from the editor and the git panel, and the report as a live read-only document. The report is a pure function with tests.
-5. Publishing and reviewers' comments, after 4: `sc.submitReview` and `sc.replyToThread` in the source-control protocol, implemented by GitHub, GitLab and the fake connector; the publish step at the panel's foot with what goes inline and why the rest does not; reviewers' comments in as annotations through the polling cache, and replies out.
-6. Exit check for reviews, after 5: the smoke test starts a review on the demo project's request with the fake agent, dismisses one finding, asks about another, and publishes to the fake connector.
+Still to build for reviews (proposed):
+
+1. Entry points: Review on the overview's request row, which also opens the Review view and the start card, and Review this branch in the pull request panel; the Review view preset of `docs/spec/01-ui-layout-theming.md`.
+2. Keys and places: `]a` and `[a` in vim normal mode, Ask on a file in the git panel, and untracked files in branch changes.
+3. The start card's model picker, the active chat's agent as its default, and the offer to switch on the `yaa` server when it is off.
+4. The report in the editor's read view, and Generate for the publish summary.
+5. Exit check, after 1: the smoke test starts a review on the demo project's request, dismisses one finding, asks about another, and publishes to the fake connector.
 
 Exit: review a pull request from the overview with an agent against its issue, go through its findings in the panel and the editor, have the agent fix one, and publish a review with two inline comments; then the "review a PR" example workflow runs from a manual trigger and survives an app restart while waiting for approval.
 

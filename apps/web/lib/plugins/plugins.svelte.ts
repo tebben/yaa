@@ -48,6 +48,7 @@ import {
 	overviewScope,
 } from "./project-panel-context.ts";
 import { createSectionContext, SECTION_SCOPE } from "./section-context.ts";
+import { createSelectedAnnotations } from "./selected-annotations.ts";
 import { createShownFiles } from "./shown-files.ts";
 import { createViewMounts } from "./view-mounts.svelte.ts";
 import { createViewWorktrees } from "./view-worktree.ts";
@@ -172,6 +173,7 @@ export const createPlugins = ({
 	let terminalPanel: string | undefined;
 	const shownTerminals = createPanelHandlers<string>();
 	const shownFiles = createShownFiles();
+	const selectedAnnotations = createSelectedAnnotations();
 	// Reactive state for the Plugin Manager panel.
 	let coreState = $state.raw<PluginsState>({
 		plugins: [],
@@ -555,6 +557,8 @@ export const createPlugins = ({
 							frame,
 							providers,
 							shownFiles,
+							selectedAnnotations,
+							showPanel: (panel) => goToPanel(id, panel),
 							kind,
 							declared: declared(manifest, "panel", kind),
 						}),

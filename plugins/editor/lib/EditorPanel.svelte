@@ -57,7 +57,7 @@ const showsText = $derived(
 		class={["code", { hidden: !showsText, result: kind === "merge" }]}
 		{@attach editor.view.attach}
 	></div>
-	{#if kind === "diff" || kind === "commit"}
+	{#if kind === "diff" || kind === "commit" || kind === "branch"}
 		<div class="code" {@attach editor.diffView.attach}></div>
 		{#if editor.diffProblem}
 			<p class="note">{editor.diffProblem}</p>

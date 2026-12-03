@@ -111,6 +111,11 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 				generateMessage: async (hint) =>
 					(await client.request("git.generateMessage", { worktree, hint }))
 						.message,
+				branchChanges: (target) =>
+					client.request("git.branchChanges", {
+						worktree,
+						...(target === undefined ? {} : { target }),
+					}),
 				branchSubjects: async (target) =>
 					(await client.request("git.branchSubjects", { worktree, target }))
 						.subjects,

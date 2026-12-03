@@ -133,3 +133,46 @@ describe("fake-connector scripted store", () => {
 		expect(edited.issue.title).toBe("Updated title");
 	});
 });
+
+describe("publishing a review", () => {
+	it("posts comments as the signed-in user and refuses approving one's own", async () => {
+		const store = createScriptedStore(() => 1000);
+		const comments = [
+			{ path: "a.ts", side: "new", startLine: 1, endLine: 1, body: "x" },
+		] as const;
+		expect(() =>
+			store["sc.submitReview"]({
+				repo,
+				number: 12,
+				headSha: "h",
+				outcome: "approve",
+				body: "",
+				comments: [...comments],
+			}),
+		).toThrow("your own");
+		const { url } = await store["sc.submitReview"]({
+			repo,
+			number: 11,
+			headSha: "h",
+			outcome: "approve",
+			body: "Fine",
+			comments: [...comments],
+		});
+		expect(url).toContain("/pull/11#pullrequestreview-");
+		const { comments: posted } = await store["sc.getReviewComments"]({
+			repo,
+			number: 11,
+		});
+		expect(posted).toMatchObject([{ author: "demo-user", body: "x" }]);
+		const { comment } = await store["sc.replyToThread"]({
+			repo,
+			number: 11,
+			commentId: posted[0]?.id ?? "",
+			body: "Thanks",
+		});
+		expect(comment).toMatchObject({
+			threadId: posted[0]?.threadId,
+			body: "Thanks",
+		});
+	});
+});

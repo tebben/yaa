@@ -224,6 +224,17 @@ export const coreSettings = {
 		required: true,
 		multiline: true,
 	}),
+	// How an agent reviews a branch (docs/spec/14-review.md). Core adds the
+	// review's facts below it.
+	"review.prompt": textSetting({
+		title: "Review instructions",
+		description:
+			"What Start review asks the agent to do. The base, the diff command, the commits, the reference and the findings so far follow it.",
+		default:
+			"Review this branch as a careful senior reviewer, on three axes that you report side by side and never rank against each other.\n\nSpec: compare the change with what it was meant to do. Report what the reference asks for that is missing or only partly done, what was built that it did not ask for, and what looks done but is wrong. Quote the line of the reference each finding rests on. Without a reference, look for one yourself: issue keys in the commit messages, read through the tracker, and spec or plan files in the repository that match the branch. Name what you used in the summary as found. Finding none, skip this axis.\n\nStandards: report each place the diff breaks a rule the repository writes down, in AGENTS.md, CLAUDE.md, CONTRIBUTING.md, coding-standard files and the files they point to, naming the file and the rule. Then the baseline smells, always as judgement calls: mysterious name, duplicated code, feature envy, data clumps, primitive obsession, repeated switches, shotgun surgery, divergent change, speculative generality, message chains, middle man, refused bequest. The repository's rules win over the baseline. Skip what a linter or formatter enforces.\n\nCorrectness: report bugs a reader can show from the diff, with the input that breaks it.\n\nGive each finding a weight: must for a bug, a broken rule or a missing requirement; could for a judgement call. Anchor it to the lines it is about, on the new side unless the lines were removed. Where the fix is small, give the replacement lines as a suggested change. Run the axes as parallel sub-agents if you can.\n\nWrite every finding with review_add_finding and the summary with review_set_summary; read the review first with review_context. Do not change files. Keep your chat reply to one line: how many findings per axis.",
+		required: true,
+		multiline: true,
+	}),
 	// The key `leader` stands for in keybindings
 	// (docs/spec/01-ui-layout-theming.md, Leader menu).
 	"keyboard.leader": keySetting({
@@ -328,6 +339,7 @@ export const coreSettings = {
 			"ctrl+shift+v",
 			"ctrl+alt+o",
 			"ctrl+shift+a",
+			"ctrl+shift+q",
 			"ctrl+enter",
 		],
 	}),
@@ -434,6 +446,13 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 				keys: ["generate.requestModel", "generate.requestPrompt"],
 			},
 		],
+	},
+	{
+		id: "review",
+		title: "Review",
+		description:
+			"How an agent reviews a branch against its spec and the repository's rules.",
+		groups: [{ title: "Instructions", keys: ["review.prompt"] }],
 	},
 	{
 		id: "keyboard",

@@ -1,0 +1,48 @@
+import type { CoreProtocol } from "@yaa/contracts/core-protocol";
+import type { reviewRequests } from "@yaa/contracts/review";
+import type { Handlers } from "@yaa/contracts/server";
+import type { Reviews } from "./reviews.ts";
+
+const done = {};
+
+export const createReviewRequests = (
+	reviews: Reviews,
+): Pick<Handlers<CoreProtocol>, keyof typeof reviewRequests> => ({
+	"review.get": async ({ worktree }) => ({ review: reviews.get(worktree) }),
+	"review.prepare": ({ worktree }) => reviews.prepare(worktree),
+	"review.start": async ({ worktree, provider, references, focus, skill }) => {
+		await reviews.start(worktree, { provider, references, focus, skill });
+		return done;
+	},
+	"review.reference": async ({ worktree, reference }) => {
+		await reviews.addReference(worktree, reference);
+		return done;
+	},
+	"review.ask": async ({ worktree, id, text }) => {
+		await reviews.ask(worktree, id, text);
+		return done;
+	},
+	"review.fix": async ({ worktree, ids }) => {
+		await reviews.fix(worktree, ids);
+		return done;
+	},
+	"review.rereview": async ({ worktree }) => {
+		await reviews.rereview(worktree);
+		return done;
+	},
+	"review.rebase": async ({ worktree }) => {
+		await reviews.rebase(worktree);
+		return done;
+	},
+	"review.plan": ({ worktree, ids }) => reviews.plan(worktree, ids),
+	"review.publish": ({ worktree, ids, verdict, body }) =>
+		reviews.publish(worktree, ids, verdict, body),
+	"review.replyToHost": async ({ worktree, id, text }) => {
+		await reviews.replyToHost(worktree, id, text);
+		return done;
+	},
+	"review.syncComments": async ({ worktree }) => {
+		await reviews.syncComments(worktree);
+		return done;
+	},
+});

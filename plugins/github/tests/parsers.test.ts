@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
 	classifyGhError,
 	ghRepoArg,
+	ghReviewPayload,
 	parseGhAuthStatus,
 	parseGhIssueCounts,
 	parseGhIssueDetail,
 	parseGhPullRequest,
+	parseGhReply,
 	parseGhReviewComments,
 	parseGhVersion,
 	resolveGhIssueId,
@@ -202,5 +204,62 @@ describe("github parsers", () => {
 		);
 		expect(classifyGhError("gh auth login required", "").kind).toBe("auth");
 		expect(classifyGhError("HTTP 404: Not Found", "").kind).toBe("not-found");
+	});
+});
+
+describe("ghReviewPayload", () => {
+	it("posts the comments on the right side with a range when they span lines", () => {
+		expect(
+			ghReviewPayload({
+				headSha: "abc",
+				outcome: "requestChanges",
+				body: "Summary",
+				comments: [
+					{ path: "a.ts", side: "new", startLine: 3, endLine: 5, body: "x" },
+					{ path: "b.ts", side: "old", startLine: 2, endLine: 2, body: "y" },
+				],
+			}),
+		).toEqual({
+			commit_id: "abc",
+			event: "REQUEST_CHANGES",
+			body: "Summary",
+			comments: [
+				{
+					path: "a.ts",
+					body: "x",
+					line: 5,
+					side: "RIGHT",
+					start_line: 3,
+					start_side: "RIGHT",
+				},
+				{ path: "b.ts", body: "y", line: 2, side: "LEFT" },
+			],
+		});
+	});
+});
+
+describe("parseGhReply", () => {
+	it("reads the reply into the thread it answers", () => {
+		const reply = parseGhReply(
+			JSON.stringify({
+				id: 7,
+				user: { login: "ann" },
+				body: "Done",
+				path: "a.ts",
+				line: 4,
+				side: "RIGHT",
+				created_at: "2026-01-01T00:00:00Z",
+				html_url: "https://github.com/o/r/pull/1#discussion_r7",
+			}),
+			"T1",
+		);
+		expect(reply).toMatchObject({
+			id: "7",
+			threadId: "T1",
+			author: "ann",
+			side: "new",
+			startLine: 4,
+			endLine: 4,
+		});
 	});
 });

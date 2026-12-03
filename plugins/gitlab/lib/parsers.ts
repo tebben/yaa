@@ -8,6 +8,7 @@ import type {
 	ChangeRequestState,
 	CheckJob,
 	CheckStatus,
+	DraftReviewComment,
 	Mergeability,
 	RepoTarget,
 	ReviewComment,
@@ -489,4 +490,63 @@ export const resolveGlabIssueId = (input: string): string => {
 		);
 	}
 	return cleaned;
+};
+
+const glabDiffRefs = z.object({
+	diff_refs: z.object({
+		base_sha: z.string(),
+		start_sha: z.string(),
+		head_sha: z.string(),
+	}),
+	web_url: z.string(),
+});
+
+// What a merge request's comments are placed against: its diff's commits,
+// and its page.
+export const parseGlabDiffRefs = (stdout: string) => {
+	const { diff_refs, web_url } = glabDiffRefs.parse(JSON.parse(stdout));
+	return { ...diff_refs, url: web_url };
+};
+
+// The body of the call that starts a discussion on a line of the diff.
+// GitLab places a comment on one line, the last of its range.
+export const glabDiscussionPayload = (
+	{ path, side, endLine, body }: DraftReviewComment,
+	refs: { base_sha: string; start_sha: string; head_sha: string },
+) => ({
+	body,
+	position: {
+		position_type: "text",
+		base_sha: refs.base_sha,
+		start_sha: refs.start_sha,
+		head_sha: refs.head_sha,
+		old_path: path,
+		new_path: path,
+		...(side === "old" ? { old_line: endLine } : { new_line: endLine }),
+	},
+});
+
+const glabNote = z.object({
+	id: z.union([z.number(), z.string()]),
+	author: z.object({ username: z.string() }).nullable().optional(),
+	body: z.string(),
+	created_at: z.string(),
+});
+
+// A reply as GitLab returns it, in the discussion it was posted to.
+export const parseGlabReply = (
+	stdout: string,
+	threadId: string,
+	place: Pick<ReviewComment, "path" | "side" | "startLine" | "endLine">,
+): ReviewComment => {
+	const note = glabNote.parse(JSON.parse(stdout));
+	return {
+		id: String(note.id),
+		threadId,
+		author: note.author?.username ?? "unknown",
+		body: note.body,
+		...place,
+		resolved: false,
+		createdAt: timestamp(note.created_at) ?? 0,
+	};
 };

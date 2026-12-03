@@ -357,6 +357,13 @@ export const createAgentSessions = ({
 				[...chats].findLast(([, chat]) => chat.worktree === worktree)?.[0]
 			);
 		},
+		// Whether the chat is in a turn.
+		working: (id: string): boolean => {
+			const chat = chats.get(id);
+			return chat !== undefined && workUnderWay(chat.events);
+		},
+		// The chat's provider; undefined for a chat that is gone.
+		provider: (id: string): string | undefined => chats.get(id)?.provider,
 		// Whether a chat of the worktree is in a turn.
 		busy: (worktree: string): boolean =>
 			[...chats.values()].some(

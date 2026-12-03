@@ -11,6 +11,7 @@ import { pluginId } from "./plugin-manifest.ts";
 import { pluginsState } from "./plugins.ts";
 import { projectEvents, projectRequests } from "./project-protocol.ts";
 import { place } from "./projects.ts";
+import { reviewEvents, reviewRequests } from "./review.ts";
 import { settingChange, settingsState } from "./settings.ts";
 import { terminalEvents, terminalRequests } from "./terminal-protocol.ts";
 import { updateEvents, updateRequests } from "./updates.ts";
@@ -27,6 +28,7 @@ export const coreProtocol = defineProtocol({
 		...terminalRequests,
 		...agentRequests,
 		...annotationRequests,
+		...reviewRequests,
 		...worktreeRequests,
 		...gitRequests,
 		...updateRequests,
@@ -153,6 +155,7 @@ export const coreProtocol = defineProtocol({
 		...terminalEvents,
 		...agentEvents,
 		...annotationEvents,
+		...reviewEvents,
 		...worktreeEvents,
 		...gitEvents,
 		...updateEvents,

@@ -8,13 +8,15 @@ import type { PickTarget, PluginBuild } from "@yaa/contracts/process-control";
 import type { Port } from "@yaa/contracts/protocol";
 import { coreSettings } from "@yaa/contracts/settings";
 import type { UpdateState } from "@yaa/contracts/updates";
-import { createPluginTools } from "./agent-tools/plugin-tools.ts";
+import { pluginTools } from "./agent-tools/plugin-tools.ts";
 import { createToolServer } from "./agent-tools/tool-server.ts";
+import { createYaaTools } from "./agent-tools/yaa-tools.ts";
 import { createAgentContext } from "./agents/agent-context.ts";
 import { createAgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
 import { createOneShot } from "./agents/one-shot.ts";
 import { createScratchAgents } from "./agents/scratch-agents.ts";
+import { TURN_ENDS } from "./agents/work-under-way.ts";
 import { createAnnotations } from "./annotations/annotations.ts";
 import { createConnectorsService } from "./connectors/connectors-service.ts";
 import { createMergeWatcher } from "./connectors/merge-watcher.ts";
@@ -30,6 +32,10 @@ import { createRecentLogs } from "./log/recent-logs.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
 import { createProjects } from "./projects/projects.ts";
 import { createWorktrees } from "./projects/worktrees.ts";
+import { createReviewHost } from "./review/review-host.ts";
+import { hasReviewSkill } from "./review/review-skill.ts";
+import { reviewTools } from "./review/review-tools.ts";
+import { createReviews } from "./review/reviews.ts";
 import { createTextSearch } from "./search/text-search.ts";
 import { createAppSettings } from "./settings/app-settings.ts";
 import { resolveKeybindings } from "./settings/resolve-keybindings.ts";
@@ -47,6 +53,7 @@ import { createPluginAppStore } from "./storage/plugin-app-store.ts";
 import { createPluginProjectStore } from "./storage/plugin-project-store.ts";
 import { createPluginStore } from "./storage/plugin-store.ts";
 import { createProjectConnectorStore } from "./storage/project-connector-store.ts";
+import { createReviewStore } from "./storage/review-store.ts";
 import {
 	createSecretStore,
 	type SecretCipher,
@@ -175,7 +182,10 @@ export const startCore = ({
 		log,
 		agentLog: createLogger(write, "agent"),
 		// Sessions emit only after a client starts one, once `server` exists.
-		emit: (event) => server.emit("agent.event", event),
+		emit: (event) => {
+			server.emit("agent.event", event);
+			if (TURN_ENDS.has(event.event.type)) reviews.turnEnded(event.sessionId);
+		},
 		activated: (worktree, sessionId) =>
 			server.emit("agent.activated", { worktree, sessionId }),
 	});
@@ -229,6 +239,11 @@ export const startCore = ({
 			return content.kind === "text" ? content.text : undefined;
 		},
 		async send(id, text) {
+			// A review's chat takes them, queued while its turn runs.
+			if (reviews.has(id)) {
+				await reviews.send(id, text, []);
+				return;
+			}
 			const chat = agents.active(id);
 			if (chat === undefined) {
 				throw new Error("Start a chat to send the annotations to");
@@ -337,16 +352,88 @@ export const startCore = ({
 		},
 	});
 	process.on("exit", connectors.shutdown);
+	const projectOf = (id: string) => {
+		for (const project of projects.list()) {
+			const found = project.worktrees.find((one) => one.id === id);
+			if (found !== undefined) return { project, worktree: found };
+		}
+		throw new Error(`No worktree ${id}`);
+	};
+	const providerTitle = (provider: string) =>
+		plugins.plugins
+			.flatMap((plugin) => plugin.contributes.providers)
+			.find(({ id }) => id === provider)?.title ?? provider;
+	const reviews = createReviews({
+		store: createReviewStore(db),
+		annotations,
+		worktree(id) {
+			const { project, worktree: found } = projectOf(id);
+			return {
+				path: found.path,
+				target: project.defaultBranch,
+				issue:
+					found.issue === undefined
+						? undefined
+						: {
+								key: found.issue.key,
+								title: found.issue.title,
+								url: found.issue.url,
+							},
+				bypass:
+					(found.permissionMode ??
+						settings.current().values["agents.permissionMode"]) === "allow",
+			};
+		},
+		git: {
+			branchChanges: git.branchChanges,
+			subjectsSince: git.subjectsSince,
+			diffBetween: git.diffBetween,
+			commitOf: git.commitOf,
+			async read(dir, source, path) {
+				const content = await (source === "worktree"
+					? readText(dir, path)
+					: git.read(dir, source, path));
+				return content.kind === "text" ? content.text : undefined;
+			},
+		},
+		host: createReviewHost({
+			connectors,
+			project: (id) => {
+				const { project, worktree: found } = projectOf(id);
+				return { project, branch: found.branch };
+			},
+		}),
+		agents: {
+			start: (id, provider) => agents.start(id, provider),
+			prompt: (chat, text) => agents.prompt(chat, text, []),
+			working: agents.working,
+			provider: agents.provider,
+			name: providerTitle,
+		},
+		instructions: () =>
+			coreSettings["review.prompt"].parse(
+				settings.current().values["review.prompt"],
+			),
+		skill: hasReviewSkill,
+		// Changes only follow a client's request or an agent's tool call, once
+		// `server` exists.
+		changed: (id, review) =>
+			server.emit("review.changed", { worktree: id, review }),
+		failed: (id, what, error) =>
+			log.forWorktree(id).warn(`${what} failed`, errorData(error)),
+	});
 	const toolServer = createToolServer({
 		bridge: mcpBridge,
-		tools: () =>
-			createPluginTools({
+		tools: createYaaTools([
+			pluginTools({
 				userDir: userPluginsDir,
 				modulesDir: pluginBuild.modulesDir,
 				check: (id) => plugins.check(userPluginsDir, id),
 				loaded: () => plugins.plugins.map(({ id }) => id),
 				logs: () => recentLogs.list().records.map(({ record }) => record),
 			}),
+			reviewTools(reviews),
+		]),
 		log,
 	});
 	process.on("exit", toolServer.shutdown);
@@ -405,6 +492,7 @@ export const startCore = ({
 		connectors,
 		agentInspector,
 		annotations,
+		reviews,
 		generate,
 		agentContext,
 		log,
