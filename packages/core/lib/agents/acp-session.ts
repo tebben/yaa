@@ -400,19 +400,17 @@ export const openAcpSession = async ({
 		const { blocks, sent } = promptContent(text, attachments, { images });
 		running = true;
 		emit({ type: "prompt", text, attachments: sent });
-		agent
-			.request("session/prompt", { sessionId, prompt: blocks })
-			.then(
-				({ stopReason, usage }) =>
-					emit({ type: "turn.end", stopReason, tokens: turnTokens(usage) }),
-				(error: unknown) => {
-					if (connection.signal.aborted) return;
-					emit({ type: "error", message: errorMessage(error) });
-				},
-			)
-			.finally(() => {
+		agent.request("session/prompt", { sessionId, prompt: blocks }).then(
+			({ stopReason, usage }) => {
 				running = false;
-			});
+				emit({ type: "turn.end", stopReason, tokens: turnTokens(usage) });
+			},
+			(error: unknown) => {
+				running = false;
+				if (connection.signal.aborted) return;
+				emit({ type: "error", message: errorMessage(error) });
+			},
+		);
 	};
 
 	return {
