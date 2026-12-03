@@ -1,29 +1,29 @@
 <script lang="ts">
-import { Button, TextArea } from "@yaa/ui";
-import type { createIssuePanel } from "./issue-panel.svelte.ts";
+import Button from "./Button.svelte";
+import TextArea from "./TextArea.svelte";
 
-// Where a comment is written; Ctrl Enter posts it.
-let { issues }: { issues: ReturnType<typeof createIssuePanel> } = $props();
+// Where a comment on an issue is written; the button, or its key, posts it.
+let {
+	value = $bindable(""),
+	busy,
+	onpost,
+}: { value?: string; busy: boolean; onpost: () => void } = $props();
 </script>
 
 <form
 	class="comment"
 	onsubmit={(event) => {
 		event.preventDefault();
-		issues.postComment();
+		onpost();
 	}}
 >
-	<TextArea
-		placeholder="Comment"
-		aria-label="Comment"
-		bind:value={() => issues.comment, (text) => (issues.comment = text ?? "")}
-	/>
+	<TextArea placeholder="Comment" aria-label="Comment" bind:value />
 	<div class="foot">
 		<Button
 			type="submit"
 			variant="primary"
 			title="Ctrl Enter"
-			disabled={issues.busy || issues.comment.trim() === ""}
+			disabled={busy || value.trim() === ""}
 			>Comment</Button
 		>
 	</div>

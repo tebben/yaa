@@ -1,10 +1,11 @@
 <script lang="ts">
 import { mergeMethod } from "@yaa/contracts/source-control";
-import { type Option, Select } from "@yaa/ui";
+import { type Option, Select, TextField } from "@yaa/ui";
 import type { Snippet } from "svelte";
 import {
 	MERGE_METHOD_LABELS,
 	readChoices,
+	readFields,
 } from "../overview/connector-choices.ts";
 import type { ProjectConnectors } from "../overview/index.ts";
 
@@ -18,6 +19,12 @@ let {
 
 const config = $derived(connectors.config(project));
 const choices = $derived(config && readChoices(config));
+// What the chosen tracker asks of the project, and what the project has said.
+const tracker = $derived(connectors.trackerOf(project));
+const fields = $derived(tracker?.projectFields ?? []);
+const fieldValues = $derived(
+	tracker && config ? readFields(config, tracker) : {},
+);
 const defaultBranch = $derived(connectors.defaultBranch(project) ?? "");
 const trackers = $derived<Option[]>([
 	{ value: "", label: "None" },
@@ -52,7 +59,7 @@ const targets = $derived<Option[]>([
 	<section class="flex flex-col gap-2">
 		<h2 class="px-3 font-medium text-text">Issues</h2>
 		<div class="divide-y divide-border rounded-panel bg-menu">
-			{#snippet tracker()}
+			{#snippet trackerControl()}
 				<Select
 					label="Issue tracker"
 					value={choices.tracker ?? ""}
@@ -64,8 +71,29 @@ const targets = $derived<Option[]>([
 			{@render row(
 				"Issue tracker",
 				"Where the project's issues are. Its panel joins the overview.",
-				tracker,
+				trackerControl,
 			)}
+			{#if tracker}
+				{#each fields as field (field.key)}
+					{#snippet fieldControl()}
+						<div class="w-field">
+							<TextField
+								aria-label={field.label}
+								placeholder={field.placeholder}
+								value={fieldValues[field.key] ?? ""}
+								onchange={(event) =>
+									connectors.setField(
+										project,
+										tracker.id,
+										field.key,
+										event.currentTarget.value,
+									)}
+							/>
+						</div>
+					{/snippet}
+					{@render row(field.label, field.description, fieldControl)}
+				{/each}
+			{/if}
 		</div>
 	</section>
 	<section class="flex flex-col gap-2">

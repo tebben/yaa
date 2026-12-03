@@ -5,7 +5,11 @@ import type { Project } from "@yaa/contracts/projects";
 import type { MergeMethod } from "@yaa/contracts/source-control";
 import { SvelteMap } from "svelte/reactivity";
 import type { CoreClient } from "../core-connection.ts";
-import { eligibleTrackers, withChoice } from "./connector-choices.ts";
+import {
+	eligibleTrackers,
+	projectFieldKey,
+	withChoice,
+} from "./connector-choices.ts";
 
 type ProjectConnectorsOptions = {
 	client: CoreClient;
@@ -117,6 +121,13 @@ export const createProjectConnectors = ({
 			change(id, { kind: "method", method }),
 		setTarget: (id: string, branch: string | undefined) =>
 			change(id, { kind: "target", branch }),
+		// One of the fields the chosen tracker asks of the project.
+		setField: (id: string, connector: string, key: string, text: string) =>
+			change(id, {
+				kind: "field",
+				name: projectFieldKey(connector, key),
+				text,
+			}),
 	};
 };
 

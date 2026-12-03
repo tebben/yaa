@@ -1,5 +1,5 @@
+export { adfToMarkdown } from "./lib/adf.ts";
 export {
-	adfToPlainText,
 	buildJql,
 	mapStatusCategory,
 	normalizeSiteUrl,
@@ -10,5 +10,4 @@ export {
 	parseJiraUsers,
 	plainTextToAdf,
 	resolveJiraKey,
-	summarizeJiraStatuses,
 } from "./lib/parsers.ts";

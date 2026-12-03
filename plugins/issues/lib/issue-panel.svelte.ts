@@ -5,7 +5,7 @@ import {
 } from "@yaa/contracts/issue-tracker";
 import type { Disposable, ResultOut } from "@yaa/contracts/protocol";
 import type { PanelContext, TypedCacheSnapshot } from "@yaa/plugin-api/ui";
-import { type Absence, absenceOf } from "../absence.ts";
+import { type Absence, absenceOf } from "@yaa/ui";
 import { isClosed } from "../issues.ts";
 
 type Read = ResultOut<typeof gitIssuesProtocol, "issues.get">;

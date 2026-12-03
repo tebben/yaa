@@ -36,7 +36,8 @@ const addToDatabase = async (
 		createProjectConnectorStore(db).set(added.project.id, {
 			sourceControl: "fake-connector",
 			issueTracker: "fake-connector",
-			config: {},
+			// What the fake Jira shows once it is chosen as the tracker.
+			config: { "fake-connector.jira.projectKeys": "APP" },
 		});
 		const worktrees = createWorktrees({
 			db,

@@ -152,6 +152,17 @@ const connectorFormField = z.strictObject({
 	required: z.boolean().default(true),
 });
 
+// A choice an issue tracker asks of each project, such as the Jira project
+// keys its panel reads. The project's page in the settings screen shows it
+// as a text field, and core keeps its value with the project's connector
+// choices under `<connector id>.<key>`.
+const connectorProjectField = z.strictObject({
+	key: z.string().min(1),
+	label: z.string().min(1),
+	description: z.string().min(1),
+	placeholder: z.string().exactOptional(),
+});
+
 // How a user signs in to a connector.
 const connectorAuth = z.discriminatedUnion("kind", [
 	z.strictObject({
@@ -184,6 +195,8 @@ const pluginConnector = z.strictObject({
 	issuePanels: z
 		.strictObject({ project: z.string().min(1), worktree: z.string().min(1) })
 		.exactOptional(),
+	// For an issue tracker: what it asks of each project.
+	projectFields: z.array(connectorProjectField).exactOptional(),
 });
 
 // The plugin's page of the settings screen: its settings, keyed
@@ -325,34 +338,58 @@ export const pluginManifest = z
 			providerIds.add(id);
 		});
 		const connectorIds = new Set<string>();
-		connectors.forEach(({ id, categories, terms, issuePanels }, index) => {
-			const path = ["contributes", "connectors", index, "id"];
-			if (!ownId(manifest.id, id)) {
-				issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
-			}
-			if (connectorIds.has(id)) {
-				issue(path, `Connector ${id} is listed twice`);
-			}
-			connectorIds.add(id);
-			if (new Set(categories).size !== categories.length) {
-				issue(
-					["contributes", "connectors", index, "categories"],
-					"Connector categories must be unique",
-				);
-			}
-			if (terms !== undefined && !categories.includes("source-control")) {
-				issue(
-					["contributes", "connectors", index, "terms"],
-					"Terms apply only to source-control connectors",
-				);
-			}
-			if (issuePanels !== undefined && !categories.includes("issue-tracker")) {
-				issue(
-					["contributes", "connectors", index, "issuePanels"],
-					"Issue panels apply only to issue-tracker connectors",
-				);
-			}
-		});
+		connectors.forEach(
+			({ id, categories, terms, issuePanels, projectFields }, index) => {
+				const path = ["contributes", "connectors", index, "id"];
+				if (!ownId(manifest.id, id)) {
+					issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
+				}
+				if (connectorIds.has(id)) {
+					issue(path, `Connector ${id} is listed twice`);
+				}
+				connectorIds.add(id);
+				if (new Set(categories).size !== categories.length) {
+					issue(
+						["contributes", "connectors", index, "categories"],
+						"Connector categories must be unique",
+					);
+				}
+				if (terms !== undefined && !categories.includes("source-control")) {
+					issue(
+						["contributes", "connectors", index, "terms"],
+						"Terms apply only to source-control connectors",
+					);
+				}
+				if (
+					issuePanels !== undefined &&
+					!categories.includes("issue-tracker")
+				) {
+					issue(
+						["contributes", "connectors", index, "issuePanels"],
+						"Issue panels apply only to issue-tracker connectors",
+					);
+				}
+				if (
+					projectFields !== undefined &&
+					!categories.includes("issue-tracker")
+				) {
+					issue(
+						["contributes", "connectors", index, "projectFields"],
+						"Project fields apply only to issue-tracker connectors",
+					);
+				}
+				if (
+					projectFields !== undefined &&
+					new Set(projectFields.map(({ key }) => key)).size !==
+						projectFields.length
+				) {
+					issue(
+						["contributes", "connectors", index, "projectFields"],
+						"Project field keys must be unique",
+					);
+				}
+			},
+		);
 		const settingKeys = new Set<string>();
 		manifest.contributes.settings?.groups.forEach(({ settings }, group) => {
 			for (const [key, spec] of Object.entries(settings)) {

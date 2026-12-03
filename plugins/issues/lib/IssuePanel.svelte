@@ -1,10 +1,7 @@
 <script lang="ts">
 import type { PanelProps } from "@yaa/plugin-api/ui";
-import { Markdown } from "@yaa/ui";
+import { CommentBox, IssueAbsence, IssueComments, Markdown } from "@yaa/ui";
 import { untrack } from "svelte";
-import AbsenceCard from "./AbsenceCard.svelte";
-import CommentForm from "./CommentForm.svelte";
-import Comments from "./Comments.svelte";
 import IssueEditor from "./IssueEditor.svelte";
 import IssueHeader from "./IssueHeader.svelte";
 import { createIssuePanel } from "./issue-panel.svelte.ts";
@@ -30,19 +27,23 @@ const absence = $derived(issues.absence);
 				{:else}
 					<p class="muted">No description.</p>
 				{/if}
-				<Comments comments={issue.comments} />
+				<IssueComments comments={issue.comments} />
 			{/if}
 		</div>
 		{#if issues.problem}
 			<p class="problem" role="alert">{issues.problem}</p>
 		{/if}
 		{#if !issues.editing}
-			<CommentForm {issues} />
+			<CommentBox
+				bind:value={() => issues.comment, (text) => (issues.comment = text)}
+				busy={issues.busy}
+				onpost={issues.postComment}
+			/>
 		{/if}
 	{:else if absence?.kind === "loading"}
 		<p class="muted note">Reading the issue…</p>
 	{:else if absence}
-		<AbsenceCard {absence} onsignin={issues.signIn} />
+		<IssueAbsence {absence} onsignin={issues.signIn} />
 	{/if}
 </section>
 

@@ -9,8 +9,8 @@ import type {
 	ProjectSnapshot,
 	TypedCacheSnapshot,
 } from "@yaa/plugin-api/ui";
-import { type Absence, absenceOf } from "../absence.ts";
-import { type IssueFilter, matchesIssue, worktreeOfIssue } from "../issues.ts";
+import { type Absence, absenceOf, worktreeOfIssue } from "@yaa/ui";
+import { type IssueFilter, matchesIssue } from "../issues.ts";
 
 type IssueState = "open" | "closed";
 type Listed = ResultOut<typeof gitIssuesProtocol, "issues.list">;

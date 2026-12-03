@@ -263,7 +263,6 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 				title: "Support case-insensitive search",
 				description:
 					"Line search in `src/lib/search.ts` should match regardless of letter case.",
-				descriptionFormat: "markdown",
 				state: "open",
 				stateCategory: "in-progress",
 				assignee: "demo-user",
@@ -275,7 +274,6 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 						id: "ic-1",
 						author: "ann",
 						body: "Let's make sure empty queries still behave predictably.",
-						bodyFormat: "markdown",
 						createdAt: startedAt - 7_200_000,
 					},
 				],
@@ -289,7 +287,6 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 				key: "DEMO-2",
 				title: "Handle empty config lines",
 				description: "Skip blank lines when parsing `config.toml`.",
-				descriptionFormat: "markdown",
 				state: "open",
 				stateCategory: "todo",
 				assignee: null,
@@ -307,7 +304,6 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 				key: "DEMO-3",
 				title: "Document pipeline steps",
 				description: "Add short notes to `docs/guide.md`.",
-				descriptionFormat: "markdown",
 				state: "open",
 				stateCategory: "todo",
 				assignee: "ann",
@@ -326,7 +322,6 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 				title: "Update default accent colour",
 				description:
 					"Switch placeholder stylesheet accent from rebeccapurple to teal.",
-				descriptionFormat: "markdown",
 				state: "closed",
 				stateCategory: "done",
 				assignee: "demo-user",
@@ -338,7 +333,6 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 						id: "ic-2",
 						author: "demo-user",
 						body: "Ready on the theme branch.",
-						bodyFormat: "markdown",
 						createdAt: startedAt - 3_600_000,
 					},
 				],
@@ -520,7 +514,6 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 				id: `ic-${nextCommentId++}`,
 				author: "demo-user",
 				body,
-				bodyFormat: "markdown",
 				createdAt: current,
 			};
 			found.comments = [...found.comments, comment];

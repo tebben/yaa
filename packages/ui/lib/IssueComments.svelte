@@ -1,9 +1,9 @@
 <script lang="ts">
 import type { IssueComment } from "@yaa/contracts/issue-tracker";
-import { Markdown } from "@yaa/ui";
-import { ago } from "../issues.ts";
+import { ago } from "./issue-lists.ts";
+import Markdown from "./markdown/Markdown.svelte";
 
-// The issue's comments, oldest first, each by who wrote it and how long ago.
+// An issue's comments, oldest first, each by who wrote it and how long ago.
 let { comments }: { comments: readonly IssueComment[] } = $props();
 const now = Date.now();
 </script>

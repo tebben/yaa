@@ -41,13 +41,31 @@ export const eligibleTrackers = (
 				id === chosen),
 	);
 
+// Where a tracker's value for one of the fields it asks of each project is
+// kept in a project's config.
+export const projectFieldKey = (connector: string, key: string): string =>
+	`${connector}.${key}`;
+
+// The text a project has for each field its tracker asks of it, as typed.
+export const readFields = (
+	config: ProjectConnectorConfig,
+	connector: PluginConnector,
+): Record<string, string> =>
+	Object.fromEntries(
+		(connector.projectFields ?? []).map(({ key }) => {
+			const value = config.config[projectFieldKey(connector.id, key)];
+			return [key, typeof value === "string" ? value : ""];
+		}),
+	);
+
 // A config with the one choice changed; `undefined` takes the choice away.
 export const withChoice = (
 	config: ProjectConnectorConfig,
 	choice:
 		| { kind: "tracker"; connector: string | null }
 		| { kind: "method"; method: MergeMethod }
-		| { kind: "target"; branch: string | undefined },
+		| { kind: "target"; branch: string | undefined }
+		| { kind: "field"; name: string; text: string },
 ): ProjectConnectorConfig => {
 	if (choice.kind === "tracker") {
 		return { ...config, issueTracker: choice.connector };
@@ -55,6 +73,12 @@ export const withChoice = (
 	const next = { ...config.config };
 	if (choice.kind === "method") {
 		next["mergeMethod"] = choice.method;
+	} else if (choice.kind === "field") {
+		if (choice.text.trim() === "") {
+			delete next[choice.name];
+		} else {
+			next[choice.name] = choice.text.trim();
+		}
 	} else if (choice.branch === undefined) {
 		delete next["targetBranch"];
 	} else {

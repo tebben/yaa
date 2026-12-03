@@ -1,5 +1,4 @@
 import type { IssueSummary } from "@yaa/contracts/issue-tracker";
-import type { Worktree } from "@yaa/contracts/projects";
 
 // What narrows the issues the overview panel lists: words of text, and a
 // label, assignee or author clicked in a row.
@@ -40,17 +39,6 @@ export const matchesIssue = (
 		.every((word) => haystack.includes(word));
 };
 
-// The worktree started from the issue, if there is one.
-export const worktreeOfIssue = (
-	worktrees: readonly Worktree[],
-	tracker: string,
-	key: string,
-): Worktree | undefined =>
-	worktrees.find(
-		({ issue, index }) =>
-			index > 0 && issue?.tracker === tracker && issue.key === key,
-	);
-
 // Whether the issue is settled: closed on GitHub and GitLab, or in the done
 // category of a tracker that has workflows.
 export const isClosed = ({
@@ -58,18 +46,3 @@ export const isClosed = ({
 	stateCategory,
 }: Pick<IssueSummary, "state" | "stateCategory">): boolean =>
 	stateCategory === "done" || state === "closed";
-
-const UNITS: readonly [name: string, seconds: number][] = [
-	["d", 86_400],
-	["h", 3_600],
-	["m", 60],
-];
-
-// How long before `now` a time was, in its largest unit: "3h ago".
-export const ago = (time: number, now: number): string => {
-	const seconds = Math.max(0, Math.floor((now - time) / 1000));
-	const unit = UNITS.find(([, size]) => seconds >= size);
-	return unit === undefined
-		? "just now"
-		: `${Math.floor(seconds / unit[1])}${unit[0]} ago`;
-};
