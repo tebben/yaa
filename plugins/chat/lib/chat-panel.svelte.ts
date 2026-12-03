@@ -240,6 +240,7 @@ export const createChatPanel = (panel: PanelContext) => {
 		"chat.review": () => review(),
 		"chat.pageUp": () => view.scroll(-1),
 		"chat.pageDown": () => view.scroll(1),
+		"chat.scrollToEnd": () => view.scrollToEnd(),
 	};
 	for (const [command, run] of Object.entries(commands)) {
 		panel.commands.register(command, run);
