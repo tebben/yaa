@@ -17,11 +17,15 @@ let {
 	section,
 	title,
 	actions,
+	top = 0,
+	bottom = 0,
 }: {
 	git: GitPanelController;
 	section: GitSection;
 	title: string;
 	actions?: Snippet | undefined;
+	top?: number;
+	bottom?: number;
 } = $props();
 const open = $derived(git.isOpen(section));
 const count = $derived(git.count(section));
@@ -63,19 +67,30 @@ const count = $derived(git.count(section));
 	{/if}
 {/snippet}
 
-<section aria-label={`${title} changes`}>
+<section aria-label={title}>
 	<SectionHeader
 		{title}
 		{count}
 		{open}
+		{top}
+		{bottom}
 		ontoggle={() => git.toggleSection(section)}
 		actions={buttons}
 	/>
 	{#if open}
-		<ul>
+		<ul
+			style:--scroll-top={`calc(${top + 1} * var(--spacing-control))`}
+			style:--scroll-bottom={`calc(${bottom} * var(--spacing-control))`}
+		>
 			{#each git.rows(section) as row (row.path)}
 				<li><ChangeRow {git} {section} {row} /></li>
 			{/each}
 		</ul>
 	{/if}
 </section>
+
+<style>
+section {
+	display: contents;
+}
+</style>

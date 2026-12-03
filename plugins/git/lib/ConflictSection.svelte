@@ -10,7 +10,11 @@ import ListRow from "./ListRow.svelte";
 import SectionHeader from "./SectionHeader.svelte";
 
 // The files with conflicts, each opening in the merge view.
-let { git }: { git: GitPanelController } = $props();
+let {
+	git,
+	top = 0,
+	bottom = 0,
+}: { git: GitPanelController; top?: number; bottom?: number } = $props();
 const files = $derived(git.conflicts.files);
 const open = $derived(git.isOpen("conflicts"));
 </script>
@@ -22,10 +26,15 @@ const open = $derived(git.isOpen("conflicts"));
 			title="Conflicts"
 			count={files.length}
 			{open}
+			{top}
+			{bottom}
 			ontoggle={() => git.toggleSection("conflicts")}
 		/>
 		{#if open}
-			<ul>
+			<ul
+				style:--scroll-top={`calc(${top + 1} * var(--spacing-control))`}
+				style:--scroll-bottom={`calc(${bottom} * var(--spacing-control))`}
+			>
 				{#each files as file (file.path)}
 					<li>
 						<ListRow
@@ -67,3 +76,9 @@ const open = $derived(git.isOpen("conflicts"));
 		{/if}
 	</section>
 {/if}
+
+<style>
+section {
+	display: contents;
+}
+</style>

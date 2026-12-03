@@ -2,28 +2,49 @@
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import { Icon } from "@yaa/ui";
-import type { Snippet } from "svelte";
+import { type Snippet, tick } from "svelte";
 
-// A section's heading, which folds it and sticks while its rows scroll.
-// `actions` show while the heading is pointed at or has focus.
+// A section's heading, which folds it and stacks with the other headings
+// while rows scroll between them. `actions` show while pointed at or focused.
 let {
 	title,
 	count,
 	open,
+	top = 0,
+	bottom = 0,
 	ontoggle,
 	actions,
 }: {
 	title: string;
 	count: number;
 	open: boolean;
+	top?: number;
+	bottom?: number;
 	ontoggle: () => void;
 	actions?: Snippet | undefined;
 } = $props();
+
+let header: HTMLDivElement | undefined;
+
+const toggle = async () => {
+	const opening = !open;
+	ontoggle();
+	if (!opening) return;
+	await tick();
+	header?.nextElementSibling?.firstElementChild?.scrollIntoView({
+		block: "nearest",
+	});
+};
 </script>
 
-<div class="header">
+<div
+	bind:this={header}
+	class={["header", { first: top === 0 }]}
+	style:--stack-top={top}
+	style:--stack-bottom={bottom}
+>
 	<h3>
-		<button type="button" aria-expanded={open} onclick={ontoggle}>
+		<button type="button" aria-expanded={open} onclick={toggle}>
 			<Icon icon={open ? ChevronDown : ChevronRight} class="size-3.5" />
 			{title}
 		</button>
@@ -35,7 +56,8 @@ let {
 <style>
 .header {
 	position: sticky;
-	top: 0;
+	top: calc(var(--stack-top) * var(--spacing-control));
+	bottom: calc(var(--stack-bottom) * var(--spacing-control));
 	z-index: 1;
 	display: flex;
 	align-items: center;
@@ -43,7 +65,12 @@ let {
 	height: var(--spacing-control);
 	padding-right: var(--spacing-3);
 	padding-left: var(--spacing-3);
+	border-top: 1px solid var(--color-border);
 	background: var(--color-surface);
+}
+
+.first {
+	border-top: none;
 }
 
 h3 {
@@ -60,7 +87,6 @@ h3 button {
 	color: var(--color-text-soft);
 	font-size: var(--text-xs);
 	font-weight: var(--font-weight-medium);
-	text-transform: uppercase;
 	white-space: nowrap;
 	outline-color: var(--color-focus);
 }

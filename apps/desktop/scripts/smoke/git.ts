@@ -22,7 +22,7 @@ export const useGit = async (page: Connection, repo: string) => {
 	const file = join(repo, "git-smoke.txt");
 	const gitPanel = `(${DOCK}).querySelector('[aria-label="Git changes"]')`;
 	const section = (name: string) =>
-		`${gitPanel}.querySelector('[aria-label="${name} changes"]')`;
+		`${gitPanel}.querySelector('[aria-label="${name}"]')`;
 	const row = (name: string) =>
 		`${section(name)}.querySelector('button[title="git-smoke.txt"]').closest(".row")`;
 	const action = (name: string, label: string) =>
@@ -37,11 +37,11 @@ export const useGit = async (page: Connection, repo: string) => {
 	await writeFile(file, "git smoke\n");
 	await waitFor(
 		page,
-		`(${section("Unstaged")})?.querySelector('button[title="git-smoke.txt"]')`,
+		`(${section("Changes")})?.querySelector('button[title="git-smoke.txt"]')`,
 	);
 	await clickElement(
 		page,
-		`${section("Unstaged")}.querySelector('button[title="git-smoke.txt"]')`,
+		`${section("Changes")}.querySelector('button[title="git-smoke.txt"]')`,
 	);
 	await waitFor(
 		page,
@@ -61,17 +61,17 @@ export const useGit = async (page: Connection, repo: string) => {
 			? true
 			: undefined,
 	);
-	await clickAction("Unstaged", "Stage");
+	await clickAction("Changes", "Stage");
 	await waitFor(
 		page,
-		`(${section("Staged")})?.querySelector('button[title="git-smoke.txt"]')`,
+		`(${section("Staged changes")})?.querySelector('button[title="git-smoke.txt"]')`,
 	);
-	await clickAction("Staged", "Unstage");
+	await clickAction("Staged changes", "Unstage");
 	await waitFor(
 		page,
-		`(${section("Unstaged")})?.querySelector('button[title="git-smoke.txt"]')`,
+		`(${section("Changes")})?.querySelector('button[title="git-smoke.txt"]')`,
 	);
-	await clickAction("Unstaged", "Discard");
+	await clickAction("Changes", "Discard");
 	await clickElement(
 		page,
 		`[...${gitPanel}.querySelectorAll("button")].find((button) => button.textContent.trim() === "Discard" && !button.closest(".row"))`,
@@ -86,21 +86,21 @@ export const useGit = async (page: Connection, repo: string) => {
 	// wait below finds the new one.
 	await waitFor(
 		page,
-		`!(${section("Unstaged")})?.querySelector('button[title="git-smoke.txt"]')`,
+		`!(${section("Changes")})?.querySelector('button[title="git-smoke.txt"]')`,
 	);
 	await writeFile(file, "ready to commit\n");
 	await waitFor(
 		page,
-		`(${section("Unstaged")})?.querySelector('button[title="git-smoke.txt"]')`,
+		`(${section("Changes")})?.querySelector('button[title="git-smoke.txt"]')`,
 	);
 	// By keys: S stages and unstages the selected change, and focus follows it.
 	await evaluate(
 		page,
-		`void ${section("Unstaged")}.querySelector('button[title="git-smoke.txt"]').focus()`,
+		`void ${section("Changes")}.querySelector('button[title="git-smoke.txt"]').focus()`,
 		z.undefined(),
 	);
 	const stage: Key = { key: "s", code: "KeyS", keyCode: 83, text: "s" };
-	for (const name of ["Staged", "Unstaged", "Staged"]) {
+	for (const name of ["Staged changes", "Changes", "Staged changes"]) {
 		await press(page, stage);
 		await waitFor(
 			page,
@@ -125,7 +125,7 @@ export const useGit = async (page: Connection, repo: string) => {
 	execFileSync("git", ["-C", repo, "add", "deleted-smoke.txt"]);
 	execFileSync("git", ["-C", repo, "commit", "-m", "Deleted diff fixture"]);
 	await rm(deleted);
-	const deletedRow = `${section("Unstaged")}.querySelector('button[title="deleted-smoke.txt"]')`;
+	const deletedRow = `${section("Changes")}.querySelector('button[title="deleted-smoke.txt"]')`;
 	await waitFor(page, deletedRow);
 	await clickElement(page, deletedRow);
 	await waitFor(

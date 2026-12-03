@@ -5,7 +5,11 @@ import SectionHeader from "./SectionHeader.svelte";
 import StashRow from "./StashRow.svelte";
 
 // The stashes made on this branch, or all of the repository's.
-let { git }: { git: GitPanelController } = $props();
+let {
+	git,
+	top = 0,
+	bottom = 0,
+}: { git: GitPanelController; top?: number; bottom?: number } = $props();
 const stashes = $derived(git.stashes);
 </script>
 
@@ -25,11 +29,16 @@ const stashes = $derived(git.stashes);
 			title="Stashes"
 			count={stashes.shown.length}
 			open={stashes.open}
+			{top}
+			{bottom}
 			ontoggle={stashes.toggle}
 			actions={scope}
 		/>
 		{#if stashes.open}
-			<ul>
+			<ul
+				style:--scroll-top={`calc(${top + 1} * var(--spacing-control))`}
+				style:--scroll-bottom={`calc(${bottom} * var(--spacing-control))`}
+			>
 				{#each stashes.shown as stash (stash.hash)}
 					<li><StashRow {git} {stash} /></li>
 				{/each}
@@ -37,3 +46,9 @@ const stashes = $derived(git.stashes);
 		{/if}
 	</section>
 {/if}
+
+<style>
+section {
+	display: contents;
+}
+</style>

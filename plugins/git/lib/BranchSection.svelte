@@ -7,7 +7,11 @@ import ListRow from "./ListRow.svelte";
 import SectionHeader from "./SectionHeader.svelte";
 
 // What the branch changed since it left its target, committed or not.
-let { git }: { git: GitPanelController } = $props();
+let {
+	git,
+	top = 0,
+	bottom = 0,
+}: { git: GitPanelController; top?: number; bottom?: number } = $props();
 const branch = $derived(git.branchChanges);
 const title = $derived(
 	branch.base === null
@@ -22,10 +26,15 @@ const title = $derived(
 			{title}
 			count={branch.files.length}
 			open={branch.open}
+			{top}
+			{bottom}
 			ontoggle={branch.toggle}
 		/>
 		{#if branch.open}
-			<ul>
+			<ul
+				style:--scroll-top={`calc(${top + 1} * var(--spacing-control))`}
+				style:--scroll-bottom={`calc(${bottom} * var(--spacing-control))`}
+			>
 				{#each branch.files as file (file.path)}
 					<li>
 						<ListRow
@@ -56,6 +65,10 @@ const title = $derived(
 {/if}
 
 <style>
+section {
+	display: contents;
+}
+
 .notes {
 	flex: none;
 	color: var(--color-accent);

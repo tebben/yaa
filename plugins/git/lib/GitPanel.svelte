@@ -21,6 +21,19 @@ const context = untrack(() => panel);
 const git = createGitPanel(context);
 // Only staged changes get a section of their own when there are any.
 const staged = $derived(git.count("staged") > 0);
+const visibleSections = $derived([
+	...(git.conflicts.files.length > 0 && git.repo.state ? ["conflicts"] : []),
+	...(staged ? ["staged"] : []),
+	"unstaged",
+	...(git.branchChanges.base !== null && git.branchChanges.files.length > 0
+		? ["branch"]
+		: []),
+	...(git.stashes.count > 0 ? ["stashes"] : []),
+]);
+const stack = (id: string) => {
+	const top = Math.max(visibleSections.indexOf(id), 0);
+	return { top, bottom: Math.max(visibleSections.length - 1 - top, 0) };
+};
 
 const openTerminal = async () => {
 	context.terminals.show(await context.terminals.create());
@@ -40,28 +53,30 @@ const openTerminal = async () => {
 <section class="git" aria-label="Git changes" {@attach git.repo.attachView}>
 	<BranchBar {git} />
 	<UpdateRow {git} />
+	<OperationBanner {git} />
 	<div class="changes" {@attach git.attachList}>
-		<OperationBanner {git} />
-		<ConflictSection {git} />
+		<ConflictSection {git} {...stack("conflicts")} />
 		{#if staged}
 			<ChangeSection
 				{git}
 				section="staged"
-				title="Staged"
+				title="Staged changes"
 				actions={viewToggle}
+				{...stack("staged")}
 			/>
 		{/if}
 		<ChangeSection
 			{git}
 			section="unstaged"
-			title="Unstaged"
+			title="Changes"
 			actions={staged ? undefined : viewToggle}
+			{...stack("unstaged")}
 		/>
-		{#if git.loaded && !git.hasChanges}
+		{#if git.loaded && !git.hasChanges && git.isOpen("unstaged")}
 			<p class="note">No changes.</p>
 		{/if}
-		<BranchSection {git} />
-		<StashSection {git} />
+		<BranchSection {git} {...stack("branch")} />
+		<StashSection {git} {...stack("stashes")} />
 	</div>
 	<GitStatus {git} onterminal={openTerminal} />
 	<Question {git} />
@@ -83,13 +98,11 @@ const openTerminal = async () => {
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
-	/* No space at the top: a section's heading sticks below it, and the rows
-	   would show through. */
-	padding-bottom: var(--spacing-1);
 }
 
 .note {
-	padding: var(--spacing-1) var(--spacing-3);
+	padding: var(--spacing-1) var(--spacing-3) var(--spacing-1)
+		calc(var(--spacing-3) + var(--spacing-4));
 	color: var(--color-text-muted);
 	font-size: var(--text-sm);
 }

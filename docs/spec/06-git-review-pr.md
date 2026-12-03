@@ -8,8 +8,8 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 
 **Changes**
 
-- Lists changed files for the worktree as a flat list or a tree, grouped into staged and unstaged, with per-file and per-folder stage, unstage and discard.
-- The two groups are sections with a heading, a count and a fold. The staged one shows only while something is staged. A heading's buttons stage all and discard all unstaged changes, or unstage all; the top heading also switches between list and tree.
+- Lists changed files for the worktree as a flat list by default or as a tree, grouped into staged and unstaged, with per-file and per-folder stage, unstage and discard.
+- The two groups are sections titled `Staged changes` (shown only while something is staged) and `Changes`, each with a sentence-case heading, a count and a fold. Section headings stack as the list scrolls, and rows sit indented under vertical guide lines from their section and expanded folders. A heading's buttons stage all and discard all unstaged changes, or unstage all; the top heading also switches between list and tree.
 - A row is one line: file icon, name, in a list the folder after it, and the status letter in its state's colour. Names too long for the panel are cut off, never wrapped. In a tree, folders come first, fold, and share a row with a folder that is all they hold. A row's discard and stage buttons show while it is hovered or focused, as a heading's buttons do.
 - Discard affects only the selected staged or unstaged changes and asks for confirmation. If the staged changes cannot be removed without disturbing unstaged edits, discard fails without changing them. An unstaged diff's worktree side is editable.
 - Keys, while the git panel is focused: the list keys move between the changes, Enter opens one, S stages or unstages the selected file or folder, D discards it after asking, A stages all, Q asks the review's agent about the selected file (`14-review.md`), T switches between list and tree, Ctrl G generates the commit message, and Ctrl Enter commits.

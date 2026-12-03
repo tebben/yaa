@@ -122,7 +122,7 @@ export const openWorktreeTabsAndTerminals = async (
 	);
 	await writeFile(join(worktreeDir, "git-smoke.txt"), "stream diff line\n");
 
-	const diffRow = `(${DOCK}).querySelector('[aria-label="Git changes"] [aria-label="Unstaged changes"] button[title="git-smoke.txt"]')`;
+	const diffRow = `(${DOCK}).querySelector('[aria-label="Git changes"] [aria-label="Changes"] button[title="git-smoke.txt"]')`;
 	await hover(page, `${diffRow}?.closest(".row")`);
 	await clickElement(page, diffRow);
 	await waitFor(

@@ -47,7 +47,7 @@ export const createGitPanel = (panel: PanelContext) => {
 	};
 	let busy = $state(false);
 	let generating = $state(false);
-	let tree = $state(true);
+	let tree = $state(false);
 	let treeDirty = false;
 	void panel.storage.get("commitMessage").then((stored) => {
 		if (!messageDirty && typeof stored === "string") message = stored;

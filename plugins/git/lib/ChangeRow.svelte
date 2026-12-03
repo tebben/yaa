@@ -33,7 +33,7 @@ const activate = (event: MouseEvent) => {
 
 <div
 	class={["row", { deleted: !row.folder && row.status === "deleted" }]}
-	style:--depth={row.depth}
+	style:--depth={row.depth + 1}
 >
 	<button
 		class="path"
@@ -85,6 +85,7 @@ const activate = (event: MouseEvent) => {
 
 <style>
 .row {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-1);
@@ -92,6 +93,23 @@ const activate = (event: MouseEvent) => {
 	padding-right: var(--spacing-3);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
+	scroll-margin-top: var(--scroll-top, 0);
+	scroll-margin-bottom: var(--scroll-bottom, 0);
+}
+
+.row::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(var(--spacing-3) + var(--spacing-3_5) / 2);
+	width: calc(var(--depth) * var(--spacing-4));
+	background-image: repeating-linear-gradient(
+		to right,
+		var(--color-border-strong) 0 1px,
+		transparent 1px var(--spacing-4)
+	);
+	pointer-events: none;
 }
 
 .row:hover,
@@ -107,10 +125,12 @@ const activate = (event: MouseEvent) => {
 	gap: var(--spacing-1_5);
 	align-self: stretch;
 	min-width: 0;
-	padding-left: calc(var(--spacing-3) + var(--depth) * var(--spacing-3));
+	padding-left: calc(var(--spacing-3) + var(--depth) * var(--spacing-4));
 	text-align: left;
 	white-space: nowrap;
 	outline: none;
+	scroll-margin-top: var(--scroll-top, 0);
+	scroll-margin-bottom: var(--scroll-bottom, 0);
 }
 
 .icon {

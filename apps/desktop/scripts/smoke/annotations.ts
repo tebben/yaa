@@ -56,7 +56,7 @@ export const useAnnotations = async (page: Connection, repo: string) => {
 	);
 
 	// Annotate a diff too, then send both open annotations to the active chat.
-	const diffRow = `(${DOCK}).querySelector('[aria-label="Git changes"] [aria-label="Unstaged changes"] button[title="deleted-smoke.txt"]')`;
+	const diffRow = `(${DOCK}).querySelector('[aria-label="Git changes"] [aria-label="Changes"] button[title="deleted-smoke.txt"]')`;
 	await hover(page, `${diffRow}?.closest(".row")`);
 	await clickElement(page, diffRow);
 	await waitFor(
