@@ -19,7 +19,8 @@ A review checks a worktree's branch against what it was meant to do, with an age
 - From the pull request panel of any worktree, Review this branch, which also reviews one's own branch before a request exists.
 - From the palette and the leader menu (R, V): Start review.
 - **The start card** sits in the review panel: the reference it found, each with a switch (PR #212, PROJ-482); the base (`main` at `4f2a9c1`, 12 files, +340 −88); the agent and model, from those the worktree's chats can start, the active chat's by default; the instructions, Built-in or a `code-review` skill the agent lists; a field for what to look at most; and Start review. While the worktree's permission mode is Bypass and the request is from a fork, a line warns that its text reaches the agent.
-- Start review sends one chat message to a new chat of the picked agent, or the active one if it is idle and the user unticks New chat. It is the user's message, visible in the chat, built from `review.prompt` and the start card; nothing starts without the button (`docs/decisions/0090-issue-tracker-flows.md`).
+- **One chat per review.** Start review opens a new chat of the picked agent and keeps it with the review; every Ask, Fix and Re-review of the review goes to that chat, whichever chat is active, so the agent keeps the whole review in its context and the worktree's other chats stay apart. Starting again continues the same chat. The panel's head links to it.
+- Start review sends one message to that chat. It is the user's message, visible in the chat, built from `review.prompt` and the start card; nothing starts without the button (`docs/decisions/0090-issue-tracker-flows.md`).
 
 **The review prompt**
 
@@ -74,7 +75,7 @@ The review plugin's panel (`06-git-review-pr.md`) becomes the review's home, and
 
 - An annotation draws its thread under its lines (`06-git-review-pr.md`), with the author's icon, the weight for a finding, the reply field, and Fix, Ask, Dismiss and Resolve. A file or change anchor shows at the top of the file's diff or in the panel only.
 - Next and previous annotation (Space R N, Space R P; `]a` and `[a` in vim normal mode) step through the open ones in the panel's order, across files, opening each diff.
-- Ask (Ctrl Shift Q, Space R Q) on a selection in a diff or a file, or on a file in the git panel, writes a question: an annotation by the user that is sent at once with its lines and comes back answered in its thread. The agent may add findings while answering. A question to an agent whose turn runs is refused as sending is (`docs/decisions/0071-annotations.md`), and stays as an unsent question.
+- Ask (Ctrl Shift Q, Space R Q) on a selection in a diff or a file, or on a file in the git panel, writes a question: an annotation by the user that is sent at once with its lines and comes back answered in its thread. The agent may add findings while answering. While the review chat's turn runs, a question, like Fix and Re-review, waits in that chat's queue (`docs/decisions/0066-queue-and-steer.md`), marked queued on its thread, and goes when the turn ends. This replaces, for a review, the refusal `docs/decisions/0071-annotations.md` decided for sending annotations.
 - The git panel's rows show how many open annotations each file has.
 
 **The report**

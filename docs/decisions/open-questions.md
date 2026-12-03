@@ -8,8 +8,6 @@ Each open question becomes a spike or a decision file in this folder. When one i
 - **Unattended runs:** which steps may be `auto` without a human, in particular push and MR creation. The proposed guardrails are in `docs/spec/10-workflows.md`.
 - **Other platforms:** when macOS and Windows builds start, and who tests them.
 - **Reviews** (`docs/spec/14-review.md`, proposed):
-  - Whether Ask during a running turn waits in the chat's queue (`0066-queue-and-steer.md`) instead of being refused, as `0071-annotations.md` decided for sending.
-  - Whether Start review opens a new chat by default, which keeps the review's context apart from the work, or uses the active one.
   - Whether a review keeps rounds (what was published when, and what the next review changed), or only the latest state with a published link per finding.
   - How much of the base diff `review_context` hands the agent itself, against the agent running `git diff` on its own, for agents that read slowly through tools.
 
@@ -32,6 +30,7 @@ Each open question becomes a spike or a decision file in this folder. When one i
 - ~~SQLite binding~~: `0019-native-modules-node-sqlite.md`
 - ~~Terminal flow control, IME, Kitty keyboard protocol and font fallback~~: `0033-terminal-flow-and-input.md`
 - ~~Jira authentication~~: `0084-connectors-and-issue-trackers.md`
+- ~~Review chat and queued questions~~: `0091-reviews-with-an-agent.md`
 
 ## Risks
 
