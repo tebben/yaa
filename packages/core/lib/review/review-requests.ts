@@ -46,6 +46,14 @@ export const createReviewRequests = (
 		await reviews.replyToHost(worktree, id, text);
 		return done;
 	},
+	"review.draftReplies": async ({ worktree, ids }) => {
+		await reviews.draftReplies(worktree, ids);
+		return done;
+	},
+	"review.clearDraft": async ({ worktree, id }) => {
+		await reviews.clearDraft(worktree, id);
+		return done;
+	},
 	"review.syncComments": async ({ worktree }) => {
 		await reviews.syncComments(worktree);
 		return done;

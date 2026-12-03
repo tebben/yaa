@@ -571,6 +571,52 @@ describe("a review", () => {
 			{ path: "a.ts", risk: "high", summary: "Main entry point." },
 		]);
 	});
+
+	it("drafts replies for reviewers' threads and clears them when posted or discarded", async () => {
+		const { reviews, annotations, prompts } = setUp({
+			comments: [
+				{
+					id: "c1",
+					threadId: "t1",
+					author: "ann",
+					body: "Why not cache this?",
+					path: "a.ts",
+					side: "new",
+					startLine: 2,
+					endLine: 2,
+					resolved: false,
+					createdAt: 1,
+				},
+			],
+		});
+		await reviews.start("w", {
+			provider: "claude",
+			references: [],
+			skill: false,
+		});
+		const thread = annotations.current("w")[0];
+		expect(thread).toBeDefined();
+		if (thread === undefined) return;
+		await reviews.draftReplies("w", [thread.id]);
+		expect(prompts.at(-1)).toContain("review_draft_reply");
+		expect(prompts.at(-1)).toContain(thread.id);
+		await reviews.tools.draftReply(
+			"w",
+			thread.id,
+			"reply",
+			"Good catch, added a cache.",
+		);
+		expect(annotations.current("w")[0]?.draft).toEqual({
+			kind: "reply",
+			text: "Good catch, added a cache.",
+			at: 1,
+		});
+		await reviews.replyToHost("w", thread.id, "Good catch, added a cache.");
+		expect(annotations.current("w")[0]?.draft).toBeUndefined();
+		await reviews.tools.draftReply("w", thread.id, "fix", "Extract helper.");
+		await reviews.clearDraft("w", thread.id);
+		expect(annotations.current("w")[0]?.draft).toBeUndefined();
+	});
 });
 
 describe("the lines a diff shows", () => {

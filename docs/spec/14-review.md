@@ -65,7 +65,7 @@ Core's `yaa` MCP server (`docs/decisions/0079-agent-tools-over-mcp.md`) has thes
 | `review_set_summary` | the summary: a verdict (looks good, needs changes, needs discussion) and a paragraph |
 | `review_suggest_publish` | marks findings as worth publishing; the user confirms |
 | `review_set_reading_order` | sets a suggested reading order through the changed files, riskiest first, with one line on what each file does |
-| `review_draft_reply` | drafts a reply or fix for a reviewer's thread, for the user to approve before anything is posted or changed (proposed) |
+| `review_draft_reply` | drafts a reply or fix for a reviewer's thread, for the user to approve before anything is posted or changed |
 
 None of them posts to the host or changes files. An anchor the agent gives is checked against the base diff and the worktree's files; one that names no lines there is refused with why, so the agent can fix it.
 
@@ -113,7 +113,7 @@ The user, never the agent, posts to the change request, through the source-contr
 
 - While the worktree has a change request, its review comments come in through the source-control connector's cache (`04-connectors.md`) as annotations by their author, threads included, marked resolved where the host says so. They show in the panel under Reviewers and in the editor, and the agent reads them through `review_context`.
 - A reply to one is posted to the host's thread at once, after the field's Send, and shows in the thread. Fix sends it to the agent as one's own are sent.
-- **Drafting replies and fixes (proposed):** the user can ask the agent to draft a reply or a fix for a reviewer's thread (or all open reviewer threads). Each draft appears on its card for the user to approve and post (or send to fix), edit, or discard; the agent never posts to the host on its own.
+- **Drafting replies and fixes:** the user can ask the agent to draft a reply or a fix for a reviewer's thread (or all open reviewer threads). Each draft appears on its card for the user to approve and post (or send to fix), edit, or discard; the agent never posts to the host on its own.
 
 **Agent and host limits**
 

@@ -168,6 +168,9 @@ export const createReviewPanel = (panel: PanelContext) => {
 				one.author.kind !== "reviewer",
 		),
 	);
+	const openReviewerThreads = $derived(
+		all.filter((one) => one.state === "open" && one.author.kind === "reviewer"),
+	);
 
 	// The diff an annotation is in, or its file: the branch's diff while there
 	// is a review, the uncommitted one otherwise.
@@ -668,6 +671,9 @@ export const createReviewPanel = (panel: PanelContext) => {
 		get openFindings() {
 			return openFindings.length;
 		},
+		get openReviewerThreads() {
+			return openReviewerThreads.length;
+		},
 		isQueued: (id: string) => review?.queued.includes(id) ?? false,
 		keysFor: panel.commands.keysFor,
 		attachList(element: HTMLElement) {
@@ -786,6 +792,31 @@ export const createReviewPanel = (panel: PanelContext) => {
 				focus: true,
 			});
 		},
+		draftReplies: (ids: readonly string[]) =>
+			void run(() => panel.review.draftReplies(ids)),
+		draftAllReviewerThreads: () => {
+			if (openReviewerThreads.length > 0) {
+				void run(() =>
+					panel.review.draftReplies(openReviewerThreads.map(({ id }) => id)),
+				);
+			}
+		},
+		approveDraft(one: Annotation) {
+			if (one.draft === undefined) return;
+			if (one.draft.kind === "reply") {
+				const text = one.draft.text;
+				void run(() => panel.review.replyToHost(one.id, text));
+			} else {
+				void fix([one.id]);
+			}
+		},
+		editDraft(one: Annotation) {
+			if (one.draft === undefined) return;
+			reply = one.draft.text;
+			void tick().then(() => replyField?.focus());
+		},
+		discardDraft: (one: Annotation) =>
+			void run(() => panel.review.clearDraft(one.id)),
 		openChat: () => {
 			if (review == null) return;
 			panel.agents.activate(review.chat).catch(fail);

@@ -501,6 +501,10 @@ export type PanelReview = {
 	): Promise<{ url: string; verdict: PublishVerdict }>;
 	// Replies in a reviewer's thread on the host.
 	replyToHost(id: string, text: string): Promise<void>;
+	// Asks the review's agent to draft replies or fixes for reviewers' threads.
+	draftReplies(ids: readonly string[]): Promise<void>;
+	// Discards a drafted reply or fix on a reviewer's thread.
+	clearDraft(id: string): Promise<void>;
 	// Reads the reviewers' comments on the request again.
 	syncComments(): Promise<void>;
 };

@@ -32,6 +32,7 @@ import { diffLines, placeAnnotation, publishPlan } from "./publish-plan.ts";
 import {
 	askMessage,
 	closedIssues,
+	draftRepliesMessage,
 	fixMessage,
 	type ReferenceText,
 	rereviewMessage,
@@ -540,11 +541,15 @@ export const createReviews = ({
 
 		async fix(id: string, ids: readonly string[]) {
 			found(id);
-			const fixing = await annotations.edit(id, ids, (one) => ({
-				...one,
-				state: "sent",
-				unread: false,
-			}));
+			const fixing = await annotations.edit(
+				id,
+				ids,
+				({ draft: _, ...one }) => ({
+					...one,
+					state: "sent",
+					unread: false,
+				}),
+			);
 			pendingVerify.set(id, [
 				...new Set([...(pendingVerify.get(id) ?? []), ...ids]),
 			]);
@@ -682,18 +687,37 @@ export const createReviews = ({
 				threadId: one.thread,
 				body: text,
 			});
-			await annotations.edit(id, [annotationId], (current) => ({
-				...current,
-				replies: [
-					...current.replies,
-					{
-						id: comment.id,
-						author: { kind: "you" },
-						text,
-						at: comment.createdAt,
-					},
-				],
-			}));
+			await annotations.edit(
+				id,
+				[annotationId],
+				({ draft: _, ...current }) => ({
+					...current,
+					replies: [
+						...current.replies,
+						{
+							id: comment.id,
+							author: { kind: "you" },
+							text,
+							at: comment.createdAt,
+						},
+					],
+				}),
+			);
+		},
+
+		async draftReplies(id: string, ids: readonly string[]) {
+			found(id);
+			const threads = ids.map((annotationId) => annotation(id, annotationId));
+			if (threads.some((one) => one.author.kind !== "reviewer")) {
+				throw new Error("Replies can only be drafted for reviewers' threads");
+			}
+			await send(id, draftRepliesMessage(threads), ids);
+		},
+
+		async clearDraft(id: string, annotationId: string) {
+			found(id);
+			annotation(id, annotationId);
+			await annotations.edit(id, [annotationId], ({ draft: _, ...one }) => one);
 		},
 
 		// The tools' side (docs/spec/14-review.md, Tools the agent gets).
@@ -797,6 +821,22 @@ export const createReviews = ({
 				await annotations.edit(id, ids, (one) => ({
 					...one,
 					pick: one.pick === "no" ? "suggested" : one.pick,
+				}));
+			},
+			async draftReply(
+				id: string,
+				annotationId: string,
+				kind: "reply" | "fix",
+				text: string,
+			) {
+				found(id);
+				const one = annotation(id, annotationId);
+				if (one.author.kind !== "reviewer") {
+					throw new Error("Only a reviewer's thread can have a drafted reply");
+				}
+				await annotations.edit(id, [annotationId], (current) => ({
+					...current,
+					draft: { kind, text, at: now() },
 				}));
 			},
 		},

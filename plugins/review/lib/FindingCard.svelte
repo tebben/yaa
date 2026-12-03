@@ -3,6 +3,7 @@ import Ellipsis from "@lucide/svelte/icons/ellipsis";
 import { type Annotation, authorName } from "@yaa/contracts/annotations";
 import { axisTitle, placeLabel } from "@yaa/contracts/review-report";
 import { Button, Markdown, Menu, TextArea } from "@yaa/ui";
+import DraftBox from "./DraftBox.svelte";
 import FindingEvidence from "./FindingEvidence.svelte";
 import type { ReviewPanelController } from "./review-panel.svelte.ts";
 
@@ -107,6 +108,9 @@ const choose = (value: string) => {
 			{/each}
 		</ol>
 	{/if}
+	{#if annotation.draft}
+		<DraftBox {panel} {annotation} />
+	{/if}
 	{#if panel.deleting === annotation.id}
 		<div class="buttons question">
 			<span>Delete this annotation?</span>
@@ -133,6 +137,11 @@ const choose = (value: string) => {
 		<div class="buttons">
 			{#if open}
 				<Button onclick={() => panel.fix(annotation)}>Fix</Button>
+			{/if}
+			{#if open && reviewer && !annotation.draft}
+				<Button onclick={() => panel.draftReplies([annotation.id])}>
+					Draft reply
+				</Button>
 			{/if}
 			{#if open && annotation.finding?.suggestion !== undefined}
 				<Button onclick={() => panel.apply(annotation)}>Apply</Button>

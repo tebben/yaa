@@ -194,5 +194,22 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 				return done(`Reading order set (${files.length} files).`);
 			},
 		);
+
+		server.registerTool(
+			"review_draft_reply",
+			{
+				description:
+					"Drafts a reply or a fix for a reviewer's comment thread. Nothing is posted or changed until the user approves the draft.",
+				inputSchema: z.object({
+					id: z.string().min(1),
+					kind: z.enum(["reply", "fix"]),
+					text: z.string().min(1),
+				}),
+			},
+			async ({ id, kind, text: draftText }) => {
+				await tools.draftReply(worktree, id, kind, draftText);
+				return done(`Drafted ${kind} on ${id}.`);
+			},
+		);
 	},
 });

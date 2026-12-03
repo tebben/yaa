@@ -203,6 +203,16 @@ export const reviewRequests = {
 		}),
 		result: done,
 	},
+	// Asks the review's agent to draft a reply or fix for each reviewer thread.
+	"review.draftReplies": {
+		params: z.object({ ...inWorktree, ids }),
+		result: done,
+	},
+	// Discards an agent-drafted reply or fix on a reviewer's thread.
+	"review.clearDraft": {
+		params: z.object({ ...inWorktree, id: z.string() }),
+		result: done,
+	},
 	// Reads the reviewers' comments on the request again.
 	"review.syncComments": { params: z.object(inWorktree), result: done },
 };

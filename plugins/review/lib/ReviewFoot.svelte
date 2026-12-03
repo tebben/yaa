@@ -16,6 +16,9 @@ const items = $derived(
 						? [{ value: "publish", label: "Publish comments" }]
 						: []
 					: [{ value: "fix", label: fixLabel }]),
+				...(panel.openReviewerThreads > 0
+					? [{ value: "drafts", label: "Draft replies to reviewers" }]
+					: []),
 				{ value: "rereview", label: "Re-review" },
 				{ value: "report", label: "Open report" },
 				{ value: "copy", label: "Copy report" },
@@ -27,6 +30,7 @@ const choose = (value: string) => {
 	panel.moreOpen = false;
 	if (value === "publish") panel.openPublishing();
 	else if (value === "fix") panel.sendAll();
+	else if (value === "drafts") panel.draftAllReviewerThreads();
 	else if (value === "rereview") panel.rereview();
 	else if (value === "report") panel.openReport();
 	else if (value === "copy") panel.copyReport();

@@ -94,6 +94,14 @@ export const verifyFixMessage = (annotations: readonly Annotation[]): string =>
 		listed(annotations),
 	].join("\n\n");
 
+export const draftRepliesMessage = (
+	annotations: readonly Annotation[],
+): string =>
+	[
+		"A reviewer left comments on this change request. For each thread below, call review_draft_reply with kind 'reply' (a concise reply to post to the reviewer) or 'fix' (what to change in the code if the comment requires a code change). Do not change files or post anything; the user will approve each draft.",
+		listed(annotations),
+	].join("\n\n");
+
 export type RereviewSince = {
 	commit: string;
 	commits: readonly string[];

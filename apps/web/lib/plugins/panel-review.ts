@@ -95,6 +95,12 @@ export const createPanelReview = ({
 	async replyToHost(id, text) {
 		await client.request("review.replyToHost", { worktree, id, text });
 	},
+	async draftReplies(ids) {
+		await client.request("review.draftReplies", { worktree, ids: [...ids] });
+	},
+	async clearDraft(id) {
+		await client.request("review.clearDraft", { worktree, id });
+	},
 	async syncComments() {
 		await client.request("review.syncComments", { worktree });
 	},

@@ -53,6 +53,14 @@ export const annotationReply = z.object({
 	at: z.number().int(),
 });
 
+// An agent-drafted reply or fix for a reviewer's thread, awaiting user
+// approval before anything is posted or changed.
+export const replyDraft = z.object({
+	kind: z.enum(["reply", "fix"]),
+	text: z.string().trim().min(1),
+	at: z.number().int(),
+});
+
 // What an agent's review finding adds (docs/spec/14-review.md).
 export const findingAxis = z.enum(["spec", "standards", "correctness"]);
 export const findingWeight = z.enum(["must", "could"]);
@@ -108,6 +116,8 @@ export const annotation = z.object({
 	published: z.object({ url: z.string().optional() }).optional(),
 	// The host's thread it mirrors, for a reviewer's.
 	thread: z.string().optional(),
+	// An agent-drafted reply or fix awaiting user approval.
+	draft: replyDraft.optional(),
 	// An agent's, not yet looked at.
 	unread: z.boolean(),
 	at: z.number().int(),
@@ -183,6 +193,7 @@ export type LinesAnchor = z.infer<typeof linesAnchor>;
 export type AnnotationAnchor = z.infer<typeof annotationAnchor>;
 export type AnnotationAuthor = z.infer<typeof annotationAuthor>;
 export type AnnotationReply = z.infer<typeof annotationReply>;
+export type ReplyDraft = z.infer<typeof replyDraft>;
 export type FindingAxis = z.infer<typeof findingAxis>;
 export type FindingWeight = z.infer<typeof findingWeight>;
 export type FindingEvidence = z.infer<typeof findingEvidence>;
