@@ -2,7 +2,7 @@
 
 ## Reviews with an agent
 
-Lands in: M5 (`docs/decisions/0091-reviews-with-an-agent.md`).
+Lands in: M5 (`docs/decisions/0092-reviews-with-an-agent.md`).
 
 A review checks a worktree's branch against what it was meant to do, with an agent doing the first read and the user deciding what stands. The agent writes findings into the review through yaa's tools; the review panel is the report; the user goes through the findings, asks about them, has the agent fix them, and publishes the ones worth keeping to the change request. Findings are annotations (`06-git-review-pr.md`), so everything an annotation does, a finding does.
 

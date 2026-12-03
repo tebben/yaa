@@ -2,7 +2,7 @@
 
 ## Git panel, diffs and annotations
 
-Lands in: M3. Branch changes, the `base` side, authors, threads and file or change anchors: M5 (proposed, `docs/decisions/0091-reviews-with-an-agent.md`).
+Lands in: M3. Branch changes, the `base` side, authors, threads and file or change anchors: M5 (`docs/decisions/0092-reviews-with-an-agent.md`).
 
 The git panel is a built-in plugin that uses the `git` CLI through the core's git service.
 

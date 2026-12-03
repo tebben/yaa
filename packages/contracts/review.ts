@@ -1,6 +1,6 @@
 // A worktree's review: the branch checked by an agent against what it was
 // meant to do, whose findings are annotations (docs/spec/14-review.md,
-// docs/decisions/0091-reviews-with-an-agent.md). Part of the core protocol.
+// docs/decisions/0092-reviews-with-an-agent.md). Part of the core protocol.
 import * as z from "zod";
 import { yaaServerState } from "./agent-context.ts";
 import { reviewOutcome } from "./source-control.ts";

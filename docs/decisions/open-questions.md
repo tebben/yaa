@@ -30,7 +30,7 @@ Each open question becomes a spike or a decision file in this folder. When one i
 - ~~SQLite binding~~: `0019-native-modules-node-sqlite.md`
 - ~~Terminal flow control, IME, Kitty keyboard protocol and font fallback~~: `0033-terminal-flow-and-input.md`
 - ~~Jira authentication~~: `0084-connectors-and-issue-trackers.md`
-- ~~Review chat and queued questions~~: `0091-reviews-with-an-agent.md`
+- ~~Review chat and queued questions~~: `0092-reviews-with-an-agent.md`
 
 ## Risks
 
