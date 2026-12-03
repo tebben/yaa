@@ -6,7 +6,22 @@ import MarkdownPreview from "./MarkdownPreview.svelte";
 let { editor }: { editor: EditorPanelController } = $props();
 </script>
 
-{#if editor.read.current === "markdown" && editor.active?.document?.model}
+{#if editor.read.current === "markdown" &&
+	editor.active?.target.kind === "report" &&
+	editor.report.text !== undefined}
+	<div class="preview" tabindex="-1" {@attach editor.read.attach}>
+		<MarkdownPreview
+			text={editor.report.text}
+			path=""
+			toc={editor.read.toc}
+			read={editor.readImage}
+			fetch={editor.fetchImage}
+			open={editor.openMarkdownFile}
+		/>
+	</div>
+{:else if editor.read.current === "markdown" &&
+	editor.active?.document?.model &&
+	editor.active.path !== undefined}
 	{#key editor.active.path}
 		<div class="preview" tabindex="-1" {@attach editor.read.attach}>
 			<MarkdownPreview

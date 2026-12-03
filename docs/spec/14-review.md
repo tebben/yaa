@@ -89,7 +89,7 @@ A new Review panel replaces the annotations list of M3 (`06-git-review-pr.md`), 
 
 **The report**
 
-- Open report shows the review as a markdown document in the review panel, in place of the list (in the editor's read view, `07-editor-files-terminal.md`: proposed): the reference, base and verdict, the summary, then the findings by axis, Must before Could, each with its place, body and state, and the questions with their answers. It is read-only, never written to the worktree, and changes as the review does. Copy report puts it on the clipboard.
+- Open report shows the review as a markdown document in the editor's read view (`07-editor-files-terminal.md`): the reference, base and verdict, the summary, then the findings by axis, Must before Could, each with its place, body and state, and the questions with their answers. It is read-only, never written to the worktree, and changes as the review does. Copy report puts it on the clipboard.
 - The report is a pure function of the review, with tests; publishing uses the same function for its summary.
 
 **Publishing**

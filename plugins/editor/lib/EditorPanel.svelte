@@ -69,6 +69,10 @@ const showsText = $derived(
 		<p class="note">
 			No file is open. Pick one in the files panel, or use Go to file.
 		</p>
+	{:else if kind === "report" &&
+		editor.report.loaded &&
+		editor.report.text === undefined}
+		<p class="note">No review for this worktree.</p>
 	{:else if reason && kind === "file" && editor.read.current !== "image"}
 		<p class="note">{unreadable[reason]}</p>
 	{/if}

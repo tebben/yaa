@@ -12,6 +12,7 @@ import { type EditorSettings, editorSettings } from "./editor-options.ts";
 import { createEditorView } from "./editor-view.svelte.ts";
 import { createMerge } from "./merge.svelte.ts";
 import { createReadView } from "./read-view.svelte.ts";
+import { createReviewReport } from "./review-report.svelte.ts";
 import { draft, readStored, storedTabs, type TabsState } from "./stored.ts";
 import {
 	activateTab,
@@ -24,6 +25,7 @@ import {
 	tabDetail,
 	tabLabels,
 	targetKey,
+	targetPath,
 	usesFile,
 	writable,
 } from "./tabs.ts";
@@ -63,7 +65,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		// An edited file stays open.
 		edited: (path) => {
 			for (const tab of tabs.open) {
-				if (tab.target.path === path && tab.preview) {
+				if (targetPath(tab.target) === path && tab.preview) {
 					update(keepTab(tabs, targetKey(tab.target)));
 				}
 			}
@@ -78,6 +80,11 @@ export const createEditorPanel = (panel: PanelContext) => {
 			? undefined
 			: documents.get(selectedTarget.path),
 	);
+	const report = createReviewReport(
+		panel,
+		() => selectedTarget?.kind === "report",
+		fail,
+	);
 	const merge = createMerge({
 		panel,
 		path: () =>
@@ -89,6 +96,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	});
 	const diffModified = $derived(
 		selectedTarget !== undefined &&
+			usesFile(selectedTarget) &&
 			active?.disk === "deleted" &&
 			!documents.isDirty(selectedTarget.path)
 			? undefined
@@ -98,6 +106,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		panel,
 		path: () =>
 			selectedTarget?.kind === "file" ? selectedTarget.path : undefined,
+		report: () => selectedTarget?.kind === "report",
 		model: () => active?.model,
 		focusEditor: () => view.focus(),
 		fail,
@@ -107,6 +116,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	// and stores the result.
 	const show = (next: TabsState) => {
 		for (const { target } of tabs.open) {
+			if (!usesFile(target)) continue;
 			const { path } = target;
 			if (
 				!next.open.some(
@@ -197,7 +207,11 @@ export const createEditorPanel = (panel: PanelContext) => {
 		);
 	});
 	$effect(() => diffView.display(diffs.models));
-	$effect(() => panel.showsFile(selectedTarget?.path));
+	$effect(() =>
+		panel.showsFile(
+			selectedTarget === undefined ? undefined : targetPath(selectedTarget),
+		),
+	);
 	onDestroy(documents.dispose);
 	onDestroy(diffs.dispose);
 
@@ -284,6 +298,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 			(tab) => targetKey(tab.target) === tabs.active,
 		)?.target;
 		if (next?.kind === "file") goTo(next.path);
+		else if (next?.kind === "report") read.focusReport();
 	};
 
 	// A tab with unsaved text asks first.
@@ -292,14 +307,13 @@ export const createEditorPanel = (panel: PanelContext) => {
 			(tab) => targetKey(tab.target) === id,
 		)?.target;
 		if (target === undefined) return;
-		const { path } = target;
 		if (
 			!usesFile(target) ||
-			!documents.isDirty(path) ||
+			!documents.isDirty(target.path) ||
 			tabs.open.some(
 				(tab) =>
 					usesFile(tab.target) &&
-					tab.target.path === path &&
+					tab.target.path === target.path &&
 					targetKey(tab.target) !== id,
 			)
 		) {
@@ -333,7 +347,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 			void tick().then(() => goTo(target.path, to));
 		} else if (target?.kind === "file") goTo(target.path, to);
 		else if (target?.kind === "merge") view.goTo(target.path, to);
-		else if (isDiff(target)) diffView.goTo(targetKey(target), to);
+		else if (target?.kind === "report") {
+			if (to?.focus !== false) read.focusReport();
+		} else if (isDiff(target)) diffView.goTo(targetKey(target), to);
 	};
 
 	const save = async (path: string, overwrite = false): Promise<boolean> => {
@@ -435,7 +451,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 	const announce = (element: HTMLElement) => {
 		const entered = ({ relatedTarget }: FocusEvent) => {
 			if (!(relatedTarget instanceof Node && element.contains(relatedTarget))) {
-				panel.showsFile(selectedTarget?.path);
+				panel.showsFile(
+					selectedTarget === undefined ? undefined : targetPath(selectedTarget),
+				);
 			}
 		};
 		element.addEventListener("focusin", entered);
@@ -465,6 +483,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 			return diffs.problem;
 		},
 		read,
+		report,
 		async readImage(path: string) {
 			const mime = imageMime(path);
 			if (mime === undefined) throw new Error("Unsupported image type");
@@ -476,29 +495,49 @@ export const createEditorPanel = (panel: PanelContext) => {
 		openMarkdownFile: (path: string) =>
 			select(openTab(tabs, { kind: "file", path }, false)),
 		get tabs() {
-			const labels = tabLabels(tabs.open.map((tab) => tab.target.path));
-			return tabs.open.map((tab, index) => ({
-				id: targetKey(tab.target),
-				name: labels[index]?.name ?? tab.target.path,
-				detail: tabDetail(tab.target) ?? labels[index]?.folder,
-				title: tab.target.path,
-				active: targetKey(tab.target) === tabs.active,
-				italic: tab.preview,
-				struck:
-					usesFile(tab.target) &&
-					documents.get(tab.target.path)?.disk === "deleted",
-				dot:
-					usesFile(tab.target) && documents.isDirty(tab.target.path)
-						? "unsaved"
-						: undefined,
-			}));
+			const filePaths = tabs.open
+				.map((tab) => targetPath(tab.target))
+				.filter((path): path is string => path !== undefined);
+			const labels = new Map(
+				tabLabels(filePaths).map((entry) => [entry.path, entry]),
+			);
+			return tabs.open.map((tab) => {
+				const path = targetPath(tab.target);
+				if (path === undefined) {
+					return {
+						id: targetKey(tab.target),
+						name: "Review report",
+						detail: tabDetail(tab.target),
+						title: "Review report",
+						active: targetKey(tab.target) === tabs.active,
+						italic: tab.preview,
+						struck: false,
+						dot: undefined,
+					};
+				}
+				const label = labels.get(path);
+				return {
+					id: targetKey(tab.target),
+					name: label?.name ?? path,
+					detail: tabDetail(tab.target) ?? label?.folder,
+					title: path,
+					active: targetKey(tab.target) === tabs.active,
+					italic: tab.preview,
+					struck:
+						usesFile(tab.target) && documents.get(path)?.disk === "deleted",
+					dot:
+						usesFile(tab.target) && documents.isDirty(path)
+							? "unsaved"
+							: undefined,
+				};
+			});
 		},
 		// The file on screen, if a tab is open.
 		get active() {
 			return selectedTarget === undefined
 				? undefined
 				: {
-						path: selectedTarget.path,
+						path: targetPath(selectedTarget),
 						target: selectedTarget,
 						document: active,
 					};
@@ -507,8 +546,10 @@ export const createEditorPanel = (panel: PanelContext) => {
 			return closing;
 		},
 		get closingPath() {
-			return tabs.open.find((tab) => targetKey(tab.target) === closing)?.target
-				.path;
+			const target = tabs.open.find(
+				(tab) => targetKey(tab.target) === closing,
+			)?.target;
+			return target === undefined ? undefined : targetPath(target);
 		},
 		get problem() {
 			return failure ?? unwatched;
@@ -529,7 +570,8 @@ export const createEditorPanel = (panel: PanelContext) => {
 			const target = tabs.open.find(
 				(tab) => targetKey(tab.target) === id,
 			)?.target;
-			if (target !== undefined && (await save(target.path))) close(id);
+			if (target !== undefined && usesFile(target) && (await save(target.path)))
+				close(id);
 			else stopClosing();
 		},
 		discardAndClose: close,

@@ -15,10 +15,14 @@ type ReadViewOptions = {
 	panel: PanelContext;
 	// The file tab on screen; undefined on any other kind of tab.
 	path(): string | undefined;
+	// True while the virtual review report tab is on screen.
+	report(): boolean;
 	model(): editor.ITextModel | undefined;
 	focusEditor(): void;
 	fail(reason: unknown): void;
 };
+
+const REPORT_KEY = "\0report";
 
 // What the editor shows of a file in place of its text: Markdown to read, or
 // the image the file is or draws. Markdown opens as text and an SVG as its
@@ -26,6 +30,7 @@ type ReadViewOptions = {
 export const createReadView = ({
 	panel,
 	path,
+	report,
 	model,
 	focusEditor,
 	fail,
@@ -47,9 +52,10 @@ export const createReadView = ({
 	const flip = (file: string) => {
 		if (!switched.delete(file)) switched.add(file);
 	};
+	const activeKey = () => (report() ? REPORT_KEY : path());
 	const arrive = () => {
 		if (element === undefined || focusing === undefined) return;
-		if (focusing !== path()) return;
+		if (focusing !== activeKey()) return;
 		focusing = undefined;
 		element.focus();
 	};
@@ -60,6 +66,7 @@ export const createReadView = ({
 
 	// What is on screen in place of text.
 	const current = $derived.by(() => {
+		if (report()) return "markdown";
 		const file = path();
 		if (file === undefined || !shows(file)) return undefined;
 		if (previewKind(file) === "image") return "image";
@@ -100,19 +107,21 @@ export const createReadView = ({
 		else void tick().then(focusEditor);
 	};
 	const toggleToc = () => {
-		const file = path();
-		if (file === undefined || current !== "markdown") return;
-		if (!outlines.delete(file)) outlines.add(file);
+		const key = activeKey();
+		if (key === undefined || current !== "markdown") return;
+		if (!outlines.delete(key)) outlines.add(key);
 	};
 	$effect(() => {
-		if (toggleable === undefined) return;
-		const mode = panel.commands.register("editor.togglePreview", toggle);
+		const mode =
+			toggleable === undefined
+				? undefined
+				: panel.commands.register("editor.togglePreview", toggle);
 		const toc =
 			current === "markdown"
 				? panel.commands.register("editor.toggleMarkdownToc", toggleToc)
 				: undefined;
 		return () => {
-			mode.dispose();
+			mode?.dispose();
 			toc?.dispose();
 		};
 	});
@@ -126,8 +135,11 @@ export const createReadView = ({
 		},
 		// Whether the table of contents shows.
 		get toc() {
-			const file = path();
-			return file !== undefined && outlines.has(file);
+			const key = activeKey();
+			return key !== undefined && outlines.has(key);
+		},
+		focusReport() {
+			focus(REPORT_KEY);
 		},
 		// The image on screen; undefined while it is read.
 		get image(): WorktreeImage | undefined {

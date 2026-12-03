@@ -104,7 +104,6 @@ export const createReviewPanel = (panel: PanelContext) => {
 	let start = $state<StartForm>();
 	let providers = $state.raw<readonly PluginProvider[]>([]);
 	let publishing = $state<Publishing>();
-	let showingReport = $state(false);
 	let filterOpen = $state(false);
 	let moreOpen = $state(false);
 
@@ -524,8 +523,14 @@ export const createReviewPanel = (panel: PanelContext) => {
 			}
 		});
 	const rereview = () => void run(() => panel.review.rereview());
-	const toggleReport = () => {
-		showingReport = !showingReport;
+	const openReport = () => {
+		if (review != null) {
+			panel.openDocument({
+				target: { kind: "report" },
+				keep: true,
+				focus: true,
+			});
+		}
 	};
 
 	const toggleGrouping = () => {
@@ -557,7 +562,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 				if (review === null) void openStart();
 			});
 		},
-		"review.report": toggleReport,
+		"review.report": openReport,
 	};
 	for (const [command, handler] of Object.entries(commands)) {
 		panel.commands.register(command, handler);
@@ -586,8 +591,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 			editing === undefined &&
 			deleting === undefined &&
 			publishing === undefined &&
-			start === undefined &&
-			!showingReport
+			start === undefined
 		) {
 			return;
 		}
@@ -596,7 +600,6 @@ export const createReviewPanel = (panel: PanelContext) => {
 				editing = undefined;
 				deleting = undefined;
 			} else if (publishing !== undefined) publishing = undefined;
-			else if (showingReport) showingReport = false;
 			else start = undefined;
 			void tick().then(() => focusRow(selected));
 		});
@@ -773,13 +776,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		},
 		pick,
 		post,
-		get report() {
-			return report;
-		},
-		get showingReport() {
-			return showingReport;
-		},
-		toggleReport,
+		openReport,
 		copyReport,
 		openChat: () => {
 			if (review == null) return;

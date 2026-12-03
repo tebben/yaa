@@ -17,10 +17,7 @@ const items = $derived(
 						: []
 					: [{ value: "fix", label: fixLabel }]),
 				{ value: "rereview", label: "Re-review" },
-				{
-					value: "report",
-					label: panel.showingReport ? "Close report" : "Open report",
-				},
+				{ value: "report", label: "Open report" },
 				{ value: "copy", label: "Copy report" },
 				{ value: "rebase", label: "Rebase base" },
 				{ value: "start", label: "Start again" },
@@ -31,7 +28,7 @@ const choose = (value: string) => {
 	if (value === "publish") panel.openPublishing();
 	else if (value === "fix") panel.sendAll();
 	else if (value === "rereview") panel.rereview();
-	else if (value === "report") panel.toggleReport();
+	else if (value === "report") panel.openReport();
 	else if (value === "copy") panel.copyReport();
 	else if (value === "rebase") panel.rebase();
 	else if (value === "start") panel.openStart();

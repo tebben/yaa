@@ -81,6 +81,9 @@ export const editorTarget = z.discriminatedUnion("kind", [
 		commit: commitHash,
 		parent: commitHash.nullable(),
 	}),
+	// The worktree's review report as read-only Markdown, kept up to date as
+	// the review changes.
+	z.object({ kind: z.literal("report") }),
 ]);
 
 // How the two sides of a conflict clash; `current` and `incoming` are the

@@ -20,11 +20,16 @@ type Options = {
 	open(path: string): void;
 };
 
-export const createMarkdownSource = (model: () => editor.ITextModel) => {
-	const text = $derived(liveText(model()));
+export const createMarkdownSource = (
+	source: () => editor.ITextModel | string,
+) => {
+	const value = $derived.by(() => {
+		const current = source();
+		return typeof current === "string" ? () => current : liveText(current);
+	});
 	return {
 		get document() {
-			return parseMarkdown(text());
+			return parseMarkdown(value());
 		},
 	};
 };

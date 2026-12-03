@@ -122,7 +122,7 @@
 			},
 			{
 				"id": "review.report",
-				"title": "Open or close the review's report",
+				"title": "Open the review's report",
 				"category": "Review",
 				"panel": "review",
 				"reveal": true

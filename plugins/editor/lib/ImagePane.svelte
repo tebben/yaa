@@ -5,8 +5,8 @@ import type { EditorPanelController } from "./editor-panel.svelte.ts";
 let { editor }: { editor: EditorPanelController } = $props();
 </script>
 
-{#if editor.read.current === "image" && editor.active}
-	{@const { path } = editor.active}
+{#if editor.read.current === "image" && editor.active?.path !== undefined}
+	{@const path = editor.active.path}
 	{@const image = editor.read.image}
 	{#key path}
 		<div class="image" tabindex="-1" {@attach editor.read.attach}>

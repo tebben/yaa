@@ -11,13 +11,15 @@ import {
 type ImageData = { data: string; mime: string };
 let {
 	model,
+	text,
 	path,
 	toc,
 	read,
 	fetch,
 	open,
 }: {
-	model: editor.ITextModel;
+	model?: editor.ITextModel;
+	text?: string;
 	path: string;
 	toc: boolean;
 	read: (path: string) => Promise<ImageData>;
@@ -27,7 +29,7 @@ let {
 
 let remote = $state(false);
 let content = $state<HTMLElement>();
-const source = createMarkdownSource(() => model);
+const source = createMarkdownSource(() => model ?? text ?? "");
 const document = $derived(source.document);
 const remoteImages = $derived(
 	document.images.some((image) => /^https:\/\//i.test(image.href)),
