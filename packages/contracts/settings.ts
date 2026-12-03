@@ -75,6 +75,12 @@ export const coreSettings = {
 		default: "#8f9dff",
 		enabledBy: "appearance.customAccent",
 	}),
+	"appearance.monoFileIcons": booleanSetting({
+		title: "Monochrome file icons",
+		description:
+			"Draw file icons in one muted colour across files, git, editor tabs and search.",
+		default: false,
+	}),
 	"appearance.textSize": numberSetting({
 		title: "Text size",
 		description: "Scales the text of the whole app.",
@@ -369,6 +375,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 					"appearance.theme",
 					"appearance.customAccent",
 					"appearance.accent",
+					"appearance.monoFileIcons",
 				],
 			},
 			{

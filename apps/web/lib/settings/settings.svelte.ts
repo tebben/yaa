@@ -59,6 +59,7 @@ const appearance = z.object(coreSettings).pick({
 	"appearance.theme": true,
 	"appearance.customAccent": true,
 	"appearance.accent": true,
+	"appearance.monoFileIcons": true,
 	"appearance.textSize": true,
 	"appearance.uiFont": true,
 	"appearance.codeFont": true,

@@ -79,6 +79,20 @@ describe("appearanceVariables", () => {
 		);
 		expect(variables["spacing-focus-side"]).toBe("0px");
 	});
+
+	it("maps every file icon token to muted text when monochrome file icons are on", () => {
+		const variables = appearanceVariables({
+			...defaults,
+			"appearance.monoFileIcons": true,
+		});
+		const fileIconTokens = Object.keys(tokenValues).filter((name) =>
+			name.startsWith("color-file-icon-"),
+		);
+		expect(fileIconTokens.length).toBeGreaterThan(0);
+		for (const name of fileIconTokens) {
+			expect(variables[name], name).toBe("var(--color-text-muted)");
+		}
+	});
 });
 
 describe("searchSettings", () => {

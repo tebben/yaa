@@ -8,6 +8,7 @@ export type AppearanceSettings = Pick<
 	| "appearance.theme"
 	| "appearance.customAccent"
 	| "appearance.accent"
+	| "appearance.monoFileIcons"
 	| "appearance.textSize"
 	| "appearance.uiFont"
 	| "appearance.codeFont"
@@ -41,6 +42,10 @@ const scaled = Object.entries(tokenValues).filter(
 	([name, value]) =>
 		(name.startsWith("text-") || name.startsWith("leading-")) &&
 		value.endsWith("px"),
+);
+
+const fileIconTokens = Object.keys(tokenValues).filter((name) =>
+	name.startsWith("color-file-icon-"),
 );
 
 const px = (value: number) => `${Number(value.toFixed(2))}px`;
@@ -92,6 +97,11 @@ export const appearanceVariables = (
 		variables["color-accent"] = accent;
 		variables["color-accent-soft"] = mixColors(accent, surface, SOFT);
 		variables["color-focus"] = mixColors(accent, surface, FOCUS);
+	}
+	if (settings["appearance.monoFileIcons"]) {
+		for (const name of fileIconTokens) {
+			variables[name] = "var(--color-text-muted)";
+		}
 	}
 	return variables;
 };
