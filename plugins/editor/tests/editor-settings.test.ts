@@ -22,4 +22,12 @@ describe("editor settings", () => {
 			}
 		}
 	});
+
+	it("wraps long lines at the panel edge by default", () => {
+		const { contributes } = pluginManifest.parse(manifest);
+		const wrap = (contributes.settings?.groups ?? [])
+			.flatMap(({ settings }) => Object.entries(settings))
+			.find(([key]) => key === "editor.wordWrap")?.[1];
+		expect(wrap?.default).toBe("on");
+	});
 });

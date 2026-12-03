@@ -508,7 +508,7 @@
 						"editor.wordWrap": {
 							"type": "choice",
 							"title": "Line wrap",
-							"default": "off",
+							"default": "on",
 							"options": [
 								{
 									"value": "off",
