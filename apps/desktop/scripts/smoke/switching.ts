@@ -175,25 +175,22 @@ export const openWorktreeTabsAndTerminals = async (
 
 	await waitFor(
 		page,
-		`[...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].some((tab) => tab.textContent.trim() === "setup")`,
+		`(${DOCK})?.querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]').length >= 1 && [...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].every((tab) => tab.textContent.trim() !== "setup")`,
 	);
-	const shellTabCount = () =>
+	const tabCount = () =>
 		evaluate(
 			page,
-			`[...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].filter((tab) => tab.textContent.trim() !== "setup").length`,
+			`(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]').length`,
 			z.number(),
 		);
-	while ((await shellTabCount()) < 2) {
-		const before = await shellTabCount();
+	while ((await tabCount()) < 2) {
+		const before = await tabCount();
 		await clickElement(page, NEW_TERMINAL);
-		await waitFor(
-			page,
-			`[...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].filter((tab) => tab.textContent.trim() !== "setup").length === ${before + 1} && ${TERMINAL_INPUT}`,
-		);
+		await waitFor(page, `${terminalTabs(before + 1)} && ${TERMINAL_INPUT}`);
 	}
 	await waitFor(
 		page,
-		`${terminalTabs(3)} && (${DOCK}).querySelector(".xterm")`,
+		`${terminalTabs(2)} && (${DOCK}).querySelector(".xterm")`,
 	);
 };
 
