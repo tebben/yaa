@@ -111,7 +111,7 @@ Each follows the leader. A capital is the letter with Shift. A panel's own keys 
 | l layout | a add panel, g go to panel, s then h j k l add a panel on that side; h j k l focus; H J K L resize; n next tab, p previous tab; z full screen, x close panel |
 | m MCP and skills | m go to panel, r read again, l choose where to switch |
 | p project | a add, d remove from the list, s search |
-| r review | r go to panel, a annotate the selected lines, s send the open annotations; in the review panel: e edit, x resolve or reopen, d delete; proposed for M5 (`14-review.md`): v start review, n and p next and previous annotation, q ask about the selected lines, o open the report |
+| r review | r go to panel, a annotate the selected lines, s send the open annotations; in the review panel: e edit, x resolve or reopen, d delete (its other keys in `14-review.md`); proposed for M5 (`14-review.md`): v start review, n and p next and previous annotation, q ask about the selected lines, o open the report |
 | s search | s in files, p projects, c commands |
 | t terminal | t focus, n new, x close, j next, k previous, y copy selection |
 | tab sections | 1 to 9 show a section in rail order, tab previous section, g go to section, [ and ] step rail, p Projects, s Settings |

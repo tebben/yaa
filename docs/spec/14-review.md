@@ -61,7 +61,7 @@ None of them posts to the host or changes files. An anchor the agent gives is ch
 
 **The review panel**
 
-The review plugin's panel (`06-git-review-pr.md`) becomes the review's home, and lists plain annotations as before while the worktree has no review.
+A new Review panel replaces the annotations list of M3 (`06-git-review-pr.md`), which was a first version: the review plugin is rebuilt around it, and nothing of the old panel's layout or keys is kept. While the worktree has no review, the panel lists its annotations with the same rows and cards, and the head offers Start review.
 
 - **Head:** the reference (request icon, number and title; the issue key), base to head in Geist Mono with the file count and lines, the verdict as a pill, and the summary, folded to two lines.
 - **Filters:** a row of toggles with counts: Open, Dismissed, Resolved; then the axes; then Mine, Agent, Reviewers. Group by axis (the default, as the method reports) or by file, in the diff's order.
@@ -69,7 +69,7 @@ The review plugin's panel (`06-git-review-pr.md`) becomes the review's home, and
 - **Actions on one:** Open (in the diff, or the file), Fix (sends it to the active chat), Ask (sends the reply field's text to the agent about it; the answer comes back in the thread), Dismiss, Resolve, Pick to publish, Apply (writes the suggested change), Edit and Delete for one's own.
 - **Foot:** one primary button, with what the review needs next: Start review, Send n to fix, or Publish n. Its menu holds the others: Re-review (the agent checks every open finding against the current code, resolves what is fixed and adds what is new), Open report, Copy report, Rebase base.
 - **Selection follows the editor:** moving through annotations in the editor selects them here, and selecting here shows them there, as a click previews and Enter moves into the editor.
-- Keys, while the panel is focused, with the list keys, keeping the annotation keys (`06-git-review-pr.md`): Enter open, S send the open ones, F fix the selected one, A ask, D dismiss a finding or delete one's own annotation after asking, R resolve or reopen, E edit, P pick to publish, Y apply, Shift R re-review, G group by axis or file, N and Shift N the next and previous new finding.
+- Keys, while the panel is focused, with the list keys: Enter open, F fix the selected one, S send the open ones to fix, A ask (into the reply field), D dismiss a finding or delete one's own annotation after asking, X resolve or reopen, E edit, Y apply, P pick to publish, R re-review, G group by axis or file, N and Shift N the next and previous new finding.
 
 **In the editor and the git panel**
 

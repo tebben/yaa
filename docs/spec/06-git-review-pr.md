@@ -60,7 +60,7 @@ Annotations turn review into a loop with the agent. Core stores them and knows e
 3. A review panel lists all annotations for the worktree. A key sends the open ones, stale ones included and marked so, to the active chat as one structured message: file and lines, the snippet, and the comment. They become sent once the chat takes it; without a chat, or while its turn runs, nothing is sent and the panel says why.
    - It is a built-in plugin of its own. A row has the file name, line and side, the state, and the comment, ordered by file and line. Clicking one shows its lines: the file for the new side, the diff the old side is in. A click previews, Enter moves into the editor and a double click keeps the tab. A row's buttons edit, resolve or reopen, and delete, which asks first. The button at the foot sends the open ones.
    - Keys, while the panel is focused: the list keys move between the annotations, Enter opens one, S sends the open ones, E edits, R resolves or reopens and D deletes after asking. While editing, Ctrl Enter saves and Escape cancels.
-   - While the worktree has a review, the panel is the review's report, with findings, filters and publishing (`14-review.md`, proposed).
+   - In M5 the Review panel of `14-review.md` replaces this list, its rows and its keys (proposed).
 4. When the agent edits the file, annotations are re-anchored by matching the stored snippet. When that fails, the annotation is marked stale instead of silently moving, and found again if its lines come back. Core does this while a panel that shows annotations is open, and whenever it reads or sends them.
 
 **Commit**
