@@ -170,7 +170,11 @@ export const watchTree = async ({
 	};
 	try {
 		watchGit(gitDirs.own, (name) => CHECKOUT_FILES.has(name));
-		watchGit(gitDirs.common, (name) => name === "packed-refs");
+		// `config` holds branch upstream tracking, updated by `push --set-upstream`.
+		watchGit(
+			gitDirs.common,
+			(name) => name === "packed-refs" || name === "config",
+		);
 		// The stash list's older entries are only in its log.
 		for (const folder of ["refs", "logs/refs"]) {
 			watchGit(join(gitDirs.common, folder));

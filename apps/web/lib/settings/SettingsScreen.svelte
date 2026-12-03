@@ -1,5 +1,6 @@
 <script lang="ts">
 import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+import { coreSettings, modelChoice } from "@yaa/contracts/settings";
 import { Icon } from "@yaa/ui";
 import AgentsPage from "./AgentsPage.svelte";
 import ConnectorsPage from "./ConnectorsPage.svelte";
@@ -10,6 +11,17 @@ import type { SettingsController } from "./settings.svelte.ts";
 // The settings screen in the grid's place: the chosen page, or what the
 // search found, as groups of settings on cards.
 let { settings }: { settings: SettingsController } = $props();
+const globalBranchModel = $derived.by(() => {
+	const parsed = modelChoice.safeParse(
+		settings.values?.["generate.branchModel"],
+	);
+	return parsed.success ? parsed.data : null;
+});
+const globalBranchPrompt = $derived(
+	typeof settings.values?.["generate.branchPrompt"] === "string"
+		? settings.values["generate.branchPrompt"]
+		: coreSettings["generate.branchPrompt"].parse(undefined),
+);
 </script>
 
 <section
@@ -58,6 +70,9 @@ let { settings }: { settings: SettingsController } = $props();
 				<ProjectPage
 					project={page.project}
 					connectors={settings.projectConnectors}
+					agents={settings.agents}
+					{globalBranchModel}
+					{globalBranchPrompt}
 				/>
 			{/if}
 		{:else}

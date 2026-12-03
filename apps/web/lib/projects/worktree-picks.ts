@@ -10,7 +10,7 @@ import {
 	finishAction,
 	type Project,
 } from "@yaa/contracts/projects";
-import { type NamingRules, worktreeName } from "@yaa/contracts/worktree-name";
+import { branchName } from "@yaa/contracts/worktree-name";
 import type { PaletteItem, PaletteSource } from "../palette/index.ts";
 
 const plural = (count: number, one: string, many: string) =>
@@ -43,35 +43,37 @@ export const branchPick = (
 	};
 };
 
-// The new worktree's name, shown as the branch it makes while typing.
-// Starting from a branch other than the default one, an empty name checks
-// that branch out instead (docs/spec/02-worktrees.md).
+// The new worktree's branch name, validated directly as a git branch name.
+// Starting from a branch other than the default one, an empty input checks
+// that branch out instead. When started from an issue on a project with
+// automatic branch naming enabled, `generate` runs as the step opens
+// (docs/spec/02-worktrees.md).
 export const namePick = ({
 	base,
 	defaultBranch,
-	rules,
-	initialQuery,
+	issueKey,
 	generate,
 	accept,
 }: {
 	base: string;
 	defaultBranch: string;
-	rules: NamingRules;
-	// The name to start from, such as an issue's key and title.
-	initialQuery?: string;
-	// A name from a description of the work.
-	generate: (description: string) => Promise<string>;
-	accept: (text: string, branch: string) => void;
+	issueKey?: string;
+	// Generates a branch name from the issue (and optional typed hint).
+	generate?: (hint: string) => Promise<string>;
+	accept: (branch: string, checkout: boolean) => void;
 }): PaletteSource => {
 	const checkout = base !== defaultBranch;
-	const result = (query: string) => worktreeName(query, rules);
 	return {
 		label: "New worktree",
-		placeholder: checkout
-			? `Name or ticket id, or nothing to check out ${base}`
-			: "Name or ticket id",
-		...(initialQuery === undefined ? {} : { initialQuery }),
-		rewrite: { label: "a name", run: generate },
+		placeholder:
+			issueKey !== undefined
+				? `Branch name for ${issueKey}`
+				: checkout
+					? `Branch name, or nothing to check out ${base}`
+					: "Branch name",
+		...(generate === undefined
+			? {}
+			: { rewrite: { label: "a branch name", auto: true, run: generate } }),
 		items(query) {
 			if (query.trim() === "") {
 				return checkout
@@ -85,7 +87,7 @@ export const namePick = ({
 						]
 					: [];
 			}
-			const name = result(query);
+			const name = branchName(query);
 			return "problem" in name
 				? []
 				: [
@@ -98,10 +100,11 @@ export const namePick = ({
 					];
 		},
 		empty(query) {
-			const name = result(query);
+			if (query.trim() === "") return "";
+			const name = branchName(query);
 			return "problem" in name ? name.problem : "";
 		},
-		accept: ({ label }, query) => accept(query, label),
+		accept: ({ id, label }) => accept(label, id === "checkout"),
 	};
 };
 

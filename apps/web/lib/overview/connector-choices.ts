@@ -1,6 +1,8 @@
 import type { ProjectConnectorConfig } from "@yaa/contracts/connectors";
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
+import type { ModelChoice } from "@yaa/contracts/settings";
 import { type MergeMethod, mergeMethod } from "@yaa/contracts/source-control";
+import { readBranchNaming } from "@yaa/contracts/worktree-name";
 
 // The words of each merge method, as the pull request's merge asks for them.
 export const MERGE_METHOD_LABELS: Record<MergeMethod, string> = {
@@ -21,6 +23,7 @@ export const readChoices = (config: ProjectConnectorConfig) => {
 		tracker: config.issueTracker,
 		method: method.success ? method.data : DEFAULT_METHOD,
 		target: typeof target === "string" && target !== "" ? target : undefined,
+		branchName: readBranchNaming(config.config),
 	};
 };
 
@@ -65,7 +68,10 @@ export const withChoice = (
 		| { kind: "tracker"; connector: string | null }
 		| { kind: "method"; method: MergeMethod }
 		| { kind: "target"; branch: string | undefined }
-		| { kind: "field"; name: string; text: string },
+		| { kind: "field"; name: string; text: string }
+		| { kind: "branchAuto"; enabled: boolean }
+		| { kind: "branchModel"; model: ModelChoice | null }
+		| { kind: "branchPrompt"; text: string },
 ): ProjectConnectorConfig => {
 	if (choice.kind === "tracker") {
 		return { ...config, issueTracker: choice.connector };
@@ -79,6 +85,15 @@ export const withChoice = (
 		} else {
 			next[choice.name] = choice.text.trim();
 		}
+	} else if (choice.kind === "branchAuto") {
+		if (choice.enabled) next["branchName.auto"] = true;
+		else delete next["branchName.auto"];
+	} else if (choice.kind === "branchModel") {
+		if (choice.model === null) delete next["branchName.model"];
+		else next["branchName.model"] = choice.model;
+	} else if (choice.kind === "branchPrompt") {
+		if (choice.text.trim() === "") delete next["branchName.prompt"];
+		else next["branchName.prompt"] = choice.text;
 	} else if (choice.branch === undefined) {
 		delete next["targetBranch"];
 	} else {

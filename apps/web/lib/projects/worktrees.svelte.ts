@@ -2,7 +2,7 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { IssueRef, IssueSummary } from "@yaa/contracts/issue-tracker";
 import type { CreateWorktreeResult, Worktree } from "@yaa/contracts/projects";
 import { coreSettings } from "@yaa/contracts/settings";
-import type { NamingRules } from "@yaa/contracts/worktree-name";
+import { readBranchNaming } from "@yaa/contracts/worktree-name";
 import * as z from "zod";
 import type { CoreClient } from "../core-connection.ts";
 import type { PaletteController } from "../palette/index.ts";
@@ -40,7 +40,6 @@ export const createWorktrees = ({
 	lookupIssue,
 	report,
 }: WorktreesOptions) => {
-	let rules = $state.raw<NamingRules>({ template: "", ticketPrefix: "" });
 	let defaultMode = coreSettings["agents.permissionMode"].parse(undefined);
 	let creating = $state.raw<readonly Pending[]>([]);
 	let finishing = $state.raw<ReadonlySet<string>>(new Set());
@@ -49,10 +48,6 @@ export const createWorktrees = ({
 		report(`Worktrees: ${errorMessage(reason)}`);
 	const readSettings = (values: Record<string, unknown>) => {
 		const read = settings.parse(values);
-		rules = {
-			template: read["worktree.branchTemplate"],
-			ticketPrefix: read["worktree.ticketPrefix"],
-		};
 		defaultMode = read["agents.permissionMode"];
 	};
 	client
@@ -89,9 +84,9 @@ export const createWorktrees = ({
 
 	const create = (
 		project: string,
-		text: string,
 		base: string,
 		branch: string,
+		checkout: boolean,
 		issue?: IssueRef,
 	) =>
 		start(
@@ -99,19 +94,20 @@ export const createWorktrees = ({
 			branch,
 			client.request("worktrees.create", {
 				project,
-				text,
+				branch: checkout ? "" : branch,
 				base,
 				...(issue === undefined ? {} : { issue }),
 			}),
 		);
 
-	// Asks for the name, then creates the worktree from `base`. For an issue
-	// the name starts as its key and title, and a model writing it reads the
-	// issue's description too.
+	// Asks for the branch name, then creates the worktree from `base`. When
+	// started from an issue on a project with automatic branch naming enabled,
+	// a model writes the branch name from the issue's key, title and
+	// description.
 	const named = (
 		project: string,
 		base?: string,
-		issue?: { tracker: string; detail: IssueSummary },
+		issue?: { tracker: string; detail: IssueSummary; autoBranch: boolean },
 	) => {
 		const found = find(project);
 		if (found === undefined) return;
@@ -121,26 +117,29 @@ export const createWorktrees = ({
 			namePick({
 				base: start,
 				defaultBranch: found.defaultBranch,
-				// An issue's key is complete: the prefix is for ids typed bare.
-				rules: detail === undefined ? rules : { ...rules, ticketPrefix: "" },
-				...(detail === undefined
-					? {}
-					: { initialQuery: `${detail.key} ${detail.title}` }),
-				generate: async (description) =>
-					(
-						await client.request("worktrees.generateName", {
-							description:
-								detail === undefined || detail.description.trim() === ""
-									? description
-									: `${description}\n\n${detail.description}`,
-						})
-					).name,
-				accept: (text, branch) =>
+				...(detail === undefined ? {} : { issueKey: detail.key }),
+				...(issue?.autoBranch && detail !== undefined
+					? {
+							generate: async (hint: string) =>
+								(
+									await client.request("worktrees.generateName", {
+										project,
+										issue: {
+											key: detail.key,
+											title: detail.title,
+											description: detail.description,
+										},
+										...(hint.trim() === "" ? {} : { hint }),
+									})
+								).name,
+						}
+					: {}),
+				accept: (branch, checkout) =>
 					create(
 						project,
-						text,
 						start,
 						branch,
+						checkout,
 						issue === undefined
 							? undefined
 							: {
@@ -154,17 +153,36 @@ export const createWorktrees = ({
 		);
 	};
 
+	const openForIssue = (
+		project: string,
+		tracker: string,
+		detail: IssueSummary,
+	) => {
+		client.request("connectors.projectConfig", { project }).then((config) => {
+			named(project, undefined, {
+				tracker,
+				detail,
+				autoBranch: readBranchNaming(config.config).auto,
+			});
+		}, fail);
+	};
+
 	// The naming step for an issue the project's tracker has.
 	const fromIssue = (project: string, detail: IssueSummary) => {
-		client
-			.request("connectors.resolveIssueTracker", { project })
-			.then(({ match }) => {
-				if (match === null) {
-					report("The project has no issue tracker");
-					return;
-				}
-				named(project, undefined, { tracker: match.connector, detail });
-			}, fail);
+		Promise.all([
+			client.request("connectors.resolveIssueTracker", { project }),
+			client.request("connectors.projectConfig", { project }),
+		]).then(([resolved, config]) => {
+			if (resolved.match === null) {
+				report("The project has no issue tracker");
+				return;
+			}
+			named(project, undefined, {
+				tracker: resolved.match.connector,
+				detail,
+				autoBranch: readBranchNaming(config.config).auto,
+			});
+		}, fail);
 	};
 
 	const reopen = (project: string, id: string, opened?: () => void) => {
@@ -219,9 +237,8 @@ export const createWorktrees = ({
 		pickIssue(project: string) {
 			palette.pick(
 				issueIdPick((input) => {
-					lookupIssue(project, input, rules.ticketPrefix).then(
-						({ issue, tracker }) =>
-							named(project, undefined, { tracker, detail: issue }),
+					lookupIssue(project, input).then(
+						({ issue, tracker }) => openForIssue(project, tracker, issue),
 						fail,
 					);
 				}),

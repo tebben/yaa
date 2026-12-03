@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { ModelChoice } from "@yaa/contracts/settings";
 import { mergeMethod } from "@yaa/contracts/source-control";
 import { type Option, Select, TextField } from "@yaa/ui";
 import type { Snippet } from "svelte";
@@ -8,14 +9,25 @@ import {
 	readFields,
 } from "../overview/connector-choices.ts";
 import type { ProjectConnectors } from "../overview/index.ts";
+import type { AgentsController } from "./agents.svelte.ts";
+import ProjectBranchNaming from "./ProjectBranchNaming.svelte";
 
-// What one project chooses for itself: where its issues are, and how its
-// pull or merge requests are merged and against which branch
-// (docs/spec/04-connectors.md).
+// What one project chooses for itself: where its issues are, how its
+// pull or merge requests are merged and against which branch, and whether
+// worktrees from issues auto-generate branch names (docs/spec/04-connectors.md).
 let {
 	project,
 	connectors,
-}: { project: string; connectors: ProjectConnectors } = $props();
+	agents,
+	globalBranchModel,
+	globalBranchPrompt,
+}: {
+	project: string;
+	connectors: ProjectConnectors;
+	agents: AgentsController;
+	globalBranchModel: ModelChoice | null;
+	globalBranchPrompt: string;
+} = $props();
 
 const config = $derived(connectors.config(project));
 const choices = $derived(config && readChoices(config));
@@ -131,6 +143,14 @@ const targets = $derived<Option[]>([
 			)}
 		</div>
 	</section>
+	<ProjectBranchNaming
+		{project}
+		{connectors}
+		{agents}
+		branchName={choices.branchName}
+		globalModel={globalBranchModel}
+		globalPrompt={globalBranchPrompt}
+	/>
 {:else}
 	<p class="text-text-muted">Reading the project's settings…</p>
 {/if}

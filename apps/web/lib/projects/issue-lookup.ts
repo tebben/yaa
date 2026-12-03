@@ -5,12 +5,11 @@ import {
 import type { CoreConnection } from "../core-connection.ts";
 import { createConnectorAccess } from "../plugins/index.ts";
 
-// An issue as typed: a number or a key, which the project's tracker resolves
-// with the ticket prefix and then reads (docs/spec/04-connectors.md).
+// An issue as typed: a number or key, which the project's tracker resolves
+// and reads (docs/spec/04-connectors.md).
 export type IssueLookup = (
 	project: string,
 	input: string,
-	ticketPrefix: string,
 ) => Promise<{ issue: IssueDetail; tracker: string }>;
 
 export const createIssueLookup = (core: CoreConnection): IssueLookup => {
@@ -18,7 +17,7 @@ export const createIssueLookup = (core: CoreConnection): IssueLookup => {
 		core,
 		track: (disposable) => disposable,
 	});
-	return async (project, input, ticketPrefix) => {
+	return async (project, input) => {
 		const match = await access.issueTrackerFor(project);
 		if (match === undefined) {
 			throw new Error(
@@ -28,7 +27,7 @@ export const createIssueLookup = (core: CoreConnection): IssueLookup => {
 		const tracker = access.client(match.connector, issueTrackerProtocol);
 		const { key } = await tracker.request("issues.resolveId", {
 			input,
-			prefix: ticketPrefix,
+			prefix: "",
 		});
 		const { issue } = await tracker.request("issues.get", {
 			repo: match.repo,

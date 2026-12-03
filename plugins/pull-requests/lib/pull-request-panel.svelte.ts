@@ -12,6 +12,7 @@ import {
 	sourceControlProtocol,
 } from "@yaa/contracts/source-control";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { onDestroy } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { prefill, withIssue } from "../prefill.ts";
 import { createRequestSource } from "./request-source.svelte.ts";
@@ -45,12 +46,22 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	let confirming = $state(false);
 	let method = $state<MergeMethod>("merge");
 	let problem = $state<string>();
+	let problemFromGit = false;
 	let sent = $state<string>();
 	let chat: string | undefined;
-	let formRead = false;
+	let configRead = false;
+	let draftDirty = false;
+	let targetDirty = false;
+	let gitRevision = 0;
+	let targetTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const fail = (reason: unknown) => {
 		problem = errorMessage(reason);
+		problemFromGit = false;
+	};
+	const failGit = (reason: unknown) => {
+		problem = errorMessage(reason);
+		problemFromGit = true;
 	};
 	panel.agents.watchActive((sessionId) => {
 		chat = sessionId;
@@ -89,29 +100,73 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		};
 	};
 
+	// Reads the branch's commits against `target` and whether it is published.
+	// Runs again when files, git refs or network tasks finish, without
+	// overwriting a title or description the user already edited.
+	const readGit = async () => {
+		const call = ++gitRevision;
+		const against = target.trim();
+		void watching.started().catch(() => undefined);
+		const [stateResult, listedResult] = await Promise.allSettled([
+			panel.git.state(),
+			against === ""
+				? Promise.resolve<string[]>([])
+				: panel.git.branchSubjects(against),
+		]);
+		if (call !== gitRevision) return;
+		if (stateResult.status === "fulfilled") {
+			const { upstream } = stateResult.value;
+			unpushed = upstream === null ? null : upstream.ahead;
+		} else {
+			failGit(stateResult.reason);
+		}
+		if (listedResult.status === "fulfilled") {
+			const listed = listedResult.value;
+			subjects = listed;
+			if (!draftDirty) {
+				({ title, description } = withIssue(
+					prefill(listed, panel.worktree.branch),
+					panel.worktree.issue?.key,
+				));
+			}
+			if (stateResult.status === "fulfilled" && problemFromGit) {
+				problem = undefined;
+				problemFromGit = false;
+			}
+		} else {
+			subjects = [];
+			failGit(listedResult.reason);
+		}
+	};
+	const watching = panel.files.watch(() => {
+		if (source.request === null) void readGit();
+	});
+	let taskRunning = false;
+	panel.git.watchTask((task) => {
+		const finished = taskRunning && task === null;
+		taskRunning = task !== null;
+		if (finished && source.request === null) void readGit();
+	});
+	onDestroy(() => {
+		clearTimeout(targetTimer);
+		watching.dispose();
+	});
+
 	// Reads what the form starts with: the project's target branch and merge
-	// method, the branch's commits and whether it is published.
+	// method, then the branch's commits and whether it is published.
 	const readForm = async () => {
 		const config = await panel.connectors.projectConfig(panel.project.id);
 		const configured = config.config["targetBranch"];
-		if (typeof configured === "string" && configured !== "")
+		if (!targetDirty && typeof configured === "string" && configured !== "") {
 			target = configured;
+		}
 		const chosen = mergeMethodSchema.safeParse(config.config["mergeMethod"]);
 		if (chosen.success) method = chosen.data;
-		const [listed, state] = await Promise.all([
-			panel.git.branchSubjects(target),
-			panel.git.state(),
-		]);
-		subjects = listed;
-		unpushed = state.upstream === null ? null : state.upstream.ahead;
-		({ title, description } = withIssue(
-			prefill(listed, panel.worktree.branch),
-			panel.worktree.issue?.key,
-		));
+		await readGit();
 	};
 	$effect(() => {
-		if (formRead || source.request !== null) return;
-		formRead = true;
+		if (configRead || source.request !== null) return;
+		configRead = true;
 		readForm().catch(fail);
 	});
 	// The merge method is read once, for a request that exists already.
@@ -129,6 +184,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		if (busy) return;
 		busy = true;
 		problem = undefined;
+		problemFromGit = false;
 		try {
 			await task();
 		} catch (error) {
@@ -142,11 +198,13 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		if (generating || subjects.length === 0) return;
 		generating = true;
 		problem = undefined;
+		problemFromGit = false;
 		try {
 			({ title, description } = withIssue(
-				await panel.git.generateRequest(target),
+				await panel.git.generateRequest(target.trim()),
 				panel.worktree.issue?.key,
 			));
+			draftDirty = true;
 		} catch (error) {
 			fail(error);
 		} finally {
@@ -158,15 +216,19 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		act(async () => {
 			const { match, client } = calls();
 			if (title.trim() === "") throw new Error("Write a title first");
-			if (unpushed === null || (unpushed ?? 0) > 0) {
+			const state = await panel.git.state();
+			unpushed = state.upstream === null ? null : state.upstream.ahead;
+			if (unpushed === null || unpushed > 0) {
 				await panel.git.run({ kind: "push", force: false });
+				const pushed = await panel.git.state();
+				unpushed = pushed.upstream === null ? null : pushed.upstream.ahead;
 			}
 			await client.request("sc.createRequest", {
 				repo: match.repo,
 				title: title.trim(),
 				description,
 				sourceBranch: panel.worktree.branch,
-				targetBranch: target,
+				targetBranch: target.trim(),
 				draft,
 			});
 			await source.changed();
@@ -339,7 +401,10 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		},
 		"pull-requests.request.open": openLink,
 		"pull-requests.request.copy": copyLink,
-		"pull-requests.request.refresh": () => void source.refresh().catch(fail),
+		"pull-requests.request.refresh": () => {
+			void source.refresh().catch(fail);
+			if (source.request === null) void readGit();
+		},
 		"pull-requests.request.review": reviewBranch,
 	};
 	for (const [command, run] of Object.entries(commands)) {
@@ -364,19 +429,29 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 			return title;
 		},
 		set title(value: string) {
+			if (value === title) return;
 			title = value;
+			draftDirty = true;
 		},
 		get description() {
 			return description;
 		},
 		set description(value: string) {
+			if (value === description) return;
 			description = value;
+			draftDirty = true;
 		},
 		get target() {
 			return target;
 		},
 		set target(value: string) {
+			if (value === target) return;
 			target = value;
+			targetDirty = true;
+			clearTimeout(targetTimer);
+			targetTimer = setTimeout(() => {
+				if (source.request === null) void readGit();
+			}, 150);
 		},
 		get draft() {
 			return draft;

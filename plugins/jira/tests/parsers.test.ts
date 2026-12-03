@@ -21,7 +21,7 @@ describe("jira parsers", () => {
 		expect(resolveJiraKey("proj-42", "")).toBe("PROJ-42");
 		expect(resolveJiraKey("42", "PROJ")).toBe("PROJ-42");
 		expect(resolveJiraKey("42", "PROJ-")).toBe("PROJ-42");
-		expect(() => resolveJiraKey("42", "")).toThrow("prefix");
+		expect(() => resolveJiraKey("42", "")).toThrow("PROJ-123");
 	});
 
 	it("builds JQL from project keys and parent, or takes the JQL as written", () => {

@@ -38,7 +38,7 @@ export const resolveJiraKey = (input: string, prefix: string): string => {
 		if (cleanPrefix === "") {
 			throw new ConnectorError(
 				"not-found",
-				"Set a ticket prefix in Settings > Worktrees or enter a full key like PROJ-123",
+				"Enter a full Jira key like PROJ-123",
 			);
 		}
 		const joined = cleanPrefix.endsWith("-") ? cleanPrefix : `${cleanPrefix}-`;

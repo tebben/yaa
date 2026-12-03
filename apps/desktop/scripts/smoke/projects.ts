@@ -111,14 +111,13 @@ export const openProject = async (page: Connection) => {
 export const HEADER = `document.querySelector("header")`;
 
 // Creates a worktree from the palette, which opens its grid.
-export const createWorktree = async (page: Connection, name: string) => {
+export const createWorktree = async (page: Connection, branch: string) => {
 	await press(page, NEW_WORKTREE);
 	await waitFor(
 		page,
 		`document.querySelector('[role="dialog"][aria-label="New worktree"]')`,
 	);
-	await type(page, name);
-	const branch = name.replaceAll(" ", "-");
+	await type(page, branch);
 	await waitFor(
 		page,
 		`document.querySelector('[role="option"]')?.textContent.includes("${branch}")`,
@@ -133,7 +132,7 @@ export const createAndFinishWorktree = async (
 	page: Connection,
 	dataDir: string,
 ) => {
-	await createWorktree(page, "1 smoke");
+	await createWorktree(page, "1-smoke");
 	const folder = join(dataDir, "worktrees", "repo", "1-smoke");
 	await poll("the worktree's setup", async () =>
 		(await readFile(join(folder, ".env.setup"), "utf8").catch(() => "")) ===

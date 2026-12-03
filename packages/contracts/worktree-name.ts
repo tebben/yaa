@@ -1,6 +1,6 @@
 export {
-	type NamingRules,
-	splitTicket,
+	branchName,
+	type ProjectBranchNaming,
+	readBranchNaming,
 	type WorktreeName,
-	worktreeName,
 } from "./lib/worktree-name.ts";

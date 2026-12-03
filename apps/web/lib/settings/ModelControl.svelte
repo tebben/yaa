@@ -10,12 +10,14 @@ let {
 	agents,
 	value,
 	label,
+	placeholder,
 	disabled,
 	onchange,
 }: {
 	agents: AgentsController;
 	value: unknown;
 	label: string;
+	placeholder?: string;
 	disabled: boolean;
 	onchange: (value: unknown) => void;
 } = $props();
@@ -45,7 +47,7 @@ const empty = $derived(picks.value === "");
 	<Select
 		value={picks.value}
 		options={picks.options}
-		placeholder={empty ? "Pick a model" : undefined}
+		placeholder={empty ? (placeholder ?? "Pick a model") : undefined}
 		{label}
 		disabled={disabled || picks.options.length === 0}
 		onchange={(picked) => onchange(picks.choose(picked) ?? null)}

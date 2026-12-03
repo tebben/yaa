@@ -112,7 +112,7 @@ const optionId = (index: number) => `palette-option-${index}`;
 						<span class="text-state-error">{palette.problem}</span>
 					{:else}
 						<Kbd keys={rewriteKeys} />
-						Generate {source.rewrite.label} from what you typed
+						Generate {source.rewrite.label}
 					{/if}
 				</div>
 			{/if}

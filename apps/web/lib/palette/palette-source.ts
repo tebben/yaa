@@ -26,8 +26,13 @@ export type PaletteSource = {
 	// runs where the user was, and may open the palette again.
 	accept(item: PaletteItem, query: string): void;
 	// For a step whose typed text can be rewritten before it is accepted,
-	// such as a description into a name; `label` says what into.
-	rewrite?: { label: string; run(query: string): Promise<string> };
+	// such as generating a branch name from an issue; `label` says what into,
+	// and `auto` runs it as soon as the step opens.
+	rewrite?: {
+		label: string;
+		auto?: boolean;
+		run(query: string): Promise<string>;
+	};
 	// For a step that shows its selection in the app before it is accepted,
 	// such as a theme; the window is then not dimmed.
 	preview?: {

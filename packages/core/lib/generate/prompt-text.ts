@@ -1,5 +1,3 @@
-import { splitTicket } from "@yaa/contracts/worktree-name";
-
 // What a one-shot is asked and what is taken from its reply.
 
 // The most characters of changes sent along, about 15,000 tokens.
@@ -80,13 +78,32 @@ export const requestText = (reply: string) => {
 	};
 };
 
-// The model does not see the ticket id, so it does not work it into the
-// name: `generatedName` puts it in front.
-export const branchPrompt = (instructions: string, description: string) =>
-	[
+export type BranchIssue = {
+	key: string;
+	title: string;
+	description: string;
+};
+
+// The prompt for generating a branch name from an issue (and an optional hint
+// typed by the user).
+export const branchPrompt = (
+	instructions: string,
+	issue: BranchIssue,
+	hint?: string,
+) => {
+	const details = [
+		`Key: ${issue.key}`,
+		`Title: ${issue.title}`,
+		...(issue.description.trim() === ""
+			? []
+			: ["", issue.description.trimEnd()]),
+	].join("\n");
+	return [
 		instructions,
-		...section("Task", splitTicket(description).rest.replace(/^[\s:_-]+/, "")),
+		...section("Issue", details),
+		...(hint === undefined ? [] : section("Hint", hint)),
 	].join("\n\n");
+};
 
 // The summary of a review to post on its change request, from the report of
 // the findings it posts (docs/spec/14-review.md, Publishing).
@@ -103,9 +120,9 @@ export const unwrapReply = (reply: string) => {
 	return /^(["'`])([\s\S]*)\1$/.exec(fenced.trim())?.[2] ?? fenced.trim();
 };
 
-// The name to type into the new worktree's name step: the reply's first
-// line, after the ticket id the description starts with.
-export const generatedName = (description: string, reply: string) => {
-	const [name = ""] = unwrapReply(reply).split("\n");
-	return `${splitTicket(description).ticket} ${name.trim()}`.trim();
-};
+// The branch name from the model's reply: its first non-empty line.
+export const generatedName = (reply: string) =>
+	unwrapReply(reply)
+		.split("\n")
+		.map((line) => line.trim())
+		.find((line) => line !== "") ?? "";

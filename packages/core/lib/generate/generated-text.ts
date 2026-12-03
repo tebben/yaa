@@ -1,8 +1,11 @@
+import type { ProjectConnectorConfig } from "@yaa/contracts/connectors";
 import { coreSettings, type ModelChoice } from "@yaa/contracts/settings";
+import { readBranchNaming } from "@yaa/contracts/worktree-name";
 import * as z from "zod";
 import { readText } from "../files/file-operations.ts";
 import type { GitService } from "../git/git-service.ts";
 import {
+	type BranchIssue,
 	branchPrompt,
 	commitPrompt,
 	generatedName,
@@ -26,6 +29,7 @@ const settings = z.object(coreSettings).pick({
 
 type Options = {
 	settings(): Record<string, unknown>;
+	projectConfig?: (project: string) => ProjectConnectorConfig;
 	complete(choice: ModelChoice, prompt: string): Promise<string>;
 	git: Pick<GitService, "changes" | "diff" | "subjects" | "branchWork">;
 };
@@ -37,6 +41,7 @@ const unpicked = (task: string) =>
 // task sends along, and what it takes from the reply.
 export const createGeneratedText = ({
 	settings: values,
+	projectConfig,
 	complete,
 	git,
 }: Options) => {
@@ -94,12 +99,23 @@ export const createGeneratedText = ({
 			if (choice === null) throw unpicked("change requests");
 			return unwrapReply(await complete(choice, reviewSummaryPrompt(report)));
 		},
-		async worktreeName(description: string) {
+		async worktreeName(project: string, issue: BranchIssue, hint?: string) {
+			const naming = readBranchNaming(projectConfig?.(project).config ?? {});
+			if (!naming.auto) {
+				throw new Error(
+					"Automatic branch naming is not enabled for this project",
+				);
+			}
 			const read = settings.parse(values());
-			const choice = read["generate.branchModel"];
-			if (choice === null) throw unpicked("branch names");
-			const prompt = branchPrompt(read["generate.branchPrompt"], description);
-			return generatedName(description, await complete(choice, prompt));
+			const choice = naming.model ?? read["generate.branchModel"];
+			if (choice === null) {
+				throw new Error(
+					"Pick a model for branch names in project settings or Settings, under Generated text",
+				);
+			}
+			const instructions = naming.prompt ?? read["generate.branchPrompt"];
+			const prompt = branchPrompt(instructions, issue, hint);
+			return generatedName(await complete(choice, prompt));
 		},
 	};
 };

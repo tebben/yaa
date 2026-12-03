@@ -85,16 +85,24 @@ const primary = $derived(pr.primary);
 		<p class="problem" role="alert">{pr.problem}</p>
 	{/if}
 	<ReviewFirst {pr} />
-	{#if pr.unpushed === null}
+	{#if primary?.blocked}
 		<p class="reason">
 			<Icon icon={Info} class="size-3.5" />
-			{pr.branch} has no upstream. It is published first.
+			{primary.blocked}
+		</p>
+	{:else if pr.unpushed === null}
+		<p class="reason">
+			<Icon icon={Info} class="size-3.5" />
+			{pr.branch} is not published yet. It will be published when you create the
+			{pr.source.terms.singular}.
 		</p>
 	{:else if pr.unpushed}
 		<p class="reason">
 			<Icon icon={Info} class="size-3.5" />
-			{pr.unpushed === 1 ? "1 commit is" : `${pr.unpushed} commits are`} pushed
-			first.
+			{pr.unpushed === 1
+				? "1 commit is not pushed yet. It"
+				: `${pr.unpushed} commits are not pushed yet. They`}
+			will be pushed when you create the {pr.source.terms.singular}.
 		</p>
 	{/if}
 	{#if primary}

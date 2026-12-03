@@ -201,9 +201,11 @@ export const startCore = ({
 		login: (provider) => plugins.login(provider),
 		agents: scratchAgents,
 	});
+	const projectConnectors = createProjectConnectorStore(db);
 	const generate = createGeneratedText({
 		// Read only once a client asks for text, after `settings` exists.
 		settings: () => settings.current().values,
+		projectConfig: (project) => projectConnectors.get(project),
 		complete: createOneShot({
 			agents: scratchAgents,
 			permissionModes: (provider) => plugins.permissionModes(provider),
@@ -287,7 +289,6 @@ export const startCore = ({
 	mkdirSync(userPluginsDir, { recursive: true });
 	const pluginAppStore = createPluginAppStore(db);
 	const secretStore = createSecretStore(db, secrets);
-	const projectConnectors = createProjectConnectorStore(db);
 	const plugins = createPluginManager({
 		roots: [
 			// Built with the app; only dev mode has their sources.

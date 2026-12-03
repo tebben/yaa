@@ -31,7 +31,7 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 	const canRewrite = () =>
 		source?.rewrite !== undefined &&
 		rewriting === undefined &&
-		query.trim() !== "";
+		(source.rewrite.auto === true || query.trim() !== "");
 
 	// The palette matches a command's category and title together.
 	const commandSource = (): PaletteSource => {
@@ -69,6 +69,32 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 		returnFocus = undefined;
 	};
 
+	// Replaces the typed text, which selects the first match.
+	const type = (text: string) => {
+		query = text;
+		selected = 0;
+		showPreview();
+	};
+
+	const rewrite = async () => {
+		const step = source?.rewrite;
+		if (step === undefined || !canRewrite()) return;
+		// Stands for this call, until the step is left or typed in.
+		const call = {};
+		reset();
+		rewriting = call;
+		try {
+			const text = await step.run(query);
+			if (rewriting !== call) return;
+			type(text);
+			rewriting = undefined;
+		} catch (error) {
+			if (rewriting !== call) return;
+			rewriting = undefined;
+			problem = errorMessage(error);
+		}
+	};
+
 	const pick = (next: PaletteSource) => {
 		if (source === undefined) {
 			const active = document.activeElement;
@@ -84,13 +110,7 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 		);
 		reset();
 		showPreview();
-	};
-
-	// Replaces the typed text, which selects the first match.
-	const type = (text: string) => {
-		query = text;
-		selected = 0;
-		showPreview();
+		if (next.rewrite?.auto === true) void rewrite();
 	};
 
 	const move = (step: 1 | -1) => {
@@ -130,24 +150,7 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 		turn(side: "left" | "right" | "up" | "down") {
 			source?.turn?.(side);
 		},
-		async rewrite() {
-			const step = source?.rewrite;
-			if (step === undefined || !canRewrite()) return;
-			// Stands for this call, until the step is left or typed in.
-			const call = {};
-			reset();
-			rewriting = call;
-			try {
-				const text = await step.run(query);
-				if (rewriting !== call) return;
-				type(text);
-				rewriting = undefined;
-			} catch (error) {
-				if (rewriting !== call) return;
-				rewriting = undefined;
-				problem = errorMessage(error);
-			}
-		},
+		rewrite,
 		get items(): readonly PaletteItem[] {
 			return items;
 		},

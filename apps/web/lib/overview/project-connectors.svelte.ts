@@ -2,6 +2,7 @@ import type { ProjectConnectorConfig } from "@yaa/contracts/connectors";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type { Project } from "@yaa/contracts/projects";
+import type { ModelChoice } from "@yaa/contracts/settings";
 import type { MergeMethod } from "@yaa/contracts/source-control";
 import { SvelteMap } from "svelte/reactivity";
 import type { CoreClient } from "../core-connection.ts";
@@ -128,6 +129,12 @@ export const createProjectConnectors = ({
 				name: projectFieldKey(connector, key),
 				text,
 			}),
+		setBranchAuto: (id: string, enabled: boolean) =>
+			change(id, { kind: "branchAuto", enabled }),
+		setBranchModel: (id: string, model: ModelChoice | null) =>
+			change(id, { kind: "branchModel", model }),
+		setBranchPrompt: (id: string, text: string) =>
+			change(id, { kind: "branchPrompt", text }),
 	};
 };
 

@@ -139,23 +139,6 @@ export const coreSettings = {
 		required: true,
 		mono: true,
 	}),
-	// The branch name of a new worktree (docs/spec/02-worktrees.md).
-	"worktree.branchTemplate": textSetting({
-		title: "Branch name template",
-		description:
-			"The name of a new worktree's branch, from {ticketId} and {slug}.",
-		default: "{ticketId}-{slug}",
-		required: true,
-		mono: true,
-	}),
-	// Put before a bare ticket number, such as "PROJ-".
-	"worktree.ticketPrefix": textSetting({
-		title: "Ticket prefix",
-		description: "Put before a ticket number typed on its own, such as PROJ-.",
-		default: "",
-		placeholder: "None",
-		mono: true,
-	}),
 	// The permission mode of every worktree that was not given its own
 	// (docs/spec/11-platform-services.md).
 	"agents.permissionMode": choiceSetting({
@@ -194,13 +177,15 @@ export const coreSettings = {
 	}),
 	"generate.branchModel": modelSetting({
 		title: "Model",
-		description: "Names a new worktree from your description.",
+		description:
+			"Default model for generating a branch name from an issue, when enabled for a project.",
 	}),
 	"generate.branchPrompt": textSetting({
 		title: "Prompt",
-		description: "Your description follows it.",
+		description:
+			"Default instructions for generating a branch name from an issue. The issue's key, title and description follow it.",
 		default:
-			"Name a git branch for the task described below, in two to five lower case words joined by hyphens. Reply with the name only.",
+			"Name a git branch for the issue below, in lower case words joined by hyphens. Reply with the branch name only.",
 		required: true,
 		multiline: true,
 	}),
@@ -406,15 +391,11 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 	{
 		id: "worktrees",
 		title: "Worktrees",
-		description: "Where new worktrees go and how their branches are named.",
+		description: "Where new worktrees go.",
 		groups: [
 			{
 				title: "New worktrees",
-				keys: [
-					"worktree.directory",
-					"worktree.branchTemplate",
-					"worktree.ticketPrefix",
-				],
+				keys: ["worktree.directory"],
 			},
 		],
 	},
