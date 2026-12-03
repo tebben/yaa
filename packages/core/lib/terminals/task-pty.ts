@@ -19,6 +19,10 @@ export type TaskPty = {
 	print(text: string): void;
 	// Runs the command with sh; the problem when it did not succeed.
 	run(command: TaskCommand): Promise<{ problem?: string }>;
+	// Hands the terminal over to a shell in the same PTY once no task command
+	// is running; returns false if already closed, already handed off, or a
+	// child is running.
+	shell(program: string): boolean;
 };
 
 type TaskPtyOptions = TerminalSize & {
@@ -37,9 +41,9 @@ const problemOf = ({ code, signal }: Exit) => {
 	return code === 0 ? undefined : `exit code ${code}`;
 };
 
-// A pseudo-terminal that outlives its programs: what is typed, its size and
-// its flow go to the command running now, and it never exits, so the screen
-// stays until the terminal is closed.
+// A pseudo-terminal that outlives its task commands: what is typed, its size
+// and its flow go to the command running now, and it can stay until closed or
+// hand over to a shell whose exit ends the terminal.
 export const createTaskPty = ({
 	spawn,
 	cwd,
@@ -51,12 +55,14 @@ export const createTaskPty = ({
 	let paused = false;
 	// Set once the terminal is closed.
 	let closed = false;
+	let handedOff = false;
 	let stop: (() => void) | undefined;
 	let output = (_: string) => {};
+	let exited = (_: Exit) => {};
 
 	const run = ({ command, signal, line }: TaskCommand) =>
 		new Promise<{ problem?: string }>((resolve) => {
-			if (closed || signal.aborted) {
+			if (closed || handedOff || signal.aborted) {
 				resolve({ problem: "Stopped" });
 				return;
 			}
@@ -94,6 +100,22 @@ export const createTaskPty = ({
 			});
 		});
 
+	const shell = (program: string) => {
+		if (closed || handedOff || child !== undefined) return false;
+		const started = spawn({ shell: program, cwd, env, ...size });
+		handedOff = true;
+		child = started;
+		if (paused) started.pause();
+		stop = () => started.kill();
+		started.onData((data) => output(data));
+		started.onExit((exit) => {
+			child = undefined;
+			stop = undefined;
+			exited(exit);
+		});
+		return true;
+	};
+
 	return {
 		pty: {
 			write: (data) => child?.write(data),
@@ -117,11 +139,14 @@ export const createTaskPty = ({
 			onData: (listener) => {
 				output = listener;
 			},
-			onExit: () => {},
+			onExit: (listener) => {
+				exited = listener;
+			},
 			title: () => child?.title() ?? "done",
-			cwd: () => undefined,
+			cwd: () => child?.cwd(),
 		},
 		print: (text) => output(`${text.replaceAll("\n", "\r\n")}\r\n`),
 		run,
+		shell,
 	};
 };

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { errorMessage } from "@yaa/contracts/errors";
 import { errorData, type Logger } from "@yaa/contracts/log";
 import type { Worktree } from "@yaa/contracts/projects";
 import type { Caller } from "@yaa/contracts/server";
@@ -25,7 +26,8 @@ export type Terminals = {
 	list(worktree: string): Terminal[];
 	create(worktree: string): string;
 	// A new terminal that runs what core gives it instead of a shell, and
-	// stays once that ended, until it is closed. It does not outlive the core.
+	// stays once that ended until closed or handed over to a shell. It does
+	// not outlive the core unless handed over.
 	task(worktree: string, title: string): TaskTerminal;
 	// Ends the terminal's program and forgets it.
 	close(id: string): void;
@@ -54,7 +56,12 @@ export type Terminals = {
 	onChange(listener: (worktree: string) => void): void;
 };
 
-export type TaskTerminal = Pick<TaskPty, "print" | "run"> & { id: string };
+export type TaskTerminal = Pick<TaskPty, "print" | "run"> & {
+	id: string;
+	// Turns the task terminal into a normal shell in the worktree's folder,
+	// keeping its screen.
+	shell(): void;
+};
 
 // The size of a task terminal until a view gives it its own.
 const TASK_SIZE: TerminalSize = { cols: 80, rows: 24 };
@@ -207,16 +214,39 @@ export const createTerminals = ({
 		task(of, title) {
 			const { path, index } = worktree(of);
 			const id = newId();
-			const { pty, print, run } = createTaskPty({
+			const taskPty = createTaskPty({
 				spawn,
 				cwd: path,
 				env: shellEnv(env, index),
 				...TASK_SIZE,
 			});
 			tasks.set(id, { id, worktree: of, cwd: path });
-			host(id, of, title, pty, TASK_SIZE);
+			host(id, of, title, taskPty.pty, TASK_SIZE);
 			changed(of);
-			return { id, print, run };
+			return {
+				id,
+				print: taskPty.print,
+				run: taskPty.run,
+				shell() {
+					if (closed) return;
+					const record = tasks.get(id);
+					const terminal = running.get(id);
+					if (record === undefined || terminal === undefined) return;
+					try {
+						if (!taskPty.shell(shell)) return;
+					} catch (error) {
+						log
+							.forWorktree(record.worktree)
+							.error("could not start shell after task", errorData(error));
+						taskPty.print(`Failed to start shell: ${errorMessage(error)}`);
+						return;
+					}
+					tasks.delete(id);
+					store.add(record);
+					terminal.title = basename(shell);
+					changed(record.worktree);
+				},
+			};
 		},
 		create(id) {
 			const created = { id: newId(), worktree: id, cwd: worktree(id).path };

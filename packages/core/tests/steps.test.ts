@@ -18,6 +18,7 @@ const setup = (file: object) => {
 	const lines: LogRecord[] = [];
 	const ran: string[] = [];
 	const printed: string[] = [];
+	const shelled: string[] = [];
 	const runner = createStepsRunner({
 		git: { untracked: async () => [".env"] },
 		events: { append: (event) => events.push(event) },
@@ -36,6 +37,7 @@ const setup = (file: object) => {
 					}
 					return command === "false" ? { problem: "exit code 1" } : {};
 				},
+				shell: () => shelled.push(`${worktree} ${title}`),
 			}),
 		},
 		read: async () => worktreeSteps.parse(file),
@@ -43,7 +45,7 @@ const setup = (file: object) => {
 			for (const path of paths) copied(path);
 		},
 	});
-	return { runner, events, lines, ran, printed };
+	return { runner, events, lines, ran, printed, shelled };
 };
 
 const types = (events: readonly CoreEvent[]) => events.map(({ type }) => type);
@@ -53,7 +55,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("worktree steps", () => {
 	it("copies, then runs the commands in a terminal, logging each step", async () => {
-		const { runner, events, lines, ran, printed } = setup({
+		const { runner, events, lines, ran, printed, shelled } = setup({
 			copy: [".env*"],
 			setup: ["one", "two"],
 			teardown: ["down"],
@@ -61,6 +63,7 @@ describe("worktree steps", () => {
 		await expect(runner.setup(target)).resolves.toEqual({});
 		expect(ran).toEqual(["one", "two"]);
 		expect(printed).toEqual(["Copied .env", "$ one", "$ two"]);
+		expect(shelled).toEqual(["w1 setup"]);
 		expect(lines.map(({ message }) => message)).toEqual([
 			"setup: copy",
 			"setup: one",
@@ -77,11 +80,15 @@ describe("worktree steps", () => {
 	});
 
 	it("stops at the first failed step and records its last lines", async () => {
-		const { runner, events, ran } = setup({ setup: ["false", "never"] });
+		const { runner, events, ran, printed, shelled } = setup({
+			setup: ["false", "never"],
+		});
 		await expect(runner.setup(target)).resolves.toEqual({
 			problem: "false: exit code 1",
 		});
 		expect(ran).toHaveLength(1);
+		expect(printed).toContain("Failed: exit code 1");
+		expect(shelled).toEqual(["w1 setup"]);
 		expect(events.at(-1)).toEqual({
 			type: "worktree.steps.failed",
 			worktree: "w1",
@@ -93,13 +100,14 @@ describe("worktree steps", () => {
 	});
 
 	it("records nothing for a phase without steps", async () => {
-		const { runner, events } = setup({ setup: ["one"] });
+		const { runner, events, shelled } = setup({ setup: ["one"] });
 		await expect(runner.teardown(target)).resolves.toEqual({});
 		expect(events).toEqual([]);
+		expect(shelled).toEqual([]);
 	});
 
 	it("stops a running setup before tearing down, even one just started", async () => {
-		const { runner, events, ran } = setup({
+		const { runner, events, ran, shelled } = setup({
 			setup: ["forever", "never"],
 			teardown: ["down"],
 		});
@@ -110,6 +118,7 @@ describe("worktree steps", () => {
 		runner.setup(target);
 		await runner.stop("w1");
 		expect(ran).toEqual(["forever", "down"]);
+		expect(shelled).toEqual([]);
 		expect(types(events).slice(-2)).toEqual([
 			"worktree.steps.started",
 			"worktree.steps.failed",
@@ -117,11 +126,12 @@ describe("worktree steps", () => {
 	});
 
 	it("records a run that is under way when the core exits, once", async () => {
-		const { runner, events } = setup({ setup: ["forever"] });
+		const { runner, events, shelled } = setup({ setup: ["forever"] });
 		const settingUp = runner.setup(target);
 		await settle();
 		runner.shutdown();
 		await settingUp;
+		expect(shelled).toEqual([]);
 		expect(types(events)).toEqual([
 			"worktree.steps.started",
 			"worktree.steps.failed",

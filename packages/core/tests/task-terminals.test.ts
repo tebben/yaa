@@ -19,13 +19,15 @@ const setup = async () => {
 	if ("problem" in added) throw new Error(added.problem);
 	const [worktree] = added.project.worktrees;
 	if (worktree === undefined) throw new Error("No worktree");
-	const terminals = createTerminals({
-		db,
-		worktree: () => worktree,
-		log: createLogger(() => {}, "core"),
-		env: { PATH: process.env["PATH"] },
-	});
-	return { terminals, worktree: worktree.id };
+	const open = () =>
+		createTerminals({
+			db,
+			worktree: () => worktree,
+			log: createLogger(() => {}, "core"),
+			env: { PATH: process.env["PATH"] },
+		});
+	const terminals = open();
+	return { terminals, open, worktree: worktree.id };
 };
 
 const run = (command: string, signal = new AbortController().signal) => {
@@ -72,5 +74,70 @@ describe("task terminals", () => {
 		expect(terminals.list(worktree)).toHaveLength(1);
 		terminals.keep({ listed: new Set(), inUse: new Set() });
 		expect(terminals.list(worktree)).toEqual([]);
+	});
+
+	it("forwards input to a running command and cancels it on Ctrl+C", async () => {
+		const { terminals, worktree } = await setup();
+		const task = terminals.task(worktree, "setup");
+		const prompt = run('printf "READY\\n"; read -r x; printf "got %s\\n" "$x"');
+		const first = task.run(prompt);
+		await expect.poll(() => prompt.lines.includes("READY")).toBe(true);
+		terminals.write(task.id, "hello\r");
+		await expect(first).resolves.toEqual({});
+		expect(prompt.lines).toContain("got hello");
+
+		const waiting = run('printf "WAIT\\n"; sleep 30');
+		const cancelled = task.run(waiting);
+		await expect.poll(() => waiting.lines.includes("WAIT")).toBe(true);
+		terminals.write(task.id, "\x03");
+		await expect(cancelled).resolves.toEqual({
+			problem: "ended by signal SIGINT",
+		});
+		terminals.close(task.id);
+	});
+
+	it("hands over to a shell in the worktree and closes when it exits", async () => {
+		const { terminals, worktree } = await setup();
+		const task = terminals.task(worktree, "setup");
+		let output = "";
+		terminals.onOutput(({ id, data }) => {
+			if (id === task.id) output += data;
+		});
+		await expect(task.run(run("true"))).resolves.toEqual({});
+		task.shell();
+		expect(terminals.list(worktree)).toMatchObject([
+			{ id: task.id, title: "sh", cwd: tmpdir() },
+		]);
+		terminals.write(task.id, 'printf "IN:%s\\n" "$PWD"\r');
+		await expect.poll(() => output).toContain(`IN:${tmpdir()}`);
+		terminals.write(task.id, "exit\r");
+		await expect.poll(() => terminals.list(worktree)).toEqual([]);
+
+		const closed = terminals.task(worktree, "setup");
+		terminals.close(closed.id);
+		closed.shell();
+		expect(terminals.list(worktree)).toEqual([]);
+	});
+
+	it("persists a handed-over terminal and stops it when the worktree settles", async () => {
+		const { terminals, open, worktree } = await setup();
+		const task = terminals.task(worktree, "setup");
+		let output = "";
+		terminals.onOutput(({ id, data }) => {
+			if (id === task.id) output += data;
+		});
+		await expect(task.run(run("true"))).resolves.toEqual({});
+		task.shell();
+		terminals.keep({ listed: new Set([worktree]), inUse: new Set() });
+		expect(terminals.list(worktree)).toMatchObject([{ id: task.id }]);
+		output = "";
+		terminals.write(task.id, "echo stopped\r");
+		expect(output).toBe("");
+		terminals.shutdown();
+		const reopened = open();
+		expect(reopened.list(worktree)).toMatchObject([
+			{ id: task.id, cwd: tmpdir() },
+		]);
+		reopened.close(task.id);
 	});
 });

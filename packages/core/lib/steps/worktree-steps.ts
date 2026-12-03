@@ -139,6 +139,12 @@ export const createStepsRunner = ({
 		events.append({ type: "worktree.steps.succeeded", worktree, phase });
 	};
 
+	const finish = (current: Run) => {
+		if (current.phase === "setup" && !closed && !current.abort.signal.aborted) {
+			current.terminal?.shell();
+		}
+	};
+
 	// The run is on the map from the start, so a stop that comes while the
 	// file is still being read reaches it.
 	const start = (target: StepsTarget, phase: StepPhase) => {
@@ -155,6 +161,7 @@ export const createStepsRunner = ({
 		current.done = perform(target, current).then(
 			() => {
 				running.delete(worktree);
+				finish(current);
 				return {};
 			},
 			(error: unknown) => {
@@ -166,6 +173,7 @@ export const createStepsRunner = ({
 					: errorMessage(error);
 				current.terminal?.print(`Failed: ${reason}`);
 				failed(worktree, current, reason);
+				finish(current);
 				return { problem: `${current.step.name}: ${reason}` };
 			},
 		);

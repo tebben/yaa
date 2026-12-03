@@ -21,6 +21,7 @@ import {
 	waitFor,
 } from "./page.ts";
 import { DOCK } from "./panels.ts";
+import { runInTerminal } from "./terminal.ts";
 
 // A repository with one commit on main, added as a project to the data
 // folder the app is about to use, whose worktrees go into the data folder.
@@ -140,11 +141,12 @@ export const createAndFinishWorktree = async (
 			? true
 			: undefined,
 	);
-	// The setup ran in a terminal, which stays with its name.
+	// The setup ran in a terminal, which hands over to a shell in the worktree.
 	await waitFor(
 		page,
-		`[...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].some((tab) => tab.textContent.trim() === "setup")`,
+		`(${DOCK})?.querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]').length >= 1 && [...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].every((tab) => tab.textContent.trim() !== "setup")`,
 	);
+	await runInTerminal(page, "pwd", join(dataDir, "setup-pwd"), `${folder}\n`);
 	const finish = async () => {
 		await press(page, OPEN_PALETTE);
 		await waitFor(page, PALETTE);
