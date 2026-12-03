@@ -34,3 +34,38 @@ describe.each(Object.entries(themes))("%s", (id, { kind, variables }) => {
 		}
 	});
 });
+
+const linearChannel = (hex: string, start: number) => {
+	const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+	return channel <= 0.04045
+		? channel / 12.92
+		: ((channel + 0.055) / 1.055) ** 2.4;
+};
+
+const luminance = (hex: string) =>
+	0.2126 * linearChannel(hex, 1) +
+	0.7152 * linearChannel(hex, 3) +
+	0.0722 * linearChannel(hex, 5);
+
+const contrastRatio = (foreground: string, background: string) => {
+	const foregroundLuminance = luminance(foreground);
+	const backgroundLuminance = luminance(background);
+	const lighter = Math.max(foregroundLuminance, backgroundLuminance);
+	const darker = Math.min(foregroundLuminance, backgroundLuminance);
+	return (lighter + 0.05) / (darker + 0.05);
+};
+
+it.each(["kanagawa-wave", "kanagawa-dragon"] as const)(
+	"%s has readable body and muted text",
+	(id) => {
+		const variables = themes[id].variables;
+		const surface = variables["color-surface"];
+		const text = variables["color-text"];
+		const muted = variables["color-text-muted"];
+		if (!surface || !text || !muted)
+			throw new Error(`Missing text tokens for ${id}`);
+
+		expect(contrastRatio(text, surface)).toBeGreaterThanOrEqual(4.5);
+		expect(contrastRatio(muted, surface)).toBeGreaterThanOrEqual(4.5);
+	},
+);

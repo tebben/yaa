@@ -7,6 +7,8 @@ import catppuccinMacchiato from "./catppuccin-macchiato.json" with {
 import catppuccinMocha from "./catppuccin-mocha.json" with { type: "json" };
 import everforestDark from "./everforest-dark.json" with { type: "json" };
 import gruvboxDark from "./gruvbox-dark.json" with { type: "json" };
+import kanagawaDragon from "./kanagawa-dragon.json" with { type: "json" };
+import kanagawaWave from "./kanagawa-wave.json" with { type: "json" };
 import oneDarkPro from "./one-dark-pro.json" with { type: "json" };
 import rosePine from "./rose-pine.json" with { type: "json" };
 import { parseTheme, type Theme } from "./theme-file.ts";
@@ -26,6 +28,8 @@ export const themes = {
 	"catppuccin-mocha": parseTheme(catppuccinMocha),
 	"rose-pine": parseTheme(rosePine),
 	"gruvbox-dark": parseTheme(gruvboxDark),
+	"kanagawa-wave": parseTheme(kanagawaWave),
+	"kanagawa-dragon": parseTheme(kanagawaDragon),
 	"everforest-dark": parseTheme(everforestDark),
 	"one-dark-pro": parseTheme(oneDarkPro),
 } satisfies Record<string, Theme>;
