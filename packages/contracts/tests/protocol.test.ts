@@ -191,6 +191,18 @@ describe("protocol", () => {
 		expect(ticks).toEqual([3]);
 	});
 
+	it("rejects requests sent and still queued when closed", async () => {
+		const sent = setup().connect().client;
+		const inFlight = sent.request("add", { a: 1, b: 1 });
+		sent.close();
+		expect(await errorCode(inFlight)).toBe("connection_lost");
+
+		const waiting = createClient(testProtocol);
+		const queued = waiting.request("add", { a: 2, b: 2 });
+		waiting.close();
+		expect(await errorCode(queued)).toBe("connection_lost");
+	});
+
 	it("multiplexes independent bidirectional channels over one port pair", async () => {
 		const [leftEnd, rightEnd] = createPortPair();
 		const [leftA, leftB] = splitPort(leftEnd, "a", "b");

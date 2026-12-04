@@ -19,8 +19,9 @@ import { CRASH_LIMIT, recordCrash } from "./crash-budget.ts";
 export type PluginHostClient = Client<PluginHostProtocol>;
 
 export type PluginHostSupervisorOptions = {
-	// Asks main to fork a host; its port arrives through `attach`.
-	requestHost(): void;
+	// Asks main to fork a host; its port arrives through `attach` with the
+	// same id.
+	requestHost(id: number): void;
 	// Asks main to stop the running host, if any.
 	stopHost(): void;
 	// The host's log lines, for the core's log file.
@@ -54,7 +55,9 @@ export const createPluginHostSupervisor = ({
 	// arrives wait in the client.
 	let current: PluginHostClient | undefined;
 	let currentPort: Port | undefined;
-	let generation = 0;
+	// The latest request for a host; a port answering an earlier one, or a
+	// host replaced since, is not the current host.
+	let requested = 0;
 	let crashes: number[] = [];
 	let stopped = false;
 
@@ -69,13 +72,20 @@ export const createPluginHostSupervisor = ({
 		client.subscribe("plugin.event", onEvent);
 		current = client;
 		log.info("starting the plugin host");
-		requestHost();
+		requested += 1;
+		requestHost(requested);
 		return client;
 	};
 
-	const lost = () => {
+	// What was asked of a host that is gone gets no reply.
+	const drop = () => {
+		current?.close();
 		current = undefined;
 		currentPort = undefined;
+	};
+
+	const lost = () => {
+		drop();
 		const crash = recordCrash(crashes, now());
 		crashes = crash.crashes;
 		if (crash.exhausted) {
@@ -102,10 +112,9 @@ export const createPluginHostSupervisor = ({
 		// host's exit so it does not count as a crash, and clears any stopped
 		// state so a fixed backend can run again.
 		restart() {
-			generation += 1;
+			requested += 1;
 			const port = currentPort;
-			current = undefined;
-			currentPort = undefined;
+			drop();
 			crashes = [];
 			stopped = false;
 			port?.close();
@@ -114,20 +123,19 @@ export const createPluginHostSupervisor = ({
 		},
 		isRunning: () => current !== undefined,
 		isStopped: () => stopped,
-		// The port to the host main forked on request.
-		attach(port: Port) {
-			if (current === undefined) {
-				log.warn("a plugin host port arrived that nothing asked for");
+		// The port to the host main forked for request `id`.
+		attach(port: Port, id: number) {
+			if (current === undefined || id !== requested) {
+				log.info("closing the port of a plugin host replaced meanwhile");
 				port.close();
 				return;
 			}
-			const attachedGeneration = generation;
 			const { host: hostPort, core: corePort } = pluginHostChannels(port);
 			currentPort = hostPort;
 			current.attach(hostPort);
 			coreServer.connect(corePort);
 			hostPort.onClose(() => {
-				if (generation === attachedGeneration) lost();
+				if (requested === id) lost();
 			});
 		},
 	};

@@ -28,6 +28,8 @@ export type Client<P extends ProtocolDefinition> = {
 	// after the server restarts: subscriptions are sent again, and requests
 	// made while no port was attached go out then.
 	attach(port: Port): void;
+	// Gives the server up: requests still waiting, sent or not, fail as lost.
+	close(): void;
 };
 
 type Pending = {
@@ -59,15 +61,19 @@ export const createClient = <P extends ProtocolDefinition>(
 		else request?.reject(new ProtocolError(message.code, message.message));
 	};
 
-	const lose = (lost: Port): void => {
-		if (port !== lost) return;
-		port = undefined;
+	const failPending = (): void => {
 		const error = new ProtocolError(
 			"connection_lost",
 			"The connection closed before the reply arrived",
 		);
 		for (const request of pending.values()) request.reject(error);
 		pending.clear();
+	};
+
+	const lose = (lost: Port): void => {
+		if (port !== lost) return;
+		port = undefined;
+		failPending();
 	};
 
 	return {
@@ -129,6 +135,12 @@ export const createClient = <P extends ProtocolDefinition>(
 				next.postMessage({ kind: "subscribe", event });
 			}
 			for (const message of queued.splice(0)) next.postMessage(message);
+		},
+
+		close() {
+			port = undefined;
+			queued.length = 0;
+			failPending();
 		},
 	};
 };

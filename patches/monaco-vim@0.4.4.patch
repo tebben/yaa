@@ -1,5 +1,5 @@
 diff --git a/dist/index.mjs b/dist/index.mjs
-index bb2e8e00e0fb7ece8fb1d946d3aa25077ffac64b..0b4e1b47038b50ee18af21cd1a7ceb53ea3bf54b 100644
+index bb2e8e00e0fb7ece8fb1d946d3aa25077ffac64b..4f885ab77c40189965fa976e2a644d5be3734d9c 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -1,5 +1,5 @@
@@ -35,6 +35,19 @@ index bb2e8e00e0fb7ece8fb1d946d3aa25077ffac64b..0b4e1b47038b50ee18af21cd1a7ceb53
  			cm.pushUndoStop();
  			var finalHead, text;
  			var vim = cm.state.vim;
+@@ -6243,10 +6245,11 @@ var VimStatusBar = class {
+ 	constructor(node, editor$1, sanitizer = null) {
+ 		this.input = null;
+ 		this.closeInput = () => {
++			const open = this.input !== null;
+ 			this.removeInputListeners();
+ 			this.input = null;
+ 			this.setSec("");
+-			if (this.editor) this.editor.focus();
++			if (open && this.editor) this.editor.focus();
+ 		};
+ 		this.clear = () => {
+ 			this.setInnerHtml_(this.node, "");
 diff --git a/package.json b/package.json
 index 13ee86eb5d51b72fb646651a1c28e42f5bf03485..28542aa16680eaa925c0c00ec3056cd18a5c08a0 100644
 --- a/package.json

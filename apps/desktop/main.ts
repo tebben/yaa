@@ -101,7 +101,7 @@ app.whenReady().then(() => {
 	const pluginHost = createPluginHostProcess({
 		entry: join(here, "plugin-host.js"),
 		environment,
-		onPort: (port) => core.connectPluginHost(port),
+		onPort: (port, id) => core.connectPluginHost(port, id),
 		log: (record) => core.log(record),
 	});
 	const core = startCoreProcess({
@@ -122,7 +122,7 @@ app.whenReady().then(() => {
 			dev,
 		},
 		environment,
-		onStartPluginHost: () => void pluginHost.start(),
+		onStartPluginHost: (id) => void pluginHost.start(id),
 		onStopPluginHost: () => pluginHost.stop(),
 		onUpdateCheck: updater.check,
 		onUpdateInstall: updater.install,
