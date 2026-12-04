@@ -819,7 +819,9 @@ export type WorktreeUsage = {
 };
 
 // What one footer item gets: it is drawn in the footer while its worktree is
-// the open one, and everything it registered is disposed with it.
+// the open one, and everything it registered is disposed with it. The footer
+// sizes and aligns its SVG icons: it lays out as a flex row and sets neither
+// an icon size nor `align-items`.
 export type FooterItemContext = {
 	readonly worktree: Worktree;
 	readonly project: ViewProject;

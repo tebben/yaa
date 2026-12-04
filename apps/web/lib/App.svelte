@@ -173,10 +173,10 @@ const sectionShortcut = (section: SectionItem) =>
 			onaction={commands.run}
 			region={regions.region("footer", "horizontal")}
 		>
-			{#snippet items()}
+			{#snippet items(side)}
 				{@const worktree = projects.worktree?.id}
 				{#if worktree !== undefined}
-					{#each plugins.footerItems as id (`${worktree} ${id}`)}
+					{#each plugins.footerItems[side] as id (`${worktree} ${id}`)}
 						<PluginFooterItem {id} {worktree} mount={plugins.mountFooterItem} />
 					{/each}
 				{/if}

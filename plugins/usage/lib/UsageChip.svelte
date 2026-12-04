@@ -45,14 +45,7 @@ const chip = createUsageChip(untrack(() => item));
 
 .chip :global(button) {
 	display: flex;
-	align-items: center;
-	gap: var(--spacing-1);
 	outline-color: var(--color-focus);
-}
-
-.chip :global(svg) {
-	width: var(--spacing-3);
-	height: var(--spacing-3);
 }
 
 .total,

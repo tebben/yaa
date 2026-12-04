@@ -21,8 +21,8 @@ let { issue, onopen }: { issue: IssueRef; onopen: () => void } = $props();
 		{detail}
 		onclick={onopen}
 	>
-		<Icon icon={CircleDot} class="size-3" />
-		<span class="key">{issueLabel(issue.key)}</span>
+		<Icon icon={CircleDot} />
+		{issueLabel(issue.key)}
 	</TooltipButton>
 </span>
 
@@ -33,12 +33,7 @@ let { issue, onopen }: { issue: IssueRef; onopen: () => void } = $props();
 }
 .chip :global(button) {
 	display: flex;
-	align-items: center;
-	gap: var(--spacing-1_5);
 	outline-color: var(--color-focus);
-}
-.key {
-	font-family: var(--font-mono);
 }
 .title {
 	color: var(--color-text);

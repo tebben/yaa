@@ -2,6 +2,7 @@ import { pluginFileUrl } from "@yaa/contracts/app-urls";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { IssueSummary } from "@yaa/contracts/issue-tracker";
 import type {
+	FooterSide,
 	PanelScope,
 	PluginManifest,
 } from "@yaa/contracts/plugin-manifest";
@@ -230,8 +231,11 @@ export const createPlugins = ({
 	const overlayOwners = new Map<string, PluginManifest>();
 	const sectionOwners = new Map<string, PluginManifest>();
 	const footerOwners = new Map<string, PluginManifest>();
-	// The footer items there are, in plugin and manifest order.
-	let footerItems = $state.raw<readonly string[]>([]);
+	// The footer items there are on each side, in plugin and manifest order.
+	let footerItems = $state.raw<Record<FooterSide, readonly string[]>>({
+		left: [],
+		right: [],
+	});
 	const loadedModules = new Map<
 		string,
 		{ revision: number; module: PluginUiModule }
@@ -270,7 +274,12 @@ export const createPlugins = ({
 				footerOwners.set(id, plugin);
 			}
 		}
-		footerItems = [...footerOwners.keys()];
+		const items = currentManifests().flatMap(
+			({ contributes }) => contributes.footerItems,
+		);
+		const on = (side: FooterSide) =>
+			items.filter((item) => item.side === side).map(({ id }) => id);
+		footerItems = { left: on("left"), right: on("right") };
 	};
 
 	const notifyManifests = () => {

@@ -20,6 +20,6 @@
 				"scopes": ["project"]
 			}
 		],
-		"footerItems": [{ "id": "usage", "title": "Usage" }]
+		"footerItems": [{ "id": "usage", "title": "Usage", "side": "right" }]
 	}
 }
