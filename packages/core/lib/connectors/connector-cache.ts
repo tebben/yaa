@@ -6,6 +6,7 @@ import type {
 } from "@yaa/contracts/connectors";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
+import { ProtocolError } from "@yaa/contracts/protocol";
 import type { Caller } from "@yaa/contracts/server";
 import {
 	DEFAULT_RATE_LIMIT_MS,
@@ -185,17 +186,28 @@ export const createConnectorCache = ({
 			return Promise.resolve(entry.snapshot);
 		}
 
-		const run = (async () => {
-			let reply: ConnectorCallResult;
+		// The cache only reads, so a call the plugin host went away from, as on a
+		// reload, is asked of the next host; each loss takes a host with it.
+		const ask = async (): Promise<ConnectorCallResult> => {
 			try {
-				reply = await fetch(
+				return await fetch(
 					entry.connector,
 					entry.spec.method,
 					entry.spec.params,
 				);
 			} catch (error) {
-				reply = { ok: false, kind: "error", message: errorMessage(error) };
+				if (
+					error instanceof ProtocolError &&
+					error.code === "connection_lost"
+				) {
+					return ask();
+				}
+				return { ok: false, kind: "error", message: errorMessage(error) };
 			}
+		};
+
+		const run = (async () => {
+			const reply = await ask();
 			const finishedAt = now();
 			if (reply.ok) {
 				entry.consecutiveErrors = 0;

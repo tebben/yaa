@@ -210,34 +210,38 @@ describe("resolveSinglePlugin and manifestChanges", () => {
 	});
 });
 
+const supervisorHandlers = {
+	"secrets.status": () => ({ available: false, backend: "none" }),
+	"secrets.get": () => ({ value: null }),
+	"secrets.set": () => ({}),
+	"secrets.delete": () => ({}),
+	"storage.get": () => ({ value: null }),
+	"storage.set": () => ({}),
+	"connector.call": (): ConnectorCallResult => ({
+		ok: false,
+		kind: "error",
+		message: "unavailable",
+	}),
+};
+
 describe("createPluginHostSupervisor.restart", () => {
 	it("restarts cleanly without counting against the crash budget and recovers a stopped host", async () => {
 		let starts = 0;
+		let request = 0;
 		let stops = 0;
 		let lost = 0;
 		let now = 1000;
 		const supervisor = createPluginHostSupervisor({
-			requestHost: () => {
+			requestHost: (id) => {
 				starts += 1;
+				request = id;
 			},
 			stopHost: () => {
 				stops += 1;
 			},
 			write: () => undefined,
 			onEvent: () => undefined,
-			coreHandlers: {
-				"secrets.status": () => ({ available: false, backend: "none" }),
-				"secrets.get": () => ({ value: null }),
-				"secrets.set": () => ({}),
-				"secrets.delete": () => ({}),
-				"storage.get": () => ({ value: null }),
-				"storage.set": () => ({}),
-				"connector.call": (): ConnectorCallResult => ({
-					ok: false,
-					kind: "error",
-					message: "unavailable",
-				}),
-			},
+			coreHandlers: supervisorHandlers,
 			log: createLogger(() => undefined, "core"),
 			onLost: () => {
 				lost += 1;
@@ -250,7 +254,7 @@ describe("createPluginHostSupervisor.restart", () => {
 			now += 100;
 			supervisor.client();
 			const [corePort, hostPort] = createPortPair();
-			supervisor.attach(corePort);
+			supervisor.attach(corePort, request);
 			hostPort.close();
 			await Promise.resolve();
 		}
@@ -268,11 +272,48 @@ describe("createPluginHostSupervisor.restart", () => {
 		for (let i = 0; i < CRASH_LIMIT + 1; i += 1) {
 			supervisor.client();
 			const [corePort] = createPortPair();
-			supervisor.attach(corePort);
+			supervisor.attach(corePort, request);
 			supervisor.restart();
 			await Promise.resolve();
 		}
 		expect(supervisor.isStopped()).toBe(false);
 		expect(starts).toBe(CRASH_LIMIT * 2 + 1);
+	});
+
+	it("closes the port of a host replaced before it arrived, and fails what waited on it", async () => {
+		let request = 0;
+		let lost = 0;
+		const supervisor = createPluginHostSupervisor({
+			requestHost: (id) => {
+				request = id;
+			},
+			stopHost: () => undefined,
+			write: () => undefined,
+			onEvent: () => undefined,
+			coreHandlers: supervisorHandlers,
+			log: createLogger(() => undefined, "core"),
+			onLost: () => {
+				lost += 1;
+			},
+		});
+		const waiting = supervisor
+			.client()
+			.request("command.run", { command: "x" })
+			.catch((error: unknown) => error);
+		const replaced = request;
+		supervisor.restart();
+		expect(await waiting).toMatchObject({ code: "connection_lost" });
+
+		supervisor.client();
+		const [stalePort, staleHost] = createPortPair();
+		let staleClosed = false;
+		staleHost.onClose(() => {
+			staleClosed = true;
+		});
+		supervisor.attach(stalePort, replaced);
+		await Promise.resolve();
+		expect(staleClosed).toBe(true);
+		expect(lost).toBe(1);
+		expect(supervisor.isRunning()).toBe(true);
 	});
 });

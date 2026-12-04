@@ -114,6 +114,14 @@ export const createDiffModels = (
 				replace(undefined);
 				return;
 			}
+			// The file's own text is still loading, or being made for a deleted
+			// file. A read-only stand-in would take what is typed and then drop
+			// it, so the diff waits; this runs again once the text is there.
+			if (unstaged && modified === undefined) {
+				problem = undefined;
+				replace(undefined);
+				return;
+			}
 			// A commit's texts never change.
 			if (target.kind === "commit" && current?.key === targetKey(target)) {
 				return;
@@ -130,11 +138,9 @@ export const createDiffModels = (
 				}
 				const original = createModel(worktree, target.path, originalText);
 				const owned = [original];
-				const right =
-					unstaged && modified !== undefined
-						? modified
-						: createModel(worktree, target.path, modifiedText);
-				if (right !== modified) owned.push(right);
+				const file = unstaged ? modified : undefined;
+				const right = file ?? createModel(worktree, target.path, modifiedText);
+				if (right !== file) owned.push(right);
 				problem = undefined;
 				replace({
 					key: targetKey(target),
@@ -143,7 +149,7 @@ export const createDiffModels = (
 					original,
 					modified: right,
 					owned,
-					readOnly: !unstaged || modified === undefined,
+					readOnly: file === undefined,
 				});
 			} catch (error) {
 				if (revision !== generation) return;

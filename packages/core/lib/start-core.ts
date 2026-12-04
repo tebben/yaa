@@ -78,8 +78,8 @@ export type CoreOptions = {
 	ripgrepPath: string;
 	dev: boolean;
 	// Asks main to fork or stop a plugin host; its port arrives through
-	// `attachPluginHost`.
-	requestPluginHost(): void;
+	// `attachPluginHost` with the same id.
+	requestPluginHost(id: number): void;
 	stopPluginHost(): void;
 	// Shows the system's folder picker through main.
 	pick(target: PickTarget): Promise<string[]>;
@@ -92,7 +92,7 @@ export type CoreOptions = {
 
 export type Core = {
 	connect(port: Port): void;
-	attachPluginHost(port: Port): void;
+	attachPluginHost(port: Port, id: number): void;
 	// How main says the app's own update stands.
 	reportUpdate(state: UpdateState): void;
 	// A line logged by another process.
