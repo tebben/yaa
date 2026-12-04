@@ -4,6 +4,7 @@ export {
 	type FocusMemory,
 	focusableItems,
 } from "./lib/focus/focus-memory.ts";
+export { focusStayed } from "./lib/focus/focus-stayed.ts";
 export {
 	arrive,
 	editField,
