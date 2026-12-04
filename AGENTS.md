@@ -5,12 +5,12 @@ Read `docs/README.md` first; it says which doc wins and where each topic lives.
 ## Commands
 - Install: `pnpm install` (Node 24, pnpm from `packageManager`)
 - Full check, run before finishing: `pnpm run check` (lint, typecheck, boundaries, Svelte size, docs, tokens, key bindings, tests of changed packages; `git add` new files first)
-- Before pushing: install the repo hook as described in `README.md`; it runs `pnpm run prepush` with the full checks and smoke test.
+- Before pushing: install the repo hook as described in `README.md`; it runs `pnpm run prepush`: the static checks, then the tests and smoke test the change needs, as CI picks them (`scripts/changes.ts`).
 - One package's tests: `pnpm --filter @yaa/<name> test`
 - Format: `pnpm run format`
 - After editing `docs/design/tokens.json`: `pnpm run tokens` regenerates the CSS variables and token types in `packages/ui`
 - Build the built-in plugins: `pnpm run plugins:build` (`pnpm run dev` builds them once at start)
-- Everything, as CI runs it: `pnpm run check:all`
+- Everything, as CI runs it on main: `pnpm run check:all`
 - Smoke test, which builds and launches the app and prints launch and palette open times: `pnpm run smoke` (CI runs it under `xvfb-run`)
 - Run the app in dev mode: `pnpm run dev` (Vite for the renderer, esbuild watchers for main, preload, core and plugin host; arguments go to Electron).
 - A new dev data folder gets a demo project (`apps/desktop/scripts/demo/`, files in `apps/desktop/demo/`); `--fresh` makes it again. A feature that needs something to try it on adds it there.

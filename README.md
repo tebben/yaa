@@ -80,7 +80,7 @@ pnpm install
 pnpm run dev        # the app in dev mode, with hot reload (the first run downloads Electron)
 pnpm run app        # drive a running dev app: screenshot, evaluate, press keys
 pnpm run check      # lint, typecheck, boundaries, docs, tests of changed packages
-pnpm run check:all  # everything, as CI runs it
+pnpm run check:all  # everything, as CI runs it on main
 ```
 
 Install the pre-push hook with `git config --local core.hooksPath .githooks`.

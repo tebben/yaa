@@ -1,6 +1,7 @@
 # Builds the Linux packages and runs the smoke test against the AppImage.
-# check.yml runs it on pull requests, so a change that breaks packaging fails
-# before a release; release.yml runs it and publishes what it built.
+# check.yml runs it on main and on pull requests that change what the packages
+# are made from, so a change that breaks packaging fails before a release;
+# release.yml runs it and publishes what it built.
 name: package
 
 on:
@@ -8,6 +9,10 @@ on:
     inputs:
       ref:
         description: What to build; the commit that started the run when empty.
+        type: string
+        default: ""
+      targets:
+        description: The packages to build, such as `AppImage deb`; all when empty.
         type: string
         default: ""
 
@@ -34,11 +39,14 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run package:linux
+      - run: pnpm run package:linux ${{ inputs.targets }}
       - run: node apps/desktop/scripts/check-glibc.ts
       - name: Write checksums
         working-directory: apps/desktop/release
-        run: sha256sum *.AppImage *.deb *.rpm > SHA256SUMS
+        shell: bash
+        run: |
+          shopt -s nullglob
+          sha256sum *.AppImage *.deb *.rpm > SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
           name: linux-packages

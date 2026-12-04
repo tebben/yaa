@@ -17,7 +17,25 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  # What the change needs beyond the static checks (scripts/changes.ts); main
+  # runs everything.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.changes.outputs.tests }}
+      smoke: ${{ steps.changes.outputs.smoke }}
+      package: ${{ steps.changes.outputs.package }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: changes
+        run: node scripts/changes.ts ${{ github.event_name == 'push' && '--all' || '' }} >> "$GITHUB_OUTPUT"
+
+  static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,7 +45,37 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run check:all
+      - run: pnpm run check:static
+
+  tests:
+    needs: changes
+    if: needs.changes.outputs.tests != 'none'
+    runs-on: ubuntu-latest
+    steps:
+      # The changed packages are found against main.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run ${{ needs.changes.outputs.tests == 'all' && 'test' || 'test:changed' }}
+
+  smoke:
+    needs: changes
+    if: needs.changes.outputs.smoke == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # The smoke test runs Electron with its Chromium sandbox on. Ubuntu
       # 24.04 blocks the unprivileged user namespaces the sandbox needs, so
       # the runner allows them, as the deb's AppArmor profile will
@@ -36,5 +84,21 @@ jobs:
       - run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" pnpm run smoke
         timeout-minutes: 5
 
+  # A pull request builds only the AppImage, the package the smoke test runs;
+  # main builds them all, so a release finds them working.
   package:
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
     uses: ./.github/workflows/package.yml
+    with:
+      targets: ${{ github.event_name == 'pull_request' && 'AppImage' || '' }}
+
+  # The one result branch protection requires. A job skipped because the change
+  # does not need it counts as passed.
+  check:
+    if: always()
+    needs: [changes, static, tests, smoke, package]
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

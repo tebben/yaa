@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { changedFiles, checksFor } from "./changes.ts";
 
 const env = { ...process.env };
 // Git runs a hook with variables that name this repository, GIT_DIR among
@@ -34,8 +35,14 @@ if (process.platform === "linux") {
 	}
 }
 
-run("pnpm", ["run", "check:all"]);
-if (process.platform === "linux") {
+const checks = checksFor(changedFiles());
+run("pnpm", ["run", "check:static"]);
+if (checks.tests !== "none") {
+	run("pnpm", ["run", checks.tests === "all" ? "test" : "test:changed"]);
+}
+if (!checks.smoke) {
+	console.log("Pre-push: only docs and tests changed, so no smoke test.");
+} else if (process.platform === "linux") {
 	// The window fits itself to the screen, and some distributions' default,
 	// 640x480, is too small for the smoke test.
 	run("xvfb-run", [
