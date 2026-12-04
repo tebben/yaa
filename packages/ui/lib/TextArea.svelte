@@ -1,17 +1,45 @@
 <script lang="ts">
+import type { Snippet } from "svelte";
 import type { HTMLTextareaAttributes } from "svelte/elements";
 
 // A text box of several lines that grows with its text, from two lines up to
-// eight. Other attributes, attachments included, go to the textarea.
+// eight. `action` is a button inside its top right corner, which the text
+// keeps clear of. Other attributes, attachments included, go to the textarea.
 let {
 	value = $bindable(""),
+	action,
 	...textarea
-}: Omit<HTMLTextareaAttributes, "class" | "children" | "rows"> = $props();
+}: Omit<HTMLTextareaAttributes, "class" | "children" | "rows"> & {
+	action?: Snippet | undefined;
+} = $props();
 </script>
 
-<textarea rows="2" {...textarea} bind:value></textarea>
+<div class={["field", { "with-action": action }]}>
+	<textarea rows="2" {...textarea} bind:value></textarea>
+	{#if action}
+		<span class="action">{@render action()}</span>
+	{/if}
+</div>
 
 <style>
+/* Without an action the textarea lays out as if it stood alone. */
+.field {
+	display: contents;
+}
+
+.with-action {
+	display: block;
+	position: relative;
+}
+
+.action {
+	position: absolute;
+	/* Centres a row-high button on the first line of text. */
+	top: var(--spacing-1);
+	right: var(--spacing-1);
+	display: flex;
+}
+
 textarea {
 	display: block;
 	field-sizing: content;
@@ -27,6 +55,10 @@ textarea {
 	line-height: var(--leading-tight);
 	resize: none;
 	outline-color: var(--color-focus);
+}
+
+.with-action textarea {
+	padding-right: calc(var(--spacing-control) + var(--spacing-1));
 }
 
 textarea::placeholder {

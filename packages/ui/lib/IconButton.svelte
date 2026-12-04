@@ -10,13 +10,15 @@ import TooltipButton from "./TooltipButton.svelte";
 // icon in the same button, for the header; `row` makes the button fit in a
 // list's row. `tooltipSide` puts the tooltip
 // where it covers nothing it should not, such as below a button in the
-// header. Pointer and focus handlers reach the button.
+// header. `spinning` turns the icon while the action is under way. Pointer and
+// focus handlers reach the button.
 let {
 	icon,
 	label,
 	shortcut,
 	pressed,
 	disabled = false,
+	spinning = false,
 	size = "default",
 	tooltipSide = "top",
 	onclick,
@@ -27,6 +29,7 @@ let {
 	shortcut?: readonly string[] | undefined;
 	pressed?: boolean;
 	disabled?: boolean;
+	spinning?: boolean;
 	size?: "default" | "large" | "row";
 	tooltipSide?: "top" | "right" | "bottom" | "left";
 	onclick: () => void;
@@ -50,5 +53,8 @@ let {
 	{onclick}
 	{...events}
 >
-	<Icon {icon} class={size === "large" ? "size-4" : "size-3.5"} />
+	<Icon
+		{icon}
+		class={`${size === "large" ? "size-4" : "size-3.5"} ${spinning ? "animate-spin" : ""}`}
+	/>
 </TooltipButton>

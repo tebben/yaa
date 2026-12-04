@@ -4,7 +4,7 @@ import ListTree from "@lucide/svelte/icons/list-tree";
 import type { PanelProps } from "@yaa/plugin-api/ui";
 import { IconButton } from "@yaa/ui";
 import { untrack } from "svelte";
-import BranchBar from "./BranchBar.svelte";
+import BranchHeader from "./BranchHeader.svelte";
 import BranchSection from "./BranchSection.svelte";
 import ChangeSection from "./ChangeSection.svelte";
 import CommitBox from "./CommitBox.svelte";
@@ -28,7 +28,7 @@ const visibleSections = $derived([
 	...(git.branchChanges.base !== null && git.branchChanges.files.length > 0
 		? ["branch"]
 		: []),
-	...(git.stashes.count > 0 ? ["stashes"] : []),
+	...(git.stashes.shown.length > 0 ? ["stashes"] : []),
 ]);
 const stack = (id: string) => {
 	const top = Math.max(visibleSections.indexOf(id), 0);
@@ -51,7 +51,7 @@ const openTerminal = async () => {
 {/snippet}
 
 <section class="git" aria-label="Git changes" {@attach git.repo.attachView}>
-	<BranchBar {git} />
+	<BranchHeader {git} header={context.header} />
 	<UpdateRow {git} />
 	<OperationBanner {git} />
 	<div class="changes" {@attach git.attachList}>

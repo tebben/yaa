@@ -51,7 +51,10 @@ export const commitPrompt = (
 	[
 		instructions,
 		...section("Recent commit subjects", subjects.join("\n")),
-		...section("What the author typed so far", hint),
+		...section(
+			"What the author typed: follow it where it gives instructions, build on it where it drafts the message",
+			hint,
+		),
 		...section("Changes", fitPatches(patches)),
 	].join("\n\n");
 

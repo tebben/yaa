@@ -39,7 +39,7 @@ const toggle = async () => {
 
 <div
 	bind:this={header}
-	class={["header", { first: top === 0 }]}
+	class="header"
 	style:--stack-top={top}
 	style:--stack-bottom={bottom}
 >
@@ -65,12 +65,7 @@ const toggle = async () => {
 	height: var(--spacing-control);
 	padding-right: var(--spacing-3);
 	padding-left: var(--spacing-3);
-	border-top: 1px solid var(--color-border);
 	background: var(--color-surface);
-}
-
-.first {
-	border-top: none;
 }
 
 h3 {

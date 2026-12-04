@@ -18,8 +18,8 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 
 **Remotes and branches** (`docs/decisions/0072-sync-conflicts-and-the-commit-graph.md`)
 
-- A line at the top names the branch and its upstream, how far it is ahead and behind, and fetches (F). Fetch runs by itself every three minutes while a git panel is on screen, unless `git.autofetch` is off.
-- With nothing to commit, the button at the foot syncs instead: Publish branch without an upstream, Push, Pull (fast-forward), or, when both sides have new commits, Pull with rebase and then push. When the upstream's extra commits were on the branch before, as after a rebase, it offers Force push, which asks first, is refused if the remote moved since the last fetch, and never targets the default branch. With changes to commit, a button in the top line does the same. P runs it.
+- The panel's header, in place of its title, names the branch, and its upstream only when that has another name (the tooltip always does), shows how far it is ahead and behind, leaving out a zero, and has a fetch button (F) that shows with the header's other buttons, where the panel has room for it. Fetch runs by itself every three minutes while a git panel is on screen, unless `git.autofetch` is off.
+- With nothing to commit, the button at the foot syncs instead: Publish branch without an upstream, Push, Pull (fast-forward), or, when both sides have new commits, Pull with rebase and then push. When the upstream's extra commits were on the branch before, as after a rebase, it offers Force push, which asks first, is refused if the remote moved since the last fetch, and never targets the default branch. With changes to commit, a button in the header does the same. P runs it.
 - While the branch lacks commits of the default branch, a line says how many and its Update menu merges them in or rebases onto them. The default branch is the local one or the remote's, whichever holds the other, else the remote's. On its own the default (U) merges into a branch that has an upstream and rebases one that does not; `git.updateMethod` fixes it. The menu and the palette also merge, or rebase onto, any other branch.
 - While core fetches or pushes, the panel shows the end of git's and its hooks' output, with Cancel (Escape). A failure shows what git said and offers a terminal, since git run by yaa cannot ask for a password or passphrase.
 - Pull, update, stash and applying a stash are refused while an agent is in a turn in the worktree.
@@ -33,7 +33,7 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 **Stash**
 
 - A button on the unstaged heading (Z) stashes the staged, unstaged and untracked changes, named by the typed commit message if there is one.
-- A folded Stashes section lists the stashes made on this branch, or on every branch: the repository's worktrees share one list. A stash unfolds to its files, which open as diffs, and can be applied, popped, or dropped after asking. One that applies with conflicts is kept.
+- A folded Stashes section lists the stashes made on this branch, or on every branch: the repository's worktrees share one list. It shows only while it has a stash to list; a palette command switches between this branch and every branch, and unfolds it on every branch. A stash unfolds to its files, which open as diffs, and can be applied, popped, or dropped after asking. One that applies with conflicts is kept.
 
 **Commit graph**
 
@@ -63,7 +63,7 @@ Annotations turn review into a loop with the agent. Core stores them and knows e
 
 **Commit**
 
-- A message box with a generate button and the commit button, at the foot of the panel while the changes scroll above them. Generate (Ctrl G while the panel is focused) has a model write the message from the staged changes, or from all changes when nothing is staged, without staging them. What is typed goes along as a hint and is replaced by the result. The box is read-only meanwhile, and a failure shows above it. Model, prompt and what is sent are in `05-agents-chat.md`.
+- A message box, with a generate button as an icon inside it, over the commit button, at the foot of the panel while the changes scroll above them. Generate (Ctrl G while the panel is focused) has a model write the message from the staged changes, or from all changes when nothing is staged, without staging them. What is typed goes along, to be followed as instructions or built on as a draft, and is replaced by the result (`docs/decisions/0098-typed-text-instructs-the-commit-message.md`). The box is read-only meanwhile, and a failure shows above it. Model, prompt and what is sent are in `05-agents-chat.md`.
 - Creating a pull or merge request lives in the pull requests plugin, not here.
 
 ## Pull and merge requests
