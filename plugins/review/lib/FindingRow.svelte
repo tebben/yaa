@@ -44,7 +44,7 @@ const status = $derived(
 <div class={["item", { selected }]}>
 	<button
 		type="button"
-		class={["row", { done }]}
+		class={["row yaa-row", { done }]}
 		data-annotation={annotation.id}
 		aria-expanded={selected}
 		onclick={(event) => {
@@ -107,14 +107,12 @@ const status = $derived(
 }
 
 .row {
-	position: relative;
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-2);
 	width: 100%;
 	height: var(--spacing-row);
 	padding: 0 var(--spacing-3);
-	border-radius: var(--radius-control);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
 	text-align: left;
@@ -123,7 +121,6 @@ const status = $derived(
 
 .row:hover,
 .row:focus-visible {
-	background: var(--color-hover);
 	color: var(--color-text);
 }
 

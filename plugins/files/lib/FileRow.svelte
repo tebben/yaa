@@ -32,7 +32,11 @@ const letters = {
 
 <button
 	type="button"
-	class={["row", row.status, { current, ignored: row.ignored }]}
+	class={[
+		"row yaa-row",
+		row.status,
+		{ "yaa-row-selected": current, ignored: row.ignored },
+	]}
 	style:--depth={row.depth}
 	aria-expanded={row.folder ? row.expanded : undefined}
 	title={row.path}
@@ -73,7 +77,6 @@ const letters = {
 
 <style>
 .row {
-	position: relative;
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-1_5);
@@ -104,12 +107,7 @@ const letters = {
 
 .row:hover,
 .row:focus-visible {
-	background: var(--color-hover);
 	color: var(--color-text);
-}
-
-.current {
-	background: var(--color-selection);
 }
 
 .icon {

@@ -29,7 +29,11 @@ const node = $derived(
 
 <button
 	type="button"
-	class={["commit", commit?.place, { open: graph.unfolded === entry.hash }]}
+	class={[
+		"commit yaa-row",
+		commit?.place,
+		{ "yaa-row-selected": graph.unfolded === entry.hash },
+	]}
 	aria-expanded={graph.unfolded === entry.hash}
 	data-row
 	data-commit={commit?.hash}
@@ -75,15 +79,6 @@ const node = $derived(
 	white-space: nowrap;
 	font-size: var(--text-sm);
 	outline: none;
-}
-
-.commit:hover,
-.commit:focus-visible {
-	background: var(--color-hover);
-}
-
-.open {
-	background: var(--color-selection);
 }
 
 .flow {

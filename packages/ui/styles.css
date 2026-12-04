@@ -10,6 +10,7 @@
 @import "dockview/dist/styles/dockview.css" layer(components);
 @import "./lib/dock/dock.css" layer(components);
 @import "./lib/prose.css" layer(components);
+@import "./lib/rows.css" layer(components);
 @source "./lib";
 
 @theme {

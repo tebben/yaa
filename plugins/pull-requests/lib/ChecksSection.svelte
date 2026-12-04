@@ -48,7 +48,7 @@ const tones = {
 			{/if}
 			{#each group.jobs as job (job.id)}
 				{@const open = job.status === "failed" && pr.isOpen(job)}
-				<div class="job">
+				<div class="job yaa-row yaa-row-focus-within">
 					<button
 						type="button"
 						class="row"
@@ -150,9 +150,9 @@ h3 {
 	align-items: center;
 	padding-right: var(--spacing-2);
 }
-.job:hover,
-.job:focus-within {
-	background: var(--color-hover);
+/* The job the keys are on, told apart from the one pointed at. */
+.job:has(.row:focus-visible)::after {
+	background: var(--row-selection);
 }
 .row {
 	display: flex;
@@ -166,9 +166,6 @@ h3 {
 	font-size: var(--text-sm);
 	text-align: left;
 	outline: none;
-}
-.row:focus-visible {
-	background: var(--color-selection);
 }
 .name {
 	flex: 1;

@@ -42,8 +42,8 @@ let {
 
 <li
 	class={[
-		"group flex h-control items-center pr-1.5 hover:bg-hover has-[:focus-visible]:bg-hover",
-		selected && "bg-selection",
+		"yaa-row group flex h-control items-center pr-1.5",
+		selected && "yaa-row-selected",
 	]}
 >
 	<button
@@ -59,14 +59,23 @@ let {
 		onclick={onselect}
 	>
 		<BranchGraph {last} {main} {busy} state={state ?? "idle"} />
-		<span class="truncate">{branch}</span>
+		<!-- Two fonts on one baseline, which centring each would not give. The
+		     smaller one has no line height, so the branch stays where it is. -->
+		<span class="flex min-w-0 flex-1 items-baseline">
+			<span class="truncate">{branch}</span>
+			{#if main}
+				<span
+					class="ml-auto px-1.5 font-sans text-xs leading-none text-text-muted"
+					>default</span
+				>
+			{/if}
+		</span>
 	</button>
-	{#if main}
-		<span class="px-1.5 text-xs text-text-muted">default</span>
-	{:else}
+	{#if !main}
 		{#if badge}
+			<!-- A flex box, so the badge is not set on a line of text. -->
 			<span
-				class={["px-1.5", onfinish && !busy && "group-hover:hidden"]}
+				class={["flex px-1.5", onfinish && !busy && "group-hover:hidden"]}
 				title="#{badge.number}, {requestLabel(badge)}"
 			>
 				<RequestBadge {badge} />

@@ -56,7 +56,7 @@ const checkStatus = {
 		</div>
 		<ul {@attach requests.attachList}>
 			{#each requests.rows as row (row.request.number)}
-				<li class="item">
+				<li class="item yaa-row yaa-row-focus-within">
 					<button
 						type="button"
 						class="row"
@@ -144,10 +144,6 @@ ul {
 	display: flex;
 	align-items: center;
 	border-bottom: 1px solid var(--color-border);
-}
-.item:hover,
-.item:focus-within {
-	background: var(--color-hover);
 }
 .review-button {
 	display: grid;

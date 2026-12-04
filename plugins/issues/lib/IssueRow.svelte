@@ -20,7 +20,7 @@ let {
 } = $props();
 </script>
 
-<li class="row">
+<li class="row yaa-row">
 	<IssueIcon closed={isClosed(issue)} class="size-4" />
 	<span class="what">
 		<span class="title">{issue.title}</span>
@@ -71,9 +71,6 @@ let {
 	border-bottom: 1px solid var(--color-border);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
-}
-.row:hover {
-	background: var(--color-hover);
 }
 .what {
 	display: flex;

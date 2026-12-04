@@ -50,6 +50,7 @@ let {
 						type="button"
 						disabled={busy}
 						onclick={() => onpick(user.accountId)}
+						class="yaa-row"
 					>
 						{user.displayName}
 						{#if user.email}
@@ -98,7 +99,6 @@ li button {
 }
 li button:hover,
 li button:focus-visible {
-	background: var(--color-hover);
 	color: var(--color-text);
 }
 li span {

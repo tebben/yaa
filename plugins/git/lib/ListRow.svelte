@@ -19,7 +19,7 @@ let {
 } & HTMLButtonAttributes = $props();
 </script>
 
-<div class="row" style:--depth={depth}>
+<div class="row yaa-row yaa-row-focus-within" style:--depth={depth}>
 	<button class="main" type="button" {...button}>
 		{@render children()}
 	</button>
@@ -31,7 +31,6 @@ let {
 
 <style>
 .row {
-	position: relative;
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-1);
@@ -60,7 +59,6 @@ let {
 
 .row:hover,
 .row:focus-within {
-	background: var(--color-hover);
 	color: var(--color-text);
 }
 

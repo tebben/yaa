@@ -87,5 +87,8 @@ export const useEditor = async (page: Connection, repo: string) => {
 	await waitFor(page, editorShows("second"));
 	await waitFor(page, editorTab("first.ts"));
 	// The files tree selects the file the editor came to show.
-	await waitFor(page, `${fileRow("second.ts")}?.classList.contains("current")`);
+	await waitFor(
+		page,
+		`${fileRow("second.ts")}?.classList.contains("yaa-row-selected")`,
+	);
 };

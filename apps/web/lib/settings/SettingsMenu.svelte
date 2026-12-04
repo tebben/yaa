@@ -14,7 +14,7 @@ const app = $derived(
 const plugins = $derived(settings.pages.filter(({ plugin }) => plugin));
 const projects = $derived(settings.pages.filter(({ project }) => project));
 const row =
-	"flex h-control w-full cursor-pointer items-center gap-2 px-3 text-left outline-none hover:bg-hover focus-visible:bg-hover";
+	"yaa-row flex h-control w-full cursor-pointer items-center gap-2 px-3 text-left outline-none";
 </script>
 
 <div class="flex h-control items-center justify-between pr-1.5 pl-3">
@@ -48,7 +48,10 @@ const row =
 			<li>
 				<button
 					type="button"
-					class={[row, current ? "bg-selection text-text" : "text-text-soft"]}
+					class={[
+						row,
+						current ? "yaa-row-selected text-text" : "text-text-soft",
+					]}
 					aria-current={current ? "page" : undefined}
 					onclick={() => settings.show(page.id)}
 				>
