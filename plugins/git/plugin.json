@@ -131,6 +131,12 @@
 				"panel": "git"
 			},
 			{
+				"id": "git.stashScope",
+				"title": "Show stashes of this branch or all branches",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
 				"id": "git.cancel",
 				"panel": "git"
 			},

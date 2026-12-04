@@ -21,9 +21,6 @@ export const createStashes = (
 		read(next: readonly GitStash[]) {
 			stashes = next;
 		},
-		get count() {
-			return stashes.length;
-		},
 		get shown() {
 			return all ? stashes : here;
 		},
@@ -37,8 +34,11 @@ export const createStashes = (
 		get all() {
 			return all;
 		},
+		// Unfolds on showing all, which the palette asks for while the section
+		// may be folded or not there at all.
 		toggleAll() {
 			all = !all;
+			if (all) open = true;
 		},
 		filesOf: (hash: string) => files.get(hash),
 		toggleStash(hash: string) {

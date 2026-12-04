@@ -23,7 +23,7 @@ const stashes = $derived(git.stashes);
 	</Button>
 {/snippet}
 
-{#if stashes.count > 0}
+{#if stashes.shown.length > 0}
 	<section aria-label="Stashes">
 		<SectionHeader
 			title="Stashes"

@@ -204,8 +204,8 @@ export const createGitPanel = (panel: PanelContext) => {
 		if (await repo.run({ kind: "stash", message })) setMessage("", true);
 	};
 	const hasChanges = () => (changes?.length ?? 0) > 0;
-	// Writes the message from the changes, with what is typed as a hint. The
-	// panel stays usable meanwhile: a model takes seconds.
+	// Writes the message from the changes, following what is typed. The panel
+	// stays usable meanwhile: a model takes seconds.
 	const generate = async () => {
 		if (generating || !hasChanges()) return;
 		generating = true;
@@ -289,6 +289,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		"git.merge": () => branch.pick("merge"),
 		"git.rebase": () => branch.pick("rebase"),
 		"git.stash": () => void stash(),
+		"git.stashScope": stashes.toggleAll,
 		"git.continue": conflicts.proceed,
 		"git.abort": conflicts.abort,
 		"git.markResolved": () => {
