@@ -121,10 +121,15 @@ const pluginOverlay = z.strictObject({
 	title: z.string().min(1),
 });
 
-// A part of the footer, such as a chip, drawn while a worktree is open.
+// A part of the footer, such as a chip, drawn while a worktree is open. Its
+// side is the left for what the worktree's work is, or the right for its
+// status.
+const footerSide = z.enum(["left", "right"]);
+
 const pluginFooterItem = z.strictObject({
 	id: z.string(),
 	title: z.string().min(1),
+	side: footerSide.default("left"),
 });
 
 // An agent the plugin connects: its backend module registers how to detect,
@@ -505,6 +510,7 @@ export const pluginManifest = z
 	});
 
 export type PluginManifest = z.infer<typeof pluginManifest>;
+export type FooterSide = z.infer<typeof footerSide>;
 export type PluginCommand = z.infer<typeof pluginCommand>;
 export type PluginPanel = z.infer<typeof pluginPanel>;
 export type PanelScope = z.infer<typeof panelScope>;

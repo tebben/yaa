@@ -54,10 +54,10 @@ const failed = $derived(
 			{detail}
 			onclick={() => context.showPanel("pull-requests.request")}
 		>
-			<RequestIcon state={request.state} class="size-3" />
-			<span class="number">#{request.number}</span>
+			<RequestIcon state={request.state} />
+			<span>#{request.number}</span>
 			{#if shown && tone !== "none"}
-				<CheckIcon {status} class="size-3" />
+				<CheckIcon {status} />
 				<span>{short}</span>
 			{:else if !shown}
 				<span>{request.state}</span>
@@ -73,12 +73,7 @@ const failed = $derived(
 }
 .chip :global(button) {
 	display: flex;
-	align-items: center;
-	gap: var(--spacing-1_5);
 	outline-color: var(--color-focus);
-}
-.number {
-	font-family: var(--font-mono);
 }
 .title {
 	color: var(--color-text);
