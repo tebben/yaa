@@ -21,6 +21,7 @@ jobs:
   # runs everything.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       tests: ${{ steps.changes.outputs.tests }}
       smoke: ${{ steps.changes.outputs.smoke }}
@@ -35,8 +36,11 @@ jobs:
       - id: changes
         run: node scripts/changes.ts ${{ github.event_name == 'push' && '--all' || '' }} >> "$GITHUB_OUTPUT"
 
+  # Each job has a time limit, so a step that hangs on GitHub's side fails in
+  # minutes rather than hours.
   static:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -51,6 +55,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.tests != 'none'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # The changed packages are found against main.
       - uses: actions/checkout@v7
@@ -68,6 +73,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

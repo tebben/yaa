@@ -22,8 +22,11 @@ permissions:
 jobs:
   # The build container, tagged by its Dockerfile's hash; made and pushed to
   # the repository's packages only when that tag is not there yet.
+  # Each job has a time limit, so a step that hangs on GitHub's side, as an
+  # artifact download once did, fails in minutes rather than hours.
   image:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
@@ -49,6 +52,7 @@ jobs:
   build:
     needs: image
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # node-pty links against the build machine's glibc, so the packages are
     # built on the oldest Ubuntu they run on (docs/spec/12-stack-packaging.md).
     container:
@@ -87,6 +91,7 @@ jobs:
   smoke:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
