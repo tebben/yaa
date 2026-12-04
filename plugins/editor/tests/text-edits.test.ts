@@ -48,7 +48,7 @@ describe("textEdits", () => {
 
 	it("still gets there when too much differs to compare line by line", () => {
 		const many = (word: string) =>
-			Array.from({ length: 6000 }, (_, line) => `${word} ${line}\n`).join("");
+			Array.from({ length: 600 }, (_, line) => `${word} ${line}\n`).join("");
 		expect(edits(`same\n${many("old")}`, `same\n${many("new")}`)).toHaveLength(
 			1,
 		);

@@ -3,9 +3,10 @@ import { diffArrays } from "diff";
 // Replaces `start` to `end`, offsets in the old text, with `text`.
 export type TextEdit = { start: number; end: number; text: string };
 
-// Past this many changed lines, finding the smallest edits costs more than it
-// keeps, and one edit replaces all that differs.
-const MAX_CHANGED_LINES = 5000;
+// Past this many lines removed and added, finding the smallest edits would hold
+// up the window, and one edit replaces all that differs. The time grows with the
+// square of it: some 50 ms here, a second at 5000.
+const MAX_CHANGED_LINES = 1000;
 
 // Each line with its line break.
 const lines = (text: string) => text.split(/(?<=\n)/);
