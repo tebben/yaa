@@ -8,3 +8,13 @@ export type MenuItem = Option & {
 	description?: string | undefined;
 	detail?: string | undefined;
 };
+
+// A further list in a menu under a heading, with a choice of its own.
+// `focused` puts focus on its choice when the menu opens.
+export type MenuSection = {
+	heading: string;
+	items: readonly MenuItem[];
+	value: string;
+	onselect: (value: string) => void;
+	focused?: boolean | undefined;
+};

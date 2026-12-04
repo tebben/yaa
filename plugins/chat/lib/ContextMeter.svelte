@@ -1,22 +1,18 @@
 <script lang="ts">
-import type { Transcript } from "./transcript.ts";
+import type { contextSummary } from "./context-summary.ts";
 
-// How full the agent's context is, with what the session cost when the agent
-// reports it.
-let { usage }: { usage: NonNullable<Transcript["usage"]> } = $props();
-
-const percent = $derived(Math.round((usage.used / usage.size) * 100));
-const detail = $derived(
-	[
-		`${usage.used.toLocaleString()} of ${usage.size.toLocaleString()} tokens`,
-		...(usage.cost
-			? [`${usage.cost.amount.toFixed(3)} ${usage.cost.currency}`]
-			: []),
-	].join(" · "),
-);
+// A ring as full as the agent's context. Pointing at it says how full, what
+// the session cost and what is loaded.
+let { summary }: { summary: NonNullable<ReturnType<typeof contextSummary>> } =
+	$props();
 </script>
 
-<span class="meter" title={detail}>
+<span
+	class="meter"
+	role="img"
+	aria-label={summary.detail}
+	title={summary.detail}
+>
 	<svg viewBox="0 0 16 16" aria-hidden="true">
 		<circle class="track" cx="8" cy="8" r="6" />
 		<circle
@@ -25,10 +21,10 @@ const detail = $derived(
 			cy="8"
 			r="6"
 			pathLength="100"
-			stroke-dasharray={`${Math.min(percent, 100)} 100`}
+			stroke-dasharray={`${Math.min(summary.percent, 100)} 100`}
 		/>
 	</svg>
-	{percent}%
+	{summary.shown}
 </span>
 
 <style>
@@ -36,15 +32,18 @@ const detail = $derived(
 	display: flex;
 	flex: none;
 	align-items: center;
+	justify-content: center;
 	gap: var(--spacing-1);
+	min-width: var(--spacing-control);
+	height: var(--spacing-control);
 	color: var(--color-text-muted);
 	font-size: var(--text-3xs);
 	font-variant-numeric: tabular-nums;
 }
 
 svg {
-	width: var(--spacing-3);
-	height: var(--spacing-3);
+	width: var(--spacing-3_5);
+	height: var(--spacing-3_5);
 	/* The arc starts at the top. */
 	transform: rotate(-90deg);
 }
