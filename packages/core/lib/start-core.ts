@@ -177,6 +177,15 @@ export const startCore = ({
 		// Read only once an agent starts, after `settings` exists.
 		defaultPermissionMode: () =>
 			settings.current().values["agents.permissionMode"],
+		// A worktree with a mode of its own keeps the pick to itself; for the
+		// others it becomes the default.
+		savePermissionMode: (id, mode) => {
+			if (worktree(id).permissionMode === undefined) {
+				settings.set({ key: "agents.permissionMode", value: mode });
+			} else {
+				worktrees.setPermissionMode(id, mode);
+			}
+		},
 		store: createChatStore(db),
 		record: states.append,
 		worked: (work) => void usageRecorder.record(work),
