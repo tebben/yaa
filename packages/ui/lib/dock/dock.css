@@ -112,27 +112,30 @@
 	display: block;
 }
 
-/* A lone panel's actions stay out of sight until its header is hovered;
-   Ctrl W closes by keyboard (docs/design/ui.md). Opacity, not visibility:
-   the close button's cross sets its own visibility. */
+/* The shown tab's actions, the panel's own included, stay out of sight until
+   its header is hovered, one of them is focused or has an open menu; Ctrl W
+   closes by keyboard (docs/design/ui.md). Opacity, not visibility: the close
+   button's cross sets its own visibility. */
 .yaa-dock
-	.dv-single-tab:not(:hover)
+	.dv-tabs-and-actions-container:not(:hover)
+	.dv-tab.dv-active-tab
 	.yaa-tab-actions:not(:focus-within):not(:has([data-state="open"])) {
 	opacity: 0;
 }
 
-/* Custom panel header actions also hide when the panel shares a tab group,
-   until the active tab is hovered, focused or has an open menu. */
-.yaa-dock
-	.dv-tab.dv-active-tab:not(:hover)
-	.yaa-tab-header
-	.yaa-tab-actions:not(:focus-within):not(:has([data-state="open"])) {
-	opacity: 0;
+/* In a group of tabs they also show while a key has put focus in the panel. */
+[data-focus-highlight]
+	.yaa-dock
+	.dv-groupview:focus-within
+	.dv-tabs-and-actions-container:not(.dv-single-tab)
+	.dv-tab.dv-active-tab
+	.yaa-tab-actions {
+	opacity: 1;
 }
 
 /* Panels sharing a group: a strip of tabs like the editor's file tabs, a
    hairline after each and the shown one on the content's surface, which it
-   runs into. A tab's close shows while it is shown or hovered. */
+   runs into. */
 .yaa-dock .dv-tabs-and-actions-container:not(.dv-single-tab) .dv-tab {
 	flex: none;
 	border-right: 1px solid var(--color-border);
@@ -173,8 +176,16 @@
 	color: var(--color-text-soft);
 }
 
-/* A tab's buttons show while it is shown or hovered. Opacity, not
-   visibility: the close button's cross sets its own visibility. */
+/* A hidden tab is its title, with its close button while hovered or the
+   button is focused. */
+.yaa-dock .yaa-tab-view-controls {
+	display: flex;
+}
+
+.yaa-dock .dv-tab.dv-inactive-tab .yaa-tab-view-controls {
+	display: none;
+}
+
 .yaa-dock
 	.dv-tab.dv-inactive-tab:not(:hover)
 	.yaa-tab-button:not(:focus-visible) {
