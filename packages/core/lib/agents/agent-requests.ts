@@ -58,7 +58,7 @@ export const createAgentRequests = ({
 		return {};
 	},
 	"agent.setConfig": async ({ sessionId, configId, value }) => {
-		await agents.setConfig(sessionId, configId, value);
+		await agents.pickConfig(sessionId, configId, value);
 		return {};
 	},
 	"agent.cancel": ({ sessionId }) => {

@@ -1,8 +1,6 @@
 <script lang="ts">
-import Plug from "@lucide/svelte/icons/plug";
 import Plus from "@lucide/svelte/icons/plus";
-import Sparkles from "@lucide/svelte/icons/sparkles";
-import { Icon, IconButton } from "@yaa/ui";
+import { IconButton } from "@yaa/ui";
 import { isWorking } from "./agent-status.ts";
 import ContextMeter from "./ContextMeter.svelte";
 import type {
@@ -10,13 +8,14 @@ import type {
 	PickerCategory,
 } from "./chat-panel.svelte.ts";
 import type { Composer } from "./composer.svelte.ts";
+import { contextSummary } from "./context-summary.ts";
 import OptionMenus from "./OptionMenus.svelte";
 import SendButton from "./SendButton.svelte";
 import type { Transcript } from "./transcript.ts";
 
 // Under the prompt: attaching, the options the agent runs with as menus that
-// open from their buttons, what its context holds and how full it is, and
-// send, which is stop while a turn runs.
+// open from their buttons, how full its context is, and send, which is stop
+// while a turn runs.
 let {
 	composer,
 	transcript,
@@ -36,8 +35,7 @@ let {
 	onstop: () => void;
 } = $props();
 
-const mcpCount = $derived(transcript.context?.mcpServers.length ?? 0);
-const skillCount = $derived(transcript.context?.skills.length ?? 0);
+const context = $derived(contextSummary(transcript));
 </script>
 
 <div class="bar">
@@ -53,26 +51,8 @@ const skillCount = $derived(transcript.context?.skills.length ?? 0);
 		/>
 	{/if}
 	<div class="end">
-		{#if mcpCount > 0 || skillCount > 0 || transcript.usage !== undefined}
-			<div class="telemetry">
-				{#if mcpCount > 0}
-					<span class="counts" title={`${mcpCount} MCP servers loaded`}>
-						<Icon icon={Plug} />{mcpCount}
-					</span>
-				{/if}
-				{#if skillCount > 0}
-					<span class="counts" title={`${skillCount} skills loaded`}>
-						<Icon icon={Sparkles} />{skillCount}
-					</span>
-				{/if}
-				{#if transcript.usage}
-					<ContextMeter usage={transcript.usage} />
-				{/if}
-			</div>
-			<span
-				class={["divider", transcript.usage === undefined && "counts-only"]}
-				aria-hidden="true"
-			></span>
+		{#if context}
+			<ContextMeter summary={context} />
 		{/if}
 		<SendButton
 			running={isWorking(transcript)}
@@ -86,11 +66,17 @@ const skillCount = $derived(transcript.context?.skills.length ?? 0);
 </div>
 
 <style>
+/* Its width is what the menus collapse by. */
 .bar {
 	container-type: inline-size;
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-0_5);
+}
+
+/* The values on the menu buttons, a step below the other menus' buttons. */
+.bar :global([aria-haspopup="menu"]) {
+	font-size: var(--text-3xs);
 }
 
 .divider {
@@ -105,36 +91,7 @@ const skillCount = $derived(transcript.context?.skills.length ?? 0);
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: var(--spacing-1_5);
-	margin-left: auto;
-}
-
-.telemetry {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-2_5);
-	padding-right: var(--spacing-0_5);
-	font-variant-numeric: tabular-nums;
-}
-
-.counts {
-	display: flex;
-	align-items: center;
 	gap: var(--spacing-1);
-	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
-}
-
-/* What the context holds gives way when the panel is narrow. */
-@container (max-width: 28rem) {
-	.counts,
-	.counts-only {
-		display: none;
-	}
-}
-
-.counts :global(svg) {
-	width: var(--spacing-3);
-	height: var(--spacing-3);
+	margin-left: auto;
 }
 </style>

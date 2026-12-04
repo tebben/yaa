@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	applyPermissionMode,
 	currentPermissionMode,
+	pickedPermissionMode,
 	withShortNames,
 } from "../permission-modes.ts";
 
@@ -21,6 +22,27 @@ const modeOption = (value: string, offered: string[]) => ({
 });
 
 const model = { id: "model", value: "opus" };
+
+describe("pickedPermissionMode", () => {
+	const all = ["default", "acceptEdits", "plan", "auto", "bypassPermissions"];
+	const picked = (value: string, offered = all, id = "mode") =>
+		pickedPermissionMode(mapping, { id, value }, [
+			modeOption("default", offered),
+		]);
+
+	it("is the mode that gives the picked value again", () => {
+		expect(picked("default")).toBe("ask");
+		expect(picked("auto")).toBe("risky");
+		expect(picked("bypassPermissions")).toBe("allow");
+		expect(picked("acceptEdits", ["default", "acceptEdits"])).toBe("risky");
+	});
+
+	it("is none for a pick that applying a mode would not give back", () => {
+		expect(picked("plan")).toBeUndefined();
+		expect(picked("acceptEdits")).toBeUndefined();
+		expect(picked("default", all, "model")).toBeUndefined();
+	});
+});
 
 describe("applyPermissionMode", () => {
 	it("sets the first value the agent offers", () => {

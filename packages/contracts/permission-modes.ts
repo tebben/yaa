@@ -98,6 +98,25 @@ export const applyPermissionMode = (
 	return value === undefined ? { action: "missing" } : { action: "set", value };
 };
 
+// The mode a pick of `value` in the option `id` stands for: one that applying
+// gives that value again. None for another option, a value with no mode, such
+// as planning, or a value applying would pass over for a better one.
+export const pickedPermissionMode = (
+	mapping: PermissionModeMapping,
+	{ id, value }: { id: string; value: string },
+	options: readonly ConfigOption[],
+): PermissionMode | undefined => {
+	if (id !== mapping.option) return undefined;
+	const offered = new Set(
+		mapped(mapping, options)?.choices?.map((choice) => choice.value),
+	);
+	return permissionMode.options.find(
+		(mode) =>
+			valuesFor(mapping, mode).find((candidate) => offered.has(candidate)) ===
+			value,
+	);
+};
+
 // The mode the agent's current value of the option means, if any: an agent
 // may be in a mode of its own, such as planning.
 export const currentPermissionMode = (

@@ -22,7 +22,7 @@ export { default as Kbd } from "./lib/Kbd.svelte";
 export { default as Menu } from "./lib/Menu.svelte";
 export { default as CodeBlock } from "./lib/markdown/CodeBlock.svelte";
 export { default as Markdown } from "./lib/markdown/Markdown.svelte";
-export type { MenuItem } from "./lib/menu-item.ts";
+export type { MenuItem, MenuSection } from "./lib/menu-item.ts";
 export { default as NoticeCard } from "./lib/NoticeCard.svelte";
 export { default as NumberField } from "./lib/NumberField.svelte";
 export type { Option } from "./lib/option.ts";

@@ -7,8 +7,11 @@ import type {
 	ChatPanelController,
 	PickerCategory,
 } from "./chat-panel.svelte.ts";
+import { pickerButtons } from "./picker-buttons.ts";
 
-// A menu button for each option the agent reports. Its key is in the tooltip.
+// A menu button for each option the agent reports, with the effort in the
+// model's. Values and keys are in the tooltip. In a narrow composer the
+// buttons with an icon show it alone.
 let {
 	pickers,
 	keys,
@@ -31,23 +34,42 @@ const looks = {
 	thought_level: { icon: Gauge, command: "chat.effort" },
 } as const;
 
-const hint = (name: string, command: string) => {
-	const key = keys(command);
-	return key === undefined ? name : `${name} (${key})`;
+const hint = ({
+	name,
+	label,
+	category,
+}: ChatPanelController["pickers"][number]): string => {
+	const key = keys(looks[category].command);
+	const said = `${name}: ${label}`;
+	return key === undefined ? said : `${said} (${key})`;
 };
 </script>
 
-{#each pickers as picker (picker.category)}
-	{@const { icon, command } = looks[picker.category]}
+{#each pickerButtons(pickers) as { picker, effort } (picker.category)}
 	<Menu
-		{icon}
-		text={picker.label}
+		icon={looks[picker.category].icon}
+		text={effort ? `${picker.label} · ${effort.label}` : picker.label}
+		collapses={looks[picker.category].icon !== undefined}
 		label={picker.name}
-		title={hint(picker.name, command)}
+		title={effort ? `${hint(picker)}, ${hint(effort)}` : hint(picker)}
 		items={picker.items}
 		value={picker.value}
-		open={picker.open}
-		onopenchange={(open) => onmenu(picker.category, open)}
+		heading={effort && picker.name}
+		more={effort && [
+			{
+				heading: effort.name,
+				items: effort.items,
+				value: effort.value,
+				onselect: (value) => onselect(effort.category, value),
+				focused: effort.open,
+			},
+		]}
+		open={picker.open || effort?.open === true}
+		onopenchange={(open) => {
+			onmenu(picker.category, open);
+			// Closing it also closes it where the effort's key opened it.
+			if (effort && !open) onmenu(effort.category, false);
+		}}
 		onselect={(value) => onselect(picker.category, value)}
 		{restoreFocus}
 	/>

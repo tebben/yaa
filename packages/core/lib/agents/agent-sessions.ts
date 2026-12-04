@@ -12,6 +12,7 @@ import {
 	applyPermissionMode,
 	type PermissionMode,
 	type PermissionModeMapping,
+	pickedPermissionMode,
 } from "@yaa/contracts/permission-modes";
 import type { Worktree } from "@yaa/contracts/projects";
 import type { SwitchedOff } from "@yaa/contracts/providers";
@@ -44,6 +45,8 @@ export type AgentSessionsOptions = {
 	worktree(id: string): Pick<Worktree, "path" | "index" | "permissionMode">;
 	// The mode of a worktree without one of its own.
 	defaultPermissionMode(): PermissionMode;
+	// Keeps a mode the user picked in a chat of the worktree.
+	savePermissionMode(worktree: string, mode: PermissionMode): void;
 	store: ChatStore;
 	// Logs the events the worktree's state is derived from.
 	record(event: CoreEvent): void;
@@ -90,6 +93,7 @@ export const createAgentSessions = ({
 	permissionModes,
 	worktree: listed,
 	defaultPermissionMode,
+	savePermissionMode,
 	store,
 	record,
 	worked,
@@ -184,16 +188,18 @@ export const createAgentSessions = ({
 		agent.stop();
 	};
 
-	// Puts the chat's agent in its worktree's permission mode, by the options
-	// it reported last (docs/spec/11-platform-services.md).
+	// The options the chat's agent reported last.
+	const lastOptions = (chat: Chat) =>
+		chat.events.findLast((event) => event.type === "config")?.options ?? [];
+
+	// Puts the chat's agent in its worktree's permission mode
+	// (docs/spec/11-platform-services.md).
 	const applyMode = async (chat: Chat, acp: AcpSession) => {
 		const mapping = permissionModes(chat.provider);
 		if (mapping === undefined) return;
 		const mode =
 			listed(chat.worktree).permissionMode ?? defaultPermissionMode();
-		const options =
-			chat.events.findLast((event) => event.type === "config")?.options ?? [];
-		const applied = applyPermissionMode(mapping, mode, options);
+		const applied = applyPermissionMode(mapping, mode, lastOptions(chat));
 		if (applied.action === "set") {
 			await acp.setConfig(mapping.option, applied.value);
 		} else if (applied.action === "missing") {
@@ -443,6 +449,21 @@ export const createAgentSessions = ({
 		},
 		async setConfig(id: string, configId: string, value: string) {
 			await (await session(id)).setConfig(configId, value);
+		},
+		// A choice the user made, whose permission mode is saved for later
+		// agents. What core or a feature sets goes through `setConfig`.
+		async pickConfig(id: string, configId: string, value: string) {
+			await (await session(id)).setConfig(configId, value);
+			const chat = found(id);
+			const mapping = permissionModes(chat.provider);
+			const mode =
+				mapping &&
+				pickedPermissionMode(
+					mapping,
+					{ id: configId, value },
+					lastOptions(chat),
+				);
+			if (mode !== undefined) savePermissionMode(chat.worktree, mode);
 		},
 		// After the worktree's permission mode changed: the agents running for
 		// it take it, and the others when they start.
