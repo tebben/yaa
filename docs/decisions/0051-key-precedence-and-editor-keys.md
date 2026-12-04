@@ -12,4 +12,4 @@ Decision:
 
 Rejected: precedence by how specific a `when` is, which nobody can predict from a manifest; keeping app keys first in the editor.
 
-Consequences: Ctrl B, Ctrl Shift H, J, K and L (resize) and other app keys not in the list do not work while the editor has focus. Supersedes the app-first order in `0041-keybinding-scope.md`'s context; its scoping rules stand.
+Consequences: Ctrl B (the left menu) works from the editor by default, as it is in the default `keyboard.editorAppKeys`. Ctrl Shift H, J, K and L (resize) and other app keys not in the list do not work while the editor has focus. Supersedes the app-first order in `0041-keybinding-scope.md`'s context; its scoping rules stand.

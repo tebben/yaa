@@ -52,6 +52,9 @@ export const spawnPty: SpawnPty = ({
 		cols,
 		rows,
 	});
+	// Until the program writes, it may not have changed to its directory yet:
+	// the system then still reports the directory core runs in.
+	let wrote = false;
 	return {
 		write: (data) => child.write(data),
 		resize: ({ cols, rows }) => child.resize(cols, rows),
@@ -66,7 +69,10 @@ export const spawnPty: SpawnPty = ({
 			child.kill(name);
 		},
 		onData: (listener) => {
-			child.onData(listener);
+			child.onData((data) => {
+				wrote = true;
+				listener(data);
+			});
 		},
 		onExit: (listener) => {
 			child.onExit(({ exitCode, signal }) =>
@@ -76,6 +82,7 @@ export const spawnPty: SpawnPty = ({
 		},
 		title: () => basename(child.process),
 		cwd() {
+			if (!wrote) return undefined;
 			try {
 				return readlinkSync(`/proc/${child.pid}/cwd`);
 			} catch (error) {

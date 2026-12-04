@@ -87,4 +87,9 @@ describe("plugin settings", () => {
 			),
 		).toEqual(["Expected a setting of this group"]);
 	});
+
+	it("gives Ctrl B to the app while the editor has focus", () => {
+		const spec = settingSpecs.get(coreSettings["keyboard.editorAppKeys"]);
+		expect(spec?.default).toContain("ctrl+b");
+	});
 });

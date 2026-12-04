@@ -313,6 +313,7 @@ export const coreSettings = {
 			"alt+shift+l",
 			"ctrl+`",
 			"ctrl+shift+~",
+			"ctrl+b",
 			"ctrl+p",
 			"ctrl+s",
 			"ctrl+w",
