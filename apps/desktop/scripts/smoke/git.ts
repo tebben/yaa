@@ -170,15 +170,16 @@ export const useGit = async (page: Connection, repo: string) => {
 	);
 	await clickElement(
 		page,
-		`(${DOCK}).querySelector('button[aria-label^="Close deleted-smoke.txt"]')`,
+		`(${DOCK}).querySelector(".monaco-diff-editor .modified .view-line")`,
 	);
-	await clickElement(
+	await press(page, { key: "u", code: "KeyU", keyCode: 85, text: "u" });
+	await waitFor(
 		page,
-		`[...document.querySelectorAll('[aria-label="Unsaved changes"] button')].find((button) => button.textContent.trim() === "Discard")`,
+		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => line.textContent.includes("restored"))`,
 	);
 	await waitFor(
 		page,
-		`!(${DOCK}).querySelector('[role="tab"][title="deleted-smoke.txt"]')`,
+		`(${DOCK}).querySelector('button[aria-label="Close deleted-smoke.txt"]')`,
 	);
 	await rm(join(repo, "close-smoke.txt"));
 };
