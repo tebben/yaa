@@ -41,7 +41,7 @@ jobs:
           TOKEN: ${{ github.token }}
           TAG: ${{ hashFiles('.github/build-image/Dockerfile') }}
         run: |
-          name="ghcr.io/${GITHUB_REPOSITORY,,}-build:$TAG"
+          name="ghcr.io/${GITHUB_REPOSITORY,,}/build:$TAG"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           if ! docker manifest inspect "$name" > /dev/null 2>&1; then
