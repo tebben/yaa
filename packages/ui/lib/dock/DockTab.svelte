@@ -55,17 +55,20 @@ let {
 			!fullScreen && "yaa-tab-actions",
 		]}
 	>
-		{#if !fullScreen}
-			<TabButton label={`Add a panel beside ${title}`} onclick={onsplit}>
-				<Icon icon={Columns2} />
+		<!-- Only the shown tab of a group has these (dock.css). -->
+		<span class="yaa-tab-view-controls gap-1">
+			{#if !fullScreen}
+				<TabButton label={`Add a panel beside ${title}`} onclick={onsplit}>
+					<Icon icon={Columns2} />
+				</TabButton>
+			{/if}
+			<TabButton
+				label={fullScreen ? "Show the grid again" : `Show ${title} full screen`}
+				onclick={ontogglefullscreen}
+			>
+				<Icon icon={fullScreen ? Minimize2 : Maximize2} />
 			</TabButton>
-		{/if}
-		<TabButton
-			label={fullScreen ? "Show the grid again" : `Show ${title} full screen`}
-			onclick={ontogglefullscreen}
-		>
-			<Icon icon={fullScreen ? Minimize2 : Maximize2} />
-		</TabButton>
+		</span>
 		<TabClose label={`Close ${title}`} onclick={onclose} />
 	</span>
 </div>
