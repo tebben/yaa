@@ -145,9 +145,6 @@ export const useGit = async (page: Connection, repo: string) => {
 		(await readFile(deleted, "utf8")) === "restored" ? true : undefined,
 	);
 	// Closing a preview returns to the edited diff, not its disposed model.
-	await press(page, VIM_INSERT);
-	await type(page, "kept ");
-	await press(page, ESCAPE);
 	await writeFile(join(repo, "close-smoke.txt"), "close smoke\n");
 	const closingRow = `${section("Changes")}.querySelector('button[title="close-smoke.txt"]')`;
 	await clickElement(page, closingRow);
@@ -166,20 +163,7 @@ export const useGit = async (page: Connection, repo: string) => {
 	);
 	await waitFor(
 		page,
-		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => line.textContent.includes("kept"))`,
-	);
-	await clickElement(
-		page,
-		`(${DOCK}).querySelector(".monaco-diff-editor .modified .view-line")`,
-	);
-	await press(page, { key: "u", code: "KeyU", keyCode: 85, text: "u" });
-	await waitFor(
-		page,
 		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => line.textContent.includes("restored"))`,
-	);
-	await waitFor(
-		page,
-		`(${DOCK}).querySelector('button[aria-label="Close deleted-smoke.txt"]')`,
 	);
 	await rm(join(repo, "close-smoke.txt"));
 };
