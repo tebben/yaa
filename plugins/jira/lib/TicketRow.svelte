@@ -21,7 +21,7 @@ let {
 } = $props();
 </script>
 
-<li class="row">
+<li class="row yaa-row">
 	<button
 		type="button"
 		class="type"
@@ -71,9 +71,6 @@ let {
 	border-bottom: 1px solid var(--color-border);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
-}
-.row:hover {
-	background: var(--color-hover);
 }
 .type {
 	display: flex;

@@ -66,7 +66,7 @@ let {
 {:else}
 	<button
 		type="button"
-		class={["row", { settled: row.kind === "settled" }]}
+		class={["row yaa-row", { settled: row.kind === "settled" }]}
 		data-row
 		onclick={() => onopen(row.id)}
 	>
@@ -94,7 +94,6 @@ button.row {
 }
 button.row:hover,
 button.row:focus-visible {
-	background: var(--color-hover);
 	color: var(--color-text);
 }
 .settled,

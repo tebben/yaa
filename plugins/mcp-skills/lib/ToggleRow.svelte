@@ -14,7 +14,7 @@ let {
 } = $props();
 </script>
 
-<li>
+<li class="yaa-row">
 	<div class="text" title={row.sources.join("\n")}>
 		<span class="name">{row.name}</span>
 		<span class="notes">{rowNotes(row).join(" · ")}</span>
@@ -40,10 +40,6 @@ li {
 	align-items: center;
 	gap: var(--spacing-2);
 	padding: var(--spacing-1_5) var(--spacing-3);
-}
-
-li:hover {
-	background: var(--color-hover);
 }
 
 .text {

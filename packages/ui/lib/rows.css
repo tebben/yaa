@@ -1,0 +1,32 @@
+/* The highlight of a list row (docs/design/ui.md, List rows): a see-through,
+   rounded tint set in from the list's sides. It is drawn behind the content on
+   `::after`, so a row's text, icons and tree guides stay where they are. */
+.yaa-row {
+	--row-hover: color-mix(in srgb, var(--color-hover) 70%, transparent);
+	--row-selection: color-mix(in srgb, var(--color-selection) 70%, transparent);
+	position: relative;
+	isolation: isolate;
+}
+
+.yaa-row::after {
+	content: "";
+	position: absolute;
+	inset: 1px var(--spacing-1);
+	z-index: -1;
+	border-radius: var(--radius-control);
+	pointer-events: none;
+}
+
+.yaa-row:hover::after,
+.yaa-row:focus-visible::after,
+.yaa-row:has(:focus-visible)::after,
+/* A row that stays lit while anything in it has focus, a click's too. */
+.yaa-row-focus-within:focus-within::after {
+	background: var(--row-hover);
+}
+
+/* After the hover rule, so a selected row keeps its tint under the pointer. */
+.yaa-row.yaa-row-selected::after,
+.yaa-row[aria-selected="true"]::after {
+	background: var(--row-selection);
+}

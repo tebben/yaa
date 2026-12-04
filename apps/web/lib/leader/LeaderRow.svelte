@@ -19,7 +19,7 @@ const tones = {
 <button
 	type="button"
 	tabindex="-1"
-	class="flex h-row w-full items-center gap-2 px-3 text-left hover:bg-hover"
+	class="yaa-row flex h-row w-full items-center gap-2 px-3 text-left"
 	onclick={onpress}
 >
 	<span class="w-4 shrink-0 text-center font-mono text-accent"

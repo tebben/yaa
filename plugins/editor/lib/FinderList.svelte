@@ -52,7 +52,7 @@ $effect(() => {
 }
 
 /* Where j and k move the selection. */
-.list:focus :global([aria-selected="true"]) {
+.list:focus :global([aria-selected="true"])::after {
 	outline: 1px solid var(--color-focus);
 	outline-offset: -1px;
 }

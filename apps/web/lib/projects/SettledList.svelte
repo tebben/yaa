@@ -30,7 +30,7 @@ let {
 <li>
 	<button
 		type="button"
-		class="flex h-control w-full cursor-pointer items-center gap-1.5 pr-1.5 text-left text-sm text-text-muted outline-none hover:bg-hover hover:text-text focus-visible:bg-hover"
+		class="yaa-row flex h-control w-full cursor-pointer items-center gap-1.5 pr-1.5 text-left text-sm text-text-muted outline-none hover:text-text"
 		aria-expanded={shown}
 		onclick={ontoggle}
 	>
@@ -38,16 +38,16 @@ let {
 			<Icon icon={shown ? ChevronDown : ChevronRight} class="size-3.5" />
 		</span>
 		<Icon icon={Archive} class="size-3.5 shrink-0" />
-		<span>Settled</span>
-		<span class="font-mono text-xs">{settled.length}</span>
+		<span class="flex items-baseline gap-1.5">
+			<span>Settled</span>
+			<span class="font-mono text-xs leading-none">{settled.length}</span>
+		</span>
 	</button>
 </li>
 {#if shown}
 	{#each settled as worktree (worktree.id)}
 		{@const busy = isFinishing(worktree.id)}
-		<li
-			class="group flex h-control items-center pr-1.5 hover:bg-hover has-[:focus-visible]:bg-hover"
-		>
+		<li class="yaa-row group flex h-control items-center pr-1.5">
 			<button
 				type="button"
 				class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left font-mono text-sm text-text-muted outline-none disabled:cursor-default"

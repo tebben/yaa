@@ -32,7 +32,10 @@ const activate = (event: MouseEvent) => {
 </script>
 
 <div
-	class={["row", { deleted: !row.folder && row.status === "deleted" }]}
+	class={[
+		"row yaa-row yaa-row-focus-within",
+		{ deleted: !row.folder && row.status === "deleted" },
+	]}
 	style:--depth={row.depth + 1}
 >
 	<button
@@ -85,7 +88,6 @@ const activate = (event: MouseEvent) => {
 
 <style>
 .row {
-	position: relative;
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-1);
@@ -114,7 +116,6 @@ const activate = (event: MouseEvent) => {
 
 .row:hover,
 .row:focus-within {
-	background: var(--color-hover);
 	color: var(--color-text);
 }
 

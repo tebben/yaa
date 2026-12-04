@@ -38,8 +38,8 @@ const place = $derived(projects.place);
 		<li>
 			<div
 				class={[
-					"group flex h-control items-center pr-1.5 pl-1 hover:bg-hover has-[:focus-visible]:bg-hover",
-					overview && "bg-selection",
+					"yaa-row group flex h-control items-center pr-1.5 pl-1",
+					overview && "yaa-row-selected",
 				]}
 			>
 				<button
@@ -59,15 +59,18 @@ const place = $derived(projects.place);
 					onclick={() => projects.go({ project: project.id })}
 				>
 					<Icon icon={Folder} class="size-3.5 shrink-0 text-text-muted" />
-					<span class="truncate">{project.name}</span>
+					<!-- Two fonts on one baseline, as in a worktree's row. -->
+					<span class="flex min-w-0 flex-1 items-baseline">
+						<span class="truncate">{project.name}</span>
+						{#if !expanded && created > 0}
+							<span
+								class="ml-auto px-1.5 font-mono text-xs font-normal leading-none text-text-muted group-hover:hidden"
+								title="{created} worktrees"
+								>{created}</span
+							>
+						{/if}
+					</span>
 				</button>
-				{#if !expanded && created > 0}
-					<span
-						class="px-1.5 font-mono text-xs text-text-muted group-hover:hidden"
-						title="{created} worktrees"
-						>{created}</span
-					>
-				{/if}
 				<div class="hidden items-center group-hover:flex">
 					<RowAction
 						icon={GitBranchPlus}

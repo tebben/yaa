@@ -23,7 +23,7 @@ let {
 <!-- Keys reach rows through the popup's commands, so none takes a tab stop. -->
 <button
 	type="button"
-	class="row"
+	class="row yaa-row"
 	role="option"
 	tabindex="-1"
 	aria-selected={selected}
@@ -50,14 +50,6 @@ let {
 	font-size: var(--text-sm);
 	white-space: nowrap;
 	cursor: pointer;
-}
-
-.row:hover {
-	background: var(--color-hover);
-}
-
-.row[aria-selected="true"] {
-	background: var(--color-selection);
 }
 
 .row :global(.icon) {
