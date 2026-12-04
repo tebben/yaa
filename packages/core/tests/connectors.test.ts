@@ -1,5 +1,6 @@
 import type { ConnectorCallResult } from "@yaa/contracts/connectors";
 import { createLogger } from "@yaa/contracts/log";
+import { ProtocolError } from "@yaa/contracts/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type CacheChangedEvent,
@@ -291,6 +292,35 @@ describe("createConnectorCache", () => {
 		for (const listener of onCloseListeners) listener();
 		expect(DEFAULT_RATE_LIMIT_MS).toBe(60_000);
 		cache.unwatch(failing.subscriptionId);
+		cache.shutdown();
+	});
+
+	it("asks again when the plugin host goes before it answers", async () => {
+		let calls = 0;
+		const events: CacheChangedEvent[] = [];
+		const cache = createConnectorCache({
+			async fetch(): Promise<ConnectorCallResult> {
+				calls += 1;
+				if (calls === 1) {
+					throw new ProtocolError("connection_lost", "The host restarted");
+				}
+				return { ok: true, result: { requests: [] } };
+			},
+			onChange: (event) => events.push(event),
+			log: createLogger(() => undefined, "core"),
+		});
+		const watched = cache.watch({
+			connector: "github",
+			repository: "owner/repo",
+			resource: "requests",
+			method: "sc.listRequests",
+			params: {},
+			priority: "active",
+		});
+		await vi.waitFor(() => expect(events).toHaveLength(1));
+		expect(calls).toBe(2);
+		expect(events[0]?.snapshot.status).toBe("ready");
+		cache.unwatch(watched.subscriptionId);
 		cache.shutdown();
 	});
 });

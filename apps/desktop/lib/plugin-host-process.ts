@@ -10,8 +10,8 @@ import {
 type PluginHostOptions = {
 	entry: string;
 	environment: Promise<NodeJS.ProcessEnv>;
-	// The core's end of the channel to a newly forked host.
-	onPort(port: MessagePortMain): void;
+	// The core's end of the channel to the host forked for request `id`.
+	onPort(port: MessagePortMain, id: number): void;
 	log(record: LogRecord): void;
 };
 
@@ -33,7 +33,7 @@ export const createPluginHostProcess = ({
 
 	return {
 		// Replaces any host still running.
-		async start() {
+		async start(id: number) {
 			// The core asks only once it runs, so the environment is known.
 			const env = await environment;
 			stop();
@@ -47,7 +47,7 @@ export const createPluginHostProcess = ({
 				const { port1, port2 } = new MessageChannelMain();
 				const connect: ToPluginHostMessage = { kind: "connect" };
 				host.postMessage(connect, [port2]);
-				onPort(port1);
+				onPort(port1, id);
 			});
 			host.on("exit", (code) => {
 				if (child === host) child = undefined;

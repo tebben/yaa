@@ -47,8 +47,9 @@ export type PluginManagerOptions = {
 	dev: boolean;
 	build: PluginBuild;
 	log: Logger;
-	// Asks main to fork or stop a plugin host.
-	requestHost(): void;
+	// Asks main to fork or stop a plugin host; a fork's port comes back with
+	// its id.
+	requestHost(id: number): void;
 	stopHost(): void;
 	// The host's log lines.
 	write(record: LogRecord): void;
@@ -248,12 +249,12 @@ export const createPluginManager = ({
 				log.info(`plugin ${plugin.id} activated`);
 			})();
 			activations.set(plugin.id, activation);
-			// The next use tries again.
+			// The next use tries again. One on a host that went since says
+			// nothing about the plugin.
 			const started = activation;
 			started.catch((error: unknown) => {
-				if (activations.get(plugin.id) === started) {
-					activations.delete(plugin.id);
-				}
+				if (activations.get(plugin.id) !== started) return;
+				activations.delete(plugin.id);
 				const entry = loaded.get(plugin.id);
 				if (entry !== undefined) {
 					entry.active = false;

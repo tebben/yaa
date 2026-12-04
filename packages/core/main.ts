@@ -72,7 +72,7 @@ parent.on("message", (event) => {
 				mcpBridge: message.mcpBridge,
 				ripgrepPath: message.ripgrepPath,
 				dev: message.dev,
-				requestPluginHost: () => send({ kind: "start-plugin-host" }),
+				requestPluginHost: (id) => send({ kind: "start-plugin-host", id }),
 				stopPluginHost: () => send({ kind: "stop-plugin-host" }),
 				pick,
 				secrets,
@@ -91,7 +91,7 @@ parent.on("message", (event) => {
 		case "plugin-host": {
 			const [port] = event.ports;
 			if (port === undefined) throw new Error("plugin-host without a port");
-			started().attachPluginHost(fromMessagePortMain(port));
+			started().attachPluginHost(fromMessagePortMain(port), message.id);
 			return;
 		}
 		case "log":

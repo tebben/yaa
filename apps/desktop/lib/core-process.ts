@@ -16,8 +16,9 @@ import {
 export type CoreProcess = {
 	// Hands the core one end of a new channel; it serves the protocol on it.
 	connect(port: MessagePortMain): void;
-	// Hands the core its end of the channel to a new plugin host.
-	connectPluginHost(port: MessagePortMain): void;
+	// Hands the core its end of the channel to the plugin host it asked for
+	// with `id`.
+	connectPluginHost(port: MessagePortMain, id: number): void;
 	// How the app's own update stands; it reaches the core once it is ready.
 	update(state: UpdateState): void;
 	// A line main logs; it reaches the core once it is ready.
@@ -37,7 +38,7 @@ type StartOptions = {
 	// same way, so this ends the restarts.
 	onStartupFailure(code: number): void;
 	// The core asked for a plugin host, or to stop the running one.
-	onStartPluginHost(): void;
+	onStartPluginHost(id: number): void;
 	onStopPluginHost(): void;
 	// The core asked for the system's picker: the paths chosen, none when
 	// cancelled.
@@ -99,7 +100,7 @@ export const startCoreProcess = ({
 					}
 					return;
 				case "start-plugin-host":
-					onStartPluginHost();
+					onStartPluginHost(message.id);
 					return;
 				case "stop-plugin-host":
 					onStopPluginHost();
@@ -192,8 +193,8 @@ export const startCoreProcess = ({
 		connect(port) {
 			send({ kind: "connect" }, port);
 		},
-		connectPluginHost(port) {
-			send({ kind: "plugin-host" }, port);
+		connectPluginHost(port, id) {
+			send({ kind: "plugin-host", id }, port);
 		},
 		update(state) {
 			send({ kind: "update", state });
