@@ -4,6 +4,7 @@ import { snippetAt } from "@yaa/contracts/annotation-anchor";
 import type { Annotation, LinesAnchor } from "@yaa/contracts/annotations";
 import type { ReviewView } from "@yaa/contracts/review";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { focusStayed } from "@yaa/ui/focus";
 import type { editor } from "monaco-editor/editor";
 import { tick } from "svelte";
 import {
@@ -160,21 +161,25 @@ export const createAnnotations = ({
 		reveal();
 	});
 
-	const close = () => {
+	// Ends the writing; the editor it was for, to take focus back.
+	const finish = () => {
 		const back = writing?.editor;
 		writing = undefined;
 		text = "";
-		back?.focus();
+		return back;
 	};
+	const close = () => finish()?.focus();
 	const save = async () => {
 		if (writing === undefined || saving || text.trim() === "") return;
 		const { anchor, ask } = writing;
+		const before = document.activeElement;
 		saving = true;
 		try {
 			await (ask
 				? panel.annotations.ask({ anchor, text })
 				: panel.annotations.add({ anchor, text }));
-			close();
+			const back = finish();
+			if (focusStayed(before)) back?.focus();
 		} catch (error) {
 			fail(error);
 		} finally {

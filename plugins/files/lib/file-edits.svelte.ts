@@ -1,4 +1,5 @@
 import { errorMessage } from "@yaa/contracts/errors";
+import { focusStayed } from "@yaa/ui/focus";
 import type { FileListing } from "./file-listing.svelte.ts";
 import { parentOf, type Row } from "./file-tree.ts";
 
@@ -36,13 +37,6 @@ export const createFileEdits = ({
 		edit = next;
 		path = text;
 		refused = undefined;
-	};
-
-	// Whether focus is still where it was, or nowhere, as when the form that
-	// had it went: one moved elsewhere while the disk worked stays there.
-	const stayed = (before: Element | null) => {
-		const now = document.activeElement;
-		return now === before || now === null || now === document.body;
 	};
 
 	// A refused change stays open, with the reason, to be corrected.
@@ -96,7 +90,7 @@ export const createFileEdits = ({
 			if (asked.kind === "delete") {
 				if (await apply(() => files.remove(asked.path))) {
 					edit = undefined;
-					if (stayed(before)) leave(parentOf(asked.path));
+					if (focusStayed(before)) leave(parentOf(asked.path));
 				}
 				return;
 			}
@@ -113,7 +107,7 @@ export const createFileEdits = ({
 			);
 			if (done) {
 				edit = undefined;
-				if (stayed(before)) await reveal(target);
+				if (focusStayed(before)) await reveal(target);
 			}
 		},
 		// False when nothing was being asked.
