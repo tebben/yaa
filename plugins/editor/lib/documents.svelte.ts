@@ -1,6 +1,7 @@
 import type { FileContent } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { editor } from "monaco-editor/editor";
+import { tick } from "svelte";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { diskChange } from "./disk.ts";
 import { createModel } from "./monaco.svelte.ts";
@@ -158,6 +159,11 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 
 	const read = (path: string) => panel.files.read(path);
 
+	// Reactive consumers detach from the old document before its text goes.
+	const release = (model: editor.ITextModel | undefined) => {
+		if (model !== undefined) void tick().then(() => model.dispose());
+	};
+
 	// Brings one file in step with the disk: loads it if it has no text yet.
 	const refresh = async (path: string) => {
 		const document = documents.get(path);
@@ -189,13 +195,13 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		if (change === "reload" && disk.kind === "text") {
 			reload(path, model, source, disk);
 		} else if (change === "unreadable" && disk.kind !== "text") {
-			model.dispose();
 			sources.delete(path);
 			documents.set(path, {
 				model: undefined,
 				unreadable: disk.kind,
 				disk: "same",
 			});
+			release(model);
 		} else if (change === "conflict") set(path, { disk: "changed" });
 		else if (change === "deleted") set(path, { disk: "deleted" });
 		else set(path, { disk: source.version === null ? "new" : "same" });
@@ -229,11 +235,12 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 	};
 
 	const discard = (path: string) => {
-		documents.get(path)?.model?.dispose();
+		const model = documents.get(path)?.model;
 		documents.delete(path);
 		sources.delete(path);
 		drafts.delete(path);
 		setDirty(path, false);
+		release(model);
 	};
 
 	return {
@@ -301,7 +308,7 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		// Stores what is waiting and lets the models go.
 		dispose() {
 			flush();
-			for (const { model } of documents.values()) model?.dispose();
+			for (const { model } of documents.values()) release(model);
 			// A read still under way finds its file gone and makes no model.
 			documents.clear();
 		},

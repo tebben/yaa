@@ -109,6 +109,14 @@ export const createDiffModels = (
 				return;
 			}
 			const unstaged = editsFile(target);
+			// A pending load must not leave the previous tab's file attached.
+			if (
+				current !== undefined &&
+				(current.key !== targetKey(target) ||
+					(unstaged && current.modified !== modified))
+			) {
+				replace(undefined);
+			}
 			if (unstaged && (unreadable === "binary" || unreadable === "tooLarge")) {
 				problem = "This diff is binary or too large to open.";
 				replace(undefined);
@@ -160,8 +168,7 @@ export const createDiffModels = (
 		},
 		dispose() {
 			generation += 1;
-			release(current);
-			current = undefined;
+			replace(undefined);
 		},
 	};
 };

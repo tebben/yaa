@@ -144,4 +144,29 @@ export const useGit = async (page: Connection, repo: string) => {
 	await poll("the deleted file to be recreated from its diff", async () =>
 		(await readFile(deleted, "utf8")) === "restored" ? true : undefined,
 	);
+	// Closing a preview returns to the edited diff, not its disposed model.
+	await press(page, VIM_INSERT);
+	await type(page, "kept ");
+	await press(page, ESCAPE);
+	await writeFile(join(repo, "close-smoke.txt"), "close smoke\n");
+	const closingRow = `${section("Changes")}.querySelector('button[title="close-smoke.txt"]')`;
+	await clickElement(page, closingRow);
+	await waitFor(
+		page,
+		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => /close\\s+smoke/.test(line.textContent))`,
+	);
+	await press(page, ENTER);
+	await waitFor(
+		page,
+		`document.activeElement?.closest(".monaco-diff-editor .modified")`,
+	);
+	await clickElement(
+		page,
+		`(${DOCK}).querySelector('button[aria-label="Close close-smoke.txt"]')`,
+	);
+	await waitFor(
+		page,
+		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => line.textContent.includes("kept"))`,
+	);
+	await rm(join(repo, "close-smoke.txt"));
 };
