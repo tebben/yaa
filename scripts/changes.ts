@@ -27,6 +27,7 @@ const PACKAGING = [
 	/^apps\/desktop\//,
 	/^packages\/plugin-build\//,
 	/^\.github\/workflows\/package\.yml$/,
+	/^\.github\/build-image\//,
 ];
 
 // Prose: the docs check reads it, nothing runs it. The design tokens are the

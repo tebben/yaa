@@ -20,17 +20,43 @@ permissions:
   contents: read
 
 jobs:
+  # The build container, tagged by its Dockerfile's hash; made and pushed to
+  # the repository's packages only when that tag is not there yet.
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      name: ${{ steps.image.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - id: image
+        env:
+          TOKEN: ${{ github.token }}
+          TAG: ${{ hashFiles('.github/build-image/Dockerfile') }}
+        run: |
+          name="ghcr.io/${GITHUB_REPOSITORY,,}-build:$TAG"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if ! docker manifest inspect "$name" > /dev/null 2>&1; then
+            docker build --tag "$name" .github/build-image
+            docker push "$name"
+          fi
+
   build:
+    needs: image
     runs-on: ubuntu-latest
     # node-pty links against the build machine's glibc, so the packages are
     # built on the oldest Ubuntu they run on (docs/spec/12-stack-packaging.md).
-    container: ubuntu:22.04
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
     steps:
-      - name: Install build tools
-        run: |
-          apt-get update
-          apt-get install --yes --no-install-recommends \
-            binutils ca-certificates curl g++ git make python3 rpm unzip xz-utils
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}

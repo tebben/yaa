@@ -89,6 +89,10 @@ jobs:
   package:
     needs: changes
     if: needs.changes.outputs.package == 'true'
+    # The build container may need pushing.
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/package.yml
     with:
       targets: ${{ github.event_name == 'pull_request' && 'AppImage' || '' }}
