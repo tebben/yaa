@@ -132,14 +132,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 			(tab) => targetKey(tab.target) === next.active,
 		)?.target;
 		if (target !== undefined && writable(target)) {
-			documents
-				.open(target.path)
-				.then(() => {
-					if (isDiff(target) && editsFile(target)) {
-						documents.createMissing(target.path);
-					}
-				})
-				.catch(fail);
+			documents.open(target.path).catch(fail);
 		}
 	};
 	// Nothing opens or closes until what was open is back, so it is not
@@ -196,6 +189,14 @@ export const createEditorPanel = (panel: PanelContext) => {
 				? selectedTarget
 				: undefined;
 		view.display(text?.path, text && active?.model);
+	});
+	// A diff that edits a file not on disk, because it never was or went while
+	// open, edits an empty one, so saving makes the file again.
+	$effect(() => {
+		const target = selectedTarget;
+		if (isDiff(target) && editsFile(target) && active !== undefined) {
+			untrack(() => documents.createMissing(target.path));
+		}
 	});
 	$effect(() => {
 		const target = selectedTarget;

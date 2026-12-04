@@ -116,14 +116,15 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		documents.set(path, { model, unreadable: undefined, disk: "same" });
 	};
 
-	// Takes the disk's text into the model, as an edit that can be undone.
-	const reload = (
+	// Makes `text` the model's, as an edit that can be undone, and what matches
+	// the disk at `version`.
+	const replace = (
 		path: string,
 		model: editor.ITextModel,
 		source: Source,
-		disk: Extract<FileContent, { kind: "text" }>,
+		text: string,
+		version: string | null,
 	) => {
-		const text = disk.text.startsWith(BOM) ? disk.text.slice(1) : disk.text;
 		applying = true;
 		try {
 			if (model.getValue() !== text) {
@@ -138,10 +139,21 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		} finally {
 			applying = false;
 		}
-		source.version = disk.version;
+		source.version = version;
 		source.saved = model.getAlternativeVersionId();
-		set(path, { disk: "same" });
 		setDirty(path, false);
+	};
+
+	// Takes the disk's text into the model.
+	const reload = (
+		path: string,
+		model: editor.ITextModel,
+		source: Source,
+		disk: Extract<FileContent, { kind: "text" }>,
+	) => {
+		const text = disk.text.startsWith(BOM) ? disk.text.slice(1) : disk.text;
+		replace(path, model, source, text, disk.version);
+		set(path, { disk: "same" });
 	};
 
 	const read = (path: string) => panel.files.read(path);
@@ -250,10 +262,21 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 			}
 			return inTurn(() => refresh(path));
 		},
-		// Make an editable document for a path that is not on disk.
+		// Makes an editable, empty document for a path that is not on disk: one
+		// that never loaded, or one whose file went while nothing was unsaved.
 		createMissing(path: string) {
-			if (documents.get(path)?.unreadable !== "missing") return;
-			hold(path, "", null, true);
+			const document = documents.get(path);
+			const source = sources.get(path);
+			if (document?.unreadable === "missing") {
+				hold(path, "", null, true);
+			} else if (
+				document?.disk === "deleted" &&
+				!dirty.has(path) &&
+				document.model !== undefined &&
+				source !== undefined
+			) {
+				replace(path, document.model, source, "", null);
+			} else return;
 			set(path, { disk: "new" });
 		},
 		// Checks every loaded file against the disk.
