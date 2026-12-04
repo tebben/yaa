@@ -1,8 +1,17 @@
 name: check
 
+# A branch is checked through its pull request; a push to it would check the
+# same commit a second time.
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A newer push to a pull request makes its older run moot. Each commit on main
+# finishes, so main's runs are not cancelled.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -28,6 +37,4 @@ jobs:
         timeout-minutes: 5
 
   package:
-    # Once per change: a pull request's push events would build it twice.
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     uses: ./.github/workflows/package.yml
