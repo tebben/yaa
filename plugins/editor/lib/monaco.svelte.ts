@@ -5,12 +5,13 @@ import "monaco-editor/features/register.all";
 import "monaco-editor/languages/definitions/register.all";
 import "monaco-editor/languages/features/json/register";
 import { fontStack } from "@yaa/ui";
-import { editor, Uri } from "monaco-editor/editor";
+import { editor, Range, Uri } from "monaco-editor/editor";
 import startEditorWorker from "monaco-editor/editor/editor.worker?worker";
 import startJsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
 import { type EditorSettings, editorOptions } from "./editor-options.ts";
 import { registerLanguages } from "./languages.ts";
 import { scrollbarOptions } from "./scrollbar.svelte.ts";
+import { textEdits } from "./text-edits.ts";
 import { themeFromTokens } from "./theme.svelte.ts";
 
 self.MonacoEnvironment = {
@@ -41,6 +42,25 @@ export const createModel = (
 			query: String(models),
 		}),
 	);
+};
+
+// Makes `text` the model's with the smallest edits, as one step that can be
+// undone, so editors keep their cursor, folds and place in what did not
+// change. Does nothing when the model already has it.
+export const updateText = (model: editor.ITextModel, text: string) => {
+	// As the model holds text: no byte order mark, and its own line breaks.
+	const next = text.replace(/^﻿/, "").replace(/\r\n?|\n/g, model.getEOL());
+	const edits = textEdits(model.getValue(), next).map((edit) => ({
+		range: Range.fromPositions(
+			model.getPositionAt(edit.start),
+			model.getPositionAt(edit.end),
+		),
+		text: edit.text,
+	}));
+	if (edits.length === 0) return;
+	model.pushStackElement();
+	model.pushEditOperations([], edits, () => null);
+	model.pushStackElement();
 };
 
 // Takes the app's tokens again, after a theme or a setting changed them.

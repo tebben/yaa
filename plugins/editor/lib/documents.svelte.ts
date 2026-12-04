@@ -4,7 +4,7 @@ import type { editor } from "monaco-editor/editor";
 import { tick } from "svelte";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { diskChange } from "./disk.ts";
-import { createModel } from "./monaco.svelte.ts";
+import { createModel, updateText } from "./monaco.svelte.ts";
 import type { Draft } from "./stored.ts";
 
 // How long typing has to pause before unsaved text is stored.
@@ -31,8 +31,6 @@ type DocumentsOptions = {
 	edited(path: string): void;
 	fail(reason: unknown): void;
 };
-
-const BOM = "\uFEFF";
 
 // The files the editor holds: their text, what is unsaved, and keeping them
 // in step with the disk.
@@ -90,9 +88,19 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		persist();
 	};
 
+	// A document that stays as it is stays the same object, so what follows it
+	// does not run again each time the disk is checked.
 	const set = (path: string, change: Partial<Document>) => {
 		const document = documents.get(path);
-		if (document !== undefined) documents.set(path, { ...document, ...change });
+		if (document === undefined) return;
+		const next = { ...document, ...change };
+		if (
+			next.model !== document.model ||
+			next.unreadable !== document.unreadable ||
+			next.disk !== document.disk
+		) {
+			documents.set(path, next);
+		}
 	};
 
 	// A model of the text; `version` and `matches` say whether it is what the
@@ -128,15 +136,7 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 	) => {
 		applying = true;
 		try {
-			if (model.getValue() !== text) {
-				model.pushStackElement();
-				model.pushEditOperations(
-					[],
-					[{ range: model.getFullModelRange(), text }],
-					() => null,
-				);
-				model.pushStackElement();
-			}
+			updateText(model, text);
 		} finally {
 			applying = false;
 		}
@@ -152,8 +152,7 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		source: Source,
 		disk: Extract<FileContent, { kind: "text" }>,
 	) => {
-		const text = disk.text.startsWith(BOM) ? disk.text.slice(1) : disk.text;
-		replace(path, model, source, text, disk.version);
+		replace(path, model, source, disk.text, disk.version);
 		set(path, { disk: "same" });
 	};
 

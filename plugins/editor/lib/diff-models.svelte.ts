@@ -3,7 +3,7 @@ import type { EditorTarget, FileContent } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { editor } from "monaco-editor/editor";
 import { tick } from "svelte";
-import { createModel } from "./monaco.svelte.ts";
+import { createModel, updateText } from "./monaco.svelte.ts";
 import { targetKey } from "./tabs.ts";
 
 export type DiffTarget = Extract<
@@ -144,12 +144,23 @@ export const createDiffModels = (
 					replace(undefined);
 					return;
 				}
+				const file = unstaged ? modified : undefined;
+				problem = undefined;
+				// The same comparison keeps its models, which take the new texts:
+				// others would take the diff back to its top.
+				if (
+					current?.key === targetKey(target) &&
+					current.originalPath === originalPath &&
+					(file === undefined ? current.readOnly : current.modified === file)
+				) {
+					updateText(current.original, originalText);
+					if (file === undefined) updateText(current.modified, modifiedText);
+					return;
+				}
 				const original = createModel(worktree, target.path, originalText);
 				const owned = [original];
-				const file = unstaged ? modified : undefined;
 				const right = file ?? createModel(worktree, target.path, modifiedText);
 				if (right !== file) owned.push(right);
-				problem = undefined;
 				replace({
 					key: targetKey(target),
 					target,

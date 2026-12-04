@@ -555,6 +555,9 @@ importers:
       '@yaa/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      diff:
+        specifier: ^9.0.0
+        version: 9.0.0
       dompurify:
         specifier: ^3.4.17
         version: 3.4.17
