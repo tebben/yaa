@@ -1,15 +1,46 @@
 name: check
 
+# A branch is checked through its pull request; a push to it would check the
+# same commit a second time.
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A newer push to a pull request makes its older run moot. Each commit on main
+# finishes, so main's runs are not cancelled.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  check:
+  # What the change needs beyond the static checks (scripts/changes.ts); main
+  # runs everything.
+  changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.changes.outputs.tests }}
+      smoke: ${{ steps.changes.outputs.smoke }}
+      package: ${{ steps.changes.outputs.package }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: changes
+        run: node scripts/changes.ts ${{ github.event_name == 'push' && '--all' || '' }} >> "$GITHUB_OUTPUT"
+
+  # Each job has a time limit, so a step that hangs on GitHub's side fails in
+  # minutes rather than hours.
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -18,7 +49,39 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run check:all
+      - run: pnpm run check:static
+
+  tests:
+    needs: changes
+    if: needs.changes.outputs.tests != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The changed packages are found against main.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run ${{ needs.changes.outputs.tests == 'all' && 'test' || 'test:changed' }}
+
+  smoke:
+    needs: changes
+    if: needs.changes.outputs.smoke == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # The smoke test runs Electron with its Chromium sandbox on. Ubuntu
       # 24.04 blocks the unprivileged user namespaces the sandbox needs, so
       # the runner allows them, as the deb's AppArmor profile will
@@ -27,7 +90,25 @@ jobs:
       - run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" pnpm run smoke
         timeout-minutes: 5
 
+  # A pull request builds only the AppImage, the package the smoke test runs;
+  # main builds them all, so a release finds them working.
   package:
-    # Once per change: a pull request's push events would build it twice.
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
+    # The build container may need pushing.
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/package.yml
+    with:
+      targets: ${{ github.event_name == 'pull_request' && 'AppImage' || '' }}
+
+  # The one result branch protection requires. A job skipped because the change
+  # does not need it counts as passed.
+  check:
+    if: always()
+    needs: [changes, static, tests, smoke, package]
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

@@ -35,6 +35,10 @@ jobs:
   package:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
+    # The build container may need pushing.
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/package.yml
     with:
       ref: ${{ needs.release-please.outputs.tag_name }}

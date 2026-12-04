@@ -1,6 +1,7 @@
 # Builds the Linux packages and runs the smoke test against the AppImage.
-# check.yml runs it on pull requests, so a change that breaks packaging fails
-# before a release; release.yml runs it and publishes what it built.
+# check.yml runs it on main and on pull requests that change what the packages
+# are made from, so a change that breaks packaging fails before a release;
+# release.yml runs it and publishes what it built.
 name: package
 
 on:
@@ -10,22 +11,56 @@ on:
         description: What to build; the commit that started the run when empty.
         type: string
         default: ""
+      targets:
+        description: The packages to build, such as `AppImage deb`; all when empty.
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  # The build container, tagged by its Dockerfile's hash; made and pushed to
+  # the repository's packages only when that tag is not there yet.
+  # Each job has a time limit, so a step that hangs on GitHub's side, as an
+  # artifact download once did, fails in minutes rather than hours.
+  image:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      name: ${{ steps.image.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - id: image
+        env:
+          TOKEN: ${{ github.token }}
+          TAG: ${{ hashFiles('.github/build-image/Dockerfile') }}
+        run: |
+          name="ghcr.io/${GITHUB_REPOSITORY,,}/build:$TAG"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if ! docker manifest inspect "$name" > /dev/null 2>&1; then
+            docker build --tag "$name" .github/build-image
+            docker push "$name"
+          fi
+
+  build:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     # node-pty links against the build machine's glibc, so the packages are
     # built on the oldest Ubuntu they run on (docs/spec/12-stack-packaging.md).
-    container: ubuntu:22.04
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
     steps:
-      - name: Install build tools
-        run: |
-          apt-get update
-          apt-get install --yes --no-install-recommends \
-            binutils ca-certificates curl g++ git make python3 rpm unzip xz-utils
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
@@ -34,11 +69,14 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run package:linux
+      - run: pnpm run package:linux ${{ inputs.targets }}
       - run: node apps/desktop/scripts/check-glibc.ts
       - name: Write checksums
         working-directory: apps/desktop/release
-        run: sha256sum *.AppImage *.deb *.rpm > SHA256SUMS
+        shell: bash
+        run: |
+          shopt -s nullglob
+          sha256sum *.AppImage *.deb *.rpm > SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
           name: linux-packages
@@ -53,6 +91,7 @@ jobs:
   smoke:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
