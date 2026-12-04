@@ -38,6 +38,13 @@ export const createFileEdits = ({
 		refused = undefined;
 	};
 
+	// Whether focus is still where it was, or nowhere, as when the form that
+	// had it went: one moved elsewhere while the disk worked stays there.
+	const stayed = (before: Element | null) => {
+		const now = document.activeElement;
+		return now === before || now === null || now === document.body;
+	};
+
 	// A refused change stays open, with the reason, to be corrected.
 	const apply = async (change: () => Promise<void>) => {
 		refused = undefined;
@@ -85,10 +92,11 @@ export const createFileEdits = ({
 		async confirm() {
 			const asked = edit;
 			if (asked === undefined) return;
+			const before = document.activeElement;
 			if (asked.kind === "delete") {
 				if (await apply(() => files.remove(asked.path))) {
 					edit = undefined;
-					leave(parentOf(asked.path));
+					if (stayed(before)) leave(parentOf(asked.path));
 				}
 				return;
 			}
@@ -105,7 +113,7 @@ export const createFileEdits = ({
 			);
 			if (done) {
 				edit = undefined;
-				await reveal(target);
+				if (stayed(before)) await reveal(target);
 			}
 		},
 		// False when nothing was being asked.
