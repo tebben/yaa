@@ -64,7 +64,8 @@ export const createFileEdits = ({
 		get refused() {
 			return refused;
 		},
-		// A new file starts in the selected folder, or beside the selected file.
+		// A new file, or a folder when its path ends with `/`, starts in the
+		// selected folder, or beside the selected file.
 		create() {
 			const row = selected();
 			const folder = row?.folder ? row.path : parentOf(row?.path ?? "");
@@ -107,7 +108,9 @@ export const createFileEdits = ({
 			);
 			if (done) {
 				edit = undefined;
-				if (focusStayed(before)) await reveal(target);
+				// A new folder's path ends with `/`; its row's does not.
+				const made = target.endsWith("/") ? target.slice(0, -1) : target;
+				if (focusStayed(before)) await reveal(made);
 			}
 		},
 		// False when nothing was being asked.

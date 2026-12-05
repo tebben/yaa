@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	createFile,
+	createPath,
 	fetchImage,
 	readBytes,
 	readFolder,
@@ -74,16 +74,29 @@ describe("parseFiles", () => {
 			"160000 abe 0\tvendor/lib",
 			"",
 		].join("\0");
-		expect(parseFiles(tracked, "new.ts\0nested/\0")).toEqual({
+		expect(
+			parseFiles(tracked, "new.ts\0nested/\0", "new.ts\0nested/\0"),
+		).toEqual({
 			files: ["a.ts", "new.ts"],
 			folders: ["vendor/lib", "nested"],
+		});
+	});
+
+	it("lists folders that hold no file as folders", () => {
+		const untracked = ["u/x/f", "nested/", ""].join("\0");
+		const directories = ["empty/", "src/empty/", "nested/", "u/", ""].join(
+			"\0",
+		);
+		expect(parseFiles("", untracked, directories)).toEqual({
+			files: ["u/x/f"],
+			folders: ["nested", "empty", "src/empty"],
 		});
 	});
 });
 
 describe("worktree file operations", () => {
 	it("creates, renames and removes, making the folders a path needs", async () => {
-		await createFile(root, "src/a.ts");
+		await createPath(root, "src/a.ts");
 		await renamePath(root, "src/a.ts", "lib/b.ts");
 		expect(await readFolder(root, "lib")).toEqual([
 			{ name: "b.ts", folder: false },
@@ -92,10 +105,19 @@ describe("worktree file operations", () => {
 		expect(await readFolder(root, "")).toEqual([{ name: "src", folder: true }]);
 	});
 
+	it("makes a folder of a path that ends with a slash", async () => {
+		await createPath(root, "docs/notes/");
+		expect(await readFolder(root, "docs")).toEqual([
+			{ name: "notes", folder: true },
+		]);
+		expect(await readFolder(root, "docs/notes")).toEqual([]);
+		await expect(createPath(root, "docs/")).rejects.toThrow("exists already");
+	});
+
 	it("never writes over a file", async () => {
 		await writeFile(join(root, "a"), "a");
 		await writeFile(join(root, "b"), "b");
-		await expect(createFile(root, "a")).rejects.toThrow("exists already");
+		await expect(createPath(root, "a")).rejects.toThrow("exists already");
 		await expect(renamePath(root, "a", "b")).rejects.toThrow("exists already");
 		expect(await readFile(join(root, "b"), "utf8")).toBe("b");
 	});
@@ -108,7 +130,7 @@ describe("worktree file operations", () => {
 			await expect(removePath(root, path)).rejects.toThrow("Not a path");
 		}
 		await expect(removePath(root, "link/kept")).rejects.toThrow("leads out");
-		await expect(createFile(root, "link/new/file")).rejects.toThrow(
+		await expect(createPath(root, "link/new/file")).rejects.toThrow(
 			"leads out",
 		);
 		await expect(readFolder(root, "link")).rejects.toThrow("is a link");

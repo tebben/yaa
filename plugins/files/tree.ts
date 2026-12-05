@@ -8,5 +8,7 @@ export {
 	type Listing,
 	parentOf,
 	type Row,
+	type StickyRow,
+	stickyRows,
 	visibleRows,
 } from "./lib/file-tree.ts";

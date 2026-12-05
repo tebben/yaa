@@ -171,11 +171,13 @@ export const readFolder = async (
 		.map((entry) => ({ name: entry.name, folder: entry.isDirectory() }));
 };
 
-export const createFile = async (root: string, path: string): Promise<void> => {
-	const target = await inside(root, path);
+// Makes an empty file, or a folder when the path ends with `/`.
+export const createPath = async (root: string, path: string): Promise<void> => {
+	const folder = path.endsWith("/");
+	const target = await inside(root, folder ? path.slice(0, -1) : path);
 	if (await exists(target)) throw new Error(`${path} exists already`);
-	await mkdir(dirname(target), { recursive: true });
-	await writeFile(target, "", { flag: "wx" });
+	await mkdir(folder ? target : dirname(target), { recursive: true });
+	if (!folder) await writeFile(target, "", { flag: "wx" });
 };
 
 export const renamePath = async (

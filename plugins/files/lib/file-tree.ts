@@ -21,6 +21,19 @@ export type FileStatus =
 	| "untracked"
 	| "conflicted";
 
+// What a folder's dot tells of the changes in it.
+export type FolderChange = FileStatus | "deleted";
+
+// Of the changes in a folder, the one its dot shows: the first in this list.
+const FOLDER_CHANGES: readonly FolderChange[] = [
+	"conflicted",
+	"deleted",
+	"modified",
+	"renamed",
+	"added",
+	"untracked",
+];
+
 export type FileNode = {
 	path: string;
 	name: string;
@@ -30,8 +43,9 @@ export type FileNode = {
 	// is expanded.
 	lazy: boolean;
 	status: FileStatus | undefined;
-	// A folder with a changed file somewhere in it, a deleted one included.
-	changed: boolean;
+	// For a folder with a changed file somewhere in it, a deleted one
+	// included: the change its dot shows.
+	changed: FolderChange | undefined;
 };
 
 // Each folder's entries by its path, "" being the top; folders first, then
@@ -70,9 +84,7 @@ const statuses = (changes: readonly GitChange[]) => {
 	const found = new Map<string, FileStatus>();
 	// Files the index still lists and the folder no longer holds.
 	const deleted = new Set<string>();
-	const changed = new Set<string>();
 	for (const change of changes) {
-		for (const folder of ancestors(change.path)) changed.add(folder);
 		if (change.unstaged === "deleted") deleted.add(change.path);
 		else {
 			// A file taken out of the index and kept is listed twice; being
@@ -81,6 +93,20 @@ const statuses = (changes: readonly GitChange[]) => {
 			if (status !== undefined) found.set(change.path, status);
 		}
 	}
+	const changed = new Map<string, FolderChange>();
+	const mark = (path: string, change: FolderChange) => {
+		for (const folder of ancestors(path)) {
+			const shown = changed.get(folder);
+			if (
+				shown === undefined ||
+				FOLDER_CHANGES.indexOf(change) < FOLDER_CHANGES.indexOf(shown)
+			) {
+				changed.set(folder, change);
+			}
+		}
+	};
+	// A change without a status took the file away.
+	for (const { path } of changes) mark(path, found.get(path) ?? "deleted");
 	return { found, deleted, changed };
 };
 
@@ -109,7 +135,7 @@ export const buildTree = (
 			path,
 			name: path.slice(path.lastIndexOf("/") + 1),
 			status: found.get(path),
-			changed: changed.has(path),
+			changed: changed.get(path),
 		});
 	};
 
@@ -169,6 +195,41 @@ export const visibleRows = (
 			? [row, ...visibleRows(tree, expanded, node.path, depth + 1)]
 			: [row];
 	});
+
+// An open folder held at the top of the list while what it holds scrolls under
+// it: its index in the rows, and how far below the list's top it is drawn, in
+// rows.
+export type StickyRow = { index: number; top: number };
+
+// The open folders whose own rows have scrolled up past the place they would
+// be held at while some of what they hold is still in view, outermost first;
+// at most `limit` of them. `at` is how far the list is scrolled, in rows. As
+// the end of a folder scrolls under its row, the row moves up with it.
+export const stickyRows = (
+	rows: readonly Row[],
+	at: number,
+	limit: number,
+): StickyRow[] => {
+	const sticky: StickyRow[] = [];
+	for (let depth = 0; depth < limit; depth++) {
+		// Where the row held at this depth would be, in the list.
+		const place = at + depth;
+		let index = Math.floor(place);
+		const under = rows[index];
+		if (under === undefined || under.depth < depth) break;
+		if (under.depth === depth) {
+			// A folder held where it already is needs no copy.
+			if (!under.expanded || index === place) break;
+		} else {
+			while ((rows[index]?.depth ?? depth) > depth) index--;
+		}
+		let end = index;
+		while ((rows[end + 1]?.depth ?? depth) > depth) end++;
+		if (end === index) break;
+		sticky.push({ index, top: Math.min(depth, end - at) });
+	}
+	return sticky;
+};
 
 // The files whose path matches the query, best first, as a flat list; at most
 // `limit` of them. Ignored folders that have not been opened hold none.

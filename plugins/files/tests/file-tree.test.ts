@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildTree, filterFiles, type Listing, visibleRows } from "../tree.ts";
+import {
+	buildTree,
+	filterFiles,
+	type Listing,
+	stickyRows,
+	visibleRows,
+} from "../tree.ts";
 
 const listing = (patch: Partial<Listing>): Listing => ({
 	files: [],
@@ -50,7 +56,30 @@ describe("file tree", () => {
 			"  edited.ts added",
 			"kept.ts untracked",
 		]);
-		expect(rows[0]?.changed).toBe(true);
+		expect(rows[0]?.changed).toBe("deleted");
+	});
+
+	it("gives a folder's dot the change in it that matters most", () => {
+		const tree = buildTree(
+			listing({
+				files: ["a/new.ts", "a/b/edited.ts", "c/new.ts", "d/both.ts"],
+				changes: [
+					{ path: "a/new.ts", staged: null, unstaged: "untracked" },
+					{ path: "a/b/edited.ts", staged: null, unstaged: "modified" },
+					{ path: "c/new.ts", staged: null, unstaged: "untracked" },
+					{ path: "d/both.ts", staged: null, unstaged: "unmerged" },
+				],
+			}),
+			new Map(),
+		);
+		const rows = visibleRows(tree, new Set(["a"]));
+		expect(rows.map(({ path, changed }) => [path, changed])).toEqual([
+			["a", "modified"],
+			["a/b", "modified"],
+			["a/new.ts", undefined],
+			["c", "untracked"],
+			["d", "conflicted"],
+		]);
 	});
 
 	it("shows ignored entries and reads folders git does not list", () => {
@@ -97,5 +126,41 @@ describe("file tree", () => {
 			"src/tile-cache.ts",
 		]);
 		expect(filterFiles(tree, "t", 1)).toHaveLength(1);
+	});
+});
+
+describe("sticky folders", () => {
+	// a/ b/ b1 b2, then c in a, then z at the top.
+	const rows = visibleRows(
+		buildTree(listing({ files: ["a/b/b1", "a/b/b2", "a/c", "z"] }), new Map()),
+		new Set(["a", "a/b"]),
+	);
+	const held = (at: number, limit = 7) =>
+		stickyRows(rows, at, limit).map(({ index, top }) => [
+			rows[index]?.path,
+			top,
+		]);
+
+	it("holds the open folders scrolled past, outermost first", () => {
+		expect(held(0)).toEqual([]);
+		expect(held(0.5)).toEqual([
+			["a", 0],
+			["a/b", 1],
+		]);
+		expect(held(1)).toEqual([
+			["a", 0],
+			["a/b", 1],
+		]);
+		expect(held(1, 1)).toEqual([["a", 0]]);
+	});
+
+	it("moves a folder's row up as its end scrolls under it", () => {
+		expect(held(2.5)).toEqual([
+			["a", 0],
+			["a/b", 0.5],
+		]);
+		expect(held(4)).toEqual([["a", 0]]);
+		expect(held(4.5)).toEqual([["a", -0.5]]);
+		expect(held(5)).toEqual([]);
 	});
 });

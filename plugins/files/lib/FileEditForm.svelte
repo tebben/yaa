@@ -33,8 +33,12 @@ const focusFirstButton = (element: HTMLElement) => {
 		<!-- Made anew for each edit, so each one takes focus. -->
 		{#key edit}
 			<TextField
-				aria-label={edit.kind === "create" ? "New file path" : "New path"}
-				placeholder="Path in the worktree"
+				aria-label={edit.kind === "create"
+					? "New file or folder path"
+					: "New path"}
+				placeholder={edit.kind === "create"
+					? "Path; end with / for a folder"
+					: "Path in the worktree"}
 				bind:value={() => edits.path, (text) => (edits.path = text)}
 				{@attach focus}
 			/>
@@ -47,8 +51,10 @@ const focusFirstButton = (element: HTMLElement) => {
 		<Button type="submit">
 			{#if edit.kind === "delete"}
 				Delete
+			{:else if edit.kind === "create"}
+				{edits.path.trim().endsWith("/") ? "Create folder" : "Create file"}
 			{:else}
-				{edit.kind === "create" ? "Create" : "Rename"}
+				Rename
 			{/if}
 		</Button>
 		<Button onclick={() => edits.cancel()}>Cancel</Button>

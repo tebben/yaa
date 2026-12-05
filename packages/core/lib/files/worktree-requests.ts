@@ -5,7 +5,7 @@ import type { worktreeRequests } from "@yaa/contracts/worktree-protocol";
 import type { TextSearch } from "../search/text-search.ts";
 import type { PluginStore } from "../storage/plugin-store.ts";
 import {
-	createFile,
+	createPath,
 	readBytes,
 	readFolder,
 	readText,
@@ -62,7 +62,7 @@ export const createWorktreeRequests = ({
 				params.version,
 			),
 		"files.create": async (params) => {
-			await createFile(pathOf(params.worktree), params.path);
+			await createPath(pathOf(params.worktree), params.path);
 			return {};
 		},
 		"files.rename": async (params) => {

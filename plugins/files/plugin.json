@@ -13,7 +13,7 @@
 			},
 			{
 				"id": "files.new",
-				"title": "New file",
+				"title": "New file or folder",
 				"category": "Files",
 				"panel": "files"
 			},
@@ -155,6 +155,12 @@
 							"type": "boolean",
 							"title": "Show folder icons",
 							"description": "Show a folder icon beside each folder's chevron.",
+							"default": false
+						},
+						"files.alwaysShowFilter": {
+							"type": "boolean",
+							"title": "Always show the filter",
+							"description": "Keep the filter field above the tree. Otherwise it shows with F or /.",
 							"default": false
 						}
 					}

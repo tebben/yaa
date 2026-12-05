@@ -1,5 +1,5 @@
 export {
-	createFile,
+	createPath,
 	readBytes,
 	readFolder,
 	readText,
