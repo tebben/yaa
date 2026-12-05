@@ -41,7 +41,7 @@ export const useFilesPanel = async (page: Connection, repo: string) => {
 	await press(page, NEW_FILE);
 	await waitFor(
 		page,
-		`document.activeElement?.getAttribute("aria-label") === "New file path"`,
+		`document.activeElement?.getAttribute("aria-label") === "New file or folder path"`,
 	);
 	await type(page, "made/by-keys.txt");
 	await press(page, ENTER);
