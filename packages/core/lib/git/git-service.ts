@@ -304,11 +304,13 @@ export const createGitService = (
 			};
 		},
 		async files(dir) {
-			const [tracked, others] = await Promise.all([
+			const others = ["ls-files", "-z", "--others", "--exclude-standard"];
+			const [tracked, untracked, directories] = await Promise.all([
 				run(dir, ["ls-files", "-z", "--stage"]),
-				run(dir, ["ls-files", "-z", "--others", "--exclude-standard"]),
+				run(dir, others),
+				run(dir, [...others, "--directory"]),
 			]);
-			return parseFiles(tracked, others);
+			return parseFiles(tracked, untracked, directories);
 		},
 		ignored: async (dir) =>
 			splitNul(

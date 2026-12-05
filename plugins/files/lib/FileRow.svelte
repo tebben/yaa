@@ -18,7 +18,7 @@ let {
 	folderIcons?: boolean;
 	onfocus: () => void;
 	onclick: (event: MouseEvent) => void;
-	ondblclick: () => void;
+	ondblclick?: () => void;
 } = $props();
 
 const letters = {
@@ -34,7 +34,7 @@ const letters = {
 	type="button"
 	class={[
 		"row yaa-row",
-		row.status,
+		row.status ?? row.changed,
 		{ "yaa-row-selected": current, ignored: row.ignored },
 	]}
 	style:--depth={row.depth}
@@ -71,7 +71,7 @@ const letters = {
 	</span>
 	{#if row.status}
 		<span class="mark" title={row.status}>{letters[row.status]}</span>
-	{:else if row.folder && row.changed}
+	{:else if row.changed}
 		<span class="mark dot" title="Has changes"></span>
 	{/if}
 </button>
@@ -141,7 +141,7 @@ const letters = {
 	width: var(--spacing-1_5);
 	height: var(--spacing-1_5);
 	border-radius: 50%;
-	background: var(--color-state-attention);
+	background: currentColor;
 }
 
 .ignored,
@@ -162,7 +162,8 @@ const letters = {
 	color: var(--color-state-running);
 }
 
-.conflicted .mark {
+.conflicted .mark,
+.deleted .mark {
 	color: var(--color-state-error);
 }
 </style>

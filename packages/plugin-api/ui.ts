@@ -187,7 +187,8 @@ export type ViewFiles = {
 	// the file when `version` is null. A file at another version is left alone
 	// and reported.
 	write(path: string, text: string, version: string | null): Promise<FileWrite>;
-	// A new empty file, with the folders its path needs.
+	// A new empty file, or a new folder when the path ends with `/`, with the
+	// folders its path needs.
 	create(path: string): Promise<void>;
 	// Moves a file or folder; never over something that exists.
 	rename(from: string, to: string): Promise<void>;

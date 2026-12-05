@@ -19,8 +19,8 @@ export const imageMime = (path: string): string | undefined =>
 	IMAGE_TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()];
 
 // What `git ls-files` knows of: tracked and untracked files, ignored ones
-// left out, and the folders git does not look into, such as a submodule or a
-// repository inside the worktree.
+// left out, and the folders git does not look into, such as a submodule, a
+// repository inside the worktree or a folder that holds no file.
 export const gitFiles = z.object({
 	files: z.array(z.string()),
 	folders: z.array(z.string()),

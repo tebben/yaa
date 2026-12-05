@@ -13,7 +13,7 @@
 			},
 			{
 				"id": "files.new",
-				"title": "New file",
+				"title": "New file or folder",
 				"category": "Files",
 				"panel": "files"
 			},

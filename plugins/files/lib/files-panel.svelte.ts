@@ -7,7 +7,13 @@ import * as z from "zod";
 import { createFileEdits } from "./file-edits.svelte.ts";
 import { createFileFollower } from "./file-follower.svelte.ts";
 import { createFileListing } from "./file-listing.svelte.ts";
-import { ancestors, filterFiles, parentOf, visibleRows } from "./file-tree.ts";
+import {
+	ancestors,
+	filterFiles,
+	parentOf,
+	stickyRows,
+	visibleRows,
+} from "./file-tree.ts";
 
 const settings = z.object({
 	"files.showFolderIcons": z.boolean(),
@@ -15,6 +21,8 @@ const settings = z.object({
 
 // How many matches the filter shows.
 const FILTER_LIMIT = 100;
+// How many folders the list holds at its top, as VS Code's tree does.
+const STICKY_LIMIT = 7;
 
 // The files panel: the rows on screen, which of them keys act on, and the
 // panel's commands.
@@ -46,6 +54,9 @@ export const createFilesPanel = (panel: PanelContext) => {
 		() => undefined,
 	);
 	let query = $state("");
+	// The filter field shows from its command until it is cleared, or left
+	// empty.
+	let filterShown = $state(false);
 	// The row that had focus last.
 	let current = $state<string>();
 
@@ -64,6 +75,46 @@ export const createFilesPanel = (panel: PanelContext) => {
 	// between them.
 	let list = $state.raw<HTMLElement>();
 	let field: HTMLInputElement | undefined;
+
+	// How far the list is scrolled and how many rows it shows, in rows, for
+	// the folders held at its top.
+	let at = $state(0);
+	let shownRows = $state(0);
+	// The width of the list's scrollbar, which the held rows leave free.
+	let gutter = $state(0);
+	let rowHeight = 1;
+	const measure = () => {
+		if (list === undefined) return;
+		rowHeight = Number.parseFloat(
+			getComputedStyle(list).getPropertyValue("--spacing-row"),
+		);
+		at = list.scrollTop / rowHeight;
+		shownRows = list.clientHeight / rowHeight;
+		gutter = list.offsetWidth - list.clientWidth;
+	};
+	$effect(() => {
+		const element = list;
+		if (element === undefined) return;
+		measure();
+		const resized = new ResizeObserver(measure);
+		resized.observe(element);
+		element.addEventListener("scroll", measure, { passive: true });
+		return () => {
+			resized.disconnect();
+			element.removeEventListener("scroll", measure);
+		};
+	});
+	// Never more than half the view.
+	const held = $derived(
+		stickyRows(
+			rows,
+			at,
+			Math.min(STICKY_LIMIT, Math.floor(shownRows / 2)),
+		).flatMap(({ index, top }) => {
+			const row = rows[index];
+			return row === undefined ? [] : [{ row, top }];
+		}),
+	);
 
 	// Only rows near the view are rendered, and the current one: a row
 	// becomes current before it takes focus.
@@ -99,9 +150,14 @@ export const createFilesPanel = (panel: PanelContext) => {
 		if (open && lazy) void files.load(path);
 	};
 
+	const closeFilter = () => {
+		query = "";
+		filterShown = false;
+	};
+
 	// Shows the row of a path that was just made or moved.
 	const reveal = async (path: string) => {
-		query = "";
+		closeFilter();
 		saveExpanded(new Set([...expanded, ...ancestors(path)]));
 		current = path;
 		await focusPath(path);
@@ -128,10 +184,10 @@ export const createFilesPanel = (panel: PanelContext) => {
 
 	panel.list({
 		next: () => void focusRow(Math.min(focused() + 1, rows.length - 1)),
-		// Above the first row is the filter field.
+		// Above the first row is the filter field, while it shows.
 		previous() {
-			const at = focused();
-			if (at > 0) void focusRow(at - 1);
+			const index = focused();
+			if (index > 0) void focusRow(index - 1);
 			else if (field !== undefined) arrive(field, { focusVisible: true });
 		},
 	});
@@ -153,7 +209,9 @@ export const createFilesPanel = (panel: PanelContext) => {
 			if (row.expanded) setExpanded(row.path, false);
 			else void focusPath(parentOf(row.path) || row.path);
 		},
-		"files.filter": () => {
+		"files.filter": async () => {
+			filterShown = true;
+			await tick();
 			if (field === undefined) return;
 			editField(field, { focusVisible: true });
 			field.select();
@@ -168,12 +226,12 @@ export const createFilesPanel = (panel: PanelContext) => {
 	}
 	// Backs out of whatever is open: an edit, then the filter. Registered only
 	// while one is, so Escape is free otherwise.
-	const cancellable = $derived(edits.edit !== undefined || query !== "");
+	const cancellable = $derived(edits.edit !== undefined || filterShown);
 	$effect(() => {
 		if (!cancellable) return;
 		const cancel = panel.commands.register("files.cancel", () => {
 			if (edits.cancel()) return;
-			query = "";
+			closeFilter();
 			void focusPath(current);
 		});
 		return () => cancel.dispose();
@@ -205,11 +263,37 @@ export const createFilesPanel = (panel: PanelContext) => {
 		get showFolderIcons() {
 			return showFolderIcons;
 		},
+		get filterShown() {
+			return filterShown;
+		},
 		get query() {
 			return query;
 		},
 		set query(text: string) {
 			query = text;
+		},
+		// Focus left the filter field: an empty one goes.
+		filterLeft() {
+			if (query.trim() === "") closeFilter();
+		},
+		// The folders held at the list's top, outermost first.
+		get held() {
+			return held;
+		},
+		get gutter() {
+			return gutter;
+		},
+		// A click on a held folder closes it, and its row takes the place the
+		// held one had.
+		async fold(path: string) {
+			const index = rows.findIndex((row) => row.path === path);
+			const row = rows[index];
+			if (row === undefined) return;
+			setExpanded(path, false);
+			current = path;
+			await tick();
+			if (list !== undefined) list.scrollTop = (index - row.depth) * rowHeight;
+			await focusRow(index);
 		},
 		list: ((element: HTMLElement) => {
 			list = element;
