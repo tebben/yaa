@@ -2,7 +2,7 @@
 	"name": "@yaa/desktop",
 	"version": "0.1.0",
 	"private": true,
-	"description": "Parallel coding agents in git worktrees",
+	"description": "The coding agent IDE you set up your way",
 	"homepage": "https://github.com/tebben/yaa",
 	"author": "Tim Ebben",
 	"license": "MIT",

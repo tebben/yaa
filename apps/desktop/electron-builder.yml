@@ -52,7 +52,7 @@ linux:
   artifactName: yaa-linux-${arch}.${ext}
   category: Development
   icon: build/icon.png
-  synopsis: Parallel coding agents in git worktrees
+  synopsis: The coding agent IDE you set up your way
   maintainer: tebben <tebben@users.noreply.github.com>
 deb:
   depends:
