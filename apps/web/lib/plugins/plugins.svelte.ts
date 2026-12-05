@@ -742,6 +742,7 @@ export const createPlugins = ({
 									icon: pluginFileUrl(id, panel.icon, revision),
 									component:
 										scope === "project" ? ProjectPluginPanel : PluginPanel,
+									fullscreen: panel.fullscreen,
 								},
 							] as const,
 					);

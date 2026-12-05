@@ -10,6 +10,7 @@
 				"title": "Pull request",
 				"category": "Git",
 				"icon": "icon.svg",
+				"fullscreen": true,
 				"goToKeys": ["leader g n"]
 			},
 			{

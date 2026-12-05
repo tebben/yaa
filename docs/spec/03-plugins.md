@@ -24,7 +24,7 @@ A plugin is a folder with a manifest (`plugin.json`: id, version, activation eve
 
 | Point | What a plugin adds |
 | --- | --- |
-| Panels | a part of the grid, declaring `scopes` (`"worktree"`, `"project"` or both, defaulting to `["worktree"]`); its `category` groups it in the panel picker, and its icon is an SVG file in the plugin folder, shown before the UI module loads |
+| Panels | a part of the grid, declaring `scopes` (`"worktree"`, `"project"` or both, defaulting to `["worktree"]`); its `category` groups it in the panel picker, and its icon is an SVG file in the plugin folder, shown before the UI module loads; with `fullscreen: true` (default `false`) it can be shown full screen (`01-ui-layout-theming.md`) |
 | Overlays | a view over the whole window, such as a search popup, opened by one of its commands (`docs/decisions/0044-overlays.md`) |
 | Sections | a top-level destination in the left rail (`id`, `title`, SVG `icon`, `placement` `top` or `bottom`, optional `menu` drawer defaulting to true, and optional `goToKeys`), with its own drawer, main content, breadcrumbs and header-end controls |
 | Footer items | a component in the footer while a worktree is open (`id`, `title`, `side` `left` for what the work is or `right` for status, defaulting to `left`) |

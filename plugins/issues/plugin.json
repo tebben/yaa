@@ -9,13 +9,15 @@
 				"id": "issues.issue",
 				"title": "Issue",
 				"category": "Project",
-				"icon": "icon.svg"
+				"icon": "icon.svg",
+				"fullscreen": true
 			},
 			{
 				"id": "issues",
 				"title": "Issues",
 				"category": "Project",
 				"icon": "icon.svg",
+				"fullscreen": true,
 				"scopes": ["project"]
 			}
 		],
