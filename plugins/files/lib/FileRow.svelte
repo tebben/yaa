@@ -40,6 +40,7 @@ const letters = {
 	style:--depth={row.depth}
 	aria-expanded={row.folder ? row.expanded : undefined}
 	title={row.path}
+	data-path={row.path}
 	{onfocus}
 	{onclick}
 	{ondblclick}

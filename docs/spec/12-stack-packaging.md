@@ -46,10 +46,10 @@ These are proposed targets, measured from milestone 1 on. The smoke test (`docs/
 
 **Techniques**
 
-- Virtualize long lists: transcripts, file trees, diffs, issue lists.
+- Virtualize long lists: transcripts, file trees, Git's changes, diffs, issue lists. Lists of rows use `VirtualRows` from `@yaa/ui/scroll`, and their keys move focus by the rows' order, not by the rows on screen (`docs/decisions/0099-virtual-file-and-change-lists.md`).
 - Highlight lazily and off the critical path, with a plain-text fallback for large files.
 - Load plugins on their activation events, not at startup.
-- Keep the compiled code of the app's and the plugins' JavaScript between launches.
+- Keep the compiled code of the app's and the plugins' JavaScript between launches: Chromium's code cache in the renderer (`docs/decisions/0068-startup-and-streaming.md`), Node's compile cache in the core and the plugin host (`docs/decisions/0100-node-compile-cache.md`).
 - Read stored history when something shows it, not at startup.
 - Keep agent, git and file-watching work out of the renderer; the UI only subscribes to events.
 

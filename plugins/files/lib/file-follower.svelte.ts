@@ -25,7 +25,7 @@ export const createFileFollower = ({
 	files: FileListing;
 	// The tree's rows; none while it shows something else.
 	rows: () => readonly Row[];
-	// The element that holds a button for each row, in order.
+	// The element the rows scroll in.
 	list: () => HTMLElement | undefined;
 	// Selects the path and expands the folders it is in.
 	follow: (path: string) => void;
@@ -72,7 +72,10 @@ export const createFileFollower = ({
 		if (index < 0 || !visible) return;
 		void tick().then(() => {
 			const element = list();
-			const row = element?.querySelectorAll("button")[index];
+			// The followed row is current, so it is rendered.
+			const row = element?.querySelector<HTMLElement>(
+				`[data-path="${CSS.escape(path)}"]`,
+			);
 			// A row just clicked stays under the pointer.
 			const stays = opened?.path === path && opened.top === element?.scrollTop;
 			if (element && row && !stays) centre(element, row);

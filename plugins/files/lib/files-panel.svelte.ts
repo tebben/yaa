@@ -1,5 +1,6 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { arrive, editField } from "@yaa/ui/focus";
+import { focusShown } from "@yaa/ui/scroll";
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import * as z from "zod";
@@ -56,25 +57,38 @@ export const createFilesPanel = (panel: PanelContext) => {
 			? filterFiles(tree, query, FILTER_LIMIT)
 			: visibleRows(tree, expanded);
 	});
-	const selected = $derived(rows.find((row) => row.path === current));
+	const kept = $derived(rows.findIndex((row) => row.path === current));
+	const selected = $derived(rows[kept]);
 
-	// The rows' list and the filter field, to move focus between them.
+	// The element the rows scroll in, and the filter field, to move focus
+	// between them.
 	let list = $state.raw<HTMLElement>();
 	let field: HTMLInputElement | undefined;
 
-	const buttons = () => [...(list?.querySelectorAll("button") ?? [])];
-	const focusRow = (index: number) =>
-		buttons()[index]?.focus({ focusVisible: true });
+	// Only rows near the view are rendered, and the current one: a row
+	// becomes current before it takes focus.
+	const focusRow = async (index: number) => {
+		const row = rows[index];
+		if (row === undefined) return;
+		current = row.path;
+		await tick();
+		if (list !== undefined) {
+			await focusShown(list, `[data-path="${CSS.escape(row.path)}"]`);
+		}
+	};
 	// The row of `path`, or else the first one, or the filter field.
 	const focusPath = async (path: string | undefined) => {
 		await tick();
 		const index = rows.findIndex((row) => row.path === path);
-		if (rows.length > 0) focusRow(Math.max(index, 0));
+		if (rows.length > 0) await focusRow(Math.max(index, 0));
 		else if (field !== undefined) arrive(field, { focusVisible: true });
 	};
 	// The index of the row focus is on; -1 when it is on none.
-	const focused = () =>
-		buttons().findIndex((button) => button === document.activeElement);
+	const focused = () => {
+		const active = document.activeElement;
+		if (!(active instanceof HTMLElement) || !list?.contains(active)) return -1;
+		return rows.findIndex((row) => row.path === active.dataset["path"]);
+	};
 
 	const setExpanded = (path: string, open: boolean) => {
 		const lazy = rows.some((row) => row.path === path && row.lazy);
@@ -113,11 +127,11 @@ export const createFilesPanel = (panel: PanelContext) => {
 	});
 
 	panel.list({
-		next: () => focusRow(Math.min(focused() + 1, rows.length - 1)),
+		next: () => void focusRow(Math.min(focused() + 1, rows.length - 1)),
 		// Above the first row is the filter field.
 		previous() {
 			const at = focused();
-			if (at > 0) focusRow(at - 1);
+			if (at > 0) void focusRow(at - 1);
 			else if (field !== undefined) arrive(field, { focusVisible: true });
 		},
 	});
@@ -129,7 +143,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 			if (row?.folder !== true || filtering) return;
 			if (!row.expanded) setExpanded(row.path, true);
 			else if ((rows[focused() + 1]?.depth ?? 0) > row.depth) {
-				focusRow(focused() + 1);
+				void focusRow(focused() + 1);
 			}
 		},
 		// Closes a folder, or steps out to the one holding the row.
@@ -170,6 +184,13 @@ export const createFilesPanel = (panel: PanelContext) => {
 		edits,
 		get rows() {
 			return rows;
+		},
+		// The index of the current row, which stays rendered.
+		get kept() {
+			return kept;
+		},
+		get scroller() {
+			return list;
 		},
 		get filtering() {
 			return filtering;
@@ -224,7 +245,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 		},
 		// Enter in the filter field moves to the first match.
 		focusFirst() {
-			focusRow(0);
+			void focusRow(0);
 		},
 	};
 };

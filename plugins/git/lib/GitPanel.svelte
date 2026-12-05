@@ -19,21 +19,7 @@ import UpdateRow from "./UpdateRow.svelte";
 let { panel }: PanelProps = $props();
 const context = untrack(() => panel);
 const git = createGitPanel(context);
-// Only staged changes get a section of their own when there are any.
-const staged = $derived(git.count("staged") > 0);
-const visibleSections = $derived([
-	...(git.conflicts.files.length > 0 && git.repo.state ? ["conflicts"] : []),
-	...(staged ? ["staged"] : []),
-	"unstaged",
-	...(git.branchChanges.base !== null && git.branchChanges.files.length > 0
-		? ["branch"]
-		: []),
-	...(git.stashes.shown.length > 0 ? ["stashes"] : []),
-]);
-const stack = (id: string) => {
-	const top = Math.max(visibleSections.indexOf(id), 0);
-	return { top, bottom: Math.max(visibleSections.length - 1 - top, 0) };
-};
+const staged = $derived(git.shown("staged"));
 
 const openTerminal = async () => {
 	context.terminals.show(await context.terminals.create());
@@ -55,14 +41,14 @@ const openTerminal = async () => {
 	<UpdateRow {git} />
 	<OperationBanner {git} />
 	<div class="changes" {@attach git.attachList}>
-		<ConflictSection {git} {...stack("conflicts")} />
+		<ConflictSection {git} {...git.stack("conflicts")} />
 		{#if staged}
 			<ChangeSection
 				{git}
 				section="staged"
 				title="Staged changes"
 				actions={viewToggle}
-				{...stack("staged")}
+				{...git.stack("staged")}
 			/>
 		{/if}
 		<ChangeSection
@@ -70,13 +56,13 @@ const openTerminal = async () => {
 			section="unstaged"
 			title="Changes"
 			actions={staged ? undefined : viewToggle}
-			{...stack("unstaged")}
+			{...git.stack("unstaged")}
 		/>
 		{#if git.loaded && !git.hasChanges && git.isOpen("unstaged")}
 			<p class="note">No changes.</p>
 		{/if}
-		<BranchSection {git} {...stack("branch")} />
-		<StashSection {git} {...stack("stashes")} />
+		<BranchSection {git} {...git.stack("branch")} />
+		<StashSection {git} {...git.stack("stashes")} />
 	</div>
 	<GitStatus {git} onterminal={openTerminal} />
 	<Question {git} />

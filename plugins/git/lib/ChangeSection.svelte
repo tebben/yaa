@@ -5,6 +5,7 @@ import Plus from "@lucide/svelte/icons/plus";
 import Undo from "@lucide/svelte/icons/undo-2";
 import type { GitSection } from "@yaa/contracts/worktree-files";
 import { IconButton } from "@yaa/ui";
+import { VirtualRows } from "@yaa/ui/scroll";
 import type { Snippet } from "svelte";
 import ChangeRow from "./ChangeRow.svelte";
 import type { GitPanelController } from "./git-panel.svelte.ts";
@@ -29,6 +30,7 @@ let {
 } = $props();
 const open = $derived(git.isOpen(section));
 const count = $derived(git.count(section));
+const rows = $derived(git.rows(section));
 </script>
 
 {#snippet buttons()}
@@ -67,7 +69,11 @@ const count = $derived(git.count(section));
 	{/if}
 {/snippet}
 
-<section aria-label={title}>
+<section
+	aria-label={title}
+	style:--scroll-top={`calc(${top + 1} * var(--spacing-control))`}
+	style:--scroll-bottom={`calc(${bottom} * var(--spacing-control))`}
+>
 	<SectionHeader
 		{title}
 		{count}
@@ -77,15 +83,17 @@ const count = $derived(git.count(section));
 		ontoggle={() => git.toggleSection(section)}
 		actions={buttons}
 	/>
-	{#if open}
-		<ul
-			style:--scroll-top={`calc(${top + 1} * var(--spacing-control))`}
-			style:--scroll-bottom={`calc(${bottom} * var(--spacing-control))`}
+	{#if open && git.scroller}
+		<VirtualRows
+			{rows}
+			key={(row) => row.path}
+			scroller={git.scroller}
+			keep={git.kept(section, rows)}
 		>
-			{#each git.rows(section) as row (row.path)}
-				<li><ChangeRow {git} {section} {row} /></li>
-			{/each}
-		</ul>
+			{#snippet row(row)}
+				<ChangeRow {git} {section} {row} />
+			{/snippet}
+		</VirtualRows>
 	{/if}
 </section>
 

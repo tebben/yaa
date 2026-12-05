@@ -30,6 +30,13 @@ export const bundles: BuildOptions[] = [
 		// electron-updater is CommonJS.
 		external: ["electron", "@vscode/ripgrep", "electron-updater"],
 	},
+	// Forks the core and the plugin host with Node's compile cache on.
+	{
+		...common,
+		entryPoints: { boot: join(desktop, "boot.ts") },
+		format: "esm",
+		outdir: outDir,
+	},
 	{
 		...common,
 		entryPoints: { core: fileURLToPath(import.meta.resolve("@yaa/core/main")) },
