@@ -4,11 +4,12 @@ import {
 	MessageChannelMain,
 	type MessagePortMain,
 	type UtilityProcess,
-	utilityProcess,
 } from "electron";
+import type { ForkNode } from "./fork-node.ts";
 
 type PluginHostOptions = {
 	entry: string;
+	forkNode: ForkNode;
 	environment: Promise<NodeJS.ProcessEnv>;
 	// The core's end of the channel to the host forked for request `id`.
 	onPort(port: MessagePortMain, id: number): void;
@@ -20,6 +21,7 @@ type PluginHostOptions = {
 // (docs/decisions/0018-core-transport-messageport.md).
 export const createPluginHostProcess = ({
 	entry,
+	forkNode,
 	environment,
 	onPort,
 	log,
@@ -37,11 +39,7 @@ export const createPluginHostProcess = ({
 			// The core asks only once it runs, so the environment is known.
 			const env = await environment;
 			stop();
-			const host = utilityProcess.fork(entry, [], {
-				serviceName: "yaa-plugin-host",
-				stdio: "inherit",
-				env,
-			});
+			const host = forkNode(entry, "yaa-plugin-host", env);
 			child = host;
 			host.once("spawn", () => {
 				const { port1, port2 } = new MessageChannelMain();

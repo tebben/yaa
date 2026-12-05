@@ -7,11 +7,8 @@ import {
 	type ToCoreMessage,
 } from "@yaa/contracts/process-control";
 import type { UpdateState } from "@yaa/contracts/updates";
-import {
-	type MessagePortMain,
-	type UtilityProcess,
-	utilityProcess,
-} from "electron";
+import type { MessagePortMain, UtilityProcess } from "electron";
+import type { ForkNode } from "./fork-node.ts";
 
 export type CoreProcess = {
 	// Hands the core one end of a new channel; it serves the protocol on it.
@@ -31,6 +28,7 @@ export type CoreProcess = {
 
 type StartOptions = {
 	entry: string;
+	forkNode: ForkNode;
 	start: Extract<ToCoreMessage, { kind: "start" }>;
 	// The environment the core runs in, and so everything it starts.
 	environment: Promise<NodeJS.ProcessEnv>;
@@ -56,6 +54,7 @@ type StartOptions = {
 // data path: it only passes ports along.
 export const startCoreProcess = ({
 	entry,
+	forkNode,
 	start,
 	environment,
 	onStartupFailure,
@@ -83,11 +82,7 @@ export const startCoreProcess = ({
 	};
 
 	const fork = (env: NodeJS.ProcessEnv) => {
-		const forked = utilityProcess.fork(entry, [], {
-			serviceName: "yaa-core",
-			stdio: "inherit",
-			env,
-		});
+		const forked = forkNode(entry, "yaa-core", env);
 		child = forked;
 		forked.once("spawn", () => forked.postMessage(start));
 		forked.on("message", (raw) => {

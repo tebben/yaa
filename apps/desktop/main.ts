@@ -21,6 +21,7 @@ import {
 import { registerAppScheme, serveAppScheme } from "./lib/app-protocol.ts";
 import { contentSecurityPolicy } from "./lib/content-security-policy.ts";
 import { type CoreProcess, startCoreProcess } from "./lib/core-process.ts";
+import { forkNode } from "./lib/fork-node.ts";
 import { createKeyring } from "./lib/keyring.ts";
 import { createPluginHostProcess } from "./lib/plugin-host-process.ts";
 import { childEnvironment } from "./lib/shell-environment.ts";
@@ -98,14 +99,20 @@ app.whenReady().then(() => {
 		log: (record) => core.log(record),
 	});
 	const keyring = createKeyring();
+	const fork = forkNode(
+		join(here, "boot.js"),
+		join(app.getPath("userData"), "compile-cache"),
+	);
 	const pluginHost = createPluginHostProcess({
 		entry: join(here, "plugin-host.js"),
+		forkNode: fork,
 		environment,
 		onPort: (port, id) => core.connectPluginHost(port, id),
 		log: (record) => core.log(record),
 	});
 	const core = startCoreProcess({
 		entry: join(here, "core.js"),
+		forkNode: fork,
 		start: {
 			kind: "start",
 			dataDir: app.getPath("userData"),
