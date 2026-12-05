@@ -56,9 +56,9 @@ describe("plugin manifest schema", () => {
 				panels: [{ ...hello.contributes.panels[0], ...fields }],
 			},
 		});
-		expect(
-			pluginManifest.parse(panel({})).contributes.panels[0]?.scopes,
-		).toEqual(["worktree"]);
+		expect(pluginManifest.parse(panel({})).contributes.panels[0]).toMatchObject(
+			{ scopes: ["worktree"], fullscreen: false },
+		);
 		expect(messages(panel({ scopes: ["worktree", "project"] }))).toEqual([]);
 		expect(messages(panel({ scopes: [] }))).not.toEqual([]);
 		expect(

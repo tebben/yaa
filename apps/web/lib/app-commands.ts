@@ -194,6 +194,7 @@ export const appCommands = ({
 		id: "panel.fullScreen",
 		title: "Toggle full-screen panel",
 		category: "Panel",
+		enabled: () => dock()?.canToggleActiveFullScreen() ?? false,
 		run: () => dock()?.toggleActiveFullScreen(),
 	},
 ];

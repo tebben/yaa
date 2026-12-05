@@ -105,6 +105,8 @@ const pluginPanel = z.strictObject({
 	category: z.string().min(1),
 	icon: pluginPath,
 	scopes: z.array(panelScope).min(1).default(["worktree"]),
+	// Whether the panel can be shown full screen over the grid.
+	fullscreen: z.boolean().default(false),
 	// Files opened from anywhere in the app go to this panel.
 	opensFiles: z.boolean().exactOptional(),
 	// Where terminals the app is asked to show go; the first panel that

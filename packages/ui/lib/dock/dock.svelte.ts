@@ -40,6 +40,8 @@ export type PanelKind = {
 	category: string;
 	icon: IconSource;
 	component: Component<PanelProps>;
+	// Whether the panel can be shown full screen.
+	fullscreen: boolean;
 };
 
 type Direction = "left" | "right" | "above" | "below" | "within";
@@ -364,11 +366,17 @@ export const createDock = ({
 			getComputedStyle(element).getPropertyValue("--spacing-panel-gap"),
 		),
 	});
+	// Only a panel of a kind that has full screen takes its group there; any
+	// tab of a full-screen group can bring the grid back.
+	const canToggleFullScreen = (panel: IDockviewPanel) =>
+		panel.group.api.isMaximized() || kinds.get(panel.id)?.fullscreen === true;
+
 	// Shows the panel's group full screen, or the grid again; focus moves
 	// into the panel when it was in the grid. Going to another panel shows
 	// the grid again (dockview does).
 	const toggleFullScreen = (panel: IDockviewPanel | undefined) => {
 		if (api === undefined || panel === undefined) return;
+		if (!canToggleFullScreen(panel)) return;
 		const hadFocus = root?.contains(document.activeElement) === true;
 		if (panel.group.api.isMaximized()) api.exitMaximizedGroup();
 		else api.maximizeGroup(panel);
@@ -529,6 +537,10 @@ export const createDock = ({
 		// Shows the panel's group full screen, or the grid again.
 		toggleFullScreen(panelId: string) {
 			toggleFullScreen(api?.getPanel(panelId));
+		},
+		canToggleActiveFullScreen() {
+			const panel = api?.activePanel;
+			return panel !== undefined && canToggleFullScreen(panel);
 		},
 		toggleActiveFullScreen() {
 			toggleFullScreen(api?.activePanel);

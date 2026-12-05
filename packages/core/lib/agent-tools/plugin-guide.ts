@@ -15,7 +15,7 @@ A plugin adds panels, overlays, sections, footer items, commands, keys, settings
 5. plugin_logs shows what the plugin logged.
 
 ## Files
-- plugin.json, the manifest: id (the folder's name), version, activationEvents ("onStartup" only if it must run before anything asks for it), main, ui and styles (the built files), contributes. Command, panel, overlay, section and footer item ids are the plugin's id, or start with it and a dot. Panels declare scopes ("worktree", "project", or both; defaults to ["worktree"]).
+- plugin.json, the manifest: id (the folder's name), version, activationEvents ("onStartup" only if it must run before anything asks for it), main, ui and styles (the built files), contributes. Command, panel, overlay, section and footer item ids are the plugin's id, or start with it and a dot. Panels declare scopes ("worktree", "project", or both; defaults to ["worktree"]); fullscreen: true lets a panel be shown full screen.
 - main.ts, optional: the backend, run in a Node process. Exports activate(context). Its context provides connectors, secrets, app-wide storage, commands and programs. A view needs no backend for git, files, search, storage, connectors or terminals: its context has them.
 - ui.ts, optional: exports panels, projectPanels, overlays, sections and footerItems, one Svelte 5 component per id the manifest contributes. A component gets its context as the "panel", "overlay", "section" or "item" prop.
 - lib/: components (.svelte), rune modules (.svelte.ts) and plain modules. Relative imports keep their extension.

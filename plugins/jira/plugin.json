@@ -67,13 +67,15 @@
 				"id": "jira.ticket",
 				"title": "Jira ticket",
 				"category": "Project",
-				"icon": "icon.svg"
+				"icon": "icon.svg",
+				"fullscreen": true
 			},
 			{
 				"id": "jira",
 				"title": "Jira",
 				"category": "Project",
 				"icon": "icon.svg",
+				"fullscreen": true,
 				"scopes": ["project"]
 			}
 		],

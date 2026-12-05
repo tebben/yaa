@@ -309,7 +309,8 @@
 				"id": "chat",
 				"title": "Chat",
 				"category": "Agent",
-				"icon": "icon.svg"
+				"icon": "icon.svg",
+				"fullscreen": true
 			}
 		]
 	}

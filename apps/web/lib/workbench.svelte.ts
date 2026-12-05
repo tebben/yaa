@@ -200,6 +200,7 @@ export const createWorkbench = (core: CoreConnection) => {
 				category: "App",
 				icon: Puzzle,
 				component: PluginsPanel,
+				fullscreen: false,
 			},
 		],
 	]);

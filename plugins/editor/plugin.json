@@ -436,6 +436,7 @@
 				"title": "Editor",
 				"category": "Editor",
 				"icon": "icon.svg",
+				"fullscreen": true,
 				"opensFiles": true
 			}
 		],
