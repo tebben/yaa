@@ -3,6 +3,9 @@ import type { CommitFile, GitStash } from "@yaa/contracts/git";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { SvelteMap } from "svelte/reactivity";
 
+// A stash's file among the list's rows.
+export const stashFileKey = (file: CommitFile) => `${file.commit}/${file.path}`;
+
 // The repository's stashes in the panel, folded at first, and the files of
 // the unfolded ones.
 export const createStashes = (

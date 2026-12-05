@@ -14,9 +14,20 @@ import { changeRows } from "./change-rows.ts";
 import { coalesce } from "./coalesce.ts";
 import { createConflictActions } from "./conflict-actions.svelte.ts";
 import { createRepo } from "./repo.svelte.ts";
-import { createStashes } from "./stashes.svelte.ts";
+import { createRowFocus, type RowId } from "./row-focus.svelte.ts";
+import { createStashes, stashFileKey } from "./stashes.svelte.ts";
 
 const SECTIONS: readonly GitSection[] = ["staged", "unstaged"];
+
+// The list's sections, top to bottom.
+type Section = "conflicts" | GitSection | "branch" | "stashes";
+const SHOWN_ORDER: readonly Section[] = [
+	"conflicts",
+	"staged",
+	"unstaged",
+	"branch",
+	"stashes",
+];
 
 export const createGitPanel = (panel: PanelContext) => {
 	// Undefined until core has answered once.
@@ -83,18 +94,28 @@ export const createGitPanel = (panel: PanelContext) => {
 	const refresh = async () => {
 		await Promise.all([readChanges(), readRepo(), branchChanges.read()]);
 	};
-	// The changes' rows, which the list keys move between.
-	let list: HTMLElement | undefined;
-	const buttons = () => [
-		...(list?.querySelectorAll<HTMLButtonElement>("button[data-section]") ??
-			[]),
+	// The rows of every open section, in the order the list keys move.
+	const order = (): RowId[] => [
+		...listed("conflicts", conflicts.files),
+		...listed("staged", sectionRows.staged),
+		...listed("unstaged", sectionRows.unstaged),
+		...listed("branch", branchChanges.files),
+		...(shown("stashes") && stashes.open
+			? stashes.shown.flatMap((stash) => [
+					{ section: "stashes", path: stash.hash },
+					...(stashes.filesOf(stash.hash) ?? []).map((file) => ({
+						section: "stashes",
+						path: stashFileKey(file),
+					})),
+				])
+			: []),
 	];
-	const focused = () =>
-		buttons().findIndex((button) => button === document.activeElement);
-	const focusRow = (index: number) =>
-		buttons()[Math.min(Math.max(index, 0), buttons().length - 1)]?.focus({
-			focusVisible: true,
-		});
+	const listed = (section: Section, rows: readonly { path: string }[]) =>
+		shown(section) && isOpen(section)
+			? rows.map(({ path }) => ({ section, path }))
+			: [];
+	const rowFocus = createRowFocus(order);
+	const { focused, focusRow } = rowFocus;
 	const ask = (asked: Question) => {
 		question = { ...asked, from: focused() };
 	};
@@ -103,6 +124,33 @@ export const createGitPanel = (panel: PanelContext) => {
 		question = undefined;
 		void tick().then(() => focusRow(at));
 	};
+	// Whether a section is there at all: staged changes, conflicts, branch
+	// changes and stashes only when there are some.
+	const shown = (section: Section) => {
+		switch (section) {
+			case "conflicts":
+				return conflicts.files.length > 0 && repo.state !== undefined;
+			case "staged":
+				return ofSection("staged").length > 0;
+			case "unstaged":
+				return true;
+			case "branch":
+				return branchChanges.base !== null && branchChanges.files.length > 0;
+			case "stashes":
+				return stashes.shown.length > 0;
+		}
+	};
+	const isOpen = (section: Section) => {
+		switch (section) {
+			case "branch":
+				return branchChanges.open;
+			case "stashes":
+				return stashes.open;
+			default:
+				return !closed.has(section);
+		}
+	};
+	const shownSections = $derived(SHOWN_ORDER.filter(shown));
 
 	const branchChanges = createBranchChanges(panel, unread);
 	// The open annotations on each file, which its rows count.
@@ -156,28 +204,31 @@ export const createGitPanel = (panel: PanelContext) => {
 		(changes ?? []).filter(
 			(change) => change[section] !== null && change[section] !== "unmerged",
 		);
-	const rows = (section: GitSection) =>
+	const rowsOf = (section: GitSection) =>
 		changeRows(
 			changes ?? [],
 			section,
 			tree,
 			(folder) => !closed.has(`${section}/${folder}`),
 		);
+	const sectionRows = $derived({
+		staged: rowsOf("staged"),
+		unstaged: rowsOf("unstaged"),
+	});
 	const toggle = (key: string) => {
 		if (!closed.delete(key)) closed.add(key);
 	};
-	const focusedData = () => buttons()[focused()]?.dataset ?? {};
 	// The change row with focus, and the section it is in.
 	const current = () => {
-		const { section, path } = focusedData();
+		const { section, path } = rowFocus.active();
 		const of = SECTIONS.find((known) => known === section);
 		if (of === undefined) return undefined;
-		const row = rows(of).find((row) => row.path === path);
+		const row = sectionRows[of].find((row) => row.path === path);
 		return row && { section: of, row };
 	};
 	// The conflicted file with focus.
 	const currentConflict = () => {
-		const { section, path } = focusedData();
+		const { section, path } = rowFocus.active();
 		return section === "conflicts" ? path : undefined;
 	};
 
@@ -244,7 +295,7 @@ export const createGitPanel = (panel: PanelContext) => {
 	// A question about the focused file, typed in the palette, for the
 	// review's agent (docs/spec/14-review.md).
 	const askAbout = () => {
-		const { section, path } = focusedData();
+		const { section, path } = rowFocus.active();
 		if (path === undefined || section === "stashes") return;
 		const at = current();
 		if (at !== undefined && at.row.paths.join() !== path) return;
@@ -326,11 +377,19 @@ export const createGitPanel = (panel: PanelContext) => {
 		get loaded() {
 			return changes !== undefined;
 		},
-		attachList: (element: HTMLElement) => {
-			list = element;
-			return () => {
-				list = undefined;
-			};
+		attachList: rowFocus.attach,
+		// The element the sections scroll in.
+		get scroller() {
+			return rowFocus.scroller;
+		},
+		// Where the row last focused is in a section's rows, which keeps it
+		// rendered; -1 when it is in another section.
+		kept: rowFocus.keptIn,
+		shown,
+		// A heading's place in the stack of the shown sections' headings.
+		stack(section: Section) {
+			const top = Math.max(shownSections.indexOf(section), 0);
+			return { top, bottom: Math.max(shownSections.length - 1 - top, 0) };
 		},
 		count: (section: GitSection) => ofSection(section).length,
 		get hasChanges() {
@@ -356,8 +415,8 @@ export const createGitPanel = (panel: PanelContext) => {
 		get tree() {
 			return tree;
 		},
-		rows,
-		isOpen: (section: GitSection | "conflicts") => !closed.has(section),
+		rows: (section: GitSection) => sectionRows[section],
+		isOpen,
 		toggleSection: (section: GitSection | "conflicts") => toggle(section),
 		toggleFolder: (section: GitSection, path: string) =>
 			toggle(`${section}/${path}`),

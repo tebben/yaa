@@ -31,7 +31,8 @@ const toggle = async () => {
 	ontoggle();
 	if (!opening) return;
 	await tick();
-	header?.nextElementSibling?.firstElementChild?.scrollIntoView({
+	// The first row, which a virtual list keeps rendered.
+	header?.nextElementSibling?.querySelector("li")?.scrollIntoView({
 		block: "nearest",
 	});
 };

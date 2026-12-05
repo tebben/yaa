@@ -1,4 +1,5 @@
 <script lang="ts">
+import { VirtualRows } from "@yaa/ui/scroll";
 import ChangeMark from "./ChangeMark.svelte";
 import FileName from "./FileName.svelte";
 import type { GitPanelController } from "./git-panel.svelte.ts";
@@ -20,8 +21,12 @@ const title = $derived(
 );
 </script>
 
-{#if branch.base !== null && branch.files.length > 0}
-	<section aria-label="Branch changes">
+{#if git.shown("branch")}
+	<section
+		aria-label="Branch changes"
+		style:--scroll-top={`calc(${top + 1} * var(--spacing-control))`}
+		style:--scroll-bottom={`calc(${bottom} * var(--spacing-control))`}
+	>
 		<SectionHeader
 			{title}
 			count={branch.files.length}
@@ -30,36 +35,36 @@ const title = $derived(
 			{bottom}
 			ontoggle={branch.toggle}
 		/>
-		{#if branch.open}
-			<ul
-				style:--scroll-top={`calc(${top + 1} * var(--spacing-control))`}
-				style:--scroll-bottom={`calc(${bottom} * var(--spacing-control))`}
+		{#if branch.open && git.scroller}
+			<VirtualRows
+				rows={branch.files}
+				key={(file) => file.path}
+				scroller={git.scroller}
+				keep={git.kept("branch", branch.files)}
 			>
-				{#each branch.files as file (file.path)}
-					<li>
-						<ListRow
-							data-section="branch"
-							data-path={file.path}
-							title={file.originalPath === undefined
-								? file.path
-								: `${file.originalPath} → ${file.path}`}
-							onclick={(event) => branch.show(file.path, event.detail === 0)}
-							ondblclick={() => branch.show(file.path, true, true)}
-						>
-							<FileName path={file.path} />
-							{#snippet mark()}
-								{#if git.openAnnotations(file.path) > 0}
-									<span class="notes" title="Open annotations">
-										{git.openAnnotations(file.path)}
-									</span>
-								{/if}
-								<LineCounts added={file.added} removed={file.removed} />
-								<ChangeMark status={file.kind} />
-							{/snippet}
-						</ListRow>
-					</li>
-				{/each}
-			</ul>
+				{#snippet row(file)}
+					<ListRow
+						data-section="branch"
+						data-path={file.path}
+						title={file.originalPath === undefined
+							? file.path
+							: `${file.originalPath} → ${file.path}`}
+						onclick={(event) => branch.show(file.path, event.detail === 0)}
+						ondblclick={() => branch.show(file.path, true, true)}
+					>
+						<FileName path={file.path} />
+						{#snippet mark()}
+							{#if git.openAnnotations(file.path) > 0}
+								<span class="notes" title="Open annotations">
+									{git.openAnnotations(file.path)}
+								</span>
+							{/if}
+							<LineCounts added={file.added} removed={file.removed} />
+							<ChangeMark status={file.kind} />
+						{/snippet}
+					</ListRow>
+				{/snippet}
+			</VirtualRows>
 		{/if}
 	</section>
 {/if}

@@ -11,6 +11,7 @@ import { commitTarget } from "./commit-target.ts";
 import FileName from "./FileName.svelte";
 import type { GitPanelController } from "./git-panel.svelte.ts";
 import ListRow from "./ListRow.svelte";
+import { stashFileKey } from "./stashes.svelte.ts";
 
 // A stash, with what can be done with it, and unfolded the files it changes.
 let { git, stash }: { git: GitPanelController; stash: GitStash } = $props();
@@ -63,12 +64,13 @@ const askDrop = () =>
 </ListRow>
 {#if files}
 	<ul>
-		{#each files as file (`${file.commit}/${file.path}`)}
+		{#each files as file (stashFileKey(file))}
 			<li>
 				<ListRow
 					depth={2}
 					title={file.path}
 					data-section="stashes"
+					data-path={stashFileKey(file)}
 					onclick={(event) =>
 						git.openDocument({
 							target: commitTarget(file),

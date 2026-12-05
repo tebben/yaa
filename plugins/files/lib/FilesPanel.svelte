@@ -7,6 +7,7 @@ import Search from "@lucide/svelte/icons/search";
 import Trash from "@lucide/svelte/icons/trash-2";
 import type { PanelProps } from "@yaa/plugin-api/ui";
 import { IconButton, TextField } from "@yaa/ui";
+import { VirtualRows } from "@yaa/ui/scroll";
 import { untrack } from "svelte";
 import FileEditForm from "./FileEditForm.svelte";
 import FileRow from "./FileRow.svelte";
@@ -51,22 +52,29 @@ const { files, edits } = view;
 	{#if files.problem}
 		<p class="note problem">{files.problem}</p>
 	{/if}
-	<ul class="rows" aria-label="Files" {@attach view.list}>
-		{#each view.rows as row (row.path)}
-			<li>
-				<FileRow
-					{row}
-					current={row.path === view.current}
-					folderIcons={view.showFolderIcons}
-					onfocus={() => view.focused(row.path)}
-					onclick={(event) =>
-						// A key press makes a click without a click count.
-						view.activate(row.path, event.detail === 0 ? "keys" : "mouse")}
-					ondblclick={() => view.activate(row.path, "double")}
-				/>
-			</li>
-		{/each}
-	</ul>
+	<div class="rows" {@attach view.list}>
+		{#if view.scroller}
+			<VirtualRows
+				rows={view.rows}
+				key={(row) => row.path}
+				scroller={view.scroller}
+				keep={view.kept}
+			>
+				{#snippet row(row)}
+					<FileRow
+						{row}
+						current={row.path === view.current}
+						folderIcons={view.showFolderIcons}
+						onfocus={() => view.focused(row.path)}
+						onclick={(event) =>
+							// A key press makes a click without a click count.
+							view.activate(row.path, event.detail === 0 ? "keys" : "mouse")}
+						ondblclick={() => view.activate(row.path, "double")}
+					/>
+				{/snippet}
+			</VirtualRows>
+		{/if}
+	</div>
 	{#if files.tree === undefined}
 		{#if !files.problem}
 			<p class="note">Listing files…</p>
