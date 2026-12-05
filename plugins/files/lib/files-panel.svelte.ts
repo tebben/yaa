@@ -17,6 +17,7 @@ import {
 
 const settings = z.object({
 	"files.showFolderIcons": z.boolean(),
+	"files.alwaysShowFilter": z.boolean(),
 });
 
 // How many matches the filter shows.
@@ -29,8 +30,11 @@ const STICKY_LIMIT = 7;
 export const createFilesPanel = (panel: PanelContext) => {
 	const files = createFileListing(panel);
 	let showFolderIcons = $state(false);
+	let alwaysShowFilter = $state(false);
 	panel.settings.watch((values) => {
-		showFolderIcons = settings.parse(values)["files.showFolderIcons"];
+		const parsed = settings.parse(values);
+		showFolderIcons = parsed["files.showFolderIcons"];
+		alwaysShowFilter = parsed["files.alwaysShowFilter"];
 	});
 	let expanded = $state.raw<ReadonlySet<string>>(new Set());
 	let expandedDirty = false;
@@ -55,8 +59,9 @@ export const createFilesPanel = (panel: PanelContext) => {
 	);
 	let query = $state("");
 	// The filter field shows from its command until it is cleared, or left
-	// empty.
-	let filterShown = $state(false);
+	// empty; or always, when the setting says so.
+	let filterOpened = $state(false);
+	const filterShown = $derived(filterOpened || alwaysShowFilter);
 	// The row that had focus last.
 	let current = $state<string>();
 
@@ -152,7 +157,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 
 	const closeFilter = () => {
 		query = "";
-		filterShown = false;
+		filterOpened = false;
 	};
 
 	// Shows the row of a path that was just made or moved.
@@ -210,7 +215,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 			else void focusPath(parentOf(row.path) || row.path);
 		},
 		"files.filter": async () => {
-			filterShown = true;
+			filterOpened = true;
 			await tick();
 			if (field === undefined) return;
 			editField(field, { focusVisible: true });
@@ -226,7 +231,9 @@ export const createFilesPanel = (panel: PanelContext) => {
 	}
 	// Backs out of whatever is open: an edit, then the filter. Registered only
 	// while one is, so Escape is free otherwise.
-	const cancellable = $derived(edits.edit !== undefined || filterShown);
+	const cancellable = $derived(
+		edits.edit !== undefined || filterOpened || query !== "",
+	);
 	$effect(() => {
 		if (!cancellable) return;
 		const cancel = panel.commands.register("files.cancel", () => {
