@@ -137,6 +137,11 @@ export const coreSettings = {
 		default: "numbers",
 		options: viewNameChoices,
 	}),
+	"appearance.projectIcons": booleanSetting({
+		title: "Project icons",
+		description: "Show a folder icon before each project in the left menu.",
+		default: false,
+	}),
 	// Where new worktrees go, as <directory>/<project>/<worktree>; a leading
 	// ~ is the home folder (docs/decisions/0010-worktree-location.md).
 	"worktree.directory": textSetting({
@@ -396,6 +401,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 				],
 			},
 			{ title: "Header", keys: ["appearance.viewNames"] },
+			{ title: "Left menu", keys: ["appearance.projectIcons"] },
 		],
 	},
 	{

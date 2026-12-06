@@ -184,6 +184,13 @@ export const createSettings = ({
 				? setting.parse(undefined)
 				: setting.parse(values["appearance.viewNames"]);
 		},
+		// Whether the left menu shows a folder icon before each project.
+		get projectIcons(): boolean {
+			const setting = coreSettings["appearance.projectIcons"];
+			return values === undefined
+				? setting.parse(undefined)
+				: setting.parse(values["appearance.projectIcons"]);
+		},
 		agents,
 		connectors,
 		projectConnectors,

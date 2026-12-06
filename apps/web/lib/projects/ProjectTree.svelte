@@ -18,11 +18,14 @@ let {
 	projects,
 	worktrees: actions,
 	badgeOf,
+	folderIcons,
 }: {
 	projects: ProjectsController;
 	worktrees: WorktreesController;
 	// A worktree's change request, from its project and branch.
 	badgeOf(project: string, branch: string): RequestBadge | undefined;
+	// A folder icon before each project's name.
+	folderIcons: boolean;
 } = $props();
 const place = $derived(projects.place);
 </script>
@@ -58,7 +61,9 @@ const place = $derived(projects.place);
 					aria-current={overview || undefined}
 					onclick={() => projects.go({ project: project.id })}
 				>
-					<Icon icon={Folder} class="size-3.5 shrink-0 text-text-muted" />
+					{#if folderIcons}
+						<Icon icon={Folder} class="size-3.5 shrink-0 text-text-muted" />
+					{/if}
 					<!-- Two fonts on one baseline, as in a worktree's row. -->
 					<span class="flex min-w-0 flex-1 items-baseline">
 						<span class="truncate">{project.name}</span>

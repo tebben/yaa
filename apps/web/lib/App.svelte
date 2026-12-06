@@ -98,7 +98,12 @@ const sectionShortcut = (section: SectionItem) =>
 							{projects}
 							{worktrees}
 							badgeOf={requests.badgeOf}
-							addShortcut={shortcut("project.add")}
+							folderIcons={settings.projectIcons}
+							shortcuts={{
+								add: shortcut("project.add"),
+								newWorktree: shortcut("worktree.new"),
+								search: shortcut("menu.search"),
+							}}
 						/>
 					{:else}
 						<div
