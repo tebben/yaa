@@ -12,6 +12,8 @@ type Chat = {
 	waiting: boolean;
 	// The permission requests and questions waiting for the user.
 	requests: ReadonlySet<string>;
+	// A turn ended with nobody looking, and the reply has not been seen since.
+	unread: boolean;
 };
 
 // What a worktree's state comes from: each chat, its setup or teardown
@@ -33,6 +35,7 @@ const idleChat: Chat = {
 	working: false,
 	waiting: false,
 	requests: new Set(),
+	unread: false,
 };
 
 const chatState = ({
@@ -40,11 +43,17 @@ const chatState = ({
 	working,
 	waiting,
 	requests,
+	unread,
 }: Chat): WorktreeState => {
 	if (requests.size > 0) return "attention";
 	if (turn !== "idle") return turn;
-	return working || waiting ? "running" : "idle";
+	if (working || waiting) return "running";
+	return unread ? "unread" : "idle";
 };
+
+// Whether the chat has a reply nobody has seen.
+export const isUnread = (worktrees: StateSources, chat: string): boolean =>
+	[...worktrees.values()].some(({ chats }) => chats.get(chat)?.unread);
 
 export const highestState = (states: readonly WorktreeState[]): WorktreeState =>
 	worktreeState.options.find((state) => states.includes(state)) ?? "idle";
@@ -87,10 +96,11 @@ const movedOn = (sources: Sources): Sources => ({
 });
 
 // The chat as its turn starts or ends: what the agent says apart from turns
-// stays, and what a turn waited on is gone.
+// stays, and what a turn waited on is gone. A new turn means the user was
+// there, so only an ended one leaves a reply unread.
 const turned =
-	(turn: Chat["turn"]) =>
-	(chat: Chat): Chat => ({ ...chat, turn, requests: new Set() });
+	(turn: Chat["turn"], unread = false) =>
+	(chat: Chat): Chat => ({ ...chat, turn, requests: new Set(), unread });
 
 const reduceWorktree = (sources: Sources, event: WorktreeEvent): Sources => {
 	switch (event.type) {
@@ -103,9 +113,14 @@ const reduceWorktree = (sources: Sources, event: WorktreeEvent): Sources => {
 		case "chat.turn.started":
 			return withChat(movedOn(sources), event.chat, turned("running"));
 		case "chat.turn.ended":
-			return withChat(sources, event.chat, turned("idle"));
+			return withChat(sources, event.chat, turned("idle", event.unread));
 		case "chat.turn.failed":
 			return withChat(sources, event.chat, turned("error"));
+		case "chat.viewed":
+			return withChat(sources, event.chat, (chat) => ({
+				...chat,
+				unread: false,
+			}));
 		case "chat.agent.working":
 			return withChat(
 				event.working ? movedOn(sources) : sources,
@@ -134,9 +149,9 @@ const reduceWorktree = (sources: Sources, event: WorktreeEvent): Sources => {
 // last one's exit is over, and steps it did not see end have failed.
 const restarted = ({ chats, steps, done }: Sources): Sources => ({
 	chats: new Map(
-		[...chats].map(([id, { turn }]) => [
+		[...chats].map(([id, { turn, unread }]) => [
 			id,
-			turned(turn === "error" ? "error" : "idle")(idleChat),
+			turned(turn === "error" ? "error" : "idle", unread)(idleChat),
 		]),
 	),
 	steps: steps === "running" ? "error" : steps,

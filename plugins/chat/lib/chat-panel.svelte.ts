@@ -5,6 +5,7 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { MenuItem } from "@yaa/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { isWorking } from "./agent-status.ts";
+import { createChatSeen } from "./chat-seen.svelte.ts";
 import {
 	chatStatus,
 	chatTitle,
@@ -55,6 +56,7 @@ export const createChatPanel = (panel: PanelContext) => {
 	);
 	const pickingProvider = $derived(shown === undefined && sessions.read);
 	const session = () => shown;
+	const seen = createChatSeen(panel, () => shown?.id, failed);
 	const composer = createComposer({ panel, session, failed });
 	// Whether thinking shows unfolded, in every chat.
 	let expandThinking = $state(false);
@@ -249,6 +251,7 @@ export const createChatPanel = (panel: PanelContext) => {
 	return {
 		composer,
 		view,
+		seen,
 		providers,
 		picker,
 		// Whether the history is in, so an empty one is really empty.

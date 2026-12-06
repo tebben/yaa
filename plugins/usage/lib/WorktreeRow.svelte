@@ -135,7 +135,8 @@ button.row:focus-visible {
 .dot[data-state="running"] {
 	background: var(--color-state-running);
 }
-.dot[data-state="attention"] {
+.dot[data-state="attention"],
+.dot[data-state="unread"] {
 	background: var(--color-state-attention);
 }
 .dot[data-state="error"] {

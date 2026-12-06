@@ -24,7 +24,8 @@ export const stateLabels: Record<WorktreeState, string> = {
 	attention: "Needs attention",
 	error: "Error",
 	running: "Running",
-	done: "Done",
+	unread: "Unread reply",
+	done: "Ready to finish",
 	idle: "Idle",
 };
 

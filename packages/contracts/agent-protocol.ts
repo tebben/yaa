@@ -87,6 +87,13 @@ export const agentRequests = {
 		params: z.object({ sessionId: z.string() }),
 		result: z.object({}),
 	},
+	// A panel of the user's starts showing the chat, with the window in front,
+	// or stops. While one does, a turn that ends leaves no unread reply, and
+	// one that is there is read.
+	"agent.view": {
+		params: z.object({ sessionId: z.string(), viewing: z.boolean() }),
+		result: z.object({}),
+	},
 	// Starts a turn; its events arrive as `agent.event`.
 	"agent.prompt": {
 		params: z.object({

@@ -25,8 +25,15 @@ export const coreEvent = z.discriminatedUnion("type", [
 		output: z.array(z.string()),
 	}),
 	z.object({ type: z.literal("chat.turn.started"), ...chat }),
-	// A cancelled turn ends too.
-	z.object({ type: z.literal("chat.turn.ended"), ...chat }),
+	// A cancelled turn ends too. `unread` says nobody was looking at the chat
+	// as it ended, so its reply waits to be read.
+	z.object({
+		type: z.literal("chat.turn.ended"),
+		...chat,
+		unread: z.boolean(),
+	}),
+	// The user looked at a chat with an unread reply.
+	z.object({ type: z.literal("chat.viewed"), ...chat }),
 	z.object({
 		type: z.literal("chat.turn.failed"),
 		...chat,

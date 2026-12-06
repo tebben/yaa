@@ -1,9 +1,11 @@
+import type { AgentEvent } from "@yaa/contracts/agent-events";
 import { type CoreEvent, coreEvent } from "@yaa/contracts/core-events";
 import { describe, expect, it } from "vitest";
 import {
 	chatEvent,
 	createStateTracker,
 	highestState,
+	isUnread,
 	reduceState,
 	type StateSources,
 	stateOf,
@@ -15,6 +17,9 @@ const first = { worktree, chat: "first" };
 const second = { worktree, chat: "second" };
 const setup = { worktree, phase: "setup" } as const;
 const turn: CoreEvent = { type: "chat.turn.started", ...first };
+const ended: CoreEvent = { type: "chat.turn.ended", ...first, unread: false };
+const endedUnseen: CoreEvent = { ...ended, unread: true };
+const viewed: CoreEvent = { type: "chat.viewed", ...first };
 const failedTurn: CoreEvent = {
 	type: "chat.turn.failed",
 	...first,
@@ -45,10 +50,11 @@ const after = (...events: CoreEvent[]) => {
 };
 
 describe("highestState", () => {
-	it("orders attention, error, running, done, idle", () => {
+	it("orders attention, error, running, unread, done, idle", () => {
 		expect(highestState([])).toBe("idle");
 		expect(highestState(["idle", "done"])).toBe("done");
-		expect(highestState(["done", "running"])).toBe("running");
+		expect(highestState(["done", "unread"])).toBe("unread");
+		expect(highestState(["unread", "running"])).toBe("running");
 		expect(highestState(["running", "error"])).toBe("error");
 		expect(highestState(["error", "attention"])).toBe("attention");
 	});
@@ -62,7 +68,7 @@ describe("reduceState", () => {
 			request("opened", "1"),
 			request("resolved", "0"),
 			request("resolved", "1"),
-			{ type: "chat.turn.ended", ...first },
+			ended,
 		];
 		expect(events.map((_, at) => after(...events.slice(0, at + 1)))).toEqual([
 			"running",
@@ -90,7 +96,6 @@ describe("reduceState", () => {
 	});
 
 	it("keeps the done mark until it is taken off or work starts", () => {
-		const ended: CoreEvent = { type: "chat.turn.ended", ...first };
 		expect(after(done)).toBe("done");
 		expect(after(done, { ...done, done: false })).toBe("idle");
 		expect(after(done, turn, ended)).toBe("idle");
@@ -108,6 +113,46 @@ describe("reduceState", () => {
 	});
 });
 
+describe("a reply nobody has seen", () => {
+	it("is unread from a turn that ended unseen, until the chat is viewed", () => {
+		expect(after(turn, endedUnseen)).toBe("unread");
+		expect(after(turn, endedUnseen, viewed)).toBe("idle");
+		expect(after(turn, ended)).toBe("idle");
+	});
+
+	it("goes with the next turn, and gives way to what is more urgent", () => {
+		expect(after(turn, endedUnseen, turn)).toBe("running");
+		expect(after(turn, endedUnseen, request("opened", "0"))).toBe("attention");
+		expect(after(turn, endedUnseen, failedTurn)).toBe("error");
+		expect(after(done, turn, endedUnseen)).toBe("unread");
+	});
+
+	it("waits while the agent still works, and survives a restart", () => {
+		const working: CoreEvent = {
+			type: "chat.agent.working",
+			...first,
+			working: true,
+		};
+		expect(after(turn, endedUnseen, working)).toBe("running");
+		expect(after(turn, endedUnseen, { ...working, working: false })).toBe(
+			"unread",
+		);
+		expect(after(turn, endedUnseen, { type: "core.started", pid: 1 })).toBe(
+			"unread",
+		);
+	});
+
+	it("is found by chat", () => {
+		const none: StateSources = new Map();
+		const sources = [turn, endedUnseen].reduce(reduceState, none);
+		expect(isUnread(sources, "first")).toBe(true);
+		expect(isUnread(sources, "second")).toBe(false);
+		expect(isUnread([viewed].reduce(reduceState, sources), "first")).toBe(
+			false,
+		);
+	});
+});
+
 describe("an agent's own work", () => {
 	const working = (on: boolean): CoreEvent => ({
 		type: "chat.agent.working",
@@ -119,8 +164,6 @@ describe("an agent's own work", () => {
 		...first,
 		waiting: on,
 	});
-	const ended: CoreEvent = { type: "chat.turn.ended", ...first };
-
 	it("is running while it works or waits, after the turn too", () => {
 		expect(after(turn, waiting(true), ended)).toBe("running");
 		expect(after(turn, ended, working(true))).toBe("running");
@@ -138,14 +181,22 @@ describe("an agent's own work", () => {
 
 describe("chatEvent", () => {
 	it("keeps only what changes state", () => {
-		expect(chatEvent(first, { type: "message", text: "hi" })).toBeUndefined();
 		expect(
-			chatEvent(first, {
-				type: "question.resolved",
-				requestId: "0",
-				action: "accept",
-			}),
+			chatEvent(first, { type: "message", text: "hi" }, false),
+		).toBeUndefined();
+		expect(
+			chatEvent(
+				first,
+				{ type: "question.resolved", requestId: "0", action: "accept" },
+				false,
+			),
 		).toEqual(request("resolved", "0"));
+	});
+
+	it("leaves a reply unread only when nobody looked as the turn ended", () => {
+		const end: AgentEvent = { type: "turn.end", stopReason: "end_turn" };
+		expect(chatEvent(first, end, false)).toEqual(endedUnseen);
+		expect(chatEvent(first, end, true)).toEqual(ended);
 	});
 });
 
@@ -160,7 +211,7 @@ describe("createStateTracker", () => {
 		// More events than one read of the log returns.
 		for (let count = 0; count < 600; count += 1) {
 			tracker.append(turn);
-			tracker.append({ type: "chat.turn.ended", ...first });
+			tracker.append(ended);
 		}
 		tracker.append(done);
 		tracker.append(done);

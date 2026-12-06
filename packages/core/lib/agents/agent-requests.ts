@@ -49,6 +49,10 @@ export const createAgentRequests = ({
 		agents.activate(sessionId);
 		return {};
 	},
+	"agent.view": ({ sessionId, viewing }) => {
+		agents.view(sessionId, viewing);
+		return {};
+	},
 	"agent.prompt": async ({ sessionId, text, attachments }) => {
 		await agents.prompt(sessionId, text, attachments);
 		return {};

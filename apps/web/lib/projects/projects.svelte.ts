@@ -229,13 +229,13 @@ export const createProjects = ({
 		},
 		go,
 		stateOf,
-		// To the next worktree in the tree that needs attention, if one does.
+		// To the next worktree in the tree that needs attention or has an
+		// unread reply, if one does.
 		nextAttention() {
-			const next = nextWorktree(
-				projects,
-				place,
-				(id) => stateOf(id) === "attention",
-			);
+			const next = nextWorktree(projects, place, (id) => {
+				const state = stateOf(id);
+				return state === "attention" || state === "unread";
+			});
 			if (next !== undefined) go(next);
 		},
 		// The next or previous worktree in the tree, across projects.

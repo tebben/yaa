@@ -1,6 +1,7 @@
 export { chatEvent } from "./lib/state/chat-event.ts";
 export {
 	highestState,
+	isUnread,
 	reduceState,
 	type Sources,
 	type StateSources,

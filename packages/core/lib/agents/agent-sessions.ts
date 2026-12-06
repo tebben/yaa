@@ -50,6 +50,8 @@ export type AgentSessionsOptions = {
 	store: ChatStore;
 	// Logs the events the worktree's state is derived from.
 	record(event: CoreEvent): void;
+	// Whether the chat has a reply nobody has seen.
+	unread(chat: string): boolean;
 	// A chat has another event, which may end work whose usage is recorded.
 	// The events are the chat's own list: read them before returning.
 	worked(work: ChatWork): void;
@@ -96,6 +98,7 @@ export const createAgentSessions = ({
 	savePermissionMode,
 	store,
 	record,
+	unread,
 	worked,
 	log,
 	agentLog,
@@ -107,6 +110,8 @@ export const createAgentSessions = ({
 	// The worktree of every agent still wanted, those of sessions being opened
 	// included.
 	const agents = new Map<AgentProcess, string>();
+	// How many panels show each chat to the user, window in front.
+	const viewers = new Map<string, number>();
 
 	// Sends and logs the chat's next event. It is stored while the chat is one
 	// core holds: not yet one whose session is still opening, which is stored
@@ -116,7 +121,11 @@ export const createAgentSessions = ({
 		const seq = chat.events.length;
 		chat.events.push(event);
 		if (chats.get(id) === chat) store.append(id, seq, event);
-		const logged = chatEvent({ worktree: chat.worktree, chat: id }, event);
+		const logged = chatEvent(
+			{ worktree: chat.worktree, chat: id },
+			event,
+			(viewers.get(id) ?? 0) > 0,
+		);
 		if (logged !== undefined) record(logged);
 		worked({
 			worktree: chat.worktree,
@@ -354,8 +363,23 @@ export const createAgentSessions = ({
 		activated(worktree, id);
 	};
 
+	// A panel starts or stops showing the chat to the user. Seeing the chat
+	// reads its unread reply. A panel that closes with its worktree stops
+	// showing a chat that is already forgotten.
+	const view = (id: string, viewing: boolean) => {
+		const chat = chats.get(id);
+		if (chat === undefined) return;
+		const { worktree } = chat;
+		const count = Math.max(0, (viewers.get(id) ?? 0) + (viewing ? 1 : -1));
+		viewers.set(id, count);
+		if (viewing && unread(id)) {
+			record({ type: "chat.viewed", worktree, chat: id });
+		}
+	};
+
 	return {
 		activate,
+		view,
 		// The chat views send to: the one made active, or the latest.
 		active(worktree: string): string | undefined {
 			return (

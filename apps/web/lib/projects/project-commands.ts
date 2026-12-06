@@ -96,7 +96,7 @@ export const projectCommands = ({
 	},
 	{
 		id: "worktree.markDone",
-		title: "Mark worktree done",
+		title: "Mark worktree ready to finish",
 		category: "Worktree",
 		when: "worktree.selected && !worktree.done",
 		run: () => {
@@ -106,7 +106,7 @@ export const projectCommands = ({
 	},
 	{
 		id: "worktree.unmarkDone",
-		title: "Mark worktree not done",
+		title: "Mark worktree not ready to finish",
 		category: "Worktree",
 		when: "worktree.done",
 		run: () => {
