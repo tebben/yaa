@@ -30,7 +30,11 @@ let {
 const place = $derived(projects.place);
 </script>
 
-<ul class="flex flex-col gap-3" {@attach projects.treeList}>
+<ul
+	class="flex flex-col gap-3"
+	data-focus-entry-scope
+	{@attach projects.treeList}
+>
 	{#each projects.tree as { project, worktrees, settled } (project.id)}
 		{@const expanded = projects.isExpanded(project.id)}
 		{@const overview = place?.project === project.id && !place.worktree}
@@ -59,6 +63,7 @@ const place = $derived(projects.place);
 					class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-1 text-left font-medium text-text outline-none"
 					title={project.path}
 					aria-current={overview || undefined}
+					data-focus-entry={overview ? "" : undefined}
 					onclick={() => projects.go({ project: project.id })}
 				>
 					{#if folderIcons}

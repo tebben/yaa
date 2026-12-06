@@ -1,3 +1,4 @@
+import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { arrive, isEditable } from "./text-field.ts";
 
@@ -25,6 +26,13 @@ const within = (container: HTMLElement, element: HTMLElement | undefined) =>
 		? element
 		: undefined;
 
+const available = (element: HTMLElement) =>
+	!element.matches(":disabled, [aria-disabled='true']") &&
+	element.checkVisibility({ visibilityProperty: true });
+
+const nextFrame = () =>
+	new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
 // Remembers, per container, the item inside it that last had focus, so
 // focus coming back to the container lands there: a shell region or a dock
 // panel (docs/spec/01-ui-layout-theming.md). It also remembers the text
@@ -32,6 +40,63 @@ const within = (container: HTMLElement, element: HTMLElement | undefined) =>
 export const createFocusMemory = () => {
 	const last = new WeakMap<HTMLElement, HTMLElement>();
 	const lastField = new WeakMap<HTMLElement, HTMLElement>();
+	let entry = 0;
+
+	const fallback = (container: HTMLElement) => {
+		const remembered = within(container, last.get(container));
+		return (
+			(remembered !== undefined && available(remembered)
+				? remembered
+				: undefined) ??
+			focusableItems(container).find(available) ??
+			container
+		);
+	};
+
+	const preferred = async (
+		container: HTMLElement,
+		options: FocusOptions | undefined,
+		request: number,
+	) => {
+		const before = document.activeElement;
+		let interrupted = false;
+		const interrupt = () => {
+			interrupted = true;
+		};
+		document.addEventListener("focusin", interrupt, true);
+		document.addEventListener("pointerdown", interrupt, true);
+		document.addEventListener("keydown", interrupt, true);
+		window.addEventListener("blur", interrupt);
+		try {
+			await tick();
+			for (let frame = 0; frame <= 3; frame++) {
+				if (
+					interrupted ||
+					entry !== request ||
+					document.activeElement !== before ||
+					!container.isConnected ||
+					!container.checkVisibility({ visibilityProperty: true })
+				)
+					return;
+				const scope = container.querySelector<HTMLElement>(
+					"[data-focus-entry-scope]",
+				);
+				if (scope === null || !available(scope)) break;
+				const target = scope.querySelector<HTMLElement>("[data-focus-entry]");
+				if (target !== null && available(target)) {
+					arrive(target, options);
+					return;
+				}
+				if (frame < 3) await nextFrame();
+			}
+			arrive(fallback(container), options);
+		} finally {
+			document.removeEventListener("focusin", interrupt, true);
+			document.removeEventListener("pointerdown", interrupt, true);
+			document.removeEventListener("keydown", interrupt, true);
+			window.removeEventListener("blur", interrupt);
+		}
+	};
 
 	// The text field focus last had in the container, or else its first.
 	const field = (container: HTMLElement) =>
@@ -53,16 +118,13 @@ export const createFocusMemory = () => {
 			container.addEventListener("focusin", remember);
 			return () => container.removeEventListener("focusin", remember);
 		}) satisfies Attachment<HTMLElement>,
-		// Focuses the item that had focus last, or else the first item, or else
-		// the container. A text field it lands on is parked: arriving is not
-		// editing.
+		// An opted-in scope names its preferred item with data-focus-entry.
+		// Otherwise use the last item, first available item, or container.
 		enter(container: HTMLElement, options?: FocusOptions) {
-			arrive(
-				within(container, last.get(container)) ??
-					focusableItems(container)[0] ??
-					container,
-				options,
-			);
+			const request = ++entry;
+			if (container.querySelector("[data-focus-entry-scope]") !== null) {
+				void preferred(container, options, request);
+			} else arrive(fallback(container), options);
 		},
 		hasField(container: HTMLElement) {
 			return field(container) !== undefined;

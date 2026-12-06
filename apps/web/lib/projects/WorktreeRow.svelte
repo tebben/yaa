@@ -56,6 +56,7 @@ let {
 		title={state ? `${title}, ${stateHint(state)}` : title}
 		disabled={busy || onselect === undefined}
 		aria-current={selected || undefined}
+		data-focus-entry={selected ? "" : undefined}
 		onclick={onselect}
 	>
 		<BranchGraph {last} {busy} state={state ?? "idle"} />

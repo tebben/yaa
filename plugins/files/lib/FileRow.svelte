@@ -41,6 +41,7 @@ const letters = {
 	aria-expanded={row.folder ? row.expanded : undefined}
 	title={row.path}
 	data-path={row.path}
+	data-focus-entry={current ? "" : undefined}
 	{onfocus}
 	{onclick}
 	{ondblclick}
