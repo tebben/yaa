@@ -188,6 +188,7 @@ export const startCore = ({
 		},
 		store: createChatStore(db),
 		record: states.append,
+		unread: states.unread,
 		worked: (work) => void usageRecorder.record(work),
 		log,
 		agentLog: createLogger(write, "agent"),

@@ -6,12 +6,14 @@ import type { CoreEvent } from "@yaa/contracts/core-events";
 export const chatEvent = (
 	source: { worktree: string; chat: string },
 	event: AgentEvent,
+	// Whether the user is looking at the chat.
+	viewed: boolean,
 ): CoreEvent | undefined => {
 	switch (event.type) {
 		case "prompt":
 			return { type: "chat.turn.started", ...source };
 		case "turn.end":
-			return { type: "chat.turn.ended", ...source };
+			return { type: "chat.turn.ended", ...source, unread: !viewed };
 		case "error":
 			return { type: "chat.turn.failed", ...source, reason: event.message };
 		case "agent.working":

@@ -33,7 +33,7 @@ const keyOf = (command: string) => panel.commands.keysFor(command)[0];
 	/>
 </div>
 
-<div class="chat">
+<div class="chat" {@attach chat.seen}>
 	{#if chat.shown}
 		{@const { id, transcript } = chat.shown}
 		{#if transcript.plan.length > 0}

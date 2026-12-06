@@ -8,6 +8,7 @@ export const worktreeState = z.enum([
 	"attention",
 	"error",
 	"running",
+	"unread",
 	"done",
 	"idle",
 ]);

@@ -3,8 +3,8 @@ import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import type { SVGAttributes } from "svelte/elements";
 
 // A worktree's state as a glyph, which differs by shape as well as colour
-// (docs/design/ui.md): a turning arc, a dot in a ring, an alert, a check and
-// a small open ring. It takes its colour from the text colour around it.
+// (docs/design/ui.md): a turning arc, a dot in a ring, a plain dot, an
+// alert, a check and a small open ring. It takes its colour from the text colour around it.
 // Under way, it pulses; a running one under way shows as an open ring.
 let {
 	state,
@@ -42,6 +42,8 @@ const shape = $derived(state === "running" && busy ? "idle" : state);
 	{:else if shape === "attention"}
 		<circle cx="6" cy="6" r="2" fill="currentColor" stroke="none" />
 		<circle cx="6" cy="6" r="4.5" stroke-width="1.25" />
+	{:else if shape === "unread"}
+		<circle cx="6" cy="6" r="3" fill="currentColor" stroke="none" />
 	{:else if shape === "error"}
 		<circle cx="6" cy="6" r="4.75" stroke-width="1.25" />
 		<path d="M6 3.5v3" />

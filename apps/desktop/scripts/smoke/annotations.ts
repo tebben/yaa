@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { type Connection, evaluate } from "../cdp.ts";
-import { FOOTER } from "./chat.ts";
+import { SETTLED } from "./chat.ts";
 import { CTRL, editorShows, editorTab } from "./editor.ts";
 import {
 	CTRL_SHIFT,
@@ -100,7 +100,7 @@ export const useAnnotations = async (page: Connection, repo: string) => {
 	);
 	await click(page, "Allow");
 	await click(page, "Skip all");
-	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+	await waitFor(page, SETTLED);
 
 	// Leave src/greeting.ts active in the editor for the worktree switch check.
 	await evaluate(

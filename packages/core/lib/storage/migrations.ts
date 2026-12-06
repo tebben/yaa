@@ -258,4 +258,8 @@ export const migrations: Migrations = [
 		worktree_id TEXT PRIMARY KEY REFERENCES worktrees (id) ON DELETE CASCADE,
 		review TEXT NOT NULL
 	) STRICT;`,
+	// 22: a turn that ended was read, as far as the log knows
+	// (docs/decisions/0101-unread-replies.md).
+	`UPDATE events SET event = json_set(event, '$.unread', json('false'))
+		WHERE type = 'chat.turn.ended';`,
 ];

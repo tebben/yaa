@@ -53,7 +53,7 @@ let {
 			selected ? "text-text" : "text-text-soft",
 			busy && "text-text-muted",
 		]}
-		title={state ? `${title}, ${stateBadges[state].label}` : title}
+		title={state ? `${title}, ${stateBadges[state].hint}` : title}
 		disabled={busy || onselect === undefined}
 		aria-current={selected || undefined}
 		onclick={onselect}

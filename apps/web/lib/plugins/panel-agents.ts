@@ -93,6 +93,9 @@ export const createPanelAgents = ({
 			attachments: [...attachments],
 		});
 	},
+	async view(sessionId, viewing) {
+		await client.request("agent.view", { sessionId, viewing });
+	},
 	async cancel(sessionId) {
 		await client.request("agent.cancel", { sessionId });
 	},

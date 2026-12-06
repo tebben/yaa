@@ -17,6 +17,10 @@ import { DOCK } from "./panels.ts";
 import { menuButton } from "./projects.ts";
 
 export const FOOTER = `document.querySelector("footer")`;
+// Nothing runs and nothing waits for an answer. A reply nobody looked at is
+// unread, which depends on whether the window the smoke test runs in is in
+// front, so it counts as settled too.
+export const SETTLED = `/Idle|Unread reply/.test(${FOOTER}.textContent)`;
 export const ALT = 1;
 export const NEXT_ATTENTION: Key = {
 	key: "a",
@@ -53,7 +57,7 @@ export const playFakeTurn = async (page: Connection) => {
 		page,
 		`(${DOCK}).textContent.includes("The greeting now says")`,
 	);
-	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+	await waitFor(page, SETTLED);
 	// The turn's usage is recorded and shows in the footer.
 	await waitFor(page, `${FOOTER}.textContent.includes("2.4K tokens")`);
 };
@@ -76,5 +80,5 @@ export const readMarkdownTurn = async (page: Connection, repo: string) => {
 	await waitFor(page, path);
 	await evaluate(page, `${path}.click()`, z.undefined());
 	await waitFor(page, editorShows("hi"));
-	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+	await waitFor(page, SETTLED);
 };

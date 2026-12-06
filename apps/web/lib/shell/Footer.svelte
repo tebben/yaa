@@ -77,7 +77,7 @@ let {
 	{@render items("right")}
 	{#if state}
 		{@const badge = stateBadges[state]}
-		<span class={["flex shrink-0", badge.text]}>
+		<span class={["flex shrink-0", badge.text]} title={badge.hint}>
 			<StateGlyph {state} />
 			{badge.label}
 		</span>

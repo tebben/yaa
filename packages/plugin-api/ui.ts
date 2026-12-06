@@ -302,6 +302,10 @@ export type PanelAgents = {
 	): Disposable;
 	// Makes the chat the active one, which other views send to.
 	activate(sessionId: string): Promise<void>;
+	// Says the panel shows the chat to the user, who has the window in front,
+	// or that it no longer does. A chat shown has no unread reply: one that is
+	// there is read, and a turn that ends leaves none.
+	view(sessionId: string, viewing: boolean): Promise<void>;
 	// Runs the provider's login command in a new terminal of the worktree; the
 	// terminal's id, for `terminals.show`.
 	signIn(provider: string): Promise<string>;

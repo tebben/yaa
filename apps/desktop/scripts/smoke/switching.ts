@@ -5,7 +5,7 @@ import { z } from "zod";
 import { type Connection, evaluate } from "../cdp.ts";
 import { keyOf } from "../key.ts";
 import { frameGapsDuring, keyToPaintMs } from "../measure.ts";
-import { ALT, CHAT, FOOTER, startAgent } from "./chat.ts";
+import { ALT, CHAT, SETTLED, startAgent } from "./chat.ts";
 import { editorShows, editorTab, QUICK_OPEN } from "./editor.ts";
 import {
 	clickElement,
@@ -102,7 +102,7 @@ export const streamInWorktree = async (page: Connection): Promise<number[]> => {
 			() => press(page, ENTER),
 		),
 	);
-	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+	await waitFor(page, SETTLED);
 	return gaps;
 };
 
@@ -218,5 +218,5 @@ export const resumeChat = async (page: Connection) => {
 	await press(page, ENTER);
 	await waitFor(page, `(${DOCK}).textContent.includes("Agent started again")`);
 	await waitFor(page, `(${DOCK}).querySelector("pre code span[style]")`);
-	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+	await waitFor(page, SETTLED);
 };

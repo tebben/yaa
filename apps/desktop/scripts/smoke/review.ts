@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Connection } from "../cdp.ts";
-import { FOOTER } from "./chat.ts";
+import { SETTLED } from "./chat.ts";
 import { editorTab } from "./editor.ts";
 import {
 	clickElement,
@@ -54,7 +54,7 @@ const pickFakeAgentAndStart = async (page: Connection) => {
 		page,
 		`${REVIEW}.textContent.includes(${JSON.stringify(SPEC)}) && ${REVIEW}.textContent.includes(${JSON.stringify(STANDARDS)}) && ${REVIEW}.textContent.includes("Needs changes")`,
 	);
-	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+	await waitFor(page, SETTLED);
 };
 
 const settleWorktree = async (page: Connection, branch: string) => {
@@ -102,7 +102,7 @@ export const useReview = async (page: Connection, dataDir: string) => {
 		page,
 		`!${REVIEW}.textContent.includes(${JSON.stringify(SPEC)}) && !${REVIEW}.textContent.includes(${JSON.stringify(STANDARDS)})`,
 	);
-	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+	await waitFor(page, SETTLED);
 
 	await settleWorktree(page, "3-review");
 
@@ -160,7 +160,7 @@ export const useReview = async (page: Connection, dataDir: string) => {
 		page,
 		`${REVIEW}.textContent.includes("Because the reference asks for it, in its last point.")`,
 	);
-	await waitFor(page, `${FOOTER}.textContent.includes("Idle")`);
+	await waitFor(page, SETTLED);
 
 	// Publish the remaining finding to the fake connector.
 	await clickElement(page, reviewButton("Publish review"));
