@@ -163,6 +163,9 @@ export const startCore = ({
 	const prices = createPriceSource({
 		file: join(dataDir, "model-prices.json"),
 		log,
+		// Prices are fetched only once a client reads usage, after `server`
+		// exists.
+		changed: () => server.emit("usage.pricesChanged", {}),
 	});
 	const usageRecorder = createUsageRecorder({
 		store: usage,

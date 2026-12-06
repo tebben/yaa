@@ -40,6 +40,7 @@ export const createProjectUsage = ({
 		});
 		// Finishing or removing a worktree flips its removed flag in the list.
 		const projectChanges = client.subscribe("projects.changed", read);
+		const prices = client.subscribe("usage.pricesChanged", read);
 		// A core that started again may have recorded turns it never said.
 		const restart = onRestart(read);
 		read();
@@ -48,6 +49,7 @@ export const createProjectUsage = ({
 				disposed = true;
 				usageChanges.dispose();
 				projectChanges.dispose();
+				prices.dispose();
 				restart.dispose();
 			},
 		});

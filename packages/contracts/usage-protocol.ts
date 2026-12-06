@@ -81,4 +81,6 @@ export const usageRequests = {
 
 export const usageEvents = {
 	"usage.changed": z.object({ worktree: z.string(), project: z.string() }),
+	// New model prices arrived, so every cost read before is out of date.
+	"usage.pricesChanged": z.object({}),
 };

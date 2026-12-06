@@ -17,6 +17,8 @@ type PriceSourceOptions = {
 	// The file the rates are kept in.
 	file: string;
 	log: Logger;
+	// A fetch brought new rates, so figures read before are out of date.
+	changed(): void;
 	// Reads the price list; tests pass their own.
 	fetchList?: () => Promise<unknown>;
 	now?: () => number;
@@ -31,41 +33,44 @@ const fetchList = async (): Promise<unknown> => {
 };
 
 // The model prices (docs/decisions/0103-usage-cost-estimate.md): the rates
-// kept in a file, fetched again once a day old. A read waits only for the
-// first load, from the file or, with none, the fetch; later refreshes run in
-// the background. With neither, the table is empty and no model is priced.
+// kept in a file, fetched again once a day old. A read waits for the file but
+// never for the network: a fetch runs in the background and says when it
+// brought new rates. Until then, or offline with no file, no model is priced.
 export const createPriceSource = ({
 	file,
 	log,
+	changed,
 	fetchList: list = fetchList,
 	now = Date.now,
 }: PriceSourceOptions) => {
 	let table: PriceTable = {};
 	let fetchedAt: number | undefined;
 	let attemptedAt = -Infinity;
-	let refreshing: Promise<void> | undefined;
+	let refreshing = false;
 
-	const refresh = () => {
+	const keep = async (prices: PriceTable, fetched: number) => {
+		const temporary = `${file}.tmp`;
+		await writeFile(temporary, JSON.stringify({ fetchedAt: fetched, prices }));
+		await rename(temporary, file);
+	};
+
+	const refresh = async () => {
 		attemptedAt = now();
-		refreshing = (async () => {
-			try {
-				const prices = parsePriceTable(await list());
-				table = prices;
-				const fetched = now();
-				fetchedAt = fetched;
-				const temporary = `${file}.tmp`;
-				await writeFile(
-					temporary,
-					JSON.stringify({ fetchedAt: fetched, prices }),
-				);
-				await rename(temporary, file);
-			} catch (error) {
-				log.warn("fetching model prices failed", errorData(error));
-			} finally {
-				refreshing = undefined;
-			}
-		})();
-		return refreshing;
+		refreshing = true;
+		try {
+			const prices = parsePriceTable(await list());
+			const fetched = now();
+			table = prices;
+			fetchedAt = fetched;
+			changed();
+			await keep(prices, fetched).catch((error: unknown) => {
+				log.error("keeping model prices failed", errorData(error));
+			});
+		} catch (error) {
+			log.warn("fetching model prices failed", errorData(error));
+		} finally {
+			refreshing = false;
+		}
 	};
 
 	const load = async () => {
@@ -83,19 +88,13 @@ export const createPriceSource = ({
 	const loaded = load();
 
 	return {
-		// The prices known now, after the first load.
+		// The prices known now, after the file is read; starts a fetch when
+		// they are a day old or there are none.
 		async current(): Promise<PriceTable> {
 			await loaded;
 			const stale = fetchedAt === undefined || now() - fetchedAt >= DAY_MS;
-			if (
-				refreshing === undefined &&
-				stale &&
-				now() - attemptedAt >= RETRY_MS
-			) {
-				// With no rates at all, the read waits for them.
-				const first = fetchedAt === undefined;
-				const pending = refresh();
-				if (first) await pending;
+			if (!refreshing && stale && now() - attemptedAt >= RETRY_MS) {
+				void refresh();
 			}
 			return table;
 		},

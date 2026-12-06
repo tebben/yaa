@@ -128,20 +128,26 @@ describe("price source", () => {
 	};
 	const DAY = 24 * 60 * 60 * 1000;
 
-	it("fetches on the first read, keeps the rates in a file and uses them for a day", async () => {
+	it("answers at once, fetches in the background, says so and keeps the rates for a day", async () => {
 		const file = await setup();
 		let time = 1_000_000;
 		const fetchList = vi.fn(async () => list);
-		const source = createPriceSource({ file, log, fetchList, now: () => time });
+		const changed = vi.fn();
+		const options = { file, log, changed, fetchList, now: () => time };
+		const source = createPriceSource(options);
+		expect(await source.current()).toEqual({});
+		await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
 		expect(Object.keys(await source.current())).toContain("gpt-5");
 		time += DAY - 1;
 		await source.current();
 		expect(fetchList).toHaveBeenCalledTimes(1);
-		expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({
-			fetchedAt: 1_000_000,
-		});
+		await vi.waitFor(async () =>
+			expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({
+				fetchedAt: 1_000_000,
+			}),
+		);
 		// A new start reads the file, not the network.
-		const again = createPriceSource({ file, log, fetchList, now: () => time });
+		const again = createPriceSource(options);
 		expect(Object.keys(await again.current())).toContain("gpt-5");
 		expect(fetchList).toHaveBeenCalledTimes(1);
 	});
@@ -159,7 +165,14 @@ describe("price source", () => {
 		const fetchList = vi.fn(async () => {
 			throw new Error("offline");
 		});
-		const source = createPriceSource({ file, log, fetchList, now: () => time });
+		const changed = vi.fn();
+		const source = createPriceSource({
+			file,
+			log,
+			changed,
+			fetchList,
+			now: () => time,
+		});
 		expect(Object.keys(await source.current())).toEqual(["old"]);
 		await vi.waitFor(() => expect(fetchList).toHaveBeenCalledTimes(1));
 		await source.current();
@@ -167,17 +180,7 @@ describe("price source", () => {
 		time += 60 * 60 * 1000;
 		await source.current();
 		await vi.waitFor(() => expect(fetchList).toHaveBeenCalledTimes(2));
-	});
-
-	it("prices nothing without a file or a network", async () => {
-		const file = await setup();
-		const source = createPriceSource({
-			file,
-			log,
-			fetchList: async () => {
-				throw new Error("offline");
-			},
-		});
-		expect(await source.current()).toEqual({});
+		expect(Object.keys(await source.current())).toEqual(["old"]);
+		expect(changed).not.toHaveBeenCalled();
 	});
 });
