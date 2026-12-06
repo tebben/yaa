@@ -9,12 +9,13 @@ import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { YAA_SERVER } from "@yaa/contracts/agent-context";
 import { errorData, type Logger } from "@yaa/contracts/log";
 import { nodeLaunch } from "../agents/agent-launch.ts";
+import type { ToolContext } from "./yaa-tools.ts";
 
 export type ToolSessionOptions = {
 	// The program an agent starts to reach the tools.
 	bridge: string;
-	// The tools as one worktree's agent gets them.
-	tools(worktree: string): McpServer;
+	// The tools as one session's agent gets them.
+	tools(context: ToolContext): McpServer;
 	log: Logger;
 };
 
@@ -34,11 +35,11 @@ export const createToolServer = ({
 	// room for about 100 characters, which a data folder can exceed.
 	const dir = mkdtempSync(join(tmpdir(), "yaa-mcp-"));
 	const path = join(dir, "socket");
-	type Session = { worktree: string; sockets: Set<Socket> };
+	type Session = { context: ToolContext; sockets: Set<Socket> };
 	const sessions = new Map<string, Session>();
 
-	const serve = async (socket: Socket, worktree: string) => {
-		await tools(worktree).connect(new StdioServerTransport(socket, socket));
+	const serve = async (socket: Socket, context: ToolContext) => {
+		await tools(context).connect(new StdioServerTransport(socket, socket));
 		socket.resume();
 	};
 
@@ -63,7 +64,7 @@ export const createToolServer = ({
 			session.sockets.add(socket);
 			socket.on("close", () => session.sockets.delete(socket));
 			socket.unshift(received.subarray(end + 1));
-			serve(socket, session.worktree).catch((error: unknown) => {
+			serve(socket, session.context).catch((error: unknown) => {
 				log.error("serving agent tools failed", errorData(error));
 				socket.destroy();
 			});
@@ -81,9 +82,9 @@ export const createToolServer = ({
 	listener.listen(path);
 
 	return {
-		open(worktree: string): ToolSession {
+		open(context: ToolContext): ToolSession {
 			const token = randomBytes(24).toString("hex");
-			const session: Session = { worktree, sockets: new Set() };
+			const session: Session = { context, sockets: new Set() };
 			sessions.set(token, session);
 			const { command, args, env } = nodeLaunch(bridge, [], {
 				YAA_MCP_SOCKET: path,

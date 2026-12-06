@@ -16,10 +16,19 @@ export type StepsTarget = {
 	checkout: string;
 };
 
+export type SetupState = "none" | "running" | "failed";
+
+export type SetupStatus = {
+	state: Promise<SetupState>;
+	done: Promise<{ problem?: string }>;
+};
+
 export type StepsRunner = {
 	// Copies the files and runs the setup commands. A failure is logged and
 	// recorded as an event; it is also given back.
 	setup(target: StepsTarget): Promise<{ problem?: string }>;
+	// The latest setup run for `worktree`, if any has started.
+	setupStatus(worktree: string): SetupStatus | undefined;
 	// Stops a setup still running, then runs the teardown commands.
 	teardown(target: StepsTarget): Promise<{ problem?: string }>;
 	// Ends what runs for the worktree, resolving once it has.
@@ -67,6 +76,7 @@ export const createStepsRunner = ({
 	copy = copyFiles,
 }: StepsRunnerOptions): StepsRunner => {
 	const running = new Map<string, Run>();
+	const latestSetup = new Map<string, SetupStatus>();
 	let closed = false;
 
 	const failed = (
@@ -88,14 +98,22 @@ export const createStepsRunner = ({
 		});
 	};
 
-	const perform = async (target: StepsTarget, current: Run) => {
+	const perform = async (
+		target: StepsTarget,
+		current: Run,
+		resolveState?: (state: SetupState) => void,
+	) => {
 		const { phase } = current;
 		const { worktree } = target;
 		const { signal } = current.abort;
 		const steps = await read(target.checkout);
 		const copies = phase === "setup" && steps.copy.length > 0;
-		if (!copies && steps[phase].length === 0) return;
+		if (!copies && steps[phase].length === 0) {
+			resolveState?.("none");
+			return;
+		}
 		current.started = true;
+		resolveState?.("running");
 		events.append({ type: "worktree.steps.started", worktree, phase });
 		const terminal = terminals.task(worktree, phase);
 		current.terminal = terminal;
@@ -149,6 +167,13 @@ export const createStepsRunner = ({
 	// file is still being read reaches it.
 	const start = (target: StepsTarget, phase: StepPhase) => {
 		const { worktree } = target;
+		let resolveState: ((state: SetupState) => void) | undefined;
+		const state =
+			phase === "setup"
+				? new Promise<SetupState>((resolve) => {
+						resolveState = resolve;
+					})
+				: undefined;
 		const current: Run = {
 			phase,
 			step: { name: worktreeStepsPath, output: [] },
@@ -158,7 +183,7 @@ export const createStepsRunner = ({
 			done: Promise.resolve({}),
 		};
 		running.set(worktree, current);
-		current.done = perform(target, current).then(
+		current.done = perform(target, current, resolveState).then(
 			() => {
 				running.delete(worktree);
 				finish(current);
@@ -166,8 +191,12 @@ export const createStepsRunner = ({
 			},
 			(error: unknown) => {
 				// Shutting down has recorded it already.
-				if (closed) return {};
+				if (closed) {
+					if (!current.started) resolveState?.("failed");
+					return {};
+				}
 				running.delete(worktree);
+				if (!current.started) resolveState?.("failed");
 				const reason = current.abort.signal.aborted
 					? "Stopped"
 					: errorMessage(error);
@@ -177,10 +206,14 @@ export const createStepsRunner = ({
 				return { problem: `${current.step.name}: ${reason}` };
 			},
 		);
+		if (state !== undefined) {
+			latestSetup.set(worktree, { state, done: current.done });
+		}
 		return current.done;
 	};
 
 	const stop = async (worktree: string) => {
+		latestSetup.delete(worktree);
 		const current = running.get(worktree);
 		current?.abort.abort();
 		await current?.done;
@@ -188,6 +221,7 @@ export const createStepsRunner = ({
 
 	return {
 		setup: (target) => start(target, "setup"),
+		setupStatus: (worktree) => latestSetup.get(worktree),
 		async teardown(target) {
 			await stop(target.worktree);
 			return start(target, "teardown");
@@ -202,6 +236,7 @@ export const createStepsRunner = ({
 				}
 			}
 			running.clear();
+			latestSetup.clear();
 		},
 	};
 };

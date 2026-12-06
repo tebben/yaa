@@ -40,7 +40,7 @@ const builtIn: DiscoveredItem = {
 	name: YAA_SERVER,
 	level: "user",
 	source: "Added by yaa",
-	description: "yaa's tools, such as those that write plugins",
+	description: "yaa's tools for worktrees, reviews and plugins",
 	active: true,
 	builtIn: true,
 };

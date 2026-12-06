@@ -137,4 +137,27 @@ describe("worktree steps", () => {
 			"worktree.steps.failed",
 		]);
 	});
+
+	it("reports setupStatus as none, running, or failed", async () => {
+		const none = setup({});
+		void none.runner.setup(target);
+		await expect(none.runner.setupStatus("w1")?.state).resolves.toBe("none");
+		await expect(none.runner.setupStatus("w1")?.done).resolves.toEqual({});
+
+		const running = setup({ setup: ["forever"] });
+		void running.runner.setup(target);
+		const runningStatus = running.runner.setupStatus("w1");
+		await expect(runningStatus?.state).resolves.toBe("running");
+		await running.runner.stop("w1");
+		await expect(runningStatus?.done).resolves.toEqual({
+			problem: "forever: Stopped",
+		});
+
+		const bad = setup({ unknownField: true });
+		void bad.runner.setup(target);
+		await expect(bad.runner.setupStatus("w1")?.state).resolves.toBe("failed");
+		await expect(bad.runner.setupStatus("w1")?.done).resolves.toMatchObject({
+			problem: expect.any(String),
+		});
+	});
 });

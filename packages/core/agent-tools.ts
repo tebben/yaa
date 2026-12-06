@@ -13,6 +13,12 @@ export {
 } from "./lib/agent-tools/tool-server.ts";
 export { typeErrors } from "./lib/agent-tools/type-errors.ts";
 export {
+	createWorktreeTools,
+	type WorktreeToolsHandle,
+	type WorktreeToolsOptions,
+} from "./lib/agent-tools/worktree-tools.ts";
+export {
 	createYaaTools,
+	type ToolContext,
 	type ToolPart,
 } from "./lib/agent-tools/yaa-tools.ts";
