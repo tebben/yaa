@@ -29,6 +29,37 @@ const projects: Project[] = [
 	},
 ];
 
+describe("searching the tree", () => {
+	const named = (name: string, branches: string[]): Project => ({
+		id: name,
+		name,
+		path: `/${name}`,
+		defaultBranch: "main",
+		worktrees: branches.map((branch, index) => ({
+			...worktree(branch, index),
+			branch,
+		})),
+	});
+	const listed = [named("parser-playground", ["main", "search", "theme"])];
+	const branchesOf = (query: string) =>
+		filterTree(query, listed).flatMap(({ worktrees }) =>
+			worktrees.map(({ branch }) => branch),
+		);
+
+	it("keeps every worktree of a project whose name holds the query", () => {
+		expect(branchesOf("playg")).toEqual(["main", "search", "theme"]);
+	});
+
+	it("keeps only the matching worktrees when the name matches as spread characters", () => {
+		expect(branchesOf("sear")).toEqual(["search"]);
+		expect(filterTree("pgnd", listed)[0]?.worktrees).toEqual([]);
+	});
+
+	it("drops a project that nothing matches", () => {
+		expect(filterTree("zzz", listed)).toEqual([]);
+	});
+});
+
 describe("settled worktrees in the tree", () => {
 	it("stand apart from the graph, and searching finds them", () => {
 		expect(filterTree("", projects)).toEqual([
