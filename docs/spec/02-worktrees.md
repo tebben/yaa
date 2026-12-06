@@ -31,6 +31,8 @@ State is derived from events, not polled, and shown as a badge in the left menu 
 | Unread reply | a turn ended while the user was not looking at its chat | the agent has answered and the answer has not been seen |
 | Done (shown as Ready to finish) | user, or the branch's pull or merge request merged | ready to finish; it does not mean an agent finished |
 
+A click on the footer's state, or Show worktree states in the palette, lists the states with their glyphs and meanings as a step of the palette that only reads, the open worktree's state first.
+
 A worktree can have several chats and workflow runs. Each chat, each run, the setup and teardown steps and the done mark is a source with its own state, and the worktree shows the highest one in this order: Needs attention, Error, Running, Unread reply, Done, Idle. The reducer from events to state, and this ordering, are pure functions with unit tests.
 
 How long a source keeps its state (`docs/decisions/0028-worktree-state-sources.md`):

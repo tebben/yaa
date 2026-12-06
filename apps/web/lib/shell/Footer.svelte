@@ -8,7 +8,7 @@ import type { Snippet } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import type { UpdateNotice } from "../../update-notice.ts";
 import StateGlyph from "../StateGlyph.svelte";
-import { stateBadges } from "../worktree-state.ts";
+import { stateBadges, stateHint } from "../worktree-state.ts";
 import { stoppedText } from "./stopped-text.ts";
 
 // Laid out as VS Code's status bar is. At the left, what is being worked on:
@@ -77,10 +77,18 @@ let {
 	{@render items("right")}
 	{#if state}
 		{@const badge = stateBadges[state]}
-		<span class={["flex shrink-0", badge.text]} title={badge.hint}>
+		<button
+			type="button"
+			class={[
+				"flex shrink-0 cursor-pointer rounded-control outline-focus focus-visible:outline-1",
+				badge.text,
+			]}
+			title="{stateHint(state)}. Click to see every state."
+			onclick={() => onaction("worktree.states")}
+		>
 			<StateGlyph {state} />
 			{badge.label}
-		</span>
+		</button>
 	{/if}
 </footer>
 

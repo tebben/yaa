@@ -2,6 +2,8 @@
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import { Icon, Kbd } from "@yaa/ui";
 import type { Attachment } from "svelte/attachments";
+import StateGlyph from "../StateGlyph.svelte";
+import { stateBadges } from "../worktree-state.ts";
 import type { PaletteController } from "./palette.svelte.ts";
 
 let {
@@ -84,6 +86,12 @@ const optionId = (index: number) => `palette-option-${index}`;
 						}}
 						{@attach selected ? intoView : undefined}
 					>
+						{#if item.state}
+							<StateGlyph
+								state={item.state}
+								class={["size-4 shrink-0", stateBadges[item.state].text]}
+							/>
+						{/if}
 						<span class={["flex-1 truncate", item.mono && "font-mono"]}
 							>{item.label}</span
 						>

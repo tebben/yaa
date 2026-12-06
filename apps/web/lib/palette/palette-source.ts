@@ -1,3 +1,5 @@
+import type { WorktreeState } from "@yaa/contracts/worktree-state";
+
 // One row the palette lists: a label, and optionally its first key and,
 // on the right, a detail such as the command's category.
 export type PaletteItem = {
@@ -5,6 +7,8 @@ export type PaletteItem = {
 	label: string;
 	detail?: string;
 	keys?: readonly string[];
+	// A worktree state, drawn before the label as the left menu draws it.
+	state?: WorktreeState;
 	// Branch names and paths are set in the mono font.
 	mono?: boolean;
 };

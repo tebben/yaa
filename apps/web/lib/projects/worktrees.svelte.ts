@@ -8,6 +8,7 @@ import type { CoreClient } from "../core-connection.ts";
 import type { PaletteController } from "../palette/index.ts";
 import type { IssueLookup } from "./issue-lookup.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
+import { legendPick } from "./state-legend.ts";
 import {
 	branchPick,
 	finishPick,
@@ -265,6 +266,12 @@ export const createWorktrees = ({
 		// Picks a settled worktree of any project to reopen.
 		pickSettled() {
 			palette.pick(settledPick(projects.projects, reopen));
+		},
+		// Lists what each state of a worktree looks like and means, the open
+		// worktree's first.
+		showStates() {
+			const { worktree } = projects;
+			palette.pick(legendPick(worktree && projects.stateOf(worktree.id)));
 		},
 		// Says what finishing would lose, then asks how far to go. A finished
 		// or settled worktree that was open gives way to the project's main
