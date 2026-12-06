@@ -6,7 +6,7 @@ import * as z from "zod";
 // folders (Antigravity CLI 1.5.20). Built-in and plugin customizations are not
 // listed.
 
-type UserFiles = PluginContext["userFiles"];
+type UserFiles = Pick<PluginContext["userFiles"], "read" | "readDir">;
 
 const mcpConfig = z.object({
 	mcpServers: z

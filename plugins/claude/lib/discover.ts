@@ -6,7 +6,7 @@ import * as z from "zod";
 // the provider lists it (docs/decisions/0040-switching-mcp-servers-and-skills.md,
 // Claude Code 2.1.332). Plugins and claude.ai connectors are not listed.
 
-type UserFiles = PluginContext["userFiles"];
+type UserFiles = Pick<PluginContext["userFiles"], "read" | "readDir">;
 
 const names = z.array(z.string()).optional();
 const servers = z.record(z.string(), z.unknown()).optional();

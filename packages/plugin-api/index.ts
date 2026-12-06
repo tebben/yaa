@@ -26,6 +26,7 @@ import type {
 	Detection,
 	DiscoveredItem,
 	Discovery,
+	RequestUsage,
 	SwitchedOff,
 } from "@yaa/contracts/providers";
 import type { Handlers } from "@yaa/contracts/server";
@@ -44,6 +45,7 @@ export type {
 	Discovery,
 	Disposable,
 	KeyringStatus,
+	RequestUsage,
 	SwitchedOff,
 };
 export { ConnectorError };
@@ -72,6 +74,17 @@ export type AgentProvider = {
 	// configuration names for a session in the folder. `repository` is the main
 	// checkout of the repository the folder is a worktree of.
 	discover?(session: { cwd: string; repository: string }): Promise<Discovery>;
+	// For a provider with `usage-log`: what the requests of the agent's session
+	// `session` (the id ACP gave it) that ended after `after` and up to `until`
+	// used, oldest first, read from the agent's own record
+	// (docs/decisions/0107-provider-reads-its-own-usage.md). Times are epoch
+	// milliseconds. Requests are reported as the agent counts them; core maps
+	// them with the provider's `tokenReport`.
+	usageLog?(request: {
+		session: string;
+		after: number;
+		until: number;
+	}): Promise<RequestUsage[]>;
 };
 
 // A signed-in access provider for a source-control host or issue tracker
@@ -157,6 +170,12 @@ export type PluginContext = {
 		read(path: string): Promise<string | undefined>;
 		// The folder's entries, none when there is no such folder.
 		readDir(path: string): Promise<DirEntry[]>;
+		// The rows `sql` selects from an SQLite file, opened read only, with a
+		// blob as a `Uint8Array`; undefined when there is no such file.
+		query(
+			path: string,
+			sql: string,
+		): Promise<Record<string, unknown>[] | undefined>;
 	};
 	// Answers the requests of the plugin's own UI, in a protocol the plugin
 	// defines with `defineProtocol`. One per plugin.

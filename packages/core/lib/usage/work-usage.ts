@@ -5,6 +5,8 @@ import type { TokenReport, UsageTokens } from "@yaa/contracts/usage-protocol";
 // or what the agent did on its own between turns
 // (docs/spec/08-usage-cost.md).
 export type WorkUsage = {
+	// When it started; epoch milliseconds.
+	startedAt: number;
 	// In milliseconds, less the time a permission request or question waited
 	// on the user.
 	agentTime: number;
@@ -18,7 +20,7 @@ export type WorkUsage = {
 // turns, which is its settling and no work of its own.
 const SETTLING_MS = 1000;
 
-type TurnTokens = NonNullable<
+export type TurnTokens = NonNullable<
 	Extract<AgentEvent, { type: "turn.end" }>["tokens"]
 >;
 
@@ -68,11 +70,45 @@ const endedByLast = (events: readonly AgentEvent[]): Stretch | undefined => {
 	return ended;
 };
 
+// What the last event's report adds to the chat's earlier turn's, for an agent
+// that reports the session so far (docs/decisions/0106-cumulative-token-report.md).
+// A counter that restarted, as with the agent's process, comes out negative
+// and counts no tokens for that turn.
+const sinceEarlierTurn = (
+	events: readonly AgentEvent[],
+	reported: TurnTokens,
+): TurnTokens => {
+	const earlier = events
+		.slice(0, -1)
+		.findLast((event) => event.type === "turn.end" && event.tokens);
+	if (earlier?.type !== "turn.end" || earlier.tokens === undefined) {
+		return reported;
+	}
+	const before = earlier.tokens;
+	return {
+		input: reported.input - before.input,
+		output: reported.output - before.output,
+		total: reported.total - before.total,
+		thought:
+			reported.thought === undefined
+				? undefined
+				: reported.thought - (before.thought ?? 0),
+		cacheRead:
+			reported.cacheRead === undefined
+				? undefined
+				: reported.cacheRead - (before.cacheRead ?? 0),
+		cacheWrite:
+			reported.cacheWrite === undefined
+				? undefined
+				: reported.cacheWrite - (before.cacheWrite ?? 0),
+	};
+};
+
 // The five buckets of a turn's report, as its provider says it maps
 // (docs/decisions/0104-token-buckets.md): the cache comes out of the input
 // where the input holds it, and the reasoning out of the output, which holds
 // it for every agent.
-const usageTokens = (
+export const usageTokens = (
 	{ input, output, thought, cacheRead = 0, cacheWrite = 0 }: TurnTokens,
 	{ inputHoldsCache }: TokenReport,
 ): UsageTokens | undefined => {
@@ -84,7 +120,9 @@ const usageTokens = (
 		cacheWrite,
 	};
 	// A report short of its own parts says nothing to count.
-	return tokens.input < 0 || tokens.output < 0 ? undefined : tokens;
+	return Object.values(tokens).some((count) => count !== null && count < 0)
+		? undefined
+		: tokens;
 };
 
 // How long, up to `end`, at least one request or question waited for an
@@ -153,11 +191,17 @@ export const workUsage = (
 	const agentTime = Math.max(0, end - stretch.at - waited(work, end));
 	if (stretch.kind === "own" && agentTime < SETTLING_MS) return undefined;
 	return {
+		startedAt: stretch.at,
 		agentTime,
 		model: model(events, work),
 		tokens:
 			last.type === "turn.end" && last.tokens !== undefined
-				? usageTokens(last.tokens, report)
+				? usageTokens(
+						report.cumulative
+							? sinceEarlierTurn(events, last.tokens)
+							: last.tokens,
+						report,
+					)
 				: undefined,
 		turn: stretch.kind === "turn",
 	};

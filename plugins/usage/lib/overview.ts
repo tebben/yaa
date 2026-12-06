@@ -56,12 +56,6 @@ export type WorktreeOverviewRow = {
 	path: string | undefined;
 };
 
-const tierOrder: Record<WorktreeRowKind, number> = {
-	open: 0,
-	settled: 1,
-	removed: 2,
-};
-
 // Figures of one model of one provider.
 export type ModelFigures = UsageFigures & {
 	provider: string;
@@ -109,8 +103,8 @@ export const groupByModel = (
 };
 
 // Every worktree of the project — open, settled and removed with usage in the
-// range — ordered open first, then settled, then removed, with newest
-// activity first inside each group.
+// range — ordered open first, then the settled and removed together, with
+// newest activity first inside each of the two.
 export const worktreeRows = (
 	project: Project,
 	states: Readonly<Partial<Record<string, WorktreeState>>>,
@@ -159,8 +153,9 @@ export const worktreeRows = (
 
 	return [...listed, ...removed]
 		.sort((a, b) => {
-			const tier = tierOrder[a.row.kind] - tierOrder[b.row.kind];
-			if (tier !== 0) return tier;
+			const open =
+				Number(b.row.kind === "open") - Number(a.row.kind === "open");
+			if (open !== 0) return open;
 			const aEnd = a.row.lastEnded ?? -1;
 			const bEnd = b.row.lastEnded ?? -1;
 			if (aEnd !== bEnd) return bEnd - aEnd;

@@ -178,7 +178,7 @@ describe("groupByModel", () => {
 });
 
 describe("worktreeRows", () => {
-	it("places open, settled, and removed worktrees in order, newest activity first within each", () => {
+	it("places open worktrees first, then settled and removed ones together, newest activity first within each", () => {
 		const rows = worktreeRows(
 			project,
 			{ "w-feat": "running", "w-idle": "attention" },
@@ -194,8 +194,8 @@ describe("worktreeRows", () => {
 			{ id: "w-feat", kind: "open", state: "running", main: false },
 			{ id: "w-main", kind: "open", state: "idle", main: true },
 			{ id: "w-idle", kind: "open", state: "attention", main: false },
-			{ id: "w-old", kind: "settled", state: undefined, main: false },
 			{ id: "w-gone", kind: "removed", state: undefined, main: false },
+			{ id: "w-old", kind: "settled", state: undefined, main: false },
 		]);
 		expect(rows[0]?.usage).toEqual({
 			agentTime: 1000,

@@ -13,6 +13,7 @@ import {
 	agentSpawn,
 	discovery,
 	providerStatus,
+	requestUsages,
 	switchedOff,
 } from "./providers.ts";
 
@@ -71,6 +72,17 @@ export const pluginHostProtocol = defineProtocol({
 				repository: z.string(),
 			}),
 			result: discovery,
+		},
+		// What the requests of an agent session that ended after `after` and up
+		// to `until` used, oldest first, read from the agent's own record.
+		"provider.usageLog": {
+			params: z.object({
+				provider: z.string(),
+				session: z.string(),
+				after: z.number(),
+				until: z.number(),
+			}),
+			result: requestUsages,
 		},
 		// Detects a connector and checks its sign-in state anew on each call.
 		"connector.status": {

@@ -1,16 +1,20 @@
 import * as z from "zod";
+import { reportedTokens } from "./agent-events.ts";
 
 // What an agent provider says about its agent (docs/spec/05-agents-chat.md).
 // The plugin host checks what a plugin returns against these.
 
 // What a provider declares in its manifest; the UI hides the rest.
 // `discovery`: it lists the MCP servers and skills its agent loads;
+// `usage-log`: it reads what each request of a session used from the agent's
+// own record (docs/decisions/0107-provider-reads-its-own-usage.md);
 // `mcp-toggling` and `skill-toggling`: its agent leaves out the ones yaa
 // switches off (docs/spec/09-mcp-skills.md).
 export const providerCapability = z.enum([
 	"resume",
 	"effort",
 	"usage",
+	"usage-log",
 	"discovery",
 	"mcp-toggling",
 	"skill-toggling",
@@ -55,6 +59,19 @@ export const discovery = z.strictObject({
 	mcpServers: z.array(discoveredItem),
 	skills: z.array(discoveredItem),
 });
+
+// What one request to a model used, from the agent's own record of a session
+// (docs/decisions/0107-provider-reads-its-own-usage.md).
+export const requestUsage = z.strictObject({
+	// When the request ended, in epoch milliseconds.
+	at: z.number(),
+	// The model that served it, which `Auto` and an orchestrator's subagents
+	// make differ from the one picked.
+	model: z.string().min(1),
+	tokens: reportedTokens,
+});
+
+export const requestUsages = z.array(requestUsage);
 
 // What yaa switches off for one session, by name.
 export const switchedOff = z.strictObject({
@@ -127,4 +144,5 @@ export type ProviderStatus = z.infer<typeof providerStatus>;
 export type ContextLevel = z.infer<typeof contextLevel>;
 export type DiscoveredItem = z.infer<typeof discoveredItem>;
 export type Discovery = z.infer<typeof discovery>;
+export type RequestUsage = z.infer<typeof requestUsage>;
 export type SwitchedOff = z.infer<typeof switchedOff>;

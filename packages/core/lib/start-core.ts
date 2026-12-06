@@ -171,6 +171,7 @@ export const startCore = ({
 		store: usage,
 		branch: git.currentBranch,
 		tokenReport: (provider) => plugins.tokenReport(provider),
+		requestUsage: (provider, request) => plugins.usageLog(provider, request),
 		// Work found interrupted at start is written once git has answered, and
 		// any other ends once a client is there: `server` exists for both.
 		changed: (worktree, project) =>

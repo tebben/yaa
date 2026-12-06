@@ -159,6 +159,7 @@ export const createAgentSessions = ({
 			worktree: chat.worktree,
 			chat: id,
 			provider: chat.provider,
+			agentSession: chat.agentSession,
 			events: chat.events,
 			end: at,
 		});
@@ -199,7 +200,7 @@ export const createAgentSessions = ({
 	// connected yet, and the event log's restart says the same for the
 	// worktree's state (docs/decisions/0028-worktree-state-sources.md).
 	for (const stored of store.all()) {
-		const { id, worktree, provider } = stored;
+		const { id, worktree, provider, agentSession } = stored;
 		const last = WORK_EVENTS.flatMap((types) => store.last(id, types) ?? []);
 		const interrupted = workUnderWay(last);
 		const over: AgentEvent[] = [
@@ -218,6 +219,7 @@ export const createAgentSessions = ({
 				worktree,
 				chat: id,
 				provider,
+				agentSession,
 				events: [...heard, { type: "interrupted" }],
 				end,
 			});

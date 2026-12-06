@@ -7,6 +7,7 @@ export {
 	parsePriceTable,
 	priceOf,
 } from "./lib/usage/price-table.ts";
+export { usageByModel } from "./lib/usage/usage-by-model.ts";
 export {
 	type ChatWork,
 	createUsageRecorder,
