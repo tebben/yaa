@@ -58,7 +58,10 @@ let {
 		aria-current={selected || undefined}
 		onclick={onselect}
 	>
-		<BranchGraph {last} {main} {busy} state={state ?? "idle"} />
+		<BranchGraph {last} {busy} state={state ?? "idle"} />
+		{#if state}
+			<span class="sr-only">{stateBadges[state].label}:</span>
+		{/if}
 		<!-- Two fonts on one baseline, which centring each would not give. The
 		     smaller one has no line height, so the branch stays where it is. -->
 		<span class="flex min-w-0 flex-1 items-baseline">

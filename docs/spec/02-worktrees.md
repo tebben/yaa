@@ -20,7 +20,7 @@ A project is a git repository added by folder, chosen with the system's folder p
 
 **State**
 
-State is derived from events, not polled, and shown as a badge in the left menu (the colour of the worktree's node in the tree), in the footer (the open worktree's) and, from M4, in the project overview. Core writes those events to an append-only event log in SQLite, so the derived state is the same after a restart.
+State is derived from events, not polled, and shown as a badge in the left menu (the glyph and colour of the worktree's node in the tree, one shape per state: `docs/design/ui.md`, State colours and glyphs), in the footer (the open worktree's) and, from M4, in the project overview. Core writes those events to an append-only event log in SQLite, so the derived state is the same after a restart.
 
 | State | Set by | Meaning |
 | --- | --- | --- |

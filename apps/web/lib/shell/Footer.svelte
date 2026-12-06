@@ -7,6 +7,7 @@ import { Button, Icon } from "@yaa/ui";
 import type { Snippet } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import type { UpdateNotice } from "../../update-notice.ts";
+import StateGlyph from "../StateGlyph.svelte";
 import { stateBadges } from "../worktree-state.ts";
 import { stoppedText } from "./stopped-text.ts";
 
@@ -77,9 +78,7 @@ let {
 	{#if state}
 		{@const badge = stateBadges[state]}
 		<span class={["flex shrink-0", badge.text]}>
-			<svg viewBox="0 0 12 12" aria-hidden="true">
-				<circle class={badge.fill} cx="6" cy="6" r="4" />
-			</svg>
+			<StateGlyph {state} />
 			{badge.label}
 		</span>
 	{/if}
