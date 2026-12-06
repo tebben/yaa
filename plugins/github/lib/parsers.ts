@@ -490,6 +490,34 @@ export const parseGhIssueCounts = (
 		: { open: repo.open.totalCount, closed: repo.closed.totalCount };
 };
 
+// `gh label list --json name`: the repository's label names.
+export const parseGhLabels = (stdout: string): string[] =>
+	z
+		.array(z.object({ name: z.string() }))
+		.parse(JSON.parse(stdout))
+		.map(({ name }) => name);
+
+// `gh api …/assignees --jq '.[].login'`: one login a line, pages joined.
+export const parseGhLogins = (stdout: string): string[] =>
+	stdout
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line !== "");
+
+// The `gh issue edit` flags that turn the issue's labels into `wanted`; gh
+// only adds and removes, so it is told the difference.
+export const ghLabelArgs = (
+	current: readonly string[],
+	wanted: readonly string[],
+): string[] => [
+	...wanted
+		.filter((label) => !current.includes(label))
+		.flatMap((label) => ["--add-label", label]),
+	...current
+		.filter((label) => !wanted.includes(label))
+		.flatMap((label) => ["--remove-label", label]),
+];
+
 export const resolveGhIssueId = (input: string): string => {
 	const cleaned = input.trim().replace(/^#/, "");
 	if (!/^\d+$/.test(cleaned)) {

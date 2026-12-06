@@ -11,12 +11,15 @@ import {
 } from "@yaa/plugin-api";
 import {
 	classifyGhError,
+	ghLabelArgs,
 	ghRepoArg,
 	ghReviewPayload,
 	parseGhAuthStatus,
 	parseGhIssueCounts,
 	parseGhIssueDetail,
 	parseGhIssueList,
+	parseGhLabels,
+	parseGhLogins,
 	parseGhPullRequest,
 	parseGhPullRequestList,
 	parseGhReply,
@@ -442,6 +445,50 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 			);
 			return { issue: await getIssue(repo, resolved) };
 		},
+		"issues.labels": async ({ repo }) => ({
+			labels: parseGhLabels(
+				await runGh([
+					"label",
+					"list",
+					"-R",
+					ghRepoArg(repo),
+					"--limit",
+					"500",
+					"--json",
+					"name",
+				]),
+			),
+		}),
+		"issues.setLabels": async ({ repo, key, labels }) => {
+			const resolved = resolveGhIssueId(key);
+			const changes = ghLabelArgs(
+				(await getIssue(repo, resolved)).labels,
+				labels,
+			);
+			if (changes.length > 0) {
+				await runGh([
+					"issue",
+					"edit",
+					resolved,
+					"-R",
+					ghRepoArg(repo),
+					...changes,
+				]);
+			}
+			return { issue: await getIssue(repo, resolved) };
+		},
+		"issues.assignees": async ({ repo }) => ({
+			users: parseGhLogins(
+				await runGh([
+					"api",
+					...hostFlag(repo),
+					"--paginate",
+					`repos/${repo.owner}/${repo.name}/assignees`,
+					"--jq",
+					".[].login",
+				]),
+			),
+		}),
 	};
 
 	return {

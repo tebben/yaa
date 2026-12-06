@@ -81,6 +81,20 @@ export const jiraProtocol = defineProtocol({
 			}),
 			result: z.object({ issue: jiraIssueDetail }),
 		},
+		// Changes the title, the priority or both; a field left out stays.
+		"jira.edit": {
+			params: z.object({
+				key: z.string().min(1),
+				title: z.string().min(1).optional(),
+				priority: z.string().min(1).optional(),
+			}),
+			result: z.object({ issue: jiraIssueDetail }),
+		},
+		// The priorities the ticket's screen allows, in Jira's order.
+		"jira.priorities": {
+			params: z.object({ key: z.string().min(1) }),
+			result: z.object({ priorities: z.array(z.string()) }),
+		},
 		"jira.searchUsers": {
 			params: z.object({
 				query: z.string(),

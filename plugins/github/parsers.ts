@@ -1,5 +1,6 @@
 export {
 	classifyGhError,
+	ghLabelArgs,
 	ghRepoArg,
 	ghReviewPayload,
 	parseGhAuthStatus,
@@ -7,6 +8,8 @@ export {
 	parseGhIssueDetail,
 	parseGhIssueList,
 	parseGhIssueSummary,
+	parseGhLabels,
+	parseGhLogins,
 	parseGhPullRequest,
 	parseGhPullRequestList,
 	parseGhReply,

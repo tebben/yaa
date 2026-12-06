@@ -92,6 +92,8 @@ export const activate: PluginBackend["activate"] = ({
 			"jira.comment": wrap(jira["jira.comment"]),
 			"jira.transition": wrap(jira["jira.transition"]),
 			"jira.assign": wrap(jira["jira.assign"]),
+			"jira.edit": wrap(jira["jira.edit"]),
+			"jira.priorities": wrap(jira["jira.priorities"]),
 			"jira.searchUsers": wrap(jira["jira.searchUsers"]),
 			"jira.listProjects": wrap(jira["jira.listProjects"]),
 		},
@@ -117,6 +119,9 @@ export const activate: PluginBackend["activate"] = ({
 			"issues.setState": wrap(store["issues.setState"]),
 			"issues.assign": wrap(store["issues.assign"]),
 			"issues.edit": wrap(store["issues.edit"]),
+			"issues.labels": wrap(store["issues.labels"]),
+			"issues.setLabels": wrap(store["issues.setLabels"]),
+			"issues.assignees": wrap(store["issues.assignees"]),
 		},
 	});
 };

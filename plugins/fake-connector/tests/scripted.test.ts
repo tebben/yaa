@@ -131,6 +131,13 @@ describe("fake-connector scripted store", () => {
 			description: "Updated body",
 		});
 		expect(edited.issue.title).toBe("Updated title");
+
+		const labelled = await store["issues.setLabels"]({
+			repo,
+			key: "DEMO-1",
+			labels: ["bug"],
+		});
+		expect(labelled.issue.labels).toEqual(["bug"]);
 	});
 });
 

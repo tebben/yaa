@@ -22,6 +22,8 @@ const USERS: readonly JiraUser[] = [
 	{ accountId: "acc-bo", displayName: "Bo Jansen", email: "bo@demo.local" },
 ];
 
+const PRIORITIES = ["Highest", "High", "Medium", "Low", "Lowest"];
+
 const BASE = "https://demo.local/browse";
 const HOUR = 3_600_000;
 
@@ -218,6 +220,17 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 			found.assigneeAccountId = user?.accountId ?? null;
 			found.updatedAt = now();
 			return { issue: read(found) };
+		},
+		"jira.edit": ({ key, title, priority }) => {
+			const found = find(key);
+			if (title !== undefined) found.title = title;
+			if (priority !== undefined) found.priority = priority;
+			found.updatedAt = now();
+			return { issue: read(found) };
+		},
+		"jira.priorities": ({ key }) => {
+			find(key);
+			return { priorities: PRIORITIES };
 		},
 		"jira.searchUsers": ({ query }) => ({
 			users: USERS.filter(({ displayName }) =>

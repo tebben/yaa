@@ -261,6 +261,20 @@ export const parseJiraUsers = (raw: unknown): JiraUser[] =>
 			...(u.emailAddress === undefined ? {} : { email: u.emailAddress }),
 		}));
 
+// `/issue/{key}/editmeta`: the priorities the ticket's edit screen allows,
+// none when the screen has no priority field.
+export const parseJiraPriorities = (raw: unknown): string[] =>
+	z
+		.object({
+			fields: z.object({
+				priority: z
+					.object({ allowedValues: z.array(z.object({ name: z.string() })) })
+					.optional(),
+			}),
+		})
+		.parse(raw)
+		.fields.priority?.allowedValues.map(({ name }) => name) ?? [];
+
 export const parseJiraError = (
 	status: number,
 	bodyText: string,

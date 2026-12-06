@@ -139,6 +139,25 @@ export const gitIssuesProtocol = defineProtocol({
 			}),
 			result: z.object({ issue: issueDetail }),
 		},
+		// The labels the repository defines, which an issue can be given.
+		"issues.labels": {
+			params: z.object({ repo: repoTarget }),
+			result: z.object({ labels: z.array(z.string()) }),
+		},
+		// Gives the issue exactly these labels.
+		"issues.setLabels": {
+			params: z.object({
+				repo: repoTarget,
+				key: z.string().min(1),
+				labels: z.array(z.string().min(1)),
+			}),
+			result: z.object({ issue: issueDetail }),
+		},
+		// The usernames an issue of the repository can be assigned to.
+		"issues.assignees": {
+			params: z.object({ repo: repoTarget }),
+			result: z.object({ users: z.array(z.string()) }),
+		},
 	},
 	events: {},
 });

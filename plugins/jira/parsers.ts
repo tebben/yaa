@@ -7,6 +7,7 @@ export {
 	parseJiraError,
 	parseJiraIssueDetail,
 	parseJiraIssueSummary,
+	parseJiraPriorities,
 	parseJiraUsers,
 	plainTextToAdf,
 	resolveJiraKey,

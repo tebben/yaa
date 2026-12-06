@@ -5,6 +5,7 @@ import {
 	normalizeSiteUrl,
 	parseJiraError,
 	parseJiraIssueDetail,
+	parseJiraPriorities,
 	plainTextToAdf,
 	resolveJiraKey,
 } from "../parsers.ts";
@@ -214,5 +215,18 @@ describe("jira parsers", () => {
 		expect(parseJiraError(401, '{"errorMessages":["Unauthorized"]}').kind).toBe(
 			"auth",
 		);
+	});
+
+	it("reads the priorities the edit screen allows, none without the field", () => {
+		expect(
+			parseJiraPriorities({
+				fields: {
+					priority: {
+						allowedValues: [{ id: "1", name: "High" }, { name: "Low" }],
+					},
+				},
+			}),
+		).toEqual(["High", "Low"]);
+		expect(parseJiraPriorities({ fields: {} })).toEqual([]);
 	});
 });

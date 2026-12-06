@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
 	classifyGhError,
+	ghLabelArgs,
 	ghRepoArg,
 	ghReviewPayload,
 	parseGhAuthStatus,
 	parseGhIssueCounts,
 	parseGhIssueDetail,
+	parseGhLabels,
+	parseGhLogins,
 	parseGhPullRequest,
 	parseGhReply,
 	parseGhReviewComments,
@@ -204,6 +207,20 @@ describe("github parsers", () => {
 		);
 		expect(classifyGhError("gh auth login required", "").kind).toBe("auth");
 		expect(classifyGhError("HTTP 404: Not Found", "").kind).toBe("not-found");
+	});
+
+	it("reads labels and logins and turns a label set into flags", () => {
+		expect(
+			parseGhLabels(JSON.stringify([{ name: "bug" }, { name: "ux" }])),
+		).toEqual(["bug", "ux"]);
+		expect(parseGhLogins("alice\nbob\n\n")).toEqual(["alice", "bob"]);
+		expect(ghLabelArgs(["bug", "ux"], ["ux", "docs"])).toEqual([
+			"--add-label",
+			"docs",
+			"--remove-label",
+			"bug",
+		]);
+		expect(ghLabelArgs(["bug"], ["bug"])).toEqual([]);
 	});
 });
 
