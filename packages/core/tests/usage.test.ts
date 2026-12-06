@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { workUsage } from "../usage.ts";
 
 // Without a cache in the input count.
-const plain = { inputHoldsCache: false };
+const plain = { inputHoldsCache: false, cumulative: false };
 const prompt: AgentEvent = {
 	type: "prompt",
 	text: "go",
@@ -64,7 +64,11 @@ describe("workUsage of a turn", () => {
 		const tokens = (
 			reported: Parameters<typeof end>[0],
 			inputHoldsCache: boolean,
-		) => workUsage([prompt, end(reported)], 2000, { inputHoldsCache })?.tokens;
+		) =>
+			workUsage([prompt, end(reported)], 2000, {
+				inputHoldsCache,
+				cumulative: false,
+			})?.tokens;
 		expect(
 			tokens(
 				{ input: 10, output: 20, total: 135, cacheRead: 100, cacheWrite: 5 },
@@ -101,13 +105,97 @@ describe("workUsage of a turn", () => {
 	it("counts no tokens for a report short of its own parts", () => {
 		const report = { input: 50, output: 20, total: 70, cacheRead: 100 };
 		expect(
-			workUsage([prompt, end(report)], 2000, { inputHoldsCache: true }),
+			workUsage([prompt, end(report)], 2000, {
+				inputHoldsCache: true,
+				cumulative: false,
+			}),
 		).toMatchObject({ tokens: undefined, agentTime: 1000 });
 		expect(
-			workUsage([prompt, end({ ...report, thought: 30 })], 2000, {
-				inputHoldsCache: false,
-			})?.tokens,
+			workUsage([prompt, end({ ...report, thought: 30 })], 2000, plain)?.tokens,
 		).toBeUndefined();
+	});
+
+	// Copilot CLI reports the session so far at every turn's end, from real
+	// turns (docs/decisions/0106-cumulative-token-report.md).
+	describe("for an agent that reports the session so far", () => {
+		const session = { inputHoldsCache: true, cumulative: true };
+		const first = {
+			input: 115,
+			output: 20,
+			total: 135,
+			thought: 8,
+			cacheRead: 100,
+			cacheWrite: 5,
+		};
+		const second = {
+			input: 330,
+			output: 50,
+			total: 380,
+			thought: 20,
+			cacheRead: 300,
+			cacheWrite: 10,
+		};
+		const turn = (reported: Parameters<typeof end>[0]): AgentEvent[] => [
+			{ ...prompt, at: 3000 },
+			end(reported, 4000),
+		];
+
+		it("counts a turn's own tokens, the first turn's all of them", () => {
+			const events = [prompt, end(first)];
+			expect(workUsage(events, 2000, session)?.tokens).toEqual({
+				input: 10,
+				output: 12,
+				reasoning: 8,
+				cacheRead: 100,
+				cacheWrite: 5,
+			});
+			expect(
+				workUsage([...events, ...turn(second)], 4000, session)?.tokens,
+			).toEqual({
+				input: 10,
+				output: 18,
+				reasoning: 12,
+				cacheRead: 200,
+				cacheWrite: 5,
+			});
+		});
+
+		it("counts a turn that used nothing as none", () => {
+			const events = [prompt, end(first), ...turn(first)];
+			expect(workUsage(events, 4000, session)?.tokens).toEqual({
+				input: 0,
+				output: 0,
+				reasoning: 0,
+				cacheRead: 0,
+				cacheWrite: 0,
+			});
+		});
+
+		it("counts no tokens for a turn whose counter restarted, and the next from it", () => {
+			const restarted = {
+				input: 40,
+				output: 6,
+				total: 46,
+				cacheRead: 30,
+				cacheWrite: 2,
+			};
+			const next = {
+				input: 90,
+				output: 16,
+				total: 106,
+				cacheRead: 70,
+				cacheWrite: 6,
+			};
+			const events = [prompt, end(first), ...turn(restarted)];
+			expect(workUsage(events, 4000, session)?.tokens).toBeUndefined();
+			expect(
+				workUsage(
+					[...events, { ...prompt, at: 5000 }, end(next, 6000)],
+					6000,
+					session,
+				)?.tokens,
+			).toMatchObject({ cacheRead: 40, cacheWrite: 4 });
+		});
 	});
 
 	it("names the model the agent says, else the one picked", () => {

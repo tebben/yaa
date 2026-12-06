@@ -13,10 +13,11 @@
 					"resume",
 					"effort",
 					"usage",
+					"usage-log",
 					"discovery",
 					"mcp-toggling"
 				],
-				"tokenReport": { "inputHoldsCache": true }
+				"tokenReport": { "inputHoldsCache": true, "cumulative": true }
 			}
 		]
 	}

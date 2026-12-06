@@ -4,6 +4,17 @@ import * as z from "zod";
 // Core turns each agent's ACP messages into these; the chat, worktree state
 // and plugins only ever see them.
 
+// The tokens an agent reports for a turn or a request, as it counts them
+// (docs/decisions/0104-token-buckets.md says how they map to usage).
+export const reportedTokens = z.object({
+	input: z.number(),
+	output: z.number(),
+	total: z.number(),
+	thought: z.number().optional(),
+	cacheRead: z.number().optional(),
+	cacheWrite: z.number().optional(),
+});
+
 const toolKind = z.enum([
 	"read",
 	"edit",
@@ -296,16 +307,7 @@ const events = z.discriminatedUnion("type", [
 	z.object({
 		type: z.literal("turn.end"),
 		stopReason,
-		tokens: z
-			.object({
-				input: z.number(),
-				output: z.number(),
-				total: z.number(),
-				thought: z.number().optional(),
-				cacheRead: z.number().optional(),
-				cacheWrite: z.number().optional(),
-			})
-			.optional(),
+		tokens: reportedTokens.optional(),
 	}),
 	// The turn failed, or the agent process could not be reached.
 	z.object({ type: z.literal("error"), message: z.string() }),

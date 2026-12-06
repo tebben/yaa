@@ -4,13 +4,18 @@
 import type { PluginBackend } from "@yaa/plugin-api";
 import { parseDiscovery } from "./lib/discovery.ts";
 import { parseVersion } from "./lib/parse-cli.ts";
+import { parseUsageLog } from "./lib/usage-log.ts";
 
 const MISSING =
 	"GitHub Copilot CLI was not found. Install it and make sure `copilot` is on the PATH yaa starts with.";
 
+// What an ACP session id looks like; it names a folder in the CLI's state.
+const SESSION_ID = /^[\w-]+$/;
+
 export const activate: PluginBackend["activate"] = ({
 	providers,
 	programs,
+	userFiles,
 }) => {
 	const installed = async () => {
 		const path = await programs.find("copilot");
@@ -58,6 +63,18 @@ export const activate: PluginBackend["activate"] = ({
 				list(cwd, "skill"),
 			]);
 			return parseDiscovery({ mcpServers, skills });
+		},
+		// What each request of the session used, which the CLI writes to its own
+		// state as it goes (docs/decisions/0107-provider-reads-its-own-usage.md).
+		// A session with no record, such as one the user deleted, has no requests.
+		async usageLog({ session, after, until }) {
+			if (!SESSION_ID.test(session)) {
+				throw new Error(`${session} is not a Copilot session id`);
+			}
+			const text = await userFiles.read(
+				`~/.copilot/session-state/${session}/events.jsonl`,
+			);
+			return text === undefined ? [] : parseUsageLog(text, after, until);
 		},
 		// It takes no list of skills to leave out
 		// (docs/decisions/0040-switching-mcp-servers-and-skills.md).

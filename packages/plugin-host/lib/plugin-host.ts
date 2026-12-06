@@ -21,7 +21,7 @@ import {
 	resultSchema,
 	safeParse,
 } from "@yaa/contracts/protocol";
-import { detection, discovery } from "@yaa/contracts/providers";
+import { detection, discovery, requestUsages } from "@yaa/contracts/providers";
 import { createServer, type Handlers } from "@yaa/contracts/server";
 import type {
 	AgentProvider,
@@ -150,6 +150,13 @@ export const startPluginHost = (port: Port) => {
 					throw new Error(`Provider ${id} lists no MCP servers or skills`);
 				}
 				return discovery.parse(await discover({ cwd, repository }));
+			},
+			"provider.usageLog": async ({ provider: id, session, after, until }) => {
+				const { usageLog } = provider(id);
+				if (usageLog === undefined) {
+					throw new Error(`Provider ${id} reads no usage of its sessions`);
+				}
+				return requestUsages.parse(await usageLog({ session, after, until }));
 			},
 			"connector.status": ({ connector: id }) =>
 				connectorStatusOf(connector(id)),

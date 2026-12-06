@@ -617,6 +617,24 @@ export const createPluginManager = ({
 				.client()
 				.request("provider.discover", { provider, ...folders });
 		},
+		// What the requests of the provider's agent session, which ended after
+		// `after` and up to `until`, used according to the agent's own record;
+		// undefined when the provider declares no `usage-log`.
+		async usageLog(
+			provider: string,
+			request: { session: string; after: number; until: number },
+		) {
+			const declared = providers
+				.get(provider)
+				?.contributes.providers.find(({ id }) => id === provider);
+			if (declared?.capabilities.includes("usage-log") !== true) {
+				return undefined;
+			}
+			await providing(provider);
+			return host
+				.client()
+				.request("provider.usageLog", { provider, ...request });
+		},
 		// The command that starts a provider's agent in the folder, with what
 		// yaa switches off.
 		async launchAgent(

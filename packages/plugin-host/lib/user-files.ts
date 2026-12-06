@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { PluginContext } from "@yaa/plugin-api";
 
 const resolved = (path: string) => {
@@ -18,7 +19,7 @@ const missing = (error: unknown) =>
 	(error.code === "ENOENT" || error.code === "ENOTDIR");
 
 // A plugin's read-only way to files outside the worktrees, such as an
-// agent's own configuration.
+// agent's own configuration or its database.
 export const createUserFilesApi = (): PluginContext["userFiles"] => ({
 	async read(path) {
 		try {
@@ -26,6 +27,23 @@ export const createUserFilesApi = (): PluginContext["userFiles"] => ({
 		} catch (error) {
 			if (missing(error)) return undefined;
 			throw error;
+		}
+	},
+	async query(path, sql) {
+		const file = resolved(path);
+		const found = await stat(file).then(
+			() => true,
+			(error: unknown) => {
+				if (missing(error)) return false;
+				throw error;
+			},
+		);
+		if (!found) return undefined;
+		const db = new DatabaseSync(file, { readOnly: true });
+		try {
+			return db.prepare(sql).all();
+		} finally {
+			db.close();
 		}
 	},
 	async readDir(path) {

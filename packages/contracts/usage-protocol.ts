@@ -10,6 +10,9 @@ const count = z.number().int().nonnegative();
 export const tokenReport = z.strictObject({
 	// Its input count holds the cache reads and writes, which are taken out.
 	inputHoldsCache: z.boolean().default(false),
+	// Its report of a turn counts the session so far, not the turn, so the
+	// previous turn's report is taken out.
+	cumulative: z.boolean().default(false),
 });
 
 // Tokens summed over turns, meaning the same for every agent and not
