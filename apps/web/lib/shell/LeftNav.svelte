@@ -43,7 +43,7 @@ let {
 	class="relative col-start-1 row-span-2 row-start-1 flex min-h-0 min-w-0 flex-col border-r border-border bg-menu"
 	style:--spacing-menu={`${menuWidth.value}px`}
 >
-	<div class="flex h-header shrink-0 items-center">
+	<div class="flex h-header shrink-0 items-center border-b border-border">
 		{#if menuVisible}
 			<span
 				class="pl-3 pb-0.5 text-wordmark leading-none font-semibold tracking-[-0.035em] text-text select-none"

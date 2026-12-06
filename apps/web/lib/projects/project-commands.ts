@@ -158,7 +158,7 @@ export const projectCommands = ({
 		id: "menu.leaveSearch",
 		when: "focus.region == menu && inputFocus && section.id == projects",
 		run: () => {
-			projects.query = "";
+			projects.closeSearch();
 			highlight();
 			projects.focusTree();
 		},

@@ -18,21 +18,38 @@ const split = (project: Project, worktrees: readonly Worktree[]) => ({
 const matches = (query: string, text: string) =>
 	fuzzyFind(query, text) !== undefined;
 
+// Whether the query is found in the text as one unbroken piece, which is
+// what naming a project looks like. Characters spread over a long name, such
+// as "sear" over "parser-playground", match any text and say nothing.
+const named = (query: string, text: string) => {
+	const found = fuzzyFind(query, text);
+	return (
+		found !== undefined &&
+		found.positions.every(
+			(at, index) =>
+				index === 0 || at === (found.positions[index - 1] ?? 0) + 1,
+		)
+	);
+};
+
 // The tree for the search query, in list order: a project whose name
-// matches keeps all its worktrees; otherwise it stays only for the
-// worktrees whose branch matches. An empty query keeps everything.
+// contains it keeps all its worktrees; any other stays for the worktrees
+// whose branch matches, and for its own name when that matches only as
+// spread characters. An empty query keeps everything.
 export const filterTree = (
 	query: string,
 	projects: readonly Project[],
 ): TreeProject[] =>
 	projects.flatMap((project) => {
-		if (matches(query, project.name)) {
+		if (named(query, project.name)) {
 			return [split(project, project.worktrees)];
 		}
 		const worktrees = project.worktrees.filter(({ branch }) =>
 			matches(query, branch),
 		);
-		return worktrees.length > 0 ? [split(project, worktrees)] : [];
+		return worktrees.length > 0 || matches(query, project.name)
+			? [split(project, worktrees)]
+			: [];
 	});
 
 // The place if its project, and its worktree when it names one, are still
