@@ -18,7 +18,7 @@
 	--radius-composer: 12px;
 	--radius-bubble: 18px;
 	--radius-overlay: 10px;
-	--radius-panel: 8px;
+	--radius-panel: 10px;
 	--radius-control: 6px;
 	--radius-chip: 4px;
 	--shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.45);
@@ -33,7 +33,7 @@
 	--spacing-3_5: 14px;
 	--spacing-4_5: 18px;
 	--spacing-row: 24px;
-	--spacing-panel-gap: 8px;
+	--spacing-panel-gap: 4px;
 	--spacing-focus-top: 1px;
 	--spacing-focus-side: 1px;
 	--spacing-kbd: 20px;

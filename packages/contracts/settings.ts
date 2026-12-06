@@ -106,7 +106,7 @@ export const coreSettings = {
 	"appearance.panelGap": numberSetting({
 		title: "Panel spacing",
 		description: "The gap between panels. 0 puts them edge to edge.",
-		default: 8,
+		default: 4,
 		min: 0,
 		max: 24,
 		step: 2,
@@ -115,7 +115,7 @@ export const coreSettings = {
 	"appearance.panelRadius": numberSetting({
 		title: "Panel rounding",
 		description: "The radius of the panels' corners. 0 makes them square.",
-		default: 8,
+		default: 10,
 		min: 0,
 		max: 16,
 		step: 2,
