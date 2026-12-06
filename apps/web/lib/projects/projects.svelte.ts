@@ -7,6 +7,7 @@ import type { Disposable } from "@yaa/contracts/protocol";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import type { ProjectSnapshot, SectionProjectsState } from "@yaa/plugin-api/ui";
 import { arrive, editField, focusableItems } from "@yaa/ui/focus";
+import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import type { CoreClient } from "../core-connection.ts";
 import type { Crumb } from "../shell/index.ts";
@@ -44,6 +45,9 @@ export const createProjects = ({
 	// The status of the open worktree, once core answers.
 	let status = $state.raw<{ id: string; value: BranchStatus }>();
 	let query = $state("");
+	// The search field shows from its command until it is cleared or left
+	// empty.
+	let searchOpened = $state(false);
 	let collapsed = $state.raw<ReadonlySet<string>>(new Set());
 	// The projects whose settled worktrees show; none at first.
 	let settledShown = $state.raw<ReadonlySet<string>>(new Set());
@@ -251,10 +255,24 @@ export const createProjects = ({
 				treeList = undefined;
 			};
 		}) satisfies Attachment<HTMLElement>,
-		focusSearch() {
+		get searchShown() {
+			return searchOpened;
+		},
+		async focusSearch() {
+			searchOpened = true;
+			await tick();
 			if (searchField === undefined) return;
 			editField(searchField, { focusVisible: true });
 			searchField.select();
+		},
+		// Clears the search and hides its field.
+		closeSearch() {
+			query = "";
+			searchOpened = false;
+		},
+		// Focus left the search field: an empty one goes.
+		searchLeft() {
+			if (query.trim() === "") searchOpened = false;
 		},
 		// The first row of the tree, or the search field when the tree is empty.
 		focusTree() {

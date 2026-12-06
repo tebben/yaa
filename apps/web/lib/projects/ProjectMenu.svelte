@@ -7,8 +7,8 @@ import ProjectTree from "./ProjectTree.svelte";
 import type { ProjectsController } from "./projects.svelte.ts";
 import type { WorktreesController } from "./worktrees.svelte.ts";
 
-// The left menu's content: the add button, the search field, and the
-// project tree it filters.
+// The left menu's content: the search and add buttons, the search field while
+// it shows, and the project tree it filters.
 let {
 	projects,
 	worktrees,
@@ -24,30 +24,40 @@ let {
 
 <div class="flex h-control items-center justify-between pr-1.5 pl-3">
 	<h2 class="text-xs tracking-wide text-text-muted uppercase">Projects</h2>
-	<IconButton
-		icon={Plus}
-		label="Add project"
-		shortcut={addShortcut}
-		onclick={projects.add}
-	/>
-</div>
-<search>
-	<form
-		class="mx-3 mt-1 mb-2"
-		onsubmit={(event) => {
-			event.preventDefault();
-			projects.focusTree();
-		}}
-	>
-		<TextField
+	<span class="flex items-center">
+		<IconButton
 			icon={Search}
-			placeholder="Search"
-			aria-label="Search projects"
-			bind:value={() => projects.query, (text) => (projects.query = text)}
-			{@attach projects.searchField}
+			label="Search projects"
+			onclick={projects.focusSearch}
 		/>
-	</form>
-</search>
+		<IconButton
+			icon={Plus}
+			label="Add project"
+			shortcut={addShortcut}
+			onclick={projects.add}
+		/>
+	</span>
+</div>
+{#if projects.searchShown}
+	<search>
+		<form
+			class="mx-3 mt-1 mb-2"
+			onsubmit={(event) => {
+				event.preventDefault();
+				projects.focusTree();
+			}}
+			onfocusout={projects.searchLeft}
+		>
+			<TextField
+				icon={Search}
+				placeholder="Search"
+				aria-label="Search projects"
+				bind:value={() => projects.query, (text) => (projects.query = text)}
+				{@attach projects.searchField}
+			/>
+		</form>
+	</search>
+{/if}
 <div class="min-h-0 flex-1 overflow-y-auto">
 	<ProjectTree {projects} {worktrees} {badgeOf} />
 	{#if projects.projects.length === 0}
