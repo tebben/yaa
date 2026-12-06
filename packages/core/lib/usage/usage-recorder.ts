@@ -1,5 +1,6 @@
 import type { AgentEvent } from "@yaa/contracts/agent-events";
 import { errorData, type Logger } from "@yaa/contracts/log";
+import type { TokenReport } from "@yaa/contracts/usage-protocol";
 import type { UsageStore } from "../storage/usage-store.ts";
 import { workUsage } from "./work-usage.ts";
 
@@ -17,6 +18,8 @@ type UsageRecorderOptions = {
 	store: Pick<UsageStore, "add" | "owner">;
 	// The branch checked out in a folder; rejects when it is on none.
 	branch(path: string): Promise<string>;
+	// How the provider's agent reports its tokens.
+	tokenReport(provider: string): TokenReport;
 	// A worktree's usage grew.
 	changed(worktree: string, project: string): void;
 	log: Logger;
@@ -26,6 +29,7 @@ type UsageRecorderOptions = {
 export const createUsageRecorder = ({
 	store,
 	branch,
+	tokenReport,
 	changed,
 	log,
 }: UsageRecorderOptions) => ({
@@ -33,7 +37,7 @@ export const createUsageRecorder = ({
 	// are read before this first waits.
 	async record({ worktree, chat, provider, events, end }: ChatWork) {
 		try {
-			const used = workUsage(events, end);
+			const used = workUsage(events, end, tokenReport(provider));
 			if (used === undefined) return;
 			// Read at once: the worktree may be removed before git answers.
 			const owner = store.owner(worktree);

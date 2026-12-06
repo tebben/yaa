@@ -1,10 +1,12 @@
 import type { Project } from "@yaa/contracts/projects";
-import type {
-	ProjectWorktreeUsage,
-	UsageGroup,
-} from "@yaa/contracts/usage-protocol";
+import type { ProjectWorktreeUsage } from "@yaa/contracts/usage-protocol";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
-import { totalUsage, type UsageFigures } from "./figures.ts";
+import {
+	figuresOf,
+	totalTokens,
+	totalUsage,
+	type UsageFigures,
+} from "./figures.ts";
 
 export type RangeKey = "7d" | "30d" | "all";
 
@@ -29,6 +31,14 @@ export const stateLabels: Record<WorktreeState, string> = {
 	idle: "Idle",
 };
 
+// What a row's state dot says on hover.
+export const statusLabel = (row: WorktreeOverviewRow): string =>
+	row.state !== undefined
+		? stateLabels[row.state]
+		: row.kind === "settled"
+			? "Settled"
+			: "Removed";
+
 export type WorktreeRowKind = "open" | "settled" | "removed";
 
 export type WorktreeOverviewRow = {
@@ -41,6 +51,9 @@ export type WorktreeOverviewRow = {
 	state: WorktreeState | undefined;
 	lastEnded: number | undefined;
 	usage: UsageFigures | undefined;
+	// What the details show; the folder is undefined for a removed worktree.
+	entry: ProjectWorktreeUsage | undefined;
+	path: string | undefined;
 };
 
 const tierOrder: Record<WorktreeRowKind, number> = {
@@ -49,14 +62,27 @@ const tierOrder: Record<WorktreeRowKind, number> = {
 	removed: 2,
 };
 
-// Totals by provider and model across all worktrees in the range, the most
-// agent time first.
+// Figures of one model of one provider.
+export type ModelFigures = UsageFigures & {
+	provider: string;
+	model: string | null;
+};
+
+// The costliest first; models without a price follow by their tokens.
+export const heaviestFirst = (a: ModelFigures, b: ModelFigures): number =>
+	(b.cost ?? -1) - (a.cost ?? -1) ||
+	(b.tokens ? totalTokens(b.tokens) : 0) -
+		(a.tokens ? totalTokens(a.tokens) : 0) ||
+	a.provider.localeCompare(b.provider) ||
+	(a.model ?? "").localeCompare(b.model ?? "");
+
+// Totals by provider and model across all worktrees in the range.
 export const groupByModel = (
 	worktrees: readonly ProjectWorktreeUsage[],
-): UsageGroup[] => {
+): ModelFigures[] => {
 	const byKey = new Map<
 		string,
-		{ provider: string; model: string | null; parts: UsageGroup[] }
+		{ provider: string; model: string | null; parts: UsageFigures[] }
 	>();
 	for (const worktree of worktrees) {
 		for (const group of worktree.groups) {
@@ -66,10 +92,10 @@ export const groupByModel = (
 				byKey.set(key, {
 					provider: group.provider,
 					model: group.model,
-					parts: [group],
+					parts: [figuresOf(group)],
 				});
 			} else {
-				existing.parts.push(group);
+				existing.parts.push(figuresOf(group));
 			}
 		}
 	}
@@ -79,12 +105,7 @@ export const groupByModel = (
 			model,
 			...totalUsage(parts),
 		}))
-		.sort(
-			(a, b) =>
-				b.agentTime - a.agentTime ||
-				a.provider.localeCompare(b.provider) ||
-				(a.model ?? "").localeCompare(b.model ?? ""),
-		);
+		.sort(heaviestFirst);
 };
 
 // Every worktree of the project — open, settled and removed with usage in the
@@ -112,7 +133,9 @@ export const worktreeRows = (
 				kind,
 				state: worktree.settled ? undefined : (states[worktree.id] ?? "idle"),
 				lastEnded: found?.lastEnded,
-				usage: found && totalUsage(found.groups),
+				usage: found && totalUsage(found.groups.map(figuresOf)),
+				entry: found,
+				path: worktree.path,
 			} satisfies WorktreeOverviewRow,
 		};
 	});
@@ -128,7 +151,9 @@ export const worktreeRows = (
 				kind: "removed" as const,
 				state: undefined,
 				lastEnded: entry.lastEnded,
-				usage: totalUsage(entry.groups),
+				usage: totalUsage(entry.groups.map(figuresOf)),
+				entry,
+				path: undefined,
 			} satisfies WorktreeOverviewRow,
 		}));
 

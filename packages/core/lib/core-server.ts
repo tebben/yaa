@@ -36,6 +36,7 @@ import type { ViewStore } from "./storage/view-store.ts";
 import { createTerminalRequests } from "./terminals/terminal-requests.ts";
 import type { Terminals } from "./terminals/terminals.ts";
 import type { Updates } from "./updates/updates.ts";
+import type { PriceSource } from "./usage/price-source.ts";
 import { createUsageRequests } from "./usage/usage-requests.ts";
 
 export type CoreServerOptions = {
@@ -47,6 +48,7 @@ export type CoreServerOptions = {
 	overview: OverviewStore;
 	pluginProjectStore: PluginProjectStore;
 	usage: UsageStore;
+	prices: PriceSource;
 	place: PlaceStore;
 	menu: MenuStore;
 	pluginAppStore: PluginAppStore;
@@ -77,6 +79,7 @@ export const createCoreServer = ({
 	overview,
 	pluginProjectStore,
 	usage,
+	prices,
 	place,
 	menu,
 	pluginAppStore,
@@ -121,7 +124,7 @@ export const createCoreServer = ({
 			...createReviewRequests(reviews, generate),
 			...worktreeRequests,
 			...gitRequests,
-			...createUsageRequests(usage),
+			...createUsageRequests(usage, prices),
 			...createConnectorRequests(connectors),
 			"logs.recent": () => recentLogs.list(),
 			"updates.get": () => ({ state: updates.state() }),

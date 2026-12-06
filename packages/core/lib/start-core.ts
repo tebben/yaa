@@ -64,6 +64,7 @@ import { createUsageStore } from "./storage/usage-store.ts";
 import { createViewStore } from "./storage/view-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
 import { createUpdates } from "./updates/updates.ts";
+import { createPriceSource } from "./usage/price-source.ts";
 import { createUsageRecorder } from "./usage/usage-recorder.ts";
 
 export type CoreOptions = {
@@ -159,9 +160,14 @@ export const startCore = ({
 		home: homedir(),
 	});
 	const usage = createUsageStore(db);
+	const prices = createPriceSource({
+		file: join(dataDir, "model-prices.json"),
+		log,
+	});
 	const usageRecorder = createUsageRecorder({
 		store: usage,
 		branch: git.currentBranch,
+		tokenReport: (provider) => plugins.tokenReport(provider),
 		// Work found interrupted at start is written once git has answered, and
 		// any other ends once a client is there: `server` exists for both.
 		changed: (worktree, project) =>
@@ -544,6 +550,7 @@ export const startCore = ({
 		overview: createOverviewStore(db),
 		pluginProjectStore: createPluginProjectStore(db),
 		usage,
+		prices,
 		place: createPlaceStore(db),
 		menu: createMenuStore(db),
 		pluginAppStore,

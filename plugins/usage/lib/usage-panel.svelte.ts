@@ -1,43 +1,40 @@
-import { errorMessage } from "@yaa/contracts/errors";
 import { modelName } from "@yaa/contracts/model-name";
 import type { ProjectPanelContext } from "@yaa/plugin-api/ui";
-import { SvelteMap } from "svelte/reactivity";
-import { formatTime, tokenSummary, totalUsage } from "./figures.ts";
+import {
+	formatCost,
+	formatCount,
+	formatTime,
+	totalTokens,
+	totalUsage,
+} from "./figures.ts";
 import { groupByModel } from "./overview.ts";
 import { createProjectUsageState } from "./project-usage-state.svelte.ts";
+import { createProviderTitles } from "./provider-titles.svelte.ts";
 
 export const createUsagePanel = (panel: ProjectPanelContext) => {
 	const usage = createProjectUsageState(panel, "usageRange");
-	const titles = new SvelteMap<string, string>();
-	let providerProblem = $state<string>();
-
-	panel.providers().then(
-		(listed) => {
-			for (const { id, title } of listed) titles.set(id, title);
-		},
-		(reason: unknown) => {
-			providerProblem = errorMessage(reason);
-		},
-	);
+	const providers = createProviderTitles(panel.providers);
 
 	const groups = $derived(groupByModel(usage.worktrees));
 	const total = $derived(totalUsage(groups));
+	const count = (value: number | null | undefined) =>
+		value === undefined || value === null ? "—" : formatCount(value);
 	const items = $derived(
 		groups.map((group) => {
-			const provider = titles.get(group.provider) ?? group.provider;
 			const share =
-				total.agentTime > 0
-					? `${Math.max(2, Math.round((group.agentTime / total.agentTime) * 100))}%`
-					: "0%";
+				total.cost !== null && total.cost > 0 && group.cost !== null
+					? Math.round((group.cost / total.cost) * 100)
+					: 0;
 			return {
 				key: JSON.stringify([group.provider, group.model]),
-				name:
-					group.model === null
-						? provider
-						: `${provider} · ${modelName(group.model)}`,
-				time: formatTime(group.agentTime),
-				tokens: tokenSummary(group.tokens) ?? "No token counts reported",
-				share,
+				model: group.model === null ? "Unknown model" : modelName(group.model),
+				provider: providers.title(group.provider),
+				input: count(group.tokens?.input),
+				output: count(group.tokens?.output),
+				total: count(group.tokens && totalTokens(group.tokens)),
+				cost: formatCost(group),
+				unpriced: group.unpriced,
+				share: `${share}%`,
 			};
 		}),
 	);
@@ -53,14 +50,26 @@ export const createUsagePanel = (panel: ProjectPanelContext) => {
 		get items() {
 			return items;
 		},
-		get totalTime() {
-			return formatTime(total.agentTime);
+		get cost() {
+			return formatCost(total);
 		},
-		get totalTokens() {
-			return tokenSummary(total.tokens);
+		get unpriced() {
+			return total.unpriced;
+		},
+		// The four tiles under the cost.
+		get tiles() {
+			return [
+				{
+					label: "Total tokens",
+					value: count(total.tokens && totalTokens(total.tokens)),
+				},
+				{ label: "Agent time", value: formatTime(total.agentTime) },
+				{ label: "Input", value: count(total.tokens?.input) },
+				{ label: "Output", value: count(total.tokens?.output) },
+			];
 		},
 		get problem() {
-			return usage.problem ?? providerProblem;
+			return usage.problem ?? providers.problem;
 		},
 	};
 };

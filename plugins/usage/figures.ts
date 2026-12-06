@@ -1,7 +1,11 @@
 export {
+	cacheHit,
+	figuresOf,
+	formatCost,
 	formatCount,
 	formatTime,
 	tokenSummary,
+	totalTokens,
 	totalUsage,
 	type UsageFigures,
 	usageDetail,

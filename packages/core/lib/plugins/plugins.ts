@@ -18,6 +18,7 @@ import type {
 import type { PluginBuild } from "@yaa/contracts/process-control";
 import type { SwitchedOff } from "@yaa/contracts/providers";
 import type { Caller, Handlers } from "@yaa/contracts/server";
+import { tokenReport } from "@yaa/contracts/usage-protocol";
 import { type AgentLaunch, nodeLaunch } from "../agents/agent-launch.ts";
 import { loadWatcher } from "./load-watcher.ts";
 import { createPluginHostSupervisor } from "./plugin-host-supervisor.ts";
@@ -590,6 +591,15 @@ export const createPluginManager = ({
 			providers
 				.get(provider)
 				?.contributes.providers.find(({ id }) => id === provider)?.login,
+		// How the provider's agent reports its tokens.
+		tokenReport(provider: string) {
+			return (
+				providers
+					.get(provider)
+					?.contributes.providers.find(({ id }) => id === provider)
+					?.tokenReport ?? tokenReport.parse({})
+			);
+		},
 		permissionModes(provider: string) {
 			return providers
 				.get(provider)

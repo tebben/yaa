@@ -49,12 +49,23 @@ const entry = (
 	branch,
 	removed,
 	lastEnded,
+	firstStarted: lastEnded - 1000,
+	turns: 1,
+	longestTurn: 1000,
+	chats: 1,
 	groups: [
 		{
 			provider: "claude",
 			model: "claude-sonnet-4-5",
 			agentTime: 1000,
-			tokens: { input: 10, cached: 50, output: 5 },
+			tokens: {
+				input: 10,
+				output: 5,
+				reasoning: null,
+				cacheRead: 50,
+				cacheWrite: 0,
+			},
+			cost: 0.5,
 		},
 	],
 });
@@ -72,21 +83,42 @@ describe("range helpers", () => {
 });
 
 describe("groupByModel", () => {
-	it("sums usage by provider and model across worktrees, most agent time first", () => {
+	it("sums usage by provider and model across worktrees, the costliest first, unpriced last", () => {
+		const stats = { firstStarted: 0, turns: 1, longestTurn: 1, chats: 1 };
 		const groups = groupByModel([
 			{
 				worktree: "a",
 				branch: "main",
 				removed: false,
 				lastEnded: 200,
+				...stats,
 				groups: [
 					{
 						provider: "claude",
 						model: "m1",
 						agentTime: 500,
-						tokens: { input: 10, cached: 20, output: 5 },
+						tokens: {
+							input: 10,
+							output: 5,
+							reasoning: null,
+							cacheRead: 20,
+							cacheWrite: 0,
+						},
+						cost: 1,
 					},
-					{ provider: "copilot", model: "m2", agentTime: 900, tokens: null },
+					{
+						provider: "copilot",
+						model: "m2",
+						agentTime: 900,
+						tokens: {
+							input: 1,
+							output: 1,
+							reasoning: null,
+							cacheRead: 0,
+							cacheWrite: 0,
+						},
+						cost: null,
+					},
 				],
 			},
 			{
@@ -94,12 +126,20 @@ describe("groupByModel", () => {
 				branch: "feat",
 				removed: false,
 				lastEnded: 300,
+				...stats,
 				groups: [
 					{
 						provider: "claude",
 						model: "m1",
 						agentTime: 700,
-						tokens: { input: 30, cached: 40, output: 15 },
+						tokens: {
+							input: 30,
+							output: 15,
+							reasoning: null,
+							cacheRead: 40,
+							cacheWrite: 0,
+						},
+						cost: 2,
 					},
 				],
 			},
@@ -109,9 +149,30 @@ describe("groupByModel", () => {
 				provider: "claude",
 				model: "m1",
 				agentTime: 1200,
-				tokens: { input: 40, cached: 60, output: 20 },
+				tokens: {
+					input: 40,
+					output: 20,
+					reasoning: null,
+					cacheRead: 60,
+					cacheWrite: 0,
+				},
+				cost: 3,
+				unpriced: false,
 			},
-			{ provider: "copilot", model: "m2", agentTime: 900, tokens: null },
+			{
+				provider: "copilot",
+				model: "m2",
+				agentTime: 900,
+				tokens: {
+					input: 1,
+					output: 1,
+					reasoning: null,
+					cacheRead: 0,
+					cacheWrite: 0,
+				},
+				cost: null,
+				unpriced: true,
+			},
 		]);
 	});
 });
@@ -138,7 +199,15 @@ describe("worktreeRows", () => {
 		]);
 		expect(rows[0]?.usage).toEqual({
 			agentTime: 1000,
-			tokens: { input: 10, cached: 50, output: 5 },
+			tokens: {
+				input: 10,
+				output: 5,
+				reasoning: null,
+				cacheRead: 50,
+				cacheWrite: 0,
+			},
+			cost: 0.5,
+			unpriced: false,
 		});
 		expect(rows[1]?.usage).toBeUndefined();
 	});

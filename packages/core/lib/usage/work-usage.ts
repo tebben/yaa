@@ -1,5 +1,5 @@
 import type { AgentEvent } from "@yaa/contracts/agent-events";
-import type { UsageTokens } from "@yaa/contracts/usage-protocol";
+import type { TokenReport, UsageTokens } from "@yaa/contracts/usage-protocol";
 
 // What one stretch of an agent's work used, from its chat's events: a turn,
 // or what the agent did on its own between turns
@@ -10,6 +10,8 @@ export type WorkUsage = {
 	agentTime: number;
 	model: string | undefined;
 	tokens: UsageTokens | undefined;
+	// Whether a prompt started it, and not the agent on its own.
+	turn: boolean;
 };
 
 // An agent that says what it does reports a last moment of work after most
@@ -66,17 +68,23 @@ const endedByLast = (events: readonly AgentEvent[]): Stretch | undefined => {
 	return ended;
 };
 
-// Agents differ in whether their input count holds the cache, so the input is
-// what the total, which holds every token once, leaves beside the cache reads
-// and the output (docs/decisions/0087-token-counts.md).
-const usageTokens = ({
-	total,
-	output,
-	cacheRead: cached = 0,
-}: TurnTokens): UsageTokens | undefined => {
-	const input = total - cached - output;
-	// A total short of its own parts says nothing to count.
-	return input < 0 ? undefined : { input, cached, output };
+// The five buckets of a turn's report, as its provider says it maps
+// (docs/decisions/0104-token-buckets.md): the cache comes out of the input
+// where the input holds it, and the reasoning out of the output, which holds
+// it for every agent.
+const usageTokens = (
+	{ input, output, thought, cacheRead = 0, cacheWrite = 0 }: TurnTokens,
+	{ inputHoldsCache }: TokenReport,
+): UsageTokens | undefined => {
+	const tokens = {
+		input: inputHoldsCache ? input - cacheRead - cacheWrite : input,
+		output: output - (thought ?? 0),
+		reasoning: thought ?? null,
+		cacheRead,
+		cacheWrite,
+	};
+	// A report short of its own parts says nothing to count.
+	return tokens.input < 0 || tokens.output < 0 ? undefined : tokens;
 };
 
 // How long, up to `end`, at least one request or question waited for an
@@ -133,6 +141,7 @@ const mayEnd = (event: AgentEvent) =>
 export const workUsage = (
 	events: readonly AgentEvent[],
 	end: number,
+	report: TokenReport,
 ): WorkUsage | undefined => {
 	const last = events.at(-1);
 	// Asked with every event, a streamed reply's included: only one that can
@@ -148,7 +157,8 @@ export const workUsage = (
 		model: model(events, work),
 		tokens:
 			last.type === "turn.end" && last.tokens !== undefined
-				? usageTokens(last.tokens)
+				? usageTokens(last.tokens, report)
 				: undefined,
+		turn: stretch.kind === "turn",
 	};
 };
