@@ -95,6 +95,12 @@ export const projectCommands = ({
 		run: worktrees.pickSettled,
 	},
 	{
+		id: "worktree.states",
+		title: "Show worktree states",
+		category: "Worktree",
+		run: worktrees.showStates,
+	},
+	{
 		id: "worktree.markDone",
 		title: "Mark worktree ready to finish",
 		category: "Worktree",

@@ -6,7 +6,7 @@ import {
 } from "@yaa/contracts/change-requests";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import { RequestBadge } from "@yaa/ui";
-import { stateBadges } from "../worktree-state.ts";
+import { stateBadges, stateHint } from "../worktree-state.ts";
 import BranchGraph from "./BranchGraph.svelte";
 import RowAction from "./RowAction.svelte";
 
@@ -53,7 +53,7 @@ let {
 			selected ? "text-text" : "text-text-soft",
 			busy && "text-text-muted",
 		]}
-		title={state ? `${title}, ${stateBadges[state].hint}` : title}
+		title={state ? `${title}, ${stateHint(state)}` : title}
 		disabled={busy || onselect === undefined}
 		aria-current={selected || undefined}
 		onclick={onselect}
