@@ -103,7 +103,10 @@ export const openProject = async (page: Connection) => {
 	await type(page, "zzz");
 	await waitFor(page, `${MENU}.textContent.includes("Nothing matches")`);
 	await press(page, ESCAPE);
-	await waitFor(page, `${SEARCH}.value === ""`);
+	await waitFor(
+		page,
+		`${SEARCH} === null && ${MENU}.textContent.includes("main")`,
+	);
 	await clickElement(page, menuButton("main"));
 	await waitFor(page, `document.querySelector('[aria-label="Views"]')`);
 };
