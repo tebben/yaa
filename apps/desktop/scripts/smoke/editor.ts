@@ -9,6 +9,8 @@ import {
 	ENTER,
 	ESCAPE,
 	type Key,
+	OPEN_PALETTE,
+	PALETTE,
 	press,
 	SLASH,
 	type,
@@ -91,4 +93,11 @@ export const useEditor = async (page: Connection, repo: string) => {
 		page,
 		`${fileRow("second.ts")}?.classList.contains("yaa-row-selected")`,
 	);
+	await press(page, OPEN_PALETTE);
+	await waitFor(page, PALETTE);
+	await type(page, "Go to Files panel");
+	await press(page, ENTER);
+	await waitFor(page, `document.activeElement === ${fileRow("second.ts")}`);
+	await press(page, ENTER);
+	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);
 };
