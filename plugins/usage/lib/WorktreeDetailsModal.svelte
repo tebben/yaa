@@ -24,6 +24,13 @@ let {
 }: { details: DetailsView; onclose: () => void; onopen: () => void } = $props();
 const row = $derived(details.row);
 const usage = $derived(details.usage);
+const prices = $derived(
+	`Prices: LiteLLM list, refreshed daily${
+		usage && usage.unpriced > 0
+			? ` · ${usage.unpriced} ${usage.unpriced === 1 ? "model" : "models"} unpriced`
+			: ""
+	}`,
+);
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 const tiles = $derived.by(() => {
 	if (usage === undefined) return [];
@@ -137,12 +144,7 @@ const facts = $derived.by(() => {
 		</dl>
 	{/if}
 	<footer>
-		<span
-			>Prices: LiteLLM list, refreshed daily{#if usage && usage.unpriced > 0}
-				· {usage.unpriced}
-				{usage.unpriced === 1 ? "model" : "models"} unpriced
-			{/if}</span
-		>
+		<span>{prices}</span>
 		<span><Kbd keys={["Esc"]} /> close</span>
 	</footer>
 </Modal>

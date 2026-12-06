@@ -23,7 +23,7 @@ const wt = createWorktreesPanel(untrack(() => panel));
 		/>
 	</div>
 	<div class="body">
-		<div class="table">
+		<div class="sheet">
 			<div class="columns" aria-hidden="true">
 				<span></span><span>Worktree</span><span>Request</span>
 				<span class="right">Time</span><span class="right">Input</span>
@@ -99,7 +99,7 @@ const wt = createWorktreesPanel(untrack(() => panel));
 	min-height: 0;
 	overflow: auto;
 }
-.table {
+.sheet {
 	min-width: 40rem;
 }
 .columns,
