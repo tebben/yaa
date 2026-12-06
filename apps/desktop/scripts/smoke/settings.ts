@@ -23,9 +23,9 @@ export const useSettings = async (page: Connection, dataDir: string) => {
 		page,
 		`(${PANEL_GAP}).closest("label").nextElementSibling`,
 	);
-	await waitFor(page, gap("10px"));
+	await waitFor(page, gap("6px"));
 	await poll("the panel spacing in settings.json", async () =>
-		(await readFile(settingsFile, "utf8")).includes('"appearance.panelGap": 10')
+		(await readFile(settingsFile, "utf8")).includes('"appearance.panelGap": 6')
 			? true
 			: undefined,
 	);
@@ -33,7 +33,7 @@ export const useSettings = async (page: Connection, dataDir: string) => {
 		page,
 		`[...document.querySelectorAll('button[aria-label="Reset to default"]')].find((button) => !button.closest(".invisible"))`,
 	);
-	await waitFor(page, gap("8px"));
+	await waitFor(page, gap("4px"));
 	await poll("the panel spacing reset in settings.json", async () =>
 		(await readFile(settingsFile, "utf8")).includes("appearance.panelGap")
 			? undefined
