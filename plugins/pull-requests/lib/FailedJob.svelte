@@ -82,7 +82,7 @@ strong {
 	align-items: center;
 	gap: var(--spacing-1_5);
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .tail {
 	padding: var(--spacing-1_5) var(--spacing-2);
@@ -90,7 +90,7 @@ strong {
 	border-radius: var(--radius-control);
 	background: var(--color-chrome);
 	color: var(--color-text-soft);
-	font: var(--text-3xs) / 17px var(--font-mono);
+	font: var(--text-xs) / 17px var(--font-mono);
 	white-space: pre;
 	text-overflow: ellipsis;
 }
@@ -101,7 +101,7 @@ strong {
 }
 .note {
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	line-height: 17px;
 }
 </style>

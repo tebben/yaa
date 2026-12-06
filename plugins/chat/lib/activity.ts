@@ -99,6 +99,17 @@ export const summarize = (items: readonly ActivityItem[]): string => {
 	].join(" · ");
 };
 
+// Splits a shell command into its executable and softened trailing arguments.
+export const splitCommand = (
+	command: string,
+): { head: string; args: string } => {
+	const normalized = command.replace(/\s+/g, " ").trim();
+	const space = normalized.indexOf(" ");
+	return space === -1
+		? { head: normalized, args: "" }
+		: { head: normalized.slice(0, space), args: normalized.slice(space + 1) };
+};
+
 // How long an item or a group took, from when it started to when it was last
 // heard of; undefined when core stamped no time.
 export const duration = (

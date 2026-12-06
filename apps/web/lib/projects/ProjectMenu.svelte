@@ -31,7 +31,9 @@ let {
 const selected = $derived(projects.selected);
 </script>
 
-<div class="flex h-control items-center justify-between px-1.5">
+<div
+	class="flex h-panel-header shrink-0 items-center justify-between border-b border-border/75 px-1.5"
+>
 	<span class="flex items-center">
 		<IconButton
 			icon={FolderPlus}
@@ -59,7 +61,7 @@ const selected = $derived(projects.selected);
 {#if projects.searchShown}
 	<search>
 		<form
-			class="mx-3 mt-1 mb-2"
+			class="mx-3 mt-2 mb-2"
 			onsubmit={(event) => {
 				event.preventDefault();
 				projects.focusTree();
@@ -76,7 +78,7 @@ const selected = $derived(projects.selected);
 		</form>
 	</search>
 {/if}
-<div class="min-h-0 flex-1 overflow-y-auto">
+<div class="min-h-0 flex-1 overflow-y-auto py-2">
 	<ProjectTree {projects} {worktrees} {badgeOf} {folderIcons} />
 	{#if projects.projects.length === 0}
 		<p class="px-3 py-1 text-text-muted">No projects yet.</p>

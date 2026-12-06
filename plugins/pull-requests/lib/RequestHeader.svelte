@@ -134,7 +134,7 @@ const answers = $derived(
 	border-radius: 9px;
 	background: var(--color-pressed);
 	color: var(--color-text-soft);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	font-weight: var(--font-weight-medium);
 	line-height: 18px;
 }
@@ -157,7 +157,7 @@ const answers = $derived(
 	padding-left: calc(var(--spacing-4) + var(--spacing-2));
 	overflow: hidden;
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	white-space: nowrap;
 }
 .mono {
@@ -184,7 +184,7 @@ dt {
 	flex: none;
 	width: 3.5rem;
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	font-weight: var(--font-weight-medium);
 	line-height: 18px;
 	text-transform: uppercase;
@@ -207,7 +207,7 @@ dd :global(svg) {
 }
 small {
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	line-height: 16px;
 }
 .bad {

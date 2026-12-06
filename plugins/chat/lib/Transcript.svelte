@@ -37,7 +37,7 @@ $effect(() => view.scrolls(follow));
 			onresize={follow.resized}
 		>
 			{#snippet children(block, index)}
-				<div class="entry">
+				<div class={["entry", { tail: index === laidOut.length - 1 }]}>
 					<Entry
 						{block}
 						{view}
@@ -70,10 +70,22 @@ $effect(() => view.scrolls(follow));
 	min-height: 0;
 }
 
+.transcript::after {
+	content: "";
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	height: var(--spacing-3);
+	background: linear-gradient(to top, var(--color-surface), transparent);
+	pointer-events: none;
+}
+
 .scroll-end {
 	position: absolute;
 	bottom: var(--spacing-2);
 	left: 50%;
+	z-index: 1;
 	transform: translateX(-50%);
 }
 
@@ -111,5 +123,9 @@ $effect(() => view.scrolls(follow));
 .entry {
 	padding: var(--spacing-1_5) var(--spacing-4);
 	user-select: text;
+}
+
+.entry.tail {
+	padding-bottom: var(--spacing-4);
 }
 </style>

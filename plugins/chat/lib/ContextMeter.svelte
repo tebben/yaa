@@ -37,7 +37,7 @@ let { summary }: { summary: NonNullable<ReturnType<typeof contextSummary>> } =
 	min-width: var(--spacing-control);
 	height: var(--spacing-control);
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -54,10 +54,15 @@ circle {
 }
 
 .track {
-	stroke: var(--color-border-strong);
+	stroke: color-mix(
+		in srgb,
+		var(--color-text-muted) 45%,
+		var(--color-border-strong)
+	);
 }
 
 .used {
 	stroke: var(--color-accent);
+	stroke-linecap: round;
 }
 </style>

@@ -45,7 +45,7 @@ const focusChecked = (list: HTMLElement) => {
 		{#if heading !== undefined}
 			<p
 				class={[
-					"px-2 pt-1 pb-0.5 text-2xs text-text-muted",
+					"px-2 pt-1 pb-0.5 text-xs text-text-muted",
 					chips && "w-full px-1",
 				]}
 				aria-hidden="true"
@@ -81,13 +81,13 @@ const focusChecked = (list: HTMLElement) => {
 						<span class="flex min-w-0 flex-1 flex-col">
 							<span class="truncate text-text">{item.label}</span>
 							{#if item.description && layout === "full"}
-								<span class="truncate text-2xs text-text-muted"
+								<span class="truncate text-xs text-text-muted"
 									>{item.description}</span
 								>
 							{/if}
 						</span>
 						{#if item.detail}
-							<span class="shrink-0 font-mono text-3xs text-text-muted"
+							<span class="shrink-0 font-mono text-xs text-text-muted"
 								>{item.detail}</span
 							>
 						{/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { toolFace } from "./activity.ts";
+import { splitCommand, toolFace } from "./activity.ts";
 import ToolTitle from "./ToolTitle.svelte";
 import type { TranscriptItem } from "./transcript.ts";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
@@ -28,7 +28,13 @@ const face = $derived(toolFace(item));
 {:else if face.type === "search" && face.query !== undefined}
 	{running ? "Searching" : "Searched"} <code>{face.query}</code>
 {:else if face.type === "execute"}
-	{running ? "Running" : "Ran"} <code>{face.command}</code>
+	{@const parts = splitCommand(face.command)}
+	{running ? "Running" : "Ran"}
+	<code
+		><span class="cmd">{parts.head}</span>{#if parts.args}
+			{" "}<span class="args">{parts.args}</span>
+		{/if}</code
+	>
 {:else}
 	<ToolTitle {item} {view} />
 {/if}
@@ -40,10 +46,18 @@ strong {
 }
 
 code {
-	padding: var(--spacing-0_5);
+	padding: 1px var(--spacing-1_5);
 	border-radius: var(--radius-chip);
 	background: var(--color-raised);
 	font-family: var(--font-mono);
+}
+
+.cmd {
+	color: var(--color-text);
+}
+
+.args {
+	color: var(--color-text-muted);
 }
 
 .tag {
@@ -52,6 +66,6 @@ code {
 	border-radius: var(--radius-chip);
 	color: var(--color-tone-cyan);
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 </style>

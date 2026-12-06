@@ -88,7 +88,7 @@ let {
 }
 .meta {
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .meta button:hover {
 	color: var(--color-text);
@@ -109,7 +109,7 @@ let {
 	border-radius: 9px;
 	background: var(--color-pressed);
 	color: var(--color-text-soft);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	line-height: 18px;
 }
 .label:hover {

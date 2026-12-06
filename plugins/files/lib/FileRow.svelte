@@ -100,14 +100,15 @@ const letters = {
 	width: calc(var(--depth) * var(--spacing-4));
 	background-image: repeating-linear-gradient(
 		to right,
-		var(--color-border-strong) 0 1px,
+		var(--color-border) 0 1px,
 		transparent 1px var(--spacing-4)
 	);
 	pointer-events: none;
 }
 
 .row:hover,
-.row:focus-visible {
+.row:focus-visible,
+.row.yaa-row-selected {
 	color: var(--color-text);
 }
 

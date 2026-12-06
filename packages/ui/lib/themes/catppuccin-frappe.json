@@ -8,7 +8,7 @@
 		"panelHeader": "#292c3c",
 		"panelHeaderHover": "#2c3041",
 		"raised": "#3a3e51",
-		"overlay": "#383c50",
+		"overlay": "#3e4257",
 		"hover": "#3e4255",
 		"pressed": "#414559",
 		"selection": "#51576d",
@@ -16,7 +16,7 @@
 		"borderStrong": "#51576d",
 		"text": "#c6d0f5",
 		"textSoft": "#a5adce",
-		"textMuted": "#838ba7",
+		"textMuted": "#969eb9",
 		"accent": "#ca9ee6",
 		"accentSoft": "#414058",
 		"focus": "#8b73a4",
@@ -30,7 +30,7 @@
 			"neutral": "#a5adce"
 		},
 		"state": {
-			"idle": "#838ba7",
+			"idle": "#969eb9",
 			"running": "#8caaee",
 			"attention": "#e5c890",
 			"error": "#e78284",

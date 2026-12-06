@@ -29,7 +29,7 @@ let {
 
 <header
 	{@attach region}
-	class="yaa-focus-region col-start-2 row-start-1 flex h-header items-center border-b border-border bg-surface pr-1.5 text-text-muted"
+	class="yaa-focus-region col-start-2 row-start-1 flex h-header items-center border-b border-border/75 bg-surface pr-3 text-text-muted"
 >
 	<div class="flex min-w-0 flex-1 items-center">
 		{#if showMenuToggle}
@@ -48,7 +48,7 @@ let {
 		     breadcrumbs align with the leftmost panel's content. -->
 		<div
 			class={[
-				"flex min-w-0 items-baseline gap-2 text-md leading-none",
+				"flex min-w-0 items-baseline gap-2 text-base leading-none",
 				menuVisible || !showMenuToggle ? "ml-panel-gap pl-3" : "pl-2",
 			]}
 		>
@@ -60,7 +60,7 @@ let {
 					class={[
 						"flex min-w-0 items-baseline gap-1.5",
 						index === crumbs.length - 1
-							? "font-medium text-text-soft"
+							? "font-medium text-text"
 							: "text-text-muted",
 					]}
 				>

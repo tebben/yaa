@@ -39,7 +39,7 @@ li {
 	display: flex;
 	gap: var(--spacing-2);
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .by strong {
 	color: var(--color-text-soft);

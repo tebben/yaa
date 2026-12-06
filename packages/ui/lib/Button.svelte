@@ -24,17 +24,17 @@ let {
 
 const looks = {
 	default:
-		"border-border-strong bg-raised px-2.5 text-text hover:bg-selection disabled:hover:bg-raised",
+		"border-border-strong/80 bg-raised px-2.5 text-text hover:border-border-strong hover:bg-selection disabled:hover:border-border-strong/80 disabled:hover:bg-raised",
 	primary:
-		"border-transparent bg-accent px-2.5 font-medium text-chrome hover:brightness-110 disabled:bg-raised disabled:hover:brightness-100",
+		"border-transparent bg-accent px-2.5 font-medium text-chrome hover:brightness-110 disabled:border-border disabled:bg-raised disabled:hover:brightness-100",
 	ghost:
-		"border-transparent px-1.5 text-sm text-text-soft hover:bg-hover hover:text-text disabled:hover:bg-transparent",
+		"border-transparent px-1.5 text-text-soft hover:bg-hover hover:text-text disabled:hover:bg-transparent",
 } as const;
 </script>
 
 <Button.Root
 	class={[
-		"inline-flex h-control items-center justify-center gap-1.5 rounded-control border outline-focus focus-visible:outline-1 disabled:text-text-muted",
+		"inline-flex h-control items-center justify-center gap-1.5 rounded-control border text-sm outline-focus focus-visible:outline-1 disabled:text-text-muted",
 		looks[variant],
 	]}
 	{type}

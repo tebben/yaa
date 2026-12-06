@@ -44,6 +44,6 @@ const commits = $derived(git.hasChanges || git.branch.step === undefined);
 	flex-direction: column;
 	gap: var(--spacing-2);
 	padding: var(--spacing-3);
-	border-top: 1px solid var(--color-border);
+	border-top: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
 }
 </style>

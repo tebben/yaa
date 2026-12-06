@@ -18,7 +18,7 @@ p {
 	gap: var(--spacing-1_5);
 	padding: 0 var(--spacing-3) var(--spacing-1_5);
 	color: var(--color-text-muted);
-	font-size: var(--text-2xs);
+	font-size: var(--text-xs);
 }
 
 p :global(svg) {

@@ -86,7 +86,7 @@ const keyOf = (command: string) => panel.commands.keysFor(command)[0];
 	display: flex;
 	flex-direction: column;
 	height: 100%;
-	font-size: var(--text-sm);
+	font-size: var(--text-base);
 	line-height: var(--leading-tight);
 }
 
