@@ -15,7 +15,7 @@ const view = createFilesPanel(untrack(() => panel));
 const { files, edits } = view;
 </script>
 
-<div class="files">
+<div class="files" data-focus-entry-scope={edits.edit ? undefined : ""}>
 	{#if view.filterShown}
 		<form
 			class="filter"

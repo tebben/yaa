@@ -35,7 +35,7 @@ const selected = $derived(options.find((option) => option.value === value));
 >
 	<Select.Trigger
 		aria-label={label}
-		class="inline-flex h-control w-field items-center justify-between gap-2 rounded-control border border-border-strong bg-raised px-2 text-text outline-focus hover:bg-hover focus-visible:outline-1 disabled:opacity-50"
+		class="inline-flex h-control w-full max-w-field items-center justify-between gap-2 rounded-control border border-border-strong bg-raised px-2 text-text outline-focus hover:bg-hover focus-visible:outline-1 disabled:opacity-50"
 	>
 		<span class={["truncate", !selected && placeholder && "text-text-muted"]}
 			>{selected?.label ?? placeholder ?? value}</span

@@ -26,6 +26,7 @@ span {
 	width: var(--spacing-3_5);
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
+	font-weight: var(--font-weight-medium);
 	text-align: center;
 }
 

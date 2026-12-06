@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { themes } from "../themes.ts";
+import { type Theme, themes } from "../themes.ts";
 import { tokenValues } from "../tokens.ts";
 
 // What Monaco takes, besides CSS.
@@ -55,13 +55,17 @@ const contrastRatio = (foreground: string, background: string) => {
 	return (lighter + 0.05) / (darker + 0.05);
 };
 
-it.each(["kanagawa-wave", "kanagawa-dragon"] as const)(
+const darkThemes: readonly (readonly [string, Theme])[] = Object.entries(
+	themes,
+).filter(([, { kind }]) => kind === "dark");
+
+it.each(darkThemes)(
 	"%s has readable body and muted text",
-	(id) => {
-		const variables = themes[id].variables;
-		const surface = variables["color-surface"];
-		const text = variables["color-text"];
-		const muted = variables["color-text-muted"];
+	(id, { variables }) => {
+		const surface = variables["color-surface"] ?? tokenValues["color-surface"];
+		const text = variables["color-text"] ?? tokenValues["color-text"];
+		const muted =
+			variables["color-text-muted"] ?? tokenValues["color-text-muted"];
 		if (!surface || !text || !muted)
 			throw new Error(`Missing text tokens for ${id}`);
 

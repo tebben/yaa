@@ -66,13 +66,13 @@ button[aria-selected="true"] {
 .name {
 	flex: none;
 	font-family: var(--font-mono);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 }
 
 .description {
 	overflow: hidden;
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

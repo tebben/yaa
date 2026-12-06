@@ -30,7 +30,7 @@ let {
 <li>
 	<button
 		type="button"
-		class="yaa-row flex h-control w-full cursor-pointer items-center gap-1.5 pr-1.5 text-left text-sm text-text-muted outline-none hover:text-text"
+		class="yaa-row flex h-control w-full cursor-pointer items-center gap-1.5 pr-2.5 text-left text-xs text-text-muted outline-none hover:text-text"
 		aria-expanded={shown}
 		onclick={ontoggle}
 	>
@@ -40,14 +40,16 @@ let {
 		<Icon icon={Archive} class="size-3.5 shrink-0" />
 		<span class="flex items-baseline gap-1.5">
 			<span>Settled</span>
-			<span class="font-mono text-xs leading-none">{settled.length}</span>
+			<span class="font-mono text-xs leading-none tabular-nums"
+				>{settled.length}</span
+			>
 		</span>
 	</button>
 </li>
 {#if shown}
 	{#each settled as worktree (worktree.id)}
 		{@const busy = isFinishing(worktree.id)}
-		<li class="yaa-row group flex h-control items-center pr-1.5">
+		<li class="yaa-row group flex h-control items-center gap-1.5 pr-2.5">
 			<button
 				type="button"
 				class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left font-mono text-sm text-text-muted outline-none disabled:cursor-default"

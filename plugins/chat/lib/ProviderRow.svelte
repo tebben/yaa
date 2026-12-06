@@ -148,7 +148,7 @@ const ready = $derived(status?.state === "ready");
 
 .sub {
 	color: var(--color-text-muted);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 }
 
 .sub.running {
@@ -163,7 +163,7 @@ const ready = $derived(status?.state === "ready");
 	flex: none;
 	color: var(--color-text-muted);
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 
 .signin {
@@ -172,7 +172,7 @@ const ready = $derived(status?.state === "ready");
 	align-items: center;
 	gap: var(--spacing-1);
 	color: var(--color-accent);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	font-weight: var(--font-weight-medium);
 }
 

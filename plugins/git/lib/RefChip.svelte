@@ -29,7 +29,7 @@ const kinds = { local: "Branch", remote: "Remote branch", tag: "Tag" } as const;
 	border: 1px solid var(--color-border-strong);
 	border-radius: var(--radius-chip);
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 
 .head {

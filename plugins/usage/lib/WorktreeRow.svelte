@@ -98,7 +98,7 @@ let {
 	border: 1px solid var(--color-border-strong);
 	border-radius: var(--radius-chip);
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .badge.issue {
 	font-family: var(--font-mono);

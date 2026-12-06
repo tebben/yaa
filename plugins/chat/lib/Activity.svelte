@@ -76,7 +76,7 @@ const took = $derived(formatDuration(duration(block.items)));
 	gap: var(--spacing-2);
 	min-width: 0;
 	color: var(--color-text-muted);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 	outline-color: var(--color-focus);
 }
 
@@ -92,10 +92,12 @@ const took = $derived(formatDuration(duration(block.items)));
 
 .what {
 	flex: none;
+	font-variant-numeric: tabular-nums;
 }
 
 .meta {
 	overflow: hidden;
+	font-variant-numeric: tabular-nums;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

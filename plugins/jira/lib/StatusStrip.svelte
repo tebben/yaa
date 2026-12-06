@@ -71,7 +71,7 @@ let {
 }
 .count {
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	color: var(--color-text-muted);
 }
 </style>

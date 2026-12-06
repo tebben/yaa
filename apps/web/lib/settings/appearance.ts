@@ -66,7 +66,7 @@ export const appearanceVariables = (
 		// Not a token: dock.css draws a line between panels with no gap.
 		"dock-separator":
 			settings["appearance.panelGap"] === 0
-				? "var(--color-border)"
+				? "color-mix(in srgb, var(--color-border) 75%, transparent)"
 				: "transparent",
 		"radius-panel": px(settings["appearance.panelRadius"]),
 		"spacing-focus-side":

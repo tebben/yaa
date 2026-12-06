@@ -35,7 +35,9 @@ const removed = $derived(files.reduce((sum, file) => sum + file.removed, 0));
 				<span class="added">+{added}</span>
 				<span class="removed">−{removed}</span>
 			</button>
-			<Button onclick={() => onreview()}>Review</Button>
+			<span class="review">
+				<Button onclick={() => onreview()}>Review</Button>
+			</span>
 		</div>
 		{#if open}
 			<ul>
@@ -58,11 +60,31 @@ const removed = $derived(files.reduce((sum, file) => sum + file.removed, 0));
 .edited {
 	margin-inline: var(--spacing-3);
 	padding: var(--spacing-1) var(--spacing-1) var(--spacing-1) var(--spacing-3);
-	border: 1px solid var(--color-border-strong);
+	border: 1px solid
+		color-mix(in srgb, var(--color-border-strong) 55%, var(--color-border));
 	border-bottom: 0;
 	border-radius: var(--radius-overlay) var(--radius-overlay) 0 0;
 	background: var(--color-menu);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
+}
+
+.review :global(button) {
+	height: var(--spacing-row);
+	padding-inline: var(--spacing-2_5);
+	border-color: color-mix(
+		in srgb,
+		var(--color-border-strong) 75%,
+		var(--color-border)
+	);
+	background: var(--color-raised);
+	color: var(--color-text);
+	font-size: var(--text-xs);
+	font-weight: var(--font-weight-medium);
+}
+
+.review :global(button:hover) {
+	border-color: var(--color-border-strong);
+	background: var(--color-selection);
 }
 
 .head {
@@ -119,7 +141,7 @@ li button:hover {
 	min-width: 0;
 	overflow: hidden;
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -127,12 +149,14 @@ li button:hover {
 .added {
 	color: var(--color-state-done);
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
 }
 
 .removed {
 	color: var(--color-state-error);
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
 }
 </style>

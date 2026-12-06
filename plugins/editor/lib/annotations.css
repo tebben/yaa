@@ -60,7 +60,7 @@
 .yaa-annotation .kind,
 .yaa-annotation .state {
 	flex: none;
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	font-weight: var(--font-weight-medium);
 }
 
@@ -109,7 +109,7 @@
 .yaa-annotation .who {
 	flex: none;
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 
 .yaa-annotation p {

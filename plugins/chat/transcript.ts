@@ -5,6 +5,7 @@ export {
 	changeSize,
 	duration,
 	formatDuration,
+	splitCommand,
 	summarize,
 	type ToolFace,
 	thoughtHeadline,

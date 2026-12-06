@@ -30,7 +30,11 @@ let {
 const place = $derived(projects.place);
 </script>
 
-<ul class="flex flex-col gap-2" {@attach projects.treeList}>
+<ul
+	class="flex flex-col gap-3"
+	data-focus-entry-scope
+	{@attach projects.treeList}
+>
 	{#each projects.tree as { project, worktrees, settled } (project.id)}
 		{@const expanded = projects.isExpanded(project.id)}
 		{@const overview = place?.project === project.id && !place.worktree}
@@ -41,7 +45,7 @@ const place = $derived(projects.place);
 		<li>
 			<div
 				class={[
-					"yaa-row group flex h-control items-center pr-1.5 pl-1",
+					"yaa-row group flex h-control items-center gap-1.5 pr-2.5 pl-1",
 					overview && "yaa-row-selected",
 				]}
 			>
@@ -59,17 +63,18 @@ const place = $derived(projects.place);
 					class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-1 text-left font-medium text-text outline-none"
 					title={project.path}
 					aria-current={overview || undefined}
+					data-focus-entry={overview ? "" : undefined}
 					onclick={() => projects.go({ project: project.id })}
 				>
 					{#if folderIcons}
 						<Icon icon={Folder} class="size-3.5 shrink-0 text-text-muted" />
 					{/if}
 					<!-- Two fonts on one baseline, as in a worktree's row. -->
-					<span class="flex min-w-0 flex-1 items-baseline">
+					<span class="flex min-w-0 flex-1 items-baseline gap-2">
 						<span class="truncate">{project.name}</span>
 						{#if !expanded && created > 0}
 							<span
-								class="ml-auto px-1.5 font-mono text-xs font-normal leading-none text-text-muted group-hover:hidden"
+								class="ml-auto font-mono text-xs leading-none font-normal text-text-muted tabular-nums group-hover:hidden"
 								title="{created} worktrees"
 								>{created}</span
 							>

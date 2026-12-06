@@ -66,7 +66,7 @@ let {
 			"inline-flex h-control items-center justify-center rounded-control text-text-muted outline-focus hover:bg-hover hover:text-text focus-visible:outline-1 data-[state=open]:bg-selection data-[state=open]:text-text",
 			text === undefined
 				? "size-control shrink-0"
-				: "min-w-0 gap-1 px-1.5 text-2xs",
+				: "min-w-0 gap-1 px-1.5 text-sm",
 			collapses && "@max-[384px]:shrink-0",
 		]}
 	>

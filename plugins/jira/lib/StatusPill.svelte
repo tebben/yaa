@@ -19,7 +19,7 @@ let {
 	border-radius: 9px;
 	background: var(--color-pressed);
 	color: var(--color-text-soft);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	font-weight: var(--font-weight-medium);
 	line-height: 18px;
 	text-overflow: ellipsis;

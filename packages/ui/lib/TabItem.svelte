@@ -63,7 +63,8 @@ let {
 	max-width: min(var(--spacing-tab), 100%);
 	box-shadow: inset 0 var(--spacing-0_5) 0 var(--yaa-tab-line, transparent);
 	padding-right: var(--spacing-1_5);
-	border-right: 1px solid var(--color-border);
+	border-right: 1px solid
+		color-mix(in srgb, var(--color-border) 75%, transparent);
 	color: var(--color-text-muted);
 }
 
@@ -92,6 +93,10 @@ let {
 	font-size: var(--text-sm);
 	white-space: nowrap;
 	outline: none;
+}
+
+.active .pick {
+	font-weight: var(--font-weight-medium);
 }
 
 .pick :global(svg) {

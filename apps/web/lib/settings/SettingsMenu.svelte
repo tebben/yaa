@@ -17,10 +17,14 @@ const row =
 	"yaa-row flex h-control w-full cursor-pointer items-center gap-2 px-3 text-left outline-none";
 </script>
 
-<div class="flex h-control items-center justify-between pr-1.5 pl-3">
-	<h2 class="text-xs tracking-wide text-text-muted uppercase">Settings</h2>
+<div
+	class="flex h-panel-header shrink-0 items-center justify-between border-b border-border/75 pr-1.5 pl-3"
+>
+	<h2 class="text-2xs font-semibold tracking-wider text-text-muted uppercase">
+		Settings
+	</h2>
 </div>
-<search class="mx-3 mt-1 mb-2">
+<search class="mx-3 mt-2 mb-2">
 	<TextField
 		icon={Search}
 		placeholder="Search settings"
@@ -39,7 +43,9 @@ const row =
 </div>
 
 {#snippet list(title: string, pages: readonly SettingsPage[])}
-	<h2 class="mt-2 px-3 pb-1 text-xs tracking-wide text-text-muted uppercase">
+	<h2
+		class="mt-2.5 px-3 pb-1 text-2xs font-semibold tracking-wider text-text-muted uppercase"
+	>
 		{title}
 	</h2>
 	<ul>

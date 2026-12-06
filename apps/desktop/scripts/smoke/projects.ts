@@ -109,6 +109,19 @@ export const openProject = async (page: Connection) => {
 	);
 	await clickElement(page, menuButton("main"));
 	await waitFor(page, `document.querySelector('[aria-label="Views"]')`);
+	await waitFor(page, `(${DOCK})?.querySelector('[aria-label="Files"]')`);
+	await press(page, { key: "k", code: "KeyK", keyCode: 75, text: "k" });
+	await waitFor(
+		page,
+		`${MENU}.contains(document.activeElement) && !document.activeElement?.hasAttribute("aria-current")`,
+	);
+	await clickElement(page, `(${DOCK}).querySelector('[aria-label="Files"]')`);
+	await waitFor(page, `(${DOCK})?.contains(document.activeElement)`);
+	await press(page, { key: "h", code: "KeyH", keyCode: 72, modifiers: 2 });
+	await waitFor(
+		page,
+		`document.activeElement === ${MENU}.querySelector('button[aria-current]')`,
+	);
 };
 
 export const HEADER = `document.querySelector("header")`;

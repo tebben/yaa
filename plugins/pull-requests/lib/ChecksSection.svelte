@@ -110,7 +110,7 @@ h3 {
 	height: calc(var(--spacing-control) + var(--spacing-1));
 	padding: 0 var(--spacing-3);
 	color: var(--color-text-soft);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	font-weight: var(--font-weight-medium);
 	text-transform: uppercase;
 }
@@ -142,7 +142,7 @@ h3 {
 .group {
 	padding: var(--spacing-1) var(--spacing-3);
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .job {
 	display: flex;
@@ -177,7 +177,7 @@ h3 {
 .duration {
 	color: var(--color-text-muted);
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .row :global(.muted) {
 	color: var(--color-text-muted);

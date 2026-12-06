@@ -48,7 +48,7 @@ let dragged = $state<string>();
 	{#if names === "before" && current}
 		<span class="mr-1 truncate font-medium text-text-soft">{current.name}</span>
 	{/if}
-	<ul class="flex items-center gap-1">
+	<ul class="flex items-center gap-0.5 rounded-control bg-menu p-0.5">
 		{#each views as view, position (view.id)}
 			<ViewItem
 				{worktree}

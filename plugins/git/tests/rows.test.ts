@@ -1,6 +1,6 @@
 import type { GitChange } from "@yaa/contracts/worktree-files";
 import { describe, expect, it } from "vitest";
-import { changeRows } from "../rows.ts";
+import { changeRows, compactFolder } from "../rows.ts";
 
 const changes: GitChange[] = [
 	{ path: "src/a.ts", staged: "modified", unstaged: null },
@@ -47,5 +47,13 @@ describe("change rows", () => {
 		expect(changeRows(nested, "unstaged", false, open)).toMatchObject([
 			{ label: "repo", directory: "vendor" },
 		]);
+	});
+});
+
+describe("compactFolder", () => {
+	it("keeps single folders as-is and abbreviates nested paths to the immediate parent", () => {
+		expect(compactFolder("")).toBe("");
+		expect(compactFolder("src")).toBe("src");
+		expect(compactFolder("apps/desktop/scripts")).toBe("…/scripts");
 	});
 });

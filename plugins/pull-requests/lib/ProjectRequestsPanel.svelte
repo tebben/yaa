@@ -196,7 +196,7 @@ ul {
 }
 .meta {
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .mono {
 	font-family: var(--font-mono);

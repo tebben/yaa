@@ -40,14 +40,17 @@ const toggle = async () => {
 
 <div
 	bind:this={header}
-	class="header"
+	class={["header", { subsequent: top > 0 }]}
 	style:--stack-top={top}
 	style:--stack-bottom={bottom}
 >
 	<h3>
 		<button type="button" aria-expanded={open} onclick={toggle}>
-			<Icon icon={open ? ChevronDown : ChevronRight} class="size-3.5" />
-			{title}
+			<Icon
+				icon={open ? ChevronDown : ChevronRight}
+				class="size-3.5 shrink-0"
+			/>
+			<span class="title">{title}</span>
 		</button>
 	</h3>
 	<span class="actions">{@render actions?.()}</span>
@@ -59,7 +62,7 @@ const toggle = async () => {
 	position: sticky;
 	top: calc(var(--stack-top) * var(--spacing-control));
 	bottom: calc(var(--stack-bottom) * var(--spacing-control));
-	z-index: 1;
+	z-index: calc(10 - var(--stack-top));
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-1);
@@ -67,6 +70,22 @@ const toggle = async () => {
 	padding-right: var(--spacing-3);
 	padding-left: var(--spacing-3);
 	background: var(--color-surface);
+}
+
+.subsequent {
+	border-top: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+}
+
+/* Fades scrolling rows before they meet a stacked section heading. */
+.subsequent::before {
+	content: "";
+	position: absolute;
+	right: 0;
+	bottom: 100%;
+	left: 0;
+	height: var(--spacing-2);
+	background: linear-gradient(to top, var(--color-surface), transparent);
+	pointer-events: none;
 }
 
 h3 {
@@ -80,11 +99,22 @@ h3 button {
 	gap: var(--spacing-1_5);
 	width: 100%;
 	overflow: hidden;
-	color: var(--color-text-soft);
-	font-size: var(--text-xs);
-	font-weight: var(--font-weight-medium);
+	color: var(--color-text-muted);
+	font-size: var(--text-2xs);
+	font-weight: var(--font-weight-semibold);
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
 	white-space: nowrap;
 	outline-color: var(--color-focus);
+}
+
+h3 button:hover {
+	color: var(--color-text-soft);
+}
+
+.title {
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .actions {
@@ -102,6 +132,7 @@ h3 button {
 	min-width: var(--spacing-3_5);
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
 	text-align: center;
 }
 </style>

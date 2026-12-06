@@ -94,11 +94,18 @@ const rows = $derived(git.rows(section));
 				<ChangeRow {git} {section} {row} />
 			{/snippet}
 		</VirtualRows>
+		{#if rows.length > 0}
+			<div class="tail" aria-hidden="true"></div>
+		{/if}
 	{/if}
 </section>
 
 <style>
 section {
 	display: contents;
+}
+
+.tail {
+	height: var(--spacing-2);
 }
 </style>

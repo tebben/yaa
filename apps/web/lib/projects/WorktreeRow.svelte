@@ -42,7 +42,7 @@ let {
 
 <li
 	class={[
-		"yaa-row group flex h-control items-center pr-1.5",
+		"yaa-row group flex h-control items-center gap-1.5 pr-2.5",
 		selected && "yaa-row-selected",
 	]}
 >
@@ -56,6 +56,7 @@ let {
 		title={state ? `${title}, ${stateHint(state)}` : title}
 		disabled={busy || onselect === undefined}
 		aria-current={selected || undefined}
+		data-focus-entry={selected ? "" : undefined}
 		onclick={onselect}
 	>
 		<BranchGraph {last} {busy} state={state ?? "idle"} />
@@ -64,11 +65,10 @@ let {
 		{/if}
 		<!-- Two fonts on one baseline, which centring each would not give. The
 		     smaller one has no line height, so the branch stays where it is. -->
-		<span class="flex min-w-0 flex-1 items-baseline">
+		<span class="flex min-w-0 flex-1 items-baseline gap-2">
 			<span class="truncate">{branch}</span>
 			{#if main}
-				<span
-					class="ml-auto px-1.5 font-sans text-xs leading-none text-text-muted"
+				<span class="ml-auto font-sans text-xs leading-none text-text-muted"
 					>default</span
 				>
 			{/if}
@@ -78,7 +78,7 @@ let {
 		{#if badge}
 			<!-- A flex box, so the badge is not set on a line of text. -->
 			<span
-				class={["flex px-1.5", onfinish && !busy && "group-hover:hidden"]}
+				class={["flex shrink-0", onfinish && !busy && "group-hover:hidden"]}
 				title="#{badge.number}, {requestLabel(badge)}"
 			>
 				<RequestBadge {badge} />

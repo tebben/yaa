@@ -76,7 +76,7 @@ const context = $derived(contextSummary(transcript));
 
 /* The values on the menu buttons, a step below the other menus' buttons. */
 .bar :global([aria-haspopup="menu"]) {
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 
 .divider {

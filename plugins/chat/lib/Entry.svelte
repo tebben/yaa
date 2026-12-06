@@ -24,6 +24,7 @@ let {
 	{@const item = block.item}
 	{#if item.kind === "prompt"}
 		<Prompt
+			itemKey={item.key}
 			text={item.text}
 			attachments={item.attachments}
 			steered={item.steered}
@@ -68,7 +69,7 @@ let {
 <style>
 .note {
 	color: var(--color-text-muted);
-	font-size: var(--text-2xs);
+	font-size: var(--text-xs);
 }
 
 .error {

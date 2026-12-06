@@ -141,13 +141,13 @@ const status = $derived(
 .status {
 	flex: none;
 	color: var(--color-accent);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 
 .agreed {
 	flex: none;
 	color: var(--color-state-done);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 
 .title {
@@ -169,7 +169,7 @@ const status = $derived(
 	overflow: hidden;
 	color: var(--color-text-muted);
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -177,7 +177,7 @@ const status = $derived(
 .replies {
 	flex: none;
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 
 .num {
@@ -188,6 +188,6 @@ const status = $derived(
 	background: var(--color-chrome);
 	color: var(--color-text-muted);
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 </style>

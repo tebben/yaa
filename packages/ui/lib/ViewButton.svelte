@@ -24,14 +24,14 @@ let {
 	label={name}
 	{shortcut}
 	side="bottom"
-	class="inline-flex h-control min-w-control shrink-0 items-center justify-center rounded-control px-2 text-sm text-text-muted outline-focus hover:bg-hover hover:text-text focus-visible:bg-hover focus-visible:text-text focus-visible:outline-1 aria-[current=true]:bg-pressed aria-[current=true]:text-text"
+	class="inline-flex h-control min-w-control shrink-0 items-center justify-center rounded-control px-2 text-sm text-text-muted outline-focus hover:bg-hover hover:text-text focus-visible:bg-hover focus-visible:text-text focus-visible:outline-1 aria-[current=true]:bg-selection aria-[current=true]:font-medium aria-[current=true]:text-text"
 	aria-label={name}
 	aria-current={current}
 	{onclick}
 >
 	<!-- Number and name share a baseline. -->
 	<span class="flex items-baseline gap-1.5">
-		<span class="font-mono text-2xs">{number}</span>
+		<span class="font-mono text-xs tabular-nums">{number}</span>
 		{#if named}
 			<span class="max-w-field truncate font-medium">{name}</span>
 		{/if}

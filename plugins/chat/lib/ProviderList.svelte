@@ -151,7 +151,7 @@ h2 {
 
 .failure p {
 	color: var(--color-state-error);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 	user-select: text;
 }
 </style>
