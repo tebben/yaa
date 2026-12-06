@@ -32,7 +32,7 @@ A plugin is a folder with a manifest (`plugin.json`: id, version, activation eve
 | Commands and keybindings | actions in the palette, default keys and leader sequences, and the groups of the leader menu |
 | Settings | a page of the settings screen, rendered from the specs of its settings (`11-platform-services.md`); a custom panel instead (proposed) |
 | Connectors | signed-in access to a service in one or more categories (source control, issue tracker): detection, sign-in state, sign-in, and the service other plugins call (`04-connectors.md`) |
-| Agent providers | detection, spawn configuration, capabilities, permission mode mapping and models for an agent CLI; core runs the process |
+| Agent providers | detection, spawn configuration, capabilities, permission mode mapping, how its token report maps to usage (`tokenReport`, `08-usage-cost.md`) and models for an agent CLI; core runs the process |
 | Chat renderers | custom rendering for a message part or tool-call kind |
 | Editor extensions | Monaco decorations, gutter actions, widgets |
 | Context menu items | actions on files, worktrees, issues and messages |

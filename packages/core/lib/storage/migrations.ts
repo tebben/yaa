@@ -262,4 +262,10 @@ export const migrations: Migrations = [
 	// (docs/decisions/0101-unread-replies.md).
 	`UPDATE events SET event = json_set(event, '$.unread', json('false'))
 		WHERE type = 'chat.turn.ended';`,
+	// 23: usage in five token buckets, and whether a prompt started it
+	// (docs/decisions/0104-token-buckets.md). Earlier rows keep their meaning.
+	`ALTER TABLE usage RENAME COLUMN cached_tokens TO cache_read_tokens;
+	ALTER TABLE usage ADD COLUMN cache_write_tokens INTEGER;
+	ALTER TABLE usage ADD COLUMN reasoning_tokens INTEGER;
+	ALTER TABLE usage ADD COLUMN turn INTEGER NOT NULL DEFAULT 1;`,
 ];

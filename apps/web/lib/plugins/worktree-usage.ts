@@ -34,6 +34,7 @@ export const createWorktreeUsage = ({
 		const changes = client.subscribe("usage.changed", (changed) => {
 			if (changed.worktree === worktree) read();
 		});
+		const prices = client.subscribe("usage.pricesChanged", read);
 		// A core that started again may have recorded turns it never said.
 		const restart = onRestart(read);
 		read();
@@ -41,6 +42,7 @@ export const createWorktreeUsage = ({
 			dispose() {
 				disposed = true;
 				changes.dispose();
+				prices.dispose();
 				restart.dispose();
 			},
 		});

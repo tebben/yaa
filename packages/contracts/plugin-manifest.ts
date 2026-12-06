@@ -10,6 +10,7 @@ import {
 	settingSpec,
 } from "./settings.ts";
 import { changeRequestTerms } from "./source-control.ts";
+import { tokenReport } from "./usage-protocol.ts";
 
 // plugin.json (docs/spec/03-plugins.md). Core reads it from disk and sends it
 // to the renderer, so both ends parse it with this schema.
@@ -146,6 +147,8 @@ const pluginProvider = z.strictObject({
 	login: z.string().min(1).exactOptional(),
 	// Without it, the agent runs in its own mode whatever the worktree's.
 	permissionModes: permissionModeMapping.exactOptional(),
+	// How its agent's token report maps to usage; without it, the defaults.
+	tokenReport: tokenReport.exactOptional(),
 });
 
 // A field in a connector's form-based sign-in (such as Jira site, email and

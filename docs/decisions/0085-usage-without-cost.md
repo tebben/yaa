@@ -1,6 +1,6 @@
 # 0085 Usage counts tokens and agent time, not cost
 
-Status: decided, 2026-12-01.
+Status: replaced by `0103-usage-cost-estimate.md`, 2026-12-06 (decided 2026-12-01).
 
 Context: the usage spec planned a cost ledger: cost as the agent reports it, else computed from a bundled price table such as LiteLLM's, with user overrides. The user doubts that a cost figure means anything here. Many users run agents on a subscription (Claude Pro or Max, Gemini, Copilot), where the price of the tokens is not what is billed. Claude Code reports an API-price estimate. Copilot CLI reports none, and bills premium requests by a multiplier (`0065-response-usage.md`). A price table goes stale and would need upkeep.
 

@@ -1,6 +1,6 @@
 # 0087 Input, cached and output tokens, the same for every agent
 
-Status: decided, 2026-12-01. Replaces what `0085-usage-without-cost.md` says about which token counts are recorded.
+Status: replaced by `0104-token-buckets.md`, 2026-12-06 (decided 2026-12-01). Replaces what `0085-usage-without-cost.md` says about which token counts are recorded.
 
 Context: agents do not split their tokens alike. The turn reports of 67 real turns in local chats, read on 2026-12-01:
 

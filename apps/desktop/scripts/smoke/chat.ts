@@ -58,8 +58,9 @@ export const playFakeTurn = async (page: Connection) => {
 		`(${DOCK}).textContent.includes("The greeting now says")`,
 	);
 	await waitFor(page, SETTLED);
-	// The turn's usage is recorded and shows in the footer.
-	await waitFor(page, `${FOOTER}.textContent.includes("2.4K tokens")`);
+	// The turn's usage is recorded and shows in the footer, every token
+	// counted, cache included.
+	await waitFor(page, `${FOOTER}.textContent.includes("14.3K tokens")`);
 };
 
 // A slash command is picked by keys; its reply's code is highlighted, and a

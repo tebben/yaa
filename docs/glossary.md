@@ -31,7 +31,8 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **Connector:** a plugin's signed-in access to one service, such as `gh`, `glab` or Jira, in one or more categories (source control, issue tracker), which other plugins call through core.
 - **Issue tracker:** the connector a project picks for its issues: GitHub issues, GitLab issues or Jira. A worktree started from an issue keeps its key.
 - **Change request:** a GitHub pull request or a GitLab merge request; the UI uses the host's own name.
-- **Usage:** a worktree's tokens and agent time per provider and model, recorded per turn and per stretch of work between turns; never money.
+- **Token buckets:** input, output, reasoning, cache read and cache write, which do not overlap; total is their sum.
+- **Usage:** a worktree's tokens and agent time per provider and model, recorded per turn and per stretch of work between turns, with a cost estimate at API rates computed when read.
 - **Project panel:** a panel of the project overview's grid, which knows its project and no worktree.
 - **Contribution point:** a registry a plugin adds to, such as panels, commands or chat renderers.
 - **Workflow:** a named definition of steps started by a trigger. A **run** is one execution of it.

@@ -484,8 +484,15 @@ describe("usage store, a project's usage", () => {
 		chat: "c",
 		provider: "claude",
 		model,
-		tokens: { input: 1, cached: 2, output: 3 },
+		tokens: {
+			input: 1,
+			output: 3,
+			reasoning: null,
+			cacheRead: 2,
+			cacheWrite: 0,
+		},
 		agentTime,
+		turn: true,
 	});
 
 	it("lists worktrees by their latest turn, the removed ones marked, within the range", () => {
@@ -506,12 +513,22 @@ describe("usage store, a project's usage", () => {
 				branch: "branch-b",
 				removed: false,
 				lastEnded: 300,
+				firstStarted: 295,
+				turns: 1,
+				longestTurn: 5,
+				chats: 1,
 				groups: [
 					{
 						provider: "claude",
 						model: "m1",
 						agentTime: 5,
-						tokens: { input: 1, cached: 2, output: 3 },
+						tokens: {
+							input: 1,
+							output: 3,
+							reasoning: null,
+							cacheRead: 2,
+							cacheWrite: 0,
+						},
 					},
 				],
 			},
@@ -520,6 +537,10 @@ describe("usage store, a project's usage", () => {
 				branch: "branch-a",
 				removed: false,
 				lastEnded: 200,
+				firstStarted: 90,
+				turns: 2,
+				longestTurn: 20,
+				chats: 1,
 				groups: [
 					expect.objectContaining({ model: "m2", agentTime: 20 }),
 					expect.objectContaining({ model: "m1", agentTime: 10 }),

@@ -4,37 +4,58 @@ import * as z from "zod";
 
 const count = z.number().int().nonnegative();
 
-// Tokens summed over turns, meaning the same for every agent
-// (docs/decisions/0087-token-counts.md): `cached` is the input read back from
-// the agent's cache, `input` the rest of it and `output` what the model wrote,
-// its reasoning included.
+// How a provider's agent reports its tokens, declared in its manifest
+// (docs/decisions/0104-token-buckets.md). Its `output` is taken to hold its
+// reasoning, as every connected agent's does.
+export const tokenReport = z.strictObject({
+	// Its input count holds the cache reads and writes, which are taken out.
+	inputHoldsCache: z.boolean().default(false),
+});
+
+// Tokens summed over turns, meaning the same for every agent and not
+// overlapping (docs/decisions/0104-token-buckets.md): `input` is new input,
+// `output` what the model wrote less `reasoning`, which is null when the
+// agent does not report it apart.
 const usageTokens = z.object({
 	input: count,
-	cached: count,
 	output: count,
+	reasoning: count.nullable(),
+	cacheRead: count,
+	cacheWrite: count,
 });
 
 // What one provider's agent used on one model. `agentTime` is in
 // milliseconds; `tokens` is null when the agent reported none, and `model`
-// when it named none.
+// when it named none. `cost` is the tokens' price in US dollars at API rates,
+// null without tokens or a price for the model
+// (docs/decisions/0103-usage-cost-estimate.md).
 export const usageGroup = z.object({
 	provider: z.string(),
 	model: z.string().nullable(),
 	agentTime: count,
 	tokens: usageTokens.nullable(),
+	cost: z.number().nullable(),
 });
 
 // What the turns that ended in a range used in one worktree, listed or
 // removed. `lastEnded` is when the latest of them ended, in milliseconds
-// since the epoch, and `branch` the branch of that turn.
+// since the epoch, and `branch` the branch of that turn. `firstStarted` is
+// when the earliest of them began; `turns` counts the prompted ones,
+// `longestTurn` is the agent time of the longest, in milliseconds, and
+// `chats` the chats they were in.
 export const projectWorktreeUsage = z.object({
 	worktree: z.string(),
 	branch: z.string(),
 	removed: z.boolean(),
 	lastEnded: count,
+	firstStarted: count,
+	turns: count,
+	longestTurn: count,
+	chats: count,
 	groups: z.array(usageGroup),
 });
 
+export type TokenReport = z.infer<typeof tokenReport>;
 export type UsageTokens = z.infer<typeof usageTokens>;
 export type UsageGroup = z.infer<typeof usageGroup>;
 export type ProjectWorktreeUsage = z.infer<typeof projectWorktreeUsage>;
@@ -60,4 +81,6 @@ export const usageRequests = {
 
 export const usageEvents = {
 	"usage.changed": z.object({ worktree: z.string(), project: z.string() }),
+	// New model prices arrived, so every cost read before is out of date.
+	"usage.pricesChanged": z.object({}),
 };

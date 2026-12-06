@@ -15,7 +15,8 @@
 					"usage",
 					"discovery",
 					"mcp-toggling"
-				]
+				],
+				"tokenReport": { "inputHoldsCache": true }
 			}
 		]
 	}

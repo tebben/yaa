@@ -1,3 +1,12 @@
+export { costOf } from "./lib/usage/cost.ts";
+export { modelKey } from "./lib/usage/model-key.ts";
+export { createPriceSource } from "./lib/usage/price-source.ts";
+export {
+	type ModelPrice,
+	type PriceTable,
+	parsePriceTable,
+	priceOf,
+} from "./lib/usage/price-table.ts";
 export {
 	type ChatWork,
 	createUsageRecorder,
