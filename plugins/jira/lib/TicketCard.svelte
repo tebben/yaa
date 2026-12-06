@@ -61,7 +61,7 @@ let {
 	border-radius: var(--radius-control);
 	background: var(--color-raised);
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .card:hover {
 	background: var(--color-hover);

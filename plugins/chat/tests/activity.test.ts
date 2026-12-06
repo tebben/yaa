@@ -4,6 +4,7 @@ import {
 	blocks,
 	duration,
 	formatDuration,
+	splitCommand,
 	summarize,
 	type TranscriptItem,
 	thoughtHeadline,
@@ -172,5 +173,19 @@ describe("toolState", () => {
 		expect(toolState(tool(0, { status: "stopped" }), false).note).toBe(
 			"stopped",
 		);
+	});
+});
+
+describe("splitCommand", () => {
+	it("splits an executable from normalized trailing arguments", () => {
+		expect(splitCommand("pnpm   test")).toEqual({
+			head: "pnpm",
+			args: "test",
+		});
+		expect(splitCommand("  ls\n-la   src  ")).toEqual({
+			head: "ls",
+			args: "-la src",
+		});
+		expect(splitCommand("pwd")).toEqual({ head: "pwd", args: "" });
 	});
 });

@@ -152,7 +152,7 @@ header {
 	display: flex;
 	justify-content: space-between;
 	color: var(--color-state-attention);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 }
 
 .count {
@@ -182,7 +182,7 @@ footer {
 
 .skip {
 	color: var(--color-text-muted);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 	outline-color: var(--color-focus);
 }
 
@@ -192,6 +192,6 @@ footer {
 
 .outcome {
 	color: var(--color-text-muted);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 }
 </style>

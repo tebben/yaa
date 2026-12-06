@@ -61,11 +61,12 @@ const firstLine = (message: Draft) =>
 	margin-inline: var(--spacing-3);
 	padding: var(--spacing-0_5) var(--spacing-1) var(--spacing-0_5)
 		var(--spacing-3);
-	border: 1px solid var(--color-border-strong);
+	border: 1px solid
+		color-mix(in srgb, var(--color-border-strong) 55%, var(--color-border));
 	border-bottom: 0;
 	border-radius: var(--radius-overlay) var(--radius-overlay) 0 0;
 	background: var(--color-menu);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 }
 
 .queued + .queued {
@@ -92,7 +93,8 @@ const firstLine = (message: Draft) =>
 	align-items: center;
 	gap: var(--spacing-1);
 	padding: 0 var(--spacing-2);
-	border: 1px solid var(--color-border-strong);
+	border: 1px solid
+		color-mix(in srgb, var(--color-border-strong) 55%, var(--color-border));
 	border-radius: var(--radius-control);
 	color: var(--color-text-soft);
 	outline-color: var(--color-focus);

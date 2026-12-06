@@ -20,7 +20,8 @@ let {
 <style>
 span {
 	flex: none;
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
 }
 
 .added {

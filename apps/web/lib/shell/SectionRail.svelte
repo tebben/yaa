@@ -28,7 +28,7 @@ let {
 	{@attach region}
 	class={[
 		"yaa-focus-region flex min-h-0 w-rail shrink-0 flex-col items-center gap-1 bg-menu py-1 pb-2",
-		drawerOpen && "border-r border-border",
+		drawerOpen && "border-r border-border/75",
 	]}
 	aria-label="Sections"
 >

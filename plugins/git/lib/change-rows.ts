@@ -44,6 +44,12 @@ const byLabel = (a: { label: string }, b: { label: string }) =>
 // A nested repository's path ends with `/`.
 const names = (path: string) => path.replace(/\/$/, "").split("/");
 
+// Keeps the immediate parent folder legible in narrow lists ("a/b/c" -> "…/c").
+export const compactFolder = (folder: string): string => {
+	const slash = folder.lastIndexOf("/");
+	return slash === -1 ? folder : `…/${folder.slice(slash + 1)}`;
+};
+
 const fileRows = (
 	changes: readonly GitChange[],
 	section: GitSection,

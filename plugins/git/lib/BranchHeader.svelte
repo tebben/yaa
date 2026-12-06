@@ -30,8 +30,19 @@ const syncHere = $derived(git.hasChanges ? git.branch.step : undefined);
      the repository is read, the panel keeps its title. -->
 <div>
 	{#if state}
-		<div class="header" {@attach header}>
+		<div
+			class={["header", { "has-sync": syncHere !== undefined }]}
+			{@attach header}
+		>
 			<Icon icon={GitBranch} class="size-3.5 shrink-0" />
+			<span
+				class="compact"
+				title={upstream
+					? `${state.branch ?? "detached"} · Tracks ${upstream.name}`
+					: `${state.branch ?? "detached"} · Not published`}
+			>
+				Git
+			</span>
 			<span
 				class="branch"
 				title={upstream ? `Tracks ${upstream.name}` : "Not published"}
@@ -50,11 +61,11 @@ const syncHere = $derived(git.hasChanges ? git.branch.step : undefined);
 					{#if upstream}
 						{#if upstream.ahead > 0}
 							<Icon icon={ArrowUp} class="size-3.5" />
-							{upstream.ahead}
+							<span class="num">{upstream.ahead}</span>
 						{/if}
 						{#if upstream.behind > 0}
 							<Icon icon={ArrowDown} class="size-3.5" />
-							{upstream.behind}
+							<span class="num">{upstream.behind}</span>
 						{/if}
 					{:else}
 						<Icon icon={CloudUpload} class="size-3.5" />
@@ -98,6 +109,17 @@ const syncHere = $derived(git.hasChanges ? git.branch.step : undefined);
 	container: branch / inline-size;
 }
 
+.compact {
+	display: none;
+	min-width: 0;
+	overflow: hidden;
+	color: inherit;
+	font-size: var(--text-base);
+	font-weight: var(--font-weight-medium);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 /* Enough of the name stays to tell the branch by. */
 .branch {
 	display: flex;
@@ -120,11 +142,36 @@ const syncHere = $derived(git.hasChanges ? git.branch.step : undefined);
 .counts {
 	flex: none;
 	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.num {
+	font-variant-numeric: tabular-nums;
 }
 
 .fetch {
 	display: flex;
 	margin-left: auto;
+}
+
+/* Narrow headers fall back to a compact label before crushing the branch
+   against Publish. */
+@container branch (max-width: 280px) {
+	.has-sync .branch {
+		display: none;
+	}
+	.has-sync .compact {
+		display: block;
+	}
+}
+
+@container branch (max-width: 190px) {
+	.branch {
+		display: none;
+	}
+	.compact {
+		display: block;
+	}
 }
 
 /* In a narrow panel the name and the sync button come first; F fetches. */

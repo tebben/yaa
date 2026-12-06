@@ -104,7 +104,7 @@ li button:focus-visible {
 li span {
 	overflow: hidden;
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

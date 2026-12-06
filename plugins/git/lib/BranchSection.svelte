@@ -77,6 +77,6 @@ section {
 .notes {
 	flex: none;
 	color: var(--color-accent);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 </style>

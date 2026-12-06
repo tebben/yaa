@@ -124,7 +124,7 @@ kbd {
 	background: var(--color-raised);
 	color: var(--color-text-soft);
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 
 .text {
@@ -136,7 +136,7 @@ kbd {
 
 .description {
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 
 button :global(svg) {

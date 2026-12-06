@@ -92,7 +92,7 @@ let {
 }
 .meta {
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .meta button:hover {
 	color: var(--color-text);

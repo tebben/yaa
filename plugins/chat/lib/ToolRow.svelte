@@ -58,22 +58,24 @@ const changed = $derived(changeSize(item));
 			</span>
 		{/if}
 		{#if state.took}
-			<span class="meta">{state.took}</span>
+			<span class="meta took">{state.took}</span>
 		{/if}
 		{#if state.note}
 			<span class={["meta", item.status]}>{state.note}</span>
 		{/if}
-		{#if expandable}
-			<button
-				type="button"
-				data-nav
-				aria-expanded={open}
-				aria-label={`Details of ${item.title}`}
-				onclick={() => view.toggle(item.key, failed)}
-			>
-				<Icon icon={open ? ChevronDown : ChevronRight} />
-			</button>
-		{/if}
+		<span class="chevron">
+			{#if expandable}
+				<button
+					type="button"
+					data-nav
+					aria-expanded={open}
+					aria-label={`Details of ${item.title}`}
+					onclick={() => view.toggle(item.key, failed)}
+				>
+					<Icon icon={open ? ChevronDown : ChevronRight} />
+				</button>
+			{/if}
+		</span>
 	</div>
 	{#if open}
 		<ToolDetails output={item.output} {view} />
@@ -93,7 +95,7 @@ const changed = $derived(changeSize(item));
 	gap: var(--spacing-2);
 	min-height: var(--spacing-row);
 	color: var(--color-text-soft);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 }
 
 .row :global(svg) {
@@ -107,8 +109,9 @@ const changed = $derived(changeSize(item));
 }
 
 .label {
-	overflow: hidden;
+	flex: 1;
 	min-width: 0;
+	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -117,7 +120,13 @@ const changed = $derived(changeSize(item));
 	flex: none;
 	color: var(--color-text-muted);
 	font-family: var(--font-mono);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.took {
+	min-width: 3ch;
+	text-align: right;
 }
 
 .added {
@@ -146,9 +155,21 @@ const changed = $derived(changeSize(item));
 	}
 }
 
-button {
+.chevron {
 	display: flex;
 	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--spacing-4);
+	height: var(--spacing-4);
+}
+
+button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
 	color: var(--color-text-muted);
 	outline-color: var(--color-focus);
 }

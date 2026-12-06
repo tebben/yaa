@@ -38,7 +38,7 @@ let {
 
 <footer
 	{@attach region}
-	class="yaa-focus-region col-span-2 col-start-1 row-start-3 flex h-footer items-center gap-4 border-t border-border bg-chrome px-3 text-sm text-text-muted"
+	class="yaa-focus-region col-span-2 col-start-1 row-start-3 flex h-footer min-w-0 items-center gap-4 overflow-hidden border-t border-border/70 bg-chrome px-3 text-xs text-text-muted"
 >
 	{#if status}
 		<span class="flex min-w-0 gap-2.5">
@@ -47,11 +47,13 @@ let {
 				<span class="truncate">{status.branch ?? "detached"}</span>
 			</span>
 			{#if status.upstream}
-				<span class="shrink-0" title="Ahead of and behind {status.upstream}"
+				<span
+					class="shrink-0 tabular-nums"
+					title="Ahead of and behind {status.upstream}"
 					>↑{status.ahead} ↓{status.behind}</span
 				>
 			{/if}
-			<span class="shrink-0">
+			<span class="shrink-0 tabular-nums">
 				{status.changes === 0
 					? "No changes"
 					: `${status.changes} ${status.changes === 1 ? "change" : "changes"}`}

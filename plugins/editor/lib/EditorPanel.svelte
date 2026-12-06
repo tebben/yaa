@@ -117,10 +117,27 @@ const showsText = $derived(
 }
 
 .code :global(.vim) {
-	padding: 0 var(--spacing-3);
-	font-family: var(--font-mono);
-	font-size: var(--text-sm);
+	padding: var(--spacing-1) var(--spacing-3);
+	border-top: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+	background: var(--color-panel-header);
 	color: var(--color-text-muted);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+}
+
+.code :global(.vim > span:first-child:not(:empty)) {
+	display: inline-block;
+	margin-right: var(--spacing-2);
+	padding: 0 var(--spacing-1_5);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-chip);
+	background: var(--color-raised);
+	color: var(--color-text-soft);
+	font-size: var(--text-2xs);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.03em;
+	line-height: 1.5;
 }
 
 .code :global(.vim input) {

@@ -30,7 +30,7 @@ pre {
 	background: var(--color-chrome);
 	color: var(--color-text-soft);
 	font-family: var(--font-mono);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 	line-height: var(--leading-tight);
 }
 </style>

@@ -132,7 +132,7 @@ const meta = $derived(
 	gap: var(--spacing-1_5);
 	padding-left: calc(var(--spacing-4) + var(--spacing-2));
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .mono {
 	font-family: var(--font-mono);

@@ -81,7 +81,7 @@ const activity = $derived(activityLabel(transcript));
 					rows="2"
 					placeholder={transcript.running
 						? transcript.steering
-							? "Queue a follow-up. Ctrl Enter sends it into the turn."
+							? "Queue a follow-up. Ctrl+Enter sends it into the turn."
 							: "Queue a follow-up for when the turn ends."
 						: "Message the agent. / for commands."}
 					aria-label="Prompt"

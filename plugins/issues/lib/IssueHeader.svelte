@@ -119,7 +119,7 @@ let {
 	border-radius: 9px;
 	background: var(--color-pressed);
 	color: var(--color-text-soft);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	font-weight: var(--font-weight-medium);
 	line-height: 18px;
 }
@@ -138,7 +138,7 @@ let {
 	gap: var(--spacing-1_5);
 	padding-left: calc(var(--spacing-4) + var(--spacing-2));
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 }
 .mono {
 	font-family: var(--font-mono);

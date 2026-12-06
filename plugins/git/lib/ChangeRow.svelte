@@ -8,7 +8,7 @@ import Undo from "@lucide/svelte/icons/undo-2";
 import type { GitSection } from "@yaa/contracts/worktree-files";
 import { FileIcon, Icon, IconButton } from "@yaa/ui";
 import ChangeMark from "./ChangeMark.svelte";
-import type { ChangeRow } from "./change-rows.ts";
+import { type ChangeRow, compactFolder } from "./change-rows.ts";
 import type { GitPanelController } from "./git-panel.svelte.ts";
 
 // A changed file, or a folder of them, with what can be done with it.
@@ -34,7 +34,10 @@ const activate = (event: MouseEvent) => {
 <div
 	class={[
 		"row yaa-row yaa-row-focus-within",
-		{ deleted: !row.folder && row.status === "deleted" },
+		{
+			folder: row.folder,
+			deleted: !row.folder && row.status === "deleted",
+		},
 	]}
 	style:--depth={row.depth + 1}
 >
@@ -63,7 +66,7 @@ const activate = (event: MouseEvent) => {
 		{/if}
 		<span class="name">{row.label}</span>
 		{#if !row.folder && row.directory}
-			<span class="directory">{row.directory}</span>
+			<span class="directory">{compactFolder(row.directory)}</span>
 		{/if}
 	</button>
 	<span class="actions">
@@ -108,7 +111,7 @@ const activate = (event: MouseEvent) => {
 	width: calc(var(--depth) * var(--spacing-4));
 	background-image: repeating-linear-gradient(
 		to right,
-		var(--color-border-strong) 0 1px,
+		var(--color-border) 0 1px,
 		transparent 1px var(--spacing-4)
 	);
 	pointer-events: none;
@@ -126,6 +129,7 @@ const activate = (event: MouseEvent) => {
 	gap: var(--spacing-1_5);
 	align-self: stretch;
 	min-width: 0;
+	padding-right: var(--spacing-1);
 	padding-left: calc(var(--spacing-3) + var(--depth) * var(--spacing-4));
 	text-align: left;
 	white-space: nowrap;
@@ -151,6 +155,12 @@ const activate = (event: MouseEvent) => {
 .name {
 	flex: 0 1 auto;
 	min-width: 0;
+	color: var(--color-text);
+}
+
+.folder .name,
+.deleted .name {
+	color: inherit;
 }
 
 .directory {

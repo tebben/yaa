@@ -51,7 +51,7 @@ let {
 	width: calc(var(--depth) * var(--spacing-4));
 	background-image: repeating-linear-gradient(
 		to right,
-		var(--color-border-strong) 0 1px,
+		var(--color-border) 0 1px,
 		transparent 1px var(--spacing-4)
 	);
 	pointer-events: none;
@@ -69,6 +69,7 @@ let {
 	gap: var(--spacing-1_5);
 	align-self: stretch;
 	min-width: 0;
+	padding-right: var(--spacing-1);
 	padding-left: calc(var(--spacing-3) + var(--depth) * var(--spacing-4));
 	overflow: hidden;
 	text-align: left;

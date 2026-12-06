@@ -60,7 +60,7 @@ const took = $derived(formatDuration(duration([item])));
 	gap: var(--spacing-2);
 	min-height: var(--spacing-row);
 	color: var(--color-text-soft);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 }
 
 .row > :global(svg) {
@@ -103,6 +103,6 @@ button:hover .label {
 .text {
 	padding-left: calc(var(--spacing-3_5) + var(--spacing-2));
 	color: var(--color-text-muted);
-	font-size: var(--text-2xs);
+	font-size: var(--text-sm);
 }
 </style>

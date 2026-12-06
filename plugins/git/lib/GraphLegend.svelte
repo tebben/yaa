@@ -40,7 +40,7 @@ ul {
 	overflow: hidden;
 	border-top: 1px solid var(--color-border);
 	color: var(--color-text-muted);
-	font-size: var(--text-3xs);
+	font-size: var(--text-xs);
 	white-space: nowrap;
 }
 

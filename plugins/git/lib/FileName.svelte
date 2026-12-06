@@ -1,5 +1,6 @@
 <script lang="ts">
 import { FileIcon } from "@yaa/ui";
+import { compactFolder } from "./change-rows.ts";
 
 // A file in a list row: its icon, its name, and a muted note after it, which
 // gives way first.
@@ -10,7 +11,7 @@ const folder = $derived(path.slice(0, Math.max(path.lastIndexOf("/"), 0)));
 
 <FileIcon {path} class="size-3.5 shrink-0" />
 <span class="name">{name}</span>
-<span class="note">{note ?? folder}</span>
+<span class="note">{note ?? compactFolder(folder)}</span>
 
 <style>
 .name,
@@ -22,6 +23,7 @@ const folder = $derived(path.slice(0, Math.max(path.lastIndexOf("/"), 0)));
 .name {
 	flex: 0 1 auto;
 	min-width: 0;
+	color: var(--color-text);
 }
 
 .note {
