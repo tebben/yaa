@@ -170,7 +170,7 @@ export const coreSettings = {
 	"agents.yaaTools": booleanSetting({
 		title: "Give agents yaa's tools",
 		description:
-			"Adds the yaa MCP server, whose tools write plugins, to each chat's agent. The MCP and skills panel can switch it off for one project or worktree. Off adds it nowhere. It applies when an agent starts.",
+			"Adds the yaa MCP server (worktree, review and plugin tools) to each chat's agent. The MCP and skills panel can switch it off for one project or worktree. Off adds it nowhere. It applies when an agent starts.",
 		default: true,
 	}),
 	// Generated text (docs/spec/05-agents-chat.md): the model and the

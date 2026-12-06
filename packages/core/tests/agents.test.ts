@@ -6,7 +6,8 @@ import {
 	RequestError,
 	type Stream,
 } from "@agentclientprotocol/sdk/unstable";
-import type { AgentEvent } from "@yaa/contracts/agent-events";
+import type { AgentEvent, SessionEvent } from "@yaa/contracts/agent-events";
+import type { CoreEvent } from "@yaa/contracts/core-events";
 import { createLogger } from "@yaa/contracts/log";
 import type { ProviderStatus } from "@yaa/contracts/providers";
 import { connectFakeAgent } from "@yaa/fake-agent";
@@ -14,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import {
 	claudeActivity,
 	createAgentInspector,
+	createAgentSessions,
 	createOneShot,
 	createScratchAgents,
 	gone,
@@ -23,6 +25,12 @@ import {
 	startAgentProcess,
 	workUnderWay,
 } from "../agents.ts";
+import {
+	createChatStore,
+	migrate,
+	migrations,
+	openDatabase,
+} from "../storage.ts";
 
 const log = createLogger(() => {}, "core");
 
@@ -659,5 +667,128 @@ describe("workUnderWay", () => {
 			{ type: "agent.waiting", tasks: [] },
 		]);
 		expect(gone([prompt, ended])).toEqual([]);
+	});
+});
+
+describe("createAgentSessions", () => {
+	const setUpSessions = () => {
+		const db = openDatabase(":memory:");
+		migrate(db, migrations);
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+			INSERT INTO worktrees VALUES ('w', 'p', 'feature', '/r', 0, 0, NULL, 'ask', NULL);`);
+		const store = createChatStore(db);
+		const coreEvents: CoreEvent[] = [];
+		const sessionEvents: SessionEvent[] = [];
+		const activated: { worktree: string; sessionId: string }[] = [];
+		const sessions = createAgentSessions({
+			context: () => ({
+				tools: false,
+				off: Promise.resolve({ mcpServers: [], skills: [] }),
+				loaded: Promise.resolve(undefined),
+			}),
+			launch: async () => ({ command: "fake", args: [], env: {} }),
+			openTools: () => {
+				throw new Error("no tools");
+			},
+			permissionModes: () => undefined,
+			worktree: () => ({
+				path: "/r",
+				index: 0,
+			}),
+			defaultPermissionMode: () => "ask",
+			savePermissionMode: () => {},
+			store,
+			record: (event) => coreEvents.push(event),
+			unread: () => false,
+			worked: () => {},
+			log,
+			agentLog: log,
+			emit: (event) => sessionEvents.push(event),
+			activated: (worktree, sessionId) =>
+				activated.push({ worktree, sessionId }),
+			start: () => ({
+				stream: connectFakeAgent({ delayScale: 0 }),
+				exited: new Promise(() => {}),
+				stop() {},
+				kill() {},
+			}),
+		});
+		return { db, store, coreEvents, sessionEvents, activated, sessions };
+	};
+
+	it("configures model and effort on start and exposes sessionInfo", async () => {
+		const { sessions, store, sessionEvents } = setUpSessions();
+		const small = await sessions.start("w", "fake", { model: "fake-small" });
+		expect(sessions.sessionInfo(small)).toMatchObject({
+			provider: "fake",
+			model: "fake-small",
+			modelLabel: "Fake Small",
+			promptCount: 0,
+		});
+		expect(sessions.sessionInfo(small)?.effort).toBeUndefined();
+		expect(store.events(small).length).toBeGreaterThan(0);
+		expect(sessionEvents.some((event) => event.sessionId === small)).toBe(true);
+
+		const large = await sessions.start("w", "fake", {
+			model: "fake-large",
+			effort: "high",
+			effortExplicit: true,
+		});
+		expect(sessions.sessionInfo(large)).toMatchObject({
+			provider: "fake",
+			model: "fake-large",
+			modelLabel: "Fake Large",
+			effort: "high",
+		});
+	});
+
+	it("rejects unsupported explicit effort cleanly without persisting or emitting events", async () => {
+		const { sessions, store, sessionEvents, activated } = setUpSessions();
+		await expect(
+			sessions.start("w", "fake", {
+				model: "fake-small",
+				effort: "high",
+				effortExplicit: true,
+			}),
+		).rejects.toThrow("does not offer thinking effort");
+		expect(store.all()).toEqual([]);
+		expect(sessionEvents).toEqual([]);
+		expect(activated).toEqual([]);
+
+		// Inherited non-explicit effort skips cleanly when switching to fake-small.
+		const inherited = await sessions.start("w", "fake", {
+			model: "fake-small",
+			effort: "high",
+			effortExplicit: false,
+		});
+		expect(sessions.sessionInfo(inherited)?.model).toBe("fake-small");
+	});
+
+	it("records an active error chat via recordStartError", () => {
+		const { sessions, store, coreEvents, sessionEvents, activated } =
+			setUpSessions();
+		const chatId = sessions.recordStartError(
+			"w",
+			"fake",
+			"Agent exited unexpectedly",
+		);
+		expect(activated).toEqual([{ worktree: "w", sessionId: chatId }]);
+		expect(store.events(chatId)).toMatchObject([
+			{ type: "error", message: "Agent exited unexpectedly" },
+		]);
+		expect(sessionEvents).toMatchObject([
+			{
+				sessionId: chatId,
+				event: { type: "error", message: "Agent exited unexpectedly" },
+			},
+		]);
+		expect(coreEvents).toEqual([
+			{
+				type: "chat.turn.failed",
+				worktree: "w",
+				chat: chatId,
+				reason: "Agent exited unexpectedly",
+			},
+		]);
 	});
 });

@@ -40,7 +40,7 @@ const anchor = {
 // (docs/spec/14-review.md, Tools the agent gets).
 export const reviewTools = (reviews: Reviews): ToolPart => ({
 	instructions: INSTRUCTIONS,
-	register(server, worktree) {
+	register(server, { worktree }) {
 		if (!reviews.has(worktree)) return;
 		const { tools } = reviews;
 		const done = (what: string) => text(what);

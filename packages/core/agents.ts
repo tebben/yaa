@@ -13,6 +13,11 @@ export {
 	type AgentProcess,
 	startAgentProcess,
 } from "./lib/agents/agent-process.ts";
+export {
+	createAgentSessions,
+	type SessionInfo,
+	type StartConfig,
+} from "./lib/agents/agent-sessions.ts";
 export { claudeActivity } from "./lib/agents/normalize-claude.ts";
 export {
 	type NormalizedQuestion,
@@ -20,6 +25,22 @@ export {
 } from "./lib/agents/normalize-question.ts";
 export { createOneShot } from "./lib/agents/one-shot.ts";
 export { promptContent } from "./lib/agents/prompt-content.ts";
+export {
+	type ConfigOptionLike,
+	type EffortResolution,
+	resolveEffortOption,
+	type ThinkingIntent,
+} from "./lib/agents/resolve-effort.ts";
+export {
+	type AvailableProvider,
+	type CallerAgent,
+	type DisconnectedProvider,
+	type ModelOption,
+	mentionsProvider,
+	type ResolvedTarget,
+	resolveAgentTarget,
+	type TargetRequest,
+} from "./lib/agents/resolve-target.ts";
 export { createScratchAgents } from "./lib/agents/scratch-agents.ts";
 export {
 	maySwitchOff,

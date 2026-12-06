@@ -10,6 +10,7 @@ import { coreSettings } from "@yaa/contracts/settings";
 import type { UpdateState } from "@yaa/contracts/updates";
 import { pluginTools } from "./agent-tools/plugin-tools.ts";
 import { createToolServer } from "./agent-tools/tool-server.ts";
+import { createWorktreeTools } from "./agent-tools/worktree-tools.ts";
 import { createYaaTools } from "./agent-tools/yaa-tools.ts";
 import { createAgentContext } from "./agents/agent-context.ts";
 import { createAgentInspector } from "./agents/agent-inspector.ts";
@@ -171,7 +172,7 @@ export const startCore = ({
 		context: (worktree, provider) =>
 			agentContext.forSession(worktree, provider),
 		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
-		openTools: (worktree) => toolServer.open(worktree),
+		openTools: (context) => toolServer.open(context),
 		permissionModes: (provider) => plugins.permissionModes(provider),
 		worktree: (id) => worktree(id),
 		// Read only once an agent starts, after `settings` exists.
@@ -438,6 +439,28 @@ export const startCore = ({
 		failed: (id, what, error) =>
 			log.forWorktree(id).warn(`${what} failed`, errorData(error)),
 	});
+	const worktreeToolsHandle = createWorktreeTools({
+		projectOf,
+		states: states.states,
+		createWorktree: (params) => worktrees.create(params),
+		rollbackWorktree: (id, action, force) =>
+			worktrees.finish(id, action, force),
+		setupStatus: steps.setupStatus,
+		sessionInfo: agents.sessionInfo,
+		providers: () =>
+			plugins.plugins.flatMap((plugin) => plugin.contributes.providers),
+		inspect: (provider) => agentInspector.inspect(provider),
+		startChat: (id, provider, config) => agents.start(id, provider, config),
+		promptChat: (sessionId, text) => agents.prompt(sessionId, text, []),
+		reportStartError: (id, provider, message) => {
+			agents.recordStartError(id, provider, message);
+		},
+		isWorktreeInUse: (id) =>
+			allWorktrees().some(
+				(candidate) => candidate.id === id && !candidate.settled,
+			),
+		log,
+	});
 	const toolServer = createToolServer({
 		bridge: mcpBridge,
 		tools: createYaaTools([
@@ -449,6 +472,7 @@ export const startCore = ({
 				logs: () => recentLogs.list().records.map(({ record }) => record),
 			}),
 			reviewTools(reviews),
+			worktreeToolsHandle.tools,
 		]),
 		log,
 	});
@@ -469,9 +493,10 @@ export const startCore = ({
 		definitions: allSettingDefinitions(plugins.plugins),
 		log,
 	});
-	plugins.onManifestsChanged((manifests) =>
-		settings.setDefinitions(allSettingDefinitions(manifests)),
-	);
+	plugins.onManifestsChanged((manifests) => {
+		worktreeToolsHandle.invalidateProviders();
+		settings.setDefinitions(allSettingDefinitions(manifests));
+	});
 	const agentContext = createAgentContext({
 		store: createContextStore(db),
 		worktree: (id) => {

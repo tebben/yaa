@@ -17,6 +17,7 @@ import {
 import type { Worktree } from "@yaa/contracts/projects";
 import type { SwitchedOff } from "@yaa/contracts/providers";
 import type { ToolSession } from "../agent-tools/tool-server.ts";
+import type { ToolContext } from "../agent-tools/yaa-tools.ts";
 import { chatEvent } from "../state/chat-event.ts";
 import type { ChatStore, StoredChat } from "../storage/chat-store.ts";
 import type { ChatWork } from "../usage/usage-recorder.ts";
@@ -25,11 +26,35 @@ import type { SessionOpening } from "./agent-context.ts";
 import type { AgentLaunch } from "./agent-launch.ts";
 import { type AgentProcess, startAgentProcess } from "./agent-process.ts";
 import {
+	type ConfigOptionLike,
+	resolveEffortOption,
+	type ThinkingIntent,
+} from "./resolve-effort.ts";
+import type { ModelOption } from "./resolve-target.ts";
+import {
 	gone,
 	turnUnderWay,
 	WORK_EVENTS,
 	workUnderWay,
 } from "./work-under-way.ts";
+
+export type StartConfig = {
+	model?: string | undefined;
+	modelLabel?: string | undefined;
+	effort?: string | undefined;
+	thinkingIntent?: ThinkingIntent | undefined;
+	effortExplicit?: boolean | undefined;
+};
+
+export type SessionInfo = {
+	provider: string;
+	model?: string | undefined;
+	modelLabel?: string | undefined;
+	effort?: string | undefined;
+	models: readonly ModelOption[];
+	configOptions: readonly ConfigOptionLike[];
+	promptCount: number;
+};
 
 export type AgentSessionsOptions = {
 	// What a session of the provider's agent in the worktree opens with.
@@ -37,8 +62,8 @@ export type AgentSessionsOptions = {
 	// How to start a provider's agent in a folder, from its plugin, with what
 	// is switched off.
 	launch(provider: string, cwd: string, off: SwitchedOff): Promise<AgentLaunch>;
-	// Access to yaa's tools for one session of an agent in the worktree.
-	openTools(worktree: string): ToolSession;
+	// Access to yaa's tools for one session of an agent.
+	openTools(context: ToolContext): ToolSession;
 	// How the provider applies permission modes, if it does.
 	permissionModes(provider: string): PermissionModeMapping | undefined;
 	// A listed worktree, where its agents start; throws for one that is gone.
@@ -63,6 +88,8 @@ export type AgentSessionsOptions = {
 	activated(worktree: string, sessionId: string): void;
 	// Stamps each event; epoch milliseconds.
 	now?: () => number;
+	// Starts an agent process; tests pass an in-process agent here.
+	start?: typeof startAgentProcess;
 };
 
 type Opened = { acp: AcpSession; agent: AgentProcess };
@@ -105,6 +132,7 @@ export const createAgentSessions = ({
 	emit,
 	activated,
 	now = Date.now,
+	start: startProcess = startAgentProcess,
 }: AgentSessionsOptions) => {
 	const chats = new Map<string, Chat>();
 	// The worktree of every agent still wanted, those of sessions being opened
@@ -113,14 +141,14 @@ export const createAgentSessions = ({
 	// How many panels show each chat to the user, window in front.
 	const viewers = new Map<string, number>();
 
-	// Sends and logs the chat's next event. It is stored while the chat is one
-	// core holds: not yet one whose session is still opening, which is stored
-	// once it opens, and no longer one that was forgotten with its worktree.
-	const push = (id: string, chat: Chat, unstamped: AgentEvent) => {
-		const event = { ...unstamped, at: now() };
-		const seq = chat.events.length;
-		chat.events.push(event);
-		if (chats.get(id) === chat) store.append(id, seq, event);
+	const deliver = (
+		id: string,
+		chat: Chat,
+		seq: number,
+		event: AgentEvent,
+		at: number,
+	) => {
+		store.append(id, seq, event);
 		const logged = chatEvent(
 			{ worktree: chat.worktree, chat: id },
 			event,
@@ -132,7 +160,7 @@ export const createAgentSessions = ({
 			chat: id,
 			provider: chat.provider,
 			events: chat.events,
-			end: event.at,
+			end: at,
 		});
 		emit({
 			sessionId: id,
@@ -141,6 +169,17 @@ export const createAgentSessions = ({
 			seq,
 			event,
 		});
+	};
+
+	// Sends and logs the chat's next event while `chats` holds it: not yet while
+	// its initial session opens and configures (delivered once saved), and no
+	// longer once forgotten with its worktree.
+	const push = (id: string, chat: Chat, unstamped: AgentEvent) => {
+		const at = now();
+		const event = { ...unstamped, at };
+		const seq = chat.events.length;
+		chat.events.push(event);
+		if (chats.get(id) === chat) deliver(id, chat, seq, event, at);
 	};
 
 	// A stored chat, whose events are read when something first needs them, so
@@ -224,6 +263,7 @@ export const createAgentSessions = ({
 	// Starts the chat's agent in its worktree and opens a session on it, or
 	// resumes the agent's session `resume`, in the worktree's permission mode.
 	const open = async (
+		id: string,
 		chat: Chat,
 		emitEvent: (event: AgentEvent) => void,
 		resume?: string,
@@ -243,7 +283,7 @@ export const createAgentSessions = ({
 					underlying: mapping.values.risky ?? mapping.values.ask,
 				}
 			: undefined;
-		const agent = startAgentProcess({
+		const agent = startProcess({
 			launch: {
 				...how,
 				env: { ...how.env, YAA_WORKTREE_INDEX: String(index) },
@@ -252,7 +292,7 @@ export const createAgentSessions = ({
 			log: agentLog.forWorktree(worktree),
 		});
 		agents.set(agent, worktree);
-		const access = tools ? openTools(worktree) : undefined;
+		const access = tools ? openTools({ worktree, sessionId: id }) : undefined;
 		void agent.exited.then(() => access?.close());
 		try {
 			const acp = await openAcpSession({
@@ -325,6 +365,7 @@ export const createAgentSessions = ({
 		push(id, chat, { type: "resuming" });
 		const prompted = chat.events.some(({ type }) => type === "prompt");
 		const ready = open(
+			id,
 			chat,
 			(event) => push(id, chat, event),
 			prompted ? chat.agentSession : undefined,
@@ -377,6 +418,81 @@ export const createAgentSessions = ({
 		}
 	};
 
+	const sessionInfoOf = (chat: Chat): SessionInfo => {
+		const configOptions = lastOptions(chat);
+		const modelOption = configOptions.find(
+			({ category }) => category === "model",
+		);
+		const model =
+			typeof modelOption?.value === "string" ? modelOption.value : undefined;
+		const models: ModelOption[] = (modelOption?.choices ?? []).map(
+			({ value, label, description }) => ({
+				value,
+				label,
+				...(description === undefined ? {} : { description }),
+			}),
+		);
+		const modelLabel =
+			model === undefined
+				? undefined
+				: modelOption?.choices?.find(({ value }) => value === model)?.label;
+		const effortOption = configOptions.find(
+			({ category }) => category === "thought_level",
+		);
+		const effort =
+			typeof effortOption?.value === "string" ? effortOption.value : undefined;
+		const promptCount = chat.events.filter(
+			({ type }) => type === "prompt",
+		).length;
+		return {
+			provider: chat.provider,
+			...(model === undefined ? {} : { model }),
+			...(modelLabel === undefined ? {} : { modelLabel }),
+			...(effort === undefined ? {} : { effort }),
+			models,
+			configOptions,
+			promptCount,
+		};
+	};
+
+	const configureStart = async (
+		chat: Chat,
+		acp: AcpSession,
+		config: StartConfig,
+	) => {
+		if (config.model !== undefined) {
+			const modelOption = lastOptions(chat).find(
+				({ category }) => category === "model",
+			);
+			if (
+				modelOption === undefined ||
+				(modelOption.choices !== undefined &&
+					!modelOption.choices.some(({ value }) => value === config.model))
+			) {
+				throw new Error(
+					`Provider ${chat.provider} offers no model ${config.model}`,
+				);
+			}
+			if (modelOption.value !== config.model) {
+				await acp.setConfig(modelOption.id, config.model);
+			}
+		}
+		if (config.effort !== undefined || config.thinkingIntent !== undefined) {
+			const currentModelLabel =
+				config.modelLabel ?? sessionInfoOf(chat).modelLabel;
+			const effort = resolveEffortOption(lastOptions(chat), {
+				effort: config.effort,
+				thinkingIntent: config.thinkingIntent,
+				explicit: config.effortExplicit ?? false,
+				modelLabel: currentModelLabel,
+			});
+			if (!effort.ok) throw new Error(effort.problem);
+			if (effort.action === "set") {
+				await acp.setConfig(effort.configId, effort.value);
+			}
+		}
+	};
+
 	return {
 		activate,
 		view,
@@ -386,6 +502,10 @@ export const createAgentSessions = ({
 				store.active(worktree) ??
 				[...chats].findLast(([, chat]) => chat.worktree === worktree)?.[0]
 			);
+		},
+		sessionInfo(id: string): SessionInfo | undefined {
+			const chat = chats.get(id);
+			return chat === undefined ? undefined : sessionInfoOf(chat);
 		},
 		// Whether the chat is in a turn.
 		working: (id: string): boolean => {
@@ -401,21 +521,48 @@ export const createAgentSessions = ({
 			),
 		// Core starts the agent and holds its connection, so a plugin host
 		// crash does not end a session (docs/spec/00-overview.md).
-		async start(worktree: string, provider: string): Promise<string> {
+		async start(
+			worktree: string,
+			provider: string,
+			config?: StartConfig,
+		): Promise<string> {
 			const id = randomUUID();
 			const chat: Chat = { worktree, provider, agentSession: "", events: [] };
-			const ready = open(chat, (event) => push(id, chat, event));
+			const ready = open(id, chat, (event) => push(id, chat, event));
 			const acp = await connect(chat, ready);
+			if (config !== undefined) {
+				try {
+					await configureStart(chat, acp, config);
+				} catch (error) {
+					disconnect(id, chat);
+					throw error;
+				}
+			}
 			chat.agentSession = acp.id;
 			store.add({ id, worktree, provider, agentSession: acp.id });
-			for (const [seq, event] of chat.events.entries()) {
-				store.append(id, seq, event);
-			}
 			chats.set(id, chat);
+			for (const [seq, event] of chat.events.entries()) {
+				deliver(id, chat, seq, event, event.at ?? now());
+			}
 			activate(id);
 			log
 				.forWorktree(worktree)
 				.info("agent session started", { sessionId: id, provider });
+			return id;
+		},
+		// Records an active chat with a start failure so deferred worktree
+		// launches surface errors in the worktree and its chat UI.
+		recordStartError(
+			worktree: string,
+			provider: string,
+			message: string,
+		): string {
+			const id = randomUUID();
+			const chat: Chat = { worktree, provider, agentSession: "", events: [] };
+			store.add({ id, worktree, provider, agentSession: "" });
+			chats.set(id, chat);
+			activate(id);
+			push(id, chat, { type: "error", message });
 			return id;
 		},
 		// Ends the agents of worktrees not in use, such as settled ones, whose
