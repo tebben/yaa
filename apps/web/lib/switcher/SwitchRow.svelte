@@ -8,8 +8,7 @@ import type { MatchedRow } from "./switch-rows.ts";
 
 // One line of the switcher, in fixed columns: number as a key cap, state,
 // project, branch, reason and age. A project's row has its counts in the
-// branch's column. The selected row gets an accent bar; where you are is
-// dimmed.
+// branch's column. Where you are is dimmed.
 let {
 	matched,
 	number,
@@ -40,7 +39,7 @@ const intoView: Attachment<HTMLElement> = (node) =>
 	role="option"
 	aria-selected={selected}
 	class={[
-		"flex h-control w-full shrink-0 items-center gap-3 rounded-control border-l-2 border-transparent px-2.5 text-left aria-selected:border-accent aria-selected:bg-selection",
+		"flex h-control w-full shrink-0 items-center gap-3 rounded-control px-2.5 text-left aria-selected:bg-selection",
 		here && "opacity-60",
 	]}
 	onpointermove={() => {
