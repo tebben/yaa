@@ -2,8 +2,10 @@ export {
 	answerValues,
 	answerWords,
 	type FieldValues,
+	furthestStep,
 	hasAnswer,
 	isChosen,
+	isFilled,
 	stepText,
 	toggleChoice,
 } from "./lib/question.ts";
