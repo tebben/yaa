@@ -21,7 +21,12 @@ export const createRowFocus = (order: () => readonly RowId[]) => {
 		if (!(element instanceof HTMLElement) || !list?.contains(element)) {
 			return {};
 		}
-		return element.dataset;
+		const row =
+			element.closest<HTMLElement>("[data-section][data-path]") ??
+			element
+				.closest("li")
+				?.querySelector<HTMLElement>("[data-section][data-path]");
+		return row?.dataset ?? {};
 	};
 	// The index of the row focus is on; -1 when it is on none.
 	const focused = () => {
@@ -51,6 +56,7 @@ export const createRowFocus = (order: () => readonly RowId[]) => {
 		active,
 		focused,
 		focusRow,
+		count: () => order().length,
 		get scroller() {
 			return list;
 		},

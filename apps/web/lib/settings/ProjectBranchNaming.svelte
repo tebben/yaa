@@ -35,7 +35,7 @@ const modelPlaceholder = $derived(
 <section class="flex flex-col gap-2">
 	<h2 class="px-3 font-medium text-text">Branch names</h2>
 	<div class="divide-y divide-border rounded-panel bg-menu">
-		<div class="flex items-center gap-3 px-3 py-2.5">
+		<div class="yaa-row flex items-center gap-3 px-3 py-2.5">
 			<div class="min-w-0 flex-1">
 				<p class="text-text">Auto-generate from issues</p>
 				<p class="text-sm text-text-muted">
@@ -43,7 +43,7 @@ const modelPlaceholder = $derived(
 					issue.
 				</p>
 			</div>
-			<div class="shrink-0">
+			<div class="shrink-0" data-nav-primary>
 				<Switch
 					checked={branchName.auto}
 					label="Auto-generate from issues"
@@ -53,7 +53,7 @@ const modelPlaceholder = $derived(
 		</div>
 		<div
 			class={[
-				"flex items-center gap-3 px-3 py-2.5",
+				"yaa-row flex items-center gap-3 px-3 py-2.5",
 				!branchName.auto && "text-text-muted",
 			]}
 		>
@@ -74,7 +74,7 @@ const modelPlaceholder = $derived(
 					/>
 				</span>
 			</div>
-			<div class="shrink-0">
+			<div class="shrink-0" data-nav-primary>
 				<ModelControl
 					{agents}
 					value={branchName.model ?? null}
@@ -93,7 +93,7 @@ const modelPlaceholder = $derived(
 		</div>
 		<div
 			class={[
-				"flex flex-col gap-3 px-3 py-2.5",
+				"yaa-row flex flex-col gap-3 px-3 py-2.5",
 				!branchName.auto && "text-text-muted",
 			]}
 		>

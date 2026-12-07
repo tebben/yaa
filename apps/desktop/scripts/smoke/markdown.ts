@@ -82,7 +82,7 @@ export const useMarkdownPreview = async (page: Connection, repo: string) => {
 	await clickElement(page, editorTab("preview.md"));
 	await waitFor(
 		page,
-		`document.activeElement?.matches(".preview[tabindex='-1']")`,
+		`document.activeElement?.matches(".preview [data-nav-scroll]")`,
 	);
 	await press(page, toggle);
 	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);

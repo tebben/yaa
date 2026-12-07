@@ -219,10 +219,17 @@ export type ViewStorage = {
 };
 
 // A view's list or tree, which the app's list keys move through: J and K,
-// the arrows, and Ctrl N and P while typing.
+// H and L, gg and G, Ctrl D and Ctrl U, the arrows, and Ctrl N and P while
+// typing. Returning false (or omitting an operation) hands the move to the
+// app's generic container navigator.
 export type ListNavigation = {
-	next(): void;
-	previous(): void;
+	next(): boolean | void;
+	previous(): boolean | void;
+	first?(): boolean | void;
+	last?(): boolean | void;
+	halfPage?(direction: 1 | -1): boolean | void;
+	left?(): boolean | void;
+	right?(): boolean | void;
 	// Whether the keys are the list's now; they are when this is left out.
 	enabled?(): boolean;
 };

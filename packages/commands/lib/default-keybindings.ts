@@ -5,7 +5,9 @@ const IN_DOCK = "focus.region == dock && !inputFocus";
 const VERTICAL_LIST = "focus.list != horizontal && !inputFocus";
 // Where a letter would type, and in an overlay's list of matches.
 const TYPING_OR_OVERLAY = "inputFocus || overlay.id";
-const HORIZONTAL_LIST = "focus.list == horizontal && !inputFocus";
+const NAV_ARROWS = "!inputFocus || palette.open || overlay.id";
+const NAV_PAGE = "!inputFocus || palette.open";
+const NOT_SLIDER = "!inputFocus && !focus.slider";
 
 // The app's default keys; keybindings.json overrides them
 // (docs/spec/11-platform-services.md).
@@ -58,6 +60,11 @@ export const defaultKeybindings: readonly Keybinding[] = [
 	},
 	{
 		key: "escape",
+		command: "settings.focusMenu",
+		when: "section.id == settings && focus.region == dock && !inputFocus",
+	},
+	{
+		key: "escape",
 		command: "focus.hideHighlight",
 		when: "focus.highlight",
 	},
@@ -80,13 +87,24 @@ export const defaultKeybindings: readonly Keybinding[] = [
 	{ key: "ctrl+j", command: "focus.down" },
 	{ key: "ctrl+k", command: "focus.up" },
 	{ key: "ctrl+l", command: "focus.right" },
-	// The list in front: the palette's, an overlay's, a panel's or a region's.
+	// The list or container in front: the palette's, an overlay's, a modal's,
+	// a panel's, main content, or a region's.
 	{ key: "j", command: "list.next", when: VERTICAL_LIST },
 	{ key: "k", command: "list.previous", when: VERTICAL_LIST },
-	{ key: "l", command: "list.next", when: HORIZONTAL_LIST },
-	{ key: "h", command: "list.previous", when: HORIZONTAL_LIST },
-	{ key: "arrowdown", command: "list.next" },
-	{ key: "arrowup", command: "list.previous" },
+	{ key: "l", command: "list.right", when: NOT_SLIDER },
+	{ key: "h", command: "list.left", when: NOT_SLIDER },
+	{ key: "arrowdown", command: "list.next", when: NAV_ARROWS },
+	{ key: "arrowup", command: "list.previous", when: NAV_ARROWS },
+	{ key: "arrowright", command: "list.right", when: NOT_SLIDER },
+	{ key: "arrowleft", command: "list.left", when: NOT_SLIDER },
+	{ key: "g g", command: "list.first", when: "!inputFocus" },
+	{ key: "shift+g", command: "list.last", when: "!inputFocus" },
+	{ key: "home", command: "list.first", when: NOT_SLIDER },
+	{ key: "end", command: "list.last", when: NOT_SLIDER },
+	{ key: "ctrl+d", command: "list.halfPageDown", when: NAV_PAGE },
+	{ key: "ctrl+u", command: "list.halfPageUp", when: NAV_PAGE },
+	{ key: "pagedown", command: "list.halfPageDown", when: NAV_PAGE },
+	{ key: "pageup", command: "list.halfPageUp", when: NAV_PAGE },
 	{ key: "ctrl+n", command: "list.next", when: TYPING_OR_OVERLAY },
 	{ key: "ctrl+p", command: "list.previous", when: TYPING_OR_OVERLAY },
 	// After the focus keys, so these reach a list only under a layer.

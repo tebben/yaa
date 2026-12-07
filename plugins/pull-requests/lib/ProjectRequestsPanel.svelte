@@ -54,13 +54,17 @@ const checkStatus = {
 				/>
 			</span>
 		</div>
-		<ul {@attach requests.attachList}>
+		<ul>
 			{#each requests.rows as row (row.request.number)}
-				<li class="item yaa-row yaa-row-focus-within">
+				<li
+					class="item yaa-row yaa-row-focus-within"
+					data-request-number={row.request.number}
+				>
 					<button
 						type="button"
 						class="row"
 						data-row
+						data-nav-primary
 						onclick={() => requests.act(row)}
 					>
 						<RequestIcon state={row.request.state} class="size-4" />
@@ -94,7 +98,6 @@ const checkStatus = {
 					<button
 						type="button"
 						class="review-button"
-						tabindex="-1"
 						title="Review (V)"
 						aria-label="Review #{row.request.number}"
 						onclick={() => requests.review(row)}
@@ -156,10 +159,15 @@ ul {
 	border-radius: var(--radius-control);
 	background: var(--color-raised);
 	color: var(--color-text-soft);
+	outline-color: var(--color-focus);
 	cursor: pointer;
 }
-.review-button:hover {
+.review-button:hover,
+.review-button:focus-visible {
 	color: var(--color-text);
+}
+.review-button:focus-visible {
+	outline: 1px solid var(--color-focus);
 }
 .row {
 	display: grid;

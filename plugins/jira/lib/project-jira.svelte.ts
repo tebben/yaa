@@ -149,23 +149,6 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 		}
 	};
 
-	// List keys move between the tickets themselves, never onto their
-	// worktree buttons, so Enter opens the details and starts nothing.
-	let root: HTMLElement | undefined;
-	const buttons = () => [
-		...(root?.querySelectorAll<HTMLButtonElement>("[data-row]") ?? []),
-	];
-	const focusRow = (index: number) =>
-		buttons()[Math.min(Math.max(index, 0), buttons().length - 1)]?.focus({
-			focusVisible: true,
-		});
-	const focused = () =>
-		buttons().findIndex((button) => button === document.activeElement);
-	panel.list({
-		next: () => focusRow(focused() + 1),
-		previous: () => focusRow(focused() - 1),
-		enabled: () => !(document.activeElement instanceof HTMLInputElement),
-	});
 	panel.commands.register("jira.list.refresh", () => {
 		watching?.refresh().catch(fail);
 	});
@@ -251,11 +234,5 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 		},
 		choose: () => panel.project.chooseConnectors(),
 		signIn: () => panel.openSettings("connectors"),
-		attach: (element: HTMLElement) => {
-			root = element;
-			return () => {
-				root = undefined;
-			};
-		},
 	};
 };

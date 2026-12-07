@@ -313,6 +313,8 @@ export const createComposer = ({
 		"chat.recallQueued": () => recall(queued.length - 1),
 	});
 	bind(() => focused && suggestions.length > 0, {
+		"chat.nextSuggestion": () => move(1),
+		"chat.previousSuggestion": () => move(-1),
 		"chat.acceptSuggestion": () => accept(),
 		"chat.dismissSuggestions": () => {
 			dismissed = draft.text;
@@ -345,11 +347,6 @@ export const createComposer = ({
 		get selected() {
 			return current;
 		},
-		// Whether the list keys move through the suggestions now.
-		get suggesting() {
-			return focused && suggestions.length > 0;
-		},
-		move,
 		setText,
 		send,
 		accept,

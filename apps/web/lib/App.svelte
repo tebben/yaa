@@ -71,7 +71,11 @@ const sectionShortcut = (section: SectionItem) =>
 <!-- A click hides the focus edge until a key moves focus again. -->
 <svelte:window
 	onkeydowncapture={commands.handleKey}
-	onpointerdowncapture={regions.hideHighlight}
+	onpointerdowncapture={() => {
+		commands.cancelChord();
+		regions.hideHighlight();
+	}}
+	onblur={commands.cancelChord}
 />
 
 <TooltipProvider>

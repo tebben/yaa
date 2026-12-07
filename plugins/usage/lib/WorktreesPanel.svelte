@@ -30,7 +30,7 @@ const wt = createWorktreesPanel(untrack(() => panel));
 				<span class="right">Output</span><span class="right">Total</span>
 				<span class="right">Cost</span>
 			</div>
-			<ul {@attach wt.attachList}>
+			<ul>
 				{#each wt.rows as row (row.id)}
 					<li>
 						<WorktreeRow

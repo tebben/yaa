@@ -10,6 +10,8 @@ type SettingsCommandsOptions = {
 	openSettings(): void;
 	// Returns from Settings to the previous section.
 	closeSettings(): void;
+	canFocusMenu(): boolean;
+	focusMenu(): void;
 	// Opens the palette on a list to pick from.
 	pick(source: PaletteSource): void;
 };
@@ -20,6 +22,8 @@ export const settingsCommands = ({
 	settings,
 	openSettings,
 	closeSettings,
+	canFocusMenu,
+	focusMenu,
 	pick,
 }: SettingsCommandsOptions): Command[] => [
 	{
@@ -38,6 +42,12 @@ export const settingsCommands = ({
 		category: "Preferences",
 		when: "section.id == settings",
 		run: closeSettings,
+	},
+	{
+		id: "settings.focusMenu",
+		when: "section.id == settings && focus.region == dock && !inputFocus",
+		enabled: canFocusMenu,
+		run: focusMenu,
 	},
 	{
 		id: "theme.select",

@@ -74,21 +74,6 @@ export const createProjectRequests = (panel: ProjectPanelContext) => {
 		return { kind: "loading" };
 	});
 
-	let list: HTMLElement | undefined;
-	const buttons = () => [
-		...(list?.querySelectorAll<HTMLButtonElement>("button[data-row]") ?? []),
-	];
-	const focusRow = (index: number) =>
-		buttons()[Math.min(Math.max(index, 0), buttons().length - 1)]?.focus({
-			focusVisible: true,
-		});
-	const focused = () =>
-		buttons().findIndex((button) => button === document.activeElement);
-	panel.list({
-		next: () => focusRow(focused() + 1),
-		previous: () => focusRow(focused() - 1),
-		enabled: () => !(document.activeElement instanceof HTMLInputElement),
-	});
 	type Row = (typeof rows)[number];
 	// Opens the request's worktree, or makes one on its branch, and then runs
 	// `command` there.
@@ -107,7 +92,15 @@ export const createProjectRequests = (panel: ProjectPanelContext) => {
 	// (docs/spec/14-review.md).
 	const review = (row: Row) => open(row, "review.start");
 	panel.commands.register("pull-requests.list.review", () => {
-		const row = rows[focused()];
+		const numberText =
+			document.activeElement instanceof HTMLElement
+				? document.activeElement.closest<HTMLElement>("[data-request-number]")
+						?.dataset["requestNumber"]
+				: undefined;
+		const row =
+			numberText === undefined
+				? undefined
+				: rows.find(({ request }) => String(request.number) === numberText);
 		if (row !== undefined) review(row);
 	});
 	panel.commands.register("pull-requests.list.refresh", () => {
@@ -151,11 +144,5 @@ export const createProjectRequests = (panel: ProjectPanelContext) => {
 		act: (row: Row) => open(row),
 		review,
 		signIn: () => panel.openSettings("connectors"),
-		attachList: (element: HTMLElement) => {
-			list = element;
-			return () => {
-				list = undefined;
-			};
-		},
 	};
 };

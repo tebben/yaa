@@ -25,7 +25,7 @@ let {
 
 <li class="row yaa-row">
 	<IssueIcon closed={isClosed(issue)} class="size-4" />
-	<button type="button" class="open" data-row onclick={onopen}>
+	<button type="button" class="open" data-row data-nav-primary onclick={onopen}>
 		<span class="key">{issueLabel(issue.key)}</span>
 		<span class="title">{issue.title}</span>
 	</button>

@@ -202,6 +202,16 @@ export const createCommands = ({
 			: undefined;
 	};
 
+	const CHORD_TIMEOUT_MS = 1000;
+	let pending: string | undefined;
+	let pendingTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const cancelChord = () => {
+		pending = undefined;
+		clearTimeout(pendingTimer);
+		pendingTimer = undefined;
+	};
+
 	return {
 		// All or nothing: a clash or a bad `when` registers none of them.
 		// Disposing undoes the commands, keybindings and groups this
@@ -240,6 +250,7 @@ export const createCommands = ({
 			};
 		},
 		run,
+		cancelChord,
 		// The commands the palette lists in this context, in registration order.
 		listed(now: Context): PaletteEntry[] {
 			return [...registry.values()].flatMap((command) => {
@@ -294,12 +305,56 @@ export const createCommands = ({
 			if (key === undefined || event.isComposing) return;
 			const top = topLayer();
 			const inMenu = top === "leader";
+			if (inMenu) cancelChord();
 			const captured = inMenu ? undefined : capturedBy(event.target);
 			const now =
 				captured === undefined ? context() : capturedContext(captured, key);
-			if (now === undefined) return;
-			const id = keymap.resolve(key, now, runnable(now, top));
-			if (id === undefined && !inMenu) return;
+			if (now === undefined) {
+				cancelChord();
+				return;
+			}
+			const runCheck = runnable(now, top);
+			if (pending !== undefined) {
+				if (event.repeat) {
+					event.preventDefault();
+					event.stopPropagation();
+					return;
+				}
+				const combined = `${pending} ${key}`;
+				const match = keymap.resolve(combined, now, runCheck);
+				if (match !== undefined) {
+					cancelChord();
+					event.preventDefault();
+					event.stopPropagation();
+					run(match);
+					return;
+				}
+				if (keymap.isPrefix(combined, now, runCheck)) {
+					pending = combined;
+					clearTimeout(pendingTimer);
+					pendingTimer = setTimeout(cancelChord, CHORD_TIMEOUT_MS);
+					event.preventDefault();
+					event.stopPropagation();
+					return;
+				}
+				cancelChord();
+				if (key === "escape") {
+					event.preventDefault();
+					event.stopPropagation();
+					return;
+				}
+			}
+			const id = keymap.resolve(key, now, runCheck);
+			if (id === undefined && !inMenu) {
+				if (!event.repeat && keymap.isPrefix(key, now, runCheck)) {
+					pending = key;
+					clearTimeout(pendingTimer);
+					pendingTimer = setTimeout(cancelChord, CHORD_TIMEOUT_MS);
+					event.preventDefault();
+					event.stopPropagation();
+				}
+				return;
+			}
 			event.preventDefault();
 			event.stopPropagation();
 			if (id !== undefined) run(id);

@@ -337,19 +337,39 @@ export const createReviewPanel = (panel: PanelContext) => {
 		rows()
 			.find((row) => row.dataset["annotation"] === id)
 			?.focus({ focusVisible: true });
-	const step = (by: 1 | -1) => {
-		const at = ordered.findIndex(({ id }) => id === selected);
-		const next = ordered.at(Math.min(Math.max(at + by, 0), ordered.length - 1));
-		if (next === undefined) return;
+	const jumpTo = (index: number): boolean => {
+		const next = ordered[index];
+		if (next === undefined) return false;
 		select(next);
 		void tick().then(() => focusRow(next.id));
+		return true;
+	};
+	const step = (by: 1 | -1): boolean => {
+		const at = ordered.findIndex(({ id }) => id === selected);
+		if (at < 0) return false;
+		const index = at + by;
+		if (index < 0 || index >= ordered.length) return false;
+		return jumpTo(index);
 	};
 	panel.list({
 		next: () => step(1),
 		previous: () => step(-1),
+		first: () => (ordered.length > 0 ? jumpTo(0) : false),
+		last: () => (ordered.length > 0 ? jumpTo(ordered.length - 1) : false),
+		halfPage: (direction) => {
+			const at = ordered.findIndex(({ id }) => id === selected);
+			if (at < 0 || ordered.length === 0) return false;
+			const next = Math.min(
+				Math.max(at + direction * 5, 0),
+				ordered.length - 1,
+			);
+			if (next === at) return false;
+			return jumpTo(next);
+		},
 		enabled: () =>
-			!(document.activeElement instanceof HTMLTextAreaElement) &&
-			!(document.activeElement instanceof HTMLInputElement),
+			start === undefined &&
+			publishing === undefined &&
+			(document.activeElement?.hasAttribute("data-annotation") ?? false),
 	});
 
 	const withCurrent = (act: (one: Annotation) => void) => () => {

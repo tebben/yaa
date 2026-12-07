@@ -4,7 +4,13 @@ import type { Context } from "@yaa/commands/when";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { PanelKind } from "@yaa/ui/dock";
-import { isCheckable, isParked, isTextEntry, isTextField } from "@yaa/ui/focus";
+import {
+	isCheckable,
+	isParked,
+	isSlider,
+	isTextEntry,
+	isTextField,
+} from "@yaa/ui/focus";
 import { tick } from "svelte";
 import { appCommands } from "./app-commands.ts";
 import {
@@ -308,7 +314,11 @@ export const createWorkbench = (core: CoreConnection) => {
 	};
 	let menuOpen = $state(true);
 	const menuVisible = $derived(menuOpen && sections.active.hasMenu);
-	const regions = createRegions({ dock, menuOpen: () => menuVisible });
+	const regions = createRegions({
+		dock,
+		menuOpen: () => menuVisible,
+		focusChrome: () => settings.focusHeaderFooter,
+	});
 
 	const toggleMenu = () => {
 		if (!sections.active.hasMenu) return;
@@ -352,6 +362,8 @@ export const createWorkbench = (core: CoreConnection) => {
 		textField: isTextField(document.activeElement),
 		"focus.parked": isParked(document.activeElement),
 		"focus.checkable": isCheckable(document.activeElement),
+		"focus.slider": isSlider(document.activeElement),
+		"palette.open": palette.open,
 		"section.id": sections.activeId,
 		"overlay.id": overlays.open?.id,
 	});
@@ -399,22 +411,20 @@ export const createWorkbench = (core: CoreConnection) => {
 	$effect.root(() => {
 		$effect(() => requests.sync(projects.projects));
 	});
+	const inPopupMenu = () =>
+		Boolean(document.activeElement?.closest('[role="menu"], [role="listbox"]'));
 	commands.register({
 		commands: appCommands({
 			dock,
 			palette,
 			overlays,
 			regions,
+			inPopupMenu,
 			overlayList: () => listOf(overlays.open?.id),
-			// An open menu moves through its own items, though it is drawn
-			// outside the panel it belongs to.
+			// An open menu or listbox moves through its own items, though it is
+			// drawn outside the panel it belongs to.
 			panelList: () => {
-				if (
-					regions.current() !== "dock" ||
-					document.activeElement?.closest('[role="menu"]')
-				) {
-					return undefined;
-				}
+				if (regions.current() !== "dock" || inPopupMenu()) return undefined;
 				if (sections.activeId === "projects") return listOf(dock()?.activeKind);
 				if (sections.active.kind === "plugin") {
 					return plugins.sectionList(sections.activeId);
@@ -457,6 +467,11 @@ export const createWorkbench = (core: CoreConnection) => {
 				if (regions.current() === "menu") {
 					tick().then(() => regions.enter(menuVisible ? "menu" : "dock"));
 				}
+			},
+			canFocusMenu: () => menuVisible && !inPopupMenu(),
+			focusMenu: () => {
+				regions.highlight();
+				regions.enter("menu");
 			},
 		}),
 		keybindings: [],

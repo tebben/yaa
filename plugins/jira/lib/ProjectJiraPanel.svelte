@@ -44,7 +44,7 @@ const facets = $derived(
 );
 </script>
 
-<section class="jira" aria-label="Jira" {@attach jira.attach}>
+<section class="jira" aria-label="Jira">
 	{#if jira.unscoped}
 		<NoticeCard
 			icon={Settings}

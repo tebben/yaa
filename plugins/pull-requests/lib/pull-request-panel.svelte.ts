@@ -359,23 +359,13 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	};
 
 	// The job row with focus, or the first failed job.
-	let list: HTMLElement | undefined;
-	const rows = () => [
-		...(list?.querySelectorAll<HTMLButtonElement>("button[data-job]") ?? []),
-	];
-	const focusRow = (index: number) =>
-		rows()[Math.min(Math.max(index, 0), rows().length - 1)]?.focus({
-			focusVisible: true,
-		});
-	const focused = () =>
-		rows().findIndex((row) => row === document.activeElement);
-	panel.list({
-		next: () => focusRow(focused() + 1),
-		previous: () => focusRow(focused() - 1),
-		enabled: () => !(document.activeElement instanceof HTMLTextAreaElement),
-	});
 	const focusedJob = () => {
-		const id = rows()[focused()]?.dataset["job"];
+		const id =
+			document.activeElement instanceof HTMLElement
+				? document.activeElement.closest<HTMLElement>("[data-job]")?.dataset[
+						"job"
+					]
+				: undefined;
 		const { request } = source;
 		const jobs = request ? request.checks : [];
 		return (
@@ -521,12 +511,6 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		open: openLink,
 		copy: copyLink,
 		signIn: () => panel.openSettings("connectors"),
-		attachList: (element: HTMLElement) => {
-			list = element;
-			return () => {
-				list = undefined;
-			};
-		},
 	};
 };
 

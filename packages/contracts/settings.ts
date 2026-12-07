@@ -136,6 +136,12 @@ export const coreSettings = {
 			{ value: "top", label: "Top line" },
 		],
 	}),
+	"appearance.focusHeaderFooter": booleanSetting({
+		title: "Focus header and footer with keyboard",
+		description:
+			"Include the header and footer when moving focus with Ctrl+J and Ctrl+K.",
+		default: false,
+	}),
 	"appearance.viewNames": choiceSetting({
 		title: "View names",
 		description:
@@ -404,6 +410,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 					"appearance.panelGap",
 					"appearance.panelRadius",
 					"appearance.focusEdge",
+					"appearance.focusHeaderFooter",
 				],
 			},
 			{ title: "Header", keys: ["appearance.viewNames"] },

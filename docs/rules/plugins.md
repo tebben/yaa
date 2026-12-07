@@ -25,7 +25,10 @@ Source: `docs/spec/03-plugins.md`. The plugin API lands in M1 and stays unstable
 - Agent providers return detection, spawn configuration and capabilities. Core runs the process and owns the ACP connection.
 
 ## Keys
-- A view's list or tree takes the app's list keys with `list()`; never bind your own next and previous.
+- Panels, sections and modals get generic 2D visual-row and scroll-first navigation automatically. Mark non-leftmost primary row actions with `navPrimary`, reading viewports with `navScroll`, compound cards with `navRow` and side-by-side columns with `navColumn` from `@yaa/ui/focus`.
+- Register `list()` (`panel.list` or `overlay.list`) only for virtualized rows or custom selection, returning `false` at boundaries when adjacent controls should take over; never bind your own navigation keys or handle navigation keys in local `keydown` listeners.
+- Always guard text input with `isTextEntry` / `isTextField` from `@yaa/ui/focus`, never `document.activeElement instanceof HTMLInputElement / HTMLTextAreaElement` (which breaks parked fields).
+- Never bind a non-leader single key (such as `g`) that is a strict prefix of an active non-leader chord (`g g`) in an overlapping context (`check:keys`).
 - Register a command that backs out of something, such as one on Escape, only while there is something to back out of.
 - A widget that takes the keyboard marks itself with `captureKeys` and lists what it gives up in a setting.
 

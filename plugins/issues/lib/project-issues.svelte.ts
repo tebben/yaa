@@ -85,18 +85,6 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 				),
 	);
 
-	// List keys move between the rows themselves, never onto their worktree
-	// buttons, so Enter opens the details and starts nothing.
-	let list: HTMLElement | undefined;
-	const buttons = () => [
-		...(list?.querySelectorAll<HTMLButtonElement>("[data-row]") ?? []),
-	];
-	const focusRow = (index: number) =>
-		buttons()[Math.min(Math.max(index, 0), buttons().length - 1)]?.focus({
-			focusVisible: true,
-		});
-	const focused = () =>
-		buttons().findIndex((button) => button === document.activeElement);
 	const act = ({
 		issue,
 		worktree,
@@ -110,11 +98,6 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 			panel.project.openWorktree(worktree.id);
 		}
 	};
-	panel.list({
-		next: () => focusRow(focused() + 1),
-		previous: () => focusRow(focused() - 1),
-		enabled: () => !(document.activeElement instanceof HTMLInputElement),
-	});
 	panel.commands.register("issues.list.refresh", () => {
 		watching?.refresh().catch((reason: unknown) => {
 			problem = reason instanceof Error ? reason.message : String(reason);
@@ -180,11 +163,5 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 		},
 		choose: () => panel.project.chooseConnectors(),
 		signIn: () => panel.openSettings("connectors"),
-		attachList: (element: HTMLElement) => {
-			list = element;
-			return () => {
-				list = undefined;
-			};
-		},
 	};
 };

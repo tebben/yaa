@@ -26,7 +26,7 @@ const wide = $derived(
 
 <div
 	class={[
-		"flex gap-3 px-3 py-2.5",
+		"yaa-row flex gap-3 px-3 py-2.5",
 		wide ? "flex-col" : "items-center",
 		!enabled && "text-text-muted",
 	]}
@@ -46,7 +46,7 @@ const wide = $derived(
 			/>
 		</span>
 	</div>
-	<div class="shrink-0">
+	<div class="shrink-0" data-nav-primary>
 		<SettingControl
 			agents={settings.agents}
 			{spec}

@@ -219,22 +219,18 @@ export const createChatPanel = (panel: PanelContext) => {
 	});
 
 	// The list keys move through the provider picker when choosing an agent,
-	// through the suggestions while they show, and else through what the
-	// transcript opens, unless text is being typed.
+	// and else through the transcript unless text is being typed.
 	panel.list({
-		next: () =>
-			pickingProvider
-				? picker.step(1)
-				: composer.suggesting
-					? composer.move(1)
-					: view.step(1),
-		previous: () =>
-			pickingProvider
-				? picker.step(-1)
-				: composer.suggesting
-					? composer.move(-1)
-					: view.step(-1),
-		enabled: () => composer.suggesting || !isTextEntry(document.activeElement),
+		next: () => (pickingProvider ? picker.step(1) : view.step(1)),
+		previous: () => (pickingProvider ? picker.step(-1) : view.step(-1)),
+		first: () => (pickingProvider ? picker.first() : view.scrollToStart()),
+		last: () => (pickingProvider ? picker.last() : view.scrollToEnd()),
+		halfPage: (direction) => {
+			if (pickingProvider) return false;
+			view.halfPage(direction);
+			return true;
+		},
+		enabled: () => !isTextEntry(document.activeElement),
 	});
 
 	// The files the agent changed in the chat on screen.

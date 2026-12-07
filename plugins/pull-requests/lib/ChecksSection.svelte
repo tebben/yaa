@@ -32,7 +32,7 @@ const tones = {
 </script>
 
 {#if checks.length > 0}
-	<section class="checks" aria-label="Checks" {@attach pr.attachList}>
+	<section class="checks" aria-label="Checks">
 		<h3>
 			<span>Checks</span>
 			<span class="count">{finished}/{tally.total}</span>
@@ -80,7 +80,6 @@ const tones = {
 							target="_blank"
 							rel="noreferrer"
 							aria-label="Open {job.name} on the host"
-							tabindex="-1"
 						>
 							<Icon icon={ExternalLink} class="size-3.5" />
 						</a>
@@ -188,9 +187,16 @@ h3 {
 	justify-content: center;
 	width: var(--spacing-control);
 	height: var(--spacing-control);
+	border-radius: var(--radius-control);
 	color: var(--color-text-muted);
+	outline-color: var(--color-focus);
 }
-.link:hover {
+.link:hover,
+.link:focus-visible {
 	color: var(--color-text);
+}
+.link:focus-visible {
+	outline: 1px solid var(--color-focus);
+	outline-offset: -1px;
 }
 </style>

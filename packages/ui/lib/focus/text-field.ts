@@ -26,6 +26,12 @@ export const isCheckable = (element: Element | null) =>
 	element instanceof HTMLInputElement &&
 	(element.type === "checkbox" || element.type === "radio");
 
+// A slider, such as the drawer's resize handle, which keeps Left, Right,
+// Home and End for itself.
+export const isSlider = (element: Element | null) =>
+	element?.getAttribute("role") === "slider" ||
+	(element instanceof HTMLInputElement && element.type === "range");
+
 export const isParked = (element: Element | null) =>
 	element?.hasAttribute(PARKED) === true;
 
@@ -97,7 +103,11 @@ export const arrive = (item: HTMLElement, options?: FocusOptions) => {
 		return;
 	}
 	if (takesText(item)) park(item);
-	item.focus(options);
+	item.focus(
+		item.hasAttribute("data-nav-scroll")
+			? { ...options, preventScroll: true }
+			: options,
+	);
 };
 
 // Moves focus onto a text field to edit it, parked or not.

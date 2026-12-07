@@ -9,7 +9,12 @@ let { editor }: { editor: EditorPanelController } = $props();
 {#if editor.read.current === "markdown" &&
 	editor.active?.target.kind === "report" &&
 	editor.report.text !== undefined}
-	<div class="preview" tabindex="-1" {@attach editor.read.attach}>
+	<div
+		class="preview"
+		tabindex="-1"
+		data-focus-entry-scope
+		{@attach editor.read.attach}
+	>
 		<MarkdownPreview
 			text={editor.report.text}
 			path=""
@@ -23,7 +28,12 @@ let { editor }: { editor: EditorPanelController } = $props();
 	editor.active?.document?.model &&
 	editor.active.path !== undefined}
 	{#key editor.active.path}
-		<div class="preview" tabindex="-1" {@attach editor.read.attach}>
+		<div
+			class="preview"
+			tabindex="-1"
+			data-focus-entry-scope
+			{@attach editor.read.attach}
+		>
 			<MarkdownPreview
 				model={editor.active.document.model}
 				path={editor.active.path}
