@@ -184,6 +184,15 @@ export const createSettings = ({
 				? setting.parse(undefined)
 				: setting.parse(values["appearance.viewNames"]);
 		},
+		// The open left menu's title; an empty value keeps the wordmark.
+		get menuTitle(): string {
+			const setting = coreSettings["appearance.title"];
+			const title =
+				values === undefined
+					? setting.parse(undefined)
+					: setting.parse(values["appearance.title"]);
+			return title.trim() || "yaa";
+		},
 		// Whether the left menu shows a folder icon before each project.
 		get projectIcons(): boolean {
 			const setting = coreSettings["appearance.projectIcons"];

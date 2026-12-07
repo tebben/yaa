@@ -58,6 +58,12 @@ export type ViewNames = (typeof viewNameChoices)[number]["value"];
 // layer arrives (M6, docs/spec/11-platform-services.md). The appearance
 // defaults are the yaa theme's tokens (docs/design/tokens.json).
 export const coreSettings = {
+	"appearance.title": textSetting({
+		title: "Header title",
+		description:
+			"Text at the top of the open left menu. An empty value shows yaa.",
+		default: "yaa",
+	}),
 	"appearance.theme": choiceSetting({
 		title: "Theme",
 		description: "The colours of the whole app.",
@@ -401,7 +407,10 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 				],
 			},
 			{ title: "Header", keys: ["appearance.viewNames"] },
-			{ title: "Left menu", keys: ["appearance.projectIcons"] },
+			{
+				title: "Left menu",
+				keys: ["appearance.title", "appearance.projectIcons"],
+			},
 		],
 	},
 	{

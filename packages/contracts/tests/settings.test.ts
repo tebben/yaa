@@ -61,6 +61,12 @@ describe("setting specs", () => {
 			expect(settingSpecs.get(schema)).toBeDefined();
 		}
 	});
+
+	it("defaults the left menu title to yaa and accepts an empty value", () => {
+		const title = coreSettings["appearance.title"];
+		expect(title.parse(undefined)).toBe("yaa");
+		expect(title.parse("")).toBe("");
+	});
 });
 
 describe("plugin settings", () => {
