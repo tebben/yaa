@@ -1,4 +1,8 @@
-import { focusShown } from "@yaa/ui/scroll";
+import {
+	focusShown,
+	type VirtualRowsAlign,
+	type VirtualRowsHandle,
+} from "@yaa/ui/scroll";
 import { tick } from "svelte";
 
 // A row the list keys move to, by its button's `data-section` and
@@ -11,6 +15,8 @@ export type RowId = { section: string; path: string };
 export const createRowFocus = (order: () => readonly RowId[]) => {
 	let list = $state.raw<HTMLElement>();
 	let kept = $state.raw<RowId>();
+	const virtuals = new Map<string, VirtualRowsHandle>();
+	let focusRequest = 0;
 
 	// The row with focus, as far as its button says.
 	const active = (): {
@@ -28,6 +34,16 @@ export const createRowFocus = (order: () => readonly RowId[]) => {
 				?.querySelector<HTMLElement>("[data-section][data-path]");
 		return row?.dataset ?? {};
 	};
+	// The section heading with focus, if focus is on a section header or its actions.
+	const sectionHeader = (): string | undefined => {
+		const element = document.activeElement;
+		if (!(element instanceof HTMLElement) || !list?.contains(element)) {
+			return undefined;
+		}
+		return element.closest<HTMLElement>("[data-section-header]")?.dataset[
+			"sectionHeader"
+		];
+	};
 	// The index of the row focus is on; -1 when it is on none.
 	const focused = () => {
 		const { section, path } = active();
@@ -35,17 +51,37 @@ export const createRowFocus = (order: () => readonly RowId[]) => {
 			(row) => row.section === section && row.path === path,
 		);
 	};
-	const focusRow = async (index: number) => {
+	const focusRow = async (
+		index: number,
+		align: VirtualRowsAlign = "nearest",
+	) => {
 		const rows = order();
-		const row = rows[Math.min(Math.max(index, 0), rows.length - 1)];
+		if (rows.length === 0) return;
+		const clamped = Math.min(Math.max(index, 0), rows.length - 1);
+		const row = rows[clamped];
 		if (row === undefined) return;
+		const request = ++focusRequest;
+		const sectionStart = rows.findIndex(
+			(candidate) => candidate.section === row.section,
+		);
+		const sectionIndex = sectionStart < 0 ? 0 : clamped - sectionStart;
 		kept = row;
 		await tick();
-		if (list === undefined) return;
-		await focusShown(
-			list,
-			`[data-section="${CSS.escape(row.section)}"][data-path="${CSS.escape(row.path)}"]`,
-		);
+		if (request !== focusRequest || list === undefined) return;
+		const selector = `[data-section="${CSS.escape(row.section)}"][data-path="${CSS.escape(row.path)}"]`;
+		const existing = list.querySelector<HTMLElement>(selector);
+		const listRect = list.getBoundingClientRect();
+		const inView =
+			existing?.checkVisibility({ visibilityProperty: true }) === true &&
+			existing.getBoundingClientRect().bottom > listRect.top &&
+			existing.getBoundingClientRect().top < listRect.bottom;
+		if (!inView) {
+			virtuals.get(row.section)?.scrollToIndex(sectionIndex, align);
+		}
+		await focusShown(list, selector, {
+			align,
+			isCurrent: () => request === focusRequest,
+		});
 	};
 	const keep = () => {
 		const { section, path } = active();
@@ -54,8 +90,10 @@ export const createRowFocus = (order: () => readonly RowId[]) => {
 
 	return {
 		active,
+		sectionHeader,
 		focused,
 		focusRow,
+		rows: order,
 		count: () => order().length,
 		get scroller() {
 			return list;
@@ -65,6 +103,12 @@ export const createRowFocus = (order: () => readonly RowId[]) => {
 			kept?.section === section
 				? paths.findIndex((row) => row.path === kept?.path)
 				: -1,
+		attachVirtual: (section: string) => (handle: VirtualRowsHandle) => {
+			virtuals.set(section, handle);
+			return () => {
+				if (virtuals.get(section) === handle) virtuals.delete(section);
+			};
+		},
 		attach: (element: HTMLElement) => {
 			list = element;
 			element.addEventListener("focusin", keep);

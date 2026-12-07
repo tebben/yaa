@@ -30,6 +30,8 @@ export const createTranscriptView = ({
 	// The step each question is at.
 	const steps = new SvelteMap<string, number>();
 	type TranscriptScroller = {
+		readonly atStart: boolean;
+		readonly atEnd: boolean;
 		page(pages: number): void;
 		halfPage(direction: 1 | -1): void;
 		scrollToStart(): void;
@@ -127,9 +129,22 @@ export const createTranscriptView = ({
 			};
 		},
 		scroll: (pages: number) => scroller?.page(pages),
-		halfPage: (direction: 1 | -1) => scroller?.halfPage(direction),
-		scrollToStart: () => scroller?.scrollToStart(),
-		scrollToEnd: () => scroller?.scrollToEnd(),
+		halfPage(direction: 1 | -1): boolean {
+			if (scroller === undefined) return false;
+			if (direction < 0 ? scroller.atStart : scroller.atEnd) return false;
+			scroller.halfPage(direction);
+			return true;
+		},
+		scrollToStart(): boolean {
+			if (scroller === undefined || scroller.atStart) return false;
+			scroller.scrollToStart();
+			return true;
+		},
+		scrollToEnd(): boolean {
+			if (scroller === undefined || scroller.atEnd) return false;
+			scroller.scrollToEnd();
+			return true;
+		},
 		// The element around the transcript, which the keys move through.
 		holds(element: HTMLElement) {
 			transcript = element;
@@ -138,19 +153,28 @@ export const createTranscriptView = ({
 			};
 		},
 		// Moves focus to the next or previous thing in the transcript that opens
-		// or closes, from the one focus is on; from outside it, to the first or
-		// the last. At either end the list scrolls a page, for what is out of
-		// sight.
-		step(direction: 1 | -1) {
-			const found = transcript?.querySelectorAll<HTMLElement>("[data-nav]");
-			if (found === undefined) return;
-			const rows = [...found];
-			const at = rows.findIndex((row) => row === document.activeElement);
-			const next =
-				at < 0 ? (direction > 0 ? 0 : rows.length - 1) : at + direction;
-			const row = rows[next];
-			if (row === undefined) scroller?.page(direction);
-			else row.focus({ preventScroll: false });
+		// or closes, while focus is already on one. At either end, scrolls a page
+		// while more transcript lies ahead, then returns false so container
+		// navigation reaches controls above or below (such as Plan, ChatShelf,
+		// and Composer).
+		step(direction: 1 | -1): boolean {
+			const active = document.activeElement;
+			if (transcript === undefined || !(active instanceof HTMLElement)) {
+				return false;
+			}
+			if (!transcript.contains(active)) return false;
+			const rows = [...transcript.querySelectorAll<HTMLElement>("[data-nav]")];
+			const at = rows.indexOf(active);
+			if (at < 0) return false;
+			const row = rows[at + direction];
+			if (row !== undefined) {
+				row.focus({ preventScroll: false });
+				return true;
+			}
+			if (scroller === undefined) return false;
+			if (direction > 0 ? scroller.atEnd : scroller.atStart) return false;
+			scroller.page(direction);
+			return true;
 		},
 	};
 };

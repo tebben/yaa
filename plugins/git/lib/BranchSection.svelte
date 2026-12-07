@@ -28,6 +28,7 @@ const title = $derived(
 		style:--scroll-bottom={`calc(${bottom} * var(--spacing-control))`}
 	>
 		<SectionHeader
+			section="branch"
 			{title}
 			count={branch.files.length}
 			open={branch.open}
@@ -41,6 +42,7 @@ const title = $derived(
 				key={(file) => file.path}
 				scroller={git.scroller}
 				keep={git.kept("branch", branch.files)}
+				onhandle={git.attachVirtual("branch")}
 			>
 				{#snippet row(file)}
 					<ListRow

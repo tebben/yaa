@@ -75,6 +75,7 @@ const rows = $derived(git.rows(section));
 	style:--scroll-bottom={`calc(${bottom} * var(--spacing-control))`}
 >
 	<SectionHeader
+		{section}
 		{title}
 		{count}
 		{open}
@@ -89,6 +90,7 @@ const rows = $derived(git.rows(section));
 			key={(row) => row.path}
 			scroller={git.scroller}
 			keep={git.kept(section, rows)}
+			onhandle={git.attachVirtual(section)}
 		>
 			{#snippet row(row)}
 				<ChangeRow {git} {section} {row} />

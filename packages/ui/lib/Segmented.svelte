@@ -20,13 +20,15 @@ let {
 
 <ToggleGroup.Root
 	type="single"
-	{value}
+	bind:value={
+		() => value,
+		(next) => {
+	// Clicking the chosen option would clear the choice; it stays.
+	if (next !== "") onchange(next);
+}
+	}
 	{disabled}
 	aria-label={label}
-	onValueChange={(next) => {
-		// Clicking the chosen option would clear the choice; it stays.
-		if (next !== "") onchange(next);
-	}}
 	class="inline-flex h-control items-center gap-0.5 rounded-control border border-border-strong bg-raised p-0.5"
 >
 	{#each options as option (option.value)}

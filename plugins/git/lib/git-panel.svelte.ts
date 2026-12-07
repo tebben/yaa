@@ -194,31 +194,68 @@ export const createGitPanel = (panel: PanelContext) => {
 			busy = false;
 		}
 	};
+	const sectionRange = (section: string) => {
+		const rows = rowFocus.rows();
+		const start = rows.findIndex((row) => row.section === section);
+		if (start < 0) return undefined;
+		let end = start;
+		while (end + 1 < rows.length && rows[end + 1]?.section === section) {
+			end += 1;
+		}
+		return { start, end };
+	};
 	panel.list({
 		enabled: () => !isTextEntry(document.activeElement),
 		next: () => {
+			const header = rowFocus.sectionHeader();
+			if (header !== undefined) {
+				const range = sectionRange(header);
+				if (range === undefined) return false;
+				void focusRow(range.start, "nearest");
+				return true;
+			}
 			const at = focused();
-			if (at < 0 || at >= rowFocus.count() - 1) return false;
-			void focusRow(at + 1);
+			const rows = rowFocus.rows();
+			if (at < 0 || rows[at + 1]?.section !== rows[at]?.section) return false;
+			void focusRow(at + 1, "nearest");
 			return true;
 		},
 		previous: () => {
+			const header = rowFocus.sectionHeader();
+			if (header !== undefined) {
+				const secIndex = shownSections.findIndex(
+					(section) => section === header,
+				);
+				if (secIndex > 0) {
+					const previousSection = shownSections[secIndex - 1];
+					const range =
+						previousSection === undefined
+							? undefined
+							: sectionRange(previousSection);
+					if (range !== undefined) {
+						void focusRow(range.end, "nearest");
+						return true;
+					}
+				}
+				return false;
+			}
 			const at = focused();
-			if (at <= 0) return false;
-			void focusRow(at - 1);
+			const rows = rowFocus.rows();
+			if (at <= 0 || rows[at - 1]?.section !== rows[at]?.section) return false;
+			void focusRow(at - 1, "nearest");
 			return true;
 		},
 		first: () => {
 			const at = focused();
 			if (at <= 0 || rowFocus.count() === 0) return false;
-			void focusRow(0);
+			void focusRow(0, "nearest");
 			return true;
 		},
 		last: () => {
 			const count = rowFocus.count();
 			const at = focused();
 			if (at < 0 || count === 0 || at >= count - 1) return false;
-			void focusRow(count - 1);
+			void focusRow(count - 1, "end");
 			return true;
 		},
 		halfPage: (direction) => {
@@ -234,7 +271,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			const step = Math.max(1, Math.floor(viewport / 2 / rowHeight));
 			const next = Math.min(Math.max(at + direction * step, 0), count - 1);
 			if (next === at) return false;
-			void focusRow(next);
+			void focusRow(next, "nearest");
 			return true;
 		},
 	});
@@ -417,6 +454,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			return changes !== undefined;
 		},
 		attachList: rowFocus.attach,
+		attachVirtual: rowFocus.attachVirtual,
 		// The element the sections scroll in.
 		get scroller() {
 			return rowFocus.scroller;

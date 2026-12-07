@@ -23,6 +23,7 @@ const open = $derived(git.isOpen("conflicts"));
 	{@const sides = git.repo.state.sides}
 	<section aria-label="Conflicts">
 		<SectionHeader
+			section="conflicts"
 			title="Conflicts"
 			count={files.length}
 			{open}

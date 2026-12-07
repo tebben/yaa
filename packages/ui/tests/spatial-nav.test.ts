@@ -14,7 +14,16 @@ const node = (
 	top: number,
 	width = 100,
 	height = 28,
-	extra?: Pick<NavNode, "rowGroup" | "columnGroup" | "primary">,
+	extra?: Pick<
+		NavNode,
+		| "rowGroup"
+		| "columnGroup"
+		| "primary"
+		| "scrollGroup"
+		| "zoneTop"
+		| "localTop"
+		| "localBottom"
+	>,
 ): NavNode => ({
 	index,
 	rect: { left, top, right: left + width, bottom: top + height },
@@ -104,5 +113,54 @@ describe("spatial-nav", () => {
 		expect(stepHorizontal(rows, 1, 1, true)).toBe(0);
 		expect(stepHorizontal(rows, 0, -1, true)).toBe(1);
 		expect(stepHorizontal(rows, 1, 1, false)).toBeUndefined();
+	});
+
+	it("isolates scrolled list items from fixed toolbars and footers via scrollGroup", () => {
+		// Fixed toolbar at y=10..38, scroll zone starts at zoneTop=50 (scrolled by 120px),
+		// fixed footer at y=400..428. Even though scrolled rows have viewport rect.top
+		// above or overlapping the toolbar, scrollGroup keeps toolbar < list < footer.
+		const rows = groupRows([
+			node(0, 10, 10, 60, 28, { primary: true }), // toolbar Open
+			node(1, 80, 10, 60, 28), // toolbar Closed
+			node(2, 10, -70, 200, 28, {
+				scrollGroup: 1,
+				zoneTop: 50,
+				localTop: 0,
+				localBottom: 28,
+				primary: true,
+			}),
+			node(3, 10, 10, 200, 28, {
+				// overlaps toolbar in viewport coords, must NOT merge with toolbar
+				scrollGroup: 1,
+				zoneTop: 50,
+				localTop: 80,
+				localBottom: 108,
+				primary: true,
+			}),
+			node(4, 10, 50, 200, 28, {
+				scrollGroup: 1,
+				zoneTop: 50,
+				localTop: 120,
+				localBottom: 148,
+				primary: true,
+			}),
+			node(5, 10, 400, 200, 28, { primary: true }), // footer below scroll zone
+		]);
+		expect(rows.map((row) => row.items.map((item) => item.index))).toEqual([
+			[0, 1],
+			[2],
+			[3],
+			[4],
+			[5],
+		]);
+		expect(stepVertical(rows, 0, 1, false)).toBe(2);
+		expect(stepVertical(rows, 2, -1, false)).toBe(0);
+		expect(stepVertical(rows, 3, -1, false)).toBe(2);
+		expect(stepVertical(rows, 4, 1, false)).toBe(5);
+		expect(stepVertical(rows, 5, -1, false)).toBe(4);
+		expect(jumpEdge(rows, 3, "first")).toBe(0);
+		expect(jumpEdge(rows, 0, "last")).toBe(5);
+		expect(stepHalfPage(rows, 2, 1, 100)).toBe(4);
+		expect(stepHalfPage(rows, 4, -1, 100)).toBe(2);
 	});
 });
