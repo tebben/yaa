@@ -107,6 +107,7 @@ const place = $derived(projects.place);
 							busy={actions.isFinishing(worktree.id)}
 							state={projects.stateOf(worktree.id)}
 							badge={badgeOf(project.id, worktree.branch)}
+							issue={worktree.issue}
 							onselect={() =>
 								projects.go({ project: project.id, worktree: worktree.id })}
 							onfinish={main

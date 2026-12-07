@@ -8,9 +8,11 @@ import {
 	parseGlabDiscussions,
 	parseGlabIssueCounts,
 	parseGlabIssueDetail,
+	parseGlabLabels,
 	parseGlabMergeRequest,
 	parseGlabPipelineJobs,
 	parseGlabReply,
+	parseGlabUsernames,
 	parseGlabVersion,
 	recordedOutcome,
 	resolveGlabIssueId,
@@ -209,6 +211,15 @@ describe("gitlab parsers", () => {
 				JSON.stringify({ statistics: { counts: { opened: 5, closed: 12 } } }),
 			),
 		).toEqual({ open: 5, closed: 12 });
+
+		expect(
+			parseGlabLabels(JSON.stringify([{ id: 1, name: "bug", color: "#f00" }])),
+		).toEqual(["bug"]);
+		expect(
+			parseGlabUsernames(
+				JSON.stringify([{ id: 2, username: "ann", name: "Ann Visser" }]),
+			),
+		).toEqual(["ann"]);
 
 		expect(classifyGlabError("HTTP 429 Too Many Requests", "").kind).toBe(
 			"rate-limit",

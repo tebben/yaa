@@ -50,7 +50,9 @@ export type Command = {
 export type PaletteEntry = { id: string; title: string; category?: string };
 
 // Something open over the window that owns the keyboard while it is there.
-export type Layer = "palette" | "leader" | `overlay:${string}`;
+// A `modal` is a view's modal dialog, such as an issue's details: no command
+// runs while it is open, and its keys are its own.
+export type Layer = "palette" | "leader" | "modal" | `overlay:${string}`;
 
 export const overlayLayer = (overlay: string): Layer => `overlay:${overlay}`;
 

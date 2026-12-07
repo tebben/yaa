@@ -2,7 +2,8 @@
 import Button from "./Button.svelte";
 import TextArea from "./TextArea.svelte";
 
-// Where a comment on an issue is written; the button, or its key, posts it.
+// Where a comment on an issue is written, under its comments; the button, or
+// its key, posts it.
 let {
 	value = $bindable(""),
 	busy,
@@ -35,8 +36,6 @@ let {
 	flex: none;
 	flex-direction: column;
 	gap: var(--spacing-2);
-	padding: var(--spacing-3);
-	border-top: 1px solid var(--color-border);
 }
 .foot {
 	display: flex;

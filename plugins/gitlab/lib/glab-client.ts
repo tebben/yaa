@@ -21,10 +21,12 @@ import {
 	parseGlabIssueCounts,
 	parseGlabIssueDetail,
 	parseGlabIssueList,
+	parseGlabLabels,
 	parseGlabMergeRequest,
 	parseGlabMergeRequestList,
 	parseGlabPipelineJobs,
 	parseGlabReply,
+	parseGlabUsernames,
 	parseGlabVersion,
 	recordedOutcome,
 	resolveGlabIssueId,
@@ -466,6 +468,50 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 			);
 			return { issue: await getIssue(repo, iid) };
 		},
+		"issues.labels": async ({ repo }) => ({
+			labels: parseGlabLabels(
+				await runGlab(
+					[
+						"api",
+						"--hostname",
+						repo.host,
+						`projects/${encodedProject(repo)}/labels?per_page=100`,
+					],
+					{ host: repo.host },
+				),
+			),
+		}),
+		// The API replaces the whole set; a label name has no comma in GitLab.
+		"issues.setLabels": async ({ repo, key, labels }) => {
+			const iid = resolveGlabIssueId(key);
+			await runGlab(
+				[
+					"api",
+					"--hostname",
+					repo.host,
+					"--method",
+					"PUT",
+					`projects/${encodedProject(repo)}/issues/${iid}`,
+					"--field",
+					`labels=${labels.join(",")}`,
+				],
+				{ host: repo.host },
+			);
+			return { issue: await getIssue(repo, iid) };
+		},
+		"issues.assignees": async ({ repo }) => ({
+			users: parseGlabUsernames(
+				await runGlab(
+					[
+						"api",
+						"--hostname",
+						repo.host,
+						`projects/${encodedProject(repo)}/users?per_page=100`,
+					],
+					{ host: repo.host },
+				),
+			),
+		}),
 	};
 
 	return {

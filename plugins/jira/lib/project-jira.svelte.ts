@@ -123,20 +123,47 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 				: absenceOf(match, snapshot),
 	);
 
+	// The ticket whose details are open, by key: they stay open when a change
+	// made in them takes the ticket out of view, such as a move to done.
+	let opened = $state<string>();
+	const openedWorktree = $derived(
+		opened === undefined || !match
+			? undefined
+			: worktreeOfIssue(
+					project?.project.worktrees ?? [],
+					match.connector,
+					opened,
+				),
+	);
+	const act = ({
+		ticket,
+		worktree,
+	}: {
+		ticket: JiraIssueSummary;
+		worktree?: { id: string } | undefined;
+	}) => {
+		if (worktree === undefined) {
+			panel.project.createWorktreeFromIssue(ticket);
+		} else {
+			panel.project.openWorktree(worktree.id);
+		}
+	};
+
+	// List keys move between the tickets themselves, never onto their
+	// worktree buttons, so Enter opens the details and starts nothing.
 	let root: HTMLElement | undefined;
 	const buttons = () => [
-		...(root?.querySelectorAll<HTMLButtonElement>("[data-action] button") ??
-			[]),
+		...(root?.querySelectorAll<HTMLButtonElement>("[data-row]") ?? []),
 	];
-	const focusAction = (index: number) =>
+	const focusRow = (index: number) =>
 		buttons()[Math.min(Math.max(index, 0), buttons().length - 1)]?.focus({
 			focusVisible: true,
 		});
 	const focused = () =>
 		buttons().findIndex((button) => button === document.activeElement);
 	panel.list({
-		next: () => focusAction(focused() + 1),
-		previous: () => focusAction(focused() - 1),
+		next: () => focusRow(focused() + 1),
+		previous: () => focusRow(focused() - 1),
 		enabled: () => !(document.activeElement instanceof HTMLInputElement),
 	});
 	panel.commands.register("jira.list.refresh", () => {
@@ -203,18 +230,24 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 		get problem() {
 			return problem;
 		},
-		act({
-			ticket,
-			worktree,
-		}: {
-			ticket: JiraIssueSummary;
-			worktree?: { id: string } | undefined;
-		}) {
-			if (worktree === undefined) {
-				panel.project.createWorktreeFromIssue(ticket);
-			} else {
-				panel.project.openWorktree(worktree.id);
-			}
+		act,
+		// The ticket whose details are open, and its worktree if it has one.
+		get opened() {
+			return opened === undefined
+				? undefined
+				: { key: opened, worktree: openedWorktree };
+		},
+		open(key: string) {
+			opened = key;
+		},
+		close() {
+			opened = undefined;
+		},
+		// From the details: closes them, then starts or opens the worktree.
+		actOnOpened(ticket: JiraIssueSummary) {
+			const worktree = openedWorktree;
+			opened = undefined;
+			act({ ticket, worktree });
 		},
 		choose: () => panel.project.chooseConnectors(),
 		signIn: () => panel.openSettings("connectors"),

@@ -14,6 +14,7 @@ import {
 	parseJiraError,
 	parseJiraIssueDetail,
 	parseJiraIssueSummary,
+	parseJiraPriorities,
 	parseJiraUsers,
 	plainTextToAdf,
 	resolveJiraKey,
@@ -361,6 +362,40 @@ export const createJiraClient = ({
 				},
 			);
 			return { issue: await fetchIssue(key) };
+		},
+		"jira.edit": async ({ key, title, priority }) => {
+			const { apiBaseUrl, email, token } = await credentials();
+			await requestJson(
+				apiBaseUrl,
+				email,
+				token,
+				`/rest/api/3/issue/${encodeURIComponent(key)}`,
+				{
+					method: "PUT",
+					body: {
+						fields: {
+							...(title === undefined ? {} : { summary: title }),
+							...(priority === undefined
+								? {}
+								: { priority: { name: priority } }),
+						},
+					},
+				},
+			);
+			return { issue: await fetchIssue(key) };
+		},
+		"jira.priorities": async ({ key }) => {
+			const { apiBaseUrl, email, token } = await credentials();
+			return {
+				priorities: parseJiraPriorities(
+					await requestJson(
+						apiBaseUrl,
+						email,
+						token,
+						`/rest/api/3/issue/${encodeURIComponent(key)}/editmeta`,
+					),
+				),
+			};
 		},
 		"jira.searchUsers": async ({ query, projectKey }) => {
 			const { apiBaseUrl, email, token } = await credentials();

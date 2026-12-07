@@ -6,6 +6,7 @@ import type { IconSource } from "./icon-source.ts";
 import MenuList from "./MenuList.svelte";
 import type { MenuItem, MenuSection } from "./menu-item.ts";
 import { arrowLikeKeys } from "./menu-keys.ts";
+import { portalTarget } from "./portal-target.ts";
 
 // A button with a menu that opens from it, such as a picker in a toolbar or
 // header. With `text`, it shows the chosen value and a chevron; without it, an
@@ -56,10 +57,12 @@ let {
 	side?: "top" | "bottom";
 	align?: "start" | "end";
 } = $props();
+let trigger = $state<HTMLElement | null>(null);
 </script>
 
 <DropdownMenu.Root {open} onOpenChange={onopenchange}>
 	<DropdownMenu.Trigger
+		bind:ref={trigger}
 		aria-label={label}
 		{title}
 		class={[
@@ -88,7 +91,7 @@ let {
 			/>
 		{/if}
 	</DropdownMenu.Trigger>
-	<DropdownMenu.Portal>
+	<DropdownMenu.Portal to={portalTarget(trigger)}>
 		<DropdownMenu.Content
 			{side}
 			{align}

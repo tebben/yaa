@@ -4,8 +4,9 @@ import { type IssueRef, issueLabel } from "@yaa/contracts/issue-tracker";
 import Icon from "./Icon.svelte";
 import TooltipButton from "./TooltipButton.svelte";
 
-// The issue a worktree was started from, in the footer: its key, and its
-// title on resting the pointer on it. A click opens the issue's panel.
+// The issue a worktree was started from, in the footer: its key and the
+// start of its title, all of it on resting the pointer on it. A click opens
+// the issue's panel.
 let { issue, onopen }: { issue: IssueRef; onopen: () => void } = $props();
 </script>
 
@@ -23,6 +24,7 @@ let { issue, onopen }: { issue: IssueRef; onopen: () => void } = $props();
 	>
 		<Icon icon={CircleDot} />
 		{issueLabel(issue.key)}
+		<span class="cut">{issue.title}</span>
 	</TooltipButton>
 </span>
 
@@ -33,7 +35,15 @@ let { issue, onopen }: { issue: IssueRef; onopen: () => void } = $props();
 }
 .chip :global(button) {
 	display: flex;
+	align-items: center;
+	gap: var(--spacing-1);
 	outline-color: var(--color-focus);
+}
+.cut {
+	max-width: 14rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .title {
 	color: var(--color-text);

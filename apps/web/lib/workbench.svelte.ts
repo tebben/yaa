@@ -348,6 +348,8 @@ export const createWorkbench = (core: CoreConnection) => {
 		context,
 		topLayer: () => {
 			if (leader.open) return "leader";
+			// The `Modal` of `ui`, which views open by themselves.
+			if (document.querySelector("dialog:modal") !== null) return "modal";
 			if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
 			return palette.open ? "palette" : undefined;
 		},
@@ -364,6 +366,14 @@ export const createWorkbench = (core: CoreConnection) => {
 		projects,
 		palette,
 		lookupIssue: createIssueLookup(core),
+		showIssue: (project, worktree) => {
+			const kind = projectConnectors.trackerOf(project)?.issuePanels?.worktree;
+			if (kind === undefined) return;
+			prepareWorktree(project, worktree).then(
+				() => views.goTo(worktree, kind),
+				(reason: unknown) => report(errorMessage(reason)),
+			);
+		},
 		report,
 	});
 	const requests = createRequests({

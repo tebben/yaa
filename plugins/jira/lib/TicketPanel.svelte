@@ -1,73 +1,28 @@
 <script lang="ts">
+import Send from "@lucide/svelte/icons/send";
 import type { PanelProps } from "@yaa/plugin-api/ui";
-import { CommentBox, IssueAbsence, IssueComments, Markdown } from "@yaa/ui";
+import { Button, Icon } from "@yaa/ui";
 import { untrack } from "svelte";
-import TicketHeader from "./TicketHeader.svelte";
+import TicketView from "./TicketView.svelte";
 import { createTicketPanel } from "./ticket-panel.svelte.ts";
 
-// The ticket the worktree was started from: read it, send it to the chat,
-// comment, move it to another status and assign it. Its description is
-// Jira's own document format, shown read-only
-// (docs/spec/04-connectors.md).
+// The ticket the worktree was started from, with sending it to the
+// worktree's chat as the primary action (docs/spec/04-connectors.md).
 let { panel }: PanelProps = $props();
-const tickets = createTicketPanel(untrack(() => panel));
-const ticket = $derived(tickets.ticket);
-const absence = $derived(tickets.absence);
+const view = createTicketPanel(untrack(() => panel));
 </script>
 
-<section class="ticket" aria-label="Jira ticket">
-	{#if ticket}
-		<TicketHeader {tickets} {ticket} />
-		<div class="body">
-			{#if ticket.description.trim() !== ""}
-				<Markdown text={ticket.description} />
-			{:else}
-				<p class="muted">No description.</p>
-			{/if}
-			<IssueComments comments={ticket.comments} />
-		</div>
-		{#if tickets.problem}
-			<p class="problem" role="alert">{tickets.problem}</p>
-		{/if}
-		<CommentBox
-			bind:value={() => tickets.comment, (text) => (tickets.comment = text)}
-			busy={tickets.busy}
-			onpost={tickets.postComment}
-		/>
-	{:else if absence?.kind === "loading"}
-		<p class="muted note">Reading the ticket…</p>
-	{:else if absence}
-		<IssueAbsence {absence} onsignin={tickets.signIn} />
-	{/if}
-</section>
+{#snippet primary()}
+	<Button
+		variant="primary"
+		onclick={view.send}
+		title={view.sent
+			? "Sent to the chat"
+			: "Ask the active chat's agent to work on it"}
+	>
+		<Icon icon={Send} class="size-3.5" />
+		{view.sent ? "Sent to the chat" : "Work on it"}
+	</Button>
+{/snippet}
 
-<style>
-.ticket {
-	display: flex;
-	flex-direction: column;
-	height: 100%;
-	min-height: 0;
-}
-.body {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: var(--spacing-4);
-	min-height: 0;
-	padding: var(--spacing-3);
-	overflow: hidden auto;
-	font-size: var(--text-sm);
-}
-.muted {
-	color: var(--color-text-muted);
-}
-.note {
-	padding: var(--spacing-3);
-}
-.problem {
-	flex: none;
-	padding: var(--spacing-1_5) var(--spacing-3);
-	color: var(--color-state-error);
-	font-size: var(--text-xs);
-}
-</style>
+<TicketView ticket={view.ticket} {primary} keys={view.keys} />

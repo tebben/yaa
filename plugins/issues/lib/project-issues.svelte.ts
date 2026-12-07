@@ -10,7 +10,7 @@ import type {
 	TypedCacheSnapshot,
 } from "@yaa/plugin-api/ui";
 import { type Absence, absenceOf, worktreeOfIssue } from "@yaa/ui";
-import { type IssueFilter, matchesIssue } from "../issues.ts";
+import { type IssueFacet, type IssueFilter, matchesIssue } from "../issues.ts";
 
 type IssueState = "open" | "closed";
 type Listed = ResultOut<typeof gitIssuesProtocol, "issues.list">;
@@ -72,10 +72,24 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 	);
 	const absence = $derived<Absence | undefined>(absenceOf(match, snapshot));
 
+	// The issue whose details are open, by key: they stay open when a change
+	// made in them takes the issue off the list, such as closing it.
+	let opened = $state<string>();
+	const openedWorktree = $derived(
+		opened === undefined || !match
+			? undefined
+			: worktreeOfIssue(
+					project?.project.worktrees ?? [],
+					match.connector,
+					opened,
+				),
+	);
+
+	// List keys move between the rows themselves, never onto their worktree
+	// buttons, so Enter opens the details and starts nothing.
 	let list: HTMLElement | undefined;
 	const buttons = () => [
-		...(list?.querySelectorAll<HTMLButtonElement>("[data-action] button") ??
-			[]),
+		...(list?.querySelectorAll<HTMLButtonElement>("[data-row]") ?? []),
 	];
 	const focusRow = (index: number) =>
 		buttons()[Math.min(Math.max(index, 0), buttons().length - 1)]?.focus({
@@ -83,6 +97,19 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 		});
 	const focused = () =>
 		buttons().findIndex((button) => button === document.activeElement);
+	const act = ({
+		issue,
+		worktree,
+	}: {
+		issue: IssueSummary;
+		worktree?: { id: string } | undefined;
+	}) => {
+		if (worktree === undefined) {
+			panel.project.createWorktreeFromIssue(issue);
+		} else {
+			panel.project.openWorktree(worktree.id);
+		}
+	};
 	panel.list({
 		next: () => focusRow(focused() + 1),
 		previous: () => focusRow(focused() - 1),
@@ -108,15 +135,15 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 		set query(text: string) {
 			filter = { ...filter, query: text };
 		},
-		// Narrows to what a row's label, assignee or author names; the same
+		// Narrows to what a row's label or assignee names; the same
 		// again, or `clear`, takes it off.
-		toggle(facet: "label" | "assignee" | "author", value: string) {
+		toggle(facet: IssueFacet, value: string) {
 			filter = {
 				...filter,
 				[facet]: filter[facet] === value ? undefined : value,
 			};
 		},
-		clear(facet: "label" | "assignee" | "author") {
+		clear(facet: IssueFacet) {
 			filter = { ...filter, [facet]: undefined };
 		},
 		get rows() {
@@ -132,18 +159,24 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 		get problem() {
 			return problem;
 		},
-		act({
-			issue,
-			worktree,
-		}: {
-			issue: IssueSummary;
-			worktree?: { id: string } | undefined;
-		}) {
-			if (worktree === undefined) {
-				panel.project.createWorktreeFromIssue(issue);
-			} else {
-				panel.project.openWorktree(worktree.id);
-			}
+		act,
+		// The issue whose details are open, and its worktree if it has one.
+		get opened() {
+			return opened === undefined
+				? undefined
+				: { key: opened, worktree: openedWorktree };
+		},
+		open(key: string) {
+			opened = key;
+		},
+		close() {
+			opened = undefined;
+		},
+		// From the details: closes them, then starts or opens the worktree.
+		actOnOpened(issue: IssueSummary) {
+			const worktree = openedWorktree;
+			opened = undefined;
+			act({ issue, worktree });
 		},
 		choose: () => panel.project.chooseConnectors(),
 		signIn: () => panel.openSettings("connectors"),

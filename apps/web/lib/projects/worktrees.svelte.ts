@@ -23,6 +23,9 @@ type WorktreesOptions = {
 	projects: ProjectsController;
 	palette: PaletteController;
 	lookupIssue: IssueLookup;
+	// Brings the issue panel of a worktree just started from an issue into
+	// view, so the issue is in sight from the start.
+	showIssue(project: string, worktree: string): void;
 	report(message: string): void;
 };
 
@@ -39,6 +42,7 @@ export const createWorktrees = ({
 	projects,
 	palette,
 	lookupIssue,
+	showIssue,
 	report,
 }: WorktreesOptions) => {
 	let defaultMode = coreSettings["agents.permissionMode"].parse(undefined);
@@ -99,6 +103,9 @@ export const createWorktrees = ({
 				base,
 				...(issue === undefined ? {} : { issue }),
 			}),
+			issue === undefined
+				? undefined
+				: (worktree) => showIssue(project, worktree),
 		);
 
 	// Asks for the branch name, then creates the worktree from `base`. When

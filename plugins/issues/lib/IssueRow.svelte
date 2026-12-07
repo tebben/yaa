@@ -1,61 +1,56 @@
 <script lang="ts">
 import { type IssueSummary, issueLabel } from "@yaa/contracts/issue-tracker";
 import { IssueWorktreeButton } from "@yaa/ui";
-import { isClosed } from "../issues.ts";
+import { type IssueFacet, isClosed } from "../issues.ts";
 import IssueIcon from "./IssueIcon.svelte";
 
-// One issue of the overview: what it is, who has it, its labels, and what a
-// click does: opens its worktree, or starts one. The labels and the people
-// narrow the list.
+// One issue of the overview on one line: state, key and title, labels and
+// who has it. A click or Enter on the row opens its details; only the button
+// at the end starts or opens its worktree. Labels and the person narrow the
+// list.
 let {
 	issue,
 	worktree,
+	onopen,
 	onact,
 	ontoggle,
 }: {
 	issue: IssueSummary;
 	worktree: { branch: string } | undefined;
+	onopen: () => void;
 	onact: () => void;
-	ontoggle: (facet: "label" | "assignee" | "author", value: string) => void;
+	ontoggle: (facet: IssueFacet, value: string) => void;
 } = $props();
 </script>
 
 <li class="row yaa-row">
 	<IssueIcon closed={isClosed(issue)} class="size-4" />
-	<span class="what">
+	<button type="button" class="open" data-row onclick={onopen}>
+		<span class="key">{issueLabel(issue.key)}</span>
 		<span class="title">{issue.title}</span>
-		<span class="meta">
-			<span class="mono">{issueLabel(issue.key)}</span>
-			{#if issue.author}
-				·
-				<button
-					type="button"
-					onclick={() => ontoggle("author", issue.author ?? "")}
-				>
-					{issue.author}
-				</button>
-			{/if}
-			{#if issue.assignee}
-				→
-				<button
-					type="button"
-					onclick={() => ontoggle("assignee", issue.assignee ?? "")}
-				>
-					{issue.assignee}
-				</button>
-			{/if}
-		</span>
-	</span>
+	</button>
 	<span class="labels">
 		{#each issue.labels as label (label)}
 			<button
 				type="button"
 				class="label"
+				title={`Only ${label}`}
 				onclick={() => ontoggle("label", label)}
 			>
 				{label}
 			</button>
 		{/each}
+	</span>
+	<span class="person">
+		{#if issue.assignee}
+			<button
+				type="button"
+				title={`Only ${issue.assignee}'s`}
+				onclick={() => ontoggle("assignee", issue.assignee ?? "")}
+			>
+				{issue.assignee}
+			</button>
+		{/if}
 	</span>
 	<IssueWorktreeButton {worktree} {onact} />
 </li>
@@ -63,43 +58,49 @@ let {
 <style>
 .row {
 	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto auto;
+	grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 7rem) auto;
 	align-items: center;
 	gap: var(--spacing-3);
-	min-height: calc(var(--spacing-control) + var(--spacing-3));
-	padding: var(--spacing-1_5) var(--spacing-3);
-	border-bottom: 1px solid var(--color-border);
+	min-height: calc(var(--spacing-control) + var(--spacing-2));
+	padding: 0 var(--spacing-3);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
 }
-.what {
+.open {
 	display: flex;
-	flex-direction: column;
+	align-items: baseline;
+	gap: var(--spacing-2);
 	min-width: 0;
+	text-align: left;
+	outline: none;
 }
-.title,
-.meta {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+/* The whole row is the button's; the other buttons sit above it. */
+.open::before {
+	content: "";
+	position: absolute;
+	inset: 0;
 }
-.title {
-	color: var(--color-text);
+.labels button,
+.person button,
+.row :global([data-action]) {
+	position: relative;
 }
-.meta {
+.key {
+	flex: none;
 	color: var(--color-text-muted);
+	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 }
-.meta button:hover {
+.title {
+	overflow: hidden;
 	color: var(--color-text);
-	text-decoration: underline;
-}
-.mono {
-	font-family: var(--font-mono);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .labels {
 	display: flex;
 	gap: var(--spacing-1);
+	max-width: 14rem;
 	min-width: 0;
 	overflow: hidden;
 }
@@ -115,14 +116,32 @@ let {
 .label:hover {
 	color: var(--color-text);
 }
-/* Narrow: the labels go. */
-@container (max-width: 540px) {
+.person {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
+	text-align: right;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.person button:hover {
+	color: var(--color-text);
+	text-decoration: underline;
+}
+/* Narrower, the labels and the person go so the title keeps its room. */
+@container (max-width: 720px) {
 	.row {
 		grid-template-columns: auto minmax(0, 1fr) auto;
-		gap: var(--spacing-2);
 	}
-	.labels {
+	.labels,
+	.person {
 		display: none;
+	}
+}
+@container (max-width: 540px) {
+	.row {
+		gap: var(--spacing-2);
 	}
 }
 </style>

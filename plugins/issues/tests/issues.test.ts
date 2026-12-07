@@ -21,11 +21,11 @@ describe("matchesIssue", () => {
 		expect(matchesIssue(issue, { query: "flicker pan" })).toBe(false);
 	});
 
-	it("needs the label, assignee and author that were clicked", () => {
+	it("needs the label and assignee that were clicked", () => {
 		expect(matchesIssue(issue, { query: "", label: "bug" })).toBe(true);
 		expect(matchesIssue(issue, { query: "", label: "docs" })).toBe(false);
 		expect(matchesIssue(issue, { query: "", assignee: "bo" })).toBe(false);
-		expect(matchesIssue(issue, { query: "", author: "bo" })).toBe(true);
+		expect(matchesIssue(issue, { query: "bo" })).toBe(true);
 		expect(
 			matchesIssue(
 				{ ...issue, assignee: null },

@@ -174,6 +174,10 @@ const toSummary = ({
 // Who the fake connector is signed in as.
 export const ACCOUNT = "demo-user";
 
+// The repository's labels and the people its issues can be given to.
+const LABELS = ["bug", "docs", "enhancement", "search", "theme", "ux"];
+const PEOPLE = [ACCOUNT, "ann", "bo"];
+
 export const createScriptedStore = (now: () => number = Date.now) => {
 	const startedAt = now();
 	let nextNumber = 13;
@@ -344,6 +348,14 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 			},
 		],
 	]);
+
+	const findIssue = (key: string): IssueDetail => {
+		const found = issues.get(key) ?? issues.get(key.toUpperCase());
+		if (found === undefined) {
+			throw new ConnectorError("not-found", `Issue ${key} not found`);
+		}
+		return found;
+	};
 
 	const hydrate = (stored: StoredRequest): ChangeRequest => {
 		const { mode, ...rest } = stored;
@@ -523,13 +535,7 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 			if (issues.has(upper)) return { key: upper };
 			return { key: trimmed };
 		},
-		"issues.get": ({ key }) => {
-			const found = issues.get(key) ?? issues.get(key.toUpperCase());
-			if (found === undefined) {
-				throw new ConnectorError("not-found", `Issue ${key} not found`);
-			}
-			return { issue: found };
-		},
+		"issues.get": ({ key }) => ({ issue: findIssue(key) }),
 		"issues.list": ({ state, query, label, assignee, author }) => {
 			const all = [...issues.values()];
 			const needle = query?.trim().toLowerCase() ?? "";
@@ -561,10 +567,7 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 			};
 		},
 		"issues.comment": ({ key, body }) => {
-			const found = issues.get(key) ?? issues.get(key.toUpperCase());
-			if (found === undefined) {
-				throw new ConnectorError("not-found", `Issue ${key} not found`);
-			}
+			const found = findIssue(key);
 			const current = now();
 			const comment: IssueComment = {
 				id: `ic-${nextCommentId++}`,
@@ -577,34 +580,33 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 			return { comment };
 		},
 		"issues.setState": ({ key, state }) => {
-			const found = issues.get(key) ?? issues.get(key.toUpperCase());
-			if (found === undefined) {
-				throw new ConnectorError("not-found", `Issue ${key} not found`);
-			}
+			const found = findIssue(key);
 			found.state = state;
 			found.stateCategory = state === "closed" ? "done" : "todo";
 			found.updatedAt = now();
 			return { issue: found };
 		},
 		"issues.assign": ({ key, assignee }) => {
-			const found = issues.get(key) ?? issues.get(key.toUpperCase());
-			if (found === undefined) {
-				throw new ConnectorError("not-found", `Issue ${key} not found`);
-			}
+			const found = findIssue(key);
 			found.assignee = assignee;
 			found.updatedAt = now();
 			return { issue: found };
 		},
 		"issues.edit": ({ key, title, description }) => {
-			const found = issues.get(key) ?? issues.get(key.toUpperCase());
-			if (found === undefined) {
-				throw new ConnectorError("not-found", `Issue ${key} not found`);
-			}
+			const found = findIssue(key);
 			found.title = title;
 			found.description = description;
 			found.updatedAt = now();
 			return { issue: found };
 		},
+		"issues.labels": () => ({ labels: LABELS }),
+		"issues.setLabels": ({ key, labels }) => {
+			const found = findIssue(key);
+			found.labels = labels;
+			found.updatedAt = now();
+			return { issue: found };
+		},
+		"issues.assignees": () => ({ users: PEOPLE }),
 	};
 
 	return {

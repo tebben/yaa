@@ -482,6 +482,20 @@ export const parseGlabIssueCounts = (
 	return { open: counts.opened, closed: counts.closed };
 };
 
+// `projects/:id/labels`: the project's label names.
+export const parseGlabLabels = (stdout: string): string[] =>
+	z
+		.array(z.object({ name: z.string() }))
+		.parse(JSON.parse(stdout))
+		.map(({ name }) => name);
+
+// `projects/:id/users`: the usernames of the project's members.
+export const parseGlabUsernames = (stdout: string): string[] =>
+	z
+		.array(z.object({ username: z.string() }))
+		.parse(JSON.parse(stdout))
+		.map(({ username }) => username);
+
 export const resolveGlabIssueId = (input: string): string => {
 	const cleaned = input.trim().replace(/^#/, "");
 	if (!/^\d+$/.test(cleaned)) {
