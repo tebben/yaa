@@ -338,7 +338,7 @@ export const createDock = ({
 	// in place of an empty view's panels.
 	const focusShown = () => {
 		if (empty) emptyElement?.querySelector("button")?.focus();
-		else activate(api?.activePanel);
+		else activate(api?.activePanel ?? api?.panels[0]);
 	};
 
 	// Opening or closing a panel moves focus only when it was in the grid.
@@ -514,7 +514,7 @@ export const createDock = ({
 		// The active panel's content root (or the empty view's container), for
 		// generic keyboard navigation inside the focused panel.
 		activeContainer() {
-			return empty ? emptyElement : content(api?.activePanel);
+			return empty ? emptyElement : content(api?.activePanel ?? api?.panels[0]);
 		},
 		// Whether the active panel has a text field to go back to.
 		hasField() {

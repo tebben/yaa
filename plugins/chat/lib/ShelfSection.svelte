@@ -22,6 +22,7 @@ let open = $state(false);
 			type="button"
 			class="summary"
 			data-nav
+			data-nav-primary
 			aria-expanded={open}
 			onclick={() => (open = !open)}
 		>

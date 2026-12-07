@@ -8,6 +8,10 @@ export type NavRect = {
 export type NavNode = {
 	index: number;
 	rect: NavRect;
+	scrollGroup?: number | undefined;
+	zoneTop?: number | undefined;
+	localTop?: number | undefined;
+	localBottom?: number | undefined;
 	rowGroup?: number | undefined;
 	columnGroup?: number | undefined;
 	primary?: boolean | undefined;
@@ -17,6 +21,9 @@ export type NavRow = {
 	top: number;
 	bottom: number;
 	left: number;
+	zoneTop: number;
+	localTop: number;
+	scrollGroup: number | undefined;
 	columnGroup: number | undefined;
 	rowGroup: number | undefined;
 	items: NavNode[];
@@ -26,42 +33,49 @@ export type NavRow = {
 // Minimum vertical overlap in pixels for two items to share a visual row.
 const OVERLAP_TOLERANCE = 2;
 
-const overlapsY = (a: NavRect, b: NavRect) =>
-	Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > OVERLAP_TOLERANCE;
+const localTopOf = (node: NavNode) => node.localTop ?? node.rect.top;
+const localBottomOf = (node: NavNode) => node.localBottom ?? node.rect.bottom;
+
+const overlapsRange = (
+	aTop: number,
+	aBottom: number,
+	bTop: number,
+	bBottom: number,
+) => Math.min(aBottom, bBottom) - Math.max(aTop, bTop) > OVERLAP_TOLERANCE;
 
 const byLeft = (a: NavNode, b: NavNode) =>
-	a.rect.left - b.rect.left || a.rect.top - b.rect.top || a.index - b.index;
+	a.rect.left - b.rect.left ||
+	localTopOf(a) - localTopOf(b) ||
+	a.index - b.index;
 
-const byTop = (a: NavNode, b: NavNode) =>
-	a.rect.top - b.rect.top || a.rect.left - b.rect.left || a.index - b.index;
+const byLocalTop = (a: NavNode, b: NavNode) =>
+	localTopOf(a) - localTopOf(b) ||
+	a.rect.left - b.rect.left ||
+	a.index - b.index;
 
 type Bucket = {
-	top: number;
-	bottom: number;
-	left: number;
+	localTop: number;
+	localBottom: number;
 	items: NavNode[];
 };
 
 const bucketByVisualRow = (nodes: readonly NavNode[]): Bucket[] => {
-	const sorted = [...nodes].sort(byTop);
+	const sorted = [...nodes].sort(byLocalTop);
 	const buckets: Bucket[] = [];
 	for (const node of sorted) {
+		const top = localTopOf(node);
+		const bottom = localBottomOf(node);
 		const match = buckets.find((bucket) =>
-			overlapsY(
-				{ left: 0, right: 0, top: bucket.top, bottom: bucket.bottom },
-				node.rect,
-			),
+			overlapsRange(bucket.localTop, bucket.localBottom, top, bottom),
 		);
 		if (match !== undefined) {
 			match.items.push(node);
-			match.top = Math.min(match.top, node.rect.top);
-			match.bottom = Math.max(match.bottom, node.rect.bottom);
-			match.left = Math.min(match.left, node.rect.left);
+			match.localTop = Math.min(match.localTop, top);
+			match.localBottom = Math.max(match.localBottom, bottom);
 		} else {
 			buckets.push({
-				top: node.rect.top,
-				bottom: node.rect.bottom,
-				left: node.rect.left,
+				localTop: top,
+				localBottom: bottom,
 				items: [node],
 			});
 		}
@@ -73,24 +87,28 @@ const bucketByVisualRow = (nodes: readonly NavNode[]): Bucket[] => {
 const makeRow = (
 	items: NavNode[],
 	columnGroup: number | undefined,
+	scrollGroup: number | undefined,
 	rowGroup: number | undefined,
-	bounds?: { top: number; bottom: number; left: number },
 ): NavRow => {
 	const primaryFound = items.findIndex((item) => item.primary === true);
-	let top = bounds?.top ?? Number.POSITIVE_INFINITY;
-	let bottom = bounds?.bottom ?? Number.NEGATIVE_INFINITY;
-	let left = bounds?.left ?? Number.POSITIVE_INFINITY;
-	if (bounds === undefined) {
-		for (const item of items) {
-			top = Math.min(top, item.rect.top);
-			bottom = Math.max(bottom, item.rect.bottom);
-			left = Math.min(left, item.rect.left);
-		}
+	let top = Number.POSITIVE_INFINITY;
+	let bottom = Number.NEGATIVE_INFINITY;
+	let left = Number.POSITIVE_INFINITY;
+	let localTop = Number.POSITIVE_INFINITY;
+	for (const item of items) {
+		top = Math.min(top, item.rect.top);
+		bottom = Math.max(bottom, item.rect.bottom);
+		left = Math.min(left, item.rect.left);
+		localTop = Math.min(localTop, localTopOf(item));
 	}
+	const zoneTop = scrollGroup === undefined ? top : (items[0]?.zoneTop ?? top);
 	return {
 		top,
 		bottom,
 		left,
+		zoneTop,
+		localTop,
+		scrollGroup,
 		columnGroup,
 		rowGroup,
 		items,
@@ -98,20 +116,37 @@ const makeRow = (
 	};
 };
 
-// Groups focusable items into visual rows, respecting explicit column and
-// row groups (such as Kanban cards and side-by-side columns).
+// Groups focusable items into visual rows, respecting explicit column,
+// scroll-zone, and row groups (such as Kanban cards, scrollable lists under
+// fixed toolbars, and side-by-side columns).
 export const groupRows = (nodes: readonly NavNode[]): NavRow[] => {
-	const byColumn = new Map<number | undefined, NavNode[]>();
+	const byPartition = new Map<
+		string,
+		{
+			columnGroup: number | undefined;
+			scrollGroup: number | undefined;
+			nodes: NavNode[];
+		}
+	>();
 	for (const node of nodes) {
-		const list = byColumn.get(node.columnGroup) ?? [];
-		list.push(node);
-		byColumn.set(node.columnGroup, list);
+		const key = `${node.columnGroup ?? ""}:${node.scrollGroup ?? ""}`;
+		const partition = byPartition.get(key) ?? {
+			columnGroup: node.columnGroup,
+			scrollGroup: node.scrollGroup,
+			nodes: [],
+		};
+		partition.nodes.push(node);
+		byPartition.set(key, partition);
 	}
 	const rows: NavRow[] = [];
-	for (const [columnGroup, columnNodes] of byColumn) {
+	for (const {
+		columnGroup,
+		scrollGroup,
+		nodes: partNodes,
+	} of byPartition.values()) {
 		const ungrouped: NavNode[] = [];
 		const grouped = new Map<number, NavNode[]>();
-		for (const node of columnNodes) {
+		for (const node of partNodes) {
 			if (node.rowGroup === undefined) ungrouped.push(node);
 			else {
 				const list = grouped.get(node.rowGroup) ?? [];
@@ -120,27 +155,32 @@ export const groupRows = (nodes: readonly NavNode[]): NavRow[] => {
 			}
 		}
 		for (const bucket of bucketByVisualRow(ungrouped)) {
-			rows.push(
-				makeRow(bucket.items, columnGroup, undefined, {
-					top: bucket.top,
-					bottom: bucket.bottom,
-					left: bucket.left,
-				}),
-			);
+			rows.push(makeRow(bucket.items, columnGroup, scrollGroup, undefined));
 		}
 		for (const [rowGroup, groupNodes] of grouped) {
 			const items = bucketByVisualRow(groupNodes).flatMap(
 				(bucket) => bucket.items,
 			);
-			if (items.length > 0) rows.push(makeRow(items, columnGroup, rowGroup));
+			if (items.length > 0) {
+				rows.push(makeRow(items, columnGroup, scrollGroup, rowGroup));
+			}
 		}
 	}
-	return rows.sort(
-		(a, b) =>
-			a.top - b.top ||
+	return rows.sort((a, b) => {
+		if (a.scrollGroup !== undefined && a.scrollGroup === b.scrollGroup) {
+			return (
+				a.localTop - b.localTop ||
+				a.left - b.left ||
+				(a.items[0]?.index ?? 0) - (b.items[0]?.index ?? 0)
+			);
+		}
+		return (
+			a.zoneTop - b.zoneTop ||
+			a.localTop - b.localTop ||
 			a.left - b.left ||
-			(a.items[0]?.index ?? 0) - (b.items[0]?.index ?? 0),
-	);
+			(a.items[0]?.index ?? 0) - (b.items[0]?.index ?? 0)
+		);
+	});
 };
 
 const findActive = (
@@ -295,12 +335,21 @@ export const stepHalfPage = (
 	if (activeRow === undefined) return undefined;
 	const pos = candidates.indexOf(activeRow);
 	if (pos < 0) return undefined;
-	const targetTop = activeRow.top + direction * halfViewportPx;
+	const distanceFromActive = (candidate: NavRow) =>
+		candidate.scrollGroup === activeRow.scrollGroup
+			? candidate.localTop - activeRow.localTop
+			: candidate.zoneTop -
+				activeRow.zoneTop +
+				(candidate.scrollGroup === undefined ? 0 : candidate.localTop) -
+				(activeRow.scrollGroup === undefined ? 0 : activeRow.localTop);
 	if (direction > 0) {
 		if (pos >= candidates.length - 1) return undefined;
 		for (let i = pos + 1; i < candidates.length; i += 1) {
 			const candidate = candidates[i];
-			if (candidate !== undefined && candidate.top >= targetTop) {
+			if (
+				candidate !== undefined &&
+				distanceFromActive(candidate) >= halfViewportPx
+			) {
 				return primaryOf(candidate);
 			}
 		}
@@ -309,7 +358,10 @@ export const stepHalfPage = (
 	if (pos <= 0) return undefined;
 	for (let i = pos - 1; i >= 0; i -= 1) {
 		const candidate = candidates[i];
-		if (candidate !== undefined && candidate.top <= targetTop) {
+		if (
+			candidate !== undefined &&
+			distanceFromActive(candidate) <= -halfViewportPx
+		) {
 			return primaryOf(candidate);
 		}
 	}

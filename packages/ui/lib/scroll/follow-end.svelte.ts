@@ -19,6 +19,7 @@ export const followEnd = (
 	list: () => ScrollList | undefined,
 	items: () => readonly unknown[],
 ) => {
+	let atStart = $state(true);
 	let atEnd = $state(true);
 	let unseen = $state(false);
 	let previous: readonly unknown[] | undefined;
@@ -27,12 +28,21 @@ export const followEnd = (
 	const judge = () => {
 		const shown = list();
 		if (shown === undefined) return;
-		atEnd = at + shown.getViewportSize() >= shown.getScrollSize() - SLACK;
+		const scrollSize = shown.getScrollSize();
+		const viewport = shown.getViewportSize();
+		atStart = at <= SLACK || scrollSize <= viewport + SLACK;
+		atEnd = at + viewport >= scrollSize - SLACK;
 		if (atEnd) unseen = false;
 	};
 	const toEnd = () => {
 		const last = items().length - 1;
-		if (atEnd && last >= 0) list()?.scrollToIndex(last, { align: "end" });
+		if (atEnd && last >= 0) {
+			const shown = list();
+			shown?.scrollToIndex(last, { align: "end" });
+			if (shown !== undefined) {
+				atStart = shown.getScrollSize() <= shown.getViewportSize() + SLACK;
+			}
+		}
 	};
 	$effect(() => {
 		const current = items();
@@ -44,6 +54,9 @@ export const followEnd = (
 		void tick().then(toEnd);
 	});
 	return {
+		get atStart() {
+			return atStart;
+		},
 		get atEnd() {
 			return atEnd;
 		},
@@ -51,8 +64,12 @@ export const followEnd = (
 			return unseen;
 		},
 		scrollToStart() {
-			atEnd = false;
-			list()?.scrollToIndex(0, { align: "start" });
+			atStart = true;
+			const shown = list();
+			atEnd =
+				shown === undefined ||
+				shown.getScrollSize() <= shown.getViewportSize() + SLACK;
+			shown?.scrollToIndex(0, { align: "start" });
 		},
 		scrollToEnd() {
 			atEnd = true;

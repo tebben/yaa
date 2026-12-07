@@ -7,6 +7,7 @@ import { type Snippet, tick } from "svelte";
 // A section's heading, which folds it and stacks with the other headings
 // while rows scroll between them. `actions` show while pointed at or focused.
 let {
+	section,
 	title,
 	count,
 	open,
@@ -15,6 +16,7 @@ let {
 	ontoggle,
 	actions,
 }: {
+	section: string;
 	title: string;
 	count: number;
 	open: boolean;
@@ -41,11 +43,17 @@ const toggle = async () => {
 <div
 	bind:this={header}
 	class={["header", { subsequent: top > 0 }]}
+	data-section-header={section}
 	style:--stack-top={top}
 	style:--stack-bottom={bottom}
 >
 	<h3>
-		<button type="button" aria-expanded={open} onclick={toggle}>
+		<button
+			type="button"
+			data-nav-primary
+			aria-expanded={open}
+			onclick={toggle}
+		>
 			<Icon
 				icon={open ? ChevronDown : ChevronRight}
 				class="size-3.5 shrink-0"

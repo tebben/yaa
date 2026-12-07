@@ -48,6 +48,7 @@ const { files, edits } = view;
 					key={(row) => row.path}
 					scroller={view.scroller}
 					keep={view.kept}
+					onhandle={view.attachVirtual}
 				>
 					{#snippet row(row)}
 						<FileRow

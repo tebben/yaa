@@ -225,11 +225,8 @@ export const createChatPanel = (panel: PanelContext) => {
 		previous: () => (pickingProvider ? picker.step(-1) : view.step(-1)),
 		first: () => (pickingProvider ? picker.first() : view.scrollToStart()),
 		last: () => (pickingProvider ? picker.last() : view.scrollToEnd()),
-		halfPage: (direction) => {
-			if (pickingProvider) return false;
-			view.halfPage(direction);
-			return true;
-		},
+		halfPage: (direction) =>
+			pickingProvider ? false : view.halfPage(direction),
 		enabled: () => !isTextEntry(document.activeElement),
 	});
 
@@ -266,7 +263,9 @@ export const createChatPanel = (panel: PanelContext) => {
 		"chat.review": () => review(),
 		"chat.pageUp": () => view.scroll(-1),
 		"chat.pageDown": () => view.scroll(1),
-		"chat.scrollToEnd": () => view.scrollToEnd(),
+		"chat.scrollToEnd": () => {
+			view.scrollToEnd();
+		},
 	};
 	for (const [command, run] of Object.entries(commands)) {
 		panel.commands.register(command, run);

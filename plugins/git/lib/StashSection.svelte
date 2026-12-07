@@ -26,6 +26,7 @@ const stashes = $derived(git.stashes);
 {#if git.shown("stashes")}
 	<section aria-label="Stashes">
 		<SectionHeader
+			section="stashes"
 			title="Stashes"
 			count={stashes.shown.length}
 			open={stashes.open}

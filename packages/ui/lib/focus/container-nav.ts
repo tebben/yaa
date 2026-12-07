@@ -58,12 +58,150 @@ const canScrollDown = (element: HTMLElement) =>
 
 const canScrollUp = (element: HTMLElement) => element.scrollTop > EDGE_SLACK;
 
-const isScrollableY = (element: HTMLElement) => {
-	if (element.scrollHeight <= element.clientHeight + EDGE_SLACK) return false;
+const hasScrollOverflowY = (element: HTMLElement) => {
 	const { overflowY } = getComputedStyle(element);
 	return (
 		overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay"
 	);
+};
+
+const isScrollableY = (element: HTMLElement) =>
+	element.scrollHeight > element.clientHeight + EDGE_SLACK &&
+	hasScrollOverflowY(element);
+
+const findScrollAncestor = (
+	element: HTMLElement,
+	container: HTMLElement,
+): HTMLElement | undefined => {
+	let node = element.parentElement;
+	while (node !== null && node !== container) {
+		if (hasScrollOverflowY(node)) return node;
+		node = node.parentElement;
+	}
+	return undefined;
+};
+
+const findStickyAncestor = (
+	element: HTMLElement,
+	scrollParent: HTMLElement,
+): HTMLElement | undefined => {
+	let node: HTMLElement | null = element;
+	while (node !== null && node !== scrollParent) {
+		if (getComputedStyle(node).position === "sticky") return node;
+		node = node.parentElement;
+	}
+	return undefined;
+};
+
+const flattenFlowChildren = (parent: HTMLElement): HTMLElement[] => {
+	const result: HTMLElement[] = [];
+	for (const child of parent.children) {
+		if (!(child instanceof HTMLElement)) continue;
+		const style = getComputedStyle(child);
+		if (
+			style.display === "none" ||
+			style.position === "absolute" ||
+			style.position === "fixed"
+		) {
+			continue;
+		}
+		if (style.display === "contents") {
+			result.push(...flattenFlowChildren(child));
+		} else {
+			result.push(child);
+		}
+	}
+	return result;
+};
+
+const unstuckLocalTop = (
+	sticky: HTMLElement,
+	scrollParent: HTMLElement,
+	zone: { top: number; scrollTop: number },
+	cache: WeakMap<HTMLElement, number>,
+): number => {
+	const cached = cache.get(sticky);
+	if (cached !== undefined) return cached;
+
+	let layoutParent = sticky.parentElement;
+	while (
+		layoutParent !== null &&
+		layoutParent !== scrollParent &&
+		getComputedStyle(layoutParent).display === "contents"
+	) {
+		layoutParent = layoutParent.parentElement;
+	}
+	const parent = layoutParent ?? scrollParent;
+	const siblings = flattenFlowChildren(parent);
+	const pos = siblings.indexOf(sticky);
+	const isSticky = (node: HTMLElement) =>
+		getComputedStyle(node).position === "sticky";
+
+	let resolved: number | undefined;
+	if (pos >= 0) {
+		let prevIdx = -1;
+		for (let i = pos - 1; i >= 0; i -= 1) {
+			const sibling = siblings[i];
+			if (sibling !== undefined && !isSticky(sibling)) {
+				prevIdx = i;
+				break;
+			}
+		}
+		if (prevIdx >= 0) {
+			const prev = siblings[prevIdx];
+			if (prev !== undefined) {
+				let top =
+					prev.getBoundingClientRect().bottom - zone.top + zone.scrollTop;
+				for (let i = prevIdx + 1; i < pos; i += 1) {
+					const between = siblings[i];
+					if (between !== undefined)
+						top += between.getBoundingClientRect().height;
+				}
+				resolved = top;
+			}
+		} else {
+			let nextIdx = -1;
+			for (let i = pos + 1; i < siblings.length; i += 1) {
+				const sibling = siblings[i];
+				if (sibling !== undefined && !isSticky(sibling)) {
+					nextIdx = i;
+					break;
+				}
+			}
+			if (nextIdx >= 0) {
+				const next = siblings[nextIdx];
+				if (next !== undefined) {
+					let top =
+						next.getBoundingClientRect().top - zone.top + zone.scrollTop;
+					for (let i = pos; i < nextIdx; i += 1) {
+						const between = siblings[i];
+						if (between !== undefined) {
+							top -= between.getBoundingClientRect().height;
+						}
+					}
+					resolved = top;
+				}
+			} else {
+				const paddingTop =
+					Number.parseFloat(getComputedStyle(parent).paddingTop) || 0;
+				let top =
+					(parent === scrollParent
+						? 0
+						: parent.getBoundingClientRect().top - zone.top + zone.scrollTop) +
+					paddingTop;
+				for (let i = 0; i < pos; i += 1) {
+					const before = siblings[i];
+					if (before !== undefined)
+						top += before.getBoundingClientRect().height;
+				}
+				resolved = top;
+			}
+		}
+	}
+	const finalTop =
+		resolved ?? sticky.getBoundingClientRect().top - zone.top + zone.scrollTop;
+	cache.set(sticky, finalTop);
+	return finalTop;
 };
 
 const effectiveRect = (element: HTMLElement): NavRect | undefined => {
@@ -106,8 +244,14 @@ const collectItems = (
 	);
 	const columnIds = new WeakMap<Element, number>();
 	const rowIds = new WeakMap<Element, number>();
+	const scrollZones = new WeakMap<
+		HTMLElement,
+		{ id: number; top: number; scrollTop: number }
+	>();
+	const stickyTopCache = new WeakMap<HTMLElement, number>();
 	let nextColumnId = 1;
 	let nextRowId = 1;
+	let nextScrollId = 1;
 	const firstInPrimaryWrapper = new WeakSet<Element>();
 	const items: HTMLElement[] = [];
 	const nodes: NavNode[] = [];
@@ -162,10 +306,54 @@ const collectItems = (
 			}
 		}
 
+		const scrollParent = findScrollAncestor(element, container);
+		let scrollGroup: number | undefined;
+		let zoneTop: number | undefined;
+		let localTop: number | undefined;
+		let localBottom: number | undefined;
+		if (scrollParent !== undefined) {
+			let zone = scrollZones.get(scrollParent);
+			if (zone === undefined) {
+				zone = {
+					id: nextScrollId++,
+					top: scrollParent.getBoundingClientRect().top,
+					scrollTop: scrollParent.scrollTop,
+				};
+				scrollZones.set(scrollParent, zone);
+			}
+			scrollGroup = zone.id;
+			zoneTop = zone.top;
+			const sticky = findStickyAncestor(element, scrollParent);
+			if (sticky !== undefined) {
+				const stickyRect = sticky.getBoundingClientRect();
+				const baseTop = unstuckLocalTop(
+					sticky,
+					scrollParent,
+					zone,
+					stickyTopCache,
+				);
+				localTop = baseTop + (rect.top - stickyRect.top);
+				localBottom = baseTop + (rect.bottom - stickyRect.top);
+			} else {
+				localTop = rect.top - zone.top + zone.scrollTop;
+				localBottom = rect.bottom - zone.top + zone.scrollTop;
+			}
+		}
+
 		const index = items.length;
 		if (element === active) activeIndex = index;
 		items.push(element);
-		nodes.push({ index, rect, rowGroup, columnGroup, primary });
+		nodes.push({
+			index,
+			rect,
+			scrollGroup,
+			zoneTop,
+			localTop,
+			localBottom,
+			rowGroup,
+			columnGroup,
+			primary,
+		});
 	}
 	return { items, nodes, activeIndex };
 };
@@ -425,24 +613,54 @@ const handleNavScroll = (
 		activeIndex >= 0
 	) {
 		const activeRect = active.getBoundingClientRect();
-		if (
-			action === "next" &&
+		const aboveScroll =
 			!scrollEl.contains(active) &&
-			activeRect.bottom <= scrollRect.top + EDGE_SLACK
-		) {
-			const nextIndex = stepVertical(rows, activeIndex, 1, false);
-			const nextItem = nextIndex === undefined ? undefined : items[nextIndex];
+			activeRect.bottom <= scrollRect.top + EDGE_SLACK;
+		const belowScroll =
+			!scrollEl.contains(active) &&
+			activeRect.top >= scrollRect.bottom - EDGE_SLACK;
+
+		if (aboveScroll) {
+			if (action === "next" || action === "halfPageDown") {
+				const nextIndex = stepVertical(rows, activeIndex, 1, false);
+				const nextItem = nextIndex === undefined ? undefined : items[nextIndex];
+				if (
+					nextItem === undefined ||
+					scrollEl.contains(nextItem) ||
+					nextItem.getBoundingClientRect().top >= scrollRect.bottom - EDGE_SLACK
+				) {
+					arrive(scrollEl, { focusVisible: true });
+					applyScroll(scrollEl, action);
+					return true;
+				}
+			}
+			if (action === "last") {
+				const hasBelow = nodes.some(({ index, rect }) => {
+					const item = items[index];
+					return (
+						item !== undefined &&
+						(scrollEl.contains(item) ||
+							rect.top >= scrollRect.bottom - EDGE_SLACK)
+					);
+				});
+				if (!hasBelow) {
+					arrive(scrollEl, { focusVisible: true });
+					applyScroll(scrollEl, "last");
+					return true;
+				}
+			}
 			if (
-				nextItem === undefined ||
-				scrollEl.contains(nextItem) ||
-				nextItem.getBoundingClientRect().top >= scrollRect.bottom - EDGE_SLACK
+				(action === "first" || action === "halfPageUp") &&
+				canScrollUp(scrollEl) &&
+				stepVertical(rows, activeIndex, -1, false) === undefined
 			) {
 				arrive(scrollEl, { focusVisible: true });
-				applyScroll(scrollEl, "next");
+				applyScroll(scrollEl, action);
 				return true;
 			}
 		}
-		if (action === "previous") {
+
+		if (action === "previous" || action === "halfPageUp") {
 			const prevIndex = stepVertical(rows, activeIndex, -1, false);
 			const prevItem = prevIndex === undefined ? undefined : items[prevIndex];
 			if (scrollEl.contains(active)) {
@@ -451,10 +669,10 @@ const handleNavScroll = (
 					canScrollUp(scrollEl)
 				) {
 					arrive(scrollEl, { focusVisible: true });
-					applyScroll(scrollEl, "previous");
+					applyScroll(scrollEl, action);
 					return true;
 				}
-			} else if (activeRect.top >= scrollRect.bottom - EDGE_SLACK) {
+			} else if (belowScroll) {
 				if (
 					prevItem === undefined ||
 					(!scrollEl.contains(prevItem) &&
@@ -462,9 +680,26 @@ const handleNavScroll = (
 							scrollRect.top + EDGE_SLACK)
 				) {
 					arrive(scrollEl, { focusVisible: true });
-					applyScroll(scrollEl, "previous");
+					applyScroll(scrollEl, action);
 					return true;
 				}
+			}
+		}
+
+		if (
+			action === "first" &&
+			(scrollEl.contains(active) || belowScroll) &&
+			canScrollUp(scrollEl)
+		) {
+			const hasAbove = nodes.some(
+				({ index, rect }) =>
+					!scrollEl.contains(items[index] ?? null) &&
+					rect.bottom <= scrollRect.top + EDGE_SLACK,
+			);
+			if (!hasAbove) {
+				arrive(scrollEl, { focusVisible: true });
+				applyScroll(scrollEl, "first");
+				return true;
 			}
 		}
 	}
@@ -559,7 +794,7 @@ export const navigateContainer = (
 	}
 
 	const target = targetIndex === undefined ? undefined : items[targetIndex];
-	if (target !== undefined) {
+	if (target !== undefined && target !== active) {
 		focusTarget(target);
 		return true;
 	}

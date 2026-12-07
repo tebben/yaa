@@ -1,6 +1,10 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { arrive, editField } from "@yaa/ui/focus";
-import { focusShown } from "@yaa/ui/scroll";
+import {
+	focusShown,
+	type VirtualRowsAlign,
+	type VirtualRowsHandle,
+} from "@yaa/ui/scroll";
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import * as z from "zod";
@@ -76,10 +80,12 @@ export const createFilesPanel = (panel: PanelContext) => {
 	const kept = $derived(rows.findIndex((row) => row.path === current));
 	const selected = $derived(rows[kept]);
 
-	// The element the rows scroll in, and the filter field, to move focus
-	// between them.
+	// The element the rows scroll in, the virtualizer handle, and the filter
+	// field, to move focus between them.
 	let list = $state.raw<HTMLElement>();
+	let virtual: VirtualRowsHandle | undefined;
 	let field: HTMLInputElement | undefined;
+	let focusRequest = 0;
 
 	// How far the list is scrolled and how many rows it shows, in rows, for
 	// the folders held at its top.
@@ -123,13 +129,36 @@ export const createFilesPanel = (panel: PanelContext) => {
 
 	// Only rows near the view are rendered, and the current one: a row
 	// becomes current before it takes focus.
-	const focusRow = async (index: number) => {
+	const focusRow = async (
+		index: number,
+		align: VirtualRowsAlign = "nearest",
+	) => {
 		const row = rows[index];
 		if (row === undefined) return;
+		const request = ++focusRequest;
 		current = row.path;
 		await tick();
-		if (list !== undefined) {
-			await focusShown(list, `[data-path="${CSS.escape(row.path)}"]`);
+		if (request !== focusRequest || list === undefined) return;
+		const selector = `[data-path="${CSS.escape(row.path)}"]`;
+		const existing = list.querySelector<HTMLElement>(selector);
+		const listRect = list.getBoundingClientRect();
+		const inView =
+			existing?.checkVisibility({ visibilityProperty: true }) === true &&
+			existing.getBoundingClientRect().bottom > listRect.top &&
+			existing.getBoundingClientRect().top < listRect.bottom;
+		if (!inView) {
+			virtual?.scrollToIndex(index, align);
+		}
+		const settled = await focusShown(list, selector, {
+			align,
+			isCurrent: () => request === focusRequest,
+		});
+		if (settled && request === focusRequest) {
+			if (align === "end" && index === rows.length - 1) {
+				list.scrollTop = list.scrollHeight;
+			} else if (align === "start" && index === 0) {
+				list.scrollTop = 0;
+			}
 		}
 	};
 	// The row of `path`, or else the first one, or the filter field.
@@ -211,12 +240,12 @@ export const createFilesPanel = (panel: PanelContext) => {
 		},
 		first: () => {
 			if (rows.length === 0) return false;
-			void focusRow(0);
+			void focusRow(0, "start");
 			return true;
 		},
 		last: () => {
 			if (rows.length === 0) return false;
-			void focusRow(rows.length - 1);
+			void focusRow(rows.length - 1, "end");
 			return true;
 		},
 		halfPage: (direction) => {
@@ -344,6 +373,12 @@ export const createFilesPanel = (panel: PanelContext) => {
 				list = undefined;
 			};
 		}) satisfies Attachment<HTMLElement>,
+		attachVirtual(handle: VirtualRowsHandle) {
+			virtual = handle;
+			return () => {
+				if (virtual === handle) virtual = undefined;
+			};
+		},
 		field: ((element: HTMLInputElement) => {
 			field = element;
 			return () => {
