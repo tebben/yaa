@@ -62,21 +62,6 @@ export const createWorktreesPanel = (panel: ProjectPanelContext) => {
 		].join(" · ");
 	});
 
-	let list: HTMLElement | undefined;
-	const buttons = () => [
-		...(list?.querySelectorAll<HTMLButtonElement>("button[data-row]") ?? []),
-	];
-	const focused = () =>
-		buttons().findIndex((button) => button === document.activeElement);
-	const focusRow = (index: number) =>
-		buttons()[Math.min(Math.max(index, 0), buttons().length - 1)]?.focus({
-			focusVisible: true,
-		});
-	panel.list({
-		next: () => focusRow(focused() + 1),
-		previous: () => focusRow(focused() - 1),
-	});
-
 	return {
 		get range() {
 			return usage.range;
@@ -114,11 +99,5 @@ export const createWorktreesPanel = (panel: ProjectPanelContext) => {
 			selectedId = undefined;
 		},
 		requestOf,
-		attachList: (element: HTMLElement) => {
-			list = element;
-			return () => {
-				list = undefined;
-			};
-		},
 	};
 };

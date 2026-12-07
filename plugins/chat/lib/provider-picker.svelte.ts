@@ -91,6 +91,13 @@ export const createProviderPicker = ({
 					: (focused + count + direction) % count;
 			focusRow(next, true);
 		},
+		first() {
+			if (providers.listed.length > 0) focusRow(0, true);
+		},
+		last() {
+			const count = providers.listed.length;
+			if (count > 0) focusRow(count - 1, true);
+		},
 		// Runs the row's action: start when ready, sign in when signed out, or
 		// check again when missing or still unknown.
 		activate(provider: PluginProvider) {

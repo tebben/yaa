@@ -27,7 +27,7 @@ let {
 
 <div class="board">
 	{#each columns as column (column.name)}
-		<section class="column" aria-label={column.name}>
+		<section class="column" aria-label={column.name} data-nav-column>
 			<h3>
 				<span class={["dot", column.category]}></span>
 				{column.name}

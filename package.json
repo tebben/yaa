@@ -19,7 +19,7 @@
 		"check:docs": "node scripts/check-docs.ts",
 		"tokens": "node scripts/generate-tokens.ts",
 		"check:tokens": "node scripts/generate-tokens.ts --check && node scripts/check-colour-literals.ts",
-		"check:keys": "pnpm --filter @yaa/core exec vitest run tests/app-keys.test.ts",
+		"check:keys": "pnpm --filter @yaa/core exec vitest run tests/app-keys.test.ts && node scripts/check-keyboard.ts",
 		"test:changed": "pnpm -r --filter '...[origin/main]' --filter '!yaa' test",
 		"check": "pnpm run check:static && pnpm run test:changed",
 		"check:all": "pnpm run check:static && pnpm run test",

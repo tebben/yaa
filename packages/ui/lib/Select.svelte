@@ -3,6 +3,7 @@ import Check from "@lucide/svelte/icons/check";
 import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
 import { Select } from "bits-ui";
 import Icon from "./Icon.svelte";
+import { arrowLikeKeys } from "./menu-keys.ts";
 import type { Option } from "./option.ts";
 import { portalTarget } from "./portal-target.ts";
 
@@ -48,6 +49,7 @@ let trigger = $state<HTMLElement | null>(null);
 	<Select.Portal to={portalTarget(trigger)}>
 		<Select.Content
 			sideOffset={4}
+			onkeydown={arrowLikeKeys}
 			class="z-50 max-h-(--bits-select-content-available-height) w-(--bits-select-anchor-width) overflow-y-auto rounded-control border border-border-strong bg-overlay p-1 shadow-overlay"
 		>
 			<Select.Viewport>

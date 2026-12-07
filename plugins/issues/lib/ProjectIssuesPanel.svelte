@@ -67,7 +67,7 @@ const facets = $derived(
 				/>
 			</span>
 		</div>
-		<ul {@attach issues.attachList}>
+		<ul>
 			{#each issues.rows as row (row.issue.key)}
 				<IssueRow
 					issue={row.issue}

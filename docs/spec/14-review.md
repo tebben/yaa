@@ -85,7 +85,7 @@ A new Review panel replaces the annotations list of M3 (`06-git-review-pr.md`), 
   - Someone else's request: Publish review, which opens publishing. Send n to fix is in the menu, for a reviewer who fixes things on the author's branch.
 - **Reading order:** when the agent sets a reading order, the panel shows a collapsible list of changed files ordered riskiest first (`High`, `Medium`, `Low`) with one line on what each file does; clicking one opens its branch diff. The report includes the same order.
 - **Selection follows the editor:** moving through annotations in the editor selects them here, and selecting here shows them there, as a click previews and Enter moves into the editor.
-- Keys, while the panel is focused, with the list keys: Enter open, F fix the selected one, S send the open ones to fix, A ask (into the reply field), D dismiss a finding or delete one's own annotation after asking, X resolve or reopen, E edit, Y apply, P publish, T pick or unpick while publishing (Space is the leader), R re-review, G group by axis or file, / filter, N and Shift N the next and previous new finding. While editing or publishing, Ctrl Enter saves or posts and Escape leaves.
+- Keys, while the panel is focused, with the list keys: Enter open, F fix the selected one, S send the open ones to fix, A ask (into the reply field), D dismiss a finding or delete one's own annotation after asking, X resolve or reopen, E edit, Y apply, P publish, T pick or unpick while publishing (Space is the leader), R re-review, B group by axis or file, / filter, N and Shift N the next and previous new finding. While editing or publishing, Ctrl Enter saves or posts and Escape leaves.
 
 **In the editor and the git panel**
 

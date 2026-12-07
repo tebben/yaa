@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Button } from "@yaa/ui";
+import { navScroll } from "@yaa/ui/focus";
 import type { editor } from "monaco-editor/editor";
 import MarkdownOutline from "./MarkdownOutline.svelte";
 import "./markdown-text.css";
@@ -50,7 +51,7 @@ const goTo = (id: string) =>
 		</div>
 	{/if}
 	<div class="body">
-		<div class="scroll">
+		<div class="scroll" data-focus-entry {@attach navScroll}>
 			{#key document}
 				<div
 					class="yaa-prose yaa-markdown"
@@ -95,6 +96,10 @@ const goTo = (id: string) =>
 	flex: 1;
 	min-width: 0;
 	overflow: auto;
+}
+
+.scroll:focus {
+	outline: none;
 }
 .permission {
 	display: flex;

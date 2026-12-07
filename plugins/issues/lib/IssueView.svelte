@@ -10,6 +10,7 @@ import {
 	IssueBody,
 	IssueFoot,
 } from "@yaa/ui";
+import { navScroll } from "@yaa/ui/focus";
 import type { Snippet } from "svelte";
 import IssueEditor from "./IssueEditor.svelte";
 import IssueFacts from "./IssueFacts.svelte";
@@ -39,7 +40,7 @@ const absence = $derived(issue.absence);
 	{#if detail}
 		<IssueHeader issue={detail} closed={issue.closed} {onclose} />
 		<IssueFacts {issue} {detail} />
-		<div class="body">
+		<div class="body" {@attach navScroll}>
 			{#if issue.editing}
 				<IssueEditor {issue} />
 			{:else}
@@ -99,6 +100,10 @@ const absence = $derived(issue.absence);
 	padding: var(--spacing-3);
 	overflow: hidden auto;
 	font-size: var(--text-sm);
+}
+
+.body:focus {
+	outline: none;
 }
 .note {
 	padding: var(--spacing-3);

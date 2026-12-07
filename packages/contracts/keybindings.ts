@@ -5,6 +5,8 @@ import { fileProblem } from "./file-problem.ts";
 const ONE_KEY = "(?:(?:ctrl|shift|alt|meta)\\+)*[^\\s+A-Z]+";
 // The keys after the leader, one at a time: `leader g s`.
 const SEQUENCE = `leader(?: ${ONE_KEY})+`;
+// One key or a multi-key chord of single keys: `g g`, `ctrl+k ctrl+s`.
+const CHORD = `${ONE_KEY}(?: ${ONE_KEY})*`;
 
 const expected =
 	"Expected lower-case modifiers (ctrl, shift, alt, meta) and a key joined by +, for example ctrl+shift+p";
@@ -26,8 +28,12 @@ export const leaderSequence = z
 const key = z
 	.string()
 	.regex(
-		new RegExp(`^(?:${SEQUENCE}|${ONE_KEY})$`),
-		`${expected}, or a leader sequence such as leader g s`,
+		new RegExp(`^(?:${SEQUENCE}|${CHORD})$`),
+		`${expected}, a sequence such as g g, or a leader sequence such as leader g s`,
+	)
+	.refine(
+		(text) => !text.split(" ").slice(1).includes("leader"),
+		"leader can only start a sequence",
 	);
 
 // A leading `-` removes the default binding with the same key and command.

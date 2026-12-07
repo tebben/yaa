@@ -1,8 +1,15 @@
 import { List } from "@lucide/svelte";
 import type { ListNavigation } from "@yaa/plugin-api/ui";
 import type { DockController, DockDirection } from "@yaa/ui/dock";
-import { isParked, park, unpark } from "@yaa/ui/focus";
-import { type Command, overlayLayer } from "./commands/index.ts";
+import {
+	isParked,
+	isTextEntry,
+	type NavAction,
+	navigateContainer,
+	park,
+	unpark,
+} from "@yaa/ui/focus";
+import { type Command, type Layer, overlayLayer } from "./commands/index.ts";
 import type { RegionsController } from "./focus/index.ts";
 import type { OverlaysController } from "./overlays/index.ts";
 import type { PaletteController } from "./palette/index.ts";
@@ -14,6 +21,7 @@ type AppCommandsOptions = {
 	overlays: OverlaysController;
 	regions: RegionsController;
 	toggleMenu(): void;
+	inPopupMenu(): boolean;
 	// The list of the view in front, if it has one: the focused panel's.
 	panelList(): ListNavigation | undefined;
 	// The open overlay's list, if it has one.
@@ -25,44 +33,151 @@ const inPalette = () => "palette" as const;
 
 const directions: readonly DockDirection[] = ["left", "right", "up", "down"];
 
+const modalDialog = () =>
+	document.querySelector<HTMLDialogElement>("dialog:modal");
+
+const modalOrWindowLayer = (): Layer | undefined =>
+	modalDialog() !== null ? "modal" : undefined;
+
 type ListCommandsOptions = Pick<
 	AppCommandsOptions,
-	"palette" | "overlays" | "regions" | "panelList" | "overlayList"
+	| "palette"
+	| "overlays"
+	| "regions"
+	| "inPopupMenu"
+	| "panelList"
+	| "overlayList"
 >;
 
-// One pair of commands moves through whichever list is in front: the
-// palette's, the open overlay's, the focused panel's, or else the items of
-// the focused shell region.
+const NAV_ACTIONS: readonly NavAction[] = [
+	"next",
+	"previous",
+	"left",
+	"right",
+	"first",
+	"last",
+	"halfPageDown",
+	"halfPageUp",
+];
+
+const hasCustomAction = (list: ListNavigation, action: NavAction) => {
+	switch (action) {
+		case "next":
+		case "previous":
+			return true;
+		case "first":
+			return list.first !== undefined;
+		case "last":
+			return list.last !== undefined;
+		case "halfPageDown":
+		case "halfPageUp":
+			return list.halfPage !== undefined;
+		case "left":
+			return list.left !== undefined;
+		case "right":
+			return list.right !== undefined;
+	}
+};
+
+const runCustomAction = (list: ListNavigation, action: NavAction): boolean => {
+	switch (action) {
+		case "next":
+			return list.next() !== false;
+		case "previous":
+			return list.previous() !== false;
+		case "first":
+			return list.first !== undefined && list.first() !== false;
+		case "last":
+			return list.last !== undefined && list.last() !== false;
+		case "halfPageDown":
+			return list.halfPage !== undefined && list.halfPage(1) !== false;
+		case "halfPageUp":
+			return list.halfPage !== undefined && list.halfPage(-1) !== false;
+		case "left":
+			return list.left !== undefined && list.left() !== false;
+		case "right":
+			return list.right !== undefined && list.right() !== false;
+	}
+};
+
+// One set of commands moves through whichever list or container is in front:
+// an open modal, an open overlay, the palette, a panel's custom list, or the
+// generic 2D/scroll container navigator.
 const listCommands = ({
 	palette,
 	overlays,
 	regions,
+	inPopupMenu,
 	panelList,
 	overlayList,
 }: ListCommandsOptions): Command[] => {
-	const layer = () => {
+	const layer = (): Layer | undefined => {
+		if (modalDialog() !== null) return "modal";
 		if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
 		return palette.open ? "palette" : undefined;
 	};
-	const front = (): ListNavigation | undefined => {
+	const layeredList = (): ListNavigation | undefined => {
 		if (overlays.open !== undefined) return overlayList();
-		return palette.open ? palette : panelList();
+		return palette.open ? palette : undefined;
 	};
-	const command = (id: "next" | "previous", step: 1 | -1): Command => ({
-		id: `list.${id}`,
-		layer,
-		enabled: () => {
-			const list = front();
-			if (list !== undefined) return list.enabled?.() ?? true;
-			return layer() === undefined && regions.list() !== undefined;
-		},
-		run: () => {
-			const list = front();
-			if (list === undefined) regions.step(step);
-			else list[id]();
-		},
-	});
-	return [command("next", 1), command("previous", -1)];
+	return NAV_ACTIONS.map(
+		(action): Command => ({
+			id: `list.${action}`,
+			layer,
+			enabled: () => {
+				const activeLayer = layer();
+				if (activeLayer === "modal") {
+					return !inPopupMenu() && !isTextEntry(document.activeElement);
+				}
+				if (activeLayer !== undefined) {
+					const list = layeredList();
+					return (
+						list !== undefined &&
+						(list.enabled?.() ?? true) &&
+						hasCustomAction(list, action)
+					);
+				}
+				if (inPopupMenu()) return false;
+				if (isTextEntry(document.activeElement)) {
+					if (regions.current() === "menu") return true;
+					const list = panelList();
+					return (
+						list !== undefined &&
+						(list.enabled?.() ?? true) &&
+						hasCustomAction(list, action)
+					);
+				}
+				return true;
+			},
+			run: () => {
+				const activeLayer = layer();
+				if (activeLayer === "modal") {
+					const modal = modalDialog();
+					if (modal !== null) navigateContainer(modal, action);
+					return;
+				}
+				if (activeLayer !== undefined) {
+					const list = layeredList();
+					if (list !== undefined) runCustomAction(list, action);
+					return;
+				}
+				regions.highlight();
+				const list = panelList();
+				const hasCustom =
+					list !== undefined &&
+					(list.enabled?.() ?? true) &&
+					hasCustomAction(list, action);
+				if (hasCustom && runCustomAction(list, action)) return;
+				if (
+					isTextEntry(document.activeElement) &&
+					regions.current() !== "menu"
+				) {
+					return;
+				}
+				regions.navigate(action);
+			},
+		}),
+	);
 };
 
 // The shell's own commands. Plugins add theirs (plugins/index.ts).
@@ -72,6 +187,7 @@ export const appCommands = ({
 	overlays,
 	regions,
 	toggleMenu,
+	inPopupMenu,
 	panelList,
 	overlayList,
 }: AppCommandsOptions): Command[] => [
@@ -117,11 +233,12 @@ export const appCommands = ({
 		run: () => regions.move(direction),
 	})),
 	// Escape stops editing a field and leaves focus on it, parked; Enter or I
-	// edits it again, or the panel's or region's field when focus is not on
-	// one (docs/spec/01-ui-layout-theming.md).
+	// edits it again, or the panel's, modal's or region's field when focus is
+	// not on one (docs/spec/01-ui-layout-theming.md).
 	{
 		id: "input.leave",
 		when: "textField",
+		layer: modalOrWindowLayer,
 		run: () => park(document.activeElement),
 	},
 	{
@@ -129,6 +246,7 @@ export const appCommands = ({
 		title: "Edit the text field",
 		category: "View",
 		when: "!inputFocus",
+		layer: modalOrWindowLayer,
 		enabled: () => isParked(document.activeElement) || regions.hasField(),
 		run: () => {
 			const active = document.activeElement;
@@ -139,9 +257,17 @@ export const appCommands = ({
 	{
 		id: "focus.hideHighlight",
 		when: "focus.highlight",
+		enabled: () => !inPopupMenu(),
 		run: regions.hideHighlight,
 	},
-	...listCommands({ palette, overlays, regions, panelList, overlayList }),
+	...listCommands({
+		palette,
+		overlays,
+		regions,
+		inPopupMenu,
+		panelList,
+		overlayList,
+	}),
 	{
 		id: "tab.previous",
 		title: "Previous tab",

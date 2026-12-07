@@ -34,6 +34,13 @@ export type Keymap = {
 		context: Context,
 		runnable: (command: string) => Runnable | undefined,
 	): string | undefined;
+	// Whether `prefix` is a strict prefix of at least one non-leader sequence
+	// whose command can run now.
+	isPrefix(
+		prefix: string,
+		context: Context,
+		runnable: (command: string) => Runnable | undefined,
+	): boolean;
 	// The keys bound to a command, user bindings first, for display, with the
 	// leader as the key it stands for.
 	keysFor(command: string): readonly string[];
@@ -126,6 +133,7 @@ export const createKeymap = (
 			.map((binding) => ({ binding, user: false })),
 	];
 	const byKey = new Map<string, Entry[]>();
+	const byPrefix = new Map<string, string[]>();
 	const byCommand = new Map<string, string[]>();
 	for (const { binding, user } of bindings) {
 		const at = pressed(binding.key);
@@ -136,6 +144,16 @@ export const createKeymap = (
 		const display = shown(binding.key);
 		if (!keys.includes(display)) keys.push(display);
 		byCommand.set(binding.command, keys);
+	}
+	for (const sequence of byKey.keys()) {
+		if (sequence.startsWith("leader ")) continue;
+		const parts = sequence.split(" ");
+		for (let index = 1; index < parts.length; index += 1) {
+			const prefix = parts.slice(0, index).join(" ");
+			const list = byPrefix.get(prefix) ?? [];
+			list.push(sequence);
+			byPrefix.set(prefix, list);
+		}
 	}
 	const keymap: Keymap = {
 		resolve(key, context, runnable) {
@@ -154,6 +172,11 @@ export const createKeymap = (
 				first ??= entry.command;
 			}
 			return own ?? first;
+		},
+		isPrefix(prefix, context, runnable) {
+			return (byPrefix.get(prefix) ?? []).some(
+				(sequence) => keymap.resolve(sequence, context, runnable) !== undefined,
+			);
 		},
 		keysFor: (command) => byCommand.get(command) ?? [],
 		following(prefix, context, runnable) {

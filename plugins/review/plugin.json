@@ -196,7 +196,7 @@
 				"when": "!inputFocus"
 			},
 			{
-				"key": "g",
+				"key": "b",
 				"command": "review.group",
 				"when": "!inputFocus"
 			},

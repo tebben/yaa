@@ -6,6 +6,7 @@ import type {
 	GitSection,
 } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { isTextEntry } from "@yaa/ui/focus";
 import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import { createBranchActions, type Question } from "./branch-actions.svelte.ts";
@@ -194,10 +195,48 @@ export const createGitPanel = (panel: PanelContext) => {
 		}
 	};
 	panel.list({
-		next: () => focusRow(focused() + 1),
-		previous: () => focusRow(focused() - 1),
-		// The commit message keeps its arrows.
-		enabled: () => !(document.activeElement instanceof HTMLTextAreaElement),
+		enabled: () => !isTextEntry(document.activeElement),
+		next: () => {
+			const at = focused();
+			if (at < 0 || at >= rowFocus.count() - 1) return false;
+			void focusRow(at + 1);
+			return true;
+		},
+		previous: () => {
+			const at = focused();
+			if (at <= 0) return false;
+			void focusRow(at - 1);
+			return true;
+		},
+		first: () => {
+			const at = focused();
+			if (at <= 0 || rowFocus.count() === 0) return false;
+			void focusRow(0);
+			return true;
+		},
+		last: () => {
+			const count = rowFocus.count();
+			const at = focused();
+			if (at < 0 || count === 0 || at >= count - 1) return false;
+			void focusRow(count - 1);
+			return true;
+		},
+		halfPage: (direction) => {
+			const count = rowFocus.count();
+			const at = focused();
+			if (at < 0 || count === 0) return false;
+			const rawHeight =
+				document.activeElement instanceof HTMLElement
+					? document.activeElement.getBoundingClientRect().height
+					: 0;
+			const rowHeight = rawHeight > 0 ? rawHeight : 28;
+			const viewport = rowFocus.scroller?.clientHeight ?? 320;
+			const step = Math.max(1, Math.floor(viewport / 2 / rowHeight));
+			const next = Math.min(Math.max(at + direction * step, 0), count - 1);
+			if (next === at) return false;
+			void focusRow(next);
+			return true;
+		},
 	});
 
 	const ofSection = (section: GitSection) =>

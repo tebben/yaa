@@ -123,6 +123,14 @@
 				"panel": "chat"
 			},
 			{
+				"id": "chat.nextSuggestion",
+				"panel": "chat"
+			},
+			{
+				"id": "chat.previousSuggestion",
+				"panel": "chat"
+			},
+			{
 				"id": "chat.acceptSuggestion",
 				"panel": "chat"
 			},
@@ -175,6 +183,26 @@
 			]
 		},
 		"keybindings": [
+			{
+				"key": "arrowdown",
+				"command": "chat.nextSuggestion",
+				"when": "inputFocus"
+			},
+			{
+				"key": "ctrl+n",
+				"command": "chat.nextSuggestion",
+				"when": "inputFocus"
+			},
+			{
+				"key": "arrowup",
+				"command": "chat.previousSuggestion",
+				"when": "inputFocus"
+			},
+			{
+				"key": "ctrl+p",
+				"command": "chat.previousSuggestion",
+				"when": "inputFocus"
+			},
 			{
 				"key": "enter",
 				"command": "chat.acceptSuggestion",
@@ -257,11 +285,6 @@
 			{
 				"key": "pagedown",
 				"command": "chat.pageDown"
-			},
-			{
-				"key": "shift+g",
-				"command": "chat.scrollToEnd",
-				"when": "!inputFocus"
 			},
 			{
 				"key": "leader ,",

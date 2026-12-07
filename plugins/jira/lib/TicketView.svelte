@@ -8,6 +8,7 @@ import {
 	IssueBody,
 	IssueFoot,
 } from "@yaa/ui";
+import { navScroll } from "@yaa/ui/focus";
 import type { Snippet } from "svelte";
 import TicketFacts from "./TicketFacts.svelte";
 import TicketHeader from "./TicketHeader.svelte";
@@ -37,7 +38,7 @@ const absence = $derived(ticket.absence);
 	{#if detail}
 		<TicketHeader ticket={detail} {onclose} />
 		<TicketFacts {ticket} {detail} />
-		<div class="body">
+		<div class="body" {@attach navScroll}>
 			{#if ticket.editing}
 				<TitleEditor {ticket} />
 			{/if}
@@ -86,6 +87,10 @@ const absence = $derived(ticket.absence);
 	padding: var(--spacing-3);
 	overflow: hidden auto;
 	font-size: var(--text-sm);
+}
+
+.body:focus {
+	outline: none;
 }
 .note {
 	padding: var(--spacing-3);

@@ -22,7 +22,7 @@ let {
 } = $props();
 </script>
 
-<li class="card">
+<li class="card" data-nav-row>
 	<span class="head">
 		<button
 			type="button"
@@ -37,7 +37,7 @@ let {
 			<span class="priority">{ticket.priority}</span>
 		{/if}
 	</span>
-	<button type="button" class="open" data-row onclick={onopen}>
+	<button type="button" class="open" data-row data-nav-primary onclick={onopen}>
 		<span class="title">{ticket.title}</span>
 	</button>
 	<span class="foot">

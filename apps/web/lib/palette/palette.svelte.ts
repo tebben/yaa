@@ -164,6 +164,22 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 		hide,
 		next: () => move(1),
 		previous: () => move(-1),
+		first() {
+			if (items.length === 0) return;
+			selected = 0;
+			showPreview();
+		},
+		last() {
+			if (items.length === 0) return;
+			selected = items.length - 1;
+			showPreview();
+		},
+		halfPage(direction: 1 | -1) {
+			const count = items.length;
+			if (count === 0) return;
+			selected = Math.min(Math.max(selected + direction * 6, 0), count - 1);
+			showPreview();
+		},
 		select(index: number) {
 			selected = index;
 			showPreview();

@@ -112,29 +112,18 @@ export const createGraphPanel = (
 		void refresh();
 	};
 
-	// The commits' and unfolded files' rows, which the list keys move between.
-	let list: HTMLElement | undefined;
-	const buttons = () => [
-		...(list?.querySelectorAll<HTMLButtonElement>("button[data-row]") ?? []),
-	];
-	const focused = () =>
-		buttons().findIndex((button) => button === document.activeElement);
-	const focusRow = (index: number) =>
-		buttons()[Math.min(Math.max(index, 0), buttons().length - 1)]?.focus({
-			focusVisible: true,
-		});
-	panel.list({
-		next: () => focusRow(focused() + 1),
-		previous: () => focusRow(focused() - 1),
-	});
 	// The commit whose row has focus.
-	const current = () => buttons()[focused()]?.dataset["commit"];
+	const activeRow = () =>
+		document.activeElement instanceof HTMLElement
+			? document.activeElement.closest<HTMLElement>("[data-commit]")
+			: null;
+	const current = () => activeRow()?.dataset["commit"];
 
 	const commands: Record<string, () => void> = {
 		"git.graph.info": () => {
-			const hash = current();
-			const row = buttons()[focused()];
-			if (hash === undefined || row === undefined) return;
+			const row = activeRow();
+			const hash = row?.dataset["commit"];
+			if (row === null || row === undefined || hash === undefined) return;
 			if (card.shown?.hash === hash) card.close();
 			else card.open(hash, row);
 		},
@@ -173,12 +162,6 @@ export const createGraphPanel = (
 		toggleScope,
 		openDocument: panel.openDocument,
 		keysFor: panel.commands.keysFor,
-		attachList: (element: HTMLElement) => {
-			list = element;
-			return () => {
-				list = undefined;
-			};
-		},
 		get loaded() {
 			return commits !== undefined;
 		},

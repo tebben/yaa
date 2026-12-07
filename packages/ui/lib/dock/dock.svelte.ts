@@ -511,6 +511,11 @@ export const createDock = ({
 		},
 		// Moves focus into the active panel, as it was when focus left the grid.
 		focusActive: focusShown,
+		// The active panel's content root (or the empty view's container), for
+		// generic keyboard navigation inside the focused panel.
+		activeContainer() {
+			return empty ? emptyElement : content(api?.activePanel);
+		},
 		// Whether the active panel has a text field to go back to.
 		hasField() {
 			const root = content(api?.activePanel);

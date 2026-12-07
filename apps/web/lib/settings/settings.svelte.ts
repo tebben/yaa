@@ -200,6 +200,13 @@ export const createSettings = ({
 				? setting.parse(undefined)
 				: setting.parse(values["appearance.projectIcons"]);
 		},
+		// Whether directional focus keys enter the header and footer.
+		get focusHeaderFooter(): boolean {
+			const setting = coreSettings["appearance.focusHeaderFooter"];
+			return values === undefined
+				? setting.parse(undefined)
+				: setting.parse(values["appearance.focusHeaderFooter"]);
+		},
 		agents,
 		connectors,
 		projectConnectors,

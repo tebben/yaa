@@ -24,10 +24,13 @@ describe("keybinding schema", () => {
 		expect(accepts({ key: "", command: "a" })).toBe(false);
 	});
 
-	it("accepts a leader sequence, and no other keys in a row", () => {
+	it("accepts leader sequences and multi-key chords", () => {
 		expect(accepts({ key: "leader", command: "a" })).toBe(true);
 		expect(accepts({ key: "leader g shift+s", command: "a" })).toBe(true);
-		expect(accepts({ key: "ctrl+k ctrl+s", command: "a" })).toBe(false);
+		expect(accepts({ key: "g g", command: "a" })).toBe(true);
+		expect(accepts({ key: "ctrl+k ctrl+s", command: "a" })).toBe(true);
+		expect(accepts({ key: "g  g", command: "a" })).toBe(false);
+		expect(accepts({ key: "g leader", command: "a" })).toBe(false);
 		expect(accepts({ key: "leader  g", command: "a" })).toBe(false);
 	});
 

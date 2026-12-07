@@ -36,7 +36,7 @@ const carded = $derived.by(() => {
 >
 	<GraphBar {graph} />
 	<!-- The card sits beside a row, so it closes when the rows move. -->
-	<div class="commits" onscroll={graph.card.close} {@attach graph.attachList}>
+	<div class="commits" onscroll={graph.card.close}>
 		<ul>
 			{#each graph.entries as entry, index (entry.hash)}
 				{@const row = graph.rows[index]}

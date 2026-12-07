@@ -33,7 +33,7 @@ let {
 	>
 		<TypeIcon type={ticket.issueType} />
 	</button>
-	<button type="button" class="open" data-row onclick={onopen}>
+	<button type="button" class="open" data-row data-nav-primary onclick={onopen}>
 		<span class="key">{ticket.key}</span>
 		<span class="title">{ticket.title}</span>
 	</button>

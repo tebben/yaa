@@ -38,7 +38,7 @@ const followNoLinks = () => undefined;
 		{:else if artifact.problem}
 			<p class="note">{artifact.problem}</p>
 		{:else if artifact.markdown !== undefined}
-			<div class="preview">
+			<div class="preview" data-focus-entry-scope>
 				<MarkdownPreview
 					text={artifact.markdown}
 					path={file}

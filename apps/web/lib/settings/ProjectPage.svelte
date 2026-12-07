@@ -58,12 +58,12 @@ const targets = $derived<Option[]>([
 </script>
 
 {#snippet row(title: string, description: string, control: Snippet)}
-	<div class="flex items-center gap-3 px-3 py-2.5">
+	<div class="yaa-row flex items-center gap-3 px-3 py-2.5">
 		<div class="min-w-0 flex-1">
 			<p class="text-text">{title}</p>
 			<p class="text-sm text-text-muted">{description}</p>
 		</div>
-		<div class="shrink-0">{@render control()}</div>
+		<div class="shrink-0" data-nav-primary>{@render control()}</div>
 	</div>
 {/snippet}
 

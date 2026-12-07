@@ -57,7 +57,13 @@ export const createReadView = ({
 		if (element === undefined || focusing === undefined) return;
 		if (focusing !== activeKey()) return;
 		focusing = undefined;
-		element.focus();
+		const target =
+			element.querySelector<HTMLElement>("[data-focus-entry]") ?? element;
+		target.focus(
+			target.hasAttribute("data-nav-scroll")
+				? { preventScroll: true }
+				: undefined,
+		);
 	};
 	const focus = (file: string) => {
 		focusing = file;

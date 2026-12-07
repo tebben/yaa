@@ -213,3 +213,110 @@ describe("the leader menu's sequences", () => {
 		expect(unnamed).toEqual([]);
 	});
 });
+
+type ScopedBinding = {
+	key: string;
+	command: string;
+	when?: string | undefined;
+	panel?: string | undefined;
+	overlay?: string | undefined;
+	section?: string | undefined;
+};
+
+const nonLeaderBindings: readonly ScopedBinding[] = [
+	...defaultKeybindings.map(({ key, command, when }) => ({
+		key,
+		command,
+		when,
+	})),
+	...bindings.map(({ key, command, when, global }) => {
+		const target = commands.get(command);
+		return {
+			key,
+			command,
+			when,
+			panel: global ? undefined : target?.panel,
+			overlay: global ? undefined : target?.overlay,
+			section: global ? undefined : target?.section,
+		};
+	}),
+].filter(({ key }) => !key.startsWith("leader "));
+
+const sameScope = (one: ScopedBinding, other: ScopedBinding) =>
+	(one.panel === undefined ||
+		other.panel === undefined ||
+		one.panel === other.panel) &&
+	(one.overlay === undefined ||
+		other.overlay === undefined ||
+		one.overlay === other.overlay) &&
+	(one.section === undefined ||
+		other.section === undefined ||
+		one.section === other.section);
+
+const compileWhen = (when: string | undefined) => {
+	if (when === undefined) return () => true;
+	const parsed = parseWhen(when);
+	if (!parsed.ok) throw new Error(parsed.message);
+	return parsed.test;
+};
+
+const canBothHold = (one: ScopedBinding, other: ScopedBinding) => {
+	const testOne = compileWhen(one.when);
+	const testOther = compileWhen(other.when);
+	const base = {
+		"focus.region": "dock",
+		"panel.kind": one.panel ?? other.panel ?? "",
+		"section.id": one.section ?? other.section ?? "",
+		"overlay.id": one.overlay ?? other.overlay ?? "",
+		"focus.highlight": true,
+		"project.selected": true,
+		"worktree.open": true,
+	};
+	for (const inputFocus of [false, true]) {
+		const context = {
+			...base,
+			inputFocus,
+			textField: inputFocus,
+			"focus.parked": !inputFocus,
+			"focus.slider": false,
+			"palette.open": false,
+		};
+		if (testOne(context) && testOther(context)) return true;
+	}
+	return false;
+};
+
+describe("non-leader chords", () => {
+	it("never have a strict prefix bound in an overlapping context", () => {
+		const shadowed: string[] = [];
+		for (const chord of nonLeaderBindings) {
+			const parts = chord.key.split(" ");
+			if (parts.length < 2) continue;
+			for (let length = 1; length < parts.length; length += 1) {
+				const prefix = parts.slice(0, length).join(" ");
+				for (const other of nonLeaderBindings) {
+					if (
+						other.key === prefix &&
+						sameScope(chord, other) &&
+						canBothHold(chord, other)
+					) {
+						shadowed.push(
+							`${chord.key} (${chord.command}) shadowed by ${other.key} (${other.command})`,
+						);
+					}
+				}
+			}
+		}
+		expect(shadowed).toEqual([]);
+	});
+
+	it("recognizes multi-key non-leader prefixes in keymap", () => {
+		expect(
+			keymap.isPrefix(
+				"g",
+				{ inputFocus: false, "focus.region": "dock" },
+				() => ({}),
+			),
+		).toBe(true);
+	});
+});

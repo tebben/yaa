@@ -188,12 +188,48 @@ export const createFilesPanel = (panel: PanelContext) => {
 	});
 
 	panel.list({
-		next: () => void focusRow(Math.min(focused() + 1, rows.length - 1)),
+		enabled: () => edits.edit === undefined,
+		next: () => {
+			if (rows.length === 0) return false;
+			const at = focused();
+			if (at >= rows.length - 1) return false;
+			void focusRow(at < 0 ? 0 : at + 1);
+			return true;
+		},
 		// Above the first row is the filter field, while it shows.
-		previous() {
+		previous: () => {
 			const index = focused();
-			if (index > 0) void focusRow(index - 1);
-			else if (field !== undefined) arrive(field, { focusVisible: true });
+			if (index > 0) {
+				void focusRow(index - 1);
+				return true;
+			}
+			if (field !== undefined && document.activeElement !== field) {
+				arrive(field, { focusVisible: true });
+				return true;
+			}
+			return false;
+		},
+		first: () => {
+			if (rows.length === 0) return false;
+			void focusRow(0);
+			return true;
+		},
+		last: () => {
+			if (rows.length === 0) return false;
+			void focusRow(rows.length - 1);
+			return true;
+		},
+		halfPage: (direction) => {
+			if (rows.length === 0) return false;
+			const step = Math.max(1, Math.floor((shownRows || 10) / 2));
+			const at = focused();
+			const base = at < 0 ? (direction > 0 ? 0 : rows.length - 1) : at;
+			const target = Math.min(
+				Math.max(base + direction * step, 0),
+				rows.length - 1,
+			);
+			void focusRow(target);
+			return true;
 		},
 	});
 

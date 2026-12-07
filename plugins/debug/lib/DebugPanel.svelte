@@ -16,6 +16,7 @@ const follow = followEnd(
 	() => list,
 	() => debug.shown,
 );
+$effect(() => debug.attachScroll(follow));
 </script>
 
 <div class="debug">

@@ -17,6 +17,13 @@ import {
 // As many as core keeps, so the panel never holds more than it would send.
 const KEEP = 10_000;
 
+type LogScroller = {
+	scrollLines(lines: number): void;
+	scrollToStart(): void;
+	scrollToEnd(): void;
+	halfPage(direction: 1 | -1): void;
+};
+
 // The debug panel: the app's log, filtered by level, source and worktree.
 // Lines that arrive between two frames are added together. Call while the
 // component sets up.
@@ -24,6 +31,35 @@ export const createDebugPanel = (panel: PanelContext) => {
 	let records = $state.raw<readonly LogRecord[]>([]);
 	let filter = $state.raw<LogFilter>(initialFilter);
 	let filterDirty = false;
+	let scroller: LogScroller | undefined;
+
+	panel.list({
+		next: () => {
+			if (scroller === undefined) return false;
+			scroller.scrollLines(2);
+			return true;
+		},
+		previous: () => {
+			if (scroller === undefined) return false;
+			scroller.scrollLines(-2);
+			return true;
+		},
+		first: () => {
+			if (scroller === undefined) return false;
+			scroller.scrollToStart();
+			return true;
+		},
+		last: () => {
+			if (scroller === undefined) return false;
+			scroller.scrollToEnd();
+			return true;
+		},
+		halfPage: (direction) => {
+			if (scroller === undefined) return false;
+			scroller.halfPage(direction);
+			return true;
+		},
+	});
 	void panel.storage.get("filter").then(
 		(stored) => {
 			if (
@@ -128,6 +164,12 @@ export const createDebugPanel = (panel: PanelContext) => {
 			};
 		},
 		pickers,
+		attachScroll(scroll: LogScroller) {
+			scroller = scroll;
+			return () => {
+				if (scroller === scroll) scroller = undefined;
+			};
+		},
 	};
 };
 

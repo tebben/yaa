@@ -7,7 +7,7 @@ const PAGE = 0.8;
 
 // What followEnd needs of a virtual list, such as virtua's VListHandle.
 export type ScrollList = {
-	scrollToIndex(index: number, options: { align: "end" }): void;
+	scrollToIndex(index: number, options: { align: "start" | "end" }): void;
 	scrollBy(offset: number): void;
 	getViewportSize(): number;
 	getScrollSize(): number;
@@ -50,6 +50,10 @@ export const followEnd = (
 		get unseen() {
 			return unseen;
 		},
+		scrollToStart() {
+			atEnd = false;
+			list()?.scrollToIndex(0, { align: "start" });
+		},
 		scrollToEnd() {
 			atEnd = true;
 			unseen = false;
@@ -69,6 +73,13 @@ export const followEnd = (
 		page(pages: number) {
 			const shown = list();
 			shown?.scrollBy(pages * PAGE * shown.getViewportSize());
+		},
+		halfPage(direction: 1 | -1) {
+			const shown = list();
+			shown?.scrollBy(direction * 0.5 * shown.getViewportSize());
+		},
+		scrollLines(lines: number) {
+			list()?.scrollBy(lines * 24);
 		},
 	};
 };

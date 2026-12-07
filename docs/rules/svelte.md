@@ -14,6 +14,7 @@ Source: `docs/spec/13-repo-conventions.md`. Follow the `svelte-core-bestpractice
 - Compose with snippets and `children`. Context only for app-wide things, never to skip passing a prop one level.
 - Extract on the second use, to `ui` or the feature folder. No speculative generalisation.
 - A feature folder exposes itself through `index.ts`, which may export its components.
+- Never attach local navigation `keydown` handlers or check `document.activeElement instanceof HTMLInputElement / HTMLTextAreaElement`; use generic container navigation (`navPrimary`, `navScroll`, `navRow`, `navColumn`) and `isTextEntry`/`isTextField` from `@yaa/ui/focus`.
 
 ## Size
 A `.svelte` file over about 150 lines, or a `<script>` over about 40, is a prompt to split. `lint:svelte-size` warns; it does not fail.
@@ -28,6 +29,7 @@ A `.svelte` file over about 150 lines, or a `<script>` over about 40, is a promp
 | No `any`, no `!`, unexplained suppressions | Biome in `lint`, inside `.svelte` too |
 | No Bits UI outside `packages/ui` | `lint` (Biome `noRestrictedImports`) |
 | No colour literals in `.svelte`, `.svelte.ts` and `.css` | `check:tokens` |
+| No `document.activeElement instanceof` input checks or navigation `keydown` handlers | `check:keys` |
 | Thin markup, snippets, spacing from tokens | review only |
 
 ## Biome and Svelte

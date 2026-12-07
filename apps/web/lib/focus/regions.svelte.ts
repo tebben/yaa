@@ -1,5 +1,9 @@
 import type { DockController, DockDirection } from "@yaa/ui/dock";
-import { arrive, createFocusMemory, focusableItems } from "@yaa/ui/focus";
+import {
+	createFocusMemory,
+	type NavAction,
+	navigateContainer,
+} from "@yaa/ui/focus";
 import type { Attachment } from "svelte/attachments";
 
 // The parts of the window focus moves between: the shell's fixed regions
@@ -28,9 +32,15 @@ type RegionsOptions = {
 	// The left menu drawer can be hidden; focus skips it then and moves to or
 	// from the persistent rail instead.
 	menuOpen(): boolean;
+	// Whether directional focus moves enter the header and footer.
+	focusChrome(): boolean;
 };
 
-export const createRegions = ({ dock, menuOpen }: RegionsOptions) => {
+export const createRegions = ({
+	dock,
+	menuOpen,
+	focusChrome,
+}: RegionsOptions) => {
 	// Read on key presses only, never by markup, so it need not be reactive.
 	const regions = new Map<RegionName, Region>();
 	let mainElement: HTMLElement | undefined;
@@ -48,6 +58,9 @@ export const createRegions = ({ dock, menuOpen }: RegionsOptions) => {
 		}
 		return "dock";
 	};
+
+	const activeModal = () =>
+		document.querySelector<HTMLDialogElement>("dialog:modal");
 
 	const enter = (name: RegionName) => {
 		const region = regions.get(name);
@@ -106,16 +119,24 @@ export const createRegions = ({ dock, menuOpen }: RegionsOptions) => {
 		hideHighlight() {
 			highlighted = false;
 		},
-		// Whether the focused panel or region has a text field to edit.
+		// Whether the focused panel, modal or region has a text field to edit.
 		hasField() {
+			const modal = activeModal();
+			if (modal !== null) return memory.hasField(modal);
 			const region = regions.get(current());
 			if (region !== undefined) return memory.hasField(region.element);
 			const activeDock = dock();
 			if (activeDock !== undefined) return activeDock.hasField();
 			return mainElement !== undefined && memory.hasField(mainElement);
 		},
-		// Focuses the text field of the focused panel or region, to edit it.
+		// Focuses the text field of the focused panel, modal or region, to edit
+		// it.
 		editField() {
+			const modal = activeModal();
+			if (modal !== null) {
+				memory.edit(modal);
+				return;
+			}
 			const region = regions.get(current());
 			if (region !== undefined) memory.edit(region.element);
 			else {
@@ -130,27 +151,34 @@ export const createRegions = ({ dock, menuOpen }: RegionsOptions) => {
 			const from = current();
 			if (from === "dock" && dock()?.focus(direction)) return;
 			const candidate = neighbours[from][direction];
-			const to =
+			let to =
 				candidate === "menu" && !menuOpen()
 					? from === "rail"
 						? "dock"
 						: "rail"
 					: candidate;
+			if ((to === "header" || to === "footer") && !focusChrome()) {
+				to = undefined;
+			}
 			if (to !== undefined) enter(to);
 		},
-		// The next or previous item of the focused region, wrapping around.
-		step(step: 1 | -1) {
-			highlighted = true;
+		// Navigates or scrolls inside the focused shell region, active panel, or
+		// main content container.
+		navigate(action: NavAction): boolean {
 			const region = regions.get(current());
-			if (region === undefined) return;
-			const list = focusableItems(region.element);
-			const active = document.activeElement;
-			const index = list.findIndex((item) => item === active);
-			// From the region itself, down goes to the first item, up to the last.
-			const next =
-				index < 0 ? (step > 0 ? 0 : -1) : (index + step) % list.length;
-			const item = list.at(next);
-			if (item !== undefined) arrive(item, { focusVisible: true });
+			if (region !== undefined) {
+				const moved = navigateContainer(region.element, action, {
+					wrap: true,
+					orientation: region.orientation,
+				});
+				if (moved) highlighted = true;
+				return moved;
+			}
+			const container = dock()?.activeContainer() ?? mainElement;
+			if (container === undefined) return false;
+			const moved = navigateContainer(container, action, { wrap: false });
+			if (moved) highlighted = true;
+			return moved;
 		},
 	};
 };

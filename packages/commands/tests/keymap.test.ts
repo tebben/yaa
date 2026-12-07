@@ -172,6 +172,47 @@ describe("createKeymap", () => {
 		expect(keymap.keysFor("leader.open")).toEqual([","]);
 		expect(keymap.keysFor("git.stage")).toEqual([", g s"]);
 	});
+
+	it("resolves non-leader chords and reports active prefixes", () => {
+		const keymap = createKeymap(
+			[
+				{ key: "g g", command: "list.first", when: "!inputFocus" },
+				{ key: "a b c", command: "files.special", when: "!inputFocus" },
+				{ key: "leader g s", command: "git.stage" },
+			],
+			[],
+			"space",
+		);
+		const runnable = (command: string) =>
+			command === "files.special" ? { panel: "files" } : {};
+		const inFiles = {
+			"focus.region": "dock",
+			"panel.kind": "files",
+			inputFocus: false,
+		};
+		const inGit = {
+			"focus.region": "dock",
+			"panel.kind": "git",
+			inputFocus: false,
+		};
+		expect(keymap.isPrefix("g", inFiles, runnable)).toBe(true);
+		expect(keymap.isPrefix("g", { inputFocus: true }, runnable)).toBe(false);
+		expect(keymap.isPrefix("leader", inFiles, runnable)).toBe(false);
+		expect(keymap.resolve("g g", inFiles, runnable)).toBe("list.first");
+		expect(keymap.keysFor("list.first")).toEqual(["g g"]);
+		expect(keymap.isPrefix("a", inFiles, runnable)).toBe(true);
+		expect(keymap.isPrefix("a b", inFiles, runnable)).toBe(true);
+		expect(keymap.isPrefix("a", inGit, runnable)).toBe(false);
+		expect(keymap.resolve("a b c", inFiles, runnable)).toBe("files.special");
+
+		const removed = createKeymap(
+			[{ key: "g g", command: "list.first", when: "!inputFocus" }],
+			[{ key: "g g", command: "-list.first" }],
+			"space",
+		);
+		expect(removed.isPrefix("g", inFiles, runnable)).toBe(false);
+		expect(removed.resolve("g g", inFiles, runnable)).toBeUndefined();
+	});
 });
 
 describe("following", () => {
