@@ -2,8 +2,8 @@
 import CornerDownRight from "@lucide/svelte/icons/corner-down-right";
 import Pencil from "@lucide/svelte/icons/pencil";
 import X from "@lucide/svelte/icons/x";
+import type { QueuedPrompt } from "@yaa/contracts/agent-events";
 import { Icon, IconButton } from "@yaa/ui";
-import type { Draft } from "./composer.svelte.ts";
 
 // The messages written while a turn runs, which go out when it ends, above
 // the prompt. Each can go into the running turn now, where the agent takes
@@ -15,7 +15,7 @@ let {
 	onrecall,
 	onremove,
 }: {
-	queued: readonly Draft[];
+	queued: readonly QueuedPrompt[];
 	// Whether the agent takes a message into the running turn.
 	steering: boolean;
 	onsteer: (index: number) => void;
@@ -23,12 +23,13 @@ let {
 	onremove: (index: number) => void;
 } = $props();
 
-const firstLine = (message: Draft) =>
+const firstLine = (message: QueuedPrompt) =>
+	message.label ??
 	message.text.split("\n").find((line) => line.trim() !== "") ??
 	`${message.attachments.length} attached`;
 </script>
 
-{#each queued as message, index (index)}
+{#each queued as message, index (message.id)}
 	<div class="queued">
 		<span class="meta">Queued</span>
 		<span class="text">{firstLine(message)}</span>

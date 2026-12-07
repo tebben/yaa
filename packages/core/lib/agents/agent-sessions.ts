@@ -3,6 +3,7 @@ import type {
 	AgentEvent,
 	PromptAttachment,
 	QuestionAnswer,
+	QueuedPrompt,
 	SessionEvent,
 } from "@yaa/contracts/agent-events";
 import type { CoreEvent } from "@yaa/contracts/core-events";
@@ -25,6 +26,7 @@ import { type AcpSession, openAcpSession } from "./acp-session.ts";
 import type { SessionOpening } from "./agent-context.ts";
 import type { AgentLaunch } from "./agent-launch.ts";
 import { type AgentProcess, startAgentProcess } from "./agent-process.ts";
+import { createPromptQueue } from "./prompt-queue.ts";
 import {
 	type ConfigOptionLike,
 	resolveEffortOption,
@@ -140,6 +142,7 @@ export const createAgentSessions = ({
 	const agents = new Map<AgentProcess, string>();
 	// How many panels show each chat to the user, window in front.
 	const viewers = new Map<string, number>();
+	const queues = new Map<string, ReturnType<typeof createPromptQueue>>();
 
 	const deliver = (
 		id: string,
@@ -177,10 +180,22 @@ export const createAgentSessions = ({
 	// longer once forgotten with its worktree.
 	const push = (id: string, chat: Chat, unstamped: AgentEvent) => {
 		const at = now();
-		const event = { ...unstamped, at };
+		const queue = queues.get(id);
+		const event = {
+			...unstamped,
+			...(unstamped.type === "prompt" && queue?.current?.review !== undefined
+				? { review: queue.current.review }
+				: {}),
+			at,
+		};
+		if (event.type === "prompt" && !event.steered) queue?.started();
 		const seq = chat.events.length;
 		chat.events.push(event);
 		if (chats.get(id) === chat) deliver(id, chat, seq, event, at);
+		if (event.type === "turn.end")
+			void queue?.ended(event.stopReason !== "cancelled");
+		else if (event.type === "error" || event.type === "interrupted")
+			void queue?.ended(false);
 	};
 
 	// A stored chat, whose events are read when something first needs them, so
@@ -231,6 +246,32 @@ export const createAgentSessions = ({
 		const chat = chats.get(id);
 		if (chat === undefined) throw new Error(`No session ${id}`);
 		return chat;
+	};
+
+	const promptQueue = (id: string) => {
+		const existing = queues.get(id);
+		if (existing !== undefined) return existing;
+		const chat = found(id);
+		const queue = createPromptQueue({
+			initial:
+				chat.events.findLast((event) => event.type === "queue")?.messages ?? [],
+			running: turnUnderWay(chat.events),
+			async send(message, steer) {
+				const acp = await session(id);
+				if (!steer || !(await acp.steer(message.text, message.attachments))) {
+					acp.prompt(message.text, message.attachments);
+				}
+			},
+			changed: (messages) => push(id, chat, { type: "queue", messages }),
+			failed: (error) => {
+				log
+					.forWorktree(chat.worktree)
+					.error("sending an agent message", { error });
+				push(id, chat, { type: "queue.error", message: errorMessage(error) });
+			},
+		});
+		queues.set(id, queue);
+		return queue;
 	};
 
 	const stop = (agent: AgentProcess) => {
@@ -590,7 +631,10 @@ export const createAgentSessions = ({
 			for (const [id, chat] of chats) {
 				if (inUse.has(chat.worktree)) continue;
 				// Forgotten first, so ending its agent stores nothing more for it.
-				if (!kept.has(chat.worktree)) chats.delete(id);
+				if (!kept.has(chat.worktree)) {
+					chats.delete(id);
+					queues.delete(id);
+				}
 				disconnect(id, chat);
 			}
 			for (const [agent, worktree] of agents) {
@@ -612,11 +656,33 @@ export const createAgentSessions = ({
 					events,
 				}));
 		},
-		async prompt(id: string, text: string, attachments: PromptAttachment[]) {
-			(await session(id)).prompt(text, attachments);
+		queued(id: string): QueuedPrompt[] {
+			return promptQueue(id).messages;
+		},
+		dequeue(id: string, message: string) {
+			return promptQueue(id).remove(message);
+		},
+		steerQueued(id: string, message: string) {
+			void promptQueue(id).steer(message);
+		},
+		async prompt(
+			id: string,
+			text: string,
+			attachments: PromptAttachment[],
+			details: Pick<QueuedPrompt, "label" | "review"> = {},
+		) {
+			void promptQueue(id).enqueue({
+				id: randomUUID(),
+				text,
+				attachments,
+				...details,
+			});
 		},
 		async steer(id: string, text: string, attachments: PromptAttachment[]) {
-			await (await session(id)).steer(text, attachments);
+			void promptQueue(id).enqueue(
+				{ id: randomUUID(), text, attachments },
+				true,
+			);
 		},
 		// Ends the chat's agent and starts it again on its session, so it picks
 		// up what changed, such as the MCP servers switched off.

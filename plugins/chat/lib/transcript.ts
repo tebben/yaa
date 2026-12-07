@@ -96,6 +96,7 @@ export type Transcript = {
 	// background tasks it goes on after.
 	working: boolean;
 	waiting: Event<"agent.waiting">["tasks"];
+	queued: Event<"queue">["messages"];
 	// Where the running turn started: when, and what the session had cost.
 	turnStart: { at: number | undefined; cost: number | undefined } | undefined;
 };
@@ -114,6 +115,7 @@ export const EMPTY_TRANSCRIPT: Transcript = {
 	running: false,
 	working: false,
 	waiting: [],
+	queued: [],
 	turnStart: undefined,
 };
 
@@ -278,6 +280,12 @@ const apply = (draft: Draft, event: AgentEvent) => {
 	const { items, count: key } = draft;
 	const { at } = event;
 	switch (event.type) {
+		case "queue":
+			draft.queued = event.messages;
+			break;
+		case "queue.error":
+			items.push({ key, at, until: at, kind: "error", message: event.message });
+			break;
 		// Sent when the session opens, which ends a resume.
 		case "capabilities":
 			draft.images = event.images;

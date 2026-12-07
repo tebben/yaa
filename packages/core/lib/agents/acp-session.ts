@@ -65,8 +65,11 @@ export type AcpSession = {
 	// Starts a turn.
 	prompt(text: string, attachments: readonly PromptAttachment[]): void;
 	// Sends a message into the turn that is running, which the agent reads at
-	// its next step. Where the agent has no turn running, starts one.
-	steer(text: string, attachments: readonly PromptAttachment[]): Promise<void>;
+	// its next step. False means the caller must start a new turn.
+	steer(
+		text: string,
+		attachments: readonly PromptAttachment[],
+	): Promise<boolean>;
 	setConfig(configId: string, value: string): Promise<void>;
 	cancel(): void;
 	answerPermission(requestId: string, optionId: string): void;
@@ -141,6 +144,7 @@ export const openAcpSession = async ({
 	>();
 	let nextRequest = 0;
 	let running = false;
+	let turnFinished = Promise.resolve();
 	// While `session/load` replays the history, which the chat has already.
 	let replaying = false;
 	let bypassing = false;
@@ -400,17 +404,19 @@ export const openAcpSession = async ({
 		const { blocks, sent } = promptContent(text, attachments, { images });
 		running = true;
 		emit({ type: "prompt", text, attachments: sent });
-		agent.request("session/prompt", { sessionId, prompt: blocks }).then(
-			({ stopReason, usage }) => {
-				running = false;
-				emit({ type: "turn.end", stopReason, tokens: turnTokens(usage) });
-			},
-			(error: unknown) => {
-				running = false;
-				if (connection.signal.aborted) return;
-				emit({ type: "error", message: errorMessage(error) });
-			},
-		);
+		turnFinished = agent
+			.request("session/prompt", { sessionId, prompt: blocks })
+			.then(
+				({ stopReason, usage }) => {
+					running = false;
+					emit({ type: "turn.end", stopReason, tokens: turnTokens(usage) });
+				},
+				(error: unknown) => {
+					running = false;
+					if (connection.signal.aborted) return;
+					emit({ type: "error", message: errorMessage(error) });
+				},
+			);
 	};
 
 	return {
@@ -421,8 +427,7 @@ export const openAcpSession = async ({
 			if (!steering)
 				throw new Error("The agent cannot take a message into a running turn");
 			if (!running) {
-				startTurn(text, attachments);
-				return;
+				return false;
 			}
 			const { blocks, sent } = promptContent(text, attachments, { images });
 			const { outcome } = await agent.request<{ outcome?: string }>(
@@ -433,9 +438,13 @@ export const openAcpSession = async ({
 					_meta: { steering: { idleBehavior: "promptRequired" } },
 				},
 			);
-			// The turn ended on the way: the message starts the next one.
-			if (outcome === "promptRequired") startTurn(text, attachments);
-			else emit({ type: "prompt", text, attachments: sent, steered: true });
+			// The steering reply may arrive before the old prompt's response.
+			if (outcome === "promptRequired") {
+				await turnFinished;
+				return false;
+			}
+			emit({ type: "prompt", text, attachments: sent, steered: true });
+			return true;
 		},
 		async setConfig(configId, value) {
 			if (gone) throw new Error("The agent has exited");

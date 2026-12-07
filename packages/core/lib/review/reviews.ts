@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { YaaServerState } from "@yaa/contracts/agent-context";
+import type { PromptReview, QueuedPrompt } from "@yaa/contracts/agent-events";
 import { snippetAt, textLines } from "@yaa/contracts/annotation-anchor";
 import {
 	type Annotation,
@@ -107,7 +108,13 @@ export type ReviewAgents = {
 	setConfig(chat: string, configId: string, value: string): Promise<void>;
 	// Whether the worktree's agents get the `yaa` server, with the review tools.
 	yaaServer(worktree: string): YaaServerState;
-	prompt(chat: string, text: string): Promise<void>;
+	prompt(
+		chat: string,
+		text: string,
+		details?: Pick<QueuedPrompt, "label" | "review">,
+	): Promise<void>;
+	queued(chat: string): QueuedPrompt[];
+	dequeue(chat: string, message: string): QueuedPrompt;
 	// Whether the chat's turn runs.
 	working(chat: string): boolean;
 	// The provider's name, which its findings are signed with.
@@ -154,8 +161,6 @@ export type FindingUpdate = {
 	state?: "resolved" | "withdrawn" | undefined;
 	note?: string | undefined;
 };
-
-type Waiting = { text: string; ids: readonly string[] };
 
 const reviewRequest = ({
 	request,
@@ -215,7 +220,6 @@ export const createReviews = ({
 	failed,
 	now = Date.now,
 }: ReviewsOptions) => {
-	const waiting = new Map<string, Waiting[]>();
 	// Findings sent to fix whose verification turn runs once the fix turn ends.
 	const pendingVerify = new Map<string, string[]>();
 	// Worktrees whose review chat is starting: its agent reads its tools
@@ -225,11 +229,17 @@ export const createReviews = ({
 	const view = (id: string): ReviewView | null => {
 		const review = store.get(id);
 		if (review === undefined) return null;
-		const queue = waiting.get(id) ?? [];
+		const queue = agents
+			.queued(review.chat)
+			.filter((one) => one.review?.worktree === id);
 		return {
 			...review,
-			queued: [...new Set(queue.flatMap(({ ids }) => ids))],
+			queued: [...new Set(queue.flatMap((one) => one.review?.ids ?? []))],
 			waiting: queue.length,
+			actions: queue.map(({ id, label }) => ({
+				id,
+				label: label ?? "Review action",
+			})),
 		};
 	};
 	const emit = (id: string) => changed(id, view(id));
@@ -245,14 +255,18 @@ export const createReviews = ({
 	};
 
 	// Sends to the review's chat, or queues while its turn runs.
-	const send = async (id: string, text: string, ids: readonly string[]) => {
+	const send = async (
+		id: string,
+		text: string,
+		ids: readonly string[],
+		label = "Ask about annotations",
+		action: PromptReview["action"] = "ask",
+	) => {
 		const { chat } = found(id);
-		if (agents.working(chat)) {
-			waiting.set(id, [...(waiting.get(id) ?? []), { text, ids }]);
-			emit(id);
-			return;
-		}
-		await agents.prompt(chat, text);
+		await agents.prompt(chat, text, {
+			label,
+			review: { worktree: id, ids: [...ids], action },
+		});
 	};
 
 	const annotation = (id: string, annotationId: string): Annotation => {
@@ -419,6 +433,37 @@ export const createReviews = ({
 		// The review chat of the worktree; undefined without a review.
 		chat: (id: string) => store.get(id)?.chat,
 		send,
+		queueChanged(id: string, chat: string) {
+			if (store.get(id)?.chat === chat) emit(id);
+		},
+		async promptStarted(chat: string, detail: PromptReview) {
+			const review = store.get(detail.worktree);
+			if (review?.chat !== chat || detail.action !== "fix") return;
+			pendingVerify.set(detail.worktree, [
+				...new Set([
+					...(pendingVerify.get(detail.worktree) ?? []),
+					...detail.ids,
+				]),
+			]);
+			await annotations
+				.edit(detail.worktree, detail.ids, ({ draft: _, ...one }) => ({
+					...one,
+					state: "sent",
+					unread: false,
+				}))
+				.catch((error: unknown) =>
+					failed(detail.worktree, "marking dispatched review findings", error),
+				);
+		},
+		async cancelQueued(id: string, message: string) {
+			const review = found(id);
+			const queued = agents
+				.queued(review.chat)
+				.find((one) => one.id === message);
+			if (queued?.review?.worktree !== id)
+				throw new Error("This review action is no longer queued");
+			agents.dequeue(review.chat, message);
+		},
 
 		async prepare(id: string): Promise<ReviewStart> {
 			const tree = worktree(id);
@@ -549,6 +594,8 @@ export const createReviews = ({
 				id,
 				startMessage(instructions(), options.skill, await facts(review)),
 				[],
+				"Start review",
+				"start",
 			);
 		},
 
@@ -565,24 +612,24 @@ export const createReviews = ({
 			if (question !== undefined) {
 				await annotations.reply(id, annotationId, { kind: "you" }, question);
 			}
-			await send(id, askMessage(one, question), [annotationId]);
+			await send(
+				id,
+				askMessage(one, question),
+				[annotationId],
+				"Ask about finding",
+			);
 		},
 
 		async fix(id: string, ids: readonly string[]) {
 			found(id);
-			const fixing = await annotations.edit(
+			const fixing = ids.map((annotationId) => annotation(id, annotationId));
+			await send(
 				id,
+				fixMessage(fixing),
 				ids,
-				({ draft: _, ...one }) => ({
-					...one,
-					state: "sent",
-					unread: false,
-				}),
+				`Fix ${ids.length} finding${ids.length === 1 ? "" : "s"}`,
+				"fix",
 			);
-			pendingVerify.set(id, [
-				...new Set([...(pendingVerify.get(id) ?? []), ...ids]),
-			]);
-			await send(id, fixMessage(fixing), ids);
 		},
 
 		async rereview(id: string) {
@@ -603,7 +650,7 @@ export const createReviews = ({
 			if (head !== undefined && head !== review.reviewedCommit) {
 				save({ ...review, reviewedCommit: head });
 			}
-			await send(id, rereviewMessage(open, since), []);
+			await send(id, rereviewMessage(open, since), [], "Re-review", "rereview");
 		},
 
 		async rebase(id: string) {
@@ -618,23 +665,12 @@ export const createReviews = ({
 		},
 
 		// What a turn of a chat ending sends next.
-		turnEnded(chat: string) {
-			for (const [id, queue] of waiting) {
-				const review = store.get(id);
-				if (review?.chat !== chat || queue.length === 0) continue;
-				waiting.delete(id);
-				emit(id);
-				agents
-					.prompt(chat, queue.map(({ text }) => text).join("\n\n---\n\n"))
-					.catch((error: unknown) => {
-						failed(id, "sending queued review messages", error);
-					});
-				return;
-			}
+		turnEnded(chat: string, success = true) {
 			for (const [id, ids] of pendingVerify) {
 				const review = store.get(id);
 				if (review?.chat !== chat || ids.length === 0) continue;
 				pendingVerify.delete(id);
+				if (!success) continue;
 				const toVerify = annotations
 					.current(id)
 					.filter(
@@ -647,7 +683,14 @@ export const createReviews = ({
 					);
 				if (toVerify.length === 0) continue;
 				agents
-					.prompt(chat, verifyFixMessage(toVerify))
+					.prompt(chat, verifyFixMessage(toVerify), {
+						label: `Verify ${toVerify.length} fixed finding${toVerify.length === 1 ? "" : "s"}`,
+						review: {
+							worktree: id,
+							ids: toVerify.map(({ id }) => id),
+							action: "verify",
+						},
+					})
 					.catch((error: unknown) => {
 						failed(id, "verifying fixed review findings", error);
 					});
@@ -740,7 +783,13 @@ export const createReviews = ({
 			if (threads.some((one) => one.author.kind !== "reviewer")) {
 				throw new Error("Replies can only be drafted for reviewers' threads");
 			}
-			await send(id, draftRepliesMessage(threads), ids);
+			await send(
+				id,
+				draftRepliesMessage(threads),
+				ids,
+				`Draft ${ids.length} replies`,
+				"draftReplies",
+			);
 		},
 
 		async clearDraft(id: string, annotationId: string) {

@@ -64,6 +64,11 @@ export const createAgentRequests = ({
 		await agents.steer(sessionId, text, attachments);
 		return {};
 	},
+	"agent.dequeue": ({ sessionId, id }) => agents.dequeue(sessionId, id),
+	"agent.steerQueued": async ({ sessionId, id }) => {
+		await agents.steerQueued(sessionId, id);
+		return {};
+	},
 	"agent.setConfig": async ({ sessionId, configId, value }) => {
 		await agents.pickConfig(sessionId, configId, value);
 		return {};

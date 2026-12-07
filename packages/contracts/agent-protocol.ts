@@ -10,6 +10,7 @@ import {
 	agentEvent,
 	promptAttachment,
 	questionAnswer,
+	queuedPrompt,
 	sessionEvent,
 } from "./agent-events.ts";
 import { agentReport, providerStatus } from "./providers.ts";
@@ -94,7 +95,8 @@ export const agentRequests = {
 		params: z.object({ sessionId: z.string(), viewing: z.boolean() }),
 		result: z.object({}),
 	},
-	// Starts a turn; its events arrive as `agent.event`.
+	// Accepts a message into core's queue. Dispatch and failures arrive as
+	// `agent.event`; accepting a message does not mean its turn succeeded.
 	"agent.prompt": {
 		params: z.object({
 			sessionId: z.string(),
@@ -111,6 +113,14 @@ export const agentRequests = {
 			text: z.string(),
 			attachments: z.array(promptAttachment),
 		}),
+		result: z.object({}),
+	},
+	"agent.dequeue": {
+		params: z.object({ sessionId: z.string(), id: z.string() }),
+		result: queuedPrompt,
+	},
+	"agent.steerQueued": {
+		params: z.object({ sessionId: z.string(), id: z.string() }),
 		result: z.object({}),
 	},
 	// Sets one of the session's config options, such as its model; the
