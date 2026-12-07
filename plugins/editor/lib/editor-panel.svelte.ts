@@ -5,6 +5,7 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy, tick, untrack } from "svelte";
 import * as z from "zod";
 import { createAnnotations } from "./annotations.svelte.ts";
+import { createArtifactView } from "./artifact-view.svelte.ts";
 import { createDiffModels, editsFile, isDiff } from "./diff-models.svelte.ts";
 import { createDiffView } from "./diff-view.svelte.ts";
 import { createDocuments } from "./documents.svelte.ts";
@@ -18,6 +19,7 @@ import {
 	activateTab,
 	closeTab,
 	cycleTab,
+	isVirtual,
 	keepTab,
 	NO_TABS,
 	openTab,
@@ -27,6 +29,7 @@ import {
 	targetKey,
 	targetPath,
 	usesFile,
+	virtualName,
 	writable,
 } from "./tabs.ts";
 
@@ -84,6 +87,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 		panel,
 		() => selectedTarget?.kind === "report",
 		fail,
+	);
+	const artifact = createArtifactView(() =>
+		selectedTarget?.kind === "artifact" ? selectedTarget : undefined,
 	);
 	const merge = createMerge({
 		panel,
@@ -485,6 +491,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		},
 		read,
 		report,
+		artifact,
 		async readImage(path: string) {
 			const mime = imageMime(path);
 			if (mime === undefined) throw new Error("Unsupported image type");
@@ -503,25 +510,29 @@ export const createEditorPanel = (panel: PanelContext) => {
 				tabLabels(filePaths).map((entry) => [entry.path, entry]),
 			);
 			return tabs.open.map((tab) => {
-				const path = targetPath(tab.target);
-				if (path === undefined) {
+				if (isVirtual(tab.target)) {
+					const name = virtualName(tab.target);
 					return {
 						id: targetKey(tab.target),
-						name: "Review report",
+						name,
 						detail: tabDetail(tab.target),
-						title: "Review report",
+						title: name,
+						// An artifact's icon is its file type's.
+						icon: tab.target.kind === "artifact" ? tab.target.file : name,
 						active: targetKey(tab.target) === tabs.active,
 						italic: tab.preview,
 						struck: false,
 						dot: undefined,
 					};
 				}
+				const path = tab.target.path;
 				const label = labels.get(path);
 				return {
 					id: targetKey(tab.target),
 					name: label?.name ?? path,
 					detail: tabDetail(tab.target) ?? label?.folder,
 					title: path,
+					icon: path,
 					active: targetKey(tab.target) === tabs.active,
 					italic: tab.preview,
 					struck:

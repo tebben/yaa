@@ -567,6 +567,16 @@ export const createAgentSessions = ({
 			push(id, chat, { type: "error", message });
 			return id;
 		},
+		// The chat's worktree and events so far; throws for a chat that is gone.
+		chat(id: string): { worktree: string; events: readonly AgentEvent[] } {
+			const { worktree, events } = found(id);
+			return { worktree, events };
+		},
+		// Adds an event core makes for the chat, such as an artifact its agent
+		// published, as if the agent had sent it.
+		add(id: string, event: AgentEvent) {
+			push(id, found(id), event);
+		},
 		// Ends the agents of worktrees not in use, such as settled ones, whose
 		// chats resume when they are next needed, and forgets the chats of
 		// worktrees no longer listed.

@@ -118,4 +118,28 @@ describe("tabs", () => {
 			targetKey(file("a.ts")),
 		);
 	});
+
+	it("shows an artifact's new version in its tab", () => {
+		const version = (number: number) =>
+			({
+				kind: "artifact",
+				chat: "c",
+				id: "a",
+				version: number,
+				title: "Report",
+				folder: String(number).repeat(24),
+				file: "index.html",
+			}) as const;
+		const tabs = openTab(
+			openTab(openTab(NO_TABS, version(1), false), file("b.ts"), true),
+			version(2),
+			false,
+		);
+		expect(tabs.open.map((tab) => tab.target)).toEqual([
+			version(2),
+			file("b.ts"),
+		]);
+		expect(tabs.active).toBe(targetKey(version(1)));
+		expect(targetPath(version(2))).toBeUndefined();
+	});
 });

@@ -5,7 +5,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { rgPath } from "@vscode/ripgrep";
-import { appOrigin } from "@yaa/contracts/app-urls";
+import { appOrigin, artifactScheme } from "@yaa/contracts/app-urls";
 import { devInstance } from "@yaa/contracts/dev-instance";
 import { ipcChannels } from "@yaa/contracts/window-messages";
 import {
@@ -18,8 +18,12 @@ import {
 	type OpenDialogOptions,
 	type WebContents,
 } from "electron";
-import { registerAppScheme, serveAppScheme } from "./lib/app-protocol.ts";
-import { contentSecurityPolicy } from "./lib/content-security-policy.ts";
+import { registerSchemes, serveAppScheme } from "./lib/app-protocol.ts";
+import { serveArtifactScheme } from "./lib/artifact-protocol.ts";
+import {
+	artifactPolicy,
+	contentSecurityPolicy,
+} from "./lib/content-security-policy.ts";
 import { type CoreProcess, startCoreProcess } from "./lib/core-process.ts";
 import { forkNode } from "./lib/fork-node.ts";
 import { createKeyring } from "./lib/keyring.ts";
@@ -60,7 +64,7 @@ const ripgrepPath = unpacked(rgPath);
 // build never migrates the database the installed app uses. Each worktree of
 // this repository gets its own.
 app.setName(dev ? devInstance(process.env["YAA_WORKTREE_INDEX"]).name : "yaa");
-registerAppScheme();
+registerSchemes();
 const passwordStore = linuxPasswordStore({
 	platform: process.platform,
 	hasSwitch: app.commandLine.hasSwitch("password-store"),
@@ -82,11 +86,18 @@ app.whenReady().then(() => {
 	// Replaces the default menu, so its accelerators never take app keys.
 	Menu.setApplicationMenu(null);
 	const policy = contentSecurityPolicy(devServerUrl);
-	hardenSession(policy);
+	// The origin of the app's page, which alone frames and reads artifacts.
+	const page = new URL(devServerUrl ?? appOrigin).origin;
+	const artifacts = artifactPolicy(page);
+	hardenSession((url) =>
+		url.startsWith(`${artifactScheme}:`) ? artifacts : policy,
+	);
 	serveAppScheme({
 		renderer: devServerUrl === undefined ? join(here, "renderer") : undefined,
 		plugins: [pluginsDir, userPluginsDir],
 	});
+	// Core keeps them there (packages/core/lib/start-core.ts).
+	serveArtifactScheme(join(app.getPath("userData"), "artifacts"), page);
 
 	const environment = childEnvironment({
 		own: process.env,

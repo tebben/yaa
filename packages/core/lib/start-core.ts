@@ -19,6 +19,9 @@ import { createOneShot } from "./agents/one-shot.ts";
 import { createScratchAgents } from "./agents/scratch-agents.ts";
 import { TURN_ENDS } from "./agents/work-under-way.ts";
 import { createAnnotations } from "./annotations/annotations.ts";
+import { createArtifactStore } from "./artifacts/artifact-store.ts";
+import { artifactTools } from "./artifacts/artifact-tools.ts";
+import { createArtifacts } from "./artifacts/artifacts.ts";
 import { createConnectorsService } from "./connectors/connectors-service.ts";
 import { createMergeWatcher } from "./connectors/merge-watcher.ts";
 import { createCoreServer } from "./core-server.ts";
@@ -178,6 +181,7 @@ export const startCore = ({
 			server.emit("usage.changed", { worktree, project }),
 		log,
 	});
+	const chatStore = createChatStore(db);
 	const agents = createAgentSessions({
 		context: (worktree, provider) =>
 			agentContext.forSession(worktree, provider),
@@ -197,7 +201,7 @@ export const startCore = ({
 				worktrees.setPermissionMode(id, mode);
 			}
 		},
-		store: createChatStore(db),
+		store: chatStore,
 		record: states.append,
 		unread: states.unread,
 		worked: (work) => void usageRecorder.record(work),
@@ -291,9 +295,24 @@ export const startCore = ({
 	});
 	const terminals = createTerminals({ db, worktree, log });
 	process.on("exit", terminals.shutdown);
+	const artifacts = createArtifacts({
+		// Main serves the same folder (apps/desktop/lib/artifact-protocol.ts).
+		store: createArtifactStore(join(dataDir, "artifacts")),
+		chat: (id) => {
+			const chat = agents.chat(id);
+			return { events: chat.events, root: worktree(chat.worktree).path };
+		},
+		add: (id, event) => agents.add(id, event),
+		folders: () => chatStore.artifactFolders(),
+	});
+	const sweepArtifacts = () =>
+		artifacts.sweep().catch((error: unknown) => {
+			log.warn("deleting unused artifacts failed", errorData(error));
+		});
+	void sweepArtifacts();
 	// A finished or settled worktree, or one of a removed project, is watched
 	// no longer, and its agents and terminals end. Only a settled one keeps
-	// its chats.
+	// its chats, and with them their artifacts.
 	const dropGone = () => {
 		const all = allWorktrees();
 		const listed = new Set(all.map(({ id }) => id));
@@ -303,6 +322,7 @@ export const startCore = ({
 		watches.keep(inUse);
 		agents.keep({ listed, inUse });
 		terminals.keep({ listed, inUse });
+		void sweepArtifacts();
 	};
 	projects.onChange(dropGone);
 	worktrees.onChange(dropGone);
@@ -482,6 +502,7 @@ export const startCore = ({
 				logs: () => recentLogs.list().records.map(({ record }) => record),
 			}),
 			reviewTools(reviews),
+			artifactTools(artifacts),
 			worktreeToolsHandle.tools,
 		]),
 		log,
@@ -539,6 +560,7 @@ export const startCore = ({
 		install: installUpdate,
 	});
 	const server = createCoreServer({
+		artifacts,
 		updates,
 		connectors,
 		agentInspector,

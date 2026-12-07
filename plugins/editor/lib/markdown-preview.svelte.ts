@@ -100,7 +100,13 @@ export const attachMarkdown =
 		if (options.document.diagrams.length > 0) {
 			void import("mermaid")
 				.then(async ({ default: mermaid }) => {
-					mermaid.initialize({ startOnLoad: false, securityLevel: "strict" });
+					// A diagram shows as an image, which draws no HTML: its labels
+					// are SVG text.
+					mermaid.initialize({
+						startOnLoad: false,
+						securityLevel: "strict",
+						htmlLabels: false,
+					});
 					for (const [index, code] of options.document.diagrams.entries()) {
 						const node = element.querySelector(`[data-diagram="${index}"]`);
 						if (!(node instanceof HTMLElement)) continue;

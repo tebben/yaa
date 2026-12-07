@@ -150,6 +150,12 @@ export const agentRequests = {
 		}),
 		result: z.object({}),
 	},
+	// Publishes a file the chat's agent wrote outside the worktree as an
+	// artifact; refused for any other path.
+	"agent.keepArtifact": {
+		params: z.object({ sessionId: z.string(), path: z.string() }),
+		result: z.object({}),
+	},
 };
 
 export const agentEvents = {

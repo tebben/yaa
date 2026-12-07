@@ -280,6 +280,21 @@ const events = z.discriminatedUnion("type", [
 		mcpServers: z.array(z.string()),
 		skills: z.array(z.string()),
 	}),
+	// A file the agent made for the user to look at, published with yaa's
+	// `artifact_publish` tool or kept by the user (docs/spec/05-agents-chat.md).
+	// Core copies it into a folder of its own, `folder`, where `file` is what
+	// opens; `source` is where the agent wrote it. A new version of an
+	// artifact has its id and the next version number.
+	z.object({
+		type: z.literal("artifact"),
+		id: z.string(),
+		version: z.number().int().positive(),
+		title: z.string(),
+		summary: z.string().optional(),
+		folder: z.string(),
+		file: z.string(),
+		source: z.string(),
+	}),
 	z.object({ type: z.literal("title"), title: z.string() }),
 	// The session's config options, grouped by category (model,
 	// thought_level, mode); sent again whenever the agent changes them.

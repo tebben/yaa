@@ -23,7 +23,8 @@
 		"./generate": "./generate.ts",
 		"./updates": "./updates.ts",
 		"./usage": "./usage.ts",
-		"./connectors": "./connectors.ts"
+		"./connectors": "./connectors.ts",
+		"./artifacts": "./artifacts.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

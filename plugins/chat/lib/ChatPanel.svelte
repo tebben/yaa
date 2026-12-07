@@ -66,7 +66,10 @@ const keyOf = (command: string) => panel.commands.keysFor(command)[0];
 			composer={chat.composer}
 			transcript={chat.shown.transcript}
 			edited={chat.edited}
+			artifacts={chat.artifacts}
 			onreview={chat.review}
+			onopen={(artifact) => chat.view.openArtifact(artifact)}
+			onkeep={chat.view.keepArtifact}
 			pickers={chat.pickers}
 			keys={keyOf}
 			onmenu={chat.menuChange}

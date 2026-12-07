@@ -15,6 +15,6 @@ let { editor }: { editor: EditorPanelController } = $props();
 	onclose={editor.close}
 >
 	{#snippet icon(tab)}
-		<FileIcon path={tab.title} />
+		<FileIcon path={tab.icon} />
 	{/snippet}
 </TabStrip>

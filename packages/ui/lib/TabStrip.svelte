@@ -1,4 +1,4 @@
-<script lang="ts">
+<script lang="ts" generics="T extends Tab">
 import type { Snippet } from "svelte";
 import TabItem from "./TabItem.svelte";
 import TabPager from "./TabPager.svelte";
@@ -21,10 +21,10 @@ let {
 	ondblclick,
 	after,
 }: {
-	tabs: readonly Tab[];
+	tabs: readonly T[];
 	// Names the list for screen readers.
 	label: string;
-	icon: Snippet<[Tab]>;
+	icon: Snippet<[T]>;
 	empty: string;
 	wrap?: boolean;
 	onselect: (id: string) => void;

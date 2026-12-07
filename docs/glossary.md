@@ -17,6 +17,8 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **Permission mode:** how far a worktree's agents go without asking: Manual (ask for everything), Auto (ask for risky actions) or Bypass (ask for nothing). A worktree without its own follows the default setting.
 - **Session:** one running agent process with its ACP connection, owned by core, shown as a chat.
 - **Turn:** one user message and the agent's work until it ends, fails or is cancelled.
+- **Artifact:** a file or folder an agent published for the user to look at, such as a report, a mockup or a chart; core keeps a copy of each version.
+- **Shelf:** the card above a chat's composer listing its artifacts and the files the agent changed.
 - **Worktree state:** Idle, Running, Needs attention, Error or Done, derived from events.
 - **State source:** one thing a worktree's state comes from: a chat, a workflow run, its setup and teardown steps, or the done mark.
 - **Event log:** the append-only record of core events in SQLite that state is derived from.

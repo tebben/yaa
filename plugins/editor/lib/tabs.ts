@@ -17,19 +17,31 @@ export const targetKey = (target: EditorTarget): string => {
 			return JSON.stringify([target.kind, target.base, target.path]);
 		case "report":
 			return JSON.stringify([target.kind]);
+		case "artifact":
+			return JSON.stringify([target.kind, target.chat, target.id]);
 	}
 };
 
+// The targets that show no file of the worktree.
+type Virtual = Extract<EditorTarget, { kind: "report" | "artifact" }>;
+
+export const isVirtual = (target: EditorTarget): target is Virtual =>
+	target.kind === "report" || target.kind === "artifact";
+
 export const targetPath = (target: EditorTarget): string | undefined =>
-	target.kind === "report" ? undefined : target.path;
+	isVirtual(target) ? undefined : target.path;
 
 // Whether the target shows the worktree's file, which the editor holds and
-// may save; a commit's diff shows git's copies and the review report is not a
-// file on disk.
+// may save; a commit's diff shows git's copies, and the review report and an
+// artifact are no file of the worktree.
 export const usesFile = (
 	target: EditorTarget,
-): target is Exclude<EditorTarget, { kind: "commit" | "report" }> =>
-	target.kind !== "commit" && target.kind !== "report";
+): target is Exclude<EditorTarget, { kind: "commit" } | Virtual> =>
+	target.kind !== "commit" && !isVirtual(target);
+
+// The name of a tab that shows no file.
+export const virtualName = (target: Virtual): string =>
+	target.kind === "report" ? "Review report" : target.title;
 
 // What a file can show besides its text: `markdown` its read view, `svg` the
 // image it draws, and `image` is one with no text to show.
@@ -42,11 +54,11 @@ export const previewKind = (path: string): PreviewKind | undefined => {
 	return mime === "image/svg+xml" ? "svg" : "image";
 };
 
-// Whether saving applies: a staged diff, a commit's diff and the review
-// report are read-only, and an image shown as one has no text.
+// Whether saving applies: a staged diff, a commit's diff, the review report
+// and an artifact are read-only, and an image shown as one has no text.
 export const writable = (
 	target: EditorTarget,
-): target is Exclude<EditorTarget, { kind: "commit" | "report" }> =>
+): target is Exclude<EditorTarget, { kind: "commit" } | Virtual> =>
 	(target.kind === "file" && previewKind(target.path) !== "image") ||
 	target.kind === "merge" ||
 	target.kind === "branch" ||
@@ -66,6 +78,8 @@ export const tabDetail = (target: EditorTarget): string | undefined => {
 			return target.commit.slice(0, 7);
 		case "branch":
 			return `since ${target.base.slice(0, 7)}`;
+		case "artifact":
+			return target.version > 1 ? `v${target.version}` : undefined;
 	}
 };
 
@@ -89,7 +103,17 @@ export const openTab = (
 ): TabsState => {
 	const id = targetKey(target);
 	if (has(tabs, id)) {
-		const shown = activateTab(tabs, id);
+		// The tab takes what it is opened with, such as an artifact's newer
+		// version.
+		const shown = activateTab(
+			{
+				...tabs,
+				open: tabs.open.map((tab) =>
+					targetKey(tab.target) === id ? { ...tab, target } : tab,
+				),
+			},
+			id,
+		);
 		return keep ? keepTab(shown, id) : shown;
 	}
 	const tab = { target, preview: !keep };

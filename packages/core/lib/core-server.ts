@@ -10,6 +10,7 @@ import type { AgentSessions } from "./agents/agent-sessions.ts";
 import { createSignIn } from "./agents/sign-in.ts";
 import { createAnnotationRequests } from "./annotations/annotation-requests.ts";
 import type { Annotations } from "./annotations/annotations.ts";
+import type { Artifacts } from "./artifacts/artifacts.ts";
 import { createConnectorRequests } from "./connectors/connector-requests.ts";
 import type { ConnectorsService } from "./connectors/connectors-service.ts";
 import type { WorktreeRequestHandlers } from "./files/worktree-requests.ts";
@@ -54,6 +55,7 @@ export type CoreServerOptions = {
 	pluginAppStore: PluginAppStore;
 	plugins: PluginManager;
 	agents: AgentSessions;
+	artifacts: Artifacts;
 	agentContext: AgentContext;
 	agentInspector: AgentInspector;
 	annotations: Annotations;
@@ -85,6 +87,7 @@ export const createCoreServer = ({
 	pluginAppStore,
 	plugins,
 	agents,
+	artifacts,
 	agentContext,
 	agentInspector,
 	annotations,
@@ -115,6 +118,7 @@ export const createCoreServer = ({
 			...createTerminalRequests({ terminals }),
 			...createAgentRequests({
 				agents,
+				artifacts,
 				agentContext,
 				agentInspector,
 				plugins,

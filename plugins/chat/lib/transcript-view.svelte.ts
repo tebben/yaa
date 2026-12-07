@@ -1,4 +1,5 @@
 import type { QuestionAnswer } from "@yaa/contracts/agent-events";
+import type { Artifact } from "@yaa/contracts/artifacts";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { createWorktreeImages } from "@yaa/ui/images";
 import { SvelteMap } from "svelte/reactivity";
@@ -59,6 +60,29 @@ export const createTranscriptView = ({
 					target: { kind: "file", path: found },
 					at: line === undefined ? undefined : { line },
 				});
+		},
+		// Opens a version of one of the chat's artifacts in the editor, where
+		// its tab shows the version opened last. `focus` false leaves focus in
+		// the chat, in a preview tab.
+		openArtifact(artifact: Artifact, focus = true) {
+			const chat = session()?.id;
+			if (chat === undefined) return;
+			panel.openDocument({
+				target: {
+					kind: "artifact",
+					chat,
+					id: artifact.id,
+					version: artifact.version,
+					title: artifact.title,
+					folder: artifact.folder,
+					file: artifact.file,
+				},
+				focus,
+			});
+		},
+		// Publishes a file the agent wrote outside the worktree.
+		keepArtifact(path: string) {
+			send((id) => panel.agents.keepArtifact(id, path));
 		},
 		// Opens a changed file's diff in the editor.
 		review(path: string) {

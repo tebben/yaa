@@ -146,6 +146,31 @@
 							"default": false
 						}
 					}
+				},
+				{
+					"title": "Artifacts",
+					"settings": {
+						"chat.openArtifacts": {
+							"type": "choice",
+							"title": "Open artifacts",
+							"description": "Which files the agent publishes open in the editor as they arrive, in a preview tab that leaves focus in the chat.",
+							"default": "first",
+							"options": [
+								{
+									"value": "first",
+									"label": "First version"
+								},
+								{
+									"value": "every",
+									"label": "Every version"
+								},
+								{
+									"value": "never",
+									"label": "Never"
+								}
+							]
+						}
+					}
 				}
 			]
 		},

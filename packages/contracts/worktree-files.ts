@@ -84,6 +84,18 @@ export const editorTarget = z.discriminatedUnion("kind", [
 	// The worktree's review report as read-only Markdown, kept up to date as
 	// the review changes.
 	z.object({ kind: z.literal("report") }),
+	// An artifact a chat's agent published, read-only, as the version stored
+	// in `folder` (docs/spec/05-agents-chat.md); a later version takes its
+	// tab.
+	z.object({
+		kind: z.literal("artifact"),
+		chat: z.string(),
+		id: z.string(),
+		version: z.number().int(),
+		title: z.string(),
+		folder: z.string(),
+		file: z.string(),
+	}),
 ]);
 
 // How the two sides of a conflict clash; `current` and `incoming` are the
