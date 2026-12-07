@@ -14,7 +14,7 @@ const focus: Attachment<HTMLElement> = (node) => node.focus();
 </script>
 
 {#snippet failure(title: string, error: unknown)}
-	<div class="flex h-fit w-full">
+	<div class="flex h-fit w-[min(var(--spacing-palette),100%)]">
 		<Pane {title}>
 			<p class="p-3 text-state-error">This failed: {String(error)}</p>
 		</Pane>
@@ -26,7 +26,7 @@ const focus: Attachment<HTMLElement> = (node) => node.focus();
 	<!-- Keyed, so each opening mounts a component of its own. -->
 	{#key open}
 		<div
-			class="fixed inset-0 z-50 flex bg-chrome/60 p-modal-inset"
+			class="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] grid-rows-[2fr_minmax(0,auto)_3fr] justify-items-center bg-chrome/60 p-modal-inset"
 			role="presentation"
 			onpointerdown={(event) => {
 				if (event.target !== event.currentTarget) return;
@@ -36,7 +36,7 @@ const focus: Attachment<HTMLElement> = (node) => node.focus();
 			}}
 		>
 			<div
-				class="flex min-h-0 min-w-0 flex-1 outline-none"
+				class="row-start-2 flex max-h-[calc(100vh_-_2_*_var(--spacing-modal-inset))] max-w-[calc(100vw_-_2_*_var(--spacing-modal-inset))] min-h-0 min-w-0 outline-none"
 				role="dialog"
 				aria-modal="true"
 				aria-label={open.state.title}

@@ -141,7 +141,23 @@ export const createFilePreview = (
 				const created = createEditor(element, options(settings));
 				marks = created.createDecorationsCollection();
 				view = created;
+				// If the preview opens hidden on a narrow window and is later widened,
+				// centre the selected match once the editor gets height.
+				let hadHeight = created.getLayoutInfo().height > 0;
+				const layout = created.onDidLayoutChange((info) => {
+					const visible = info.height > 0;
+					if (
+						visible &&
+						!hadHeight &&
+						wanted?.reveal &&
+						loaded?.path === wanted.path
+					) {
+						created.revealRangeInCenter(wanted.reveal);
+					}
+					hadHeight = visible;
+				});
 				return () => {
+					layout.dispose();
 					latest += 1;
 					show(undefined);
 					view = undefined;
@@ -153,8 +169,8 @@ export const createFilePreview = (
 		get empty() {
 			return wanted === undefined;
 		},
-		get title() {
-			return path?.slice(path.lastIndexOf("/") + 1) ?? "Preview";
+		get path() {
+			return path;
 		},
 		// Why the file asked for is not on show.
 		get problem() {
