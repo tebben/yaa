@@ -74,7 +74,7 @@ Lands in: M1 for log files; M2 for the debug panel.
 
 Core, plugin host, agent protocol and workflow logs go to one place with levels and filters, shown in a debug panel and written to files with rotation. The same logs feed the plugin-authoring tools for agents.
 
-- The core writes the file. Main and the plugin host send their lines to it, each line tagged with its source (main, core, plugin host, agent, workflow); a line main logs while the core restarts reaches the next core.
+- The core writes the file. Main, the plugin host and the renderer send their lines to it, each line tagged with its source (main, core, renderer, plugin host, agent, workflow); a line main logs while the core restarts reaches the next core. The renderer logs the failures the footer shows, and those it keeps out of the footer, at warn (`01-ui-layout-theming.md`).
 - One JSON object per line in `yaa.log` in the app's log folder (`~/.config/yaa/logs` on Linux), written synchronously so the lines before a crash are on disk. The file rotates at 5 MB and the last three rotated files are kept (`yaa.1.log` is the newest).
 - A line may name the worktree it is about, such as a setup step, an agent's stderr and protocol, a terminal or a file watch.
 - Levels are debug, info, warn and error. Production writes info and above; dev mode writes debug too and echoes every line to the terminal. An uncaught exception in the core is logged before the core exits and main restarts it. A core that exits before it is ready, for example on a database from a newer app, is not restarted: main shows an error naming the log file and quits.

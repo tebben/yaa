@@ -41,6 +41,7 @@ export const levelChoices: readonly FilterChoice<LogLevel>[] = [
 const sourceNames: Record<LogSource, string> = {
 	main: "Main",
 	core: "Core",
+	renderer: "Renderer",
 	"plugin-host": "Plugin host",
 	agent: "Agent",
 	workflow: "Workflow",

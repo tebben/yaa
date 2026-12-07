@@ -92,7 +92,12 @@ const optionId = (index: number) => `palette-option-${index}`;
 								class={["size-4 shrink-0", stateBadges[item.state].text]}
 							/>
 						{/if}
-						<span class={["flex-1 truncate", item.mono && "font-mono"]}
+						<span
+							class={[
+								"flex-1",
+								item.wrap ? "line-clamp-2 break-words" : "truncate",
+								item.mono && "font-mono",
+							]}
 							>{item.label}</span
 						>
 						{#if item.keys}

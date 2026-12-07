@@ -73,8 +73,10 @@ type PluginsOptions = {
 	terminals: TerminalLinks;
 	// The settings, for panels: `loaded` settles once they are read.
 	settings: PanelSettings & { loaded: Promise<unknown> };
-	// Shows a failure the user should see, such as a command that failed.
-	report(message: string): void;
+	// Shows a failure the user should see, such as a command that failed,
+	// keyed by what failed when a later success clears it.
+	report(message: string, key?: string): void;
+	clear(key: string): void;
 	// A listed worktree, by id.
 	worktree(id: string): Worktree | undefined;
 	// The worktree whose grid is open, if one is.
@@ -150,6 +152,7 @@ export const createPlugins = ({
 	terminals,
 	settings,
 	report,
+	clear,
 	worktree,
 	openWorktree,
 	dock,
@@ -995,12 +998,16 @@ export const createPlugins = ({
 						return {
 							...command,
 							run: () => {
+								const key = `command:${command.id}`;
 								client
 									.request("plugins.runCommand", { command: command.id })
-									.catch((error: unknown) =>
-										report(
-											`${command.title ?? command.id} failed: ${errorMessage(error)}`,
-										),
+									.then(
+										() => clear(key),
+										(error: unknown) =>
+											report(
+												`${command.title ?? command.id} failed: ${errorMessage(error)}`,
+												key,
+											),
 									);
 							},
 						};

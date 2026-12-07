@@ -13,6 +13,11 @@ import {
 	overlayLayer,
 } from "./commands/index.ts";
 import type { CoreConnection } from "./core-connection.ts";
+import {
+	createFailures,
+	failureCommands,
+	recentPick,
+} from "./failures/index.ts";
 import { createRegions } from "./focus/index.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
 import { createOverlays } from "./overlays/index.ts";
@@ -48,13 +53,17 @@ import {
 // shell's regions, the commands with their keys, and the palette.
 export const createWorkbench = (core: CoreConnection) => {
 	const { client } = core;
-	// The last failure the footer shows.
-	let failure = $state<string>();
-	const report = (message: string) => {
-		failure = message;
-	};
+	const log = (message: string) =>
+		void client.request("logs.write", { level: "warn", message }).catch(
+			// Core is unreachable, which the footer says already.
+			() => undefined,
+		);
+	const failures = createFailures({ log });
+	const { report, clear } = failures;
+	// Shows until a new core connects.
 	const unreachable = (reason: unknown) =>
-		report(`Core unreachable: ${errorMessage(reason)}`);
+		failures.hold("core", `Core unreachable: ${errorMessage(reason)}`);
+	core.onRestart(() => failures.clear("core"));
 	const menuWidth = createMenuWidth(client, report);
 
 	const sections = createSections();
@@ -106,6 +115,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			},
 		},
 		report,
+		clear,
 		// Panels render and commands run only after `projects` exists.
 		worktree: (id) =>
 			projects.projects
@@ -266,6 +276,8 @@ export const createWorkbench = (core: CoreConnection) => {
 	const projects = createProjects({
 		client,
 		report,
+		clear,
+		log,
 		opening: views.open,
 		openingOverview: overview.open,
 		listed: (list) => {
@@ -375,6 +387,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			);
 		},
 		report,
+		clear,
 	});
 	const requests = createRequests({
 		core,
@@ -457,6 +470,19 @@ export const createWorkbench = (core: CoreConnection) => {
 		keybindings: [],
 	});
 	commands.register({ commands: updateCommands(updates), keybindings: [] });
+	// Lists the session's failures in the palette; picking one copies it.
+	const showFailures = () =>
+		palette.pick(
+			recentPick(failures.recent, (text) => {
+				navigator.clipboard
+					.writeText(text)
+					.catch((reason: unknown) => report(errorMessage(reason)));
+			}),
+		);
+	commands.register({
+		commands: failureCommands(showFailures),
+		keybindings: [],
+	});
 	// The worktree whose grid is on screen.
 	const onScreen = () =>
 		sections.activeId === "projects" ? projects.worktree?.id : undefined;
@@ -589,9 +615,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		get menuVisible() {
 			return menuVisible;
 		},
-		get failure() {
-			return failure;
-		},
+		failures,
 	};
 };
 

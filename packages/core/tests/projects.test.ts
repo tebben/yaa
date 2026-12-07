@@ -530,6 +530,24 @@ describe("worktrees", () => {
 		expect(branchFails.projects.list()[0]?.worktrees).toEqual([main]);
 	});
 
+	it("takes a worktree out of use before removing its folder, and back when that fails", async () => {
+		for (const failing of [[], ["remove"]]) {
+			const { worktrees, shared, folders } = await withProject({ failing });
+			await worktrees.create({ project: "id1", branch: "wt-1", base: "main" });
+			folders.add("/home/me/wt/repo/wt-1");
+			shared.length = 0;
+			worktrees.onChange(() =>
+				shared.push(`changed, leaving [${[...worktrees.leaving()]}]`),
+			);
+			await worktrees.finish("id3", "remove", false);
+			expect(shared).toEqual([
+				"changed, leaving [id3]",
+				"/repo worktree remove /home/me/wt/repo/wt-1",
+				"changed, leaving []",
+			]);
+		}
+	});
+
 	it("sets a worktree up after creating it, and tears it down before removing its folder", async () => {
 		const { worktrees, folders, ran } = await withProject();
 		await worktrees.create({ project: "id1", branch: "wt-1", base: "main" });

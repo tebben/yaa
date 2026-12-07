@@ -11,6 +11,9 @@ export type PaletteItem = {
 	state?: WorktreeState;
 	// Branch names and paths are set in the mono font.
 	mono?: boolean;
+	// A long label, such as a failure's message, takes a second line rather
+	// than being cut off.
+	wrap?: boolean;
 };
 
 // What the palette is picking from: the commands, or the steps of one, such

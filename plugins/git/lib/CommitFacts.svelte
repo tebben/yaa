@@ -14,7 +14,7 @@ let {
 	now: number;
 } = $props();
 const when = (at: number) =>
-	`${new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · ${age(at, now)}`;
+	`${new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" })} · ${age(at, now)}`;
 const total = (side: "added" | "removed") =>
 	details?.files.reduce((sum, file) => sum + (file[side] ?? 0), 0);
 </script>

@@ -42,6 +42,7 @@ import { createUsageRequests } from "./usage/usage-requests.ts";
 
 export type CoreServerOptions = {
 	log: Logger;
+	rendererLog: Logger;
 	recentLogs: RecentLogs;
 	settings: AppSettings;
 	keybindings: SettingsFile<KeybindingsState>;
@@ -75,6 +76,7 @@ export type CoreServerOptions = {
 
 export const createCoreServer = ({
 	log,
+	rendererLog,
 	settings,
 	keybindings,
 	views,
@@ -131,6 +133,10 @@ export const createCoreServer = ({
 			...createUsageRequests(usage, prices),
 			...createConnectorRequests(connectors),
 			"logs.recent": () => recentLogs.list(),
+			"logs.write": ({ level, message }) => {
+				rendererLog[level](message);
+				return {};
+			},
 			"updates.get": () => ({ state: updates.state() }),
 			"updates.check": () => {
 				updates.check();

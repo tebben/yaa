@@ -9,27 +9,31 @@ import type { Attachment } from "svelte/attachments";
 import type { UpdateNotice } from "../../update-notice.ts";
 import StateGlyph from "../StateGlyph.svelte";
 import { stateBadges, stateHint } from "../worktree-state.ts";
+import { holdWhileOver } from "./hold-while-over.ts";
 import { stoppedText } from "./stopped-text.ts";
 
 // Laid out as VS Code's status bar is. At the left, what is being worked on:
 // the selected project's git status as one group (the branch checked out, how
 // far it is ahead of and behind its upstream, and the uncommitted changes),
-// then the plugins' items for that side. At the right, status: the last
-// failure, such as an unreachable core or a command that failed, news, such as
-// of an update, the plugins' items and the open worktree's state.
+// then the plugins' items for that side. At the right, status: a failure,
+// such as an unreachable core or a command that failed, news, such as of an
+// update, the plugins' items and the open worktree's state.
 let {
 	status,
 	state,
-	message,
+	failure,
 	notice,
+	onholdnotice,
 	onaction,
 	region,
 	items,
 }: {
 	status: BranchStatus | undefined;
 	state: WorktreeState | undefined;
-	message: string | undefined;
+	failure: Snippet;
 	notice: UpdateNotice | undefined;
+	// The pointer or focus is on the notice, or has left it.
+	onholdnotice: (held: boolean) => void;
 	onaction: (command: string) => void;
 	region: Attachment<HTMLElement>;
 	items: Snippet<[FooterSide]>;
@@ -64,10 +68,15 @@ let {
 		</span>
 	{/if}
 	{@render items("left")}
-	<span class="ml-auto truncate text-state-error">{message}</span>
+	<!-- Takes only the room left over, so a long failure never squeezes the
+	     branch or the plugins' items. -->
+	<span class="flex min-w-0 flex-1 justify-end">{@render failure()}</span>
 	{#if notice}
 		{@const action = notice.action}
-		<span class="flex min-w-0 items-center gap-1.5">
+		<span
+			class="flex min-w-0 items-center gap-1.5"
+			{@attach holdWhileOver(onholdnotice)}
+		>
 			<span class="truncate" title={notice.text}>{notice.text}</span>
 			{#if action}
 				<Button variant="ghost" onclick={() => onaction(action.command)}>
