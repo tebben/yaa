@@ -9,6 +9,7 @@ import type { Attachment } from "svelte/attachments";
 import type { UpdateNotice } from "../../update-notice.ts";
 import StateGlyph from "../StateGlyph.svelte";
 import { stateBadges, stateHint } from "../worktree-state.ts";
+import { holdWhileOver } from "./hold-while-over.ts";
 import { stoppedText } from "./stopped-text.ts";
 
 // Laid out as VS Code's status bar is. At the left, what is being worked on:
@@ -22,6 +23,7 @@ let {
 	state,
 	message,
 	notice,
+	onholdnotice,
 	onaction,
 	region,
 	items,
@@ -30,6 +32,8 @@ let {
 	state: WorktreeState | undefined;
 	message: string | undefined;
 	notice: UpdateNotice | undefined;
+	// The pointer or focus is on the notice, or has left it.
+	onholdnotice: (held: boolean) => void;
 	onaction: (command: string) => void;
 	region: Attachment<HTMLElement>;
 	items: Snippet<[FooterSide]>;
@@ -67,7 +71,10 @@ let {
 	<span class="ml-auto truncate text-state-error">{message}</span>
 	{#if notice}
 		{@const action = notice.action}
-		<span class="flex min-w-0 items-center gap-1.5">
+		<span
+			class="flex min-w-0 items-center gap-1.5"
+			{@attach holdWhileOver(onholdnotice)}
+		>
 			<span class="truncate" title={notice.text}>{notice.text}</span>
 			{#if action}
 				<Button variant="ghost" onclick={() => onaction(action.command)}>

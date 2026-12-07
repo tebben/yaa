@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		"./connector-choices": "./connector-choices.ts",
+		"./countdown": "./countdown.ts",
 		"./overview-layout": "./overview-layout.ts",
 		"./section-list": "./section-list.ts",
 		"./update-notice": "./update-notice.ts",

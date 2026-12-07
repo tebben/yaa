@@ -3,6 +3,7 @@ import type { ProjectViews, View } from "@yaa/contracts/views";
 import { createDock, type DockController, type PanelKind } from "@yaa/ui/dock";
 import { SvelteMap } from "svelte/reactivity";
 import type { CoreClient } from "../core-connection.ts";
+import { createTimeout } from "../shell/timeout.svelte.ts";
 import { migratePanelLayout } from "./panel-layout.ts";
 import {
 	activeView,
@@ -60,7 +61,9 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 		position: number;
 		shown: boolean;
 	}>();
-	let forget: ReturnType<typeof setTimeout> | undefined;
+	const forget = createTimeout(() => {
+		deleted = undefined;
+	});
 
 	const load = (project: string) => {
 		let request = loading.get(project);
@@ -299,19 +302,19 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 				views.filter((other) => other !== view),
 			);
 			deleted = { worktree, view, position, shown };
-			clearTimeout(forget);
-			forget = setTimeout(() => {
-				deleted = undefined;
-			}, UNDO_MS);
+			forget.start(UNDO_MS);
 		},
 		// The name of the view that deleting can be undone for, if one can.
 		get deleted(): string | undefined {
 			return deleted?.view.name;
 		},
+		// The footer's Undo waits while the pointer or focus is on it.
+		holdUndo: forget.hold,
 		restore() {
 			if (deleted === undefined) return;
 			const { worktree, view, position, shown } = deleted;
 			deleted = undefined;
+			forget.cancel();
 			const list = listOf(worktree);
 			if (list === undefined) return;
 			change(worktree, list.views.toSpliced(position, 0, view));

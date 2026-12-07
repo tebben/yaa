@@ -176,6 +176,7 @@ const sectionShortcut = (section: SectionItem) =>
 			state={projects.worktree && projects.stateOf(projects.worktree.id)}
 			message={workbench.failure}
 			notice={workbench.notice}
+			onholdnotice={workbench.views.holdUndo}
 			onaction={commands.run}
 			region={regions.region("footer", "horizontal")}
 		>
