@@ -12,6 +12,7 @@ let {
 	onfocus,
 	onclick,
 	ondblclick,
+	oncontextmenu,
 }: {
 	row: Row;
 	current: boolean;
@@ -19,6 +20,9 @@ let {
 	onfocus: () => void;
 	onclick: (event: MouseEvent) => void;
 	ondblclick?: () => void;
+	oncontextmenu?: (
+		event: MouseEvent & { currentTarget: HTMLButtonElement },
+	) => void;
 } = $props();
 
 const letters = {
@@ -45,6 +49,7 @@ const letters = {
 	{onfocus}
 	{onclick}
 	{ondblclick}
+	{oncontextmenu}
 >
 	{#if row.folder}
 		<span class="icon">

@@ -5,6 +5,7 @@ export { default as CheckIcon } from "./lib/CheckIcon.svelte";
 export { default as ColorField } from "./lib/ColorField.svelte";
 export { default as CommentBox } from "./lib/CommentBox.svelte";
 export { default as ContextMenu } from "./lib/ContextMenu.svelte";
+export type { ContextMenuItem } from "./lib/context-menu-item.ts";
 export { default as Fact } from "./lib/Fact.svelte";
 export { default as Facts } from "./lib/Facts.svelte";
 export { default as FileIcon } from "./lib/file-icons/FileIcon.svelte";

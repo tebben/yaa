@@ -72,6 +72,9 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 // port from a host replaced meanwhile is known. `pick` asks main for the system's picker of a
 // folder or of files, which only main can show. `check-for-update` and
 // `install-update` ask main to look for a release and to restart into it.
+// `reveal` has main show a path in the system's file manager: a folder
+// opened, or with `open` false an item shown in its folder. `copy` has main
+// put text on the clipboard, which web content has no permission to do.
 // What the system's picker chooses: one folder, or any number of files.
 const pickTarget = z.enum(["folder", "files"]);
 
@@ -85,6 +88,12 @@ export const fromCoreMessage = z.discriminatedUnion("kind", [
 		kind: z.literal("pick"),
 		id: z.number().int(),
 		target: pickTarget,
+	}),
+	z.object({ kind: z.literal("copy"), text: z.string() }),
+	z.object({
+		kind: z.literal("reveal"),
+		path: z.string(),
+		open: z.boolean(),
 	}),
 	z.object({
 		kind: z.literal("secret-status"),

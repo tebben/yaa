@@ -683,7 +683,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 	);
 	const copyReport = () => {
 		if (report !== undefined) {
-			navigator.clipboard.writeText(report).catch(fail);
+			panel.copy(report).catch(fail);
 		}
 	};
 
@@ -899,7 +899,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		resolve: (one: Annotation) => void resolve(one),
 		apply: (one: Annotation) => void apply(one),
 		copy: (one: Annotation) => {
-			navigator.clipboard.writeText(one.text).catch(fail);
+			panel.copy(one.text).catch(fail);
 		},
 		togglePick: (one: Annotation) =>
 			void run(() =>

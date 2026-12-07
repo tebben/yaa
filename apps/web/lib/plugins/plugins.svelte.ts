@@ -10,6 +10,7 @@ import type { PluginsState } from "@yaa/contracts/plugins";
 import type { Project, Worktree } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type {
+	CheckoutContext,
 	OpenDocument,
 	PanelSettings,
 	PickSource,
@@ -131,6 +132,7 @@ type PluginsOptions = {
 	// Opens the palette on a plugin's list.
 	pick(source: PickSource): void;
 	keysFor(command: string): readonly string[];
+	menu: CheckoutContext["commands"]["menu"];
 	runCommand(command: string): void;
 	// Where views register their lists for the app's list keys.
 	lists: ListViews;
@@ -173,6 +175,7 @@ export const createPlugins = ({
 	overlays,
 	pick,
 	keysFor,
+	menu,
 	runCommand,
 	lists,
 	sections,
@@ -543,6 +546,7 @@ export const createPlugins = ({
 			connectors: connectorsList,
 			commands: viewCommands,
 			keysFor,
+			menu,
 			runCommand,
 			lists,
 			worktrees,
@@ -623,6 +627,7 @@ export const createPlugins = ({
 							providers,
 							commands: viewCommands,
 							keysFor,
+							menu,
 							runCommand,
 							lists,
 							worktrees,
@@ -1026,6 +1031,7 @@ export const createPlugins = ({
 					...group,
 					icon: file(group.icon),
 				})),
+				menus: contributes.menus,
 			};
 		},
 	};

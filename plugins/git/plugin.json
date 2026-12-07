@@ -24,6 +24,30 @@
 		],
 		"commands": [
 			{
+				"id": "git.openDiff",
+				"title": "Open the selected change's diff",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.openFile",
+				"title": "Open the selected changed file",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.copyPath",
+				"title": "Copy the selected change's path",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
+				"id": "git.copyRelativePath",
+				"title": "Copy the selected change's relative path",
+				"category": "Git",
+				"panel": "git"
+			},
+			{
 				"id": "git.stage",
 				"title": "Stage or unstage the selected change",
 				"category": "Git",
@@ -196,9 +220,18 @@
 							"description": "Automatic merges into a branch that was pushed and rebases one that was not.",
 							"default": "auto",
 							"options": [
-								{ "value": "auto", "label": "Automatic" },
-								{ "value": "merge", "label": "Merge" },
-								{ "value": "rebase", "label": "Rebase" }
+								{
+									"value": "auto",
+									"label": "Automatic"
+								},
+								{
+									"value": "merge",
+									"label": "Merge"
+								},
+								{
+									"value": "rebase",
+									"label": "Rebase"
+								}
 							]
 						}
 					}
@@ -398,6 +431,47 @@
 			{
 				"key": "leader g t",
 				"command": "git.toggleView"
+			}
+		],
+		"menus": [
+			{
+				"menu": "git.change",
+				"command": "git.openDiff",
+				"title": "Open diff",
+				"when": "!git.folder"
+			},
+			{
+				"menu": "git.change",
+				"command": "git.openFile",
+				"title": "Open file",
+				"when": "!git.folder && !git.deleted"
+			},
+			{
+				"menu": "git.change",
+				"command": "git.stage",
+				"title": "Stage",
+				"when": "!git.staged"
+			},
+			{
+				"menu": "git.change",
+				"command": "git.stage",
+				"title": "Unstage",
+				"when": "git.staged"
+			},
+			{
+				"menu": "git.change",
+				"command": "git.discard",
+				"title": "Discard…"
+			},
+			{
+				"menu": "git.change",
+				"command": "git.copyPath",
+				"title": "Copy path"
+			},
+			{
+				"menu": "git.change",
+				"command": "git.copyRelativePath",
+				"title": "Copy relative path"
 			}
 		]
 	}

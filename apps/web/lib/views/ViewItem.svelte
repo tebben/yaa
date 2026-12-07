@@ -47,7 +47,8 @@ let {
 >
 	<ContextMenu
 		label="View {view.name}"
-		items={viewMenu({ worktree, view: view.id, position, count, actions })}
+		items={() =>
+			viewMenu({ worktree, view: view.id, position, count, actions })}
 	>
 		<ViewButton
 			number={position + 1}

@@ -32,6 +32,7 @@ import { createPalette } from "./palette/index.ts";
 import { createPlugins, overviewScope, PluginsPanel } from "./plugins/index.ts";
 import {
 	createIssueLookup,
+	createProjectMenu,
 	createProjects,
 	createWorktrees,
 	projectCommands,
@@ -178,6 +179,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		pick: (source) => palette.pick(source),
 		keysFor: (command) => commands.keysFor(command),
+		menu: (location, at) => commands.menu(location, at),
 		runCommand: (command) => commands.run(command),
 		sections: {
 			activeId: () => sections.activeId,
@@ -439,6 +441,11 @@ export const createWorkbench = (core: CoreConnection) => {
 		keyGroups,
 	});
 	commands.register({ commands: leaderCommands(leader), keybindings: [] });
+	const projectMenu = createProjectMenu(commands.menu);
+	const copy = (text: string) =>
+		client
+			.request("clipboard.write", { text })
+			.catch((reason: unknown) => report(errorMessage(reason)));
 	commands.register({
 		commands: projectCommands({
 			projects,
@@ -450,8 +457,34 @@ export const createWorkbench = (core: CoreConnection) => {
 				return tick();
 			},
 			highlight: regions.highlight,
+			menuTarget: () => projectMenu.target,
+			reveal: (worktree) =>
+				void client
+					.request("files.reveal", { worktree, path: "" })
+					.catch((reason: unknown) => report(errorMessage(reason))),
+			copy: (text) => void copy(text),
 		}),
 		keybindings: [],
+		menus: [
+			{ menu: "project", command: "project.settings", title: "Settings" },
+			{
+				menu: "project",
+				command: "project.reveal",
+				title: "Open in file manager",
+			},
+			{
+				menu: "project",
+				command: "project.remove",
+				title: "Remove from the list",
+			},
+			{ menu: "worktree", command: "worktree.open", title: "Open" },
+			{ menu: "worktree", command: "worktree.finish", title: "Finish…" },
+			{
+				menu: "worktree",
+				command: "worktree.copyBranch",
+				title: "Copy branch name",
+			},
+		],
 	});
 	commands.register({
 		commands: settingsCommands({
@@ -489,9 +522,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	const showFailures = () =>
 		palette.pick(
 			recentPick(failures.recent, (text) => {
-				navigator.clipboard
-					.writeText(text)
-					.catch((reason: unknown) => report(errorMessage(reason)));
+				void copy(text);
 			}),
 		);
 	commands.register({
@@ -606,6 +637,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			return dock();
 		},
 		projects,
+		projectMenu,
 		worktrees,
 		projectConnectors,
 		requests,

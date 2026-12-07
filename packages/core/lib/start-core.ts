@@ -87,6 +87,10 @@ export type CoreOptions = {
 	stopPluginHost(): void;
 	// Shows the system's folder picker through main.
 	pick(target: PickTarget): Promise<string[]>;
+	// Shows a path in the system's file manager through main.
+	reveal(path: string, open: boolean): void;
+	// Puts text on the system's clipboard through main.
+	copy(text: string): void;
 	// Encrypts and decrypts secrets via Electron's safeStorage keyring in main.
 	secrets: SecretCipher;
 	// Ask main to look for a release of the app, and to restart into it.
@@ -115,6 +119,8 @@ export const startCore = ({
 	requestPluginHost,
 	stopPluginHost,
 	pick,
+	reveal,
+	copy,
 	secrets,
 	checkForUpdate,
 	installUpdate,
@@ -604,6 +610,7 @@ export const startCore = ({
 		plugins,
 		agents,
 		pick,
+		copy,
 		projects,
 		worktrees,
 		states,
@@ -612,6 +619,7 @@ export const startCore = ({
 		worktreeRequests: createWorktreeRequests({
 			worktree,
 			watches,
+			reveal,
 			search: createTextSearch({ rgPath: ripgrepPath, log }),
 			store: createPluginStore(db),
 		}),

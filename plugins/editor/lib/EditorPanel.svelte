@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { PanelProps } from "@yaa/plugin-api/ui";
+import { ContextMenu } from "@yaa/ui";
 import { untrack } from "svelte";
 import AnnotationComposer from "./AnnotationComposer.svelte";
 import ArtifactPane from "./ArtifactPane.svelte";
@@ -33,56 +34,69 @@ const showsText = $derived(
 );
 </script>
 
-<div class="editor" {@attach editor.announce}>
-	<!-- The header moves into the panel's, so it needs a parent of its own. -->
-	<div>
-		<div class="header" {@attach context.header}>
-			<EditorTabs {editor} />
+<ContextMenu
+	label="Editor actions"
+	items={(event) => editor.menu(event.target)}
+	class="editor-menu"
+>
+	<div class="editor" {@attach editor.announce}>
+		<!-- The header moves into the panel's, so it needs a parent of its own. -->
+		<div>
+			<div class="header" {@attach context.header}>
+				<EditorTabs {editor} />
+			</div>
+			{#if editor.read.toggleable}
+				<PreviewRibbon
+					read={editor.read}
+					kind={editor.read.toggleable}
+					keysFor={context.commands.keysFor}
+				/>
+			{/if}
 		</div>
-		{#if editor.read.toggleable}
-			<PreviewRibbon
-				read={editor.read}
-				kind={editor.read.toggleable}
-				keysFor={context.commands.keysFor}
-			/>
+		{#if editor.problem}
+			<p class="note problem">{editor.problem}</p>
 		{/if}
+		<EditorNotice {editor} />
+		{#if kind === "merge"}
+			<MergePane {editor} keysFor={context.commands.keysFor} />
+		{/if}
+		<div
+			class={["code", { hidden: !showsText, result: kind === "merge" }]}
+			{@attach editor.view.attach}
+		></div>
+		{#if kind === "diff" || kind === "commit" || kind === "branch"}
+			<div class="code" {@attach editor.diffView.attach}></div>
+			{#if editor.diffProblem}
+				<p class="note">{editor.diffProblem}</p>
+			{/if}
+		{/if}
+		<MarkdownPane {editor} />
+		<ImagePane {editor} />
+		<ArtifactPane artifact={editor.artifact} fetch={editor.fetchImage} />
+		{#if editor.active === undefined}
+			<p class="note">
+				No file is open. Pick one in the files panel, or use Go to file.
+			</p>
+		{:else if kind === "report" &&
+			editor.report.loaded &&
+			editor.report.text === undefined}
+			<p class="note">No review for this worktree.</p>
+		{:else if reason && kind === "file" && editor.read.current !== "image"}
+			<p class="note">{unreadable[reason]}</p>
+		{/if}
+		<AnnotationComposer annotations={editor.annotations} />
 	</div>
-	{#if editor.problem}
-		<p class="note problem">{editor.problem}</p>
-	{/if}
-	<EditorNotice {editor} />
-	{#if kind === "merge"}
-		<MergePane {editor} keysFor={context.commands.keysFor} />
-	{/if}
-	<div
-		class={["code", { hidden: !showsText, result: kind === "merge" }]}
-		{@attach editor.view.attach}
-	></div>
-	{#if kind === "diff" || kind === "commit" || kind === "branch"}
-		<div class="code" {@attach editor.diffView.attach}></div>
-		{#if editor.diffProblem}
-			<p class="note">{editor.diffProblem}</p>
-		{/if}
-	{/if}
-	<MarkdownPane {editor} />
-	<ImagePane {editor} />
-	<ArtifactPane artifact={editor.artifact} fetch={editor.fetchImage} />
-	{#if editor.active === undefined}
-		<p class="note">
-			No file is open. Pick one in the files panel, or use Go to file.
-		</p>
-	{:else if kind === "report" &&
-		editor.report.loaded &&
-		editor.report.text === undefined}
-		<p class="note">No review for this worktree.</p>
-	{:else if reason && kind === "file" && editor.read.current !== "image"}
-		<p class="note">{unreadable[reason]}</p>
-	{/if}
-	<AnnotationComposer annotations={editor.annotations} />
-</div>
+</ContextMenu>
 
 <style>
+:global(.editor-menu) {
+	display: flex;
+	height: 100%;
+	flex-direction: column;
+}
+
 .editor {
+	flex: 1;
 	display: flex;
 	flex-direction: column;
 	height: 100%;

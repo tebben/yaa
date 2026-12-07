@@ -4,6 +4,11 @@ export { createIssueLookup } from "./issue-lookup.ts";
 export { default as ProjectMenu } from "./ProjectMenu.svelte";
 export { projectCommands } from "./project-commands.ts";
 export {
+	createProjectMenu,
+	type MenuTarget,
+	type ProjectMenu as ProjectMenuController,
+} from "./project-menu.ts";
+export {
 	createProjects,
 	type ProjectsController,
 } from "./projects.svelte.ts";

@@ -195,6 +195,9 @@ export type ViewFiles = {
 	rename(from: string, to: string): Promise<void>;
 	// Removes a file, or a folder with everything in it.
 	remove(path: string): Promise<void>;
+	// Shows a file or folder in the system's file manager; the empty path
+	// opens the checkout's folder.
+	reveal(path: string): Promise<void>;
 	// Calls `listener` after files change in the worktree, ignored folders
 	// aside, or after git's view of it does, as on staging; also after core
 	// started again, which may have missed changes.
@@ -621,6 +624,19 @@ export type ViewConnectors = {
 	): Promise<void>;
 };
 
+// Context keys a context menu adds where it opens.
+export type MenuContext = Readonly<
+	Record<string, string | boolean | undefined>
+>;
+
+// An item of a context menu: its title, the command's first key as key caps,
+// and what choosing it runs.
+export type ContextMenuEntry = {
+	label: string;
+	keys?: readonly string[] | undefined;
+	run(): void;
+};
+
 // What every view a plugin draws gets for the checkout it works in, whatever
 // shows it. Everything registered through it is disposed when the view
 // closes.
@@ -634,11 +650,18 @@ export type CheckoutContext = {
 		keysFor(command: string): readonly string[];
 		// Runs any command, as the palette does, such as another plugin's.
 		run(command: string): void;
+		// The items of the context menu at `location`, any plugin's, to show
+		// in a `ContextMenu` of @yaa/ui as it opens. `at` holds context keys
+		// that say where it opened, such as what the row is, which `when`
+		// clauses read on top of the window's.
+		menu(location: string, at?: MenuContext): readonly ContextMenuEntry[];
 	};
 	// Shows the panel that opens files, with the file in it.
 	openDocument(document: OpenDocument): void;
 	// Shows a page of the settings screen, such as `connectors`.
 	openSettings(page: string): void;
+	// Puts text on the system's clipboard, which web content cannot do itself.
+	copy(text: string): Promise<void>;
 	// Gives the app's list keys to the view's list while the view is in front:
 	// its panel focused or its overlay open. One list per view.
 	list(navigation: ListNavigation): Disposable;

@@ -67,6 +67,8 @@ export type CoreServerOptions = {
 	states: StateTracker;
 	terminals: Terminals;
 	pick(target: PickTarget): Promise<string[]>;
+	// Puts text on the system's clipboard through main.
+	copy(text: string): void;
 	worktreeRequests: WorktreeRequestHandlers;
 	gitRequests: GitRequestHandlers;
 	watches: WorktreeWatches;
@@ -100,6 +102,7 @@ export const createCoreServer = ({
 	states,
 	terminals,
 	pick,
+	copy,
 	recentLogs,
 	worktreeRequests,
 	gitRequests,
@@ -189,6 +192,10 @@ export const createCoreServer = ({
 				path: (await pick("folder"))[0] ?? null,
 			}),
 			"dialog.pickFiles": async () => ({ paths: await pick("files") }),
+			"clipboard.write": ({ text }) => {
+				copy(text);
+				return {};
+			},
 			"plugins.list": () => plugins.state(),
 			"plugins.runCommand": async ({ command }) => {
 				await plugins.runCommand(command);

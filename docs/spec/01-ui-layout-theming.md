@@ -124,6 +124,28 @@ Each follows the leader. A capital is the letter with Shift. A panel's own keys 
 
 Kept free for later milestones: the groups i issues and pull requests (M4), o workflows and n notifications (M5).
 
+## Context menus
+
+Lands in: M4.
+
+- A right click, or the Menu key or Shift F10 on what has focus, opens the context menu of the thing it is on. In Monaco, Shift F10 opens it at the cursor, and Monaco's own menu does not show. A row a menu opens on takes focus first; once the menu closes, focus goes back to where it was, then the chosen item runs. With no item that can run there, no menu opens. J and K, Ctrl N and Ctrl P move in it like the arrows.
+- Each item is a command, at a location that names where the menu opens, with its own short title, its `when` over the context keys, and the command's first key beside it. The app and plugins contribute items (`menus`, see `03-plugins.md`), the app's first, and a menu shows those whose `when` and command hold. The menu adds context keys about what it opened on, which its items' `when` read.
+- A menu keeps to about six items.
+
+| Location | Items | Context keys |
+| --- | --- | --- |
+| `files.file`: a file in the files panel | Open, Copy path, Copy relative path, Rename, Delete (asks first), Reveal in file manager | |
+| `files.folder`: a folder there | New file, New folder, Copy path, Rename, Delete (asks first), Reveal in file manager | |
+| `git.change`: a changed file or folder in the git panel | Open diff, Open file, Stage or Unstage, Discard (asks first), Copy path, Copy relative path | `git.folder`, `git.staged`, `git.deleted` |
+| `editor.code`: a code editor or a side of a diff | Copy and Copy as markdown (a fenced block in the file's language) while text is selected, Annotate, Ask the agent | `editor.selection` |
+| `editor.markdown`: the markdown read view | Copy while text is selected, Copy as markdown (the file's markdown) | `editor.selection` |
+| `chat.message`: a prompt or the agent's message; by key, the one with the selection or the last on screen | Copy (the selection, or the message as shown), Copy as markdown without a selection | `chat.selection` |
+| `project`: a project in the left menu | Settings, Open in file manager, Remove from the list | `project.selected` |
+| `worktree`: a worktree in the left menu | Open, Finish (not the main checkout), Copy branch name | `project.selected`, `worktree.open`, `worktree.selected` |
+
+- The project and worktree commands act on the row the menu is open on, not on the one open in the grid; elsewhere items act on the selected row, as their keys do.
+- The view menus in the header are the views' own (see Views).
+
 ## Theming
 
 Lands in: M1 for tokens and the yaa theme; M3 for the built-in themes and switching them; M6 for yaa's light theme, the OS setting and user themes; VS Code theme import: Later.

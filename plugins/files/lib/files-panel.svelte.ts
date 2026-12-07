@@ -15,6 +15,7 @@ import {
 	ancestors,
 	filterFiles,
 	parentOf,
+	type Row,
 	stickyRows,
 	visibleRows,
 } from "./file-tree.ts";
@@ -216,6 +217,34 @@ export const createFilesPanel = (panel: PanelContext) => {
 		leave: (path) => void focusPath(path ?? current),
 	});
 
+	// A click, or Enter, on a row: a folder opens or closes, a file opens in
+	// the editor. A click previews it and stays here; Enter and a double click
+	// move to the editor, and a double click keeps its tab.
+	const activate = (path: string, by: "mouse" | "keys" | "double") => {
+		current = path;
+		const row = rows.find((candidate) => candidate.path === path);
+		if (row === undefined) return;
+		if (!row.folder) {
+			const keep = by === "double";
+			follower.openedHere(path);
+			panel.openDocument({
+				target: { kind: "file", path },
+				keep,
+				focus: by !== "mouse",
+			});
+		} else if (by !== "double") setExpanded(path, !row.expanded);
+	};
+
+	// The row a context menu is opening on, until the menu asks for its items.
+	let aimed: Row | undefined;
+	// What the selected row's commands copy and show.
+	const onSelected = (act: (row: Row) => void) => () => {
+		if (selected !== undefined) act(selected);
+	};
+	const copy = (text: string) => {
+		panel.copy(text).catch(files.report);
+	};
+
 	panel.list({
 		enabled: () => edits.edit === undefined,
 		next: () => {
@@ -286,7 +315,16 @@ export const createFilesPanel = (panel: PanelContext) => {
 			editField(field, { focusVisible: true });
 			field.select();
 		},
-		"files.new": edits.create,
+		"files.open": onSelected((row) => activate(row.path, "keys")),
+		"files.copyPath": onSelected((row) =>
+			copy(`${panel.worktree.path}/${row.path}`),
+		),
+		"files.copyRelativePath": onSelected((row) => copy(row.path)),
+		"files.reveal": onSelected((row) => {
+			panel.files.reveal(row.path).catch(files.report);
+		}),
+		"files.new": () => edits.create(),
+		"files.newFolder": () => edits.create(true),
 		"files.rename": edits.rename,
 		"files.delete": edits.remove,
 		"files.toggleIgnored": files.toggleIgnored,
@@ -388,22 +426,19 @@ export const createFilesPanel = (panel: PanelContext) => {
 		focused(path: string) {
 			current = path;
 		},
-		// A click, or Enter, on a row: a folder opens or closes, a file opens in
-		// the editor. A click previews it and stays here; Enter and a double
-		// click move to the editor, and a double click keeps its tab.
-		activate(path: string, by: "mouse" | "keys" | "double") {
+		activate,
+		// A right click, or the menu key, on a row: it takes focus, and the
+		// context menu opening next is the file's or the folder's.
+		aim(path: string, element: HTMLElement) {
 			current = path;
-			const row = rows.find((candidate) => candidate.path === path);
-			if (row === undefined) return;
-			if (!row.folder) {
-				const keep = by === "double";
-				follower.openedHere(path);
-				panel.openDocument({
-					target: { kind: "file", path },
-					keep,
-					focus: by !== "mouse",
-				});
-			} else if (by !== "double") setExpanded(path, !row.expanded);
+			aimed = rows.find((row) => row.path === path);
+			element.focus();
+		},
+		menu() {
+			const row = aimed;
+			aimed = undefined;
+			if (row === undefined || edits.edit !== undefined) return [];
+			return panel.commands.menu(row.folder ? "files.folder" : "files.file");
 		},
 		// Enter in the filter field moves to the first match.
 		focusFirst() {

@@ -121,6 +121,14 @@
 				"panel": "editor"
 			},
 			{
+				"id": "editor.copy",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.copyMarkdown",
+				"panel": "editor"
+			},
+			{
 				"id": "editor.annotate",
 				"title": "Annotate the selected lines",
 				"category": "Review",
@@ -428,6 +436,41 @@
 			{
 				"key": "leader c r",
 				"command": "editor.merge.resolve"
+			}
+		],
+		"menus": [
+			{
+				"menu": "editor.code",
+				"command": "editor.copy",
+				"title": "Copy",
+				"when": "editor.selection"
+			},
+			{
+				"menu": "editor.code",
+				"command": "editor.copyMarkdown",
+				"title": "Copy as markdown",
+				"when": "editor.selection"
+			},
+			{
+				"menu": "editor.code",
+				"command": "editor.annotate",
+				"title": "Annotate…"
+			},
+			{
+				"menu": "editor.code",
+				"command": "editor.ask",
+				"title": "Ask the agent…"
+			},
+			{
+				"menu": "editor.markdown",
+				"command": "editor.copy",
+				"title": "Copy",
+				"when": "editor.selection"
+			},
+			{
+				"menu": "editor.markdown",
+				"command": "editor.copyMarkdown",
+				"title": "Copy as markdown"
 			}
 		],
 		"panels": [

@@ -11,6 +11,7 @@ import {
 	readText,
 	removePath,
 	renamePath,
+	revealedPath,
 	writeText,
 } from "./file-operations.ts";
 import { fetchImage } from "./remote-image.ts";
@@ -21,6 +22,9 @@ export type WorktreeRequestsOptions = {
 	watches: WorktreeWatches;
 	search: TextSearch;
 	store: PluginStore;
+	// Has main show a path in the system's file manager: a folder opened, or
+	// an item shown in its folder.
+	reveal(path: string, open: boolean): void;
 };
 
 export type WorktreeRequestHandlers = Pick<
@@ -36,6 +40,7 @@ export const createWorktreeRequests = ({
 	watches,
 	search,
 	store,
+	reveal,
 }: WorktreeRequestsOptions): WorktreeRequestHandlers => {
 	const pathOf = (id: string) => worktree(id).path;
 	const watchers = new Map<string, Set<Caller>>();
@@ -71,6 +76,13 @@ export const createWorktreeRequests = ({
 		},
 		"files.remove": async (params) => {
 			await removePath(pathOf(params.worktree), params.path);
+			return {};
+		},
+		"files.reveal": async (params) => {
+			reveal(
+				await revealedPath(pathOf(params.worktree), params.path),
+				params.path === "",
+			);
 			return {};
 		},
 		"files.watch": async ({ worktree: id }, caller) => {

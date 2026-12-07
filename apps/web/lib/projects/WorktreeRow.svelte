@@ -17,6 +17,7 @@ import RowAction from "./RowAction.svelte";
 // selected.
 let {
 	branch,
+	menuTarget,
 	title,
 	main,
 	last,
@@ -29,6 +30,8 @@ let {
 	onfinish,
 }: {
 	branch: string;
+	// What its context menu acts on; a worktree being made has none.
+	menuTarget?: { project: string; worktree: string } | undefined;
 	title: string;
 	main: boolean;
 	last: boolean;
@@ -61,6 +64,9 @@ let {
 		disabled={busy || onselect === undefined}
 		aria-current={selected || undefined}
 		data-focus-entry={selected ? "" : undefined}
+		data-menu-project={menuTarget?.project}
+		data-menu-worktree={menuTarget?.worktree}
+		data-menu-main={menuTarget && main ? "" : undefined}
 		onclick={onselect}
 	>
 		<BranchGraph {last} {busy} state={state ?? "idle"} />

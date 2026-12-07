@@ -1,7 +1,7 @@
 <script lang="ts">
 import Search from "@lucide/svelte/icons/search";
 import type { PanelProps } from "@yaa/plugin-api/ui";
-import { TextField } from "@yaa/ui";
+import { ContextMenu, TextField } from "@yaa/ui";
 import { VirtualRows } from "@yaa/ui/scroll";
 import { untrack } from "svelte";
 import FileEditForm from "./FileEditForm.svelte";
@@ -41,30 +41,37 @@ const { files, edits } = view;
 		<p class="note problem">{files.problem}</p>
 	{/if}
 	<div class="tree">
-		<div class="rows" style:--held={view.held.length} {@attach view.list}>
-			{#if view.scroller}
-				<VirtualRows
-					rows={view.rows}
-					key={(row) => row.path}
-					scroller={view.scroller}
-					keep={view.kept}
-					onhandle={view.attachVirtual}
-				>
-					{#snippet row(row)}
-						<FileRow
-							{row}
-							current={row.path === view.current}
-							folderIcons={view.showFolderIcons}
-							onfocus={() => view.focused(row.path)}
-							onclick={(event) =>
-								// A key press makes a click without a click count.
-								view.activate(row.path, event.detail === 0 ? "keys" : "mouse")}
-							ondblclick={() => view.activate(row.path, "double")}
-						/>
-					{/snippet}
-				</VirtualRows>
-			{/if}
-		</div>
+		<ContextMenu label="File actions" items={view.menu} class="rows-menu">
+			<div class="rows" style:--held={view.held.length} {@attach view.list}>
+				{#if view.scroller}
+					<VirtualRows
+						rows={view.rows}
+						key={(row) => row.path}
+						scroller={view.scroller}
+						keep={view.kept}
+						onhandle={view.attachVirtual}
+					>
+						{#snippet row(row)}
+							<FileRow
+								{row}
+								current={row.path === view.current}
+								folderIcons={view.showFolderIcons}
+								onfocus={() => view.focused(row.path)}
+								oncontextmenu={(event) =>
+									view.aim(row.path, event.currentTarget)}
+								onclick={(event) =>
+									// A key press makes a click without a click count.
+									view.activate(
+										row.path,
+										event.detail === 0 ? "keys" : "mouse",
+									)}
+								ondblclick={() => view.activate(row.path, "double")}
+							/>
+						{/snippet}
+					</VirtualRows>
+				{/if}
+			</div>
+		</ContextMenu>
 		<HeldFolders {view} />
 	</div>
 	{#if files.tree === undefined}
@@ -94,6 +101,12 @@ const { files, edits } = view;
 	position: relative;
 	display: flex;
 	flex: 0 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.tree :global(.rows-menu) {
+	display: flex;
 	flex-direction: column;
 	min-height: 0;
 }

@@ -103,7 +103,7 @@ export const createGraphPanel = (
 			: undefined;
 	};
 	const copy = (hash: string) => {
-		navigator.clipboard.writeText(hash).catch(fail);
+		panel.copy(hash).catch(fail);
 	};
 	const toggleScope = () => {
 		scope = scope === "all" ? "branch" : "all";

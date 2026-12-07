@@ -106,6 +106,12 @@ export const coreProtocol = defineProtocol({
 			params: z.object({}),
 			result: z.object({ paths: z.array(z.string()) }),
 		},
+		// Puts text on the system's clipboard, through Electron main: web
+		// content has no permission to (docs/spec/00-overview.md).
+		"clipboard.write": {
+			params: z.object({ text: z.string() }),
+			result: z.object({}),
+		},
 		// The plugins core loaded, with their status, errors and refused folders.
 		"plugins.list": {
 			params: z.object({}),

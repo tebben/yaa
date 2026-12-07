@@ -108,6 +108,7 @@ const sectionShortcut = (section: SectionItem) =>
 						<ProjectMenu
 							{projects}
 							{worktrees}
+							menu={workbench.projectMenu}
 							badgeOf={requests.badgeOf}
 							folderIcons={settings.projectIcons}
 							shortcuts={{

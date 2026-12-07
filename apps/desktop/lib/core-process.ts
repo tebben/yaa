@@ -41,6 +41,10 @@ type StartOptions = {
 	// The core asked for the system's picker: the paths chosen, none when
 	// cancelled.
 	onPick(target: PickTarget): Promise<string[]>;
+	// The core asked to show a path in the system's file manager.
+	onReveal(path: string, open: boolean): void;
+	// The core asked to put text on the clipboard.
+	onCopy(text: string): void;
 	// The core asked main to check or use the OS keyring.
 	onSecretStatus(): Promise<KeyringStatus>;
 	onSecretEncrypt(plain: string): Promise<string>;
@@ -61,6 +65,8 @@ export const startCoreProcess = ({
 	onStartPluginHost,
 	onStopPluginHost,
 	onPick,
+	onReveal,
+	onCopy,
 	onSecretStatus,
 	onSecretEncrypt,
 	onSecretDecrypt,
@@ -110,6 +116,12 @@ export const startCoreProcess = ({
 					void onPick(message.target).then((paths) =>
 						send({ kind: "picked", id: message.id, paths }),
 					);
+					return;
+				case "copy":
+					onCopy(message.text);
+					return;
+				case "reveal":
+					onReveal(message.path, message.open);
 					return;
 				case "secret-status":
 					void onSecretStatus().then(

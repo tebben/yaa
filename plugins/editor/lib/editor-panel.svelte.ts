@@ -9,6 +9,7 @@ import { createArtifactView } from "./artifact-view.svelte.ts";
 import { createDiffModels, editsFile, isDiff } from "./diff-models.svelte.ts";
 import { createDiffView } from "./diff-view.svelte.ts";
 import { createDocuments } from "./documents.svelte.ts";
+import { createEditorMenu } from "./editor-menu.svelte.ts";
 import { type EditorSettings, editorSettings } from "./editor-options.ts";
 import { createEditorView } from "./editor-view.svelte.ts";
 import { createMerge } from "./merge.svelte.ts";
@@ -397,7 +398,16 @@ export const createEditorPanel = (panel: PanelContext) => {
 			for (const command of registered) command.dispose();
 		};
 	});
+	const menu = createEditorMenu({
+		panel,
+		markdown: () =>
+			selectedTarget?.kind === "report"
+				? report.text
+				: active?.model?.getValue(),
+		fail,
+	});
 	const commands: Record<string, () => void> = {
+		...menu.commands,
 		"editor.save": saveActive,
 		"editor.reopenTab": () => select(reopenTab(tabs)),
 		"editor.keepTab": () => {
@@ -469,6 +479,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 
 	return {
 		announce,
+		menu: menu.menu,
 		view,
 		diffView,
 		merge,
