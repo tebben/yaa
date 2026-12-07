@@ -4,16 +4,19 @@ import { IssueWorktreeButton } from "@yaa/ui";
 import type { Facet } from "../board.ts";
 import TypeIcon from "./TypeIcon.svelte";
 
-// One ticket of the board: its type and key, the title, who has it, and what
-// a click does: opens its worktree, or starts one.
+// One ticket of the board: its type and key, the title, who has it. A click
+// or Enter on the card opens its details; only the button at its foot starts
+// or opens its worktree.
 let {
 	ticket,
 	worktree,
+	onopen,
 	onact,
 	ontoggle,
 }: {
 	ticket: JiraIssueSummary;
 	worktree: { branch: string } | undefined;
+	onopen: () => void;
 	onact: () => void;
 	ontoggle: (facet: Facet, value: string) => void;
 } = $props();
@@ -23,6 +26,7 @@ let {
 	<span class="head">
 		<button
 			type="button"
+			class="above"
 			title={`Only ${ticket.issueType}s`}
 			onclick={() => ontoggle("issueType", ticket.issueType)}
 		>
@@ -33,12 +37,15 @@ let {
 			<span class="priority">{ticket.priority}</span>
 		{/if}
 	</span>
-	<span class="title">{ticket.title}</span>
+	<button type="button" class="open" data-row onclick={onopen}>
+		<span class="title">{ticket.title}</span>
+	</button>
 	<span class="foot">
 		<span class="who">
 			{#if ticket.assignee}
 				<button
 					type="button"
+					class="above"
 					onclick={() => ontoggle("assignee", ticket.assignee ?? "")}
 				>
 					{ticket.assignee}
@@ -47,12 +54,13 @@ let {
 				Unassigned
 			{/if}
 		</span>
-		<IssueWorktreeButton {worktree} {onact} />
+		<span class="above"><IssueWorktreeButton {worktree} {onact} /></span>
 	</span>
 </li>
 
 <style>
 .card {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-1_5);
@@ -63,8 +71,12 @@ let {
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
 }
-.card:hover {
+.card:hover,
+.card:has(.open:focus-visible) {
 	background: var(--color-hover);
+}
+.card:has(.open:focus-visible) {
+	border-color: var(--color-focus);
 }
 .head,
 .foot {
@@ -75,6 +87,19 @@ let {
 .head button {
 	display: flex;
 	outline-color: var(--color-focus);
+}
+/* The whole card is the title's button; the other buttons sit above it. */
+.open {
+	text-align: left;
+	outline: none;
+}
+.open::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+.above {
+	position: relative;
 }
 .mono {
 	font-family: var(--font-mono);

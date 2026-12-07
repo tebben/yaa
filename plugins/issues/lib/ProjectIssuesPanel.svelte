@@ -5,12 +5,14 @@ import type { ProjectPanelProps } from "@yaa/plugin-api/ui";
 import { Icon, IssueAbsence, Segmented, TextField } from "@yaa/ui";
 import { untrack } from "svelte";
 
+import IssueDetails from "./IssueDetails.svelte";
 import IssueRow from "./IssueRow.svelte";
 import { createProjectIssues } from "./project-issues.svelte.ts";
 
 // The project's issues of its tracker: open or closed, with the host's counts,
-// narrowed by text or by what a row's label or person names. A row starts a
-// worktree from the issue, or opens the one that has it.
+// narrowed by text or by what a row's label or person names. A row opens the
+// issue's details; its button starts a worktree from the issue, or opens the
+// one that has it.
 let { panel }: ProjectPanelProps = $props();
 const issues = createProjectIssues(untrack(() => panel));
 const options = $derived([
@@ -18,7 +20,7 @@ const options = $derived([
 	{ value: "closed", label: `Closed ${issues.counts?.closed ?? ""}`.trim() },
 ]);
 const facets = $derived(
-	(["label", "assignee", "author"] as const).flatMap((facet) => {
+	(["label", "assignee"] as const).flatMap((facet) => {
 		const value = issues.filter[facet];
 		return value === undefined ? [] : [{ facet, value }];
 	}),
@@ -70,6 +72,7 @@ const facets = $derived(
 				<IssueRow
 					issue={row.issue}
 					worktree={row.worktree}
+					onopen={() => issues.open(row.issue.key)}
 					onact={() => issues.act(row)}
 					ontoggle={issues.toggle}
 				/>
@@ -80,6 +83,17 @@ const facets = $derived(
 		{#if issues.problem}
 			<p class="problem" role="alert">{issues.problem}</p>
 		{/if}
+	{/if}
+	{#if issues.opened}
+		{#key issues.opened.key}
+			<IssueDetails
+				{panel}
+				issueKey={issues.opened.key}
+				worktree={issues.opened.worktree}
+				onact={issues.actOnOpened}
+				onclose={issues.close}
+			/>
+		{/key}
 	{/if}
 </section>
 

@@ -1,37 +1,37 @@
 <script lang="ts">
 import { Button, TextArea, TextField } from "@yaa/ui";
-import type { createIssuePanel } from "./issue-panel.svelte.ts";
+import type { Issue } from "./issue.svelte.ts";
 
 // The title and the description, which are markdown, to change.
-let { issues }: { issues: ReturnType<typeof createIssuePanel> } = $props();
+let { issue }: { issue: Issue } = $props();
 </script>
 
 <form
 	class="editor"
 	onsubmit={(event) => {
 		event.preventDefault();
-		issues.save();
+		issue.save();
 	}}
 >
 	<TextField
 		placeholder="Title"
 		aria-label="Title"
-		bind:value={() => issues.title, (text) => (issues.title = text ?? "")}
+		bind:value={() => issue.title, (text) => (issue.title = text ?? "")}
 	/>
 	<TextArea
 		placeholder="Description, in markdown"
 		aria-label="Description"
 		bind:value={
-			() => issues.description,
-			(text) => (issues.description = text ?? "")
+			() => issue.description,
+			(text) => (issue.description = text ?? "")
 		}
 	/>
 	<div class="buttons">
-		<Button variant="ghost" onclick={issues.cancelEdit}>Cancel</Button>
+		<Button variant="ghost" onclick={issue.cancelEdit}>Cancel</Button>
 		<Button
 			type="submit"
 			variant="primary"
-			disabled={issues.busy || issues.title.trim() === ""}
+			disabled={issue.busy || issue.title.trim() === ""}
 			>Save</Button
 		>
 	</div>

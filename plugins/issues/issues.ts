@@ -1,13 +1,14 @@
 import type { IssueSummary } from "@yaa/contracts/issue-tracker";
 
 // What narrows the issues the overview panel lists: words of text, and a
-// label, assignee or author clicked in a row.
+// label or assignee clicked in a row.
 export type IssueFilter = {
 	query: string;
 	label?: string | undefined;
 	assignee?: string | undefined;
-	author?: string | undefined;
 };
+
+export type IssueFacet = "label" | "assignee";
 
 type Filtered = Pick<
 	IssueSummary,
@@ -15,14 +16,13 @@ type Filtered = Pick<
 >;
 
 // Whether every word typed is in the issue's key, title, labels, assignee or
-// author, ignoring case, and the clicked label, assignee and author are its.
+// author, ignoring case, and the clicked label and assignee are its.
 export const matchesIssue = (
 	issue: Filtered,
-	{ query, label, assignee, author }: IssueFilter,
+	{ query, label, assignee }: IssueFilter,
 ): boolean => {
 	if (label !== undefined && !issue.labels.includes(label)) return false;
 	if (assignee !== undefined && issue.assignee !== assignee) return false;
-	if (author !== undefined && issue.author !== author) return false;
 	const haystack = [
 		issue.key,
 		`#${issue.key}`,

@@ -4,14 +4,15 @@ import {
 	type RequestBadge as RequestBadgeInfo,
 	requestLabel,
 } from "@yaa/contracts/change-requests";
+import { type IssueRef, issueLabel } from "@yaa/contracts/issue-tracker";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import { RequestBadge } from "@yaa/ui";
 import { stateBadges, stateHint } from "../worktree-state.ts";
 import BranchGraph from "./BranchGraph.svelte";
 import RowAction from "./RowAction.svelte";
 
-// A worktree in the project tree: its node in the branch graph and its
-// branch. The main checkout is marked as the default branch and cannot be
+// A worktree in the project tree: its node in the branch graph, its branch
+// and the key of the issue it was started from. The main checkout is marked as the default branch and cannot be
 // finished. A worktree under way, being created or finished, cannot be
 // selected.
 let {
@@ -23,6 +24,7 @@ let {
 	busy,
 	state,
 	badge,
+	issue,
 	onselect,
 	onfinish,
 }: {
@@ -35,6 +37,8 @@ let {
 	state?: WorktreeState;
 	// The worktree's change request, if it has one.
 	badge?: RequestBadgeInfo | undefined;
+	// The issue the worktree was started from, if it was.
+	issue?: IssueRef | undefined;
 	onselect?: () => void;
 	onfinish?: (() => void) | undefined;
 } = $props();
@@ -67,6 +71,13 @@ let {
 		     smaller one has no line height, so the branch stays where it is. -->
 		<span class="flex min-w-0 flex-1 items-baseline gap-2">
 			<span class="truncate">{branch}</span>
+			{#if issue}
+				<span
+					class="ml-auto shrink-0 text-xs leading-none text-text-muted"
+					title="Started from {issueLabel(issue.key)}: {issue.title}"
+					>{issueLabel(issue.key)}</span
+				>
+			{/if}
 			{#if main}
 				<span class="ml-auto font-sans text-xs leading-none text-text-muted"
 					>default</span

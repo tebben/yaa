@@ -128,6 +128,14 @@ Mockups `PullRequests.png` and `PullRequestsAround.png`. The words are the host'
 - **After a merge:** the panel shows the merged pill and one primary button, Finish worktree. The app also shows a card above the footer, in the leader menu's style, with Finish worktree and Not now; it stays until one is chosen and does not take the keyboard.
 - **Signed out or no remote:** the panel is one centred card with an `accentSoft` icon, a sentence and Open Connectors, as the empty view is.
 
+## Issues and tickets
+Laid out as the pull request panel is, in the worktree's issue panel and in the overview's details modal alike (`docs/spec/04-connectors.md`).
+
+- **Rows** are one line, `control` plus `space.2` high, `sm`: the state icon (GitHub and GitLab: `green` dot open, `purple` check closed) or the ticket's type, the key in Geist Mono at `xs` muted, the title in `text` cut off, then labels as `pressed` chips, the sprint and the person at `xs` muted, a ticket's status pill, and the worktree button. The whole row is the open button, lit with the `yaa-row` tint when focused; the chips, people and worktree button sit above it. Narrower than about `720px` the labels, sprint and person go, so the title keeps its room; narrower than about `540px` only the icon, key, title and the button's icon stay. A board card is the open button the same way, with a `focus` line while focused.
+- **The view, in order:** the summary (icon, title on up to two lines, the state as a pill, a close button in the modal; then key, author and age at `xs`); the facts, each under a muted uppercase label (`Facts` and `Fact` in `packages/ui`), whose values are menus that change them in place: assignee and labels, or status, assignee and priority, with a ticket's sprint and labels as text; the description and comments at `sm`, with the comment box under the last comment; the foot.
+- **Foot:** as the pull request panel's: one primary button across (Work on it in the panel; New worktree, or Open and the branch, in the modal), then icon buttons: close or reopen, edit, open in the browser.
+- **Modal:** `Modal` at its `medium` size, 720px wide and at most 80% of the window high; the header and the foot stay, the body scrolls.
+
 ## Reviews (proposed)
 Mockups `ReviewAgent.png` and `ReviewPanel.png`; behaviour in `docs/spec/14-review.md`.
 

@@ -6,6 +6,7 @@ import TicketCard from "./TicketCard.svelte";
 // The tickets in a column per status, in the order of the status categories.
 let {
 	columns,
+	onopen,
 	onact,
 	ontoggle,
 }: {
@@ -15,6 +16,7 @@ let {
 			worktree: { id: string; branch: string } | undefined;
 		}[];
 	})[];
+	onopen: (key: string) => void;
 	onact: (row: {
 		ticket: JiraIssueSummary;
 		worktree?: { id: string } | undefined;
@@ -36,6 +38,7 @@ let {
 					<TicketCard
 						ticket={row.ticket}
 						worktree={row.worktree}
+						onopen={() => onopen(row.ticket.key)}
 						onact={() => onact(row)}
 						{ontoggle}
 					/>

@@ -18,11 +18,13 @@ import type { Facet } from "../board.ts";
 import Board from "./Board.svelte";
 import { createProjectJira } from "./project-jira.svelte.ts";
 import StatusStrip from "./StatusStrip.svelte";
+import TicketDetails from "./TicketDetails.svelte";
 import TicketRow from "./TicketRow.svelte";
 
 // The project's Jira tickets: a list or a board, with the statuses as
 // switches, narrowed by text or by the person, type or sprint a ticket
-// names. A ticket starts a worktree, or opens the one that has it.
+// names. A ticket opens its details; its button starts a worktree, or opens
+// the one that has it.
 let { panel }: ProjectPanelProps = $props();
 const jira = createProjectJira(untrack(() => panel));
 const views = [
@@ -104,7 +106,12 @@ const facets = $derived(
 		</div>
 		<StatusStrip statuses={jira.statuses} ontoggle={jira.toggleStatus} />
 		{#if jira.view === "board"}
-			<Board columns={jira.columns} onact={jira.act} ontoggle={jira.toggle} />
+			<Board
+				columns={jira.columns}
+				onopen={jira.open}
+				onact={jira.act}
+				ontoggle={jira.toggle}
+			/>
 		{:else}
 			<ul>
 				{#each jira.columns as column (column.name)}
@@ -112,6 +119,7 @@ const facets = $derived(
 						<TicketRow
 							ticket={row.ticket}
 							worktree={row.worktree}
+							onopen={() => jira.open(row.ticket.key)}
 							onact={() => jira.act(row)}
 							ontoggle={jira.toggle}
 						/>
@@ -124,6 +132,17 @@ const facets = $derived(
 		{#if jira.problem}
 			<p class="problem" role="alert">{jira.problem}</p>
 		{/if}
+	{/if}
+	{#if jira.opened}
+		{#key jira.opened.key}
+			<TicketDetails
+				{panel}
+				ticketKey={jira.opened.key}
+				worktree={jira.opened.worktree}
+				onact={jira.actOnOpened}
+				onclose={jira.close}
+			/>
+		{/key}
 	{/if}
 </section>
 

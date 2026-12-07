@@ -4,6 +4,7 @@ import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
 import { Select } from "bits-ui";
 import Icon from "./Icon.svelte";
 import type { Option } from "./option.ts";
+import { portalTarget } from "./portal-target.ts";
 
 // A choice from a list that opens under it.
 let {
@@ -24,6 +25,7 @@ let {
 } = $props();
 
 const selected = $derived(options.find((option) => option.value === value));
+let trigger = $state<HTMLElement | null>(null);
 </script>
 
 <Select.Root
@@ -34,6 +36,7 @@ const selected = $derived(options.find((option) => option.value === value));
 	onValueChange={onchange}
 >
 	<Select.Trigger
+		bind:ref={trigger}
 		aria-label={label}
 		class="inline-flex h-control w-full max-w-field items-center justify-between gap-2 rounded-control border border-border-strong bg-raised px-2 text-text outline-focus hover:bg-hover focus-visible:outline-1 disabled:opacity-50"
 	>
@@ -42,7 +45,7 @@ const selected = $derived(options.find((option) => option.value === value));
 		>
 		<Icon icon={ChevronsUpDown} class="size-3.5 text-text-muted" />
 	</Select.Trigger>
-	<Select.Portal>
+	<Select.Portal to={portalTarget(trigger)}>
 		<Select.Content
 			sideOffset={4}
 			class="z-50 max-h-(--bits-select-content-available-height) w-(--bits-select-anchor-width) overflow-y-auto rounded-control border border-border-strong bg-overlay p-1 shadow-overlay"

@@ -4,12 +4,21 @@ import type { Attachment } from "svelte/attachments";
 
 // A dialog over the whole window, in the browser's top layer, that traps
 // focus, closes on Esc or a press on the backdrop and gives focus back to
-// where it was.
+// where it was. The app runs no command while it is open; Esc first closes a
+// menu open in it. A `large` one scrolls as a whole; a `medium` one, for reading
+// one thing, is at most 80% of the window high and its content lays itself
+// out in that height, scrolling a part of its own.
 let {
 	label,
+	size = "large",
 	onclose,
 	children,
-}: { label: string; onclose: () => void; children: Snippet } = $props();
+}: {
+	label: string;
+	size?: "large" | "medium";
+	onclose: () => void;
+	children: Snippet;
+} = $props();
 
 const open: Attachment<HTMLDialogElement> = (dialog) => {
 	dialog.showModal();
@@ -18,11 +27,10 @@ const open: Attachment<HTMLDialogElement> = (dialog) => {
 </script>
 
 <dialog
-	class="modal"
+	class={["modal", size]}
 	aria-label={label}
 	{@attach open}
 	{onclose}
-	onkeydown={(event) => event.stopPropagation()}
 	onpointerdown={(event) => {
 		if (event.target === event.currentTarget) onclose();
 	}}
@@ -43,6 +51,16 @@ const open: Attachment<HTMLDialogElement> = (dialog) => {
 	box-shadow: var(--shadow-overlay);
 	color: var(--color-text);
 	outline: none;
+}
+.modal.medium {
+	width: min(45rem, calc(100% - 2 * var(--spacing-modal-inset)));
+	max-height: min(80%, calc(100% - 2 * var(--spacing-modal-inset)));
+	overflow: hidden;
+}
+/* Only while open: the browser hides a closed dialog by its display. */
+.modal.medium[open] {
+	display: flex;
+	flex-direction: column;
 }
 .modal::backdrop {
 	background: color-mix(in srgb, var(--color-chrome) 60%, transparent);
