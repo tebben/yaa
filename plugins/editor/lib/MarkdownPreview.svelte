@@ -86,6 +86,7 @@ const goTo = (id: string) =>
 }
 .preview {
 	flex-direction: column;
+	min-width: 0;
 }
 .body {
 	min-width: 0;
