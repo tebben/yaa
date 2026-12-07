@@ -58,6 +58,9 @@ export type Worktrees = {
 	reopen(id: string): { problem?: string };
 	// Without a mode the worktree follows the default.
 	setPermissionMode(id: string, mode: PermissionMode | undefined): void;
+	// The worktrees whose folder is being removed: still listed, but no
+	// longer in use, so nothing watches or runs in a folder as it goes.
+	leaving(): ReadonlySet<string>;
 	onChange(listener: () => void): void;
 };
 
@@ -117,6 +120,7 @@ export const createWorktrees = ({
 		"UPDATE worktrees SET permission_mode = ? WHERE id = ?",
 	);
 	const listeners = new Set<() => void>();
+	const leaving = new Set<string>();
 	const changed = () => {
 		for (const listener of listeners) listener();
 	};
@@ -353,6 +357,10 @@ export const createWorktrees = ({
 			} else {
 				await steps.stop(id);
 			}
+			// Out of use before git deletes the folder, or watching it would
+			// report every file as it goes.
+			leaving.add(id);
+			changed();
 			try {
 				// A folder removed outside yaa leaves git a record to prune.
 				await git.shared(
@@ -362,8 +370,11 @@ export const createWorktrees = ({
 						: ["worktree", "prune"],
 				);
 			} catch (error) {
+				leaving.delete(id);
+				changed();
 				return { problem: errorMessage(error) };
 			}
+			leaving.delete(id);
 			forget();
 			if (action === "remove") return {};
 			try {
@@ -406,6 +417,7 @@ export const createWorktrees = ({
 			}
 			changed();
 		},
+		leaving: () => leaving,
 		onChange(listener) {
 			listeners.add(listener);
 		},

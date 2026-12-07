@@ -324,14 +324,18 @@ export const startCore = ({
 			log.warn("deleting unused artifacts failed", errorData(error));
 		});
 	void sweepArtifacts();
-	// A finished or settled worktree, or one of a removed project, is watched
-	// no longer, and its agents and terminals end. Only a settled one keeps
-	// its chats, and with them their artifacts.
+	// A finished or settled worktree, one whose folder is being removed, or
+	// one of a removed project, is watched no longer, and its agents and
+	// terminals end. Only a settled or leaving one keeps its chats, and with
+	// them their artifacts.
 	const dropGone = () => {
 		const all = allWorktrees();
+		const leaving = worktrees.leaving();
 		const listed = new Set(all.map(({ id }) => id));
 		const inUse = new Set(
-			all.flatMap(({ id, settled }) => (settled ? [] : [id])),
+			all.flatMap(({ id, settled }) =>
+				settled || leaving.has(id) ? [] : [id],
+			),
 		);
 		watches.keep(inUse);
 		agents.keep({ listed, inUse });
