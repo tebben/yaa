@@ -5,3 +5,11 @@
 	margin-inline: auto;
 	padding: var(--spacing-4);
 }
+
+.yaa-markdown :is(th, td) {
+	overflow-wrap: anywhere;
+}
+
+.yaa-markdown td code {
+	white-space: normal;
+}
