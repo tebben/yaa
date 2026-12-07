@@ -7,7 +7,8 @@ import { stateBadges, stateHint } from "../worktree-state.ts";
 import type { MatchedRow } from "./switch-rows.ts";
 
 // One line of the switcher, in fixed columns: number, state, project,
-// branch, reason and age.
+// branch, reason and age. A project's row has its worktree count in the
+// branch's column.
 let {
 	matched,
 	number,
@@ -57,7 +58,12 @@ const intoView: Attachment<HTMLElement> = (node) =>
 		/>
 		<span class="sr-only">{stateBadges[row.state].label}:</span>
 	</span>
-	<span class="w-switcher-project shrink-0 truncate text-text-soft">
+	<span
+		class={[
+			"w-switcher-project shrink-0 truncate",
+			row.worktree ? "text-text-soft" : "text-text",
+		]}
+	>
 		<Highlight text={row.project.name} spans={positionSpans(matched.project)} />
 	</span>
 	{#if row.worktree}
@@ -68,8 +74,8 @@ const intoView: Attachment<HTMLElement> = (node) =>
 			/>
 		</span>
 	{:else}
-		<span class="w-switcher-branch shrink-0 truncate text-text-muted"
-			>Overview</span
+		<span class="w-switcher-branch shrink-0 truncate text-sm text-text-muted"
+			>{row.worktrees === 1 ? "1 worktree" : `${row.worktrees} worktrees`}</span
 		>
 	{/if}
 	<span

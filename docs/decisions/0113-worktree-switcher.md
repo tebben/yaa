@@ -8,7 +8,7 @@ Decision:
 - One overlay, Switch worktree, is both the inbox and the switcher. It lists every worktree in use, in all projects, but the one you are in: what waits on you first, then what runs, then the rest by your last visit. With about ten active worktrees, sorting is enough.
 - **Waiting on you** means Needs attention, Error, Unread reply and Ready to finish. Ready to finish counts, since it also waits for you to act, so it sorts with the others and counts in the rail badge, the footer and a folded project's badge.
 - The overlay is a layer of the app, as the palette is, not the palette's item list: rows, number keys and the hidden filter don't fit that list. It shares the palette's fuzzy matching only.
-- One line per row, in fixed columns: number, state, project, branch, reason, age. The groups are told apart by a thin rule, with no headers.
+- One line per row, in fixed columns: number, state, project, branch, reason, age. The groups follow one another with no headers and no rule between them; the state icons tell them apart.
 - No filter at first: Enter opens the first row and 1 to 9 open a row. `/` shows a filter that matches project and branch only, not the reason, so a typed branch name finds the branch and not a message that mentions it.
 - The same overlay switches projects: Switch project lists each project's overview, the one on screen left out, ordered by its most urgent worktree.
 - Keys follow the leader menu's groups: `w w` opens Switch worktree and `p p` opens Switch project, doubling the group's letter for its main thing, as `g g` and `t t` do. A separate "quick switch" group (`q w`, `q p`, `q s`) was rejected: it takes as many keys and splits the worktree and project keys over two groups. Sections already have `tab g` and `tab tab`.

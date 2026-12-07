@@ -3,8 +3,8 @@ import { Kbd } from "@yaa/ui";
 import SwitchRow from "./SwitchRow.svelte";
 import { NUMBERED, type SwitcherController } from "./switcher.svelte.ts";
 
-// The open switcher over the window: one line per worktree or project, a thin
-// rule between the groups, and the filter while `/` shows it.
+// The open switcher over the window: one line per worktree or project, in
+// the groups' order, and the filter while `/` shows it.
 let { switcher }: { switcher: SwitcherController } = $props();
 
 const title = $derived(
@@ -59,12 +59,6 @@ const title = $derived(
 				aria-label={title}
 			>
 				{#each switcher.rows as matched, index (matched.row.id)}
-					{@const previous = switcher.rows[index - 1]}
-					{#if !switcher.filtering &&
-						previous &&
-						previous.row.group !== matched.row.group}
-						<hr class="mx-2 my-1 border-border">
-					{/if}
 					<SwitchRow
 						{matched}
 						number={index < NUMBERED ? index + 1 : undefined}

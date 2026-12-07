@@ -53,6 +53,8 @@ export type SwitchRow = {
 	id: string;
 	project: Project;
 	worktree?: Worktree;
+	// A project's row: how many of its worktrees are in use.
+	worktrees?: number;
 	state: WorktreeState;
 	group: SwitchGroup;
 	// What the age counts from: when it began to wait or run, or the last visit.
@@ -144,6 +146,7 @@ export const projectRows = (
 					project,
 					state: group === "recent" ? "idle" : (first?.state ?? "idle"),
 					group,
+					worktrees: project.worktrees.filter(({ settled }) => !settled).length,
 					...(since !== undefined && { since }),
 					...(counts.length > 0 && { reason: counts.join(", ") }),
 				},

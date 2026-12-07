@@ -93,8 +93,18 @@ describe("the worktree switcher's rows", () => {
 
 	it("lists projects by their most urgent worktree, with counts", () => {
 		expect(projectRows(source, undefined)).toMatchObject([
-			{ id: "api", state: "attention", reason: "2 waiting, 1 running" },
-			{ id: "yaa", state: "attention", reason: "2 waiting, 1 running" },
+			{
+				id: "api",
+				state: "attention",
+				reason: "2 waiting, 1 running",
+				worktrees: 4,
+			},
+			{
+				id: "yaa",
+				state: "attention",
+				reason: "2 waiting, 1 running",
+				worktrees: 5,
+			},
 		]);
 		const quiet = { ...source, states: {}, details: {} };
 		expect(projectRows(quiet, "api")).toMatchObject([
