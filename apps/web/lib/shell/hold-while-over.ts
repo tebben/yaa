@@ -7,7 +7,9 @@ import type { Attachment } from "svelte/attachments";
 export const holdWhileOver =
 	(hold: (held: boolean) => void): Attachment<HTMLElement> =>
 	(element) => {
-		let over = false;
+		// The pointer may be on it already, as when it shows under a pointer
+		// that has not moved.
+		let over = element.matches(":hover");
 		let focused = element.contains(document.activeElement);
 		const update = () => hold(over || focused);
 		const enter = () => {

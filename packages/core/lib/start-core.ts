@@ -589,6 +589,7 @@ export const startCore = ({
 		generate,
 		agentContext,
 		log,
+		rendererLog: createLogger(write, "renderer"),
 		recentLogs,
 		settings,
 		keybindings,

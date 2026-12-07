@@ -15,13 +15,13 @@ import { stoppedText } from "./stopped-text.ts";
 // Laid out as VS Code's status bar is. At the left, what is being worked on:
 // the selected project's git status as one group (the branch checked out, how
 // far it is ahead of and behind its upstream, and the uncommitted changes),
-// then the plugins' items for that side. At the right, status: the last
-// failure, such as an unreachable core or a command that failed, news, such as
-// of an update, the plugins' items and the open worktree's state.
+// then the plugins' items for that side. At the right, status: a failure,
+// such as an unreachable core or a command that failed, news, such as of an
+// update, the plugins' items and the open worktree's state.
 let {
 	status,
 	state,
-	message,
+	failure,
 	notice,
 	onholdnotice,
 	onaction,
@@ -30,7 +30,7 @@ let {
 }: {
 	status: BranchStatus | undefined;
 	state: WorktreeState | undefined;
-	message: string | undefined;
+	failure: Snippet;
 	notice: UpdateNotice | undefined;
 	// The pointer or focus is on the notice, or has left it.
 	onholdnotice: (held: boolean) => void;
@@ -68,7 +68,9 @@ let {
 		</span>
 	{/if}
 	{@render items("left")}
-	<span class="ml-auto truncate text-state-error">{message}</span>
+	<!-- Takes only the room left over, so a long failure never squeezes the
+	     branch or the plugins' items. -->
+	<span class="flex min-w-0 flex-1 justify-end">{@render failure()}</span>
 	{#if notice}
 		{@const action = notice.action}
 		<span

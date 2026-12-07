@@ -5,7 +5,7 @@ import { connectorEvents, connectorRequests } from "./connector-protocol.ts";
 import { gitEvents, gitRequests } from "./git-protocol.ts";
 import { keybindingsState } from "./keybindings.ts";
 import { defineProtocol } from "./lib/define.ts";
-import { numberedLogRecord } from "./log.ts";
+import { logLevel, numberedLogRecord } from "./log.ts";
 import { menuWidth } from "./menu.ts";
 import { pluginEvent } from "./plugin-host-protocol.ts";
 import { pluginId } from "./plugin-manifest.ts";
@@ -43,6 +43,11 @@ export const coreProtocol = defineProtocol({
 				records: z.array(numberedLogRecord),
 				next: z.number(),
 			}),
+		},
+		// A line from the renderer, logged with its source.
+		"logs.write": {
+			params: z.object({ level: logLevel, message: z.string() }),
+			result: z.object({}),
 		},
 		"settings.get": { params: z.object({}), result: settingsState },
 		// Writes one setting to settings.json; its default takes it out. Rejects

@@ -20,7 +20,11 @@ import {
 
 type ProjectsOptions = {
 	client: CoreClient;
-	report(message: string): void;
+	// A failure, keyed by what failed when a later success clears it.
+	report(message: string, key?: string): void;
+	clear(key: string): void;
+	// What failed without the user asking, such as reading the status again.
+	log(message: string): void;
 	// A worktree is about to show, so its dock can load.
 	opening(worktree: string, project: string): void;
 	// A project's overview is about to show, so its dock can load.
@@ -34,6 +38,8 @@ type ProjectsOptions = {
 export const createProjects = ({
 	client,
 	report,
+	clear,
+	log,
 	opening,
 	openingOverview,
 	listed,
@@ -119,9 +125,18 @@ export const createProjects = ({
 	};
 
 	const readStatus = (id: string) => {
-		client.request("worktrees.status", { id }).then((value) => {
-			if (place?.worktree === id) status = { id, value };
-		}, fail);
+		client.request("worktrees.status", { id }).then(
+			(value) => {
+				if (place?.worktree === id) status = { id, value };
+			},
+			(reason: unknown) => {
+				// The footer shows no status rather than an old one.
+				if (status?.id === id) status = undefined;
+				log(
+					`Reading the status of worktree ${id} failed: ${errorMessage(reason)}`,
+				);
+			},
+		);
 	};
 	// Sent while a view watches the worktree, as the git panel does.
 	client.subscribe("files.changed", ({ worktree }) => {
@@ -291,11 +306,19 @@ export const createProjects = ({
 				.then(({ path }) =>
 					path === null ? undefined : client.request("projects.add", { path }),
 				)
-				.then((result) => {
-					if (result === undefined) return;
-					if ("problem" in result) report(result.problem);
-					else go({ project: result.project.id });
-				}, fail);
+				.then(
+					(result) => {
+						if (result === undefined) return;
+						if ("problem" in result) {
+							report(result.problem, "project.add");
+							return;
+						}
+						clear("project.add");
+						go({ project: result.project.id });
+					},
+					(reason: unknown) =>
+						report(`Projects: ${errorMessage(reason)}`, "project.add"),
+				);
 		},
 		watch(listener: (state: SectionProjectsState) => void): Disposable {
 			listeners.add(listener);

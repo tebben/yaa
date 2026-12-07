@@ -26,7 +26,9 @@ type WorktreesOptions = {
 	// Brings the issue panel of a worktree just started from an issue into
 	// view, so the issue is in sight from the start.
 	showIssue(project: string, worktree: string): void;
-	report(message: string): void;
+	// A failure, keyed by what failed when a later success clears it.
+	report(message: string, key?: string): void;
+	clear(key: string): void;
 };
 
 const settings = z.object(coreSettings);
@@ -44,6 +46,7 @@ export const createWorktrees = ({
 	lookupIssue,
 	showIssue,
 	report,
+	clear,
 }: WorktreesOptions) => {
 	let defaultMode = coreSettings["agents.permissionMode"].parse(undefined);
 	let creating = $state.raw<readonly Pending[]>([]);
@@ -72,16 +75,21 @@ export const createWorktrees = ({
 		opened?: (worktree: string) => void,
 	) => {
 		const pending = { project, branch };
+		const key = `worktree.create:${project}:${branch}`;
 		creating = [...creating, pending];
 		request
-			.then((result) => {
-				if ("problem" in result) {
-					report(result.problem);
-					return;
-				}
-				projects.go({ project, worktree: result.worktree.id });
-				opened?.(result.worktree.id);
-			}, fail)
+			.then(
+				(result) => {
+					if ("problem" in result) {
+						report(result.problem, key);
+						return;
+					}
+					clear(key);
+					projects.go({ project, worktree: result.worktree.id });
+					opened?.(result.worktree.id);
+				},
+				(reason: unknown) => report(`Worktrees: ${errorMessage(reason)}`, key),
+			)
 			.finally(() => {
 				creating = creating.filter((item) => item !== pending);
 			});
@@ -297,15 +305,21 @@ export const createWorktrees = ({
 						accept(action, force) {
 							finishing = new Set([...finishing, id]);
 							const wasOpen = projects.place?.worktree === id;
+							const key = `worktree.finish:${id}`;
 							client
 								.request("worktrees.finish", { id, action, force })
-								.then(({ problem }) => {
-									if (problem !== undefined) report(problem);
-									const main = found.worktrees[0];
-									if (wasOpen && main && projects.worktree === undefined) {
-										projects.go({ project, worktree: main.id });
-									}
-								}, fail)
+								.then(
+									({ problem }) => {
+										if (problem === undefined) clear(key);
+										else report(problem, key);
+										const main = found.worktrees[0];
+										if (wasOpen && main && projects.worktree === undefined) {
+											projects.go({ project, worktree: main.id });
+										}
+									},
+									(reason: unknown) =>
+										report(`Worktrees: ${errorMessage(reason)}`, key),
+								)
 								.finally(() => {
 									const next = new Set(finishing);
 									next.delete(id);

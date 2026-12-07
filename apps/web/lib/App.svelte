@@ -16,7 +16,13 @@ import { ProjectMenu } from "./projects/index.ts";
 import { FinishOffer } from "./requests/index.ts";
 import type { SectionItem } from "./sections/index.ts";
 import { SettingsMenu, SettingsScreen } from "./settings/index.ts";
-import { Footer, Header, LeftMenu, LeftNav } from "./shell/index.ts";
+import {
+	Footer,
+	FooterFailure,
+	Header,
+	LeftMenu,
+	LeftNav,
+} from "./shell/index.ts";
 import { ViewBar } from "./views/index.ts";
 import type { Workbench } from "./workbench.svelte.ts";
 
@@ -174,12 +180,24 @@ const sectionShortcut = (section: SectionItem) =>
 		<Footer
 			status={projects.status}
 			state={projects.worktree && projects.stateOf(projects.worktree.id)}
-			message={workbench.failure}
 			notice={workbench.notice}
 			onholdnotice={workbench.views.holdUndo}
 			onaction={commands.run}
 			region={regions.region("footer", "horizontal")}
 		>
+			{#snippet failure()}
+				{@const { failures } = workbench}
+				{@const shown = failures.shown}
+				{#if shown}
+					<FooterFailure
+						failure={shown.failure}
+						others={shown.others}
+						onhold={failures.holdShown}
+						ondismiss={failures.dismiss}
+						onlist={() => commands.run("failures.show")}
+					/>
+				{/if}
+			{/snippet}
 			{#snippet items(side)}
 				{@const worktree = projects.worktree?.id}
 				{#if worktree !== undefined}
