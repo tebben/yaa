@@ -19,6 +19,7 @@ Agent CLIs are good at running agents. Around them you still need an editor, git
 ## What you get
 - **Worktrees first.** Each task has its own branch, chats, editor tabs and terminals. Agents keep working while you are elsewhere, and one key takes you to the next one that needs you.
 - **Your agents.** Claude Code, GitHub Copilot CLI and Antigravity CLI, in one chat interface, will add more.
+- **Artifacts.** Reports, mockups, charts, slide decks, diagrams and PDFs an agent makes show up in the chat and open in the editor, instead of as a path in `/tmp`. Pages run offline in a sandbox, and each new version replaces the old one in its tab.
 - **Issues and pull requests.** GitHub, GitLab and Jira Cloud. Start a worktree from a ticket, follow the checks and merge.
 - **Code tools.** Monaco editor with optional vim keys, terminal, git panel and commit graph, conflict resolution, and text search with ripgrep.
 - **Review.** Comment on lines and send the comments to the agent, or let an agent review a branch and publish the findings you agree with.

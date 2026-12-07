@@ -3,10 +3,10 @@ import type { ComponentProps } from "svelte";
 import ActivityLine from "./ActivityLine.svelte";
 import AttachmentChip from "./AttachmentChip.svelte";
 import { activityLabel } from "./agent-status.ts";
+import ChatShelf from "./ChatShelf.svelte";
 import ComposerBar from "./ComposerBar.svelte";
 import type { ChatPanelController } from "./chat-panel.svelte.ts";
 import type { Composer } from "./composer.svelte.ts";
-import EditedFiles from "./EditedFiles.svelte";
 import QueueStrip from "./QueueStrip.svelte";
 import Suggestions from "./Suggestions.svelte";
 import type { Transcript } from "./transcript.ts";
@@ -17,7 +17,10 @@ let {
 	composer,
 	transcript,
 	edited,
+	artifacts,
 	onreview,
+	onopen,
+	onkeep,
 	pickers,
 	keys,
 	onmenu,
@@ -27,7 +30,10 @@ let {
 	composer: Composer;
 	transcript: Transcript;
 	edited: ChatPanelController["edited"];
+	artifacts: ChatPanelController["artifacts"];
 	onreview: ChatPanelController["review"];
+	onopen: ComponentProps<typeof ChatShelf>["onopen"];
+	onkeep: ComponentProps<typeof ChatShelf>["onkeep"];
 	pickers: ChatPanelController["pickers"];
 	keys: ComponentProps<typeof ComposerBar>["keys"];
 	onmenu: ChatPanelController["menuChange"];
@@ -58,7 +64,7 @@ const activity = $derived(activityLabel(transcript));
 			{#if activity !== undefined}
 				<ActivityLine label={activity} />
 			{/if}
-			<EditedFiles files={edited} {onreview} />
+			<ChatShelf {artifacts} files={edited} {onopen} {onkeep} {onreview} />
 			<QueueStrip
 				queued={composer.queued}
 				steering={transcript.steering && transcript.running}

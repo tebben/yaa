@@ -63,6 +63,8 @@ export type TranscriptItem = {
 			kind: "stopped";
 			reason: Event<"turn.end">["stopReason"] | "interrupted";
 	  }
+	// A version of an artifact the agent published.
+	| { kind: "artifact"; artifact: Event<"artifact"> }
 	// The agent started again for the chat.
 	| { kind: "resumed" }
 	| { kind: "error"; message: string }
@@ -377,6 +379,9 @@ const apply = (draft: Draft, event: AgentEvent) => {
 		case "error":
 			endTurn(draft);
 			items.push({ key, at, until: at, kind: "error", message: event.message });
+			break;
+		case "artifact":
+			items.push({ key, at, until: at, kind: "artifact", artifact: event });
 			break;
 		case "title":
 			draft.title = event.title;

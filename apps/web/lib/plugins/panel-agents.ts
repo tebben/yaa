@@ -119,4 +119,7 @@ export const createPanelAgents = ({
 			answer,
 		});
 	},
+	async keepArtifact(sessionId, path) {
+		await client.request("agent.keepArtifact", { sessionId, path });
+	},
 });

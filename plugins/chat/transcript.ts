@@ -13,6 +13,7 @@ export {
 	toolState,
 } from "./lib/activity.ts";
 export { activityLabel, isWorking } from "./lib/agent-status.ts";
+export { type ChatArtifacts, chatArtifacts } from "./lib/chat-artifacts.ts";
 export {
 	type ChatStatus,
 	chatStatus,

@@ -33,6 +33,7 @@
 		"./plugin-ui": "./plugin-ui.ts",
 		"./plugins": "./plugins.ts",
 		"./app-urls": "./app-urls.ts",
+		"./artifacts": "./artifacts.ts",
 		"./dev-instance": "./dev-instance.ts",
 		"./errors": "./errors.ts",
 		"./port-pair": "./port-pair.ts",

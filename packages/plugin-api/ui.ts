@@ -339,6 +339,9 @@ export type PanelAgents = {
 		requestId: string,
 		answer: QuestionAnswer,
 	): Promise<void>;
+	// Publishes a file the chat's agent wrote outside the worktree as an
+	// artifact of the chat; rejects for a path it did not write.
+	keepArtifact(sessionId: string, path: string): Promise<void>;
 };
 
 // What a panel shows a terminal on.

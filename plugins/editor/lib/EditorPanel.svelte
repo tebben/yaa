@@ -2,6 +2,7 @@
 import type { PanelProps } from "@yaa/plugin-api/ui";
 import { untrack } from "svelte";
 import AnnotationComposer from "./AnnotationComposer.svelte";
+import ArtifactPane from "./ArtifactPane.svelte";
 import EditorNotice from "./EditorNotice.svelte";
 import EditorTabs from "./EditorTabs.svelte";
 import { createEditorPanel } from "./editor-panel.svelte.ts";
@@ -65,6 +66,7 @@ const showsText = $derived(
 	{/if}
 	<MarkdownPane {editor} />
 	<ImagePane {editor} />
+	<ArtifactPane artifact={editor.artifact} fetch={editor.fetchImage} />
 	{#if editor.active === undefined}
 		<p class="note">
 			No file is open. Pick one in the files panel, or use Go to file.

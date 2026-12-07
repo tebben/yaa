@@ -1,4 +1,4 @@
-<script lang="ts">
+<script lang="ts" generics="T extends Tab">
 import type { Snippet } from "svelte";
 import TabClose from "./TabClose.svelte";
 import type { Tab } from "./tab.ts";
@@ -11,8 +11,8 @@ let {
 	onclose,
 	ondblclick,
 }: {
-	tab: Tab;
-	icon: Snippet<[Tab]>;
+	tab: T;
+	icon: Snippet<[T]>;
 	onselect: () => void;
 	onclose: () => void;
 	ondblclick: () => void;
