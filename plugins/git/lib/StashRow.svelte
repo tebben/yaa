@@ -27,7 +27,7 @@ const askDrop = () =>
 </script>
 
 <ListRow
-	title={`${stash.message}\n${stash.branch ?? "no branch"} · ${new Date(stash.at).toLocaleString()}`}
+	title={`${stash.message}\n${stash.branch ?? "no branch"} · ${new Date(stash.at).toLocaleString(undefined, { hourCycle: "h23" })}`}
 	aria-expanded={files !== undefined}
 	data-section="stashes"
 	data-path={stash.hash}
