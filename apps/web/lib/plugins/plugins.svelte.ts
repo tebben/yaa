@@ -473,7 +473,11 @@ export const createPlugins = ({
 	const openDocument = (worktree: string, file: OpenDocument) => {
 		if (opener === undefined || dock(worktree) === undefined) {
 			const name =
-				file.target.kind === "report" ? "the review report" : file.target.path;
+				file.target.kind === "report"
+					? "the review report"
+					: file.target.kind === "artifact"
+						? file.target.title
+						: file.target.path;
 			report(`Nothing can open ${name}`);
 			return;
 		}

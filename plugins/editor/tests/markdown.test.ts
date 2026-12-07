@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { parseMarkdown, resolveMarkdownPath } from "../markdown.ts";
+import {
+	artifactMarkdown,
+	parseMarkdown,
+	resolveMarkdownPath,
+} from "../markdown.ts";
+
+describe("artifactMarkdown", () => {
+	it("shows Markdown as it is, a diagram drawn and other text as code", () => {
+		expect(artifactMarkdown("markdown", "a.md", "# A")).toBe("# A");
+		expect(artifactMarkdown("diagram", "a.mmd", "graph TD")).toBe(
+			"```mermaid\ngraph TD\n```\n",
+		);
+		expect(artifactMarkdown("text", "a.csv", "x,y")).toBe("```csv\nx,y\n```\n");
+	});
+
+	it("fences text longer than its own backticks", () => {
+		expect(artifactMarkdown("text", "a.md.txt", "````")).toBe(
+			"`````txt\n````\n`````\n",
+		);
+	});
+});
 
 describe("Markdown preview", () => {
 	it("collects headings, images and Mermaid without loading them", () => {

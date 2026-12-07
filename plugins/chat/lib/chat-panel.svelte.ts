@@ -5,6 +5,11 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { MenuItem } from "@yaa/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { isWorking } from "./agent-status.ts";
+import {
+	createArtifactOpener,
+	type OpenArtifacts,
+} from "./artifact-opener.svelte.ts";
+import { chatArtifacts } from "./chat-artifacts.ts";
 import { createChatSeen } from "./chat-seen.svelte.ts";
 import {
 	chatStatus,
@@ -25,6 +30,7 @@ import { createTranscriptView } from "./transcript-view.svelte.ts";
 const CATEGORIES = ["permissions", "mode", "model", "thought_level"] as const;
 type Category = (typeof CATEGORIES)[number];
 const EXPAND_THINKING = "chat.expandThinking";
+const OPEN_ARTIFACTS = "chat.openArtifacts";
 
 // The chat panel: the worktree's chats, the one on screen, and the panel's
 // commands. Call while the component sets up.
@@ -60,14 +66,22 @@ export const createChatPanel = (panel: PanelContext) => {
 	const composer = createComposer({ panel, session, failed });
 	// Whether thinking shows unfolded, in every chat.
 	let expandThinking = $state(false);
+	let openArtifacts = $state<OpenArtifacts>("first");
 	panel.settings.watch((values) => {
 		expandThinking = values[EXPAND_THINKING] === true;
+		const open = values[OPEN_ARTIFACTS];
+		openArtifacts = open === "every" || open === "never" ? open : "first";
 	});
 	const view = createTranscriptView({
 		panel,
 		session,
 		expandThinking: () => expandThinking,
 		failed,
+	});
+	createArtifactOpener({
+		session,
+		setting: () => openArtifacts,
+		open: (artifact) => view.openArtifact(artifact, false),
 	});
 
 	const show = (id: string) => {
@@ -224,6 +238,13 @@ export const createChatPanel = (panel: PanelContext) => {
 	const review = (path = edited[0]?.path) => {
 		if (path !== undefined) view.review(path);
 	};
+	// The artifacts of the chat on screen, and what its agent wrote outside
+	// the worktree without publishing it.
+	const artifacts = $derived(
+		shown
+			? chatArtifacts(shown.transcript.items, panel.worktree.path)
+			: { artifacts: [], outside: [] },
+	);
 
 	const commands: Record<string, () => void> = {
 		"chat.new": newChat,
@@ -271,6 +292,9 @@ export const createChatPanel = (panel: PanelContext) => {
 			return edited;
 		},
 		review,
+		get artifacts() {
+			return artifacts;
+		},
 		// The agent the chat is with, and its official icon (fallback Bot).
 		get agent() {
 			return shown && providers.title(shown.provider);

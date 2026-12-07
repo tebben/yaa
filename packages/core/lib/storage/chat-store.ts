@@ -33,6 +33,8 @@ export type ChatStore = {
 	setAgentSession(chat: string, agentSession: string): void;
 	// The event numbered `seq`, which is how many the chat had before it.
 	append(chat: string, seq: number, event: AgentEvent): void;
+	// The folders of every stored chat's artifacts.
+	artifactFolders(): string[];
 };
 
 const chatRow = z.object({
@@ -44,6 +46,7 @@ const chatRow = z.object({
 const eventRow = z.object({ event: z.string() });
 const countRow = z.object({ count: z.number() });
 const activeRow = z.object({ chat_id: z.string() });
+const folderRow = z.object({ folder: z.string() });
 
 const parseEvent = (raw: unknown) =>
 	agentEvent.parse(JSON.parse(eventRow.parse(raw).event));
@@ -70,6 +73,9 @@ export const createChatStore = (
 	);
 	const insertEvent = db.prepare(
 		"INSERT INTO chat_events (chat_id, seq, event) VALUES (?, ?, ?)",
+	);
+	const selectFolders = db.prepare(
+		"SELECT event ->> 'folder' AS folder FROM chat_events WHERE event ->> 'type' = 'artifact'",
 	);
 	const updateSession = db.prepare(
 		"UPDATE chats SET agent_session = ? WHERE id = ?",
@@ -118,6 +124,9 @@ export const createChatStore = (
 		},
 		append(chat, seq, event) {
 			insertEvent.run(chat, seq, JSON.stringify(agentEvent.parse(event)));
+		},
+		artifactFolders() {
+			return selectFolders.all().map((raw) => folderRow.parse(raw).folder);
 		},
 	};
 };

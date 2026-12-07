@@ -1,15 +1,22 @@
+import { artifactScheme } from "@yaa/contracts/app-urls";
 import { BrowserWindow, session, shell } from "electron";
 
 type WindowOptions = { preload: string; url: string };
 
-// Applies to every page of the default session: CSP on every response, the
-// yaa:// protocol included, and no permissions granted to web content.
-export const hardenSession = (policy: string) => {
+// Applies to every page of the default session: a CSP on every response,
+// the app's own schemes included, by its URL, and no permissions granted to
+// web content. Chromium's PDF viewer, an extension built into Electron, keeps
+// its own policy, which the app's would stop from running.
+export const hardenSession = (policy: (url: string) => string) => {
 	session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+		if (details.url.startsWith("chrome-extension:")) {
+			callback({});
+			return;
+		}
 		callback({
 			responseHeaders: {
 				...details.responseHeaders,
-				"Content-Security-Policy": [policy],
+				"Content-Security-Policy": [policy(details.url)],
 			},
 		});
 	});
@@ -30,6 +37,9 @@ export const openWindow = ({ preload, url }: WindowOptions): BrowserWindow => {
 			sandbox: true,
 			nodeIntegration: false,
 			webviewTag: false,
+			// Chromium's PDF viewer, the one plugin Electron has, shows a PDF
+			// artifact in its frame.
+			plugins: true,
 			spellcheck: false,
 			// A throttled page takes in terminal output about once a second, which
 			// would pause the program in a terminal while the window is hidden.
@@ -50,6 +60,20 @@ export const openWindow = ({ preload, url }: WindowOptions): BrowserWindow => {
 		const target = new URL(event.url);
 		if (target.protocol !== app.protocol || target.host !== app.host) {
 			event.preventDefault();
+		}
+	});
+	// A frame shows an artifact and stays on it: a web link in it goes to the
+	// browser, and anything else is not followed. A PDF artifact shows in the
+	// PDF viewer's frame, the one extension the app has.
+	window.webContents.on("will-frame-navigate", (event) => {
+		if (event.isMainFrame) return;
+		const target = new URL(event.url);
+		if ([`${artifactScheme}:`, "chrome-extension:"].includes(target.protocol)) {
+			return;
+		}
+		event.preventDefault();
+		if (["http:", "https:"].includes(target.protocol)) {
+			void shell.openExternal(event.url);
 		}
 	});
 	window.once("ready-to-show", () => window.show());

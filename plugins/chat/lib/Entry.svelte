@@ -1,5 +1,6 @@
 <script lang="ts">
 import Activity from "./Activity.svelte";
+import ArtifactCard from "./ArtifactCard.svelte";
 import type { Block } from "./activity.ts";
 import { stoppedText } from "./chat-summary.ts";
 import Markdown from "./Markdown.svelte";
@@ -56,6 +57,11 @@ let {
 			onstep={(step) => view.setStep(item.key, step)}
 			onset={(name, value) => view.setValue(item.key, name, value)}
 			onanswer={(answer) => view.answerQuestion(item.requestId, answer)}
+		/>
+	{:else if item.kind === "artifact"}
+		<ArtifactCard
+			artifact={item.artifact}
+			onopen={() => view.openArtifact(item.artifact)}
 		/>
 	{:else if item.kind === "stopped"}
 		<p class="note">{stoppedText(item.reason)}</p>

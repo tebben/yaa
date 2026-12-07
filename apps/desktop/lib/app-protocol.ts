@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { appScheme } from "@yaa/contracts/app-urls";
+import { appScheme, artifactScheme } from "@yaa/contracts/app-urls";
 import { net, protocol } from "electron";
 
-// Must run before the app is ready. CORS is enabled so the Vite dev
-// server's page can import plugin modules in dev mode.
-export const registerAppScheme = () => {
+// Must run before the app is ready, once for every scheme. CORS is enabled
+// so the Vite dev server's page can import plugin modules in dev mode, and
+// read an artifact's text. Artifacts stream, for videos.
+export const registerSchemes = () => {
 	protocol.registerSchemesAsPrivileged([
 		{
 			scheme: appScheme,
@@ -20,13 +21,23 @@ export const registerAppScheme = () => {
 				codeCache: true,
 			},
 		},
+		{
+			scheme: artifactScheme,
+			privileges: {
+				standard: true,
+				secure: true,
+				supportFetchAPI: true,
+				corsEnabled: true,
+				stream: true,
+			},
+		},
 	]);
 };
 
-const notFound = () => new Response("Not found", { status: 404 });
+export const notFound = () => new Response("Not found", { status: 404 });
 
 // The file at `path` inside `dir`, or undefined when the path leaves it.
-const inside = (dir: string, path: string): string | undefined => {
+export const inside = (dir: string, path: string): string | undefined => {
 	const file = resolve(dir, `.${decodeURIComponent(path)}`);
 	const rest = relative(dir, file);
 	return rest.startsWith(`..${sep}`) || rest === ".." ? undefined : file;

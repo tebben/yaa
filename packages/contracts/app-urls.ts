@@ -13,3 +13,7 @@ export const pluginFileUrl = (
 	version === undefined || version <= 0
 		? `${pluginsOrigin}/${plugin}/${path}`
 		: `${pluginsOrigin}/${plugin}/${path}?v=${version}`;
+
+// Artifacts agents publish, each stored version a host of its own:
+// yaa-artifact://<folder>/<file> (docs/spec/05-agents-chat.md).
+export const artifactScheme = "yaa-artifact";
