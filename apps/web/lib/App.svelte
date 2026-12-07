@@ -81,6 +81,7 @@ const sectionShortcut = (section: SectionItem) =>
 			menuVisible={workbench.menuVisible}
 			menuWidth={workbench.menuWidth}
 			canCollapse={sections.active.hasMenu}
+			menuTitle={settings.menuTitle}
 			menuShortcut={shortcut("menu.toggle")}
 			{sectionShortcut}
 			ontogglemenu={() => commands.run("menu.toggle")}

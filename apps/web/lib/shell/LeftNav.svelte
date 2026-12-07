@@ -18,6 +18,7 @@ let {
 	menuVisible,
 	menuWidth,
 	canCollapse,
+	menuTitle,
 	menuShortcut,
 	sectionShortcut,
 	ontogglemenu,
@@ -31,6 +32,7 @@ let {
 	menuVisible: boolean;
 	menuWidth: ReturnType<typeof createMenuWidth>;
 	canCollapse: boolean;
+	menuTitle: string;
 	menuShortcut: readonly string[] | undefined;
 	sectionShortcut: (section: SectionItem) => readonly string[] | undefined;
 	ontogglemenu: () => void;
@@ -46,8 +48,8 @@ let {
 	<div class="flex h-header shrink-0 items-center border-b border-border/75">
 		{#if menuVisible}
 			<span
-				class="pl-3 pb-0.5 text-wordmark leading-none font-semibold tracking-[-0.035em] text-text select-none"
-				>yaa</span
+				class="min-w-0 flex-1 truncate pl-3 pb-0.5 text-wordmark leading-none font-semibold tracking-[-0.035em] text-text select-none"
+				>{menuTitle}</span
 			>
 			{#if canCollapse}
 				<span class="mr-1.5 ml-auto flex items-center">
