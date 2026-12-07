@@ -6,9 +6,10 @@ import Kbd from "./Kbd.svelte";
 import { portalTarget } from "./portal-target.ts";
 
 // A button with a tooltip naming it, with its shortcut beside the name and
-// any detail below. The tooltip is the pointer's: it shows only once the
-// pointer moves over the button, never because focus arrived or the button
-// appeared under a resting pointer (docs/design/ui.md).
+// any detail below; a long name wraps at the `tooltip` width. The tooltip is
+// the pointer's: it shows only once the pointer moves over the button, never
+// because focus arrived or the button appeared under a resting pointer
+// (docs/design/ui.md).
 let {
 	label,
 	shortcut,
@@ -56,7 +57,7 @@ let trigger = $state<HTMLElement | null>(null);
 		<Tooltip.Portal to={portalTarget(trigger)}>
 			<Tooltip.Content
 				{side}
-				class="data-[side=bottom]:my-1 data-[side=left]:mx-1 data-[side=right]:mx-1 data-[side=top]:my-1 z-50 flex flex-col gap-1 rounded-control border border-border bg-overlay px-2 py-1 text-sm text-text shadow-overlay"
+				class="data-[side=bottom]:my-1 data-[side=left]:mx-1 data-[side=right]:mx-1 data-[side=top]:my-1 z-50 flex max-w-tooltip flex-col gap-1 rounded-control border border-border bg-overlay px-2 py-1 text-sm text-text shadow-overlay"
 			>
 				<span class="flex items-center gap-2">
 					{label}

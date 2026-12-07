@@ -55,7 +55,7 @@ Rows of a list (project tree, settings menu, files, git changes, branches and gr
 - The terminal's header is its tabs: terminal icon, the running program in Geist Mono with the folder after it when that is not the worktree's, and a button for a new terminal after the last tab.
 - **Focus must be obvious**: the focused panel has a brighter title. After a key moves focus, it also shows the focus edge, a border in the `focus` colour; a click or Escape hides the edge until a key moves focus again. Keys act on the focused panel. The edge's widths are the `focusTop` and `focusSide` tokens: 1px all round by default, or a line on top only with `focusSide` at 0, which the `appearance.focusEdge` setting chooses.
 - Shortcuts are shown as key caps, one per key (`Kbd` in `packages/ui`), in tooltips and the palette.
-- A tooltip shows only once the pointer moves over its control. Focus never opens one, whether a key or the app moved it, and neither does a control that appears under a resting pointer.
+- A tooltip wraps a long text at the `tooltip` width (360px). It shows only once the pointer moves over its control. Focus never opens one, whether a key or the app moved it, and neither does a control that appears under a resting pointer.
 - Scrollbars are thin everywhere, in the `borderStrong` colour on a transparent track. The editor and diff view draw Monaco's own to look the same; the diff has no vertical one, since its overview ruler scrolls both sides.
 
 ## Settings screen

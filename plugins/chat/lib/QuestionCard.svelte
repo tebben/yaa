@@ -8,7 +8,9 @@ import QuestionOptions from "./QuestionOptions.svelte";
 import QuestionSteps from "./QuestionSteps.svelte";
 import {
 	answerWords,
+	doneSteps,
 	type FieldValues,
+	furthestStep,
 	hasAnswer,
 	stepText,
 } from "./question.ts";
@@ -71,7 +73,9 @@ const said = $derived(
 		</header>
 		{#if fields.length > 1}
 			<QuestionSteps
-				titles={fields.map(({ title }) => title)}
+				titles={fields.map((_, index) => stepText(message, fields, index))}
+				done={doneSteps(fields, values, step)}
+				reach={furthestStep(fields, values)}
 				at={step}
 				ongo={onstep}
 			/>
@@ -168,6 +172,7 @@ header {
 .question {
 	font-size: var(--text-base);
 	font-weight: var(--font-weight-medium);
+	overflow-wrap: anywhere;
 }
 
 footer {
