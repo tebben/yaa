@@ -11,8 +11,8 @@ export type StoredEvent<S extends EventSchema> = {
 };
 
 export type EventLog<S extends EventSchema> = {
-	// Validates and stores the event; returns its sequence number.
-	append(event: z.input<S>): number;
+	// Validates and stores the event; returns it as stored.
+	append(event: z.input<S>): StoredEvent<S>;
 	// Events after a sequence number, oldest first.
 	read(options?: { after?: number; limit?: number }): StoredEvent<S>[];
 };
@@ -35,8 +35,9 @@ export const createEventLog = <S extends EventSchema>(
 	return {
 		append(event) {
 			const valid = parse(event);
-			const result = insert.run(now(), valid.type, JSON.stringify(valid));
-			return Number(result.lastInsertRowid);
+			const at = now();
+			const result = insert.run(at, valid.type, JSON.stringify(valid));
+			return { seq: Number(result.lastInsertRowid), at, event: valid };
 		},
 		read({ after = 0, limit = 1000 } = {}) {
 			return select.all(after, limit).map((raw) => {

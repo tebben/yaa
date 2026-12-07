@@ -10,11 +10,13 @@ import {
 	finishCheck,
 	project,
 } from "./projects.ts";
-import { worktreeState } from "./worktree-state.ts";
+import { stateDetail, worktreeState } from "./worktree-state.ts";
 
-// The state of each worktree by its id; one that is not listed is idle.
+// The state of each worktree by its id, and when it began and why; one that
+// is not listed is idle.
 const worktreeStates = z.object({
 	states: z.record(z.string(), worktreeState),
+	details: z.record(z.string(), stateDetail),
 });
 
 export const projectRequests = {

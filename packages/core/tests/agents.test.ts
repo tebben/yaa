@@ -7,7 +7,6 @@ import {
 	type Stream,
 } from "@agentclientprotocol/sdk/unstable";
 import type { AgentEvent, SessionEvent } from "@yaa/contracts/agent-events";
-import type { CoreEvent } from "@yaa/contracts/core-events";
 import { createLogger } from "@yaa/contracts/log";
 import type { ProviderStatus } from "@yaa/contracts/providers";
 import { connectFakeAgent } from "@yaa/fake-agent";
@@ -26,6 +25,7 @@ import {
 	startAgentProcess,
 	workUnderWay,
 } from "../agents.ts";
+import type { StateEvent } from "../state.ts";
 import {
 	createChatStore,
 	migrate,
@@ -746,7 +746,7 @@ describe("createAgentSessions", () => {
 		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
 			INSERT INTO worktrees VALUES ('w', 'p', 'feature', '/r', 0, 0, NULL, 'ask', NULL);`);
 		const store = createChatStore(db);
-		const coreEvents: CoreEvent[] = [];
+		const coreEvents: StateEvent[] = [];
 		const sessionEvents: SessionEvent[] = [];
 		const activated: { worktree: string; sessionId: string }[] = [];
 		const sessions = createAgentSessions({

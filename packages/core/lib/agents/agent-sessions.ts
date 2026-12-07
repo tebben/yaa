@@ -6,7 +6,6 @@ import type {
 	QueuedPrompt,
 	SessionEvent,
 } from "@yaa/contracts/agent-events";
-import type { CoreEvent } from "@yaa/contracts/core-events";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
 import {
@@ -20,6 +19,7 @@ import type { SwitchedOff } from "@yaa/contracts/providers";
 import type { ToolSession } from "../agent-tools/tool-server.ts";
 import type { ToolContext } from "../agent-tools/yaa-tools.ts";
 import { chatEvent } from "../state/chat-event.ts";
+import type { StateEvent } from "../state/reduce-state.ts";
 import type { ChatStore, StoredChat } from "../storage/chat-store.ts";
 import type { ChatWork } from "../usage/usage-recorder.ts";
 import { type AcpSession, openAcpSession } from "./acp-session.ts";
@@ -75,8 +75,8 @@ export type AgentSessionsOptions = {
 	// Keeps a mode the user picked in a chat of the worktree.
 	savePermissionMode(worktree: string, mode: PermissionMode): void;
 	store: ChatStore;
-	// Logs the events the worktree's state is derived from.
-	record(event: CoreEvent): void;
+	// Folds in, and logs, the events the worktree's state is derived from.
+	record(event: StateEvent): void;
 	// Whether the chat has a reply nobody has seen.
 	unread(chat: string): boolean;
 	// A chat has another event, which may end work whose usage is recorded.
@@ -152,12 +152,12 @@ export const createAgentSessions = ({
 		at: number,
 	) => {
 		store.append(id, seq, event);
-		const logged = chatEvent(
+		const changed = chatEvent(
 			{ worktree: chat.worktree, chat: id },
-			event,
+			chat.events,
 			(viewers.get(id) ?? 0) > 0,
 		);
-		if (logged !== undefined) record(logged);
+		if (changed !== undefined) record(changed);
 		worked({
 			worktree: chat.worktree,
 			chat: id,
