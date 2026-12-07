@@ -23,6 +23,7 @@ import {
 	LeftMenu,
 	LeftNav,
 } from "./shell/index.ts";
+import { Switcher } from "./switcher/index.ts";
 import { ViewBar } from "./views/index.ts";
 import type { Workbench } from "./workbench.svelte.ts";
 
@@ -94,6 +95,7 @@ const sectionShortcut = (section: SectionItem) =>
 			menuTitle={settings.menuTitle}
 			menuShortcut={shortcut("menu.toggle")}
 			{sectionShortcut}
+			sectionBadge={workbench.sectionBadge}
 			ontogglemenu={() => commands.run("menu.toggle")}
 			onselect={workbench.clickSection}
 		>
@@ -132,6 +134,7 @@ const sectionShortcut = (section: SectionItem) =>
 			menuShortcut={shortcut("menu.toggle")}
 			ontogglemenu={() => commands.run("menu.toggle")}
 			crumbs={workbench.crumbs}
+			switcher={workbench.headerSwitcher}
 		>
 			{#snippet end()}
 				{@const worktree = workbench.onScreen}
@@ -184,6 +187,7 @@ const sectionShortcut = (section: SectionItem) =>
 		<Footer
 			status={projects.status}
 			state={projects.worktree && projects.stateOf(projects.worktree.id)}
+			waiting={projects.waiting()}
 			notice={workbench.notice}
 			onholdnotice={workbench.views.holdUndo}
 			onaction={commands.run}
@@ -215,11 +219,14 @@ const sectionShortcut = (section: SectionItem) =>
 	<div class="hidden" aria-hidden="true" bind:this={sectionPark}></div>
 	<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
 	<OverlayHost {overlays} />
+	<Switcher switcher={workbench.switcher} />
 	<FinishOffer {requests} onfinish={worktrees.finish} />
 	<LeaderMenu
 		menu={leader}
 		keysFor={commands.keysFor}
 		place={`${projects.selected?.id} ${projects.worktree?.id} ${sections.activeId}`}
-		covered={palette.open || overlays.open !== undefined}
+		covered={palette.open ||
+			overlays.open !== undefined ||
+			workbench.switcher.open}
 	/>
 </TooltipProvider>

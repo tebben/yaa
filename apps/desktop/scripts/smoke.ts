@@ -63,6 +63,7 @@ import {
 	STREAMED,
 	streamInWorktree,
 	switchMs,
+	switchWithSwitcher,
 } from "./smoke/switching.ts";
 import { runInTerminal, terminalTabs, useTerminal } from "./smoke/terminal.ts";
 import {
@@ -160,6 +161,9 @@ try {
 		return times;
 	});
 	console.log("Keys switched between the worktrees.");
+	await switchWithSwitcher(first.page, STREAMED);
+	await switchWithSwitcher(first.page, MAIN);
+	console.log("The worktree switcher switched there and back.");
 	const paletteTimes: number[] = [];
 	for (let run = 0; run < PALETTE_OPENS; run += 1) {
 		paletteTimes.push(await paletteOpenMs(first.page));

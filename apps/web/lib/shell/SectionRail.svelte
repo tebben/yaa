@@ -12,6 +12,7 @@ let {
 	activeId,
 	drawerOpen,
 	shortcut,
+	badgeOf,
 	onselect,
 }: {
 	region: Attachment<HTMLElement>;
@@ -20,6 +21,10 @@ let {
 	activeId: string;
 	drawerOpen: boolean;
 	shortcut: (section: SectionItem) => readonly string[] | undefined;
+	// A count on the section's button, with the label that says what it counts.
+	badgeOf: (
+		section: SectionItem,
+	) => { count: number; fill: string; label: string } | undefined;
 	onselect: (id: string) => void;
 } = $props();
 </script>
@@ -33,11 +38,13 @@ let {
 	aria-label="Sections"
 >
 	{#each top as section (section.id)}
+		{@const badge = badgeOf(section)}
 		<RailButton
 			icon={section.icon}
-			label={section.title}
+			label={badge?.label ?? section.title}
 			shortcut={shortcut(section)}
 			current={section.id === activeId}
+			{badge}
 			onclick={() => onselect(section.id)}
 		/>
 	{/each}
