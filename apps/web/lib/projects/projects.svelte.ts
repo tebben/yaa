@@ -4,13 +4,14 @@ import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { BranchStatus, Place, Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
-import type { WorktreeState } from "@yaa/contracts/worktree-state";
+import type { StateDetail, WorktreeState } from "@yaa/contracts/worktree-state";
 import type { ProjectSnapshot, SectionProjectsState } from "@yaa/plugin-api/ui";
 import { arrive, editField, focusableItems } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import type { CoreClient } from "../core-connection.ts";
 import type { Crumb } from "../shell/index.ts";
+import { waiting } from "../switcher/switch-rows.ts";
 import {
 	filterTree,
 	listedPlace,
@@ -46,8 +47,11 @@ export const createProjects = ({
 }: ProjectsOptions) => {
 	let projects = $state.raw<readonly Project[]>([]);
 	let place = $state.raw<Place>();
-	// The worktrees that are not idle.
+	// The worktrees that are not idle, and when and why their state began.
 	let states = $state.raw<Partial<Record<string, WorktreeState>>>({});
+	let details = $state.raw<Partial<Record<string, StateDetail>>>({});
+	// When the user last opened each worktree.
+	let visits = $state.raw<Partial<Record<string, number>>>({});
 	// The status of the open worktree, once core answers.
 	let status = $state.raw<{ id: string; value: BranchStatus }>();
 	let query = $state("");
@@ -71,6 +75,14 @@ export const createProjects = ({
 				),
 	);
 	const tree = $derived(filterTree(query, projects));
+	// What waits on you in every project, but the worktree you are in.
+	const waitingAll = $derived(
+		waiting(
+			projects.flatMap(({ worktrees }) => worktrees),
+			states,
+			worktree?.id,
+		),
+	);
 
 	// The search field and the tree, for the keys that move between them.
 	let searchField: HTMLInputElement | undefined;
@@ -120,6 +132,7 @@ export const createProjects = ({
 			openingOverview(next.project);
 			return;
 		}
+		visits = { ...visits, [id]: Date.now() };
 		opening(id, next.project);
 		readStatus(id);
 	};
@@ -157,11 +170,16 @@ export const createProjects = ({
 		states[worktree] ?? "idle";
 	client.subscribe("worktrees.statesChanged", (changed) => {
 		states = changed.states;
+		details = changed.details;
 		notifyProjectWatchers();
 	});
 	client.request("worktrees.states", {}).then((current) => {
 		states = current.states;
+		details = current.details;
 		notifyProjectWatchers();
+	}, fail);
+	client.request("place.visits", {}).then((saved) => {
+		visits = { ...saved.visits, ...visits };
 	}, fail);
 
 	client.subscribe("projects.changed", (changed) => update(changed.projects));
@@ -244,6 +262,22 @@ export const createProjects = ({
 		},
 		go,
 		stateOf,
+		get states() {
+			return states;
+		},
+		get details() {
+			return details;
+		},
+		get visits() {
+			return visits;
+		},
+		// What waits on you, in one project or in all of them, but the
+		// worktree you are in (docs/spec/02-worktrees.md).
+		waiting(project?: Project) {
+			return project === undefined
+				? waitingAll
+				: waiting(project.worktrees, states, worktree?.id);
+		},
 		// To the next worktree in the tree that needs attention or has an
 		// unread reply, if one does.
 		nextAttention() {

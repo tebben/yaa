@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Switch worktree: mockup</title>
+<style>
+  :root {
+    --chrome:#0a0c10; --grid:#1e2330; --menu:#0e1117; --surface:#141821; --raised:#1b202c;
+    --overlay:#1e2432; --hover:#212735; --selection:#283145; --border:#1d222e; --border-strong:#2c3344;
+    --text:#e6eaf2; --text-soft:#a7b0c0; --text-muted:#818b9e; --accent:#8f9dff; --accent-soft:#222739; --focus:#5d66a4;
+    --idle:#818b9e; --running:#73b8ff; --attention:#ffb454; --error:#d95757; --done:#70bf56;
+    --sans:"Geist Variable","Geist",Inter,system-ui,sans-serif; --mono:"Geist Mono Variable","Geist Mono",ui-monospace,monospace;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--chrome); color:var(--text); font:13px/20px var(--sans); }
+  body { display:flex; flex-direction:column; align-items:center; padding:24px; gap:16px; }
+
+  /* the app behind the overlay, simplified */
+  .app { flex:none; position:relative; width:1280px; height:760px; border:1px solid var(--border-strong); border-radius:10px; overflow:hidden;
+         display:grid; grid-template-columns:44px 248px 1fr; grid-template-rows:40px 1fr 28px; background:var(--grid); }
+  .app.folded { grid-template-columns:44px 0 1fr; }
+  .app.folded .menu { visibility:hidden; padding:0; }
+  .rail { grid-row:1/4; background:var(--chrome); border-right:1px solid var(--border); display:flex; flex-direction:column; align-items:center; gap:4px; padding:48px 0 8px; }
+  .rail .spacer { flex:1; }
+  .rbtn { position:relative; width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--text-muted); background:none; border:0; cursor:pointer; }
+  .rbtn:hover { background:var(--hover); color:var(--text-soft); }
+  .rbtn.on { background:var(--accent-soft); color:var(--text); }
+  .rbtn .badge { position:absolute; top:-1px; right:-3px; min-width:10px; height:14px; padding:0 2px; border-radius:7px; border:2px solid var(--chrome);
+                 font:700 10px/14px var(--sans); color:var(--chrome); display:flex; align-items:center; justify-content:center; box-sizing:content-box; }
+  .rbtn .badge[hidden] { display:none; }
+  .menu { grid-row:1/3; background:var(--menu); padding:10px 8px; overflow:hidden; }
+  .mrow .count { margin-left:auto; display:flex; align-items:center; gap:6px; color:var(--text-muted); font-size:12px; }
+  .menu h6 { margin:0 0 8px 4px; font-size:11px; letter-spacing:.06em; color:var(--text-muted); font-weight:500; }
+  .mrow { display:flex; align-items:center; gap:8px; height:24px; padding:0 8px; border-radius:6px; color:var(--text-soft); white-space:nowrap; overflow:hidden; }
+  .mrow.proj { color:var(--text); }
+  .mrow.wt { padding-left:22px; }
+  .mrow.cur { background:var(--selection); color:var(--text); }
+  .header { background:var(--chrome); display:flex; align-items:center; gap:8px; padding:0 14px; color:var(--text-soft); border-bottom:1px solid var(--border); }
+  .header b { color:var(--text); font-weight:500; }
+  .crumb { display:flex; align-items:center; gap:8px; height:28px; padding:0 6px 0 8px; margin-left:-8px; border-radius:6px; background:none; border:0;
+           font:inherit; color:var(--text-soft); cursor:pointer; }
+  .crumb:hover, .crumb.on { background:var(--hover); }
+  .crumb svg { color:var(--text-muted); }
+  .dock { display:grid; grid-template-columns:1fr 380px; gap:4px; padding:4px; }
+  .panel { background:var(--surface); border-radius:10px; }
+  .footer { grid-column:2/4; background:var(--chrome); border-top:1px solid var(--border); display:flex; align-items:center; gap:14px; padding:0 12px; color:var(--text-muted); font-size:12px; }
+  .footer .right { margin-left:auto; display:flex; align-items:center; gap:14px; }
+  .fwait { display:flex; align-items:center; gap:6px; height:22px; padding:0 6px; margin:0 -6px; border-radius:4px; background:none; border:0; font:inherit; cursor:pointer; }
+  .fwait:hover { background:var(--hover); }
+  .fwait[hidden] { display:none; }
+
+  .scrim { position:absolute; inset:0; background:rgba(5,7,10,.62); }
+
+  /* the switcher */
+  .sw { position:absolute; left:50%; top:72px; transform:translateX(-50%); width:760px; background:var(--overlay);
+        border:1px solid var(--border-strong); border-radius:10px; box-shadow:0 16px 48px rgba(0,0,0,.45); overflow:hidden; }
+  .sw[hidden] { display:none; }
+  .top { display:flex; align-items:center; gap:10px; height:44px; padding:0 14px; border-bottom:1px solid var(--border-strong); }
+  .top .title { font-weight:600; font-size:14px; }
+  .top .from { color:var(--text-muted); font-size:12px; }
+  .top .from code { font-family:var(--mono); color:var(--text-soft); }
+  .filter { display:flex; align-items:center; gap:8px; height:40px; padding:0 14px; border-bottom:1px solid var(--border-strong); background:var(--raised); }
+  .filter[hidden] { display:none; }
+  .filter input { flex:1; background:transparent; border:0; outline:0; color:var(--text); font:14px var(--sans); }
+  .filter .slash { font-family:var(--mono); color:var(--accent); }
+
+  .list { max-height:520px; overflow:auto; padding:6px; }
+  .group { margin:8px 8px 4px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); font-weight:500; display:flex; gap:8px; }
+  .group:first-child { margin-top:2px; }
+  .group.att { color:var(--attention); }
+  .row { position:relative; display:grid; grid-template-columns:20px 16px 110px 220px 1fr auto; column-gap:12px; align-items:center;
+         height:32px; padding:0 10px; border-radius:6px; cursor:default; white-space:nowrap; }
+  .row > * { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .row:hover { background:var(--hover); }
+  .row.sel { background:var(--selection); }
+  .row.sel::before { content:""; position:absolute; left:0; top:7px; bottom:7px; width:2px; border-radius:2px; background:var(--accent); }
+  .num { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:4px;
+         background:var(--raised); border:1px solid var(--border-strong); font:11px var(--mono); color:var(--text-soft); }
+  .num.off { visibility:hidden; }
+  .filtering .num { opacity:.35; }
+  .state { width:16px; height:16px; display:flex; align-items:center; justify-content:center; }
+  .project { color:var(--text-soft); }
+  .branch { font-family:var(--mono); color:var(--text); }
+  .why { color:var(--text-muted); font-size:12px; }
+  .age { color:var(--text-muted); font-size:12px; text-align:right; }
+  .row.sel .why { color:var(--text-soft); }
+  mark { background:none; color:var(--accent); font-weight:600; }
+  .empty { padding:24px; text-align:center; color:var(--text-muted); }
+
+  .keys { display:flex; flex-wrap:wrap; gap:14px; height:34px; align-items:center; padding:0 14px; border-top:1px solid var(--border-strong); color:var(--text-muted); font-size:12px; }
+  kbd { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; margin-right:4px; border-radius:4px;
+        background:var(--raised); border:1px solid var(--border-strong); font:11px var(--mono); color:var(--text-soft); }
+
+  .spin { animation:spin 1.2s linear infinite; transform-origin:center; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  .notes { width:1280px; display:grid; grid-template-columns:repeat(4,1fr); gap:16px; color:var(--text-soft); font-size:12.5px; }
+  .notes div { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+  .notes h4 { margin:0 0 6px; color:var(--text); font-size:13px; font-weight:600; }
+  .notes ul { margin:0; padding-left:16px; } .notes li { margin:2px 0; }
+  .toast { position:absolute; left:50%; bottom:44px; transform:translateX(-50%); background:var(--overlay); border:1px solid var(--border-strong); border-radius:6px; padding:6px 12px; color:var(--text-soft); }
+  .toast[hidden] { display:none; }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <div class="rail">
+    <button class="rbtn on" id="railProjects" title="Projects. Click to fold or open the left menu">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 9v6"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+      <span class="badge" id="railBadge"></span>
+    </button>
+    <span class="spacer"></span>
+    <button class="rbtn" title="Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+    </button>
+  </div>
+  <div class="menu" id="menu"></div>
+  <div class="header">
+    <button class="crumb" id="crumb" title="Switch worktree (Alt W)"><span id="hdrProject">yaa</span><span>/</span><b id="hdrBranch">feat/settings-search</b>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+    </button>
+    <span id="hdrState" style="color:var(--idle)">Idle</span>
+  </div>
+  <div class="dock"><div class="panel"></div><div class="panel"></div></div>
+  <div class="footer"><span id="ftBranch">feat/settings-search</span>
+    <span class="right"><button class="fwait" id="ftWait" title="Switch worktree (Alt W)"></button><span>NORMAL</span><span id="ftState"></span></span>
+  </div>
+  <div class="scrim" id="scrim"></div>
+
+  <div class="sw" id="sw" role="dialog" aria-label="Switch worktree">
+    <div class="top">
+      <span class="title">Switch worktree</span>
+      <span class="from">from <code id="fromBranch">yaa / feat/settings-search</code></span>
+    </div>
+    <div class="filter" id="filter" hidden>
+      <span class="slash">/</span>
+      <input id="q" placeholder="Filter by branch, project or message" autocomplete="off" spellcheck="false">
+      <span style="color:var(--text-muted);font-size:12px"><kbd>Esc</kbd>clear</span>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="keys" id="keys"></div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+</div>
+
+<div class="notes">
+  <div><h4>Try it</h4><ul>
+    <li><kbd>1</kbd>–<kbd>9</kbd> open that worktree at once</li>
+    <li><kbd>↑</kbd><kbd>↓</kbd>, <kbd>j</kbd><kbd>k</kbd> or <kbd>Ctrl J</kbd><kbd>Ctrl K</kbd> move, <kbd>Enter</kbd> opens</li>
+    <li><kbd>/</kbd> shows the filter; digits then type into it</li>
+    <li><kbd>Esc</kbd> clears the filter, then closes. <kbd>Alt W</kbd> opens it again</li>
+    <li><kbd>Ctrl B</kbd> or the Projects rail button folds the left menu</li>
+  </ul></div>
+  <div><h4>Ways in, and seeing what waits</h4><ul>
+    <li><b>Rail:</b> the Projects button shows how many worktrees wait on you, in the colour of the highest state. The rail is always on screen</li>
+    <li><b>Footer:</b> "3 waiting" on the right; clicking it opens the switcher</li>
+    <li><b>Header:</b> the project and branch are one button with an up-down chevron; clicking it opens the switcher. Always there, waiting or not</li>
+    <li><b>Folded project</b> in the left menu: its highest state shows beside its count</li>
+    <li>The worktree you're in isn't counted. Running isn't counted: it needs nothing from you</li>
+  </ul></div>
+  <div><h4>Order</h4><ul>
+    <li><b>Waiting on you</b>: Needs attention, then Error, then Unread reply; the longest waiting first within each</li>
+    <li><b>Running</b>: the longest running first</li>
+    <li><b>Recent</b>: Ready to finish and Idle, by last visit</li>
+    <li>Settled worktrees and the one you're in are left out</li>
+  </ul></div>
+  <div><h4>Each row</h4><ul>
+    <li>One line, in fixed columns: number, state, project, branch, reason, age</li>
+    <li>Project and branch line up down the list, so you scan one column to find a worktree</li>
+    <li>The reason is muted and cut to fit: the request, question, error, reply or current tool. Idle rows have none</li>
+    <li>Every project's active worktrees are in one list</li>
+  </ul></div>
+</div>
+
+<script>
+const S = {
+  attention: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="var(--attention)" stroke-width="1.4"/><circle cx="8" cy="8" r="3" fill="var(--attention)"/></svg>',
+  error: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="var(--error)"/><path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke="var(--chrome)" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  unread: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="var(--attention)"/></svg>',
+  running: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="var(--border-strong)" stroke-width="1.6"/><path class="spin" d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" fill="none" stroke="var(--running)" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  done: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--done)" stroke-width="1.4"/><path d="M5.3 8.2l1.8 1.8 3.6-3.8" fill="none" stroke="var(--done)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  idle: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="none" stroke="var(--idle)" stroke-width="1.4"/></svg>',
+};
+const KIND = { attention:'Needs attention', error:'Error', unread:'Unread reply', running:'Running', done:'Ready to finish', idle:'Idle' };
+const GROUP = { attention:'wait', error:'wait', unread:'wait', running:'run', done:'recent', idle:'recent' };
+
+const all = [
+  { st:'attention', project:'api', branch:'fix/token-refresh', why:'Allow Bash: pnpm db:migrate --force?', age:'14m' },
+  { st:'attention', project:'yaa', branch:'feat/switcher-spec', why:'Should the filter also match the reason, or only branch and project?', age:'6m' },
+  { st:'error', project:'yaa', branch:'fix/queue-race', why:'Turn failed: rate limited (429)', age:'4m' },
+  { st:'unread', project:'docs-site', branch:'chore/deps', why:'Updated 14 packages and all checks pass. Two of them need a look…', age:'2m' },
+  { st:'running', project:'yaa', branch:'feat/markdown-tables', why:'Editing table.ts', age:'1m' },
+  { st:'running', project:'api', branch:'feat/webhooks', why:'Running pnpm test', age:'4m' },
+  { st:'done', project:'yaa', branch:'fix/footer-errors', why:'Pull request #199 merged', age:'1h' },
+  { st:'idle', project:'yaa', branch:'main', why:'', age:'3h' },
+  { st:'idle', project:'api', branch:'main', why:'', age:'1d' },
+  { st:'idle', project:'docs-site', branch:'main', why:'', age:'2d' },
+];
+let items = all.slice();
+let current = { project:'yaa', branch:'feat/settings-search', st:'idle' };
+
+let sel = 0, query = '', filtering = false, open = true;
+const $ = id => document.getElementById(id);
+
+function fuzzy(text, q) {
+  const t = text.toLowerCase(), s = q.toLowerCase().replace(/\s+/g,'');
+  let i = 0, hits = [];
+  for (let k = 0; k < t.length && i < s.length; k++) if (t[k] === s[i]) { hits.push(k); i++; }
+  return i === s.length ? hits : null;
+}
+function hl(text, hits) {
+  if (!hits) return text;
+  const set = new Set(hits); let out = '';
+  for (let k = 0; k < text.length; k++) out += set.has(k) ? '<mark>'+text[k]+'</mark>' : text[k];
+  return out;
+}
+function visible() {
+  if (!query) return items.map(it => ({ it }));
+  return items.map(it => {
+    const b = fuzzy(it.branch, query), p = fuzzy(it.project, query);
+    return (b || p) ? { it, b, p } : null;
+  }).filter(Boolean);
+}
+function render() {
+  const v = visible();
+  if (sel >= v.length) sel = Math.max(0, v.length - 1);
+  $('fromBranch').textContent = current.project + ' / ' + current.branch;
+  $('filter').hidden = !filtering;
+  $('list').classList.toggle('filtering', filtering);
+  let html = '', lastGroup = null;
+  v.forEach(({ it, b, p }, i) => {
+    const g = query ? 'results' : GROUP[it.st];
+    if (g !== lastGroup) {
+      const name = { wait:'Waiting on you', run:'Running', recent:'Recent', results:`${v.length} matching` }[g];
+      html += `<div class="group ${g === 'wait' ? 'att' : ''}">${name}</div>`;
+      lastGroup = g;
+    }
+    html += `<div class="row ${i === sel ? 'sel' : ''}" data-i="${i}">
+      <span class="num ${i >= 9 ? 'off' : ''}">${i + 1}</span>
+      <span class="state" title="${KIND[it.st]}">${S[it.st]}</span>
+      <span class="project" title="${it.project}">${hl(it.project, p)}</span>
+      <span class="branch" title="${it.branch}">${hl(it.branch, b)}</span>
+      <span class="why" title="${it.why}">${it.why}</span>
+      <span class="age">${it.age}</span>
+    </div>`;
+  });
+  if (!v.length) html = `<div class="empty">No active worktree matches “${query}”</div>`;
+  $('list').innerHTML = html;
+  $('keys').innerHTML = filtering
+    ? `<span><kbd>↑</kbd><kbd>↓</kbd>move</span><span><kbd>Enter</kbd>open</span><span><kbd>Esc</kbd>clear filter</span>`
+    : `<span><kbd>1</kbd>–<kbd>9</kbd>open</span><span><kbd>j</kbd><kbd>k</kbd>move</span><span><kbd>Enter</kbd>open</span><span><kbd>/</kbd>filter</span><span><kbd>Esc</kbd>close</span>`;
+  const s = $('list').querySelector('.row.sel'); if (s) s.scrollIntoView({ block:'nearest' });
+}
+function show(on) {
+  open = on; $('sw').hidden = !on; $('scrim').hidden = !on; $('crumb').classList.toggle('on', on);
+  if (on) { sel = 0; query = ''; filtering = false; $('q').value = ''; render(); }
+}
+function openAt(i) {
+  const v = visible(); if (!v[i]) return;
+  const it = v[i].it;
+  // the one you leave goes back into the list as Recent, at the top of that group
+  items = items.filter(x => x !== it);
+  const leaving = { st: current.st, project: current.project, branch: current.branch, why:'', age:'now' };
+  const firstRecent = items.findIndex(x => GROUP[x.st] === 'recent');
+  items.splice(firstRecent < 0 ? items.length : firstRecent, 0, leaving);
+  // opening it reads an unread reply
+  current = { project: it.project, branch: it.branch, st: it.st === 'unread' ? 'idle' : it.st };
+  $('hdrProject').textContent = it.project; $('hdrBranch').textContent = it.branch; $('ftBranch').textContent = it.branch;
+  const hs = $('hdrState');
+  hs.textContent = KIND[current.st]; hs.style.color = `var(--${current.st})`;
+  renderMenu(); show(false);
+  const t = $('toast'); t.textContent = `Opened ${it.project} / ${it.branch}. Alt W opens the switcher again`; t.hidden = false;
+  clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 2600);
+}
+// The worktree states, highest first, as the spec orders them
+const ORDER = ['attention','error','running','unread','done','idle'];
+const highest = list => ORDER.find(st => list.some(i => i.st === st)) || 'idle';
+const small = st => S[st].replace(/width="16" height="16"/, 'width="12" height="12"');
+
+// Everything waiting on you, the one you're in left out: it is in front of you already
+function renderIndicators() {
+  const waiting = items.filter(i => GROUP[i.st] === 'wait');
+  const top = highest(waiting);
+  const b = $('railBadge');
+  b.hidden = !waiting.length;
+  b.textContent = waiting.length;
+  b.style.background = `var(--${top === 'unread' ? 'attention' : top})`;
+  $('railProjects').title = waiting.length ? `Projects: ${waiting.length} waiting on you` : 'Projects';
+  const f = $('ftWait');
+  f.hidden = !waiting.length;
+  f.innerHTML = `${small(top)}<span style="color:var(--${top === 'unread' ? 'attention' : top})">${waiting.length} waiting</span>`;
+  $('ftState').innerHTML = `<span style="color:var(--${current.st})">${KIND[current.st]}</span>`;
+}
+
+function renderMenu() {
+  const projects = ['yaa','api','docs-site'], foldedProjects = ['docs-site'];
+  let h = '<h6>PROJECTS</h6>';
+  for (const p of projects) {
+    const rows = [...items, current].filter(i => i.project === p).sort((a,b) => (a.branch === 'main' ? -1 : b.branch === 'main' ? 1 : 0));
+    if (foldedProjects.includes(p)) {
+      // a folded project shows its highest state beside its count, so a waiting worktree is not hidden in it
+      const top = highest(rows);
+      h += `<div class="mrow proj">▸ ${p}<span class="count">${top !== 'idle' ? small(top) : ''}${rows.length}</span></div>`;
+      continue;
+    }
+    h += `<div class="mrow proj">▾ ${p}</div>`;
+    for (const r of rows) h += `<div class="mrow wt ${r === current ? 'cur' : ''}">${small(r.st)}<span>${r.branch}</span></div>`;
+  }
+  $('menu').innerHTML = h;
+  renderIndicators();
+}
+function fold() { $('app').classList.toggle('folded'); }
+
+$('list').addEventListener('mousemove', e => { const r = e.target.closest('.row'); if (r && +r.dataset.i !== sel) { sel = +r.dataset.i; render(); } });
+$('list').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) openAt(+r.dataset.i); });
+$('scrim').addEventListener('click', () => show(false));
+$('ftWait').addEventListener('click', () => show(true));
+$('railProjects').addEventListener('click', fold);
+$('crumb').addEventListener('click', () => show(true));
+$('q').addEventListener('input', e => { query = e.target.value; sel = 0; render(); });
+
+document.addEventListener('keydown', e => {
+  if (!open) {
+    if (e.altKey && e.key.toLowerCase() === 'w') { e.preventDefault(); show(true); }
+    if (e.ctrlKey && e.key.toLowerCase() === 'b') { e.preventDefault(); fold(); }
+    return;
+  }
+  const n = visible().length;
+  const down = e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'j') || (!filtering && e.key === 'j');
+  const up = e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'k') || (!filtering && e.key === 'k');
+  if (down) { e.preventDefault(); sel = (sel + 1) % n; render(); return; }
+  if (up) { e.preventDefault(); sel = (sel - 1 + n) % n; render(); return; }
+  if (e.key === 'Enter') { e.preventDefault(); openAt(sel); return; }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (filtering) { filtering = false; query = ''; $('q').value = ''; sel = 0; render(); $('q').blur(); }
+    else show(false);
+    return;
+  }
+  if (filtering) return; // digits and letters type into the filter
+  if (e.key === '/') { e.preventDefault(); filtering = true; render(); $('q').focus(); return; }
+  if (/^[1-9]$/.test(e.key)) { e.preventDefault(); openAt(+e.key - 1); }
+});
+
+renderMenu(); render();
+if (location.hash === '#folded') { show(false); fold(); }
+if (location.hash === '#menu') show(false);
+if (location.hash === '#filter') { filtering = true; query = 'fix'; $('q').value = query; render(); }
+</script>
+</body>
+</html>

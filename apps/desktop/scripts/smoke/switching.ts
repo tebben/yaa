@@ -202,6 +202,29 @@ export const switchMs = (page: Connection, to: typeof MAIN) =>
 		() => press(page, NEXT_WORKTREE),
 	);
 
+const SWITCH_WORKTREE: Key = {
+	key: "w",
+	code: "KeyW",
+	keyCode: 87,
+	modifiers: ALT,
+};
+const FIRST_ROW: Key = { key: "1", code: "Digit1", keyCode: 49, text: "1" };
+
+// The worktree switcher opens on Alt W, and 1 opens its first row: with two
+// worktrees, the other one.
+export const switchWithSwitcher = async (page: Connection, to: typeof MAIN) => {
+	await press(page, SWITCH_WORKTREE);
+	await waitFor(
+		page,
+		`document.querySelector('[aria-label="Switch worktree"]')`,
+	);
+	await press(page, FIRST_ROW);
+	await waitFor(
+		page,
+		`!document.querySelector('[aria-label="Switch worktree"]') && ${HEADER}.textContent.includes(${JSON.stringify(to.branch)})`,
+	);
+};
+
 // After a restart the chat is back with its transcript, and its next prompt
 // starts the agent again and resumes the session.
 export const resumeChat = async (page: Connection) => {

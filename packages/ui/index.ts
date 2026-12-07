@@ -20,7 +20,7 @@ export { default as IssueFoot } from "./lib/IssueFoot.svelte";
 export { default as IssueWorktreeButton } from "./lib/IssueWorktreeButton.svelte";
 export type { IconSource } from "./lib/icon-source.ts";
 export { type Absence, absenceOf } from "./lib/issue-absence.ts";
-export { ago, worktreeOfIssue } from "./lib/issue-lists.ts";
+export { age, ago, worktreeOfIssue } from "./lib/issue-lists.ts";
 export { default as Kbd } from "./lib/Kbd.svelte";
 export { default as Menu } from "./lib/Menu.svelte";
 export { default as Modal } from "./lib/Modal.svelte";

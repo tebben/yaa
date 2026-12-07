@@ -4,41 +4,47 @@ import {
 } from "@yaa/contracts/worktree-state";
 
 // How a worktree's state shows wherever it has a badge: its name, what it
-// means, and its colour as a class written out so Tailwind finds it. The shape
-// is `StateGlyph`'s.
+// means, and its colour as text and as a fill, classes written out so
+// Tailwind finds them. The shape is `StateGlyph`'s.
 export const stateBadges: Record<
 	WorktreeState,
-	{ label: string; meaning: string; text: string }
+	{ label: string; meaning: string; text: string; fill: string }
 > = {
 	attention: {
 		label: "Needs attention",
 		meaning: "the agent waits for your answer",
 		text: "text-state-attention",
+		fill: "bg-state-attention",
 	},
 	error: {
 		label: "Error",
 		meaning: "the last turn or setup step failed",
 		text: "text-state-error",
+		fill: "bg-state-error",
 	},
 	running: {
 		label: "Running",
 		meaning: "an agent or a setup step is working",
 		text: "text-state-running",
+		fill: "bg-state-running",
 	},
 	unread: {
 		label: "Unread reply",
 		meaning: "the agent answered while you were not looking",
 		text: "text-state-attention",
+		fill: "bg-state-attention",
 	},
 	done: {
 		label: "Ready to finish",
 		meaning: "marked done, or its pull request was merged",
 		text: "text-state-done",
+		fill: "bg-state-done",
 	},
 	idle: {
 		label: "Idle",
 		meaning: "nothing is happening",
 		text: "text-state-idle",
+		fill: "bg-state-idle",
 	},
 };
 

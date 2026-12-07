@@ -1,64 +1,74 @@
-import type { CoreEvent, coreEvent } from "@yaa/contracts/core-events";
-import type { WorktreeState } from "@yaa/contracts/worktree-state";
+import type { coreEvent } from "@yaa/contracts/core-events";
+import type { StateDetail, WorktreeState } from "@yaa/contracts/worktree-state";
 import type { EventLog } from "../storage/event-log.ts";
 import {
+	detailOf,
 	isUnread,
 	reduceState,
+	type StateEvent,
 	type StateSources,
 	stateOf,
 } from "./reduce-state.ts";
 
 type States = Record<string, WorktreeState>;
+type Details = Record<string, StateDetail>;
 
 export type StateTracker = {
-	// Writes the event to the log and folds it into the states.
-	append(event: CoreEvent): void;
+	// Folds the event into the states, and writes it to the log unless it is
+	// one core only folds in.
+	append(event: StateEvent): void;
 	// Every worktree that is not idle.
 	states(): States;
+	// When the state of each worktree that is not idle began, and why.
+	details(): Details;
 	// Whether the chat has a reply nobody has seen.
 	unread(chat: string): boolean;
-	// Called after an event changes a worktree's state.
+	// Called after an event changes a worktree's state or its detail.
 	onChange(listener: () => void): void;
 };
 
-const derive = (sources: StateSources): States =>
-	Object.fromEntries(
-		[...sources].flatMap(([id, of]) => {
-			const state = stateOf(of);
-			return state === "idle" ? [] : [[id, state]];
-		}),
-	);
+const derive = (sources: StateSources) => {
+	const busy = [...sources].flatMap(([id, of]) => {
+		const state = stateOf(of);
+		return state === "idle" ? [] : [{ id, state, detail: detailOf(of) }];
+	});
+	return {
+		states: Object.fromEntries(busy.map(({ id, state }) => [id, state])),
+		details: Object.fromEntries(busy.map(({ id, detail }) => [id, detail])),
+	};
+};
 
-const same = (a: States, b: States) =>
-	Object.keys(a).length === Object.keys(b).length &&
-	Object.entries(a).every(([id, state]) => b[id] === state);
+const same = (a: ReturnType<typeof derive>, b: ReturnType<typeof derive>) =>
+	JSON.stringify(a) === JSON.stringify(b);
 
 // The worktrees' states, derived from the whole event log and then from each
 // event appended through here, so they are the same after a restart.
 export const createStateTracker = (
 	log: EventLog<typeof coreEvent>,
+	now: () => number = Date.now,
 ): StateTracker => {
 	let sources: StateSources = new Map();
 	let after = 0;
 	for (let page = log.read(); page.length > 0; page = log.read({ after })) {
-		for (const { seq, event } of page) {
-			sources = reduceState(sources, event);
+		for (const { seq, at, event } of page) {
+			sources = reduceState(sources, event, at);
 			after = seq;
 		}
 	}
-	let states = derive(sources);
+	let derived = derive(sources);
 	const listeners = new Set<() => void>();
 
 	return {
 		append(event) {
-			log.append(event);
-			sources = reduceState(sources, event);
+			const at = event.type === "chat.tool" ? now() : log.append(event).at;
+			sources = reduceState(sources, event, at);
 			const next = derive(sources);
-			if (same(states, next)) return;
-			states = next;
+			if (same(derived, next)) return;
+			derived = next;
 			for (const listener of listeners) listener();
 		},
-		states: () => states,
+		states: () => derived.states,
+		details: () => derived.details,
 		unread: (chat) => isUnread(sources, chat),
 		onChange(listener) {
 			listeners.add(listener);
