@@ -21,6 +21,7 @@ let {
 	menuTitle,
 	menuShortcut,
 	sectionShortcut,
+	sectionBadge,
 	ontogglemenu,
 	onselect,
 	drawer,
@@ -35,6 +36,9 @@ let {
 	menuTitle: string;
 	menuShortcut: readonly string[] | undefined;
 	sectionShortcut: (section: SectionItem) => readonly string[] | undefined;
+	sectionBadge: (
+		section: SectionItem,
+	) => { count: number; fill: string; label: string } | undefined;
 	ontogglemenu: () => void;
 	onselect: (id: string) => void;
 	drawer?: Snippet;
@@ -77,6 +81,7 @@ let {
 			{activeId}
 			drawerOpen={menuVisible}
 			shortcut={sectionShortcut}
+			badgeOf={sectionBadge}
 			{onselect}
 		/>
 		{#if menuVisible}

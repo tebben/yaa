@@ -1,5 +1,6 @@
 import Puzzle from "@lucide/svelte/icons/puzzle";
 import { defaultKeybindings } from "@yaa/commands/default-keybindings";
+import { keyLabel } from "@yaa/commands/key-chord";
 import type { Context } from "@yaa/commands/when";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
@@ -37,6 +38,7 @@ import {
 	projectCommands,
 } from "./projects/index.ts";
 import { createRequests } from "./requests/index.ts";
+import type { SectionItem } from "./sections/index.ts";
 import {
 	createSections,
 	pluginSectionCommands,
@@ -44,6 +46,7 @@ import {
 } from "./sections/index.ts";
 import { createSettings, settingsCommands } from "./settings/index.ts";
 import { createMenuWidth } from "./shell/index.ts";
+import { createSwitcher, switcherCommands } from "./switcher/index.ts";
 import { createTerminalLinks } from "./terminals/index.ts";
 import { createUpdates, updateCommands } from "./updates/index.ts";
 import {
@@ -53,6 +56,7 @@ import {
 	panelCommands,
 	viewCommands,
 } from "./views/index.ts";
+import { stateBadges } from "./worktree-state.ts";
 
 // The app's composition root: the plugins, the projects and their
 // worktrees, their views, the left menu, focus across the
@@ -291,6 +295,14 @@ export const createWorkbench = (core: CoreConnection) => {
 			overview.keep(list);
 		},
 	});
+	// Opening a row does what selecting it in the left menu does.
+	const switcher = createSwitcher({
+		projects,
+		go: (place) => {
+			projects.go(place);
+			openSection("projects");
+		},
+	});
 	const updates = createUpdates({
 		client,
 		report,
@@ -366,6 +378,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		"palette.open": palette.open,
 		"section.id": sections.activeId,
 		"overlay.id": overlays.open?.id,
+		"switcher.open": switcher.open,
 	});
 	const commands = createCommands({
 		client,
@@ -375,6 +388,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			// The `Modal` of `ui`, which views open by themselves.
 			if (document.querySelector("dialog:modal") !== null) return "modal";
 			if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
+			if (switcher.open) return "switcher";
 			return palette.open ? "palette" : undefined;
 		},
 		typedInMenu: (key) => leader.press(key),
@@ -418,6 +432,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			dock,
 			palette,
 			overlays,
+			switcher,
 			regions,
 			inPopupMenu,
 			overlayList: () => listOf(overlays.open?.id),
@@ -439,6 +454,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		keyGroups,
 	});
 	commands.register({ commands: leaderCommands(leader), keybindings: [] });
+	commands.register({ commands: switcherCommands(switcher), keybindings: [] });
 	commands.register({
 		commands: projectCommands({
 			projects,
@@ -616,8 +632,32 @@ export const createWorkbench = (core: CoreConnection) => {
 		palette,
 		leader,
 		overlays,
+		switcher,
 		plugins,
 		clickSection,
+		// The Projects button counts what waits on you, in the colour of the
+		// most urgent state.
+		sectionBadge(section: SectionItem) {
+			const { count, state } = projects.waiting();
+			if (section.id !== "projects" || state === undefined) return undefined;
+			const label = `${section.title}: ${count} waiting on you`;
+			return { count, fill: stateBadges[state].fill, label };
+		},
+		// The header's path opens the switcher of what it shows: the worktree
+		// switcher in a worktree, the project switcher on an overview.
+		get headerSwitcher() {
+			if (sections.activeId !== "projects" || projects.view === undefined) {
+				return undefined;
+			}
+			const overview = projects.view === "overview";
+			const command = overview ? "project.switch" : "worktree.switch";
+			const title = overview ? "Switch project" : "Switch worktree";
+			const [key] = commands.keysFor(command);
+			return {
+				title: key === undefined ? title : `${title} (${keyLabel(key)})`,
+				onclick: () => commands.run(command),
+			};
+		},
 		get crumbs() {
 			if (sections.activeId === "settings") return settings.crumbs;
 			if (sections.activeId === "projects") return projects.crumbs;

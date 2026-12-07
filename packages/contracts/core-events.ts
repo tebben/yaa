@@ -7,6 +7,8 @@ export const stepPhase = z.enum(["setup", "teardown"]);
 const stepRun = { worktree: z.string(), phase: stepPhase };
 const chat = { worktree: z.string(), chat: z.string() };
 const chatRequest = { ...chat, requestId: z.string() };
+// What a request asks, as the switcher shows it.
+export const requestKind = z.enum(["permission", "question"]);
 
 // Events the core writes to its event log. State such as a worktree's is
 // derived from them (docs/spec/02-worktrees.md), so each one has a schema and
@@ -26,11 +28,13 @@ export const coreEvent = z.discriminatedUnion("type", [
 	}),
 	z.object({ type: z.literal("chat.turn.started"), ...chat }),
 	// A cancelled turn ends too. `unread` says nobody was looking at the chat
-	// as it ended, so its reply waits to be read.
+	// as it ended, so its reply waits to be read; `reply` is its start, cut
+	// short.
 	z.object({
 		type: z.literal("chat.turn.ended"),
 		...chat,
 		unread: z.boolean(),
+		reply: z.string(),
 	}),
 	// The user looked at a chat with an unread reply.
 	z.object({ type: z.literal("chat.viewed"), ...chat }),
@@ -51,14 +55,22 @@ export const coreEvent = z.discriminatedUnion("type", [
 		...chat,
 		waiting: z.boolean(),
 	}),
-	// A permission request or question the agent waits on, until resolved.
-	z.object({ type: z.literal("chat.request.opened"), ...chatRequest }),
+	// A permission request or question the agent waits on, until resolved;
+	// `text` is what it asks, cut short.
+	z.object({
+		type: z.literal("chat.request.opened"),
+		...chatRequest,
+		kind: requestKind,
+		text: z.string(),
+	}),
 	z.object({ type: z.literal("chat.request.resolved"), ...chatRequest }),
-	// The user marked the worktree done, or took the mark off.
+	// The user marked the worktree done, or took the mark off, or its
+	// request merged; `reason` says which request, empty for the user's mark.
 	z.object({
 		type: z.literal("worktree.done.set"),
 		worktree: z.string(),
 		done: z.boolean(),
+		reason: z.string(),
 	}),
 ]);
 

@@ -36,8 +36,8 @@ export const mergedWorktrees = (
 type MergeWatcherOptions = {
 	projects(): readonly Project[];
 	sourceControl(project: string): Promise<SourceControlMatch | null>;
-	// Marks the worktree done, as the user does.
-	markDone(worktree: string): void;
+	// Marks the worktree done, as the user does, saying which request merged.
+	markDone(merged: MergedWorktree): void;
 	// A request of the worktree's branch merged while core watched it.
 	merged(merged: MergedWorktree): void;
 };
@@ -77,7 +77,7 @@ export const createMergeWatcher = ({
 				const id = key(done.number);
 				if (handled.has(id)) continue;
 				handled.add(id);
-				markDone(done.worktree);
+				markDone(done);
 				if (seenOpen.has(id)) merged(done);
 			}
 		}

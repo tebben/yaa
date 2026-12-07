@@ -19,11 +19,16 @@ const UNITS: readonly [name: string, seconds: number][] = [
 	["m", 60],
 ];
 
-// How long before `now` a time was, in its largest unit: "3h ago".
-export const ago = (time: number, now: number): string => {
+// How long before `now` a time was, in its largest unit: "3h"; undefined
+// under a minute.
+export const age = (time: number, now: number): string | undefined => {
 	const seconds = Math.max(0, Math.floor((now - time) / 1000));
 	const unit = UNITS.find(([, size]) => seconds >= size);
-	return unit === undefined
-		? "just now"
-		: `${Math.floor(seconds / unit[1])}${unit[0]} ago`;
+	return unit && `${Math.floor(seconds / unit[1])}${unit[0]}`;
+};
+
+// The same with "ago": "3h ago", or "just now".
+export const ago = (time: number, now: number): string => {
+	const since = age(time, now);
+	return since === undefined ? "just now" : `${since} ago`;
 };

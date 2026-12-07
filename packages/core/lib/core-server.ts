@@ -185,6 +185,7 @@ export const createCoreServer = ({
 				place.save(next);
 				return {};
 			},
+			"place.visits": () => ({ visits: place.visits() }),
 			"dialog.pickFolder": async () => ({
 				path: (await pick("folder"))[0] ?? null,
 			}),
@@ -220,7 +221,10 @@ export const createCoreServer = ({
 	projects.onChange(projectsChanged);
 	worktrees.onChange(projectsChanged);
 	states.onChange(() =>
-		server.emit("worktrees.statesChanged", { states: states.states() }),
+		server.emit("worktrees.statesChanged", {
+			states: states.states(),
+			details: states.details(),
+		}),
 	);
 	terminals.onOutput((output) => server.emit("terminals.output", output));
 	terminals.onChange((worktree) =>

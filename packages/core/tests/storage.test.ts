@@ -95,7 +95,7 @@ describe("event log", () => {
 			coreEvent,
 			() => clock++,
 		);
-		const first = log.append({ type: "core.started", pid: 1 });
+		const first = log.append({ type: "core.started", pid: 1 }).seq;
 		log.append({ type: "core.started", pid: 2 });
 		expect(log.read()).toEqual([
 			{ seq: first, at: 100, event: { type: "core.started", pid: 1 } },
@@ -258,12 +258,20 @@ describe("context store", () => {
 });
 
 describe("place store", () => {
-	it("keeps the last place saved", () => {
-		const places = createPlaceStore(openDatabase(":memory:"));
+	it("keeps the last place saved, and when each worktree was opened", () => {
+		const db = openDatabase(":memory:");
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+			INSERT INTO worktrees (id, project_id, branch, path, idx, created_at)
+				VALUES ('a', 'p', 'main', '/r', 0, 0), ('b', 'p', 'b', '/b', 1, 0);`);
+		let clock = 10;
+		const places = createPlaceStore(db, () => clock++);
 		expect(places.get()).toBeUndefined();
 		places.save({ project: "p" });
 		places.save({ project: "p", worktree: "a" });
+		places.save({ project: "p", worktree: "b" });
+		places.save({ project: "p", worktree: "a" });
 		expect(places.get()).toEqual({ project: "p", worktree: "a" });
+		expect(places.visits()).toEqual({ a: 12, b: 11 });
 	});
 });
 

@@ -3,9 +3,9 @@ import type { Keybinding } from "@yaa/contracts/keybindings";
 // A letter, with or without Shift, types in an input.
 const IN_DOCK = "focus.region == dock && !inputFocus";
 const VERTICAL_LIST = "focus.list != horizontal && !inputFocus";
-// Where a letter would type, and in an overlay's list of matches.
-const TYPING_OR_OVERLAY = "inputFocus || overlay.id";
-const NAV_ARROWS = "!inputFocus || palette.open || overlay.id";
+// Where a letter would type, and in an overlay's or the switcher's list.
+const TYPING_OR_OVERLAY = "inputFocus || overlay.id || switcher.open";
+const NAV_ARROWS = "!inputFocus || palette.open || overlay.id || switcher.open";
 const NAV_PAGE = "!inputFocus || palette.open";
 const NOT_SLIDER = "!inputFocus && !focus.slider";
 
@@ -69,6 +69,15 @@ export const defaultKeybindings: readonly Keybinding[] = [
 		when: "focus.highlight",
 	},
 	{ key: "enter", command: "palette.run" },
+	// The switcher's keys; digits and / type while its filter shows.
+	{ key: "escape", command: "switcher.back" },
+	{ key: "enter", command: "switcher.run" },
+	{ key: "/", command: "switcher.filter", when: "!inputFocus" },
+	...Array.from({ length: 9 }, (_, index) => ({
+		key: `${index + 1}`,
+		command: `switcher.open.${index + 1}`,
+		when: "!inputFocus",
+	})),
 	{ key: "ctrl+g", command: "palette.rewrite" },
 	{ key: "ctrl+b", command: "menu.toggle" },
 	{ key: "ctrl+,", command: "settings.open" },
@@ -83,6 +92,7 @@ export const defaultKeybindings: readonly Keybinding[] = [
 	{ key: "alt+j", command: "worktree.next" },
 	{ key: "alt+k", command: "worktree.previous" },
 	{ key: "alt+a", command: "worktree.nextAttention" },
+	{ key: "alt+w", command: "worktree.switch" },
 	{ key: "ctrl+h", command: "focus.left" },
 	{ key: "ctrl+j", command: "focus.down" },
 	{ key: "ctrl+k", command: "focus.up" },
@@ -130,6 +140,7 @@ export const defaultKeybindings: readonly Keybinding[] = [
 		[
 			["leader ;", "palette.open"],
 			["leader e", "panel.show.files"],
+			["leader p p", "project.switch"],
 			["leader p a", "project.add"],
 			["leader p d", "project.remove"],
 			["leader p s", "menu.search"],
@@ -191,6 +202,7 @@ export const defaultKeybindings: readonly Keybinding[] = [
 			["leader l p", "tab.previous"],
 			["leader l z", "panel.fullScreen"],
 			["leader l x", "panel.close"],
+			["leader w w", "worktree.switch"],
 			["leader w n", "worktree.new"],
 			["leader w b", "worktree.newFrom"],
 			["leader w i", "worktree.newFromIssue"],
