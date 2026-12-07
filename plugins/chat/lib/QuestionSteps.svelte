@@ -3,18 +3,18 @@ import Check from "@lucide/svelte/icons/check";
 import { Icon, TooltipButton } from "@yaa/ui";
 
 // Where the user is among the questions: a numbered marker for each, joined
-// by a line, the answered ones checked. The question itself shows below, in
+// by a line, the ones `done` checked. The question itself shows below, in
 // the card; each marker names it in its tooltip. A marker goes to its step
 // up to `reach`. With many steps the markers scroll.
 let {
 	titles,
-	answered,
+	done,
 	reach,
 	at,
 	ongo,
 }: {
 	titles: readonly string[];
-	answered: readonly boolean[];
+	done: readonly boolean[];
 	reach: number;
 	at: number;
 	ongo: (step: number) => void;
@@ -28,7 +28,7 @@ let {
 		{/if}
 		<li
 			class={{
-				answered: answered[index] && index !== at,
+				done: done[index] && index !== at,
 				now: index === at,
 			}}
 		>
@@ -44,7 +44,7 @@ let {
 					if (index <= reach) ongo(index);
 				}}
 			>
-				{#if answered[index] && index !== at}
+				{#if done[index] && index !== at}
 					<Icon icon={Check} />
 				{:else}
 					{index + 1}
@@ -97,7 +97,7 @@ li {
 	color: var(--color-accent);
 }
 
-.answered :global(.marker) {
+.done :global(.marker) {
 	border-color: var(--color-accent);
 	background: var(--color-accent);
 	color: var(--color-chrome);

@@ -87,6 +87,15 @@ export const isFilled = (field: QuestionField, values: FieldValues): boolean =>
 		field.other !== undefined &&
 		filled(values[field.other.name]));
 
+// Which steps the stepper checks: those passed, answered or not, and those
+// answered ahead of the current one.
+export const doneSteps = (
+	fields: readonly QuestionField[],
+	values: FieldValues,
+	at: number,
+): boolean[] =>
+	fields.map((field, index) => index < at || isFilled(field, values));
+
 // The furthest step one can go to: the first that lacks what it needs, or
 // the last.
 export const furthestStep = (

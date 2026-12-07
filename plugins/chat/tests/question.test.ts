@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	answerValues,
 	answerWords,
+	doneSteps,
 	furthestStep,
 	hasAnswer,
 	isFilled,
@@ -51,13 +52,24 @@ describe("hasAnswer", () => {
 });
 
 describe("the stepper's marks", () => {
-	it("checks a step with something in it, and goes as far as the first that needs an answer", () => {
+	it("checks a step passed or filled in, and goes as far as the first that needs an answer", () => {
 		expect(isFilled(note, {})).toBe(false);
 		expect(isFilled(note, { note: "x" })).toBe(true);
 		expect(isFilled(library, { q0_custom: "moment" })).toBe(true);
 		expect(furthestStep([note, library, note], {})).toBe(1);
 		expect(furthestStep([note, library, note], { q0: "dayjs" })).toBe(2);
 		expect(furthestStep([library, note], {})).toBe(0);
+		expect(doneSteps([note, library, note], {}, 1)).toEqual([
+			true,
+			false,
+			false,
+		]);
+		const later = { ...note, name: "later" };
+		expect(doneSteps([note, library, later], { later: "x" }, 0)).toEqual([
+			false,
+			false,
+			true,
+		]);
 	});
 });
 

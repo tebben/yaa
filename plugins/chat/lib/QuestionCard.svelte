@@ -8,10 +8,10 @@ import QuestionOptions from "./QuestionOptions.svelte";
 import QuestionSteps from "./QuestionSteps.svelte";
 import {
 	answerWords,
+	doneSteps,
 	type FieldValues,
 	furthestStep,
 	hasAnswer,
-	isFilled,
 	stepText,
 } from "./question.ts";
 import { createQuestionFlow } from "./question-flow.svelte.ts";
@@ -74,7 +74,7 @@ const said = $derived(
 		{#if fields.length > 1}
 			<QuestionSteps
 				titles={fields.map((_, index) => stepText(message, fields, index))}
-				answered={fields.map((one) => isFilled(one, values))}
+				done={doneSteps(fields, values, step)}
 				reach={furthestStep(fields, values)}
 				at={step}
 				ongo={onstep}
