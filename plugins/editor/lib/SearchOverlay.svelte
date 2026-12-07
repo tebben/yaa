@@ -26,7 +26,6 @@ const counter = $derived.by(() => {
 </script>
 
 <Finder
-	title="Search"
 	label="Search in files"
 	text={search.text}
 	ontext={(text) => (search.text = text)}

@@ -21,7 +21,6 @@ const preview = createFilePreview(context, {
 </script>
 
 <Finder
-	title="Go to file"
 	label="Go to file"
 	text={files.text}
 	ontext={(text) => (files.text = text)}

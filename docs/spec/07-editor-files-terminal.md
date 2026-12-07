@@ -34,7 +34,7 @@ A popup over the active worktree, part of the editor plugin, laid out as Text se
 - Ctrl P, or Go to file in the palette, opens it whenever a worktree's grid is on screen. Escape or a click on the backdrop closes it.
 - It opens with an empty field, which keeps focus, and lists every file git knows of, ignored ones left out. Typing ranks them by File path matching above. The counter beside the field says how many match.
 - One row per file: file icon, name, then its folder, with the matched characters highlighted. The list is virtualized, the first row is selected after each change, and the selected row stays in view.
-- Toggles beside the title, marked while on and kept per worktree in plugin storage:
+- Toggles beside the field, marked while on and kept per worktree in plugin storage:
 
 | Toggle | Key | Default |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ A popup over the active worktree, part of the editor plugin, which owns Monaco (
 - Ctrl Shift S, or Search in files in the palette, opens it whenever a worktree's grid is on screen, with focus anywhere, Monaco and the terminal included. Escape or a click on the backdrop closes it and gives focus back to where it was.
 - The popup opens with focus in the search field. Enter moves it to the matches, where J and K move the selection and typing does nothing; I or / moves it back. Clicking a row, a toggle or the preview leaves focus where it is. With no matches, focus stays in or returns to the field.
 - Results follow typing after 150 ms; an empty field shows none. A new query cancels the search before it, and old results stay on screen until the new ones arrive.
-- The query is literal text with smart case: all lower case matches any case, a capital makes the search case-sensitive. Toggles beside the title, marked while on:
+- The query is literal text with smart case: all lower case matches any case, a capital makes the search case-sensitive. Toggles beside the field, marked while on:
 
 | Toggle | Key | Default |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ A popup over the active worktree, part of the editor plugin, which owns Monaco (
 - At most 2,000 matching lines; with more, the counter beside the field reads `2000+`. An invalid regular expression shows ripgrep's message in place of the results, as does a search that fails or takes more than 10 seconds. Files ripgrep cannot read are left out and logged when others match; when none does, its message shows.
 - One row per matching line, sorted by path and line: file icon, path with its middle folders cut to `…` when long, `:line:column` of the first match, then the line in the mono font with its matches highlighted (the first 1,000 of them). A row never wraps. A line whose first match is far in starts shortly before it, so the match shows, and a long line is cut to an excerpt around it. No matches shows "No matches". The list is virtualized.
 - The first row is selected after each new result, and the selected row stays in view. A click selects a row.
-- The preview, titled with the file name, shows the selected match's file in a read-only Monaco editor with the app theme and the editor's settings, but absolute line numbers, no minimap, no wrapping and no vim keys. Every match of that file in the results is highlighted, the selected line more strongly, and that line is scrolled to the centre on each change of selection. A file that is gone, binary or too large says so.
+- The preview sits beside the results inside the same popup, headed by the file icon, name and folder, and shows the selected match's file in a read-only Monaco editor with the app theme and the editor's settings, but absolute line numbers, no minimap, no wrapping and no vim keys. Every match of that file in the results is highlighted, the selected line more strongly, and that line is scrolled to the centre on each change of selection. A file that is gone, binary or too large says so. When the window is narrow, the preview hides and only the results show.
 - Keys while it is open:
 
 | Key | Does |
