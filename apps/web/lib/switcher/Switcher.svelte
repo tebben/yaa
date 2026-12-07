@@ -61,7 +61,9 @@ const title = $derived(
 				{#each switcher.rows as matched, index (matched.row.id)}
 					<SwitchRow
 						{matched}
-						number={index < NUMBERED ? index + 1 : undefined}
+						number={index < NUMBERED && matched.row.group !== "here"
+							? index + 1
+							: undefined}
 						dimNumber={switcher.filtering}
 						age={switcher.ageOf(matched.row)}
 						selected={index === switcher.selected}
@@ -94,7 +96,7 @@ const title = $derived(
 						><Kbd keys={["1"]} />–<Kbd keys={["9"]} /> open</span
 					>
 					<span class="flex items-center gap-1"
-						><Kbd keys={["J"]} /><Kbd keys={["K"]} /> move</span
+						><Kbd keys={["j"]} /><Kbd keys={["k"]} /> move</span
 					>
 					<span class="flex items-center gap-1"
 						><Kbd keys={["Enter"]} /> open</span

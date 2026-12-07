@@ -1,14 +1,15 @@
 <script lang="ts">
-import { Highlight } from "@yaa/ui";
+import { Highlight, Kbd } from "@yaa/ui";
 import { positionSpans } from "@yaa/ui/highlight";
 import type { Attachment } from "svelte/attachments";
 import StateGlyph from "../StateGlyph.svelte";
 import { stateBadges, stateHint } from "../worktree-state.ts";
 import type { MatchedRow } from "./switch-rows.ts";
 
-// One line of the switcher, in fixed columns: number, state, project,
-// branch, reason and age. A project's row has its worktree count in the
-// branch's column.
+// One line of the switcher, in fixed columns: number as a key cap, state,
+// project, branch, reason and age. A project's row has its counts in the
+// branch's column. The selected row gets an accent bar; where you are is
+// dimmed.
 let {
 	matched,
 	number,
@@ -28,6 +29,7 @@ let {
 } = $props();
 
 const row = $derived(matched.row);
+const here = $derived(row.group === "here");
 const intoView: Attachment<HTMLElement> = (node) =>
 	node.scrollIntoView({ block: "nearest" });
 </script>
@@ -37,7 +39,10 @@ const intoView: Attachment<HTMLElement> = (node) =>
 	tabindex="-1"
 	role="option"
 	aria-selected={selected}
-	class="flex h-control w-full shrink-0 items-center gap-3 rounded-control px-2.5 text-left aria-selected:bg-selection"
+	class={[
+		"flex h-control w-full shrink-0 items-center gap-3 rounded-control border-l-2 border-transparent px-2.5 text-left aria-selected:border-accent aria-selected:bg-selection",
+		here && "opacity-60",
+	]}
 	onpointermove={() => {
 		if (!selected) onhover();
 	}}
@@ -45,12 +50,12 @@ const intoView: Attachment<HTMLElement> = (node) =>
 	{@attach selected ? intoView : undefined}
 >
 	<span
-		class={[
-			"w-kbd shrink-0 text-center font-mono text-xs",
-			dimNumber ? "text-text-muted" : "text-text-soft",
-		]}
-		>{number ?? ""}</span
+		class={["flex w-kbd shrink-0 justify-center", dimNumber && "opacity-50"]}
 	>
+		{#if number !== undefined}
+			<Kbd keys={[String(number)]} />
+		{/if}
+	</span>
 	<span title={stateHint(row.state)} class="flex shrink-0">
 		<StateGlyph
 			state={row.state}
@@ -61,7 +66,7 @@ const intoView: Attachment<HTMLElement> = (node) =>
 	<span
 		class={[
 			"w-switcher-project shrink-0 truncate",
-			row.worktree ? "text-text-soft" : "text-text",
+			row.worktree || here ? "text-text-soft" : "text-text",
 		]}
 	>
 		<Highlight text={row.project.name} spans={positionSpans(matched.project)} />
@@ -75,7 +80,7 @@ const intoView: Attachment<HTMLElement> = (node) =>
 		</span>
 	{:else}
 		<span class="w-switcher-branch shrink-0 truncate text-sm text-text-muted"
-			>{row.worktrees === 1 ? "1 worktree" : `${row.worktrees} worktrees`}</span
+			>{row.summary}</span
 		>
 	{/if}
 	<span

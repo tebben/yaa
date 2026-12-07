@@ -46,19 +46,22 @@ export const waiting = (
 	return { count: found.length, ...(state && { state }) };
 };
 
-export type SwitchGroup = "waiting" | "running" | "recent";
+// "here" is where you are: last, without a number.
+export type SwitchGroup = "waiting" | "running" | "recent" | "here";
 
 // One row of a switcher: a worktree, or a project's overview.
 export type SwitchRow = {
 	id: string;
 	project: Project;
 	worktree?: Worktree;
-	// A project's row: how many of its worktrees are in use.
-	worktrees?: number;
+	// A project's row: how many of its worktrees wait and run, or how many
+	// are in use when none does, in the branch's column.
+	summary?: string;
 	state: WorktreeState;
 	group: SwitchGroup;
 	// What the age counts from: when it began to wait or run, or the last visit.
 	since?: number;
+	// Why it waits or what it runs; for a quiet worktree its issue.
 	reason?: string;
 };
 
@@ -67,7 +70,12 @@ const groupOf = (state: WorktreeState): SwitchGroup => {
 	return state === "running" ? "running" : "recent";
 };
 
-const groupOrder: readonly SwitchGroup[] = ["waiting", "running", "recent"];
+const groupOrder: readonly SwitchGroup[] = [
+	"waiting",
+	"running",
+	"recent",
+	"here",
+];
 
 // Waiting by state, most urgent first, then the longest waiting; running the
 // longest running first; recent the last visited first, those never visited
@@ -88,8 +96,18 @@ const sinceOf = (
 	{ details, visits }: SwitchSource,
 ) => (group === "recent" ? visits[id] : details[id]?.since);
 
-// Every worktree in use, in all projects, but the one you are in, in the
-// switcher's order.
+const reasonOf = (
+	worktree: Worktree,
+	state: WorktreeState,
+	{ details }: SwitchSource,
+) => {
+	if (state !== "idle") return details[worktree.id]?.reason?.text;
+	const { issue } = worktree;
+	return issue && `${issue.key} ${issue.title}`;
+};
+
+// Every worktree in use, in all projects, in the switcher's order, with the
+// one you are in last.
 export const worktreeRows = (
 	source: SwitchSource,
 	current: string | undefined,
@@ -97,11 +115,11 @@ export const worktreeRows = (
 	source.projects
 		.flatMap((project) =>
 			project.worktrees.flatMap((worktree): SwitchRow[] => {
-				if (worktree.settled || worktree.id === current) return [];
+				if (worktree.settled) return [];
 				const state = source.states[worktree.id] ?? "idle";
-				const group = groupOf(state);
+				const group = worktree.id === current ? "here" : groupOf(state);
 				const since = sinceOf(group, worktree.id, source);
-				const reason = source.details[worktree.id]?.reason?.text;
+				const reason = reasonOf(worktree, state, source);
 				return [
 					{
 						id: worktree.id,
@@ -110,47 +128,49 @@ export const worktreeRows = (
 						state,
 						group,
 						...(since !== undefined && { since }),
-						...(reason !== undefined && state !== "idle" && { reason }),
+						...(reason !== undefined && { reason }),
 					},
 				];
 			}),
 		)
 		.sort(byGroup);
 
-const plural = (count: number, word: string) => `${count} ${word}`;
-
-// Every project but the one whose overview you are on, in the same order:
-// each as its most urgent waiting worktree, then running, then by your last
-// visit to any of its worktrees.
+// Every project, in the same order, with the one you are in last: each as
+// its most urgent worktree, why it waits or what it runs, and how many of
+// its worktrees wait and run; then by your last visit to any of them.
 export const projectRows = (
 	source: SwitchSource,
 	current: string | undefined,
 ): SwitchRow[] =>
 	source.projects
-		.flatMap((project): SwitchRow[] => {
-			if (project.id === current) return [];
+		.map((project): SwitchRow => {
 			const rows = worktreeRows({ ...source, projects: [project] }, undefined);
 			const [first] = rows;
+			const busy = first !== undefined && first.group !== "recent";
 			const counts = groupOrder.flatMap((group) => {
 				const count = rows.filter((row) => row.group === group).length;
-				return group === "recent" || count === 0 ? [] : [plural(count, group)];
+				return group === "recent" || count === 0 ? [] : [`${count} ${group}`];
 			});
-			const group = first?.group ?? "recent";
-			const since =
-				group === "recent"
-					? Math.max(0, ...rows.map((row) => row.since ?? 0)) || undefined
-					: first?.since;
-			return [
-				{
-					id: project.id,
-					project,
-					state: group === "recent" ? "idle" : (first?.state ?? "idle"),
-					group,
-					worktrees: project.worktrees.filter(({ settled }) => !settled).length,
-					...(since !== undefined && { since }),
-					...(counts.length > 0 && { reason: counts.join(", ") }),
-				},
-			];
+			const summary =
+				counts.length > 0
+					? counts.join(", ")
+					: `${rows.length} ${rows.length === 1 ? "worktree" : "worktrees"}`;
+			const since = busy
+				? first.since
+				: Math.max(0, ...rows.map((row) => row.since ?? 0)) || undefined;
+			const reason =
+				busy &&
+				first.worktree &&
+				[first.worktree.branch, first.reason].filter(Boolean).join(": ");
+			return {
+				id: project.id,
+				project,
+				state: busy ? first.state : "idle",
+				group: project.id === current ? "here" : busy ? first.group : "recent",
+				summary,
+				...(since !== undefined && { since }),
+				...(reason && { reason }),
+			};
 		})
 		.sort(byGroup);
 

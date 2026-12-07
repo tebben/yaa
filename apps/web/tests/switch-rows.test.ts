@@ -77,12 +77,13 @@ describe("the worktree switcher's rows", () => {
 			["tables", "running"],
 			["main", "recent"],
 			["api-main", "recent"],
+			["here", "here"],
 		]);
 	});
 
-	it("leaves out where you are and what is settled, and keeps the reasons", () => {
+	it("puts where you are last, leaves out what is settled, and keeps the reasons", () => {
 		const rows = worktreeRows(source, "main");
-		expect(rows.map(({ id }) => id)).not.toContain("main");
+		expect(rows.at(-1)).toMatchObject({ id: "main", group: "here" });
 		expect(rows.map(({ id }) => id)).not.toContain("old");
 		expect(rows.find(({ id }) => id === "here")).toMatchObject({
 			group: "recent",
@@ -91,25 +92,48 @@ describe("the worktree switcher's rows", () => {
 		expect(rows[0]).toMatchObject({ reason: "Allow Bash?", since: 10 });
 	});
 
+	it("gives a quiet worktree its issue as the reason", () => {
+		const issue = { tracker: "t", key: "API-7", title: "Hooks", url: "u" };
+		const hooks = { ...worktree("hooks", 2), issue };
+		const withIssue = {
+			...source,
+			projects: [project("api", [hooks])],
+			states: {},
+		};
+		expect(worktreeRows(withIssue, undefined)).toMatchObject([
+			{ id: "hooks", reason: "API-7 Hooks" },
+		]);
+		expect(worktreeRows({ ...withIssue, states }, undefined)).toMatchObject([
+			{ id: "hooks", state: "running" },
+		]);
+		expect(
+			worktreeRows({ ...withIssue, states }, undefined)[0],
+		).not.toHaveProperty("reason");
+	});
+
 	it("lists projects by their most urgent worktree, with counts", () => {
 		expect(projectRows(source, undefined)).toMatchObject([
 			{
 				id: "api",
 				state: "attention",
-				reason: "2 waiting, 1 running",
-				worktrees: 4,
+				summary: "2 waiting, 1 running",
+				reason: "feat/token: Allow Bash?",
 			},
 			{
 				id: "yaa",
 				state: "attention",
-				reason: "2 waiting, 1 running",
-				worktrees: 5,
+				summary: "2 waiting, 1 running",
+				reason: "feat/spec",
 			},
 		]);
 		const quiet = { ...source, states: {}, details: {} };
-		expect(projectRows(quiet, "api")).toMatchObject([
+		const rows = projectRows(quiet, "api");
+		expect(rows).toMatchObject([
 			{ id: "yaa", state: "idle", group: "recent", since: 400 },
+			{ id: "api", group: "here", summary: "4 worktrees" },
 		]);
+		expect(rows[0]).toMatchObject({ summary: "5 worktrees" });
+		expect(rows[0]).not.toHaveProperty("reason");
 	});
 });
 
@@ -121,7 +145,7 @@ describe("the switcher's filter", () => {
 			project: [0, 1, 2],
 			branch: [5, 6, 7],
 		});
-		expect(filterRows("", worktreeRows(source, "here"))).toHaveLength(8);
+		expect(filterRows("", worktreeRows(source, "here"))).toHaveLength(9);
 	});
 
 	it("does not match the reason", () => {

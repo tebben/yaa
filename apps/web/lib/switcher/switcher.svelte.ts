@@ -17,13 +17,7 @@ export type SwitchMode = "worktree" | "project";
 type SwitcherOptions = {
 	projects: Pick<
 		ProjectsController,
-		| "projects"
-		| "states"
-		| "details"
-		| "visits"
-		| "worktree"
-		| "view"
-		| "selected"
+		"projects" | "states" | "details" | "visits" | "worktree" | "selected"
 	>;
 	// Opens the row's place, as selecting it in the left menu does.
 	go(place: Place): void;
@@ -61,11 +55,7 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 		visits: projects.visits,
 	});
 	const all = $derived.by(() => {
-		if (mode === "project") {
-			const here =
-				projects.view === "overview" ? projects.selected?.id : undefined;
-			return projectRows(source(), here);
-		}
+		if (mode === "project") return projectRows(source(), projects.selected?.id);
 		return mode === "worktree"
 			? worktreeRows(source(), projects.worktree?.id)
 			: [];
@@ -145,8 +135,10 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 				now = Date.now();
 			}, TICK_MS);
 		},
-		// How long the row has waited, run, or been left; "now" under a minute.
+		// How long the row has waited, run, or been left; "now" under a minute;
+		// "here" where you are.
 		ageOf(row: SwitchRow): string | undefined {
+			if (row.group === "here") return "here";
 			return row.since === undefined
 				? undefined
 				: (age(row.since, now) ?? "now");
