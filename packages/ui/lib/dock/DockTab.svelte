@@ -10,7 +10,8 @@ import type { PanelKind } from "./dock.svelte.ts";
 // dockview colours the text by focus. A panel with a header of its own fills
 // `header`, which takes the place of the icon and title while the panel is
 // the shown one of its group (dock.css). Its actions add a panel beside it,
-// show it full screen when its kind has that, or the grid again, and close it.
+// show it full screen when its kind has that, or the grid again, and close it
+// while the grid is shown.
 let {
 	kind,
 	title,
@@ -73,6 +74,8 @@ let {
 				</TabButton>
 			{/if}
 		</span>
-		<TabClose label={`Close ${title}`} onclick={onclose} />
+		{#if !fullScreen}
+			<TabClose label={`Close ${title}`} onclick={onclose} />
+		{/if}
 	</span>
 </div>
