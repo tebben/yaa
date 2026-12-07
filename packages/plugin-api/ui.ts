@@ -11,6 +11,7 @@ import type {
 	AgentEvent,
 	PromptAttachment,
 	QuestionAnswer,
+	QueuedPrompt,
 } from "@yaa/contracts/agent-events";
 import type {
 	Annotation,
@@ -311,6 +312,8 @@ export type PanelAgents = {
 	signIn(provider: string): Promise<string>;
 	// Starts the provider's agent in the worktree; the new session's id.
 	start(provider: string): Promise<string>;
+	// Accepts a message into core's queue. Dispatch failures arrive as
+	// queue.error events and leave the message waiting.
 	prompt(
 		sessionId: string,
 		text: string,
@@ -324,6 +327,10 @@ export type PanelAgents = {
 		text: string,
 		attachments: readonly PromptAttachment[],
 	): Promise<void>;
+	// Removes a waiting message and returns it so the UI can recall its draft.
+	dequeue(sessionId: string, id: string): Promise<QueuedPrompt>;
+	// Steers an existing waiting message without resubmitting it.
+	steerQueued(sessionId: string, id: string): Promise<void>;
 	cancel(sessionId: string): Promise<void>;
 	// Ends the chat's agent and starts it again on the same session, so it
 	// picks up what changed. Refused while a turn runs.
@@ -499,6 +506,7 @@ export type PanelReview = {
 	ask(id: string, text?: string): Promise<void>;
 	fix(ids: readonly string[]): Promise<void>;
 	rereview(): Promise<void>;
+	cancelQueued(id: string): Promise<void>;
 	rebase(): Promise<void>;
 	plan(ids: readonly string[]): Promise<PublishPlan>;
 	// A summary written by the change requests' model from the picked ones.

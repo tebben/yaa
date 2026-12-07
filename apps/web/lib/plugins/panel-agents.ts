@@ -93,6 +93,11 @@ export const createPanelAgents = ({
 			attachments: [...attachments],
 		});
 	},
+	dequeue: (sessionId, id) =>
+		client.request("agent.dequeue", { sessionId, id }),
+	async steerQueued(sessionId, id) {
+		await client.request("agent.steerQueued", { sessionId, id });
+	},
 	async view(sessionId, viewing) {
 		await client.request("agent.view", { sessionId, viewing });
 	},

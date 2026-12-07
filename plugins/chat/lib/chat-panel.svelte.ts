@@ -63,7 +63,14 @@ export const createChatPanel = (panel: PanelContext) => {
 	const pickingProvider = $derived(shown === undefined && sessions.read);
 	const session = () => shown;
 	const seen = createChatSeen(panel, () => shown?.id, failed);
-	const composer = createComposer({ panel, session, failed });
+	const composer = createComposer({
+		panel,
+		session,
+		failed,
+		succeeded: () => {
+			failure = undefined;
+		},
+	});
 	// Whether thinking shows unfolded, in every chat.
 	let expandThinking = $state(false);
 	let openArtifacts = $state<OpenArtifacts>("first");

@@ -35,6 +35,10 @@ export const createReviewRequests = (
 		await reviews.rereview(worktree);
 		return done;
 	},
+	"review.cancelQueued": async ({ worktree, id }) => {
+		await reviews.cancelQueued(worktree, id);
+		return done;
+	},
 	"review.rebase": async ({ worktree }) => {
 		await reviews.rebase(worktree);
 		return done;

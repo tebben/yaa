@@ -17,6 +17,7 @@ import {
 	createAgentInspector,
 	createAgentSessions,
 	createOneShot,
+	createPromptQueue,
 	createScratchAgents,
 	gone,
 	normalizeQuestion,
@@ -281,6 +282,74 @@ describe("claudeActivity", () => {
 });
 
 describe("steering a running turn", () => {
+	it("waits for the old prompt response when steering requires a new turn", async () => {
+		const oldTurn = Promise.withResolvers<{ stopReason: "end_turn" }>();
+		const replied = Promise.withResolvers<void>();
+		const toAgent = new TransformStream<Uint8Array, Uint8Array>();
+		const toClient = new TransformStream<Uint8Array, Uint8Array>();
+		let prompts = 0;
+		acpAgent({ name: "steering-race" })
+			.onRequest("initialize", () => ({
+				protocolVersion: PROTOCOL_VERSION,
+				_meta: { steering: { supported: true } },
+			}))
+			.onRequest("session/new", () => ({ sessionId: "race" }))
+			.onRequest("session/prompt", () => {
+				prompts++;
+				return prompts === 1 ? oldTurn.promise : new Promise(() => {});
+			})
+			.onRequest(
+				"_session/steering",
+				(params) => params,
+				() => {
+					replied.resolve();
+					return { outcome: "promptRequired" };
+				},
+			)
+			.connect(ndJsonStream(toClient.writable, toAgent.readable));
+		const events: AgentEvent[] = [];
+		const errors: unknown[] = [];
+		const queue = createPromptQueue({
+			async send(one, steer) {
+				if (!steer || !(await session.steer(one.text, one.attachments))) {
+					session.prompt(one.text, one.attachments);
+				}
+			},
+			changed: () => {},
+			failed: (error) => errors.push(error),
+		});
+		const session = await openAcpSession({
+			agent: {
+				stream: ndJsonStream(toAgent.writable, toClient.readable),
+				exited: new Promise(() => {}),
+			},
+			cwd: "/fake",
+			log,
+			emit(event) {
+				events.push(event);
+				if (event.type === "prompt" && !event.steered) queue.started();
+				if (event.type === "turn.end") void queue.ended(true);
+			},
+		});
+		await queue.enqueue({ id: "first", text: "first", attachments: [] });
+		const steering = queue.enqueue(
+			{ id: "steer", text: "steer", attachments: [] },
+			true,
+		);
+		await replied.promise;
+		await queue.enqueue({ id: "next", text: "next", attachments: [] });
+		oldTurn.resolve({ stopReason: "end_turn" });
+		await steering;
+		expect(errors).toEqual([]);
+		expect(
+			events
+				.filter((event) => event.type === "prompt")
+				.map((event) => event.text),
+		).toEqual(["first", "steer"]);
+		expect(queue.messages.map(({ id }) => id)).toEqual(["next"]);
+		session.close();
+	});
+
 	it("sends the message into the turn and records it as steered", async () => {
 		const { events, turn } = await fakeSession((event, session) => {
 			if (event.type === "permission") {

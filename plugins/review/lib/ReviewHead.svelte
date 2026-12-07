@@ -2,6 +2,7 @@
 import FileText from "@lucide/svelte/icons/file-text";
 import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
 import MessageSquare from "@lucide/svelte/icons/message-square";
+import X from "@lucide/svelte/icons/x";
 import { referenceTitle, verdictTitle } from "@yaa/contracts/review-report";
 import { Icon, IconButton } from "@yaa/ui";
 import type { ReviewPanelController } from "./review-panel.svelte.ts";
@@ -75,6 +76,17 @@ const review = $derived(panel.review);
 				<span class="pill running">{review.waiting} queued</span>
 			{/if}
 		</div>
+		{#each review.actions as action (action.id)}
+			<div class="line facts">
+				<span>Queued: {action.label}</span>
+				<IconButton
+					icon={X}
+					size="row"
+					label={`Cancel ${action.label}`}
+					onclick={() => panel.cancelQueued(action.id)}
+				/>
+			</div>
+		{/each}
 		<p class="reference">
 			{#if review.references.length > 0}
 				Against {review.references.map(referenceTitle).join(", ")}

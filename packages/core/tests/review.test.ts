@@ -1,3 +1,4 @@
+import type { QueuedPrompt } from "@yaa/contracts/agent-events";
 import type { Annotation, AnnotationSource } from "@yaa/contracts/annotations";
 import type { ReviewView } from "@yaa/contracts/review";
 import type {
@@ -5,6 +6,7 @@ import type {
 	ReviewComment,
 } from "@yaa/contracts/source-control";
 import { describe, expect, it } from "vitest";
+import { createPromptQueue } from "../agents.ts";
 import { createAnnotations } from "../annotations.ts";
 import {
 	createReviews,
@@ -57,6 +59,7 @@ const setUp = (
 		comments?: ReviewComment[];
 		changedSince?: (commit: string) => string[];
 		head?: () => string;
+		prompt?: (text: string) => Promise<void>;
 	} = {},
 ) => {
 	const db = openDatabase(":memory:");
@@ -83,6 +86,27 @@ const setUp = (
 	let working = false;
 	let workingChat: string | undefined;
 	let chatCount = 0;
+	let messageCount = 0;
+	const queues = new Map<string, ReturnType<typeof createPromptQueue>>();
+	const queue = (chat: string) => {
+		const existing = queues.get(chat);
+		if (existing !== undefined) return existing;
+		const created = createPromptQueue({
+			running: working || workingChat === chat,
+			async send(message) {
+				if (options.prompt !== undefined) await options.prompt(message.text);
+				prompts.push(message.text);
+				if (message.review !== undefined)
+					await reviews.promptStarted(chat, message.review);
+			},
+			changed: () => reviews.queueChanged("w", chat),
+			failed: (error) => {
+				throw error;
+			},
+		});
+		queues.set(chat, created);
+		return created;
+	};
 	const found =
 		options.found === undefined
 			? {
@@ -92,7 +116,7 @@ const setUp = (
 					account: "me",
 				}
 			: options.found;
-	const reviews = createReviews({
+	const engine = createReviews({
 		store: createReviewStore(db),
 		annotations,
 		worktree: () => ({
@@ -147,9 +171,17 @@ const setUp = (
 		},
 		agents: {
 			start: async () => `chat-${++chatCount}`,
-			async prompt(_chat, text) {
-				prompts.push(text);
+			prompt(chat, text, details) {
+				const message: QueuedPrompt = {
+					id: `message-${++messageCount}`,
+					text,
+					attachments: [],
+					...details,
+				};
+				return queue(chat).enqueue(message);
 			},
+			queued: (chat) => queue(chat).messages,
+			dequeue: (chat, id) => queue(chat).remove(id),
 			working: (chat) => working || workingChat === chat,
 			name: (provider) => (provider === "copilot" ? "Copilot" : "Claude"),
 			provider: () => "claude",
@@ -166,6 +198,13 @@ const setUp = (
 		},
 		now: () => 1,
 	});
+	const reviews = {
+		...engine,
+		async turnEnded(chat: string, success = true) {
+			engine.turnEnded(chat, success);
+			await queues.get(chat)?.ended(success);
+		},
+	};
 	const start = () =>
 		reviews.start("w", {
 			provider: "claude",
@@ -183,6 +222,7 @@ const setUp = (
 		start,
 		work: (on: boolean) => {
 			working = on;
+			if (on) for (const queued of queues.values()) queued.started();
 		},
 		setWorkingChat: (chat: string | undefined) => {
 			workingChat = chat;
@@ -253,19 +293,60 @@ describe("a review", () => {
 		expect(prompts).toHaveLength(1);
 		expect(annotations.current("w")).toMatchObject([
 			{
-				state: "sent",
+				state: "open",
 				replies: [{ author: { kind: "you" }, text: "Why three?" }],
 			},
 		]);
 
 		work(false);
-		reviews.turnEnded("other-chat");
+		await reviews.turnEnded("other-chat");
 		expect(prompts).toHaveLength(1);
-		reviews.turnEnded("chat-1");
+		await reviews.turnEnded("chat-1");
 		expect(reviews.get("w")).toMatchObject({ queued: [], waiting: 0 });
-		expect(prompts).toHaveLength(2);
+		expect(prompts).toHaveLength(3);
 		expect(prompts[1]).toContain("Greet three times");
-		expect(prompts[1]).toContain("Why three?");
+		expect(prompts[2]).toContain("Why three?");
+	});
+
+	it("reserves a turn while a prompt is being dispatched", async () => {
+		const dispatch = Promise.withResolvers<void>();
+		const { reviews, start } = setUp({
+			prompt: (text) =>
+				text === "first" ? dispatch.promise : Promise.resolve(),
+		});
+		await start();
+		const first = reviews.send("w", "first", []);
+		await reviews.send("w", "second", []);
+		expect(reviews.get("w")).toMatchObject({ waiting: 1 });
+		dispatch.resolve();
+		await first;
+	});
+
+	it("cancels a queued fix without sending or verifying it", async () => {
+		const { reviews, annotations, prompts, start, work } = setUp();
+		await start();
+		const finding = await reviews.tools.addFinding("w", {
+			title: "Bug",
+			body: "Broken",
+			axis: "correctness",
+			weight: "must",
+		});
+		work(true);
+		await reviews.fix("w", [finding.id]);
+		const action = reviews.get("w")?.actions[0];
+		expect(action?.label).toBe("Fix 1 finding");
+		if (action === undefined) throw new Error("No queued fix");
+		await reviews.cancelQueued("w", action.id);
+		expect(reviews.get("w")).toMatchObject({
+			waiting: 0,
+			queued: [],
+			actions: [],
+		});
+		expect(annotations.current("w")[0]?.state).toBe("open");
+		work(false);
+		await reviews.turnEnded("chat-1");
+		await reviews.turnEnded("chat-1");
+		expect(prompts).toHaveLength(1);
 	});
 
 	it("anchors findings on the new side, the base's, a file or the whole change", async () => {
@@ -552,13 +633,13 @@ describe("a review", () => {
 		expect(prompts.at(-1)).toContain(`[#${first.number}]`);
 		const chat = reviews.get("w")?.chat;
 		expect(chat).toBeDefined();
-		if (chat !== undefined) reviews.turnEnded(chat);
+		if (chat !== undefined) await reviews.turnEnded(chat);
 		expect(prompts.at(-1)).toContain("Verify just these fixed findings");
 		expect(prompts.at(-1)).toContain(`[#${first.number}]`);
 		expect(prompts.at(-1)).not.toContain(`[#${second.number}]`);
 		// A second turnEnded does not verify again.
 		const count = prompts.length;
-		if (chat !== undefined) reviews.turnEnded(chat);
+		if (chat !== undefined) await reviews.turnEnded(chat);
 		expect(prompts.length).toBe(count);
 	});
 

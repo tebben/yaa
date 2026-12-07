@@ -73,6 +73,9 @@ export const createPanelReview = ({
 	async rereview() {
 		await client.request("review.rereview", { worktree });
 	},
+	async cancelQueued(id) {
+		await client.request("review.cancelQueued", { worktree, id });
+	},
 	async rebase() {
 		await client.request("review.rebase", { worktree });
 	},

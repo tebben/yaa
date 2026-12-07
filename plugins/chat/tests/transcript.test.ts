@@ -16,6 +16,18 @@ const prompt: AgentEvent = {
 const read = (events: AgentEvent[]) => appendEvents(EMPTY_TRANSCRIPT, events);
 
 describe("appendEvents", () => {
+	it("shows a queued-message failure without ending the current turn", () => {
+		const transcript = read([
+			prompt,
+			{ type: "queue.error", message: "The agent cannot take steering" },
+		]);
+		expect(transcript.running).toBe(true);
+		expect(transcript.items.at(-1)).toMatchObject({
+			kind: "error",
+			message: "The agent cannot take steering",
+		});
+	});
+
 	it("joins chunks across batches, keeping untouched items", () => {
 		const first = read([prompt, { type: "message", text: "Hel" }]);
 		const second = appendEvents(first, [{ type: "message", text: "lo" }]);

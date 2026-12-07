@@ -17,7 +17,6 @@ import { createAgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
 import { createOneShot } from "./agents/one-shot.ts";
 import { createScratchAgents } from "./agents/scratch-agents.ts";
-import { TURN_ENDS } from "./agents/work-under-way.ts";
 import { createAnnotations } from "./annotations/annotations.ts";
 import { createArtifactStore } from "./artifacts/artifact-store.ts";
 import { artifactTools } from "./artifacts/artifact-tools.ts";
@@ -210,7 +209,22 @@ export const startCore = ({
 		// Sessions emit only after a client starts one, once `server` exists.
 		emit: (event) => {
 			server.emit("agent.event", event);
-			if (TURN_ENDS.has(event.event.type)) reviews.turnEnded(event.sessionId);
+			if (event.event.type === "queue")
+				reviews.queueChanged(event.worktree, event.sessionId);
+			if (event.event.type === "prompt" && event.event.review !== undefined) {
+				void reviews.promptStarted(event.sessionId, event.event.review);
+			}
+			if (event.event.type === "turn.end") {
+				reviews.turnEnded(
+					event.sessionId,
+					event.event.stopReason !== "cancelled",
+				);
+			} else if (
+				event.event.type === "error" ||
+				event.event.type === "interrupted"
+			) {
+				reviews.turnEnded(event.sessionId, false);
+			}
 		},
 		activated: (worktree, sessionId) =>
 			server.emit("agent.activated", { worktree, sessionId }),
@@ -452,7 +466,9 @@ export const startCore = ({
 			setConfig: (chat, configId, value) =>
 				agents.setConfig(chat, configId, value),
 			yaaServer: (id) => agentContext.yaaServer(id),
-			prompt: (chat, text) => agents.prompt(chat, text, []),
+			prompt: (chat, text, details) => agents.prompt(chat, text, [], details),
+			queued: agents.queued,
+			dequeue: agents.dequeue,
 			working: agents.working,
 			provider: agents.provider,
 			name: providerTitle,

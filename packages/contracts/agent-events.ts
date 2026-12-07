@@ -170,7 +170,26 @@ const sentAttachment = z.discriminatedUnion("type", [
 	}),
 ]);
 
+export const promptReview = z.object({
+	worktree: z.string(),
+	ids: z.array(z.string()),
+	action: z.enum(["start", "ask", "fix", "rereview", "verify", "draftReplies"]),
+});
+
+export const queuedPrompt = z.object({
+	id: z.string(),
+	text: z.string(),
+	attachments: z.array(promptAttachment),
+	label: z.string().optional(),
+	review: promptReview.optional(),
+});
+
+export type QueuedPrompt = z.infer<typeof queuedPrompt>;
+export type PromptReview = z.infer<typeof promptReview>;
+
 const events = z.discriminatedUnion("type", [
+	z.object({ type: z.literal("queue"), messages: z.array(queuedPrompt) }),
+	z.object({ type: z.literal("queue.error"), message: z.string() }),
 	// What the agent takes in a prompt, sent once when the session opens.
 	z.object({
 		type: z.literal("capabilities"),
@@ -195,6 +214,7 @@ const events = z.discriminatedUnion("type", [
 		attachments: z.array(sentAttachment),
 		// Sent into a turn that was running, not as the start of one.
 		steered: z.boolean().optional(),
+		review: promptReview.optional(),
 	}),
 	z.object({ type: z.literal("message"), text: z.string() }),
 	z.object({ type: z.literal("thinking"), text: z.string() }),

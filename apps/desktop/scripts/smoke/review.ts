@@ -4,9 +4,10 @@ import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Connection } from "../cdp.ts";
-import { SETTLED } from "./chat.ts";
+import { CHAT, FOOTER, SETTLED } from "./chat.ts";
 import { editorTab } from "./editor.ts";
 import {
+	click,
 	clickElement,
 	ENTER,
 	OPEN_PALETTE,
@@ -96,13 +97,57 @@ export const useReview = async (page: Connection, dataDir: string) => {
 	await run(page, "Open the review's report");
 	await waitFor(page, editorTab("Review report"));
 
-	// Fixed, they leave the open ones the list shows.
+	// Hold a chat turn at its permission request. Review and chat must share
+	// the queue, including cancellation before a fix is dispatched.
+	await clickElement(
+		page,
+		`${REVIEW}.querySelector('[aria-label="Show the review\\'s chat"]')`,
+	);
+	await clickElement(page, CHAT);
+	await type(page, "/edit");
+	await press(page, ENTER);
+	await waitFor(page, `${FOOTER}.textContent.includes("Needs attention")`);
+	await clickElement(page, reviewRow(SPEC));
+	await clickElement(page, reviewButton("Fix"));
+	await waitFor(
+		page,
+		`${REVIEW}.textContent.includes("Queued: Fix 1 finding")`,
+	);
+	await clickElement(
+		page,
+		`${REVIEW}.querySelector('[aria-label="Cancel Fix 1 finding"]')`,
+	);
+	await waitFor(
+		page,
+		`!${REVIEW}.textContent.includes("Queued: Fix 1 finding")`,
+	);
+	await waitFor(
+		page,
+		`${REVIEW}.textContent.includes(${JSON.stringify(SPEC)})`,
+	);
+
 	await clickElement(page, reviewButton("Send 2 to fix"));
+	await waitFor(
+		page,
+		`${REVIEW}.textContent.includes("Queued: Fix 2 findings")`,
+	);
+	for (let index = 0; index < 2; index++) {
+		await clickElement(page, CHAT);
+		await type(page, "/markdown");
+		await press(page, ENTER);
+	}
+	await waitFor(page, `(${DOCK}).querySelectorAll("div.queued").length === 3`);
+	await click(page, "Allow");
+	await click(page, "Skip all");
 	await waitFor(
 		page,
 		`!${REVIEW}.textContent.includes(${JSON.stringify(SPEC)}) && !${REVIEW}.textContent.includes(${JSON.stringify(STANDARDS)})`,
 	);
 	await waitFor(page, SETTLED);
+	await waitFor(
+		page,
+		`!(${DOCK}).textContent.includes("A turn is already running") && !(${DOCK}).querySelector(".queued")`,
+	);
 
 	await settleWorktree(page, "3-review");
 

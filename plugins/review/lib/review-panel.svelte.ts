@@ -126,14 +126,21 @@ export const createReviewPanel = (panel: PanelContext) => {
 	let filterOpen = $state(false);
 	let moreOpen = $state(false);
 
+	let failures = 0;
 	const fail = (reason: unknown) => {
+		failures++;
 		message = { text: errorMessage(reason), problem: true };
 	};
+	const clearProblem = () => {
+		if (message?.problem) message = undefined;
+	};
 	const run = async (task: () => Promise<unknown>) => {
-		message = undefined;
+		const revision = failures;
+		if (message?.problem === false) message = undefined;
 		busy = true;
 		try {
 			await task();
+			if (revision === failures) clearProblem();
 		} catch (error) {
 			fail(error);
 		} finally {
@@ -228,6 +235,25 @@ export const createReviewPanel = (panel: PanelContext) => {
 	const groups = $derived(groupAnnotations(visible, grouping, fileOrder));
 	const ordered = $derived(groups.flatMap(({ items }) => items));
 	const current = $derived(all.find((one) => one.id === selected));
+	const reviewChat = $derived(review?.chat);
+	$effect(() => {
+		if (reviewChat === undefined) return;
+		const chat = reviewChat;
+		const watching = panel.agents.subscribe((news) => {
+			const event = news
+				.find((one) => one.sessionId === chat)
+				?.events.findLast(
+					(event) =>
+						event.type === "error" ||
+						event.type === "queue.error" ||
+						event.type === "prompt",
+				);
+			if (event?.type === "error" || event?.type === "queue.error")
+				fail(event.message);
+			else if (event?.type === "prompt") clearProblem();
+		}, fail);
+		return () => watching.dispose();
+	});
 	const openFindings = $derived(
 		all.filter(
 			(one) =>
@@ -776,6 +802,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		dismissMessage() {
 			message = undefined;
 		},
+		cancelQueued: (id: string) => void run(() => panel.review.cancelQueued(id)),
 		get busy() {
 			return busy;
 		},

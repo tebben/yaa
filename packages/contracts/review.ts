@@ -95,6 +95,7 @@ export const reviewView = review.extend({
 	queued: z.array(z.string()),
 	// Messages waiting, Re-review included.
 	waiting: z.number().int().nonnegative(),
+	actions: z.array(z.object({ id: z.string(), label: z.string() })),
 });
 
 // What the start card offers.
@@ -179,6 +180,10 @@ export const reviewRequests = {
 	},
 	"review.fix": { params: z.object({ ...inWorktree, ids }), result: done },
 	"review.rereview": { params: z.object(inWorktree), result: done },
+	"review.cancelQueued": {
+		params: z.object({ ...inWorktree, id: z.string() }),
+		result: done,
+	},
 	// Takes the merge-base with the target again.
 	"review.rebase": { params: z.object(inWorktree), result: done },
 	"review.plan": {
