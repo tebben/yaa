@@ -46,9 +46,17 @@ export const createProjectRequests = ({
 		await agents.permissionModeChanged(id);
 		return {};
 	},
-	"worktrees.states": () => ({ states: states.states() }),
+	"worktrees.states": () => ({
+		states: states.states(),
+		details: states.details(),
+	}),
 	"worktrees.setDone": ({ id, done }) => {
-		states.append({ type: "worktree.done.set", worktree: id, done });
+		states.append({
+			type: "worktree.done.set",
+			worktree: id,
+			done,
+			reason: "",
+		});
 		return {};
 	},
 });

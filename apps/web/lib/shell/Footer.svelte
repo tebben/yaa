@@ -17,10 +17,12 @@ import { stoppedText } from "./stopped-text.ts";
 // far it is ahead of and behind its upstream, and the uncommitted changes),
 // then the plugins' items for that side. At the right, status: a failure,
 // such as an unreachable core or a command that failed, news, such as of an
-// update, the plugins' items and the open worktree's state.
+// update, the plugins' items, what waits on you elsewhere and the open
+// worktree's state.
 let {
 	status,
 	state,
+	waiting,
 	failure,
 	notice,
 	onholdnotice,
@@ -30,6 +32,8 @@ let {
 }: {
 	status: BranchStatus | undefined;
 	state: WorktreeState | undefined;
+	// The worktrees waiting on you but the open one, and the most urgent state.
+	waiting: { count: number; state?: WorktreeState | undefined };
 	failure: Snippet;
 	notice: UpdateNotice | undefined;
 	// The pointer or focus is on the notice, or has left it.
@@ -86,6 +90,21 @@ let {
 		</span>
 	{/if}
 	{@render items("right")}
+	{#if waiting.count > 0 && waiting.state}
+		{@const urgent = waiting.state}
+		<button
+			type="button"
+			class={[
+				"flex shrink-0 cursor-pointer rounded-control outline-focus focus-visible:outline-1",
+				stateBadges[urgent].text,
+			]}
+			title="{waiting.count} waiting on you. Click to switch worktree."
+			onclick={() => onaction("worktree.switch")}
+		>
+			<StateGlyph state={urgent} />
+			{waiting.count} waiting
+		</button>
+	{/if}
 	{#if state}
 		{@const badge = stateBadges[state]}
 		<button

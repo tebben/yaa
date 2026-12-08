@@ -13,12 +13,14 @@ import { type Command, type Layer, overlayLayer } from "./commands/index.ts";
 import type { RegionsController } from "./focus/index.ts";
 import type { OverlaysController } from "./overlays/index.ts";
 import type { PaletteController } from "./palette/index.ts";
+import type { SwitcherController } from "./switcher/index.ts";
 
 type AppCommandsOptions = {
 	// Undefined until core has returned the project's views.
 	dock(): DockController | undefined;
 	palette: PaletteController;
 	overlays: OverlaysController;
+	switcher: SwitcherController;
 	regions: RegionsController;
 	toggleMenu(): void;
 	inPopupMenu(): boolean;
@@ -43,6 +45,7 @@ type ListCommandsOptions = Pick<
 	AppCommandsOptions,
 	| "palette"
 	| "overlays"
+	| "switcher"
 	| "regions"
 	| "inPopupMenu"
 	| "panelList"
@@ -101,11 +104,12 @@ const runCustomAction = (list: ListNavigation, action: NavAction): boolean => {
 };
 
 // One set of commands moves through whichever list or container is in front:
-// an open modal, an open overlay, the palette, a panel's custom list, or the
-// generic 2D/scroll container navigator.
+// an open modal, an open overlay, the switcher, the palette, a panel's custom
+// list, or the generic 2D/scroll container navigator.
 const listCommands = ({
 	palette,
 	overlays,
+	switcher,
 	regions,
 	inPopupMenu,
 	panelList,
@@ -114,10 +118,12 @@ const listCommands = ({
 	const layer = (): Layer | undefined => {
 		if (modalDialog() !== null) return "modal";
 		if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
+		if (switcher.open) return "switcher";
 		return palette.open ? "palette" : undefined;
 	};
 	const layeredList = (): ListNavigation | undefined => {
 		if (overlays.open !== undefined) return overlayList();
+		if (switcher.open) return switcher;
 		return palette.open ? palette : undefined;
 	};
 	return NAV_ACTIONS.map(
@@ -185,6 +191,7 @@ export const appCommands = ({
 	dock,
 	palette,
 	overlays,
+	switcher,
 	regions,
 	toggleMenu,
 	inPopupMenu,
@@ -263,6 +270,7 @@ export const appCommands = ({
 	...listCommands({
 		palette,
 		overlays,
+		switcher,
 		regions,
 		inPopupMenu,
 		panelList,

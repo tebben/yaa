@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 import {
 	chatEvent,
 	createStateTracker,
+	detailOf,
 	highestState,
 	isUnread,
 	reduceState,
+	type StateEvent,
 	type StateSources,
 	stateOf,
 } from "../state.ts";
@@ -17,7 +19,12 @@ const first = { worktree, chat: "first" };
 const second = { worktree, chat: "second" };
 const setup = { worktree, phase: "setup" } as const;
 const turn: CoreEvent = { type: "chat.turn.started", ...first };
-const ended: CoreEvent = { type: "chat.turn.ended", ...first, unread: false };
+const ended: CoreEvent = {
+	type: "chat.turn.ended",
+	...first,
+	unread: false,
+	reply: "Done.",
+};
 const endedUnseen: CoreEvent = { ...ended, unread: true };
 const viewed: CoreEvent = { type: "chat.viewed", ...first };
 const failedTurn: CoreEvent = {
@@ -33,20 +40,38 @@ const failedSteps: CoreEvent = {
 	reason: "Exit code 1",
 	output: [],
 };
-const done: CoreEvent = { type: "worktree.done.set", worktree, done: true };
-const request = (
-	type: "opened" | "resolved",
-	requestId: string,
-): CoreEvent => ({
-	type: `chat.request.${type}`,
-	...first,
-	requestId,
-});
+const done: CoreEvent = {
+	type: "worktree.done.set",
+	worktree,
+	done: true,
+	reason: "",
+};
+const request = (type: "opened" | "resolved", requestId: string): CoreEvent =>
+	type === "opened"
+		? {
+				type: "chat.request.opened",
+				...first,
+				requestId,
+				kind: "permission",
+				text: `Allow ${requestId}?`,
+			}
+		: { type: "chat.request.resolved", ...first, requestId };
 
-const after = (...events: CoreEvent[]) => {
-	const none: StateSources = new Map();
-	const sources = events.reduce(reduceState, none).get(worktree);
+// The events folded in one millisecond apart, from 1.
+const fold = (events: readonly StateEvent[]) =>
+	events.reduce<StateSources>(
+		(sources, event, index) => reduceState(sources, event, index + 1),
+		new Map(),
+	);
+
+const after = (...events: StateEvent[]) => {
+	const sources = fold(events).get(worktree);
 	return sources === undefined ? "idle" : stateOf(sources);
+};
+
+const detail = (...events: StateEvent[]) => {
+	const sources = fold(events).get(worktree);
+	return sources === undefined ? undefined : detailOf(sources);
 };
 
 describe("highestState", () => {
@@ -143,13 +168,10 @@ describe("a reply nobody has seen", () => {
 	});
 
 	it("is found by chat", () => {
-		const none: StateSources = new Map();
-		const sources = [turn, endedUnseen].reduce(reduceState, none);
+		const sources = fold([turn, endedUnseen]);
 		expect(isUnread(sources, "first")).toBe(true);
 		expect(isUnread(sources, "second")).toBe(false);
-		expect(isUnread([viewed].reduce(reduceState, sources), "first")).toBe(
-			false,
-		);
+		expect(isUnread(reduceState(sources, viewed, 3), "first")).toBe(false);
 	});
 });
 
@@ -179,24 +201,111 @@ describe("an agent's own work", () => {
 	});
 });
 
+describe("what a state is about, and since when", () => {
+	it("is the oldest waiting request, from when the first opened", () => {
+		expect(
+			detail(turn, request("opened", "0"), request("opened", "1")),
+		).toEqual({
+			since: 2,
+			reason: { kind: "permission", text: "Allow 0?" },
+		});
+		expect(
+			detail(
+				turn,
+				request("opened", "0"),
+				request("opened", "1"),
+				request("resolved", "0"),
+			),
+		).toEqual({ since: 2, reason: { kind: "permission", text: "Allow 1?" } });
+	});
+
+	it("names the failure, the reply and the running tool", () => {
+		expect(detail(turn, failedTurn)).toEqual({
+			since: 2,
+			reason: { kind: "error", text: "lost" },
+		});
+		expect(detail(steps, failedSteps)).toEqual({
+			since: 2,
+			reason: { kind: "error", text: "pnpm install: Exit code 1" },
+		});
+		expect(detail(turn, endedUnseen)).toEqual({
+			since: 2,
+			reason: { kind: "reply", text: "Done." },
+		});
+		const tool = (
+			title: string | undefined,
+			toolCallId = "t1",
+		): StateEvent => ({
+			type: "chat.tool",
+			...first,
+			toolCallId,
+			title,
+		});
+		expect(detail(turn, tool("Editing table.ts"))).toEqual({
+			since: 1,
+			reason: { kind: "tool", text: "Editing table.ts" },
+		});
+		expect(
+			detail(turn, tool("Editing table.ts"), tool(undefined, "t2")),
+		).toEqual({ since: 1, reason: { kind: "tool", text: "Editing table.ts" } });
+		expect(detail(turn, tool("Editing table.ts"), tool(undefined))).toEqual({
+			since: 1,
+		});
+	});
+
+	it("takes the source that has had the state longest", () => {
+		const other: StateEvent = { type: "chat.turn.started", ...second };
+		expect(detail(turn, other)?.since).toBe(1);
+		expect(detail(turn, other, failedTurn)?.since).toBe(3);
+		expect(detail({ ...done, reason: "#199 merged: Switcher" })).toEqual({
+			since: 1,
+			reason: { kind: "done", text: "#199 merged: Switcher" },
+		});
+	});
+});
+
 describe("chatEvent", () => {
 	it("keeps only what changes state", () => {
 		expect(
-			chatEvent(first, { type: "message", text: "hi" }, false),
+			chatEvent(first, [{ type: "message", text: "hi" }], false),
 		).toBeUndefined();
 		expect(
 			chatEvent(
 				first,
-				{ type: "question.resolved", requestId: "0", action: "accept" },
+				[{ type: "question.resolved", requestId: "0", action: "accept" }],
 				false,
 			),
 		).toEqual(request("resolved", "0"));
 	});
 
 	it("leaves a reply unread only when nobody looked as the turn ended", () => {
-		const end: AgentEvent = { type: "turn.end", stopReason: "end_turn" };
-		expect(chatEvent(first, end, false)).toEqual(endedUnseen);
-		expect(chatEvent(first, end, true)).toEqual(ended);
+		const events: AgentEvent[] = [
+			{ type: "prompt", text: "Go", attachments: [] },
+			{ type: "message", text: "Done" },
+			{ type: "message", text: "." },
+			{ type: "turn.end", stopReason: "end_turn" },
+		];
+		expect(chatEvent(first, events, false)).toEqual(endedUnseen);
+		expect(chatEvent(first, events, true)).toEqual(ended);
+	});
+
+	it("says what a permission request asks, from its tool call's title", () => {
+		const events: AgentEvent[] = [
+			{
+				type: "tool.start",
+				toolCallId: "t1",
+				title: "Bash: pnpm db:migrate",
+				status: "pending",
+			},
+			{ type: "permission", requestId: "r1", toolCallId: "t1", options: [] },
+		];
+		expect(chatEvent(first, events, false)).toEqual({
+			type: "chat.request.opened",
+			...first,
+			requestId: "r1",
+			kind: "permission",
+			text: "Bash: pnpm db:migrate",
+		});
 	});
 });
 
@@ -216,6 +325,8 @@ describe("createStateTracker", () => {
 		tracker.append(done);
 		tracker.append(done);
 		expect(changes).toBe(1201);
-		expect(createStateTracker(log).states()).toEqual({ w: "done" });
+		const again = createStateTracker(log);
+		expect(again.states()).toEqual({ w: "done" });
+		expect(again.details()).toEqual(tracker.details());
 	});
 });

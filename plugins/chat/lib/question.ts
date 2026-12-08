@@ -78,11 +78,33 @@ const filled = (value: FieldValues[string] | undefined) =>
 // Whether the field has what it needs: nothing, unless it is required, then
 // a value or, for a choice that takes words too, the words.
 export const hasAnswer = (field: QuestionField, values: FieldValues): boolean =>
-	!field.required ||
+	!field.required || isFilled(field, values);
+
+// Whether something was chosen or written for the field, required or not.
+export const isFilled = (field: QuestionField, values: FieldValues): boolean =>
 	filled(values[field.name]) ||
 	(field.kind === "choice" &&
 		field.other !== undefined &&
 		filled(values[field.other.name]));
+
+// Which steps the stepper checks: those passed, answered or not, and those
+// answered ahead of the current one.
+export const doneSteps = (
+	fields: readonly QuestionField[],
+	values: FieldValues,
+	at: number,
+): boolean[] =>
+	fields.map((field, index) => index < at || isFilled(field, values));
+
+// The furthest step one can go to: the first that lacks what it needs, or
+// the last.
+export const furthestStep = (
+	fields: readonly QuestionField[],
+	values: FieldValues,
+): number => {
+	const open = fields.findIndex((field) => !hasAnswer(field, values));
+	return open < 0 ? fields.length - 1 : open;
+};
 
 // What was chosen or written for a field, as words, for the line that says
 // what was answered.

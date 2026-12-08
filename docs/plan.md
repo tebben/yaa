@@ -4,9 +4,9 @@ Order matters. Each milestone ends on something usable and has an exit check: wh
 
 ## Where we stand
 
-Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 7 are done. M5 is under way: reviews are built, apart from the items listed under M5. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward.
+Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 8 are done. M5 is under way: reviews are built, apart from the items listed under M5. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward.
 
-Next: M4 step 8 (exit check).
+Next: M4 step 9 (exit check).
 
 ## Before M0: repo foundation (do first, no feature code)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -107,8 +107,9 @@ Build order, one pull request each. A step can start once the steps it names und
 4. **Done.** Pull requests, after 2 and 3 (`docs/spec/06-git-review-pr.md`): the source-control interface over `gh` and `glab`, picked by the remote; the worktree panel with create, the generated title and description, state, reviews and checks per job, fix with agent for a failed job, open in browser, ready and merge; Done on merge with the offer to finish; the footer chip and the left-menu badge; the overview's requests panel, with a new worktree from a request.
 5. **Done.** Issue trackers, after 2 and 3 (`docs/spec/04-connectors.md`, `docs/decisions/0090-issue-tracker-flows.md`): the tracker, merge method and target branch per project from the overview's header; the issue stored with the worktree; new worktree from an issue, from a panel row or by id in the palette, with the branch from the template or a model; `@issue` in the composer and a button that sends the issue to the active chat; the `Closes` line in a generated change request. GitHub and GitLab issues: the overview panel and the worktree's issue panel with comment, close and reopen, assign and edit.
 6. **Done.** Jira, after 5 (`docs/decisions/0091-jira-panels.md`): project keys, parent and JQL; the overview panel as a list, then as a board grouping the results by status, with assignee, type and sprint filters; the worktree's ticket panel with the description read-only, comment, transitions and assign; the title prefix in a generated change request.
-7. **Done.** Context menus (`docs/spec/01-ui-layout-theming.md`): the `menus` contribution point in plugin-api, contracts and core; menus on files and folders, changes, the editor and its markdown read view, chat messages, and projects and worktrees in the left menu; copying and showing a file in the file manager through Electron main.
-8. Exit check, after all the others: the smoke test opens the overview and its panels on the demo project with the fake agent and the fake connector, creates a change request and sees its checks finish.
+7. **Done.** Worktree switcher, ahead of the exit check (`docs/decisions/0113-worktree-switcher.md`): each state's reason and start sent with the states, and the last opening of each worktree stored; Switch worktree and Switch project in one overlay with number keys and a hidden filter; the header's path as a button, the rail badge, the footer's waiting count and a folded project's badge.
+8. **Done.** Context menus (`docs/spec/01-ui-layout-theming.md`): the `menus` contribution point in plugin-api, contracts and core; one menu for the window that views give elements with an attachment; menus on files and folders, changes, commits, editor tabs, the editor and its markdown read view, chat messages, the terminal, review findings, and projects and worktrees in the left menu; Ctrl . to open one; copying and showing a file in the file manager through Electron main.
+9. Exit check, after all the others: the smoke test opens the overview and its panels on the demo project with the fake agent and the fake connector, creates a change request and sees its checks finish.
 
 Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitLab, see their CI state, and see the worktree's tokens and agent time in the overview after it is removed.
 

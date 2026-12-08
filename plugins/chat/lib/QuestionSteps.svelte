@@ -1,15 +1,21 @@
 <script lang="ts">
 import Check from "@lucide/svelte/icons/check";
-import { Icon } from "@yaa/ui";
+import { Icon, TooltipButton } from "@yaa/ui";
 
-// Where the user is among the questions: a numbered dot for each, joined by
-// a line, the ones before checked. A step already passed goes back on click.
+// Where the user is among the questions: a numbered marker for each, joined
+// by a line, the ones `done` checked. The question itself shows below, in
+// the card; each marker names it in its tooltip. A marker goes to its step
+// up to `reach`. With many steps the markers scroll.
 let {
 	titles,
+	done,
+	reach,
 	at,
 	ongo,
 }: {
 	titles: readonly string[];
+	done: readonly boolean[];
+	reach: number;
 	at: number;
 	ongo: (step: number) => void;
 } = $props();
@@ -21,19 +27,29 @@ let {
 			<li class="line" aria-hidden="true"></li>
 		{/if}
 		<li
-			class={{ done: index < at, now: index === at }}
-			aria-current={index === at ? "step" : undefined}
+			class={{
+				done: done[index] && index !== at,
+				now: index === at,
+			}}
 		>
-			<button type="button" disabled={index >= at} onclick={() => ongo(index)}>
-				<span class="dot">
-					{#if index < at}
-						<Icon icon={Check} />
-					{:else}
-						{index + 1}
-					{/if}
-				</span>
-				<span class="title">{title}</span>
-			</button>
+			<TooltipButton
+				label={`${index + 1}. ${title}`}
+				shortcut={undefined}
+				side="top"
+				class="marker"
+				aria-label={`Question ${index + 1}: ${title}`}
+				aria-current={index === at ? "step" : undefined}
+				aria-disabled={index > reach}
+				onclick={() => {
+					if (index <= reach) ongo(index);
+				}}
+			>
+				{#if done[index] && index !== at}
+					<Icon icon={Check} />
+				{:else}
+					{index + 1}
+				{/if}
+			</TooltipButton>
 		</li>
 	{/each}
 </ol>
@@ -42,74 +58,53 @@ let {
 .steps {
 	display: flex;
 	align-items: center;
-	gap: var(--spacing-2_5);
+	gap: var(--spacing-1_5);
+	overflow-x: auto;
 	padding-bottom: var(--spacing-3);
 	border-bottom: 1px solid var(--color-border);
-	font-size: var(--text-sm);
+	scrollbar-width: none;
 }
 
 li {
-	min-width: 0;
+	flex: none;
 	color: var(--color-text-muted);
 }
 
-li.done {
-	color: var(--color-text-soft);
-}
-
-li.now {
-	color: var(--color-text);
-}
-
-button {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-2);
-	min-width: 0;
-	outline-color: var(--color-focus);
-}
-
-button:disabled {
-	cursor: default;
-}
-
-.dot {
+.steps :global(.marker) {
 	display: grid;
-	flex: none;
 	place-items: center;
 	width: var(--spacing-row);
 	height: var(--spacing-row);
 	border: 1.5px solid var(--color-border-strong);
 	border-radius: 50%;
 	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
+	outline-color: var(--color-focus);
 }
 
-.dot :global(svg) {
+.steps :global(.marker[aria-disabled="true"]) {
+	cursor: default;
+}
+
+.steps :global(.marker svg) {
 	width: var(--spacing-3);
 	height: var(--spacing-3);
 }
 
-.now .dot {
+.now :global(.marker) {
 	border-color: var(--color-accent);
 	background: var(--color-accent-soft);
 	color: var(--color-accent);
 }
 
-.done .dot {
+.done :global(.marker) {
 	border-color: var(--color-accent);
 	background: var(--color-accent);
 	color: var(--color-chrome);
 }
 
-.title {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
 .line {
-	flex: 1;
-	min-width: var(--spacing-3);
+	flex: 1 0 var(--spacing-3);
 	height: 1.5px;
 	background: var(--color-border-strong);
 }

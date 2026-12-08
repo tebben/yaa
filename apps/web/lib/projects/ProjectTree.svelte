@@ -6,6 +6,7 @@ import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
 import X from "@lucide/svelte/icons/x";
 import type { RequestBadge } from "@yaa/contracts/change-requests";
 import { Icon } from "@yaa/ui";
+import FoldedCount from "./FoldedCount.svelte";
 import type { ProjectMenu } from "./project-menu.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
 import RowAction from "./RowAction.svelte";
@@ -77,12 +78,11 @@ const place = $derived(projects.place);
 					<!-- Two fonts on one baseline, as in a worktree's row. -->
 					<span class="flex min-w-0 flex-1 items-baseline gap-2">
 						<span class="truncate">{project.name}</span>
-						{#if !expanded && created > 0}
-							<span
-								class="ml-auto font-mono text-xs leading-none font-normal text-text-muted tabular-nums group-hover:hidden"
-								title="{created} worktrees"
-								>{created}</span
-							>
+						{#if !expanded}
+							<FoldedCount
+								count={created}
+								urgent={projects.waiting(project).state}
+							/>
 						{/if}
 					</span>
 				</button>

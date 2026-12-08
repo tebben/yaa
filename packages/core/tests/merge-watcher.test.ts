@@ -111,18 +111,19 @@ describe("createMergeWatcher", () => {
 		await run(event([request(7, "open", "feat")]));
 		await run(event([request(7, "merged", "feat")]));
 		await run(event([request(7, "merged", "feat")]));
-		expect(markDone).toHaveBeenCalledExactlyOnceWith("w1");
-		expect(merged).toHaveBeenCalledExactlyOnceWith({
-			worktree: "w1",
-			number: 7,
-			title: "Request 7",
-		});
+		const request7 = { worktree: "w1", number: 7, title: "Request 7" };
+		expect(markDone).toHaveBeenCalledExactlyOnceWith(request7);
+		expect(merged).toHaveBeenCalledExactlyOnceWith(request7);
 	});
 
 	it("marks done without announcing a request merged before it was seen", async () => {
 		const { run, markDone, merged } = watch();
 		await run(event([request(7, "merged", "feat")]));
-		expect(markDone).toHaveBeenCalledExactlyOnceWith("w1");
+		expect(markDone).toHaveBeenCalledExactlyOnceWith({
+			worktree: "w1",
+			number: 7,
+			title: "Request 7",
+		});
 		expect(merged).not.toHaveBeenCalled();
 	});
 

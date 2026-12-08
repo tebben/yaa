@@ -86,7 +86,14 @@ export const coreProtocol = defineProtocol({
 			params: z.object({}),
 			result: z.object({ place: place.nullable() }),
 		},
+		// Saving a worktree's place records that the user opened it.
 		"place.save": { params: place, result: z.object({}) },
+		// When the user last opened each worktree, in epoch milliseconds; one
+		// not opened since this was first recorded is not listed.
+		"place.visits": {
+			params: z.object({}),
+			result: z.object({ visits: z.record(z.string(), z.number()) }),
+		},
 		"menu.getWidth": {
 			params: z.object({}),
 			result: z.object({ width: menuWidth.nullable() }),

@@ -8,6 +8,7 @@
 		"./dock": "./dock.ts",
 		"./file-icons": "./file-icons.ts",
 		"./focus": "./focus.ts",
+		"./highlight": "./highlight.ts",
 		"./images": "./images.ts",
 		"./markdown": "./markdown.ts",
 		"./menu-keys": "./menu-keys.ts",

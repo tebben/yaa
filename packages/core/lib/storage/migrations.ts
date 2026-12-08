@@ -268,4 +268,17 @@ export const migrations: Migrations = [
 	ALTER TABLE usage ADD COLUMN cache_write_tokens INTEGER;
 	ALTER TABLE usage ADD COLUMN reasoning_tokens INTEGER;
 	ALTER TABLE usage ADD COLUMN turn INTEGER NOT NULL DEFAULT 1;`,
+	// 24: what a request asks, a reply's start and why a worktree is done, for
+	// the worktree switcher (docs/decisions/0113-worktree-switcher.md); the
+	// rows before say nothing. When the user last opened each worktree.
+	`UPDATE events SET event = json_set(event, '$.kind', 'permission', '$.text', '')
+		WHERE type = 'chat.request.opened';
+	UPDATE events SET event = json_set(event, '$.reply', '')
+		WHERE type = 'chat.turn.ended';
+	UPDATE events SET event = json_set(event, '$.reason', '')
+		WHERE type = 'worktree.done.set';
+	CREATE TABLE visits (
+		worktree_id TEXT PRIMARY KEY REFERENCES worktrees (id) ON DELETE CASCADE,
+		at INTEGER NOT NULL
+	) STRICT;`,
 ];

@@ -1,24 +1,28 @@
-// Fills a dev app's new data folder with the demo project and its worktrees,
-// made through core as the app would.
+// Fills a dev app's new data folder with the demo projects and their
+// worktrees, made through core as the app would.
 import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { coreEvent } from "@yaa/contracts/core-events";
 import { createGitService } from "@yaa/core/git";
 import { createProjects, createWorktrees } from "@yaa/core/projects";
 import {
+	createEventLog,
 	createProjectConnectorStore,
 	createUsageStore,
 	openDatabase,
 } from "@yaa/core/storage";
 import { createRepository, pushTeammate } from "./repository.ts";
 import { scenarios } from "./scenarios.ts";
+import { createSecondRepository, QUIET, READY } from "./second-project.ts";
 import { seedUsage } from "./usage.ts";
 
 const addToDatabase = async (
 	dataDir: string,
 	root: string,
 	repository: Awaited<ReturnType<typeof createRepository>>,
+	second: string,
 ) => {
 	// Worktrees stay in the data folder, apart from the real ones, those made
 	// from the dev app later too.
@@ -88,6 +92,25 @@ const addToDatabase = async (
 				}
 			}
 		}
+		const other = await projects.add(second);
+		if ("problem" in other) throw new Error(other.problem);
+		const events = createEventLog(db, coreEvent);
+		for (const branch of [READY.branch, QUIET]) {
+			const result = await worktrees.create({
+				project: other.project.id,
+				branch,
+				base: "main",
+			});
+			if ("problem" in result) throw new Error(result.problem);
+			if (branch === READY.branch) {
+				events.append({
+					type: "worktree.done.set",
+					worktree: result.worktree.id,
+					done: true,
+					reason: READY.reason,
+				});
+			}
+		}
 	} finally {
 		db.close();
 	}
@@ -106,7 +129,12 @@ export const seedDemo = async (dataDir: string) => {
 	}
 	await mkdir(root, { recursive: true });
 	try {
-		await addToDatabase(dataDir, root, await createRepository(root));
+		await addToDatabase(
+			dataDir,
+			root,
+			await createRepository(root),
+			await createSecondRepository(root),
+		);
 	} catch (error) {
 		for (const path of [root, database, `${database}-wal`, `${database}-shm`]) {
 			await rm(path, { recursive: true, force: true });

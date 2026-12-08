@@ -398,8 +398,13 @@ export const startCore = ({
 	const watchMerges = createMergeWatcher({
 		projects: () => projects.list(),
 		sourceControl: (project) => connectors.resolveSourceControl(project),
-		markDone: (worktree) =>
-			states.append({ type: "worktree.done.set", worktree, done: true }),
+		markDone: ({ worktree, number, title }) =>
+			states.append({
+				type: "worktree.done.set",
+				worktree,
+				done: true,
+				reason: `#${number} merged: ${title}`,
+			}),
 		merged: (merged) => server.emit("connectors.requestMerged", merged),
 	});
 	const connectors = createConnectorsService({

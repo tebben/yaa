@@ -48,9 +48,13 @@ export type TokenName =
 	| "spacing-menu"
 	| "spacing-graph"
 	| "spacing-palette"
+	| "spacing-switcher"
+	| "spacing-switcher-project"
+	| "spacing-switcher-branch"
 	| "spacing-finder-width"
 	| "spacing-finder-height"
 	| "spacing-key-menu"
+	| "spacing-tooltip"
 	| "spacing-switch"
 	| "spacing-short-field"
 	| "spacing-field"
@@ -180,9 +184,13 @@ export const tokenValues = {
 	"spacing-menu": "248px",
 	"spacing-graph": "42px",
 	"spacing-palette": "620px",
+	"spacing-switcher": "880px",
+	"spacing-switcher-project": "140px",
+	"spacing-switcher-branch": "220px",
 	"spacing-finder-width": "1280px",
 	"spacing-finder-height": "840px",
 	"spacing-key-menu": "340px",
+	"spacing-tooltip": "360px",
 	"spacing-switch": "32px",
 	"spacing-short-field": "72px",
 	"spacing-field": "240px",
