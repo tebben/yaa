@@ -1,6 +1,6 @@
 # Implementation plan
 
-Order matters. Each milestone ends on something usable and has an exit check: what you can do at the end, and which targets from `docs/spec/12-stack-packaging.md` are measured. Milestones are ordered, not dated. M0 answers the riskiest questions before M1 builds the plugin API. The plugin API is public but unstable until M6 and grows with the built-in plugins that use it (`docs/decisions/0011-plugin-api-unstable-until-m6.md`). Each spec section says which milestone it lands in; build nothing from a later milestone early. Details of each area live in `docs/spec/`.
+Order matters. Each milestone ends on something usable and has an exit check: what you can do at the end, and which targets from `docs/spec/12-stack-packaging.md` are measured. Milestones are ordered, not dated. M0 answers the riskiest questions before M1 builds the plugin API. The plugin API is public and unstable until 1.0.0 and grows with the built-in plugins that use it (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`). Each spec section says which milestone it lands in; build nothing from a later milestone early. Details of each area live in `docs/spec/`.
 
 ## Where we stand
 
@@ -121,12 +121,12 @@ Reviews are built: branch changes (including untracked files) with the `base` an
 Exit: review a pull request from the overview with an agent against its issue, go through its findings in the panel and the editor, have the agent fix one, and publish a review with two inline comments; then the "review a PR" example workflow runs from a manual trigger and survives an app restart while waiting for approval.
 
 ## M6: polish and packaging
-Plugin API review and freeze as `1.0`, with version checks in the plugin manager. yaa's light theme, following the operating system and user themes, first-run doctor, project and worktree settings layers, the URL scheme handler, and the licence allow-list in CI.
+yaa's light theme, following the operating system and user themes, first-run doctor, project and worktree settings layers, the URL scheme handler, and the licence allow-list in CI.
 
 Exit: the AppImage starts on Wayland and X11 on a recent Ubuntu, and the doctor reports every missing tool.
 
 ## Later
-Pi and Hermes providers; the CLI-versus-native chat toggle, which depends on resume support confirmed in M0; the vim layer; search across transcripts, annotations and runs; VS Code theme import.
+Plugin API review, freeze as `1.0` and manifest version checks at `1.0.0` (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`); Pi and Hermes providers; the CLI-versus-native chat toggle, which depends on resume support confirmed in M0; the vim layer; search across transcripts, annotations and runs; VS Code theme import.
 
 ## Deliberately out of scope
 arm64, plugin marketplace, accessibility work, cost budgets (`docs/decisions/0003-v1-scope.md`); team-sharing features (`docs/decisions/0012-no-team-sharing.md`); Jira Data Center and GitHub Projects (`docs/decisions/0084-connectors-and-issue-trackers.md`).

@@ -2,7 +2,7 @@
 
 ## Plugin system
 
-Lands in: M1 for the host and the first contribution points; the API grows through M4 and is frozen in M6 (`docs/decisions/0011-plugin-api-unstable-until-m6.md`). Hot reload, the user's plugins and the agent-authoring tools: M3.
+Lands in: M1 for the host and the first contribution points; the API grows with new features and is frozen at 1.0.0 (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`). Hot reload, the user's plugins and the agent-authoring tools: M3.
 
 Core provides the shell and a set of registries. Every feature, including the git panel, chat, files, terminal, GitHub and Jira, is a plugin that uses the same public API, so third-party and agent-written plugins have the same power as built-in ones. Trust model for v1: plugins run with full user permissions, like VS Code extensions, and declare what they use in the manifest for transparency; per-plugin permission prompts can be added later.
 
@@ -86,12 +86,12 @@ Backend plugin code runs in a separate plugin host process, so a crashing plugin
 
 **API stability**
 
-The plugin API is public from M1: built-in, third-party and agent-written plugins all use it. Until the freeze in M6 it is unstable, version `0.x`, and changes whenever a plugin needs something it lacks.
+The plugin API is public from M1: built-in, third-party and agent-written plugins all use it. Until 1.0.0 it is unstable, version `0.x`, and changes whenever a plugin needs something it lacks.
 
 - A plugin that needs a capability the API does not offer gets it by changing the API: add or change the type in `plugin-api` and `contracts`, implement it in core, and update every built-in plugin that the change breaks, in the same change.
 - No workarounds: a plugin never imports core or another plugin's internals, never calls Electron, Node or the transport behind the API's back, never sends undeclared events, and never reimplements something core already does. The boundary lint enforces the import part.
 - No compatibility shims before the freeze: a changed API is changed everywhere, not kept in two versions.
-- At the freeze the API becomes `1.0`, and from then on manifests declare the version they target (see Plugin API versions in `11-platform-services.md`).
+- At 1.0.0 the API freezes as `1.0`, and from then on manifests declare the version they target (see Plugin API versions in `11-platform-services.md`).
 
 **Hot reload**
 

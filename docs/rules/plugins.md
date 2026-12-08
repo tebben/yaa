@@ -1,6 +1,6 @@
 # Plugin rules
 
-Source: `docs/spec/03-plugins.md`. The plugin API lands in M1 and stays unstable (`0.x`) until M6 (`docs/decisions/0011-plugin-api-unstable-until-m6.md`).
+Source: `docs/spec/03-plugins.md`. The plugin API lands in M1 and stays unstable (`0.x`) until 1.0.0 (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`).
 
 ## Package
 - A plugin is a folder in `plugins/` with a manifest (`plugin.json`) and up to three entry modules: `main.ts`, the backend (plugin host), exporting `activate(context)`; `ui.ts`, the UI (Svelte, renderer), exporting `panels`, `overlays` or both; and `agent.ts`, a program core runs as an agent process. `plugins/hello` is the example of all three of manifest, backend and view, `plugins/git` of a view alone; `plugins/claude` is a provider with its own agent module, `plugins/copilot` one that starts a command on the machine.

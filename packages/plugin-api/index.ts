@@ -1,6 +1,6 @@
 // The API a plugin's backend module gets (docs/spec/03-plugins.md). It is
-// unstable, 0.x, until the freeze in M6
-// (docs/decisions/0011-plugin-api-unstable-until-m6.md): when a plugin
+// unstable, 0.x, until 1.0.0
+// (docs/decisions/0114-plugin-api-unstable-until-1-0.md): when a plugin
 // needs something it lacks, change it here, in contracts and in core.
 import {
 	type ConnectorAuthStatus,
