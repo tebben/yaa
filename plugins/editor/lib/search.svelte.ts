@@ -30,6 +30,7 @@ type Results =
 const searchPreview = (
 	matches: readonly TextMatch[],
 	selected: TextMatch | undefined,
+	search: number,
 ): Previewed | undefined => {
 	if (selected === undefined) return undefined;
 	const { path, line, column, length } = selected;
@@ -65,8 +66,8 @@ const searchPreview = (
 		});
 	return {
 		path,
-		// A new result reads the file anew.
-		version: matches,
+		// A new search reads the file anew; its batches and answer do not.
+		version: search,
 		marks,
 		reveal: {
 			startLineNumber: line,
@@ -85,6 +86,8 @@ export const createSearch = (overlay: OverlayContext) => {
 	let toggles = $state.raw(DEFAULT_TOGGLES);
 	let results = $state.raw<Results>();
 	let selected = $state(0);
+	// The search the results are of.
+	let shown = $state(0);
 	// The kept place, to select once its search answers.
 	let wanted: MatchPlace | null = null;
 	// The latest search sent; the answers of earlier ones are stale.
@@ -110,6 +113,7 @@ export const createSearch = (overlay: OverlayContext) => {
 		const listed = next.kind === "matches" && next.matches.length > 0;
 		if (!listed && document.activeElement === list) field?.focus();
 		results = next;
+		shown = latest;
 	};
 
 	const search = () => {
@@ -276,7 +280,7 @@ export const createSearch = (overlay: OverlayContext) => {
 		},
 		// What the preview shows: the selected match, when there is one.
 		get previewed() {
-			return searchPreview(matches, match);
+			return searchPreview(matches, match, shown);
 		},
 		select(index: number) {
 			moved = true;
