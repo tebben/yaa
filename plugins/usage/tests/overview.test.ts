@@ -48,6 +48,7 @@ const entry = (
 	worktree,
 	branch,
 	removed,
+	request: null,
 	lastEnded,
 	firstStarted: lastEnded - 1000,
 	turns: 1,
@@ -90,6 +91,7 @@ describe("groupByModel", () => {
 				worktree: "a",
 				branch: "main",
 				removed: false,
+				request: null,
 				lastEnded: 200,
 				...stats,
 				groups: [
@@ -125,6 +127,7 @@ describe("groupByModel", () => {
 				worktree: "b",
 				branch: "feat",
 				removed: false,
+				request: null,
 				lastEnded: 300,
 				...stats,
 				groups: [

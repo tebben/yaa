@@ -1,8 +1,9 @@
 import {
 	badgesByBranch,
 	type RequestBadge,
+	worktreeBadge,
 } from "@yaa/contracts/change-requests";
-import type { Project } from "@yaa/contracts/projects";
+import type { Project, Worktree } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
 import { SvelteMap } from "svelte/reactivity";
 import type { CoreConnection } from "../core-connection.ts";
@@ -15,7 +16,7 @@ type RequestsOptions = {
 // The badge of each worktree's change request in the left menu
 // (docs/spec/06-git-review-pr.md), read from core's shared cache at
 // background priority, so the request of a worktree nobody looks at is
-// polled slowly.
+// polled slowly; else the request core kept with the worktree.
 export const createRequests = ({ core }: RequestsOptions) => {
 	const access = createConnectorAccess({
 		core,
@@ -49,8 +50,8 @@ export const createRequests = ({ core }: RequestsOptions) => {
 				);
 			}
 		},
-		badgeOf: (project: string, branch: string) =>
-			badges.get(project)?.get(branch),
+		badgeOf: (project: string, worktree: Worktree) =>
+			worktreeBadge(badges.get(project) ?? new Map(), worktree),
 	};
 };
 

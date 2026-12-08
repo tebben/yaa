@@ -6,6 +6,7 @@ const entry: ProjectWorktreeUsage = {
 	worktree: "w",
 	branch: "feat",
 	removed: false,
+	request: null,
 	lastEnded: 9000,
 	firstStarted: 1000,
 	turns: 4,

@@ -1,6 +1,7 @@
 import {
 	badgesByBranch,
 	type RequestBadge,
+	worktreeBadge,
 } from "@yaa/contracts/change-requests";
 import type { ProjectPanelContext, ProjectSnapshot } from "@yaa/plugin-api/ui";
 import { worktreeDetails } from "./details.ts";
@@ -20,9 +21,10 @@ export const createWorktreesPanel = (panel: ProjectPanelContext) => {
 		requests = badgesByBranch(snapshot.data?.requests ?? []);
 	});
 
-	// The row's change request; a worktree that is gone has none to show.
-	const requestOf = ({ branch, kind }: WorktreeOverviewRow) =>
-		kind === "removed" ? undefined : requests.get(branch);
+	// The row's change request: the host's, else the one core kept, which is
+	// all a removed worktree has.
+	const requestOf = (row: WorktreeOverviewRow) =>
+		worktreeBadge(requests, row, row.kind === "removed");
 
 	const rows = $derived(
 		snapshot === undefined

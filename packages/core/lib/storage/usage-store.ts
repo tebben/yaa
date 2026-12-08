@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { worktreeRequest } from "@yaa/contracts/projects";
 import type {
 	ProjectWorktreeUsage,
 	UsageGroup,
@@ -90,6 +91,7 @@ const lastTurnRow = z.object({
 	worktree_id: z.string(),
 	branch: z.string(),
 	removed: z.number(),
+	request: z.string().nullable(),
 	last_ended: z.number(),
 	first_started: z.number(),
 	turns: z.number(),
@@ -132,7 +134,11 @@ export const createUsageStore = (db: DatabaseSync): UsageStore => {
 			coalesce(max(CASE WHEN turn = 1 THEN agent_time END), 0)
 				AS longest_turn,
 			count(DISTINCT chat_id) AS chats,
-			worktree_id NOT IN (SELECT id FROM worktrees) AS removed
+			worktree_id NOT IN (SELECT id FROM worktrees) AS removed,
+			coalesce(
+				(SELECT request FROM worktrees WHERE id = worktree_id),
+				(SELECT request FROM removed_worktrees WHERE id = worktree_id)
+			) AS request
 		FROM usage WHERE project_id = ?1 AND (?2 IS NULL OR ended_at >= ?2)
 		GROUP BY worktree_id
 		ORDER BY last_ended DESC`,
@@ -186,6 +192,10 @@ export const createUsageStore = (db: DatabaseSync): UsageStore => {
 					worktree: last.worktree_id,
 					branch: last.branch,
 					removed: last.removed !== 0,
+					request:
+						last.request === null
+							? null
+							: worktreeRequest.parse(JSON.parse(last.request)),
 					lastEnded: last.last_ended,
 					firstStarted: last.first_started,
 					turns: last.turns,

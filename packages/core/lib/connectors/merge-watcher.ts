@@ -1,5 +1,5 @@
 import { latestByBranch } from "@yaa/contracts/change-requests";
-import type { Project } from "@yaa/contracts/projects";
+import type { Project, WorktreeRequest } from "@yaa/contracts/projects";
 import type {
 	ChangeRequest,
 	SourceControlMatch,
@@ -33,20 +33,49 @@ export const mergedWorktrees = (
 	});
 };
 
+// The latest request of each worktree's branch, settled ones included,
+// other than the main checkout's, to keep with the worktree.
+export const worktreeRequests = (
+	project: Project,
+	requests: readonly ChangeRequest[],
+): { worktree: string; request: WorktreeRequest }[] => {
+	const latest = latestByBranch(requests);
+	return project.worktrees.flatMap(({ id, index, branch }) => {
+		const found = latest.get(branch);
+		return index > 0 && found !== undefined
+			? [
+					{
+						worktree: id,
+						request: {
+							number: found.number,
+							state: found.state,
+							url: found.url,
+							headSha: found.headSha,
+						},
+					},
+				]
+			: [];
+	});
+};
+
 type MergeWatcherOptions = {
 	projects(): readonly Project[];
 	sourceControl(project: string): Promise<SourceControlMatch | null>;
 	// Marks the worktree done, as the user does, saying which request merged.
 	markDone(merged: MergedWorktree): void;
+	// Keeps the latest request of the worktree's branch with it.
+	record(worktree: string, request: WorktreeRequest): void;
 };
 
-// Sets a worktree done when its branch's request is merged
-// (docs/spec/02-worktrees.md), from the requests the polling cache holds.
-// Each merged request is handled once while core runs.
+// Keeps each worktree's latest request, and sets a worktree done when its
+// branch's request is merged (docs/spec/02-worktrees.md), from the requests
+// the polling cache holds. Each merged request is handled once while core
+// runs.
 export const createMergeWatcher = ({
 	projects,
 	sourceControl,
 	markDone,
+	record,
 }: MergeWatcherOptions) => {
 	const handled = new Set<string>();
 	return async (event: CacheChangedEvent) => {
@@ -63,6 +92,9 @@ export const createMergeWatcher = ({
 				match.repo.fullPath !== event.repository
 			) {
 				continue;
+			}
+			for (const { worktree, request } of worktreeRequests(project, requests)) {
+				record(worktree, request);
 			}
 			for (const done of mergedWorktrees(project, requests)) {
 				const id = key(done.number);

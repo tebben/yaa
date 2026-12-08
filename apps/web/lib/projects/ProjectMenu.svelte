@@ -3,6 +3,7 @@ import FolderPlus from "@lucide/svelte/icons/folder-plus";
 import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
 import Search from "@lucide/svelte/icons/search";
 import type { RequestBadge } from "@yaa/contracts/change-requests";
+import type { Worktree } from "@yaa/contracts/projects";
 import { IconButton, TextField } from "@yaa/ui";
 import ProjectTree from "./ProjectTree.svelte";
 import type { ProjectMenu } from "./project-menu.ts";
@@ -23,7 +24,7 @@ let {
 	projects: ProjectsController;
 	worktrees: WorktreesController;
 	menu: ProjectMenu;
-	badgeOf(project: string, branch: string): RequestBadge | undefined;
+	badgeOf(project: string, worktree: Worktree): RequestBadge | undefined;
 	folderIcons: boolean;
 	shortcuts: {
 		add: readonly string[] | undefined;

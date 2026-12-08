@@ -1,6 +1,8 @@
 // What a change request says in words, and what is asked of an agent about a
 // failed job (docs/spec/06-git-review-pr.md). Pure, so the pull requests
 // plugin, the left menu and the overview read a request the same way.
+
+import type { WorktreeRequest } from "./projects.ts";
 import type {
 	ChangeRequest,
 	ChangeRequestState,
@@ -207,6 +209,24 @@ export const requestBadge = (request: ChangeRequest): RequestBadge => ({
 	number: request.number,
 	checks: request.state === "merged" ? "none" : checksTone(request.checks),
 });
+
+// The badge of a worktree: its branch's request in the host's list, else
+// the one core kept for it, which says nothing of checks. A removed
+// worktree has only the kept one: its branch name may be in use again.
+export const worktreeBadge = (
+	live: ReadonlyMap<string, RequestBadge>,
+	{
+		branch,
+		request,
+	}: { branch: string; request?: WorktreeRequest | null | undefined },
+	removed = false,
+): RequestBadge | undefined => {
+	const found = removed ? undefined : live.get(branch);
+	if (found !== undefined) return found;
+	return request
+		? { state: request.state, number: request.number, checks: "none" }
+		: undefined;
+};
 
 // A badge in words: "merged", "draft", "checks failed".
 export const requestLabel = ({ state, checks }: RequestBadge): string => {

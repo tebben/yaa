@@ -212,6 +212,9 @@ export const finishPick = ({
 		...(check.folder
 			? []
 			: ["The folder is gone already; finishing clears git's record of it."]),
+		...(check.merged === null
+			? []
+			: [`Its commits are in #${check.merged}, which is merged.`]),
 		...(check.changes > 0
 			? [
 					`${plural(check.changes, "uncommitted change", "uncommitted changes")} in the folder.`,
@@ -260,9 +263,17 @@ export const finishPick = ({
 				},
 			];
 	const loses = check.changes > 0 || check.unpushed > 0;
+	// Once merged, the branch has served its purpose here and on the remote
+	// (docs/decisions/0115-git-flow-after-a-merge.md).
+	const deleteRemoteFirst = (items: PaletteItem[]) => [
+		...items.filter(({ id }) => id === "deleteRemote"),
+		...items.filter(({ id }) => id !== "deleteRemote"),
+	];
 	const items = loses
 		? [...settle, ...removing.reverse()]
-		: [...removing, ...settle];
+		: check.merged === null
+			? [...removing, ...settle]
+			: [...deleteRemoteFirst(removing), ...settle];
 	const title = settled ? `Remove ${branch}` : `Finish ${branch}`;
 	return {
 		label: title,

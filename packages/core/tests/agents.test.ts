@@ -744,7 +744,7 @@ describe("createAgentSessions", () => {
 		const db = openDatabase(":memory:");
 		migrate(db, migrations);
 		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
-			INSERT INTO worktrees VALUES ('w', 'p', 'feature', '/r', 0, 0, NULL, 'ask', NULL);`);
+			INSERT INTO worktrees VALUES ('w', 'p', 'feature', '/r', 0, 0, NULL, 'ask', NULL, NULL);`);
 		const store = createChatStore(db);
 		const coreEvents: StateEvent[] = [];
 		const sessionEvents: SessionEvent[] = [];

@@ -2,6 +2,18 @@ import * as z from "zod";
 import { gitOperation } from "./git.ts";
 import { issueRef } from "./issue-tracker.ts";
 import { permissionMode } from "./permission-modes.ts";
+import { changeRequestState } from "./source-control.ts";
+
+// The latest change request of a worktree's branch as core last saw it,
+// kept after the host's list has moved on and after the worktree is
+// removed, so the overview and left menu still show it
+// (docs/spec/06-git-review-pr.md).
+export const worktreeRequest = z.object({
+	number: z.number().int().positive(),
+	state: changeRequestState,
+	url: z.string(),
+	headSha: z.string(),
+});
 
 // A git worktree of a project (docs/spec/02-worktrees.md). `index` is its
 // stable YAA_WORKTREE_INDEX: 0 for the project's main checkout, and for a
@@ -19,6 +31,7 @@ export const worktree = z.object({
 	settled: z.boolean(),
 	permissionMode: permissionMode.exactOptional(),
 	issue: issueRef.exactOptional(),
+	request: worktreeRequest.exactOptional(),
 });
 
 // A git repository added by folder (docs/spec/02-worktrees.md). `path` is
@@ -62,12 +75,16 @@ export const branchStatus = z.object({
 // What finishing a worktree would lose: uncommitted changes, and commits on
 // its branch that are neither on the default branch nor on a remote. The
 // remote branch is the upstream that deleting on the remote would delete.
-// A folder removed outside yaa has nothing to lose.
+// A folder removed outside yaa has nothing to lose. `merged` is the number
+// of the merged request whose head is the branch's tip: its commits are on
+// the target then, even when squashed or rebased and the host deleted the
+// branch, so none count as unpushed.
 export const finishCheck = z.object({
 	folder: z.boolean(),
 	changes: z.number().int().nonnegative(),
 	unpushed: z.number().int().nonnegative(),
 	remoteBranch: z.string().nullable(),
+	merged: z.number().int().positive().nullable(),
 });
 
 // How far finishing goes: settle the worktree, keeping everything; or,
@@ -87,6 +104,7 @@ export const place = z.object({
 });
 
 export type Worktree = z.infer<typeof worktree>;
+export type WorktreeRequest = z.infer<typeof worktreeRequest>;
 export type Place = z.infer<typeof place>;
 export type Project = z.infer<typeof project>;
 export type AddProjectResult = z.infer<typeof addProjectResult>;
