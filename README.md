@@ -7,37 +7,84 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/tebben/yaa" alt="MIT licence"></a>
 </p>
 
-An ADE (agentic development environment) is a desktop app where you direct coding agents and check their work. yaa is one built like a keyboard-centric IDE, so you can hand off as much as you like and still read, edit and review the code yourself.
+<p align="center">
+  <a href="#install">Install</a> &middot;
+  <a href="#parallel-worktrees-and-agents">Worktrees and agents</a> &middot;
+  <a href="#code-git-review-and-artifacts">Review and artifacts</a> &middot;
+  <a href="#set-it-up-your-way">Plugins</a> &middot;
+  <a href="#develop">Develop</a> &middot;
+  <a href="docs/README.md">Docs</a>
+</p>
+
+yaa is a local, keyboard-centric desktop IDE for running coding agents in parallel git worktrees. It drives the agent CLIs you already use over the [Agent Client Protocol](https://agentclientprotocol.com) and puts the editor, git tools, code review, terminals, issue trackers and pull requests in one window. It runs on your machine with no hosted service, no telemetry and no paid tier.
 
 ![A worktree in yaa with its files and git changes, a staged diff, a terminal and a chat in which the agent has changed a file and asks a question](docs/screenshot.png)
 
-## Why another one
-Other ADEs often left me missing something: good keyboard navigation, issue trackers, enough git and editor to review code properly, or room to change how the app works. Some add paid features, collect telemetry or insist on one way of working.
+*One worktree in yaa: projects and worktrees on the left, files and git changes beside a staged Monaco diff in vim normal mode, an integrated terminal below, and a chat mid-turn with a plan, file edit, permission approval and question stepper.*
 
-Agent CLIs are good at running agents. Around them you still need an editor, git, an issue tracker and something to keep parallel work apart, and a chat is easier to read and use in a real interface than in a terminal. yaa puts those in one window.
+## Parallel worktrees and agents
 
-## What you get
-- **Worktrees first.** Each task has its own branch, chats, editor tabs and terminals. Agents keep working while you are elsewhere, and one key takes you to the next one that needs you.
-- **Your agents.** Claude Code, GitHub Copilot CLI and Antigravity CLI, in one chat interface, will add more.
-- **Artifacts.** Reports, mockups, charts, slide decks, diagrams and PDFs an agent makes show up in the chat and open in the editor, instead of as a path in `/tmp`. Pages run offline in a sandbox, and each new version replaces the old one in its tab.
-- **Issues and pull requests.** GitHub, GitLab and Jira Cloud. Start a worktree from a ticket, follow the checks and merge.
-- **Code tools.** Monaco editor with optional vim keys, terminal, git panel and commit graph, conflict resolution, and text search with ripgrep.
-- **Review.** Comment on lines and send the comments to the agent, or let an agent review a branch and publish the findings you agree with.
-- **Keyboard.** A command palette and a which-key style leader menu.
-- **Your layout.** Create views, arrange panels into views, such as one for code, one for git and one for review. Pick a theme and change the keys.
-- **Project overview.** Worktrees, issues, pull requests, tokens and agent time.
-- **Plugins.** The panels, agents and connectors are plugins. You can write your own, or ask an agent to: yaa gives it MCP tools to scaffold, check and debug a plugin, which reloads as it changes.
+Each task lives in its own git worktree with its own branch, chats, editor tabs, terminals and usage history. Agents keep working in the background when you switch away.
+
+- **Derived attention state.** Core derives each worktree's state from an append-only event log in SQLite: `Needs attention`, `Error`, `Running`, `Unread reply`, `Ready to finish` and `Idle`. Press `Alt A` to jump to the next worktree waiting on you, or `Alt W` to open the switcher with waiting worktrees ranked first.
+- **Your agent CLIs in one chat.** Run Claude Code, GitHub Copilot CLI and Antigravity CLI side by side with your existing accounts. While a turn runs you can queue follow-ups, steer into it with `Ctrl Enter`, or answer multi-step agent questions from the keyboard. Each chat also exposes model, thinking effort, permission mode, MCP server and skill controls.
+- **Automatic worktree setup and port offsets.** Add `.yaa/worktree.json` to a repository to copy untracked files such as `.env*` and run setup and teardown commands in a terminal. Each worktree gets a stable `YAA_WORKTREE_INDEX` environment variable so parallel dev servers can offset their ports.
+- **Settled worktrees and agent handoffs.** Settle a finished worktree to stop its processes while keeping its folder, branch and chats on disk until you reopen or remove it. Agents can also create new worktrees with handoff prompts through yaa's built-in MCP server.
+
+## Code, git, review and artifacts
+
+Agent CLIs handle the conversation well, but you still need an editor, git tools and a review loop to inspect and change the code yourself. yaa keeps all of that in the same window.
+
+- **Editor, files, search and terminal.** Edit files in Monaco with vim keys on by default, or turn them off in settings. The editor also renders Markdown with Mermaid diagrams and lets you zoom and pan images. Beside it sit a git-aware file tree, ripgrep text search with a live preview, and persistent xterm.js terminals backed by `node-pty`.
+- **Git and conflict resolution.** Stage, unstage and discard files or folders, edit the worktree side of unstaged diffs, inspect branch diffs against the merge-base, manage stashes, browse the commit graph and generate commit messages with a model. When a merge or rebase stops on conflicts, open the three-way merge view or send the conflicted files to the agent to resolve.
+- **Agent-assisted code review.** Add inline annotations on any diff or file and send them to the active chat. You can also run a structured review of your own branch or someone else's pull request against its issue, spec and repository rules. The agent writes findings across Spec, Standards and Correctness with reproducible evidence, then fixes and verifies them on request. You can run a second opinion on another agent or model, bring in reviewer comments from the host, and publish only the comments you select to GitHub or GitLab.
+- **Sandboxed artifacts.** When an agent creates an HTML mockup, report, chart, slide deck, Mermaid diagram, SVG or PDF, it publishes the file through yaa's MCP server instead of printing a path in `/tmp`. Core stores a versioned copy, shows a card in the chat and opens it in an editor tab where newer versions replace older ones. HTML pages run offline in a sandboxed iframe on their own origin with no network access.
+
+## Issues, pull requests and project overview
+
+Connect GitHub (`gh`), GitLab (`glab`) and Jira Cloud to keep tickets, pull and merge requests and CI checks beside the code.
+
+- **Start from a ticket.** Open a new worktree directly from a GitHub issue, GitLab issue or Jira ticket, including from a Jira status board in the project overview. Attach the ticket in chat with `@issue`, and let a model generate branch names, titles and descriptions linked back to the issue.
+- **Follow checks and merge.** Create pull and merge requests from the worktree, watch per-job CI status, send a failed job's log straight to the agent to fix, and merge with your project's configured method. Merging marks the worktree ready to finish.
+- **Project overview.** Select a project to open its own dock grid of project panels: open, settled and removed worktrees, token usage and agent time with API-rate cost estimates, issues, open pull and merge requests and the full repository commit graph.
+
+## Set it up your way
+
+- **Named views.** Arrange panels into named views per project, such as Code, Review and Agent, and switch between them with `Alt 1` to `9` or `Alt 0` for the previous view. Drag, split, tab, resize, or lift supported panels full screen with `Ctrl Shift F`.
+- **Keyboard navigation.** Every action is a command in the command palette with `Ctrl Shift P` and reachable through a which-key style leader menu opened with `Space`, or `Alt Space` inside an editor or terminal. Move between panels with `Ctrl H`, `J`, `K` and `L`, step through lists and controls from the keyboard, and override bindings in `keybindings.json`.
+- **Themes.** Pick from 13 built-in themes: yaa, Ayu Dark, Tokyo Night, Catppuccin Latte, Frappé, Macchiato and Mocha, Rosé Pine, Gruvbox Dark, Kanagawa Wave, Kanagawa Dragon, Everforest Dark and One Dark Pro.
+- **Plugins, written by you or an agent.** Built-in panels, agent providers and connectors all run on the same public [plugin API](docs/spec/03-plugins.md). Write plugins in TypeScript and Svelte, or ask an agent inside yaa to build one. yaa's MCP server gives agents tools to scaffold a plugin, read the API reference, validate builds and tail logs while the plugin reloads.
+
+## Supported tools
+
+| Area | Support |
+| --- | --- |
+| Agents (ACP) | Claude Code (`claude`), GitHub Copilot CLI (`copilot`), Antigravity CLI (`agy`); Pi and Hermes planned |
+| Source control | GitHub (`gh`), GitLab (`glab`) |
+| Issue trackers | GitHub Issues, GitLab Issues, Jira Cloud |
+| Platform | Linux x86-64 with glibc 2.35 or newer as AppImage, `.deb` and `.rpm` |
+
+## Architecture
+
+yaa is built with Electron, Svelte 5 and TypeScript, with process isolation across three runtimes. See [docs/spec/00-overview.md](docs/spec/00-overview.md) for the full design.
+
+- The renderer is a sandboxed Svelte client with `contextIsolation` enabled, `nodeIntegration` disabled and a strict CSP, and holds no business state.
+- Core runs in an Electron `utilityProcess` over a private `MessagePort` with no open network port. It owns SQLite, per-repository git queues, PTYs and every ACP agent process.
+- Backend plugin code runs in a separate plugin host `utilityProcess`, so a crashing plugin leaves running agents and terminals untouched.
 
 ## Status
-yaa is far from finished. I already use it myself and prefer it over the alternatives I tried, but expect rough edges and breaking changes. In particular:
 
-- Keyboard navigation is not yet as good as it should be.
-- The plugin API is unstable.
-- Workflows (chains of agent, git and pull request steps) are planned, not built.
-- The latest release can be behind what this page describes.
+yaa is used to build yaa itself, but it is pre-1.0. Expect rough edges and breaking changes.
+
+- The plugin API is unstable until v1.0.0 
+- Workflows are planned for M5 and not built yet. They will chain agent, git and pull request steps with manual, event and sensor triggers.
+- The latest packaged release may be behind `main`.
 
 ## Install
-yaa runs on x86-64 Linux. Get the AppImage, deb or rpm from the [latest release](https://github.com/tebben/yaa/releases/latest):
+
+yaa runs on x86-64 Linux with glibc 2.35 or newer, such as Ubuntu 22.04 or newer, Fedora and Arch. You also need `git` and at least one supported agent CLI signed in. Claude chats also need `npm` on first start to download the open-source Claude Code ACP adapter.
+
+### AppImage
 
 ```sh
 curl -LO https://github.com/tebben/yaa/releases/latest/download/yaa-linux-x86_64.AppImage
@@ -45,23 +92,45 @@ chmod +x yaa-linux-x86_64.AppImage
 ./yaa-linux-x86_64.AppImage
 ```
 
-You also need `git` and at least one supported agent, signed in. [Installing yaa](docs/install.md) covers the other packages, requirements, updates and verifying a download.
+### Debian and Ubuntu
+
+```sh
+curl -LO https://github.com/tebben/yaa/releases/latest/download/yaa-linux-amd64.deb
+sudo apt install ./yaa-linux-amd64.deb
+```
+
+### Fedora
+
+```sh
+sudo dnf install https://github.com/tebben/yaa/releases/latest/download/yaa-linux-x86_64.rpm
+```
+
+yaa checks for updates automatically and offers a restart when a new release is ready. See [docs/install.md](docs/install.md) for desktop launcher integration, sandbox notes, download verification with `SHA256SUMS` and `gh attestation verify`, and where yaa stores its data.
 
 ## Develop
-Requires Node 24 and pnpm (version pinned in `package.json`).
+
+Building from source requires Node 24 and the pnpm version pinned in `package.json`.
 
 ```sh
 pnpm install
-pnpm run dev        # dev mode with hot reload and a demo project
-pnpm run check      # lint, types, boundaries, docs and tests of changed packages
-pnpm run check:all  # everything, as CI runs it on main
+pnpm run dev            # dev mode with hot reload and a seeded demo project
+pnpm run check          # lint, typecheck, boundaries, docs and tests of changed packages
+pnpm run check:all      # full check suite as CI runs it on main
+pnpm run package:linux  # build AppImage, deb and rpm packages
 ```
 
-Install the pre-push hook with `git config --local core.hooksPath .githooks`. This replaces any existing hooks path. The hook requires a clean checkout and tests the commit you push. On Linux it needs `xvfb-run`, Xvfb and `xauth`.
+Each worktree's dev app keeps its own data directory. Run `pnpm run dev --fresh` after closing the dev app to recreate the demo project, or use `pnpm run app` to drive a running dev instance.
 
-Each worktree's dev app keeps its own data. `pnpm run dev --fresh` recreates the demo project; close that dev app first. `pnpm run app` drives a running dev app, and `pnpm run package:linux` builds the packages.
+Install the pre-push hook with:
 
-The design and spec are in [docs](docs/README.md). yaa is built with Electron, Svelte 5 and TypeScript, and talks to agents over the [Agent Client Protocol](https://agentclientprotocol.com).
+```sh
+git config --local core.hooksPath .githooks
+```
+
+This replaces any existing hooks path, requires a clean checkout, and tests the commit being pushed. On Linux it needs `xvfb-run`, `Xvfb` and `xauth`.
+
+Architecture, specifications and coding rules live in [docs/README.md](docs/README.md).
 
 ## Licence
+
 [MIT](LICENSE)
