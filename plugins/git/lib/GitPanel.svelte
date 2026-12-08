@@ -2,7 +2,7 @@
 import List from "@lucide/svelte/icons/list";
 import ListTree from "@lucide/svelte/icons/list-tree";
 import type { PanelProps } from "@yaa/plugin-api/ui";
-import { IconButton } from "@yaa/ui";
+import { IconButton, StageLine } from "@yaa/ui";
 import { untrack } from "svelte";
 import BranchHeader from "./BranchHeader.svelte";
 import BranchSection from "./BranchSection.svelte";
@@ -38,6 +38,9 @@ const openTerminal = async () => {
 
 <section class="git" aria-label="Git changes" {@attach git.repo.attachView}>
 	<BranchHeader {git} header={context.header} />
+	{#if git.progress.stage}
+		<StageLine stage={git.progress.stage} short={git.progress.short} />
+	{/if}
 	<UpdateRow {git} />
 	<OperationBanner {git} />
 	<div class="changes" {@attach git.attachList}>

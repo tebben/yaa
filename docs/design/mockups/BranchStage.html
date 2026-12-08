@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Branch stage: one next step, the same in the Git and pull request panels (proposed)</title>
+<link rel="stylesheet" href="git-board.css">
+<link rel="stylesheet" href="pr-board.css">
+<style>
+.col { flex: 1; }
+.git { flex: 0 0 372px; }
+/* The stage line: where the branch is, under each panel's header */
+.stages { display: flex; flex: none; align-items: center; gap: 4px; height: 30px; padding: 0 12px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.stages .st { display: inline-flex; align-items: center; gap: 4px; }
+.stages .st svg.i { width: 12px; height: 12px; }
+.stages .dot { width: 8px; height: 8px; border-radius: 4px; border: 1.5px solid var(--strong); }
+.stages .done { color: var(--soft); }
+.stages .done svg.i { color: var(--green); }
+.stages .now { color: var(--text); font-weight: 500; }
+.stages .now .dot { border-color: var(--accent); background: var(--accent); }
+.stages .sep { flex: 1; height: 1px; min-width: 6px; background: var(--strong); }
+.stages .sep.done { background: var(--green); opacity: 0.5; }
+.next { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; line-height: 16px; }
+.next svg.i { width: 12px; height: 12px; }
+/* The create form: route, a title and description that read like the request will, its commits and issue */
+.route { display: flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.route .chip { background: var(--raised); border: 1px solid var(--strong); height: 22px; font-size: 12px; }
+.route .pick { color: var(--text); }
+.compose { display: flex; flex: none; flex-direction: column; gap: 8px; padding: 12px 12px 10px; border-bottom: 1px solid var(--border); }
+.titlein { padding: 4px 8px; margin: 0 -8px; border-radius: 6px; font-size: 15px; font-weight: 500; line-height: 22px; box-shadow: inset 0 0 0 1px var(--focus); }
+.desc { position: relative; min-height: 96px; padding: 6px 30px 20px 8px; margin: 0 -8px; border-radius: 6px; background: var(--raised); color: var(--soft); font-size: 13px; line-height: 19px; }
+.desc .gen { position: absolute; right: 4px; top: 4px; }
+.desc .md { position: absolute; right: 8px; bottom: 4px; color: var(--muted); font-size: 11px; }
+.cm { display: flex; flex: none; align-items: center; gap: 10px; height: 24px; padding: 0 12px 0 16px; font-size: 13px; white-space: nowrap; }
+.cm .node { color: var(--muted); width: 8px; height: 8px; }
+.cm .mono { font-size: 12px; }
+.issue { display: flex; flex: none; align-items: center; gap: 8px; height: 30px; margin: 8px 12px 0; padding: 0 10px; border-radius: 6px; background: var(--raised); font-size: 13px; white-space: nowrap; }
+.issue .mono { font-size: 12px; color: var(--blue); }
+.wt { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; border-radius: 6px; background: var(--menu); font-size: 13px; white-space: nowrap; }
+.wt .badge svg.i { width: 13px; height: 13px; }
+</style>
+</head>
+<body>
+
+<!-- 1 · Changes -->
+<div class="col">
+<div class="caption">1 · Changes: both say Commit</div>
+<div class="panel git">
+	<div class="head"><i data-i="git"></i><span class="grow cut mono" style="font-weight:400">feat-parser</span><span class="ib"><i data-i="fetch"></i></span></div>
+	<div class="stages">
+		<span class="st now"><span class="dot"></span>Commit</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Push</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>PR</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Merge</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Finish</span>
+	</div>
+	<div class="section"><i data-i="open"></i><span class="grow">Unstaged</span><span class="muted">3</span></div>
+	<div class="row"><i data-i="file"></i><span>lexer.ts</span><span class="grow cut muted">src/lib</span><span class="s M">M</span></div>
+	<div class="row"><i data-i="file"></i><span>tokens.ts</span><span class="grow cut muted">src/lib</span><span class="s M">M</span></div>
+	<div class="row"><i data-i="file"></i><span>lexer.test.ts</span><span class="grow cut muted">tests</span><span class="s A">U</span></div>
+	<div class="grow"></div>
+	<div class="foot">
+		<div class="field" style="position:relative">Commit message<span class="ib" style="position:absolute;right:4px;top:4px"><i data-i="spark"></i></span></div>
+		<span class="btn primary"><i data-i="check"></i>Commit 3 files</span>
+	</div>
+</div>
+<div class="panel">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull request</span><span class="ib"><i data-i="full"></i></span></div>
+	<div class="stages">
+		<span class="st now"><span class="dot"></span>Commit</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Push</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>PR</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Merge</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Finish</span>
+	</div>
+	<div class="empty" style="flex:1;justify-content:center">
+		<span class="ico"><i data-i="pr"></i></span>
+		<b style="font-weight:500">Nothing to propose yet</b>
+		<span class="note">feat-parser has no commits beyond main. Commit the 3 changed files first.</span>
+	</div>
+	<div class="foot">
+		<span class="btn primary" title="Opens the Git panel's message box"><i data-i="check"></i>Commit 3 files</span>
+	</div>
+</div>
+</div>
+
+<!-- 2 · Committed, no request -->
+<div class="col">
+<div class="caption">2 · Committed: both say Create pull request</div>
+<div class="panel git">
+	<div class="head"><i data-i="git"></i><span class="grow cut mono" style="font-weight:400">feat-parser</span><span class="ib"><i data-i="publish"></i></span><span class="ib"><i data-i="fetch"></i></span></div>
+	<div class="stages">
+		<span class="st done"><i data-i="check"></i>Commit</span><span class="sep done"></span>
+		<span class="st now"><span class="dot"></span>Push</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>PR</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Merge</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Finish</span>
+	</div>
+	<div class="section"><i data-i="open"></i><span class="grow">Unstaged</span><span class="muted">0</span></div>
+	<div class="row muted">No changes.</div>
+	<div class="grow"></div>
+	<div class="foot">
+		<div class="next"><i data-i="info"></i>3 commits, not published yet. The pull request panel publishes them.</div>
+		<div class="field">Commit message</div>
+		<span class="btn primary"><i data-i="pr"></i>Publish and create pull request</span>
+	</div>
+</div>
+<div class="panel">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull request</span><span class="ib"><i data-i="full"></i></span></div>
+	<div class="stages">
+		<span class="st done"><i data-i="check"></i>Commit</span><span class="sep done"></span>
+		<span class="st now"><span class="dot"></span>Push</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>PR</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Merge</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Finish</span>
+	</div>
+	<div class="route">
+		<span class="chip mono"><i data-i="branch"></i>feat-parser</span>
+		<span class="muted">→</span>
+		<span class="chip mono pick">main<i data-i="open"></i></span>
+		<span class="grow"></span>
+		<span class="muted" style="font-size:12px">+142 −31</span>
+	</div>
+	<div class="compose">
+		<div class="titlein">Parse nested blocks in the lexer</div>
+		<div class="desc">Nested blocks now parse into a tree, so `tokens.ts` no longer flattens them.<br><br>- Adds the block stack to the lexer<span class="ib gen"><i data-i="spark"></i></span><span class="md">Markdown</span></div>
+	</div>
+	<div class="section"><i data-i="open"></i><span class="grow">Commits</span><span class="muted">3</span></div>
+	<div class="cm"><span class="node"></span><span class="grow cut">Add a block stack to the lexer</span><span class="mono muted">a41c9e2</span></div>
+	<div class="cm"><span class="node"></span><span class="grow cut">Report unclosed blocks with their line</span><span class="mono muted">7be1190</span></div>
+	<div class="cm"><span class="node"></span><span class="grow cut">Test three levels of nesting</span><span class="mono muted">c03d5f8</span></div>
+	<div class="issue"><i data-i="ticket"></i><span class="mono">YAA-42</span><span class="grow cut soft">Nested blocks flatten</span><span class="muted" style="font-size:12px">closes on merge</span></div>
+	<div class="grow"></div>
+	<div class="foot">
+		<div class="next"><i data-i="publish"></i>feat-parser is published when you create it.</div>
+		<div style="display:flex;gap:10px;align-items:center">
+			<span style="display:flex;align-items:center;gap:6px;font-size:13px"><span class="sw"></span>Draft</span>
+			<span class="btn primary grow"><i data-i="pr"></i>Publish and create pull request</span>
+		</div>
+	</div>
+</div>
+</div>
+
+<!-- 3 · Request open, more work -->
+<div class="col">
+<div class="caption">3 · More work after #212: back to Commit, then Push</div>
+<div class="panel git">
+	<div class="head"><i data-i="git"></i><span class="grow cut mono" style="font-weight:400">feat-parser <span class="muted">↑1</span></span><span class="ib"><i data-i="fetch"></i></span></div>
+	<div class="stages">
+		<span class="st now"><span class="dot"></span>Commit</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Push</span><span class="sep"></span>
+		<span class="st done"><i data-i="check"></i>PR <span class="mono">#212</span></span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Merge</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Finish</span>
+	</div>
+	<div class="section"><i data-i="open"></i><span class="grow">Staged</span><span class="muted">1</span></div>
+	<div class="row"><i data-i="file"></i><span>lexer.ts</span><span class="grow cut muted">src/lib</span><span class="s M">M</span></div>
+	<div class="section"><i data-i="open"></i><span class="grow">Unstaged</span><span class="muted">1</span></div>
+	<div class="row"><i data-i="file"></i><span>README.md</span><span class="grow cut muted"></span><span class="s M">M</span></div>
+	<div class="grow"></div>
+	<div class="foot">
+		<div class="field" style="position:relative">Commit message<span class="ib" style="position:absolute;right:4px;top:4px"><i data-i="spark"></i></span></div>
+		<span class="btn primary"><i data-i="check"></i>Commit 1 file</span>
+	</div>
+</div>
+<div class="panel">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull request</span><span class="ib"><i data-i="full"></i></span></div>
+	<div class="stages">
+		<span class="st now"><span class="dot"></span>Commit</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Push</span><span class="sep"></span>
+		<span class="st done"><i data-i="check"></i>PR <span class="mono">#212</span></span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Merge</span><span class="sep"></span>
+		<span class="st"><span class="dot"></span>Finish</span>
+	</div>
+	<div class="summary">
+		<div class="t"><span class="c-green"><i data-i="pr"></i></span><span class="name">Parse nested blocks in the lexer</span><span class="pill green">Open</span></div>
+		<div class="meta"><span class="mono">#212</span><span>·</span><span class="mono cut">feat-parser → main</span></div>
+	</div>
+	<div class="answers">
+		<div class="answer"><span class="k">Checks</span><span class="c-green"><i data-i="passed"></i></span><span class="v">All 5 passed<small>On the commit before your new one</small></span></div>
+		<div class="answer"><span class="k">Review</span><span class="c-green"><i data-i="passed"></i></span><span class="v">Approved by Ann Visser</span></div>
+		<div class="answer"><span class="k">Merge</span><span class="c-attn"><i data-i="up"></i></span><span class="v">#212 lacks your latest work<small>1 commit not pushed, 2 files not committed</small></span></div>
+	</div>
+	<div class="grow"></div>
+	<div class="foot">
+		<div style="display:flex;gap:8px;align-items:center">
+			<span class="btn primary grow" title="Opens the Git panel's message box"><i data-i="check"></i>Commit 1 file</span>
+			<span class="btn"><i data-i="merge"></i>Merge</span>
+		</div>
+	</div>
+</div>
+</div>
+
+<!-- 4 · Merged -->
+<div class="col">
+<div class="caption">4 · Merged: both say Finish worktree</div>
+<div class="panel git">
+	<div class="head"><i data-i="git"></i><span class="grow cut mono" style="font-weight:400">feat-parser</span><span class="ib"><i data-i="fetch"></i></span></div>
+	<div class="stages">
+		<span class="st done"><i data-i="check"></i>Commit</span><span class="sep done"></span>
+		<span class="st done"><i data-i="check"></i>Push</span><span class="sep done"></span>
+		<span class="st done"><i data-i="check"></i>PR</span><span class="sep done"></span>
+		<span class="st done"><i data-i="check"></i>Merge</span><span class="sep done"></span>
+		<span class="st now"><span class="dot"></span>Finish</span>
+	</div>
+	<div class="section"><i data-i="open"></i><span class="grow">Unstaged</span><span class="muted">0</span></div>
+	<div class="row muted">No changes.</div>
+	<div class="grow"></div>
+	<div class="foot">
+		<div class="next"><i data-i="merge"></i>Merged in #212. Finishing removes the folder, feat-parser and origin/feat-parser.</div>
+		<div class="field">Commit message</div>
+		<span class="btn primary"><i data-i="check"></i>Finish worktree</span>
+	</div>
+</div>
+<div class="panel">
+	<div class="head"><i data-i="pr"></i><span class="grow">Pull request</span><span class="ib"><i data-i="full"></i></span></div>
+	<div class="stages">
+		<span class="st done"><i data-i="check"></i>Commit</span><span class="sep done"></span>
+		<span class="st done"><i data-i="check"></i>Push</span><span class="sep done"></span>
+		<span class="st done"><i data-i="check"></i>PR</span><span class="sep done"></span>
+		<span class="st done"><i data-i="check"></i>Merge</span><span class="sep done"></span>
+		<span class="st now"><span class="dot"></span>Finish</span>
+	</div>
+	<div class="summary">
+		<div class="t"><span class="c-purple"><i data-i="merge"></i></span><span class="name">Parse nested blocks in the lexer</span><span class="pill purple">Merged</span></div>
+		<div class="meta"><span class="mono">#212</span><span>·</span><span class="mono cut">feat-parser → main</span><span>·</span><span>2 minutes ago</span></div>
+	</div>
+	<div class="section" style="margin-top:4px"><i data-i="shut"></i><span class="grow">Checks</span><span class="muted" style="text-transform:none">5/5</span></div>
+	<div class="seg"><span class="g"></span><span class="g"></span><span class="g"></span><span class="g"></span><span class="g"></span></div>
+	<div class="grow"></div>
+	<div style="padding:0 12px 10px;display:flex;flex-direction:column;gap:6px">
+		<span class="note">Left menu, at the same time:</span>
+		<div class="wt"><span class="badge c-purple"><i data-i="merge"></i></span><span class="grow cut">feat-parser</span><span class="note">Ready to finish</span></div>
+	</div>
+	<div class="foot">
+		<span class="btn primary"><i data-i="check"></i>Finish worktree</span>
+	</div>
+</div>
+</div>
+
+<script src="git-board.js"></script>
+<script>
+icons.ticket = '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>';
+fillIcons();
+</script>
+</body>
+</html>

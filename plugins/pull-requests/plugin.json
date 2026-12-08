@@ -30,6 +30,20 @@
 				"panel": "pull-requests.request"
 			},
 			{
+				"id": "pull-requests.request.compose",
+				"title": "Write the request",
+				"category": "Git",
+				"panel": "pull-requests.request",
+				"reveal": true
+			},
+			{
+				"id": "pull-requests.request.merge",
+				"title": "Merge the request",
+				"category": "Git",
+				"panel": "pull-requests.request",
+				"reveal": true
+			},
+			{
 				"id": "pull-requests.request.generate",
 				"title": "Generate the request's title and description",
 				"category": "Git",

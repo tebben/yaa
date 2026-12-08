@@ -2,9 +2,10 @@ import {
 	type Annotation,
 	isOpen as stillOpen,
 } from "@yaa/contracts/annotations";
+import { branchStage } from "@yaa/contracts/branch-stage";
 import { fixRequest, mergeBlocker } from "@yaa/contracts/change-requests";
 import { errorMessage } from "@yaa/contracts/errors";
-import type { GitTask } from "@yaa/contracts/git";
+import type { GitTask, RepoState } from "@yaa/contracts/git";
 import type { ReviewView } from "@yaa/contracts/review";
 import {
 	type CheckJob,
@@ -14,6 +15,7 @@ import {
 } from "@yaa/contracts/source-control";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { onDestroy } from "svelte";
+import type { Attachment } from "svelte/attachments";
 import { SvelteMap } from "svelte/reactivity";
 import { prefill, withIssue } from "../prefill.ts";
 import { createRequestSource } from "./request-source.svelte.ts";
@@ -30,6 +32,10 @@ export const methodLabel = (method: MergeMethod) =>
 // The lines of a log a failed job's card shows.
 const TAIL_LINES = 4;
 
+const files = (count: number) => (count === 1 ? "1 file" : `${count} files`);
+const commitCount = (count: number) =>
+	count === 1 ? "1 commit" : `${count} commits`;
+
 // The worktree's request: creating it, how it stands, and what can be done
 // about it (docs/spec/06-git-review-pr.md).
 export const createPullRequestPanel = (panel: PanelContext) => {
@@ -38,10 +44,15 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	let title = $state("");
 	let description = $state("");
 	let target = $state(panel.project.defaultBranch);
+	// The branches a request can go into.
+	let targets = $state.raw<readonly string[]>([]);
 	let draft = $state(false);
 	let subjects = $state.raw<readonly string[]>([]);
 	// How many commits a push would send; null while the branch has no upstream.
 	let unpushed = $state.raw<number | null>();
+	// Where the branch stands, and how many files have uncommitted changes.
+	let repo = $state.raw<RepoState>();
+	let uncommitted = $state.raw<number>();
 	let generating = $state(false);
 	let busy = $state(false);
 	let confirming = $state(false);
@@ -55,6 +66,8 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	let pushFailed = $state(false);
 	let sent = $state<string>();
 	let chat: string | undefined;
+	// The title's input, which `pull-requests.request.compose` puts focus in.
+	let titleBox: HTMLElement | undefined;
 	let configRead = false;
 	let draftDirty = false;
 	let targetDirty = false;
@@ -106,25 +119,41 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		};
 	};
 
-	// Reads the branch's commits against `target` and whether it is published.
-	// Runs again when files, git refs or network tasks finish, without
-	// overwriting a title or description the user already edited.
+	// Reads where the branch stands and how many files have changes, and
+	// without a request the branch's commits against `target`. Runs again when
+	// files, git refs or network tasks finish, without overwriting a title or
+	// description the user already edited.
 	const readGit = async () => {
 		const call = ++gitRevision;
 		const against = target.trim();
+		const composing = source.request === null;
 		void watching.started().catch(() => undefined);
-		const [stateResult, listedResult] = await Promise.allSettled([
-			panel.git.state(),
-			against === ""
-				? Promise.resolve<string[]>([])
-				: panel.git.branchSubjects(against),
-		]);
+		const [stateResult, changesResult, listedResult] = await Promise.allSettled(
+			[
+				panel.git.state(),
+				panel.git.changes(),
+				!composing || against === ""
+					? Promise.resolve<string[]>([])
+					: panel.git.branchSubjects(against),
+			],
+		);
 		if (call !== gitRevision) return;
 		if (stateResult.status === "fulfilled") {
+			repo = stateResult.value;
 			const { upstream } = stateResult.value;
 			unpushed = upstream === null ? null : upstream.ahead;
 		} else {
 			failGit(stateResult.reason);
+		}
+		if (changesResult.status === "fulfilled") {
+			uncommitted = changesResult.value.length;
+		}
+		if (!composing) {
+			if (stateResult.status === "fulfilled" && problemFromGit) {
+				problem = undefined;
+				problemFromGit = false;
+			}
+			return;
 		}
 		if (listedResult.status === "fulfilled") {
 			const listed = listedResult.value;
@@ -144,13 +173,12 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 			failGit(listedResult.reason);
 		}
 	};
-	const watching = panel.files.watch(() => {
-		if (source.request === null) void readGit();
-	});
+	const watching = panel.files.watch(() => void readGit());
 	panel.git.watchTask((task) => {
 		pushing = busy && task?.kind === "push" ? task : null;
-		if (task === null && source.request === null) void readGit();
+		if (task === null) void readGit();
 	});
+	void readGit();
 	onDestroy(() => {
 		clearTimeout(targetTimer);
 		watching.dispose();
@@ -166,7 +194,15 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		}
 		const chosen = mergeMethodSchema.safeParse(config.config["mergeMethod"]);
 		if (chosen.success) method = chosen.data;
-		await readGit();
+		const [{ remote }] = await Promise.all([panel.git.branches(), readGit()]);
+		// The remote's branches by their own name, `origin/main` as `main`.
+		targets = [
+			...new Set(
+				remote
+					.map((name) => name.slice(name.indexOf("/") + 1))
+					.filter((name) => name !== panel.worktree.branch),
+			),
+		];
 	};
 	$effect(() => {
 		if (configRead || source.request !== null) return;
@@ -314,6 +350,72 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		} as const;
 	});
 
+	// Where the branch stands, the same stage the git panel shows.
+	const stage = $derived.by(() => {
+		const { request } = source;
+		if (repo === undefined || uncommitted === undefined) return undefined;
+		if (request === undefined) return undefined;
+		return branchStage({
+			state: repo,
+			changes: uncommitted,
+			request:
+				request === null
+					? null
+					: { number: request.number, state: request.state },
+		});
+	});
+	// Work that comes before the request's own step, which then stays beside
+	// it: files to commit, or commits to push or pull.
+	const lead = $derived.by(() => {
+		if (stage === undefined) return undefined;
+		if (stage.next === "commit" && (uncommitted ?? 0) > 0) {
+			return {
+				kind: "commit",
+				label: `Commit ${files(uncommitted ?? 0)}`,
+				sync: undefined,
+			} as const;
+		}
+		if (stage.next === "sync" && stage.sync !== undefined) {
+			return {
+				kind: "sync",
+				label: stage.sync.label,
+				sync: stage.sync,
+			} as const;
+		}
+		return undefined;
+	});
+	// What the request lacks of the branch, said above the buttons.
+	const lacking = $derived.by(() => {
+		if (lead === undefined) return undefined;
+		const parts = [
+			(uncommitted ?? 0) > 0 ? `${files(uncommitted ?? 0)} not committed` : "",
+			(unpushed ?? 0) > 0 ? `${commitCount(unpushed ?? 0)} not pushed` : "",
+		].filter((part) => part !== "");
+		if (parts.length === 0) return undefined;
+		const { request } = source;
+		return request
+			? `#${request.number} lacks your latest work: ${parts.join(", ")}.`
+			: `${parts.join(", ")}: they stay out of the ${source.terms.singular}.`;
+	});
+	const runLead = () => {
+		const step = lead;
+		if (step === undefined) return;
+		if (step.kind === "commit") {
+			panel.commands.run("git.compose");
+			return;
+		}
+		void act(async () => {
+			try {
+				for (const run of step.sync.runs) {
+					if ((await panel.git.run(run)).conflicts) return;
+				}
+			} catch (error) {
+				pushFailed = true;
+				throw error;
+			}
+		});
+	};
+
 	const submit = () => {
 		const action = primary;
 		if (action === undefined || action.blocked !== undefined) return;
@@ -411,6 +513,10 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 			if (source.request === null) void readGit();
 		},
 		"pull-requests.request.review": reviewBranch,
+		"pull-requests.request.compose": () => titleBox?.focus(),
+		"pull-requests.request.merge": () => {
+			if (primary?.kind === "merge" || primary?.kind === "ready") submit();
+		},
 	};
 	for (const [command, run] of Object.entries(commands)) {
 		panel.commands.register(command, run);
@@ -505,6 +611,39 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		get primary() {
 			return primary;
 		},
+		get stage() {
+			return stage;
+		},
+		get lead() {
+			return lead;
+		},
+		get lacking() {
+			return lacking;
+		},
+		runLead,
+		// The branch has no commits beyond the default branch yet.
+		get empty() {
+			return repo?.base?.ahead === 0;
+		},
+		get uncommitted() {
+			return uncommitted ?? 0;
+		},
+		get subjects() {
+			return subjects;
+		},
+		// The target choices, the chosen one first if the remote lacks it.
+		get targets() {
+			return targets.includes(target) ? targets : [target, ...targets];
+		},
+		get issue() {
+			return panel.worktree.issue;
+		},
+		attachTitle: ((element: HTMLElement) => {
+			titleBox = element;
+			return () => {
+				titleBox = undefined;
+			};
+		}) satisfies Attachment<HTMLElement>,
 		get branch() {
 			return panel.worktree.branch;
 		},

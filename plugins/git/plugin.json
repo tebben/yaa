@@ -84,6 +84,13 @@
 				"panel": "git"
 			},
 			{
+				"id": "git.compose",
+				"title": "Write the commit message",
+				"category": "Git",
+				"panel": "git",
+				"reveal": true
+			},
+			{
 				"id": "git.generate",
 				"title": "Generate commit message",
 				"category": "Git",

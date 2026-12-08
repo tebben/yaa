@@ -2,6 +2,7 @@
 // one thing to do next, which the git and pull request panels both offer
 // (docs/spec/06-git-review-pr.md).
 import type { GitRun, RepoState } from "./git.ts";
+import type { ChangeRequestState } from "./source-control.ts";
 
 export type SyncStep = {
 	kind: "publish" | "push" | "forcePush" | "pull" | "pullAndPush";
@@ -51,4 +52,87 @@ export const syncStep = (state: RepoState): SyncStep | undefined => {
 	return ahead > 0
 		? { kind: "push", label: `Push ${commits(ahead)}`, runs: [push] }
 		: undefined;
+};
+
+// The steps from a worktree's first change to its end, in order.
+export const STAGE_STEPS = [
+	"commit",
+	"push",
+	"request",
+	"merge",
+	"finish",
+] as const;
+
+export type StageStep = (typeof STAGE_STEPS)[number];
+
+// The branch's latest change request, as its host says.
+export type StageRequest = { number: number; state: ChangeRequestState };
+
+// What a button does next: commit, sync with the upstream (`sync` says how),
+// create a request, merge it or finish the worktree.
+export type NextStep = "commit" | "sync" | "request" | "merge" | "finish";
+
+export type BranchStage = {
+	// Each step, and whether what is there now has been through it. A later
+	// step can be done while an earlier one is not, as when work goes on after
+	// the request was made.
+	steps: readonly { step: StageStep; done: boolean }[];
+	// The first step not done.
+	now: StageStep;
+	next: NextStep;
+	// What syncing runs, when there is anything to sync.
+	sync: SyncStep | undefined;
+	request: StageRequest | null;
+};
+
+export type StageInput = {
+	state: RepoState;
+	// Files with uncommitted changes, staged or not.
+	changes: number;
+	// The branch's latest request; null without one.
+	request: StageRequest | null;
+};
+
+const LIVE: ReadonlySet<ChangeRequestState> = new Set(["open", "draft"]);
+
+// Where the branch stands, worked out anew from what is true now, so the
+// stage follows whoever moved it, the user or an agent. Undefined on the
+// default branch, a detached checkout, or while git is in the middle of
+// something, where the panels offer what they always did.
+export const branchStage = ({
+	state,
+	changes,
+	request,
+}: StageInput): BranchStage | undefined => {
+	const { base, upstream, branch, operation } = state;
+	if (branch === null || operation !== null || base === null) return undefined;
+	const merged = request?.state === "merged";
+	const live = request !== null && LIVE.has(request.state);
+	const sync = syncStep(state);
+	const done: Record<StageStep, boolean> = {
+		commit: merged || (changes === 0 && (base.ahead > 0 || live)),
+		push:
+			merged ||
+			(upstream !== null &&
+				upstream.ahead === 0 &&
+				upstream.behind === 0 &&
+				(base.ahead > 0 || live)),
+		request: merged || live,
+		merge: merged,
+		finish: false,
+	};
+	const steps = STAGE_STEPS.map((step) => ({ step, done: done[step] }));
+	const now = STAGE_STEPS.find((step) => !done[step]) ?? "finish";
+	const next = ((): NextStep => {
+		if (merged) return "finish";
+		if (changes > 0) return "commit";
+		// Commits on the upstream come in before anything goes out.
+		if (sync !== undefined && sync.kind !== "push" && sync.kind !== "publish") {
+			return "sync";
+		}
+		// Creating the request publishes and pushes the branch first.
+		if (!live) return base.ahead > 0 ? "request" : "commit";
+		return sync === undefined ? "merge" : "sync";
+	})();
+	return { steps, now, next, sync, request };
 };
