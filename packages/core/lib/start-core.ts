@@ -433,6 +433,25 @@ export const startCore = ({
 				reason: `#${number} merged: ${title}`,
 			}),
 		record: (worktree, request) => worktrees.setRequest(worktree, request),
+		// Fetched in the main checkout, which shows it fetching, so it and the
+		// other checkouts offer to pull within seconds of the merge.
+		merged: ({ worktrees: all, defaultBranch }) => {
+			const main = all.find(({ index }) => index === 0);
+			if (main === undefined) return;
+			git
+				.perform(
+					main.path,
+					{ kind: "fetch" },
+					{
+						defaultBranch,
+						report: (task) =>
+							server.emit("git.task", { worktree: main.id, task }),
+					},
+				)
+				.catch((error: unknown) =>
+					log.warn("Could not fetch after a merge", errorData(error)),
+				);
+		},
 	});
 	const connectors = createConnectorsService({
 		plugins,
