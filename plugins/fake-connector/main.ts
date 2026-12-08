@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { gitIssuesProtocol } from "@yaa/contracts/issue-tracker";
 import { jiraProtocol } from "@yaa/contracts/jira";
 import { defineProtocol } from "@yaa/contracts/protocol";
@@ -9,7 +11,11 @@ import {
 	type PluginBackend,
 } from "@yaa/plugin-api";
 import { createScriptedJira } from "./lib/scripted-jira.ts";
-import { ACCOUNT, createScriptedStore } from "./lib/scripted-store.ts";
+import {
+	ACCOUNT,
+	createScriptedStore,
+	type HeadOf,
+} from "./lib/scripted-store.ts";
 
 const fakeProtocol = defineProtocol({
 	requests: {
@@ -18,6 +24,25 @@ const fakeProtocol = defineProtocol({
 	},
 	events: {},
 });
+
+const run = promisify(execFile);
+
+// The demo's remote is a folder on disk, so the head a host would report is
+// what git says the remote's branch points at.
+const pushedHead: HeadOf = async (remoteUrl, branch) => {
+	try {
+		const { stdout } = await run("git", [
+			"ls-remote",
+			remoteUrl,
+			`refs/heads/${branch}`,
+		]);
+		return stdout.split(/\s/)[0] || undefined;
+	} catch {
+		// A remote git cannot read is one without the branch, as for a host
+		// that never saw the push.
+		return undefined;
+	}
+};
 
 const STORAGE_KEY = "connected";
 const CONNECTED_HOST = {
@@ -30,7 +55,7 @@ export const activate: PluginBackend["activate"] = ({
 	connectors,
 	storage,
 }) => {
-	const store = createScriptedStore();
+	const store = createScriptedStore(Date.now, pushedHead);
 
 	const isConnected = async () => {
 		const saved = await storage.get(STORAGE_KEY);
