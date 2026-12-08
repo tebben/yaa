@@ -15,6 +15,7 @@ type TranscriptViewOptions = {
 	session(): Session | undefined;
 	// Whether thinking shows unfolded unless folded by hand.
 	expandThinking(): boolean;
+	codeLineNumbers(): boolean;
 	failed(reason: unknown): void;
 };
 
@@ -24,6 +25,7 @@ export const createTranscriptView = ({
 	panel,
 	session,
 	expandThinking,
+	codeLineNumbers,
 	failed,
 }: TranscriptViewOptions) => {
 	// The entries opened or closed by hand.
@@ -133,6 +135,12 @@ export const createTranscriptView = ({
 		},
 		get expandThinking() {
 			return expandThinking();
+		},
+		get codeLineNumbers() {
+			return codeLineNumbers();
+		},
+		copyCode(code: string, copied: () => void) {
+			panel.copy(code).then(copied, failed);
 		},
 		isOpen: (key: number, otherwise: boolean) =>
 			toggled.get(entry(key)) ?? otherwise,

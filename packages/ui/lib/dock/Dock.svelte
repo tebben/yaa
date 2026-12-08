@@ -36,8 +36,8 @@ let { dock, empty }: { dock: DockController; empty: Snippet } = $props();
 	{/if}
 </div>
 
-<!-- dockview focuses a group when focus enters its content, so the content
-     root takes focus from a click anywhere in the panel. -->
+<!-- Keep the active panel in step with DOM focus, including quick returns
+     before dockview's deferred blur tracking has settled. -->
 {#each dock.slots as slot (slot.element)}
 	{#if slot.part === "tab"}
 		<div class="size-full" {@attach portal(slot.element)}>
@@ -58,6 +58,7 @@ let { dock, empty }: { dock: DockController; empty: Snippet } = $props();
 			tabindex="-1"
 			{@attach portal(slot.element)}
 			{@attach dock.trackFocus}
+			onfocusin={() => dock.focused(slot.panelId)}
 		>
 			{#if slot.kind}
 				<svelte:boundary>

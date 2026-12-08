@@ -40,6 +40,7 @@ const images = $derived(namedImages(tokens, view.root));
 				code={token.text}
 				language={token.lang ?? ""}
 				done={!(open && index === list.length - 1)}
+				{view}
 			/>
 		{:else if token.type === "blockquote"}
 			<blockquote>
