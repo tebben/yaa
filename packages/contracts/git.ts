@@ -49,9 +49,10 @@ export const repoState = z.object({
 	// The remote a branch without an upstream is published to.
 	publishRemote: z.string().nullable(),
 	defaultBranch: z.string(),
-	// The default branch to update from, and how many of its commits the
-	// branch lacks; null on the default branch itself.
-	base: z.object({ name: z.string(), behind: count }).nullable(),
+	// The default branch to update from, how many of its commits the branch
+	// lacks, and how many of its own it has beyond it; null on the default
+	// branch itself.
+	base: z.object({ name: z.string(), behind: count, ahead: count }).nullable(),
 	// When the remotes were last fetched, in epoch milliseconds.
 	fetchedAt: count.nullable(),
 	task: gitTask.nullable(),

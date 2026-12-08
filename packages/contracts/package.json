@@ -18,6 +18,7 @@
 		"./worktree-protocol": "./worktree-protocol.ts",
 		"./git-protocol": "./git-protocol.ts",
 		"./git": "./git.ts",
+		"./branch-stage": "./branch-stage.ts",
 		"./conflicts": "./conflicts.ts",
 		"./change-requests": "./change-requests.ts",
 		"./process-control": "./process-control.ts",
