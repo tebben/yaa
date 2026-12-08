@@ -82,7 +82,6 @@ describe("createMergeWatcher", () => {
 	});
 	const watch = () => {
 		const markDone = vi.fn();
-		const merged = vi.fn();
 		const run = createMergeWatcher({
 			projects: () => [project],
 			sourceControl: async () => ({
@@ -101,30 +100,20 @@ describe("createMergeWatcher", () => {
 				},
 			}),
 			markDone,
-			merged,
 		});
-		return { run, markDone, merged };
+		return { run, markDone };
 	};
 
-	it("marks done and announces a request merged while watching, once", async () => {
-		const { run, markDone, merged } = watch();
+	it("marks a worktree done once for its merged request", async () => {
+		const { run, markDone } = watch();
 		await run(event([request(7, "open", "feat")]));
 		await run(event([request(7, "merged", "feat")]));
-		await run(event([request(7, "merged", "feat")]));
-		const request7 = { worktree: "w1", number: 7, title: "Request 7" };
-		expect(markDone).toHaveBeenCalledExactlyOnceWith(request7);
-		expect(merged).toHaveBeenCalledExactlyOnceWith(request7);
-	});
-
-	it("marks done without announcing a request merged before it was seen", async () => {
-		const { run, markDone, merged } = watch();
 		await run(event([request(7, "merged", "feat")]));
 		expect(markDone).toHaveBeenCalledExactlyOnceWith({
 			worktree: "w1",
 			number: 7,
 			title: "Request 7",
 		});
-		expect(merged).not.toHaveBeenCalled();
 	});
 
 	it("ignores other resources and other repositories", async () => {

@@ -126,8 +126,8 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 				branchSubjects: async (target) =>
 					(await client.request("git.branchSubjects", { worktree, target }))
 						.subjects,
-				generateRequest: (target) =>
-					client.request("git.generateRequest", { worktree, target }),
+				generateRequest: (target, hint) =>
+					client.request("git.generateRequest", { worktree, target, hint }),
 			},
 			files: {
 				readDir: async (path) =>

@@ -74,9 +74,22 @@ describe("requestPrompt", () => {
 			requestPrompt("Write it", {
 				subjects: ["feat: a", "fix: b"],
 				patches: ["diff --git a/x b/x\n+1\n"],
+				hint: "",
 			}),
 		).toBe(
 			"Write it\n\n## Commit subjects, oldest first\nfeat: a\nfix: b\n\n## Changes\ndiff --git a/x b/x\n+1",
+		);
+	});
+
+	it("passes on what the author typed, before the changes", () => {
+		expect(
+			requestPrompt("Write it", {
+				subjects: ["feat: a"],
+				patches: ["diff --git a/x b/x\n+1\n"],
+				hint: "Mention the migration",
+			}),
+		).toBe(
+			"Write it\n\n## Commit subjects, oldest first\nfeat: a\n\n## What the author typed: follow it where it gives instructions, build on it where it drafts the title and description\nMention the migration\n\n## Changes\ndiff --git a/x b/x\n+1",
 		);
 	});
 });
@@ -176,18 +189,20 @@ describe("createGeneratedText", () => {
 			},
 			git: createGitService(),
 		});
-		expect(await text.changeRequest(dir, "main")).toEqual({
+		expect(await text.changeRequest(dir, "main", "")).toEqual({
 			title: "Title",
 			description: "Body",
 		});
 		expect(prompt).toContain("feature commit");
 		expect(prompt).not.toContain("base commit");
 		expect(prompt).toContain("+changed");
-		await expect(text.changeRequest(dir, "nowhere")).rejects.toThrow(
+		await expect(text.changeRequest(dir, "nowhere", "")).rejects.toThrow(
 			"does not exist",
 		);
 		git("checkout", "-q", "main");
-		await expect(text.changeRequest(dir, "main")).rejects.toThrow("no commits");
+		await expect(text.changeRequest(dir, "main", "")).rejects.toThrow(
+			"no commits",
+		);
 	});
 
 	it("generates a branch name only when enabled on the project, using project overrides over global defaults", async () => {

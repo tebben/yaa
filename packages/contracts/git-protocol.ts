@@ -87,9 +87,14 @@ export const gitRequests = {
 		result: z.object({ subjects: z.array(z.string()) }),
 	},
 	// The title and description of a change request from the branch's commits
-	// and its diff against `target`, by the model in settings; takes seconds.
+	// and its diff against `target`, by the model in settings, following
+	// `hint`, what is typed already; takes seconds.
 	"git.generateRequest": {
-		params: z.object({ ...inWorktree, target: z.string().min(1) }),
+		params: z.object({
+			...inWorktree,
+			target: z.string().min(1),
+			hint: z.string(),
+		}),
 		result: z.object({ title: z.string(), description: z.string() }),
 	},
 	"git.state": { params: z.object(inWorktree), result: repoState },

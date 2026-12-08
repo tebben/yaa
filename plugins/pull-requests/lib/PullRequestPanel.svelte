@@ -23,7 +23,7 @@ const absence = $derived(pr.source.absence);
 		<ChecksSection {pr} checks={request.checks} />
 		<RequestFoot {pr} keys={context.commands.keysFor} />
 	{:else if request === null}
-		<CreateForm {pr} />
+		<CreateForm {pr} keys={context.commands.keysFor} />
 	{:else if absence.kind === "loading"}
 		<p class="note">Reading the request…</p>
 	{:else}

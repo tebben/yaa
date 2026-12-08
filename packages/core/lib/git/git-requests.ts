@@ -92,8 +92,8 @@ export const createGitRequests = ({
 		"git.branchSubjects": async ({ worktree, target }) => ({
 			subjects: await git.branchSubjects(pathOf(worktree), target),
 		}),
-		"git.generateRequest": ({ worktree, target }) =>
-			generate.changeRequest(pathOf(worktree), target),
+		"git.generateRequest": ({ worktree, target, hint }) =>
+			generate.changeRequest(pathOf(worktree), target, hint),
 		"git.state": ({ worktree }) =>
 			git.state(pathOf(worktree), defaultBranch(worktree)),
 		"git.run": ({ worktree, run }) => {

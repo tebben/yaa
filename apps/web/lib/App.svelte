@@ -13,7 +13,6 @@ import {
 	setPluginPanels,
 } from "./plugins/index.ts";
 import { ProjectMenu } from "./projects/index.ts";
-import { FinishOffer } from "./requests/index.ts";
 import type { SectionItem } from "./sections/index.ts";
 import { SettingsMenu, SettingsScreen } from "./settings/index.ts";
 import {
@@ -234,7 +233,6 @@ const sectionShortcut = (section: SectionItem) =>
 		<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
 		<OverlayHost {overlays} />
 		<Switcher switcher={workbench.switcher} />
-		<FinishOffer {requests} onfinish={worktrees.finish} />
 		<LeaderMenu
 			menu={leader}
 			keysFor={commands.keysFor}

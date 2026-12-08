@@ -4,15 +4,34 @@ import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
 import Info from "@lucide/svelte/icons/info";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import Sparkles from "@lucide/svelte/icons/sparkles";
-import { Button, Icon, Switch, TextArea, TextField } from "@yaa/ui";
+import { Button, Icon, IconButton, Switch, TextArea, TextField } from "@yaa/ui";
+import PushStatus from "./PushStatus.svelte";
 import type { PullRequestPanel } from "./pull-request-panel.svelte.ts";
 import ReviewFirst from "./ReviewFirst.svelte";
 
-// The new request: title and description, which a model can write, the
-// branch it goes into and whether it is a draft.
-let { pr }: { pr: PullRequestPanel } = $props();
+// The new request: title and description, which a model can write from what
+// is typed, the branch it goes into and whether it is a draft.
+let {
+	pr,
+	keys,
+}: { pr: PullRequestPanel; keys: (command: string) => readonly string[] } =
+	$props();
 const primary = $derived(pr.primary);
 </script>
+
+{#snippet generate()}
+	<IconButton
+		size="row"
+		icon={pr.generating ? LoaderCircle : Sparkles}
+		spinning={pr.generating}
+		label={pr.generating
+			? "Generating the title and description"
+			: "Generate the title and description, following what is typed"}
+		shortcut={keys("pull-requests.request.generate")}
+		disabled={!pr.canGenerate()}
+		onclick={pr.generate}
+	/>
+{/snippet}
 
 <div class="bar">
 	<Icon icon={GitBranch} class="size-3.5" />
@@ -39,27 +58,12 @@ const primary = $derived(pr.primary);
 			aria-label="Description"
 			placeholder="Why, and what to look at"
 			readonly={pr.generating}
+			action={generate}
 			bind:value={
 				() => pr.description,
 				(value) => (pr.description = value ?? "")
 			}
 		/>
-	</div>
-	<div class="generate">
-		<Button
-			disabled={!pr.canGenerate()}
-			onclick={pr.generate}
-			title="Write the title and description from the commits and the diff"
-		>
-			{#if pr.generating}
-				<Icon icon={LoaderCircle} spin class="size-3.5" />
-				Generating
-			{:else}
-				<Icon icon={Sparkles} class="size-3.5" />
-				Generate
-			{/if}
-		</Button>
-		<span class="muted">From the commits and the diff</span>
 	</div>
 	<div class="options">
 		<div class="grow">
@@ -81,9 +85,7 @@ const primary = $derived(pr.primary);
 </div>
 
 <div class="foot">
-	{#if pr.problem}
-		<p class="problem" role="alert">{pr.problem}</p>
-	{/if}
+	<PushStatus {pr} />
 	<ReviewFirst {pr} />
 	{#if primary?.blocked}
 		<p class="reason">
@@ -164,12 +166,6 @@ const primary = $derived(pr.primary);
 	font-size: var(--text-xs);
 	font-weight: var(--font-weight-medium);
 }
-.generate {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-2);
-	font-size: var(--text-xs);
-}
 .options {
 	display: flex;
 	align-items: flex-end;
@@ -193,17 +189,11 @@ const primary = $derived(pr.primary);
 	padding: var(--spacing-3);
 	border-top: 1px solid var(--color-border);
 }
-.reason,
-.problem {
+.reason {
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-1_5);
-	font-size: var(--text-xs);
-}
-.reason {
 	color: var(--color-text-muted);
-}
-.problem {
-	color: var(--color-state-error);
+	font-size: var(--text-xs);
 }
 </style>

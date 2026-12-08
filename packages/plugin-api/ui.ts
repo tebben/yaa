@@ -162,10 +162,12 @@ export type ViewGit = {
 	branchSubjects(target: string): Promise<string[]>;
 	// A change request's title and description from the branch's commits and
 	// its diff against `target`, by the model the user picked in settings;
-	// takes seconds. Rejects with what is wrong, such as that no model is
-	// picked.
+	// takes seconds. `hint` is what is typed already, followed as
+	// instructions or built on as a draft. Rejects with what is wrong, such as
+	// that no model is picked.
 	generateRequest(
 		target: string,
+		hint: string,
 	): Promise<{ title: string; description: string }>;
 };
 

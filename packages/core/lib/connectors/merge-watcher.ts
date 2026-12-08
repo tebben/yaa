@@ -38,23 +38,17 @@ type MergeWatcherOptions = {
 	sourceControl(project: string): Promise<SourceControlMatch | null>;
 	// Marks the worktree done, as the user does, saying which request merged.
 	markDone(merged: MergedWorktree): void;
-	// A request of the worktree's branch merged while core watched it.
-	merged(merged: MergedWorktree): void;
 };
 
 // Sets a worktree done when its branch's request is merged
 // (docs/spec/02-worktrees.md), from the requests the polling cache holds.
-// Each merged request is handled once while core runs, and announced only
-// when it was seen unmerged before, so starting the app with an old merge
-// marks the worktree without asking about it again.
+// Each merged request is handled once while core runs.
 export const createMergeWatcher = ({
 	projects,
 	sourceControl,
 	markDone,
-	merged,
 }: MergeWatcherOptions) => {
 	const handled = new Set<string>();
-	const seenOpen = new Set<string>();
 	return async (event: CacheChangedEvent) => {
 		if (event.resource !== REQUESTS_RESOURCE) return;
 		const parsed = listed.safeParse(event.snapshot.data);
@@ -62,9 +56,6 @@ export const createMergeWatcher = ({
 		const { requests } = parsed.data;
 		const key = (number: number) =>
 			`${event.connector}\0${event.repository}\0${number}`;
-		for (const request of requests) {
-			if (request.state !== "merged") seenOpen.add(key(request.number));
-		}
 		for (const project of projects()) {
 			const match = await sourceControl(project.id).catch(() => null);
 			if (
@@ -78,7 +69,6 @@ export const createMergeWatcher = ({
 				if (handled.has(id)) continue;
 				handled.add(id);
 				markDone(done);
-				if (seenOpen.has(id)) merged(done);
 			}
 		}
 	};

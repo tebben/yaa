@@ -36,38 +36,39 @@ export const splitPatch = (patch: string) =>
 const section = (title: string, text: string) =>
 	text.trim() === "" ? [] : [`## ${title}\n${text.trimEnd()}`];
 
+// What the author typed goes along, to be followed as instructions or built
+// on as a draft (docs/decisions/0098-typed-text-instructs-the-commit-message.md).
+const typed = (what: string, hint: string) =>
+	section(
+		`What the author typed: follow it where it gives instructions, build on it where it drafts the ${what}`,
+		hint,
+	);
+
+type PromptInput = {
+	patches: readonly string[];
+	subjects: readonly string[];
+	hint: string;
+};
+
 export const commitPrompt = (
 	instructions: string,
-	{
-		patches,
-		subjects,
-		hint,
-	}: {
-		patches: readonly string[];
-		subjects: readonly string[];
-		hint: string;
-	},
+	{ patches, subjects, hint }: PromptInput,
 ) =>
 	[
 		instructions,
 		...section("Recent commit subjects", subjects.join("\n")),
-		...section(
-			"What the author typed: follow it where it gives instructions, build on it where it drafts the message",
-			hint,
-		),
+		...typed("message", hint),
 		...section("Changes", fitPatches(patches)),
 	].join("\n\n");
 
 export const requestPrompt = (
 	instructions: string,
-	{
-		patches,
-		subjects,
-	}: { patches: readonly string[]; subjects: readonly string[] },
+	{ patches, subjects, hint }: PromptInput,
 ) =>
 	[
 		instructions,
 		...section("Commit subjects, oldest first", subjects.join("\n")),
+		...typed("title and description", hint),
 		...section("Changes", fitPatches(patches)),
 	].join("\n\n");
 
