@@ -1,6 +1,7 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import {
 	type ChangeRequest,
+	requestResource,
 	type SourceControlMatch,
 	sourceControlProtocol,
 } from "@yaa/contracts/source-control";
@@ -44,7 +45,7 @@ export const createRequestSource = ({
 				{
 					connector: found.connector,
 					repository: found.repo.fullPath,
-					resource: `request/${worktree.branch}`,
+					resource: requestResource(worktree.branch),
 					protocol: sourceControlProtocol,
 					method: "sc.getRequest",
 					params: { repo: found.repo, branch: worktree.branch },

@@ -16,6 +16,7 @@ export {
 export {
 	DEFAULT_RATE_LIMIT_MS,
 	FAST_POLL_MS,
+	HOT_MS,
 	hasRunningChecks,
 	MAX_BACKOFF_MS,
 	MIN_STALE_MS,
@@ -28,3 +29,7 @@ export {
 	matchSourceControlConnector,
 	parseRemoteUrl,
 } from "./lib/connectors/remote.ts";
+export {
+	createRequestSync,
+	listBehind,
+} from "./lib/connectors/request-sync.ts";

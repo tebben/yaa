@@ -23,6 +23,7 @@ import { artifactTools } from "./artifacts/artifact-tools.ts";
 import { createArtifacts } from "./artifacts/artifacts.ts";
 import { createConnectorsService } from "./connectors/connectors-service.ts";
 import { createMergeWatcher } from "./connectors/merge-watcher.ts";
+import { createRequestSync } from "./connectors/request-sync.ts";
 import { createCoreServer } from "./core-server.ts";
 import { readText } from "./files/file-operations.ts";
 import { createWorktreeRequests } from "./files/worktree-requests.ts";
@@ -221,6 +222,7 @@ export const startCore = ({
 				void reviews.promptStarted(event.sessionId, event.event.review);
 			}
 			if (event.event.type === "turn.end") {
+				void refreshConnectors(event.worktree);
 				reviews.turnEnded(
 					event.sessionId,
 					event.event.stopReason !== "cancelled",
@@ -395,6 +397,31 @@ export const startCore = ({
 		onLost: () => server.emit("plugins.reset", {}),
 	});
 	process.on("exit", plugins.shutdown);
+	// An agent's turn may have pushed, opened or merged a request or written on
+	// an issue, which only polling would show; what the worktree's project
+	// shows from its connectors is read again at once.
+	const refreshConnectors = async (worktree: string) => {
+		const project = projects
+			.list()
+			.find(({ worktrees }) => worktrees.some(({ id }) => id === worktree))?.id;
+		if (project === undefined) return;
+		const matches = await Promise.all([
+			connectors.resolveSourceControl(project).catch(() => null),
+			connectors.resolveIssueTracker(project).catch(() => null),
+		]);
+		for (const match of matches) {
+			if (match === null) continue;
+			connectors.cache.invalidate({
+				connector: match.connector,
+				repository: match.repo.fullPath,
+			});
+		}
+	};
+	const syncRequests = createRequestSync({
+		snapshot: (connector, repository, resource) =>
+			connectors.cache.snapshot(connector, repository, resource),
+		invalidate: (filter) => connectors.cache.invalidate(filter),
+	});
 	const watchMerges = createMergeWatcher({
 		projects: () => projects.list(),
 		sourceControl: (project) => connectors.resolveSourceControl(project),
@@ -417,6 +444,7 @@ export const startCore = ({
 			server.emit("connectors.projectConfigChanged", event),
 		onCacheChanged: (event) => {
 			server.emit("connectors.cacheChanged", event);
+			syncRequests(event);
 			watchMerges(event).catch((error: unknown) =>
 				log.warn("Could not check merged requests", errorData(error)),
 			);
@@ -643,6 +671,7 @@ export const startCore = ({
 			generate,
 			// Sent only for a client's request, once `server` exists.
 			task: (worktree, task) => server.emit("git.task", { worktree, task }),
+			pushed: (worktree) => void refreshConnectors(worktree),
 		}),
 	});
 	log.info("core started", { pid: process.pid, dataDir });

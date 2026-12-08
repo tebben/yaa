@@ -36,6 +36,8 @@ export type GitRequestsOptions = {
 	generate: Pick<GeneratedText, "commitMessage" | "changeRequest">;
 	// A worktree's fetch or push started, printed or ended.
 	task(worktree: string, task: GitTask | null): void;
+	// A push of the worktree's branch went through, so its request has news.
+	pushed(worktree: string): void;
 };
 
 export type GitRequestHandlers = Pick<
@@ -60,6 +62,7 @@ export const createGitRequests = ({
 	git,
 	generate,
 	task,
+	pushed,
 }: GitRequestsOptions): GitRequestHandlers => {
 	const pathOf = (id: string) => worktree(id).path;
 	return {
@@ -96,14 +99,16 @@ export const createGitRequests = ({
 			generate.changeRequest(pathOf(worktree), target, hint),
 		"git.state": ({ worktree }) =>
 			git.state(pathOf(worktree), defaultBranch(worktree)),
-		"git.run": ({ worktree, run }) => {
+		"git.run": async ({ worktree, run }) => {
 			if (REWRITES.has(run.kind) && busy(worktree)) {
 				throw new Error("Wait for the agent's turn to end first");
 			}
-			return git.perform(pathOf(worktree), run, {
+			const result = await git.perform(pathOf(worktree), run, {
 				defaultBranch: defaultBranch(worktree),
 				report: (current) => task(worktree, current),
 			});
+			if (run.kind === "push") pushed(worktree);
+			return result;
 		},
 		"git.cancel": ({ worktree }) => {
 			git.cancel(pathOf(worktree));
