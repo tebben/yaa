@@ -152,6 +152,24 @@ export const closeTab = (tabs: TabsState, id: string): TabsState => {
 	};
 };
 
+// Closes every tab but `id` that `closes` allows, such as those without
+// unsaved text, and shows `id`.
+export const closeOtherTabs = (
+	tabs: TabsState,
+	id: string,
+	closes: (target: EditorTarget) => boolean,
+): TabsState =>
+	activateTab(
+		tabs.open.reduce(
+			(left, tab) =>
+				targetKey(tab.target) !== id && closes(tab.target)
+					? closeTab(left, targetKey(tab.target))
+					: left,
+			tabs,
+		),
+		id,
+	);
+
 export const reopenTab = (tabs: TabsState): TabsState => {
 	const closed = tabs.closed.filter((target) => !has(tabs, targetKey(target)));
 	const target = closed.pop();

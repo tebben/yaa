@@ -43,7 +43,12 @@ const terminals = createTerminalPanel(context);
 	{#if terminals.empty}
 		<p class="note">No terminal is open. Use New terminal.</p>
 	{/if}
-	<div class="screen" {@attach focusFrame} {@attach terminals.attach}>
+	<div
+		class="screen"
+		{@attach focusFrame}
+		{@attach terminals.attach}
+		{@attach terminals.menu}
+	>
 		<!-- Only the terminal captures keys: on the screen around it they are
 		     the app's. -->
 		<div

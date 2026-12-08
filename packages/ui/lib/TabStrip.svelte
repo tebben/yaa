@@ -1,15 +1,15 @@
 <script lang="ts" generics="T extends Tab">
 import type { Snippet } from "svelte";
+import type { Attachment } from "svelte/attachments";
 import TabItem from "./TabItem.svelte";
 import TabPager from "./TabPager.svelte";
 import type { Tab } from "./tab.ts";
 import { createTabScroll } from "./tab-scroll.svelte.ts";
 
-// Tabs for a panel's header, such as open files. A middle click or a tab's
-// close button closes it; the active tab is kept in sight. Tabs that do not
-// fit move by whole tabs, with a pager that counts those out of sight, or
-// with `wrap` go on in further rows. `icon` draws each tab's icon, `empty`
-// takes the tabs' place when there are none, and `after` follows them.
+// Tabs for a panel's header, such as open files: a middle click or the close
+// button closes one, the active one stays in sight, and those that do not fit
+// move by whole tabs with a pager, or `wrap` into rows. `icon`, `empty`, `after`
+// and `menu`: a tab's icon, what shows with none, what follows, its menu.
 let {
 	tabs,
 	label,
@@ -19,6 +19,7 @@ let {
 	onselect,
 	onclose,
 	ondblclick,
+	menu,
 	after,
 }: {
 	tabs: readonly T[];
@@ -30,6 +31,7 @@ let {
 	onselect: (id: string) => void;
 	onclose: (id: string) => void;
 	ondblclick?: (id: string) => void;
+	menu?: ((id: string) => Attachment<HTMLElement>) | undefined;
 	after?: Snippet;
 } = $props();
 
@@ -48,6 +50,7 @@ const scroll = createTabScroll(
 				onselect={() => onselect(tab.id)}
 				onclose={() => onclose(tab.id)}
 				ondblclick={() => ondblclick?.(tab.id)}
+				menu={menu?.(tab.id)}
 			/>
 		{:else}
 			<span class="none">{empty}</span>

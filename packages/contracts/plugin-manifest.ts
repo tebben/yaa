@@ -93,6 +93,8 @@ export const menuItem = z.strictObject({
 	command: z.string(),
 	title: z.string().min(1).exactOptional(),
 	when: z.string().min(1).exactOptional(),
+	// Items of one group stand together; a line parts them from the next.
+	group: z.string().min(1).exactOptional(),
 });
 
 // Where a section sits in the left rail: above the spacer with Projects, or

@@ -7,6 +7,7 @@ import {
 import { type IssueRef, issueLabel } from "@yaa/contracts/issue-tracker";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import { RequestBadge } from "@yaa/ui";
+import type { Attachment } from "svelte/attachments";
 import { stateBadges, stateHint } from "../worktree-state.ts";
 import BranchGraph from "./BranchGraph.svelte";
 import RowAction from "./RowAction.svelte";
@@ -17,7 +18,7 @@ import RowAction from "./RowAction.svelte";
 // selected.
 let {
 	branch,
-	menuTarget,
+	menu,
 	title,
 	main,
 	last,
@@ -30,8 +31,8 @@ let {
 	onfinish,
 }: {
 	branch: string;
-	// What its context menu acts on; a worktree being made has none.
-	menuTarget?: { project: string; worktree: string } | undefined;
+	// Its context menu; a worktree being made has none.
+	menu?: Attachment<HTMLElement> | undefined;
 	title: string;
 	main: boolean;
 	last: boolean;
@@ -64,9 +65,7 @@ let {
 		disabled={busy || onselect === undefined}
 		aria-current={selected || undefined}
 		data-focus-entry={selected ? "" : undefined}
-		data-menu-project={menuTarget?.project}
-		data-menu-worktree={menuTarget?.worktree}
-		data-menu-main={menuTarget && main ? "" : undefined}
+		{@attach menu}
 		onclick={onselect}
 	>
 		<BranchGraph {last} {busy} state={state ?? "idle"} />

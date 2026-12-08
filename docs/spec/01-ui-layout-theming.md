@@ -128,22 +128,27 @@ Kept free for later milestones: the groups i issues and pull requests (M4), o wo
 
 Lands in: M4.
 
-- A right click, or the Menu key or Shift F10 on what has focus, opens the context menu of the thing it is on. In Monaco, Shift F10 opens it at the cursor, and Monaco's own menu does not show. A row a menu opens on takes focus first; once the menu closes, focus goes back to where it was, then the chosen item runs. With no item that can run there, no menu opens. J and K, Ctrl N and Ctrl P move in it like the arrows.
-- Each item is a command, at a location that names where the menu opens, with its own short title, its `when` over the context keys, and the command's first key beside it. The app and plugins contribute items (`menus`, see `03-plugins.md`), the app's first, and a menu shows those whose `when` and command hold. The menu adds context keys about what it opened on, which its items' `when` read.
+- A right click, or the Menu key or Shift F10 on what has focus, opens the context menu of the thing it is on. In Monaco, Shift F10 opens it at the cursor, and Monaco's own menu does not show. With no item that can run there, no menu opens. J and K, Ctrl N and Ctrl P move in it like the arrows.
+- The window has one context menu. A view marks what has one with `contextMenu(location, options)` (`03-plugins.md`); the innermost marked element the event passes on its way up opens its menu. As it opens, what it opened on becomes what its items act on, as their keys do: the element takes focus unless focus is in it already, then the view's `open` runs for what focus does not say, such as the message of a transcript or the tab of a strip. Once the menu closes, focus goes back to where it was, the chosen item runs, then the view's `close`.
+- Each item is a command, at a location that names where the menu opens, with its own short title, its `when` over the context keys, its group, and the command's first key beside it in muted text. The app and plugins contribute items (`menus`, see `03-plugins.md`), the app's first, and a menu shows those whose `when` and command hold. The view adds context keys about what it opened on, which its items' `when` read. A line parts items of different groups. Rows are as tall as list rows.
 - A menu keeps to about six items.
 
 | Location | Items | Context keys |
 | --- | --- | --- |
-| `files.file`: a file in the files panel | Open, Copy path, Copy relative path, Rename, Delete (asks first), Reveal in file manager | |
-| `files.folder`: a folder there | New file, New folder, Copy path, Rename, Delete (asks first), Reveal in file manager | |
-| `git.change`: a changed file or folder in the git panel | Open diff, Open file, Stage or Unstage, Discard (asks first), Copy path, Copy relative path | `git.folder`, `git.staged`, `git.deleted` |
-| `editor.code`: a code editor or a side of a diff | Copy and Copy as markdown (a fenced block in the file's language) while text is selected, Annotate, Ask the agent | `editor.selection` |
+| `files.file`: a file in the files panel | Open; Copy path, Copy relative path, Reveal in file manager; Rename, Delete (asks first) | |
+| `files.folder`: a folder there, held ones too | New file, New folder; Copy path, Reveal in file manager; Rename, Delete (asks first) | |
+| `git.change`: a changed file or folder in the git panel | Open diff, Open file; Stage or Unstage; Copy path, Copy relative path; Discard (asks first) | `git.folder`, `git.staged`, `git.deleted` |
+| `git.commit`: a commit in the graph | Show details, Open on the web; Copy hash | |
+| `editor.tab`: a tab of the editor | Close, Close others; Keep open (a preview tab); Copy path, Copy relative path, Reveal in file manager (a file's tab) | `editor.tabFile`, `editor.tabKept` |
+| `editor.code`: a code editor or a side of a diff | Copy and Copy as markdown (a fenced block in the file's language) while text is selected; Annotate, Ask the agent | `editor.selection` |
 | `editor.markdown`: the markdown read view | Copy while text is selected, Copy as markdown (the file's markdown) | `editor.selection` |
-| `chat.message`: a prompt or the agent's message; by key, the one with the selection or the last on screen | Copy (the selection, or the message as shown), Copy as markdown without a selection | `chat.selection` |
-| `project`: a project in the left menu | Settings, Open in file manager, Remove from the list | `project.selected` |
-| `worktree`: a worktree in the left menu | Open, Finish (not the main checkout), Copy branch name | `project.selected`, `worktree.open`, `worktree.selected` |
+| `chat.message`: a prompt or the agent's message; by key, the one with the selection or the last on screen | Copy (the selection, or the message as shown), Copy as markdown without a selection | `chat.message`, `chat.selection` |
+| `terminal.screen`: the terminal | Copy while text is selected, Clear; New terminal, Close terminal | `terminal.selection` |
+| `review.annotation`: a finding or note in the review panel, which it selects | Fix, Apply suggested change, Ask; Edit (one's own), Resolve or Reopen, Dismiss, Restore or Delete (one's own) | `review.yours`, `review.resolved`, `review.dismissed`, `review.suggestion` |
+| `project`: a project in the left menu | Settings, Open in file manager; Remove from the list | `project.selected` |
+| `worktree`: a worktree in the left menu | Open, Copy branch name; Finish (not the main checkout) | `project.selected`, `worktree.open`, `worktree.selected` |
 
-- The project and worktree commands act on the row the menu is open on, not on the one open in the grid; elsewhere items act on the selected row, as their keys do.
+- The project and worktree commands act on the row the menu is open on, not on the one open in the grid, and the editor's tab commands on the tab it is open on, not the active one; elsewhere items act on the focused or selected row, as their keys do.
 - The view menus in the header are the views' own (see Views).
 
 ## Theming

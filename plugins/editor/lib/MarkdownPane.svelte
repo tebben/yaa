@@ -11,7 +11,7 @@ let { editor }: { editor: EditorPanelController } = $props();
 	editor.report.text !== undefined}
 	<div
 		class="preview"
-		data-read-view
+		{@attach editor.menu.markdown}
 		tabindex="-1"
 		data-focus-entry-scope
 		{@attach editor.read.attach}
@@ -31,7 +31,7 @@ let { editor }: { editor: EditorPanelController } = $props();
 	{#key editor.active.path}
 		<div
 			class="preview"
-			data-read-view
+			{@attach editor.menu.markdown}
 			tabindex="-1"
 			data-focus-entry-scope
 			{@attach editor.read.attach}

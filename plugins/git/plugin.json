@@ -255,6 +255,16 @@
 				"when": "!inputFocus"
 			},
 			{
+				"key": "y",
+				"command": "git.copyRelativePath",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "shift+y",
+				"command": "git.copyPath",
+				"when": "!inputFocus"
+			},
+			{
 				"key": "d",
 				"command": "git.discard",
 				"when": "!inputFocus"
@@ -438,40 +448,65 @@
 				"menu": "git.change",
 				"command": "git.openDiff",
 				"title": "Open diff",
-				"when": "!git.folder"
+				"when": "!git.folder",
+				"group": "open"
 			},
 			{
 				"menu": "git.change",
 				"command": "git.openFile",
 				"title": "Open file",
-				"when": "!git.folder && !git.deleted"
+				"when": "!git.folder && !git.deleted",
+				"group": "open"
 			},
 			{
 				"menu": "git.change",
 				"command": "git.stage",
 				"title": "Stage",
-				"when": "!git.staged"
+				"when": "!git.staged",
+				"group": "stage"
 			},
 			{
 				"menu": "git.change",
 				"command": "git.stage",
 				"title": "Unstage",
-				"when": "git.staged"
-			},
-			{
-				"menu": "git.change",
-				"command": "git.discard",
-				"title": "Discard…"
+				"when": "git.staged",
+				"group": "stage"
 			},
 			{
 				"menu": "git.change",
 				"command": "git.copyPath",
-				"title": "Copy path"
+				"title": "Copy path",
+				"group": "copy"
 			},
 			{
 				"menu": "git.change",
 				"command": "git.copyRelativePath",
-				"title": "Copy relative path"
+				"title": "Copy relative path",
+				"group": "copy"
+			},
+			{
+				"menu": "git.change",
+				"command": "git.discard",
+				"title": "Discard…",
+				"group": "discard"
+			},
+			{
+				"menu": "git.commit",
+				"command": "git.graph.info",
+				"title": "Show details",
+				"group": "show"
+			},
+			{
+				"menu": "git.commit",
+				"command": "git.graph.open",
+				"title": "Open on the web",
+				"group": "show"
+			},
+			{
+				"menu": "git.commit",
+				"command": "git.graph.copy",
+				"title": "Copy hash",
+				"group": "copy"
 			}
 		]
 	}

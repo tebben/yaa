@@ -629,12 +629,16 @@ export type MenuContext = Readonly<
 	Record<string, string | boolean | undefined>
 >;
 
-// An item of a context menu: its title, the command's first key as key caps,
-// and what choosing it runs.
-export type ContextMenuEntry = {
-	label: string;
-	keys?: readonly string[] | undefined;
-	run(): void;
+// What a view's context menu opens on (`contextMenu`). As the menu opens, that
+// thing becomes the one its commands act on, as their keys do: the element
+// takes focus, unless focus is in it already, then `open` runs with the event,
+// for what focus does not say, such as the message of a transcript. `close`
+// runs once the chosen item has run, or the menu closed without one.
+export type ContextMenuOptions = {
+	// Context keys that say what it opened on, read once `open` has run.
+	keys?: () => MenuContext;
+	open?: (event: MouseEvent) => void;
+	close?: () => void;
 };
 
 // What every view a plugin draws gets for the checkout it works in, whatever
@@ -650,11 +654,6 @@ export type CheckoutContext = {
 		keysFor(command: string): readonly string[];
 		// Runs any command, as the palette does, such as another plugin's.
 		run(command: string): void;
-		// The items of the context menu at `location`, any plugin's, to show
-		// in a `ContextMenu` of @yaa/ui as it opens. `at` holds context keys
-		// that say where it opened, such as what the row is, which `when`
-		// clauses read on top of the window's.
-		menu(location: string, at?: MenuContext): readonly ContextMenuEntry[];
 	};
 	// Shows the panel that opens files, with the file in it.
 	openDocument(document: OpenDocument): void;
@@ -662,6 +661,14 @@ export type CheckoutContext = {
 	openSettings(page: string): void;
 	// Puts text on the system's clipboard, which web content cannot do itself.
 	copy(text: string): Promise<void>;
+	// Gives the element a context menu: the items at `location`, any plugin's
+	// (`menus` in the manifest), whose `when` read `keys` over the window's
+	// context. A right click, or the Menu key or Shift F10 on what has focus,
+	// opens the menu of the innermost element with one.
+	contextMenu(
+		location: string,
+		options?: ContextMenuOptions,
+	): Attachment<HTMLElement>;
 	// Gives the app's list keys to the view's list while the view is in front:
 	// its panel focused or its overlay open. One list per view.
 	list(navigation: ListNavigation): Disposable;

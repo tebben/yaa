@@ -1,6 +1,6 @@
 <script lang="ts">
 import { keyParts } from "@yaa/commands/key-chord";
-import { TooltipProvider } from "@yaa/ui";
+import { ContextMenu, TooltipProvider } from "@yaa/ui";
 import { untrack } from "svelte";
 import Docks from "./Docks.svelte";
 import { LeaderMenu } from "./leader/index.ts";
@@ -79,148 +79,162 @@ const sectionShortcut = (section: SectionItem) =>
 />
 
 <TooltipProvider>
-	<div
-		class="grid h-screen grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]"
-		data-focus-highlight={regions.highlighted || undefined}
+	<ContextMenu
+		label="Actions"
+		items={workbench.contextMenus.items}
+		onclose={workbench.contextMenus.close}
+		class="contents"
 	>
-		<LeftNav
-			railRegion={regions.region("rail", "vertical")}
-			top={sections.top}
-			bottom={sections.bottom}
-			activeId={sections.activeId}
-			menuVisible={workbench.menuVisible}
-			menuWidth={workbench.menuWidth}
-			canCollapse={sections.active.hasMenu}
-			menuTitle={settings.menuTitle}
-			menuShortcut={shortcut("menu.toggle")}
-			{sectionShortcut}
-			ontogglemenu={() => commands.run("menu.toggle")}
-			onselect={workbench.clickSection}
+		<div
+			class="grid h-screen grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]"
+			data-focus-highlight={regions.highlighted || undefined}
 		>
-			{#snippet drawer()}
-				<LeftMenu
-					region={regions.region("menu", "vertical")}
-					label={sections.active.title}
-				>
-					{#if sections.activeId === "settings"}
-						<SettingsMenu {settings} />
-					{:else if sections.activeId === "projects"}
-						<ProjectMenu
-							{projects}
-							{worktrees}
-							menu={workbench.projectMenu}
-							badgeOf={requests.badgeOf}
-							folderIcons={settings.projectIcons}
-							shortcuts={{
-								add: shortcut("project.add"),
-								newWorktree: shortcut("worktree.new"),
-								search: shortcut("menu.search"),
-							}}
+			<LeftNav
+				railRegion={regions.region("rail", "vertical")}
+				top={sections.top}
+				bottom={sections.bottom}
+				activeId={sections.activeId}
+				menuVisible={workbench.menuVisible}
+				menuWidth={workbench.menuWidth}
+				canCollapse={sections.active.hasMenu}
+				menuTitle={settings.menuTitle}
+				menuShortcut={shortcut("menu.toggle")}
+				{sectionShortcut}
+				ontogglemenu={() => commands.run("menu.toggle")}
+				onselect={workbench.clickSection}
+			>
+				{#snippet drawer()}
+					<LeftMenu
+						region={regions.region("menu", "vertical")}
+						label={sections.active.title}
+					>
+						{#if sections.activeId === "settings"}
+							<SettingsMenu {settings} />
+						{:else if sections.activeId === "projects"}
+							<ProjectMenu
+								{projects}
+								{worktrees}
+								menu={workbench.projectMenu}
+								badgeOf={requests.badgeOf}
+								folderIcons={settings.projectIcons}
+								shortcuts={{
+									add: shortcut("project.add"),
+									newWorktree: shortcut("worktree.new"),
+									search: shortcut("menu.search"),
+								}}
+							/>
+						{:else}
+							<div
+								class="flex min-h-0 flex-1 flex-col"
+								bind:this={menuHost}
+							></div>
+						{/if}
+					</LeftMenu>
+				{/snippet}
+			</LeftNav>
+			<Header
+				region={regions.region("header", "horizontal")}
+				menuVisible={workbench.menuVisible}
+				showMenuToggle={!workbench.menuVisible && sections.active.hasMenu}
+				menuShortcut={shortcut("menu.toggle")}
+				ontogglemenu={() => commands.run("menu.toggle")}
+				crumbs={workbench.crumbs}
+			>
+				{#snippet end()}
+					{@const worktree = workbench.onScreen}
+					{#if worktree !== undefined}
+						<ViewBar
+							{worktree}
+							views={views.of(worktree)}
+							current={views.current(worktree)}
+							names={settings.viewNames}
+							shortcut={(position) => shortcut(`view.show.${position + 1}`)}
+							newShortcut={shortcut("view.new")}
+							actions={workbench.viewActions}
 						/>
-					{:else}
+					{:else if sections.active.kind === "plugin"}
 						<div
-							class="flex min-h-0 flex-1 flex-col"
-							bind:this={menuHost}
+							class="flex items-center gap-1"
+							bind:this={headerEndHost}
 						></div>
 					{/if}
-				</LeftMenu>
-			{/snippet}
-		</LeftNav>
-		<Header
-			region={regions.region("header", "horizontal")}
-			menuVisible={workbench.menuVisible}
-			showMenuToggle={!workbench.menuVisible && sections.active.hasMenu}
-			menuShortcut={shortcut("menu.toggle")}
-			ontogglemenu={() => commands.run("menu.toggle")}
-			crumbs={workbench.crumbs}
-		>
-			{#snippet end()}
-				{@const worktree = workbench.onScreen}
-				{#if worktree !== undefined}
-					<ViewBar
-						{worktree}
-						views={views.of(worktree)}
-						current={views.current(worktree)}
-						names={settings.viewNames}
-						shortcut={(position) => shortcut(`view.show.${position + 1}`)}
-						newShortcut={shortcut("view.new")}
-						actions={workbench.viewActions}
-					/>
+				{/snippet}
+			</Header>
+			<main
+				{@attach regions.main}
+				class={[
+					"col-start-2 row-start-2 min-h-0 bg-grid p-panel-gap outline-none",
+					workbench.dock === undefined && "yaa-focus-region",
+				]}
+			>
+				{#if sections.activeId === "settings"}
+					<SettingsScreen {settings} />
 				{:else if sections.active.kind === "plugin"}
-					<div class="flex items-center gap-1" bind:this={headerEndHost}></div>
+					{#key sections.activeId}
+						<PluginSection
+							sectionId={sections.activeId}
+							mount={plugins.mountSection}
+							slots={{
+								menu: () => menuHost ?? sectionPark,
+								headerEnd: () => headerEndHost ?? sectionPark,
+							}}
+						/>
+					{/key}
+				{:else if projects.view === undefined}
+					<p class="p-3 text-text-muted">
+						Add a project, or pick one in the left menu.
+					</p>
 				{/if}
-			{/snippet}
-		</Header>
-		<main
-			{@attach regions.main}
-			class={[
-				"col-start-2 row-start-2 min-h-0 bg-grid p-panel-gap outline-none",
-				workbench.dock === undefined && "yaa-focus-region",
-			]}
-		>
-			{#if sections.activeId === "settings"}
-				<SettingsScreen {settings} />
-			{:else if sections.active.kind === "plugin"}
-				{#key sections.activeId}
-					<PluginSection
-						sectionId={sections.activeId}
-						mount={plugins.mountSection}
-						slots={{
-							menu: () => menuHost ?? sectionPark,
-							headerEnd: () => headerEndHost ?? sectionPark,
-						}}
-					/>
-				{/key}
-			{:else if projects.view === undefined}
-				<p class="p-3 text-text-muted">
-					Add a project, or pick one in the left menu.
-				</p>
-			{/if}
-			<Docks
-				{workbench}
-				addKeys={shortcut("panel.add")}
-				onadd={() => commands.run("panel.add")}
-			/>
-		</main>
-		<Footer
-			status={projects.status}
-			state={projects.worktree && projects.stateOf(projects.worktree.id)}
-			notice={workbench.notice}
-			onholdnotice={workbench.views.holdUndo}
-			onaction={commands.run}
-			region={regions.region("footer", "horizontal")}
-		>
-			{#snippet failure()}
-				{@const { failures } = workbench}
-				{@const shown = failures.shown}
-				{#if shown}
-					<FooterFailure
-						failure={shown.failure}
-						others={shown.others}
-						onhold={failures.holdShown}
-						ondismiss={failures.dismiss}
-						onlist={() => commands.run("failures.show")}
-					/>
-				{/if}
-			{/snippet}
-			{#snippet items(side)}
-				{@const worktree = projects.worktree?.id}
-				{#if worktree !== undefined}
-					{#each plugins.footerItems[side] as id (`${worktree} ${id}`)}
-						<PluginFooterItem {id} {worktree} mount={plugins.mountFooterItem} />
-					{/each}
-				{/if}
-			{/snippet}
-		</Footer>
-	</div>
-	<div class="hidden" aria-hidden="true" bind:this={sectionPark}></div>
-	<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
-	<OverlayHost {overlays} />
-	<FinishOffer {requests} onfinish={worktrees.finish} />
-	<LeaderMenu
-		menu={leader}
-		keysFor={commands.keysFor}
-		place={`${projects.selected?.id} ${projects.worktree?.id} ${sections.activeId}`}
-		covered={palette.open || overlays.open !== undefined}
-	/>
+				<Docks
+					{workbench}
+					addKeys={shortcut("panel.add")}
+					onadd={() => commands.run("panel.add")}
+				/>
+			</main>
+			<Footer
+				status={projects.status}
+				state={projects.worktree && projects.stateOf(projects.worktree.id)}
+				notice={workbench.notice}
+				onholdnotice={workbench.views.holdUndo}
+				onaction={commands.run}
+				region={regions.region("footer", "horizontal")}
+			>
+				{#snippet failure()}
+					{@const { failures } = workbench}
+					{@const shown = failures.shown}
+					{#if shown}
+						<FooterFailure
+							failure={shown.failure}
+							others={shown.others}
+							onhold={failures.holdShown}
+							ondismiss={failures.dismiss}
+							onlist={() => commands.run("failures.show")}
+						/>
+					{/if}
+				{/snippet}
+				{#snippet items(side)}
+					{@const worktree = projects.worktree?.id}
+					{#if worktree !== undefined}
+						{#each plugins.footerItems[side] as id (`${worktree} ${id}`)}
+							<PluginFooterItem
+								{id}
+								{worktree}
+								mount={plugins.mountFooterItem}
+							/>
+						{/each}
+					{/if}
+				{/snippet}
+			</Footer>
+		</div>
+		<div class="hidden" aria-hidden="true" bind:this={sectionPark}></div>
+		<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
+		<OverlayHost {overlays} />
+		<FinishOffer {requests} onfinish={worktrees.finish} />
+		<LeaderMenu
+			menu={leader}
+			keysFor={commands.keysFor}
+			place={`${projects.selected?.id} ${projects.worktree?.id} ${sections.activeId}`}
+			covered={palette.open || overlays.open !== undefined}
+		/>
+	</ContextMenu>
 </TooltipProvider>

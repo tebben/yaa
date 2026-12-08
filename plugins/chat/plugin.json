@@ -364,13 +364,14 @@
 			{
 				"menu": "chat.message",
 				"command": "chat.copy",
-				"title": "Copy"
+				"title": "Copy",
+				"when": "chat.message"
 			},
 			{
 				"menu": "chat.message",
 				"command": "chat.copyMarkdown",
 				"title": "Copy as markdown",
-				"when": "!chat.selection"
+				"when": "chat.message && !chat.selection"
 			}
 		],
 		"panels": [

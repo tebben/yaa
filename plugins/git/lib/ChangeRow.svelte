@@ -49,7 +49,7 @@ const activate = (event: MouseEvent) => {
 		data-section={section}
 		data-path={row.path}
 		onclick={activate}
-		oncontextmenu={(event) => git.aim(section, row, event.currentTarget)}
+		{@attach git.menuOf(section, row)}
 		ondblclick={() => {
 			if (!row.folder) git.open(section, row.path, true, true);
 		}}

@@ -1,5 +1,6 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { editor } from "monaco-editor/editor";
+import type { Attachment } from "svelte/attachments";
 import { codeFence } from "./code-fence.ts";
 
 type EditorMenuOptions = {
@@ -43,34 +44,40 @@ export const createEditorMenu = ({
 			: "";
 	};
 
+	const keys = () => ({
+		"editor.selection":
+			target?.kind === "code"
+				? selectedCode(target.on) !== ""
+				: target?.kind === "markdown" && selectedText(target.element) !== "",
+	});
+
 	return {
-		// A right click, or the menu key, in the panel: the code editor or the
-		// read view it is in is what the menu acts on.
-		menu(on: EventTarget | null) {
-			if (!(on instanceof Element)) {
+		// The menu of a code editor, or of either side of a diff, in the element
+		// that holds it.
+		code: panel.contextMenu("editor.code", {
+			open: (event) => {
+				const on = event.target instanceof Node ? event.target : null;
+				const code = editor
+					.getEditors()
+					.find((one) => one.getContainerDomNode().contains(on));
+				target = code === undefined ? undefined : { kind: "code", on: code };
+			},
+			close: () => {
 				target = undefined;
-				return [];
-			}
-			const code = editor
-				.getEditors()
-				.find((one) => one.getContainerDomNode().contains(on));
-			const read = on.closest<HTMLElement>("[data-read-view]");
-			target =
-				code !== undefined
-					? { kind: "code", on: code }
-					: read !== null
-						? { kind: "markdown", element: read }
-						: undefined;
-			if (target === undefined) return [];
-			const selection =
-				target.kind === "code"
-					? selectedCode(target.on) !== ""
-					: selectedText(target.element) !== "";
-			return panel.commands.menu(
-				target.kind === "code" ? "editor.code" : "editor.markdown",
-				{ "editor.selection": selection },
-			);
-		},
+			},
+			keys,
+		}),
+		// The menu of the markdown read view.
+		markdown: ((element) =>
+			panel.contextMenu("editor.markdown", {
+				open: () => {
+					target = { kind: "markdown", element };
+				},
+				close: () => {
+					target = undefined;
+				},
+				keys,
+			})(element)) satisfies Attachment<HTMLElement>,
 		commands: {
 			// The selected code or text.
 			"editor.copy": () => {

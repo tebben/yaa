@@ -135,6 +135,16 @@
 				"when": "!inputFocus"
 			},
 			{
+				"key": "y",
+				"command": "files.copyRelativePath",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "shift+y",
+				"command": "files.copyPath",
+				"when": "!inputFocus"
+			},
+			{
 				"key": ".",
 				"command": "files.toggleIgnored",
 				"when": "!inputFocus"
@@ -169,62 +179,74 @@
 			{
 				"menu": "files.file",
 				"command": "files.open",
-				"title": "Open"
+				"title": "Open",
+				"group": "open"
 			},
 			{
 				"menu": "files.file",
 				"command": "files.copyPath",
-				"title": "Copy path"
+				"title": "Copy path",
+				"group": "copy"
 			},
 			{
 				"menu": "files.file",
 				"command": "files.copyRelativePath",
-				"title": "Copy relative path"
-			},
-			{
-				"menu": "files.file",
-				"command": "files.rename",
-				"title": "Rename…"
-			},
-			{
-				"menu": "files.file",
-				"command": "files.delete",
-				"title": "Delete…"
+				"title": "Copy relative path",
+				"group": "copy"
 			},
 			{
 				"menu": "files.file",
 				"command": "files.reveal",
-				"title": "Reveal in file manager"
+				"title": "Reveal in file manager",
+				"group": "copy"
+			},
+			{
+				"menu": "files.file",
+				"command": "files.rename",
+				"title": "Rename…",
+				"group": "edit"
+			},
+			{
+				"menu": "files.file",
+				"command": "files.delete",
+				"title": "Delete…",
+				"group": "edit"
 			},
 			{
 				"menu": "files.folder",
 				"command": "files.new",
-				"title": "New file…"
+				"title": "New file…",
+				"group": "new"
 			},
 			{
 				"menu": "files.folder",
 				"command": "files.newFolder",
-				"title": "New folder…"
+				"title": "New folder…",
+				"group": "new"
 			},
 			{
 				"menu": "files.folder",
 				"command": "files.copyPath",
-				"title": "Copy path"
-			},
-			{
-				"menu": "files.folder",
-				"command": "files.rename",
-				"title": "Rename…"
-			},
-			{
-				"menu": "files.folder",
-				"command": "files.delete",
-				"title": "Delete…"
+				"title": "Copy path",
+				"group": "copy"
 			},
 			{
 				"menu": "files.folder",
 				"command": "files.reveal",
-				"title": "Reveal in file manager"
+				"title": "Reveal in file manager",
+				"group": "copy"
+			},
+			{
+				"menu": "files.folder",
+				"command": "files.rename",
+				"title": "Rename…",
+				"group": "edit"
+			},
+			{
+				"menu": "files.folder",
+				"command": "files.delete",
+				"title": "Delete…",
+				"group": "edit"
 			}
 		],
 		"panels": [

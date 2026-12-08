@@ -311,6 +311,7 @@ export const createCommands = ({
 							label:
 								item.title ?? command.label?.() ?? command.title ?? command.id,
 							...(key === undefined ? {} : { keys: keyParts(key) }),
+							group: item.group,
 							run: command.run,
 						},
 					];

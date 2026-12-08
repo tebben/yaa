@@ -26,6 +26,7 @@ import {
 } from "./failures/index.ts";
 import { createRegions } from "./focus/index.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
+import { createContextMenus } from "./menus/index.ts";
 import { createOverlays } from "./overlays/index.ts";
 import { createOverview, createProjectConnectors } from "./overview/index.ts";
 import { createPalette } from "./palette/index.ts";
@@ -109,6 +110,9 @@ export const createWorkbench = (core: CoreConnection) => {
 		);
 	};
 	const lists = createListViews();
+	const contextMenus = createContextMenus((location, at) =>
+		commands.menu(location, at),
+	);
 	const plugins = createPlugins({
 		core,
 		lists,
@@ -179,7 +183,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		pick: (source) => palette.pick(source),
 		keysFor: (command) => commands.keysFor(command),
-		menu: (location, at) => commands.menu(location, at),
+		contextMenu: (location, options) => contextMenus.on(location, options),
 		runCommand: (command) => commands.run(command),
 		sections: {
 			activeId: () => sections.activeId,
@@ -441,7 +445,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		keyGroups,
 	});
 	commands.register({ commands: leaderCommands(leader), keybindings: [] });
-	const projectMenu = createProjectMenu(commands.menu);
+	const projectMenu = createProjectMenu(contextMenus.on);
 	const copy = (text: string) =>
 		client
 			.request("clipboard.write", { text })
@@ -466,23 +470,41 @@ export const createWorkbench = (core: CoreConnection) => {
 		}),
 		keybindings: [],
 		menus: [
-			{ menu: "project", command: "project.settings", title: "Settings" },
+			{
+				menu: "project",
+				command: "project.settings",
+				title: "Settings",
+				group: "open",
+			},
 			{
 				menu: "project",
 				command: "project.reveal",
 				title: "Open in file manager",
+				group: "open",
 			},
 			{
 				menu: "project",
 				command: "project.remove",
 				title: "Remove from the list",
+				group: "remove",
 			},
-			{ menu: "worktree", command: "worktree.open", title: "Open" },
-			{ menu: "worktree", command: "worktree.finish", title: "Finish…" },
+			{
+				menu: "worktree",
+				command: "worktree.open",
+				title: "Open",
+				group: "open",
+			},
 			{
 				menu: "worktree",
 				command: "worktree.copyBranch",
 				title: "Copy branch name",
+				group: "open",
+			},
+			{
+				menu: "worktree",
+				command: "worktree.finish",
+				title: "Finish…",
+				group: "finish",
 			},
 		],
 	});
@@ -638,6 +660,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		projects,
 		projectMenu,
+		contextMenus,
 		worktrees,
 		projectConnectors,
 		requests,

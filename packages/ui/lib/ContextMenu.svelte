@@ -2,15 +2,15 @@
 import { ContextMenu } from "bits-ui";
 import type { Snippet } from "svelte";
 import type { ContextMenuItem } from "./context-menu-item.ts";
-import Kbd from "./Kbd.svelte";
 import { arrowLikeKeys } from "./menu-keys.ts";
 
 // Actions on what it wraps, from a right click, or the Menu key or Shift F10
 // on what has focus inside it. `items` is asked as the menu opens, with the
-// event, after the element it opened on had it, so one menu can wrap a whole
-// list whose rows select themselves first, or look at where it opened. With no items no menu opens. J and K, Ctrl N
-// and Ctrl P move like the arrows, as in the app's lists. Once it closes,
-// focus goes back to where it was, then the chosen item runs, then `onclose`.
+// event, after the elements inside had it, so they can say what it opened on.
+// With no items no menu opens. A line parts items of different groups. J and
+// K, Ctrl N and Ctrl P move like the arrows, as in the app's lists. Once it
+// closes, focus goes back to where it was, then the chosen item runs, then
+// `onclose`.
 let {
 	label,
 	items,
@@ -62,17 +62,22 @@ let chosen: ContextMenuItem | undefined;
 				item?.run();
 				onclose?.();
 			}}
-			class="z-50 min-w-(--spacing-field) rounded-overlay border border-border-strong bg-overlay p-1 text-sm shadow-overlay outline-none"
+			class="z-50 w-max rounded-overlay border border-border-strong bg-overlay p-1 text-sm shadow-overlay outline-none"
 		>
-			{#each shown as item (item.label)}
+			{#each shown as item, index (item.label)}
+				{#if index > 0 && item.group !== shown[index - 1]?.group}
+					<ContextMenu.Separator
+						class="-mx-1 my-1 border-t border-border-strong"
+					/>
+				{/if}
 				<ContextMenu.Item
 					disabled={item.disabled ?? false}
 					onSelect={() => (chosen = item)}
-					class="flex cursor-pointer items-center justify-between gap-4 rounded-control px-2 py-1.5 text-text outline-none data-disabled:cursor-default data-disabled:text-text-muted data-highlighted:bg-selection"
+					class="flex h-row cursor-pointer items-center justify-between gap-4 rounded-chip px-2 text-text-soft outline-none data-disabled:cursor-default data-disabled:text-text-muted data-highlighted:bg-selection data-highlighted:text-text"
 				>
 					{item.label}
 					{#if item.keys}
-						<Kbd keys={item.keys} />
+						<span class="text-xs text-text-muted">{item.keys.join(" ")}</span>
 					{/if}
 				</ContextMenu.Item>
 			{/each}

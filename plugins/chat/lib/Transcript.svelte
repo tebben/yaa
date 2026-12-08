@@ -1,6 +1,6 @@
 <script lang="ts">
 import ArrowDown from "@lucide/svelte/icons/arrow-down";
-import { ContextMenu, IconButton } from "@yaa/ui";
+import { IconButton } from "@yaa/ui";
 import { followEnd } from "@yaa/ui/scroll";
 import { VList, type VListHandle } from "virtua/svelte";
 import { blocks } from "./activity.ts";
@@ -24,62 +24,50 @@ const follow = followEnd(
 $effect(() => view.scrolls(follow));
 </script>
 
-<ContextMenu
-	label="Message actions"
-	items={(event) => view.menu(laidOut, event.target)}
-	class="transcript-menu"
->
-	<div class="transcript" {@attach view.holds}>
-		{#if transcript.items.length === 0}
-			<p class="empty">Message the agent. Type / for commands.</p>
-		{:else}
-			<VList
-				bind:this={list}
-				data={laidOut}
-				getKey={(item) => item.key}
-				style="height: 100%; scrollbar-gutter: stable both-edges"
-				onscroll={follow.scrolled}
-				onresize={follow.resized}
-			>
-				{#snippet children(block, index)}
-					<div
-						class={["entry", { tail: index === laidOut.length - 1 }]}
-						data-entry={block.key}
-					>
-						<Entry
-							{block}
-							{view}
-							streaming={isWorking(transcript) && index === laidOut.length - 1}
-						/>
-					</div>
-				{/snippet}
-			</VList>
-		{/if}
-		{#if !follow.atEnd}
-			<div class="scroll-end">
-				<IconButton
-					icon={ArrowDown}
-					label={follow.unseen
-						? "Scroll to bottom, new content"
-						: "Scroll to bottom"}
-					onclick={follow.scrollToEnd}
-				/>
-				{#if follow.unseen}
-					<span class="dot" aria-hidden="true"></span>
-				{/if}
-			</div>
-		{/if}
-	</div>
-</ContextMenu>
+<div class="transcript" {@attach view.holds} {@attach view.menu}>
+	{#if transcript.items.length === 0}
+		<p class="empty">Message the agent. Type / for commands.</p>
+	{:else}
+		<VList
+			bind:this={list}
+			data={laidOut}
+			getKey={(item) => item.key}
+			style="height: 100%; scrollbar-gutter: stable both-edges"
+			onscroll={follow.scrolled}
+			onresize={follow.resized}
+		>
+			{#snippet children(block, index)}
+				<div
+					class={["entry", { tail: index === laidOut.length - 1 }]}
+					data-entry
+					{@attach view.entryMenu(block)}
+				>
+					<Entry
+						{block}
+						{view}
+						streaming={isWorking(transcript) && index === laidOut.length - 1}
+					/>
+				</div>
+			{/snippet}
+		</VList>
+	{/if}
+	{#if !follow.atEnd}
+		<div class="scroll-end">
+			<IconButton
+				icon={ArrowDown}
+				label={follow.unseen
+					? "Scroll to bottom, new content"
+					: "Scroll to bottom"}
+				onclick={follow.scrollToEnd}
+			/>
+			{#if follow.unseen}
+				<span class="dot" aria-hidden="true"></span>
+			{/if}
+		</div>
+	{/if}
+</div>
 
 <style>
-:global(.transcript-menu) {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-height: 0;
-}
-
 .transcript {
 	position: relative;
 	flex: 1;

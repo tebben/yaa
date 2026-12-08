@@ -372,6 +372,18 @@ export const createReviewPanel = (panel: PanelContext) => {
 			(document.activeElement?.hasAttribute("data-annotation") ?? false),
 	});
 
+	// A finding's or a note's context menu: it is selected as the menu opens.
+	const menuOf = (one: Annotation) =>
+		panel.contextMenu("review.annotation", {
+			open: () => select(one, false),
+			keys: () => ({
+				"review.yours": one.author.kind === "you",
+				"review.resolved": one.state === "resolved",
+				"review.dismissed": one.state === "dismissed",
+				"review.suggestion":
+					one.anchor.scope === "lines" && one.finding?.suggestion !== undefined,
+			}),
+		});
 	const withCurrent = (act: (one: Annotation) => void) => () => {
 		if (current !== undefined) act(current);
 	};
@@ -801,6 +813,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 	});
 
 	return {
+		menuOf,
 		get loaded() {
 			return annotations !== undefined && review !== undefined;
 		},

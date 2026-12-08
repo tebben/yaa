@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	closeOtherTabs,
 	closeTab,
 	cycleTab,
 	keepTab,
@@ -24,6 +25,17 @@ const three = ["a", "b", "c"].reduce(
 );
 
 describe("tabs", () => {
+	it("closes the other tabs it may and shows the one kept", () => {
+		const tabs = closeOtherTabs(
+			three,
+			key("a"),
+			(target) => targetPath(target) !== "b",
+		);
+		expect(paths(tabs)).toEqual(["a", "b"]);
+		expect(tabs.active).toBe(key("a"));
+		expect(tabs.closed.map(targetPath)).toEqual(["c"]);
+	});
+
 	it("reuses the preview tab where it stands", () => {
 		const tabs = openTab(openTab(three, file("p"), false), file("q"), false);
 		expect(paths(tabs)).toEqual(["a", "b", "c", "q"]);

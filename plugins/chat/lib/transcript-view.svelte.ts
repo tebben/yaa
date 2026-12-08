@@ -2,6 +2,7 @@ import type { QuestionAnswer } from "@yaa/contracts/agent-events";
 import type { Artifact } from "@yaa/contracts/artifacts";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { createWorktreeImages } from "@yaa/ui/images";
+import type { Attachment } from "svelte/attachments";
 import { SvelteMap } from "svelte/reactivity";
 import type { Block } from "./activity.ts";
 import { worktreeFile } from "./file-reference.ts";
@@ -59,6 +60,19 @@ export const createTranscriptView = ({
 			? node
 			: node?.parentElement
 		)?.closest<HTMLElement>("[data-entry]") ?? undefined;
+	const menuKeys = () => ({
+		"chat.message": target !== undefined,
+		"chat.selection": selected() !== "",
+	});
+	// The text of each prompt and message on screen, as written.
+	const written = new WeakMap<HTMLElement, string>();
+	const aimAt = (element: HTMLElement | undefined) => {
+		const text = element === undefined ? undefined : written.get(element);
+		target =
+			element === undefined || text === undefined
+				? undefined
+				: { text, element };
+	};
 
 	const entry = (key: number) => `${session()?.id} ${key}`;
 	const send = (action: (sessionId: string) => Promise<void>) => {
@@ -165,35 +179,35 @@ export const createTranscriptView = ({
 			scroller.scrollToEnd();
 			return true;
 		},
-		// A right click, or the menu key, in the transcript: the message it is
-		// on, or else the one with the selection in it, or else the last one on
-		// screen, is what the context menu acts on.
-		menu(blocks: readonly Block[], on: EventTarget | null) {
-			const message = (element: HTMLElement | undefined) => {
-				const block = blocks.find(
-					({ key }) => String(key) === element?.dataset["entry"],
-				);
-				const item = block?.kind === "item" ? block.item : undefined;
-				return element !== undefined &&
-					(item?.kind === "prompt" || item?.kind === "message")
-					? { text: item.text, element }
-					: undefined;
+		// A prompt's or a message's context menu, on the element that shows it,
+		// which is what the menu acts on.
+		entryMenu(block: Block): Attachment<HTMLElement> | undefined {
+			const item = block.kind === "item" ? block.item : undefined;
+			if (item?.kind !== "prompt" && item?.kind !== "message") return;
+			const { text } = item;
+			return (element) => {
+				written.set(element, text);
+				return panel.contextMenu("chat.message", {
+					open: () => aimAt(element),
+					keys: menuKeys,
+				})(element);
 			};
-			const under =
-				entryOf(on instanceof Node ? on : undefined) ??
-				entryOf(getSelection()?.anchorNode);
-			const shown = [
-				...(transcript?.querySelectorAll<HTMLElement>("[data-entry]") ?? []),
-			];
-			target =
-				under !== undefined
-					? message(under)
-					: shown.map(message).findLast((found) => found !== undefined);
-			if (target === undefined) return [];
-			return panel.commands.menu("chat.message", {
-				"chat.selection": selected() !== "",
-			});
 		},
+		// Elsewhere in the transcript, by key, the menu of the message with the
+		// selection in it, or else of the last one on screen; none on an entry
+		// that is not a message.
+		menu: panel.contextMenu("chat.message", {
+			open: (event) =>
+				aimAt(
+					entryOf(event.target instanceof Node ? event.target : undefined) ??
+						entryOf(getSelection()?.anchorNode) ??
+						[
+							...(transcript?.querySelectorAll<HTMLElement>("[data-entry]") ??
+								[]),
+						].findLast((entry) => written.has(entry)),
+				),
+			keys: menuKeys,
+		}),
 		// The selected text of the target, or all of it as shown.
 		copy() {
 			if (target === undefined) return;

@@ -414,9 +414,6 @@ export const createGitPanel = (panel: PanelContext) => {
 	const copy = (text: string) => {
 		panel.copy(text).catch(unread);
 	};
-	// The change a context menu is opening on, until the menu asks for its
-	// items.
-	let aimed: { section: GitSection; row: ChangeRow } | undefined;
 
 	const commands: Record<string, () => void> = {
 		"git.ask": askAbout,
@@ -539,23 +536,15 @@ export const createGitPanel = (panel: PanelContext) => {
 			toggle(`${section}/${path}`),
 		toggleTree,
 		open,
-		// A right click, or the menu key, on a change: it takes focus, and
-		// the context menu opening next is that change's.
-		aim(section: GitSection, row: ChangeRow, element: HTMLElement) {
-			aimed = { section, row };
-			element.focus();
-		},
-		menu() {
-			const at = aimed;
-			aimed = undefined;
-			if (at === undefined) return [];
-			const { row, section } = at;
-			return panel.commands.menu("git.change", {
-				"git.folder": row.folder,
-				"git.staged": section === "staged",
-				"git.deleted": !row.folder && row.status === "deleted",
-			});
-		},
+		// A change's context menu, which takes focus as it opens.
+		menuOf: (section: GitSection, row: ChangeRow) =>
+			panel.contextMenu("git.change", {
+				keys: () => ({
+					"git.folder": row.folder,
+					"git.staged": section === "staged",
+					"git.deleted": !row.folder && row.status === "deleted",
+				}),
+			}),
 		openDocument: panel.openDocument,
 		keysFor: panel.commands.keysFor,
 		get message() {

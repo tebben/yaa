@@ -2,7 +2,7 @@
 import List from "@lucide/svelte/icons/list";
 import ListTree from "@lucide/svelte/icons/list-tree";
 import type { PanelProps } from "@yaa/plugin-api/ui";
-import { ContextMenu, IconButton } from "@yaa/ui";
+import { IconButton } from "@yaa/ui";
 import { untrack } from "svelte";
 import BranchHeader from "./BranchHeader.svelte";
 import BranchSection from "./BranchSection.svelte";
@@ -40,32 +40,30 @@ const openTerminal = async () => {
 	<BranchHeader {git} header={context.header} />
 	<UpdateRow {git} />
 	<OperationBanner {git} />
-	<ContextMenu label="Change actions" items={git.menu} class="changes-menu">
-		<div class="changes" {@attach git.attachList}>
-			<ConflictSection {git} {...git.stack("conflicts")} />
-			{#if staged}
-				<ChangeSection
-					{git}
-					section="staged"
-					title="Staged changes"
-					actions={viewToggle}
-					{...git.stack("staged")}
-				/>
-			{/if}
+	<div class="changes" {@attach git.attachList}>
+		<ConflictSection {git} {...git.stack("conflicts")} />
+		{#if staged}
 			<ChangeSection
 				{git}
-				section="unstaged"
-				title="Changes"
-				actions={staged ? undefined : viewToggle}
-				{...git.stack("unstaged")}
+				section="staged"
+				title="Staged changes"
+				actions={viewToggle}
+				{...git.stack("staged")}
 			/>
-			{#if git.loaded && !git.hasChanges && git.isOpen("unstaged")}
-				<p class="note">No changes.</p>
-			{/if}
-			<BranchSection {git} {...git.stack("branch")} />
-			<StashSection {git} {...git.stack("stashes")} />
-		</div>
-	</ContextMenu>
+		{/if}
+		<ChangeSection
+			{git}
+			section="unstaged"
+			title="Changes"
+			actions={staged ? undefined : viewToggle}
+			{...git.stack("unstaged")}
+		/>
+		{#if git.loaded && !git.hasChanges && git.isOpen("unstaged")}
+			<p class="note">No changes.</p>
+		{/if}
+		<BranchSection {git} {...git.stack("branch")} />
+		<StashSection {git} {...git.stack("stashes")} />
+	</div>
 	<GitStatus {git} onterminal={openTerminal} />
 	<Question {git} />
 	<!-- While git is stopped, the banner's Continue makes the commit. -->
@@ -79,13 +77,6 @@ const openTerminal = async () => {
 	display: flex;
 	flex-direction: column;
 	height: 100%;
-	min-height: 0;
-}
-
-.git :global(.changes-menu) {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
 	min-height: 0;
 }
 

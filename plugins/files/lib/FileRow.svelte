@@ -3,6 +3,7 @@ import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import Folder from "@lucide/svelte/icons/folder";
 import { FileIcon, FilePath, Icon } from "@yaa/ui";
+import type { Attachment } from "svelte/attachments";
 import type { Row } from "./file-tree.ts";
 
 let {
@@ -12,7 +13,7 @@ let {
 	onfocus,
 	onclick,
 	ondblclick,
-	oncontextmenu,
+	menu,
 }: {
 	row: Row;
 	current: boolean;
@@ -20,9 +21,8 @@ let {
 	onfocus: () => void;
 	onclick: (event: MouseEvent) => void;
 	ondblclick?: () => void;
-	oncontextmenu?: (
-		event: MouseEvent & { currentTarget: HTMLButtonElement },
-	) => void;
+	// Its context menu.
+	menu: Attachment<HTMLElement>;
 } = $props();
 
 const letters = {
@@ -49,7 +49,7 @@ const letters = {
 	{onfocus}
 	{onclick}
 	{ondblclick}
-	{oncontextmenu}
+	{@attach menu}
 >
 	{#if row.folder}
 		<span class="icon">

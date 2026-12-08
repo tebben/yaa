@@ -235,8 +235,8 @@ export const createFilesPanel = (panel: PanelContext) => {
 		} else if (by !== "double") setExpanded(path, !row.expanded);
 	};
 
-	// The row a context menu is opening on, until the menu asks for its items.
-	let aimed: Row | undefined;
+	const fileMenu = panel.contextMenu("files.file");
+	const folderMenu = panel.contextMenu("files.folder");
 	// What the selected row's commands copy and show.
 	const onSelected = (act: (row: Row) => void) => () => {
 		if (selected !== undefined) act(selected);
@@ -427,19 +427,8 @@ export const createFilesPanel = (panel: PanelContext) => {
 			current = path;
 		},
 		activate,
-		// A right click, or the menu key, on a row: it takes focus, and the
-		// context menu opening next is the file's or the folder's.
-		aim(path: string, element: HTMLElement) {
-			current = path;
-			aimed = rows.find((row) => row.path === path);
-			element.focus();
-		},
-		menu() {
-			const row = aimed;
-			aimed = undefined;
-			if (row === undefined || edits.edit !== undefined) return [];
-			return panel.commands.menu(row.folder ? "files.folder" : "files.file");
-		},
+		// A row's context menu, which takes focus as it opens.
+		menuOf: (row: Row) => (row.folder ? folderMenu : fileMenu),
 		// Enter in the filter field moves to the first match.
 		focusFirst() {
 			void focusRow(0);

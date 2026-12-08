@@ -26,7 +26,7 @@ export type CheckoutContextOptions = {
 	// What views registered for their commands.
 	commands: PanelHandlers<void>;
 	keysFor(command: string): readonly string[];
-	menu: CheckoutContext["commands"]["menu"];
+	contextMenu: CheckoutContext["contextMenu"];
 	runCommand(command: string): void;
 	openDocument(document: OpenDocument): void;
 	openSettings(page: string): void;
@@ -62,7 +62,7 @@ export const createCheckoutContext = ({
 	connectors,
 	commands,
 	keysFor,
-	menu,
+	contextMenu,
 	runCommand,
 	openDocument,
 	openSettings,
@@ -92,7 +92,6 @@ export const createCheckoutContext = ({
 		backend: createPluginBackend(client, plugin, track),
 		commands: {
 			keysFor,
-			menu,
 			run: runCommand,
 			register(command, handler) {
 				if (!declared.has(command)) {
@@ -105,6 +104,7 @@ export const createCheckoutContext = ({
 		},
 		openDocument,
 		openSettings,
+		contextMenu,
 		async copy(text) {
 			await client.request("clipboard.write", { text });
 		},

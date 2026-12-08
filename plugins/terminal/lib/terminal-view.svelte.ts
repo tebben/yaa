@@ -147,15 +147,11 @@ export const createTerminalView = ({
 				wantsFocus = true;
 			} else terminal.focus();
 		},
-		copy() {
-			if (!terminal.hasSelection()) return;
-			const before = document.activeElement;
-			terminal.focus();
-			// xterm puts its selection on the clipboard when the page copies; the
-			// clipboard API needs a permission the app grants no page.
-			document.execCommand("copy");
-			// Copying in normal mode stays there.
-			if (before instanceof HTMLElement) before.focus();
+		// The selected text, empty when nothing is selected.
+		selection: () => terminal.getSelection(),
+		// Clears the scrollback, leaving the prompt's line.
+		clear() {
+			terminal.clear();
 		},
 		dispose() {
 			resizing.disconnect();
