@@ -104,8 +104,8 @@ export const createWorktreeRequests = ({
 			release(id, caller);
 			return {};
 		},
-		"search.text": ({ plugin, worktree, query }) =>
-			search.search(`${plugin} ${worktree}`, pathOf(worktree), query),
+		"search.text": ({ query, ...at }) =>
+			search.search(at, pathOf(at.worktree), query),
 		"storage.get": (params) => ({ value: store.get(params) ?? null }),
 		"storage.set": ({ value, ...at }) => {
 			store.set(at, value);

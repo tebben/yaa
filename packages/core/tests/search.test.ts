@@ -4,8 +4,17 @@ import { dirname, join } from "node:path";
 import { rgPath } from "@vscode/ripgrep";
 import { createLogger } from "@yaa/contracts/log";
 import type { TextQuery } from "@yaa/contracts/text-search";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import {
+	createBatcher,
 	createOutputReader,
 	createTextSearch,
 	excerptOf,
@@ -21,6 +30,8 @@ const query = (text: string, changes: Partial<TextQuery> = {}): TextQuery => ({
 	ignored: false,
 	...changes,
 });
+
+const at = (plugin = "test") => ({ plugin, worktree: "w", search: 1 });
 
 describe("ripgrepArguments", () => {
 	it("searches literally with smart case, hidden files in and .git out", () => {
@@ -143,6 +154,51 @@ describe("createOutputReader", () => {
 	});
 });
 
+describe("createOutputReader.take", () => {
+	it("gives each kept match once, in order, up to the limit", () => {
+		const reader = createOutputReader(2);
+		reader.read(matched("a", [[0, 1]], "./b", 1));
+		expect(reader.take()).toEqual([]);
+		reader.read(ended());
+		expect(reader.take().map(({ line }) => line)).toEqual([1]);
+		expect(reader.take()).toEqual([]);
+		reader.read(matched("a", [[0, 1]], "./a", 2));
+		reader.read(matched("a", [[0, 1]], "./a", 3));
+		reader.read(ended());
+		expect(reader.take().map(({ line }) => line)).toEqual([2]);
+	});
+});
+
+describe("createBatcher", () => {
+	afterEach(() => vi.useRealTimers());
+
+	it("sends at the size, or the delay after the first item", () => {
+		vi.useFakeTimers();
+		const send = vi.fn();
+		const batcher = createBatcher<number>({ size: 3, delayMs: 50, send });
+		batcher.add([1, 2]);
+		expect(send).not.toHaveBeenCalled();
+		batcher.add([3, 4]);
+		expect(send).toHaveBeenLastCalledWith([1, 2, 3, 4]);
+		batcher.add([5]);
+		vi.advanceTimersByTime(49);
+		expect(send).toHaveBeenCalledTimes(1);
+		vi.advanceTimersByTime(1);
+		expect(send).toHaveBeenLastCalledWith([5]);
+		expect(send).toHaveBeenCalledTimes(2);
+	});
+
+	it("sends nothing after it is cancelled", () => {
+		vi.useFakeTimers();
+		const send = vi.fn();
+		const batcher = createBatcher<number>({ size: 3, delayMs: 50, send });
+		batcher.add([1]);
+		batcher.cancel();
+		vi.advanceTimersByTime(100);
+		expect(send).not.toHaveBeenCalled();
+	});
+});
+
 describe("excerptOf", () => {
 	it("drops the indentation, but never the match", () => {
 		expect(excerptOf("\t\tfoo()", [{ start: 2, end: 5 }])).toEqual({
@@ -184,7 +240,7 @@ describe("createTextSearch", () => {
 	const log = createLogger(() => undefined, "core");
 	const search = createTextSearch({ rgPath, log });
 	const found = async (text: string, changes: Partial<TextQuery> = {}) => {
-		const result = await search.search("test", root, query(text, changes));
+		const result = await search.search(at(), root, query(text, changes));
 		if (result.kind !== "matches") throw new Error(result.kind);
 		return result.matches.map(({ path }) => path);
 	};
@@ -231,11 +287,7 @@ describe("createTextSearch", () => {
 	});
 
 	it("answers ripgrep's message for a bad expression", async () => {
-		const result = await search.search(
-			"test",
-			root,
-			query("(", { regex: true }),
-		);
+		const result = await search.search(at(), root, query("(", { regex: true }));
 		expect(result).toMatchObject({
 			kind: "invalid",
 			message: expect.stringContaining("unclosed group"),
@@ -244,23 +296,40 @@ describe("createTextSearch", () => {
 
 	it("stops at the limit", async () => {
 		const capped = createTextSearch({ rgPath, log, limit: 2 });
-		const result = await capped.search("test", root, query("needle"));
+		const result = await capped.search(at(), root, query("needle"));
 		expect(result).toMatchObject({ kind: "matches", truncated: true });
 		expect(result.kind === "matches" && result.matches.length).toBe(2);
 	});
 
 	it("ends a search a newer one of its key takes over from", async () => {
-		const first = search.search("same", root, query("needle"));
-		const other = search.search("other", root, query("needle"));
-		const second = search.search("same", root, query("needle"));
+		const first = search.search(at("same"), root, query("needle"));
+		const other = search.search(at("other"), root, query("needle"));
+		const second = search.search(at("same"), root, query("needle"));
 		expect(await first).toEqual({ kind: "superseded" });
 		expect((await other).kind).toBe("matches");
 		expect((await second).kind).toBe("matches");
 	});
 
+	it("gives the listeners matches while it searches, the answer holding all", async () => {
+		const streaming = createTextSearch({ rgPath, log, batchSize: 1 });
+		const batches: unknown[] = [];
+		streaming.onMatches((found) => batches.push(found));
+		const result = await streaming.search(at(), root, query("needle"));
+		const streamed = batches.flatMap(
+			(found) => (found as { matches: unknown[] }).matches,
+		);
+		expect(batches[0]).toMatchObject({
+			plugin: "test",
+			worktree: "w",
+			search: 1,
+		});
+		expect(streamed).toHaveLength(3);
+		expect(result.kind === "matches" && result.matches).toHaveLength(3);
+	});
+
 	it("fails for a folder it cannot search", async () => {
 		await expect(
-			search.search("test", join(root, "gone"), query("needle")),
+			search.search(at(), join(root, "gone"), query("needle")),
 		).rejects.toThrow();
 	});
 });

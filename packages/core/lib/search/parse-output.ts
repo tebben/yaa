@@ -89,6 +89,8 @@ const matchOf = ({
 // is left out whole. Entries that are not UTF-8 are skipped.
 export const createOutputReader = (limit: number) => {
 	const matches: TextMatch[] = [];
+	// How many of `matches` `take` gave out.
+	let taken = 0;
 	let file: TextMatch[] = [];
 	let summarized = false;
 	const full = () => matches.length > limit;
@@ -116,6 +118,13 @@ export const createOutputReader = (limit: number) => {
 		},
 		get count() {
 			return matches.length;
+		},
+		// The matches kept since the last call, in the order they came, up to
+		// the limit.
+		take() {
+			const fresh = matches.slice(taken, limit);
+			taken = Math.max(taken, Math.min(matches.length, limit));
+			return fresh;
 		},
 		// What was kept, sorted by path and line.
 		result() {

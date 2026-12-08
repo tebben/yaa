@@ -1,4 +1,5 @@
 import type { Disposable } from "@yaa/contracts/protocol";
+import type { TextMatch } from "@yaa/contracts/text-search";
 import type {
 	ViewFiles,
 	ViewGit,
@@ -29,6 +30,12 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 		for (const listener of listeners.get(worktree) ?? []) listener();
 	};
 	client.subscribe("files.changed", ({ worktree }) => changed(worktree));
+	// Where a running search's matches go, by the number it was sent under.
+	const searches = new Map<number, (matches: TextMatch[]) => void>();
+	let searchCount = 0;
+	client.subscribe("search.matches", ({ search, matches }) =>
+		searches.get(search)?.(matches),
+	);
 	// A core that started again watches nothing and may have missed changes.
 	onRestart(() => {
 		for (const worktree of listeners.keys()) {
@@ -172,8 +179,21 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 				},
 			},
 			search: {
-				text: (query) =>
-					client.request("search.text", { plugin, worktree, query }),
+				text: async (query, onMatches) => {
+					searchCount += 1;
+					const search = searchCount;
+					searches.set(search, onMatches);
+					try {
+						return await client.request("search.text", {
+							plugin,
+							worktree,
+							search,
+							query,
+						});
+					} finally {
+						searches.delete(search);
+					}
+				},
 			},
 			storage: {
 				async get(key) {

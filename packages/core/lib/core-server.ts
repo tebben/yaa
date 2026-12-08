@@ -24,6 +24,7 @@ import type { Projects } from "./projects/projects.ts";
 import type { Worktrees } from "./projects/worktrees.ts";
 import { createReviewRequests } from "./review/review-requests.ts";
 import type { Reviews } from "./review/reviews.ts";
+import type { TextSearch } from "./search/text-search.ts";
 import type { AppSettings } from "./settings/app-settings.ts";
 import type { SettingsFile } from "./settings/watch-settings-file.ts";
 import type { StateTracker } from "./state/state-tracker.ts";
@@ -72,6 +73,7 @@ export type CoreServerOptions = {
 	worktreeRequests: WorktreeRequestHandlers;
 	gitRequests: GitRequestHandlers;
 	watches: WorktreeWatches;
+	search: TextSearch;
 	updates: Updates;
 	connectors: ConnectorsService;
 };
@@ -107,6 +109,7 @@ export const createCoreServer = ({
 	worktreeRequests,
 	gitRequests,
 	watches,
+	search,
 	updates,
 	connectors,
 }: CoreServerOptions): Server<typeof coreProtocol> => {
@@ -219,6 +222,7 @@ export const createCoreServer = ({
 		{ onError: (error) => log.error("protocol error", errorData(error)) },
 	);
 	watches.onChange((worktree) => server.emit("files.changed", { worktree }));
+	search.onMatches((found) => server.emit("search.matches", found));
 	agentContext.onChange(() => server.emit("context.changed", {}));
 	recentLogs.onAdd((line) => server.emit("logs.added", line));
 	settings.onChange((state) => server.emit("settings.changed", state));
