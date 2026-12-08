@@ -178,7 +178,20 @@ export const ACCOUNT = "demo-user";
 const LABELS = ["bug", "docs", "enhancement", "search", "theme", "ux"];
 const PEOPLE = [ACCOUNT, "ann", "bo"];
 
-export const createScriptedStore = (now: () => number = Date.now) => {
+// The commit a branch points at on the repository's remote, as a host knows
+// it once the branch is pushed; undefined when the remote lacks it.
+export type HeadOf = (
+	remoteUrl: string,
+	branch: string,
+) => Promise<string | undefined>;
+
+// A request made in the demo carries the head of its pushed branch, as a
+// host's does, read again when it merges, so finishing a merged worktree
+// sees its commits merged (docs/spec/02-worktrees.md).
+export const createScriptedStore = (
+	now: () => number = Date.now,
+	headOf: HeadOf = async () => undefined,
+) => {
 	const startedAt = now();
 	let nextNumber = 13;
 	let nextCommentId = 10;
@@ -394,13 +407,15 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 			const found = findRequest(number, branch);
 			return { request: found === undefined ? null : hydrate(found) };
 		},
-		"sc.createRequest": ({
+		"sc.createRequest": async ({
+			repo,
 			title,
 			description,
 			sourceBranch,
 			targetBranch,
 			draft,
 		}) => {
+			const head = await headOf(repo.remoteUrl, sourceBranch);
 			const number = nextNumber++;
 			const current = now();
 			const created: StoredRequest = {
@@ -413,7 +428,7 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 				sourceBranch,
 				targetBranch,
 				fetchRef: `pull/${number}/head`,
-				headSha: `deadbeef000000000000000000000000000000${number}`,
+				headSha: head ?? `deadbeef000000000000000000000000000000${number}`,
 				reviewState: "none",
 				mergeability: "mergeable",
 				canMerge: !draft,
@@ -437,7 +452,7 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 			found.updatedAt = now();
 			return { request: hydrate(found) };
 		},
-		"sc.mergeRequest": ({ number }) => {
+		"sc.mergeRequest": async ({ repo, number }) => {
 			const found = requests.get(number);
 			if (found === undefined) {
 				throw new ConnectorError(
@@ -445,6 +460,9 @@ export const createScriptedStore = (now: () => number = Date.now) => {
 					`Pull request #${number} not found`,
 				);
 			}
+			// What merges is what was pushed last.
+			found.headSha =
+				(await headOf(repo.remoteUrl, found.sourceBranch)) ?? found.headSha;
 			found.state = "merged";
 			found.canMerge = false;
 			found.updatedAt = now();

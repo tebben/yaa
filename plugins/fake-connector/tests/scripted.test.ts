@@ -56,6 +56,34 @@ describe("fake-connector scripted store", () => {
 		expect(comments.comments[0]?.path).toBe("src/lib/search.ts");
 	});
 
+	it("gives a request the head of its pushed branch, read again on merge", async () => {
+		let pushed = "a".repeat(40);
+		const headOf = vi.fn(async () => pushed);
+		const store = createScriptedStore(Date.now, headOf);
+		const created = await store["sc.createRequest"]({
+			repo,
+			title: "Theme",
+			description: "",
+			sourceBranch: "theme",
+			targetBranch: "main",
+			draft: false,
+		});
+		expect(created.request.headSha).toBe(pushed);
+		expect(headOf).toHaveBeenCalledWith("/demo/origin.git", "theme");
+		pushed = "b".repeat(40);
+		await store["sc.mergeRequest"]({
+			repo,
+			number: created.request.number,
+			method: "squash",
+			headSha: created.request.headSha,
+		});
+		const merged = await store["sc.getRequest"]({
+			repo,
+			number: created.request.number,
+		});
+		expect(merged.request?.headSha).toBe(pushed);
+	});
+
 	it("creates draft/open PRs, marks ready, merges, and resolves/mutates issues", async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(10_000);

@@ -111,7 +111,7 @@ export const useGit = async (page: Connection, repo: string) => {
 	await type(page, "Git smoke");
 	await clickElement(
 		page,
-		`[...${gitPanel}.querySelectorAll("button")].find((button) => button.textContent.trim() === "Commit")`,
+		`[...${gitPanel}.querySelectorAll("button")].find((button) => button.textContent.trim() === "Commit 1 file")`,
 	);
 	await poll("the Git panel commit", async () =>
 		execFileSync("git", ["-C", repo, "log", "-1", "--format=%s"], {

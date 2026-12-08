@@ -62,6 +62,7 @@ Annotations turn review into a loop with the agent. Core stores them and knows e
 ### Commit
 
 - A message box, with a generate button as an icon inside it, over the commit button, at the foot of the panel while the changes scroll above them. Generate (Ctrl G while the panel is focused) has a model write the message from the staged changes, or from all changes when nothing is staged, without staging them. What is typed goes along, to be followed as instructions or built on as a draft, and is replaced by the result (`docs/decisions/0098-typed-text-instructs-the-commit-message.md`). The box is read-only meanwhile, and a failure shows above it. Model, prompt and what is sent are in `05-agents-chat.md`.
+- Commit (Ctrl Enter) commits the staged changes; with nothing staged it stages every change first, as Stage all does, unless files are in conflict. Its button says which: "Commit 2 staged files", "Commit 4 files", "Stage and commit 4 files", and the pull request panel's Commit says the same.
 - Creating a pull or merge request lives in the pull requests plugin, not here.
 
 ## Pull and merge requests

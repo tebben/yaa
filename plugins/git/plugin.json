@@ -79,7 +79,7 @@
 			},
 			{
 				"id": "git.commit",
-				"title": "Commit staged changes",
+				"title": "Commit the staged changes, or every change when none are",
 				"category": "Git",
 				"panel": "git"
 			},
