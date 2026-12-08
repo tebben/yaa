@@ -21,6 +21,9 @@ describe("keyFromEvent", () => {
 			"ctrl+shift+h",
 		);
 		expect(keyFromEvent(event("!", "Digit1", ["shift"]))).toBe("shift+1");
+		expect(keyFromEvent(event("+", "Equal", ["shift"]))).toBe("+");
+		expect(keyFromEvent(event("+", "NumpadAdd", []))).toBe("+");
+		expect(keyFromEvent(event("+", "Equal", ["ctrl", "shift"]))).toBe("ctrl++");
 	});
 
 	it("names other keys by their lower-case name", () => {
@@ -41,6 +44,8 @@ describe("keyFromEvent", () => {
 describe("keyParts", () => {
 	it("splits the key and capitalizes each part", () => {
 		expect(keyParts("ctrl+shift+p")).toEqual(["Ctrl", "Shift", "P"]);
+		expect(keyParts("ctrl++")).toEqual(["Ctrl", "+"]);
+		expect(keyParts("+")).toEqual(["+"]);
 		expect(keyParts("space g s")).toEqual(["Space", "G", "S"]);
 	});
 });
@@ -48,6 +53,8 @@ describe("keyParts", () => {
 describe("normalizeKey", () => {
 	it("orders the modifiers of each key of a sequence", () => {
 		expect(normalizeKey("leader shift+ctrl+p g")).toBe("leader ctrl+shift+p g");
+		expect(normalizeKey("+")).toBe("+");
+		expect(normalizeKey("shift+ctrl++")).toBe("ctrl+shift++");
 	});
 });
 

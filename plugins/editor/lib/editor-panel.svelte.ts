@@ -12,6 +12,7 @@ import { createDocuments } from "./documents.svelte.ts";
 import { createEditorMenu } from "./editor-menu.svelte.ts";
 import { type EditorSettings, editorSettings } from "./editor-options.ts";
 import { createEditorView } from "./editor-view.svelte.ts";
+import { createImageZoom } from "./image-zoom.svelte.ts";
 import { createMerge } from "./merge.svelte.ts";
 import { createReadView } from "./read-view.svelte.ts";
 import { createReviewReport } from "./review-report.svelte.ts";
@@ -118,6 +119,16 @@ export const createEditorPanel = (panel: PanelContext) => {
 		model: () => active?.model,
 		focusEditor: () => view.focus(),
 		fail,
+	});
+
+	const zoom = createImageZoom({
+		panel,
+		shown: () => {
+			const image = read.image;
+			return image && "url" in image && selectedTarget?.kind === "file"
+				? selectedTarget.path
+				: undefined;
+		},
 	});
 
 	// Takes the tabs, lets go of the files no tab shows, loads the active one
@@ -555,6 +566,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 			return diffs.problem;
 		},
 		read,
+		zoom,
 		report,
 		artifact,
 		async readImage(path: string) {

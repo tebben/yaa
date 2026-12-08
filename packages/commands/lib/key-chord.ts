@@ -26,13 +26,26 @@ const keyName = ({ key, code }: KeyEvent): string => {
 // only modifiers are down.
 export const keyFromEvent = (event: KeyEvent): string | undefined => {
 	if (MODIFIER_KEYS.has(event.key)) return undefined;
-	const held = [event.ctrlKey, event.shiftKey, event.altKey, event.metaKey];
+	// A typed plus is the key `+`, whether the layout needs Shift for it or not.
+	const held = [
+		event.ctrlKey,
+		event.shiftKey && event.key !== "+",
+		event.altKey,
+		event.metaKey,
+	];
 	const modifiers = MODIFIERS.filter((_, index) => held[index]);
 	return [...modifiers, keyName(event)].join("+");
 };
 
+// The parts of one key: its modifiers, then its name, which is `+` for the
+// plus key, written `+` or `ctrl++`.
+const splitOne = (key: string): string[] =>
+	key.endsWith("+")
+		? [...key.slice(0, -1).split("+").filter(Boolean), "+"]
+		: key.split("+");
+
 const normalizeOne = (key: string): string => {
-	const parts = key.split("+");
+	const parts = splitOne(key);
 	const name = parts.slice(-1);
 	const modifiers = MODIFIERS.filter((modifier) => parts.includes(modifier));
 	return [...modifiers, ...name].join("+");
@@ -59,4 +72,4 @@ const capitalize = (part: string) =>
 // `ctrl+shift+p` as the keys to show, `["Ctrl", "Shift", "P"]`, for
 // tooltips and the palette; a sequence shows its keys one after another.
 export const keyParts = (key: string): string[] =>
-	key.split(/[+ ]/).map(capitalize);
+	key.split(" ").flatMap(splitOne).map(capitalize);

@@ -1,8 +1,9 @@
 import * as z from "zod";
 import { fileProblem } from "./file-problem.ts";
 
-// Lower-case modifiers, then a key name, joined by `+`: `ctrl+shift+p`.
-const ONE_KEY = "(?:(?:ctrl|shift|alt|meta)\\+)*[^\\s+A-Z]+";
+// Lower-case modifiers, then a key name, joined by `+`: `ctrl+shift+p`. The
+// plus key is `+`, or `ctrl++` with a modifier.
+const ONE_KEY = "(?:(?:ctrl|shift|alt|meta)\\+)*(?:[^\\s+A-Z]+|\\+)";
 // The keys after the leader, one at a time: `leader g s`.
 const SEQUENCE = `leader(?: ${ONE_KEY})+`;
 // One key or a multi-key chord of single keys: `g g`, `ctrl+k ctrl+s`.
