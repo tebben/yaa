@@ -30,6 +30,7 @@ import { createTranscriptView } from "./transcript-view.svelte.ts";
 const CATEGORIES = ["permissions", "mode", "model", "thought_level"] as const;
 type Category = (typeof CATEGORIES)[number];
 const EXPAND_THINKING = "chat.expandThinking";
+const CODE_LINE_NUMBERS = "chat.codeLineNumbers";
 const OPEN_ARTIFACTS = "chat.openArtifacts";
 
 // The chat panel: the worktree's chats, the one on screen, and the panel's
@@ -73,9 +74,11 @@ export const createChatPanel = (panel: PanelContext) => {
 	});
 	// Whether thinking shows unfolded, in every chat.
 	let expandThinking = $state(false);
+	let codeLineNumbers = $state(true);
 	let openArtifacts = $state<OpenArtifacts>("first");
 	panel.settings.watch((values) => {
 		expandThinking = values[EXPAND_THINKING] === true;
+		codeLineNumbers = values[CODE_LINE_NUMBERS] !== false;
 		const open = values[OPEN_ARTIFACTS];
 		openArtifacts = open === "every" || open === "never" ? open : "first";
 	});
@@ -83,6 +86,7 @@ export const createChatPanel = (panel: PanelContext) => {
 		panel,
 		session,
 		expandThinking: () => expandThinking,
+		codeLineNumbers: () => codeLineNumbers,
 		failed,
 	});
 	createArtifactOpener({

@@ -160,6 +160,12 @@
 							"title": "Expand thinking",
 							"description": "Show the agent's thinking in full, in every chat.",
 							"default": false
+						},
+						"chat.codeLineNumbers": {
+							"type": "boolean",
+							"title": "Code line numbers",
+							"description": "Show line numbers in code blocks, in every chat. Wrapped continuations are not numbered.",
+							"default": true
 						}
 					}
 				},
