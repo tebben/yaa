@@ -140,6 +140,9 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 				async remove(path) {
 					await client.request("files.remove", { worktree, path });
 				},
+				async reveal(path) {
+					await client.request("files.reveal", { worktree, path });
+				},
 				watch(listener) {
 					let held: Disposable | undefined;
 					let starting: Promise<void> | undefined;

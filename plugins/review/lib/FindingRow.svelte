@@ -53,6 +53,7 @@ const status = $derived(
 			else panel.select(annotation);
 		}}
 		ondblclick={() => panel.open(annotation, true)}
+		{@attach panel.menuOf(annotation)}
 	>
 		{#if annotation.unread}
 			<span class="dot" title="New"></span>

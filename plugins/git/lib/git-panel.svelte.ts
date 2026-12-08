@@ -11,7 +11,7 @@ import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import { createBranchActions, type Question } from "./branch-actions.svelte.ts";
 import { createBranchChanges } from "./branch-changes.svelte.ts";
-import { changeRows } from "./change-rows.ts";
+import { type ChangeRow, changeRows } from "./change-rows.ts";
 import { coalesce } from "./coalesce.ts";
 import { createConflictActions } from "./conflict-actions.svelte.ts";
 import { createRepo } from "./repo.svelte.ts";
@@ -393,8 +393,45 @@ export const createGitPanel = (panel: PanelContext) => {
 		});
 	};
 
+	const open = (
+		section: GitSection,
+		path: string,
+		focus: boolean,
+		keep = false,
+	) => {
+		panel.openDocument({
+			target: { kind: "diff", path, section },
+			keep,
+			focus,
+		});
+	};
+	// What the focused change's own commands do with it.
+	const onCurrent =
+		(act: (row: ChangeRow, section: GitSection) => void) => () => {
+			const at = current();
+			if (at !== undefined) act(at.row, at.section);
+		};
+	const copy = (text: string) => {
+		panel.copy(text).catch(unread);
+	};
+
 	const commands: Record<string, () => void> = {
 		"git.ask": askAbout,
+		"git.openDiff": onCurrent((row, section) => {
+			if (!row.folder) open(section, row.path, true);
+		}),
+		"git.openFile": onCurrent((row) => {
+			if (!row.folder) {
+				panel.openDocument({
+					target: { kind: "file", path: row.path },
+					focus: true,
+				});
+			}
+		}),
+		"git.copyPath": onCurrent((row) =>
+			copy(`${panel.worktree.path}/${row.path}`),
+		),
+		"git.copyRelativePath": onCurrent((row) => copy(row.path)),
 		"git.stage": () => {
 			const at = current();
 			if (at === undefined) return;
@@ -498,13 +535,16 @@ export const createGitPanel = (panel: PanelContext) => {
 		toggleFolder: (section: GitSection, path: string) =>
 			toggle(`${section}/${path}`),
 		toggleTree,
-		open(section: GitSection, path: string, focus: boolean, keep = false) {
-			panel.openDocument({
-				target: { kind: "diff", path, section },
-				keep,
-				focus,
-			});
-		},
+		open,
+		// A change's context menu, which takes focus as it opens.
+		menuOf: (section: GitSection, row: ChangeRow) =>
+			panel.contextMenu("git.change", {
+				keys: () => ({
+					"git.folder": row.folder,
+					"git.staged": section === "staged",
+					"git.deleted": !row.folder && row.status === "deleted",
+				}),
+			}),
 		openDocument: panel.openDocument,
 		keysFor: panel.commands.keysFor,
 		get message() {

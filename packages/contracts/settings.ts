@@ -256,6 +256,7 @@ export const coreSettings = {
 		default: [
 			"ctrl+shift+p",
 			"alt+space",
+			"ctrl+.",
 			"ctrl+h",
 			"ctrl+j",
 			"ctrl+k",
@@ -305,6 +306,7 @@ export const coreSettings = {
 			"ctrl+shift+p",
 			"alt+space",
 			"ctrl+,",
+			"ctrl+.",
 			"ctrl+h",
 			"ctrl+j",
 			"ctrl+k",

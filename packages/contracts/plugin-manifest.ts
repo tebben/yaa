@@ -76,6 +76,29 @@ const pluginCommand = z.strictObject({
 	reveal: z.boolean().exactOptional(),
 });
 
+// Where a context menu opens, named by what owns it: `files.file` for a
+// file's row in the files panel, `project` for a project in the left menu.
+export const menuLocation = z
+	.string()
+	.regex(
+		/^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9]*)*$/,
+		"Expected an id such as files.file",
+	);
+
+// An item of a context menu: one of the plugin's commands, shown where the
+// menu opens while its `when` and the command's hold there. Its title is the
+// command's when it has none of its own.
+export const menuItem = z.strictObject({
+	menu: menuLocation,
+	command: z.string(),
+	title: z.string().min(1).exactOptional(),
+	when: z.string().min(1).exactOptional(),
+	// Items of one group stand together; a line parts them from the next.
+	group: z.string().min(1).exactOptional(),
+	// Whether it deletes or discards something, which shows in red.
+	danger: z.boolean().exactOptional(),
+});
+
 // Where a section sits in the left rail: above the spacer with Projects, or
 // below it above Settings.
 export const sectionPlacement = z.enum(["top", "bottom"]);
@@ -233,6 +256,7 @@ const contributions = z.strictObject({
 	commands: z.array(pluginCommand).default([]),
 	keybindings: z.array(keybinding).default([]),
 	keyGroups: z.array(pluginKeyGroup).default([]),
+	menus: z.array(menuItem).default([]),
 	panels: z.array(pluginPanel).default([]),
 	overlays: z.array(pluginOverlay).default([]),
 	sections: z.array(pluginSection).default([]),
@@ -272,6 +296,7 @@ export const pluginManifest = z
 		const {
 			commands,
 			keybindings,
+			menus,
 			panels,
 			overlays,
 			sections,
@@ -448,6 +473,14 @@ export const pluginManifest = z
 				);
 			}
 		});
+		menus.forEach(({ command }, index) => {
+			if (!commandIds.has(command)) {
+				issue(
+					["contributes", "menus", index, "command"],
+					"Expected a command this plugin contributes",
+				);
+			}
+		});
 		commands.forEach((command, index) => {
 			const { panel, overlay, section, title, reveal } = command;
 			const path = (field: string) => ["contributes", "commands", index, field];
@@ -517,6 +550,7 @@ export const pluginManifest = z
 export type PluginManifest = z.infer<typeof pluginManifest>;
 export type FooterSide = z.infer<typeof footerSide>;
 export type PluginCommand = z.infer<typeof pluginCommand>;
+export type MenuItem = z.infer<typeof menuItem>;
 export type PluginPanel = z.infer<typeof pluginPanel>;
 export type PanelScope = z.infer<typeof panelScope>;
 export type PluginOverlay = z.infer<typeof pluginOverlay>;

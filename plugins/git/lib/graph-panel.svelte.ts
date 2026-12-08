@@ -103,7 +103,7 @@ export const createGraphPanel = (
 			: undefined;
 	};
 	const copy = (hash: string) => {
-		navigator.clipboard.writeText(hash).catch(fail);
+		panel.copy(hash).catch(fail);
 	};
 	const toggleScope = () => {
 		scope = scope === "all" ? "branch" : "all";
@@ -118,6 +118,7 @@ export const createGraphPanel = (
 			? document.activeElement.closest<HTMLElement>("[data-commit]")
 			: null;
 	const current = () => activeRow()?.dataset["commit"];
+	const commitMenu = panel.contextMenu("git.commit");
 
 	const commands: Record<string, () => void> = {
 		"git.graph.info": () => {
@@ -153,6 +154,8 @@ export const createGraphPanel = (
 	});
 
 	return {
+		// A commit's context menu, which takes focus as it opens.
+		commitMenu,
 		repo,
 		card,
 		details,

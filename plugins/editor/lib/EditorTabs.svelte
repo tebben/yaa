@@ -13,6 +13,7 @@ let { editor }: { editor: EditorPanelController } = $props();
 	onselect={editor.select}
 	ondblclick={editor.keep}
 	onclose={editor.close}
+	menu={editor.tabMenu}
 >
 	{#snippet icon(tab)}
 		<FileIcon path={tab.icon} />

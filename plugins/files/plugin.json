@@ -30,6 +30,36 @@
 				"panel": "files"
 			},
 			{
+				"id": "files.open",
+				"title": "Open the selected file",
+				"category": "Files",
+				"panel": "files"
+			},
+			{
+				"id": "files.newFolder",
+				"title": "New folder",
+				"category": "Files",
+				"panel": "files"
+			},
+			{
+				"id": "files.copyPath",
+				"title": "Copy the selected file's path",
+				"category": "Files",
+				"panel": "files"
+			},
+			{
+				"id": "files.copyRelativePath",
+				"title": "Copy the selected file's relative path",
+				"category": "Files",
+				"panel": "files"
+			},
+			{
+				"id": "files.reveal",
+				"title": "Reveal the selected file in the file manager",
+				"category": "Files",
+				"panel": "files"
+			},
+			{
 				"id": "files.toggleIgnored",
 				"title": "Show or hide ignored files",
 				"category": "Files",
@@ -105,6 +135,16 @@
 				"when": "!inputFocus"
 			},
 			{
+				"key": "y",
+				"command": "files.copyRelativePath",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "shift+y",
+				"command": "files.copyPath",
+				"when": "!inputFocus"
+			},
+			{
 				"key": ".",
 				"command": "files.toggleIgnored",
 				"when": "!inputFocus"
@@ -133,6 +173,82 @@
 			{
 				"key": "leader f i",
 				"command": "files.toggleIgnored"
+			}
+		],
+		"menus": [
+			{
+				"menu": "files.file",
+				"command": "files.open",
+				"title": "Open",
+				"group": "open"
+			},
+			{
+				"menu": "files.file",
+				"command": "files.copyPath",
+				"title": "Copy path",
+				"group": "copy"
+			},
+			{
+				"menu": "files.file",
+				"command": "files.copyRelativePath",
+				"title": "Copy relative path",
+				"group": "copy"
+			},
+			{
+				"menu": "files.file",
+				"command": "files.reveal",
+				"title": "Reveal in file manager",
+				"group": "copy"
+			},
+			{
+				"menu": "files.file",
+				"command": "files.rename",
+				"title": "Rename…",
+				"group": "edit"
+			},
+			{
+				"menu": "files.file",
+				"command": "files.delete",
+				"title": "Delete…",
+				"group": "edit",
+				"danger": true
+			},
+			{
+				"menu": "files.folder",
+				"command": "files.new",
+				"title": "New file…",
+				"group": "new"
+			},
+			{
+				"menu": "files.folder",
+				"command": "files.newFolder",
+				"title": "New folder…",
+				"group": "new"
+			},
+			{
+				"menu": "files.folder",
+				"command": "files.copyPath",
+				"title": "Copy path",
+				"group": "copy"
+			},
+			{
+				"menu": "files.folder",
+				"command": "files.reveal",
+				"title": "Reveal in file manager",
+				"group": "copy"
+			},
+			{
+				"menu": "files.folder",
+				"command": "files.rename",
+				"title": "Rename…",
+				"group": "edit"
+			},
+			{
+				"menu": "files.folder",
+				"command": "files.delete",
+				"title": "Delete…",
+				"group": "edit",
+				"danger": true
 			}
 		],
 		"panels": [

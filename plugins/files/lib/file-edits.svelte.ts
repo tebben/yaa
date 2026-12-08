@@ -6,7 +6,7 @@ import { parentOf, type Row } from "./file-tree.ts";
 // What the panel is asking the user before it changes a file: the new path of
 // one being made or renamed, or a yes to deleting one.
 export type Edit =
-	| { kind: "create" }
+	| { kind: "create"; folder: boolean }
 	| { kind: "rename"; from: string }
 	| { kind: "delete"; path: string; folder: boolean };
 
@@ -65,11 +65,12 @@ export const createFileEdits = ({
 			return refused;
 		},
 		// A new file, or a folder when its path ends with `/`, starts in the
-		// selected folder, or beside the selected file.
-		create() {
+		// selected folder, or beside the selected file. A new folder's path
+		// needs no `/`.
+		create(folder = false) {
 			const row = selected();
-			const folder = row?.folder ? row.path : parentOf(row?.path ?? "");
-			start({ kind: "create" }, folder === "" ? "" : `${folder}/`);
+			const parent = row?.folder ? row.path : parentOf(row?.path ?? "");
+			start({ kind: "create", folder }, parent === "" ? "" : `${parent}/`);
 		},
 		rename() {
 			const row = selected();
@@ -95,7 +96,11 @@ export const createFileEdits = ({
 				}
 				return;
 			}
-			const target = path.trim();
+			const typed = path.trim();
+			const target =
+				asked.kind === "create" && asked.folder && !typed.endsWith("/")
+					? `${typed}/`
+					: typed;
 			if (asked.kind === "rename" && target === asked.from) {
 				edit = undefined;
 				leave();

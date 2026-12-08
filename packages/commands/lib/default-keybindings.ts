@@ -13,6 +13,8 @@ const NOT_SLIDER = "!inputFocus && !focus.slider";
 // (docs/spec/11-platform-services.md).
 export const defaultKeybindings: readonly Keybinding[] = [
 	{ key: "ctrl+shift+p", command: "palette.open" },
+	// The context menu of what has focus, as the Menu key and Shift F10 open it.
+	{ key: "ctrl+.", command: "contextMenu.open" },
 	// The views, by their place in the header, and the one shown before.
 	...Array.from({ length: 9 }, (_, index) => ({
 		key: `alt+${index + 1}`,

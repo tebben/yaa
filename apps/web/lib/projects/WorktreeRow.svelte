@@ -7,6 +7,7 @@ import {
 import { type IssueRef, issueLabel } from "@yaa/contracts/issue-tracker";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import { RequestBadge } from "@yaa/ui";
+import type { Attachment } from "svelte/attachments";
 import { stateBadges, stateHint } from "../worktree-state.ts";
 import BranchGraph from "./BranchGraph.svelte";
 import RowAction from "./RowAction.svelte";
@@ -17,6 +18,7 @@ import RowAction from "./RowAction.svelte";
 // selected.
 let {
 	branch,
+	menu,
 	title,
 	main,
 	last,
@@ -29,6 +31,8 @@ let {
 	onfinish,
 }: {
 	branch: string;
+	// Its context menu; a worktree being made has none.
+	menu?: Attachment<HTMLElement> | undefined;
 	title: string;
 	main: boolean;
 	last: boolean;
@@ -49,6 +53,7 @@ let {
 		"yaa-row group flex h-control items-center gap-1.5 pr-2.5",
 		selected && "yaa-row-selected",
 	]}
+	{@attach menu}
 >
 	<button
 		type="button"

@@ -11,11 +11,13 @@ import { ipcChannels } from "@yaa/contracts/window-messages";
 import {
 	app,
 	BrowserWindow,
+	clipboard,
 	dialog,
 	ipcMain,
 	Menu,
 	MessageChannelMain,
 	type OpenDialogOptions,
+	shell,
 	type WebContents,
 } from "electron";
 import { registerSchemes, serveAppScheme } from "./lib/app-protocol.ts";
@@ -157,6 +159,11 @@ app.whenReady().then(() => {
 				: dialog.showOpenDialog(window, options));
 			return canceled ? [] : filePaths;
 		},
+		onReveal: (path, open) => {
+			if (open) void shell.openPath(path);
+			else shell.showItemInFolder(path);
+		},
+		onCopy: (text) => clipboard.writeText(text),
 		onSecretStatus: keyring.status,
 		onSecretEncrypt: keyring.encrypt,
 		onSecretDecrypt: keyring.decrypt,

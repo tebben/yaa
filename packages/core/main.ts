@@ -75,6 +75,8 @@ parent.on("message", (event) => {
 				requestPluginHost: (id) => send({ kind: "start-plugin-host", id }),
 				stopPluginHost: () => send({ kind: "stop-plugin-host" }),
 				pick,
+				reveal: (path, open) => send({ kind: "reveal", path, open }),
+				copy: (text) => send({ kind: "copy", text }),
 				secrets,
 				checkForUpdate: () => send({ kind: "check-for-update" }),
 				installUpdate: () => send({ kind: "install-update" }),

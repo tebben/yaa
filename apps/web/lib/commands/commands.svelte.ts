@@ -1,12 +1,12 @@
-import { keyFromEvent, normalizeKey } from "@yaa/commands/key-chord";
+import { keyFromEvent, keyParts, normalizeKey } from "@yaa/commands/key-chord";
 import { createKeymap } from "@yaa/commands/keymap";
 import { type Context, parseWhen } from "@yaa/commands/when";
 import type { Keybinding } from "@yaa/contracts/keybindings";
-import type { KeyTone } from "@yaa/contracts/plugin-manifest";
+import type { KeyTone, MenuItem } from "@yaa/contracts/plugin-manifest";
 import type { Disposable } from "@yaa/contracts/protocol";
 import { coreSettings, type SettingsState } from "@yaa/contracts/settings";
 import type { CapturingWidget } from "@yaa/plugin-api/ui";
-import type { IconSource } from "@yaa/ui";
+import type { ContextMenuItem, IconSource } from "@yaa/ui";
 import type { CoreClient } from "../core-connection.ts";
 import { capturedBy } from "./capture-keys.ts";
 
@@ -70,12 +70,16 @@ export type KeyGroup = {
 };
 
 // What one contributor, the app or a plugin, registers: its commands, their
-// default keys and the leader menu's groups it names.
+// default keys, the leader menu's groups it names and the items it puts in
+// context menus.
 export type Contribution = {
 	commands: readonly Command[];
 	keybindings: readonly Keybinding[];
 	keyGroups?: readonly KeyGroup[];
+	menus?: readonly MenuItem[];
 };
+
+type RegisteredMenuItem = MenuItem & { holds(context: Context): boolean };
 
 // What the leader menu lists after a sequence: a command, or a group with the
 // number of commands in it.
@@ -106,6 +110,17 @@ const condition = ({ id, when }: Command) => {
 	return parsed.test;
 };
 
+const compileItem = (item: MenuItem): RegisteredMenuItem => {
+	if (item.when === undefined) return { ...item, holds: always };
+	const parsed = parseWhen(item.when);
+	if (!parsed.ok) {
+		throw new Error(
+			`Menu item ${item.command} in ${item.menu}: bad when: ${parsed.message}`,
+		);
+	}
+	return { ...item, holds: parsed.test };
+};
+
 const compile = (command: Command): Registered => {
 	const when = condition(command);
 	return {
@@ -130,6 +145,7 @@ export const createCommands = ({
 		commands: readonly Registered[];
 		keybindings: readonly Keybinding[];
 		keyGroups: readonly KeyGroup[];
+		menus: readonly RegisteredMenuItem[];
 	}[] = [];
 	let defaults = $state.raw<readonly Keybinding[]>([]);
 	let user = $state.raw<readonly Keybinding[]>([]);
@@ -225,8 +241,10 @@ export const createCommands = ({
 			commands,
 			keybindings,
 			keyGroups = [],
+			menus = [],
 		}: Contribution): Disposable {
 			const compiled = commands.map(compile);
+			const items = menus.map(compileItem);
 			const ids = new Set<string>();
 			for (const { id } of compiled) {
 				if (registry.has(id) || ids.has(id)) {
@@ -235,7 +253,12 @@ export const createCommands = ({
 				ids.add(id);
 			}
 			for (const command of compiled) registry.set(command.id, command);
-			const entry = { commands: compiled, keybindings, keyGroups };
+			const entry = {
+				commands: compiled,
+				keybindings,
+				keyGroups,
+				menus: items,
+			};
 			contributions.push(entry);
 			rebuildBindings();
 			let disposed = false;
@@ -269,6 +292,41 @@ export const createCommands = ({
 		},
 		keysFor(id: string): readonly string[] {
 			return keymap.keysFor(id);
+		},
+		// The items of the context menu at `location`, opened where `at` adds
+		// to the context keys or overrides them, such as the row it opened on:
+		// those whose command can run there, the app's first. Each shows its
+		// command's first key that is not a leader sequence.
+		menu(location: string, at: Context = {}): ContextMenuItem[] {
+			const now = { ...context(), ...at };
+			return contributions.flatMap((entry) =>
+				entry.menus.flatMap((item) => {
+					const command = registry.get(item.command);
+					if (
+						item.menu !== location ||
+						command === undefined ||
+						!item.holds(now) ||
+						!command.holds(now)
+					) {
+						return [];
+					}
+					// A key pressed from where the menu is; a leader sequence is the
+					// leader menu's to show.
+					const key = keymap
+						.keysFor(command.id)
+						.find((one) => !one.startsWith(`${leader} `));
+					return [
+						{
+							label:
+								item.title ?? command.label?.() ?? command.title ?? command.id,
+							...(key === undefined ? {} : { keys: keyParts(key) }),
+							group: item.group,
+							danger: item.danger,
+							run: command.run,
+						},
+					];
+				}),
+			);
 		},
 		// The key `leader` stands for.
 		get leader() {

@@ -24,7 +24,7 @@ const follow = followEnd(
 $effect(() => view.scrolls(follow));
 </script>
 
-<div class="transcript" {@attach view.holds}>
+<div class="transcript" {@attach view.holds} {@attach view.menu}>
 	{#if transcript.items.length === 0}
 		<p class="empty">Message the agent. Type / for commands.</p>
 	{:else}
@@ -37,7 +37,11 @@ $effect(() => view.scrolls(follow));
 			onresize={follow.resized}
 		>
 			{#snippet children(block, index)}
-				<div class={["entry", { tail: index === laidOut.length - 1 }]}>
+				<div
+					class={["entry", { tail: index === laidOut.length - 1 }]}
+					data-entry
+					{@attach view.entryMenu(block)}
+				>
 					<Entry
 						{block}
 						{view}
@@ -122,6 +126,8 @@ $effect(() => view.scrolls(follow));
 
 .entry {
 	padding: var(--spacing-1_5) var(--spacing-4);
+	/* For the line round it while its context menu is open. */
+	border-radius: var(--radius-panel);
 	user-select: text;
 }
 

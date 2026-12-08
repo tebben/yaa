@@ -57,9 +57,14 @@ const showsText = $derived(
 	<div
 		class={["code", { hidden: !showsText, result: kind === "merge" }]}
 		{@attach editor.view.attach}
+		{@attach editor.menu.code}
 	></div>
 	{#if kind === "diff" || kind === "commit" || kind === "branch"}
-		<div class="code" {@attach editor.diffView.attach}></div>
+		<div
+			class="code"
+			{@attach editor.diffView.attach}
+			{@attach editor.menu.code}
+		></div>
 		{#if editor.diffProblem}
 			<p class="note">{editor.diffProblem}</p>
 		{/if}
@@ -83,6 +88,7 @@ const showsText = $derived(
 
 <style>
 .editor {
+	flex: 1;
 	display: flex;
 	flex-direction: column;
 	height: 100%;

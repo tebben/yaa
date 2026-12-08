@@ -56,6 +56,7 @@ const { files, edits } = view;
 							current={row.path === view.current}
 							folderIcons={view.showFolderIcons}
 							onfocus={() => view.focused(row.path)}
+							menu={view.menuOf(row)}
 							onclick={(event) =>
 								// A key press makes a click without a click count.
 								view.activate(row.path, event.detail === 0 ? "keys" : "mouse")}

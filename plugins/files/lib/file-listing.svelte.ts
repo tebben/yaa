@@ -99,6 +99,10 @@ export const createFileListing = ({ git, files, storage }: PanelContext) => {
 			void refresh();
 		},
 		refresh,
+		// Shows why something the panel tried failed.
+		report(error: unknown) {
+			problem = errorMessage(error);
+		},
 		// Reads a lazy folder that is being opened.
 		async load(path: string) {
 			try {

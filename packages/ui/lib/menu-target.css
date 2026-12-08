@@ -1,0 +1,7 @@
+/* What a context menu is open on, which the app marks with `data-menu-target`
+   (docs/spec/01-ui-layout-theming.md): a line round it in the focus colour.
+   A list row draws it round its tint instead (rows.css). */
+[data-menu-target]:not(.yaa-row) {
+	outline: 1px solid var(--color-focus);
+	outline-offset: -1px;
+}

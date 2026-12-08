@@ -263,6 +263,8 @@ export const createChatPanel = (panel: PanelContext) => {
 		"chat.review": () => review(),
 		"chat.pageUp": () => view.scroll(-1),
 		"chat.pageDown": () => view.scroll(1),
+		"chat.copy": view.copy,
+		"chat.copyMarkdown": view.copyMarkdown,
 		"chat.scrollToEnd": () => {
 			view.scrollToEnd();
 		},
