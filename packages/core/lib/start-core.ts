@@ -405,7 +405,6 @@ export const startCore = ({
 				done: true,
 				reason: `#${number} merged: ${title}`,
 			}),
-		merged: (merged) => server.emit("connectors.requestMerged", merged),
 	});
 	const connectors = createConnectorsService({
 		plugins,

@@ -4,6 +4,7 @@ import {
 } from "@yaa/contracts/annotations";
 import { fixRequest, mergeBlocker } from "@yaa/contracts/change-requests";
 import { errorMessage } from "@yaa/contracts/errors";
+import type { GitTask } from "@yaa/contracts/git";
 import type { ReviewView } from "@yaa/contracts/review";
 import {
 	type CheckJob,
@@ -47,6 +48,11 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	let method = $state<MergeMethod>("merge");
 	let problem = $state<string>();
 	let problemFromGit = $state(false);
+	// The push of a create under way, with the end of git's and its hooks'
+	// output, and whether the last one failed, so the panel offers a terminal:
+	// git run by yaa cannot ask for a password.
+	let pushing = $state.raw<GitTask | null>(null);
+	let pushFailed = $state(false);
 	let sent = $state<string>();
 	let chat: string | undefined;
 	let configRead = false;
@@ -142,6 +148,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		if (source.request === null) void readGit();
 	});
 	panel.git.watchTask((task) => {
+		pushing = busy && task?.kind === "push" ? task : null;
 		if (task === null && source.request === null) void readGit();
 	});
 	onDestroy(() => {
@@ -182,6 +189,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		busy = true;
 		problem = undefined;
 		problemFromGit = false;
+		pushFailed = false;
 		try {
 			await task();
 		} catch (error) {
@@ -197,8 +205,10 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		problem = undefined;
 		problemFromGit = false;
 		try {
+			// What the user typed or kept from an earlier result; not the prefill.
+			const hint = draftDirty ? `${title}\n\n${description}`.trim() : "";
 			({ title, description } = withIssue(
-				await panel.git.generateRequest(target.trim()),
+				await panel.git.generateRequest(target.trim(), hint),
 				panel.worktree.issue?.key,
 			));
 			draftDirty = true;
@@ -216,7 +226,12 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 			const state = await panel.git.state();
 			unpushed = state.upstream === null ? null : state.upstream.ahead;
 			if (unpushed === null || unpushed > 0) {
-				await panel.git.run({ kind: "push", force: false });
+				try {
+					await panel.git.run({ kind: "push", force: false });
+				} catch (error) {
+					pushFailed = true;
+					throw error;
+				}
 				const pushed = await panel.git.state();
 				unpushed = pushed.upstream === null ? null : pushed.upstream.ahead;
 			}
@@ -472,6 +487,16 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		},
 		get problem() {
 			return problem;
+		},
+		get pushing() {
+			return pushing;
+		},
+		get pushFailed() {
+			return pushFailed;
+		},
+		cancelPush: () => void panel.git.cancel().catch(fail),
+		async openTerminal() {
+			panel.terminals.show(await panel.terminals.create());
 		},
 		// The job whose log the agent was sent, until another is.
 		get sent() {

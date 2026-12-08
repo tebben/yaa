@@ -421,13 +421,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		report,
 		clear,
 	});
-	const requests = createRequests({
-		core,
-		projectOf: (worktree) =>
-			projects.projects.find((listed) =>
-				listed.worktrees.some(({ id }) => id === worktree),
-			),
-	});
+	const requests = createRequests({ core });
 	$effect.root(() => {
 		$effect(() => requests.sync(projects.projects));
 	});

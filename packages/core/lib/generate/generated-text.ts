@@ -79,7 +79,7 @@ export const createGeneratedText = ({
 			});
 			return unwrapReply(await complete(choice, prompt));
 		},
-		async changeRequest(dir: string, target: string) {
+		async changeRequest(dir: string, target: string, hint: string) {
 			const read = settings.parse(values());
 			const choice = read["generate.requestModel"];
 			if (choice === null) throw unpicked("change requests");
@@ -90,6 +90,7 @@ export const createGeneratedText = ({
 			const prompt = requestPrompt(read["generate.requestPrompt"], {
 				patches: splitPatch(work.patch),
 				subjects: work.subjects,
+				hint,
 			});
 			return requestText(await complete(choice, prompt));
 		},
