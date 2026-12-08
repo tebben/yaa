@@ -59,6 +59,21 @@ export const createContextMenus = (
 		},
 		// Once the chosen item has run, or the menu closed without one.
 		close,
+		// Opens the menu of what has focus, as the Menu key does, under it. In
+		// the editor and the terminal what has focus sits at the cursor.
+		openOnFocus() {
+			const on = document.activeElement;
+			if (!(on instanceof HTMLElement) || on === document.body) return;
+			const box = on.getBoundingClientRect();
+			on.dispatchEvent(
+				new MouseEvent("contextmenu", {
+					bubbles: true,
+					cancelable: true,
+					clientX: box.left,
+					clientY: box.bottom,
+				}),
+			);
+		},
 	};
 };
 

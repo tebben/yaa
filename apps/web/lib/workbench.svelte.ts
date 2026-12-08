@@ -445,6 +445,17 @@ export const createWorkbench = (core: CoreConnection) => {
 		keyGroups,
 	});
 	commands.register({ commands: leaderCommands(leader), keybindings: [] });
+	commands.register({
+		commands: [
+			{
+				id: "contextMenu.open",
+				title: "Open context menu",
+				category: "View",
+				run: contextMenus.openOnFocus,
+			},
+		],
+		keybindings: [],
+	});
 	const projectMenu = createProjectMenu(contextMenus.on);
 	const copy = (text: string) =>
 		client
