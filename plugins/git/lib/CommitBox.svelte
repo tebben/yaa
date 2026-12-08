@@ -1,15 +1,16 @@
 <script lang="ts">
+import Info from "@lucide/svelte/icons/info";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import Sparkles from "@lucide/svelte/icons/sparkles";
-import { IconButton, TextArea } from "@yaa/ui";
+import { Icon, IconButton, TextArea } from "@yaa/ui";
 import type { GitPanelController } from "./git-panel.svelte.ts";
 import PrimaryAction from "./PrimaryAction.svelte";
 
 // The commit message, with generating it inside, and the button under it, at
-// the panel's foot.
+// the panel's foot. What the button leads to, when its label does not say,
+// shows above the message, so the button stays in its place.
 let { git }: { git: GitPanelController } = $props();
-// With nothing to commit, the one button syncs with the remote instead.
-const commits = $derived(git.hasChanges || git.branch.step === undefined);
+const action = $derived(git.action);
 </script>
 
 {#snippet generate()}
@@ -26,15 +27,21 @@ const commits = $derived(git.hasChanges || git.branch.step === undefined);
 	/>
 {/snippet}
 
-<div class="commit">
+<div class="commit" {@attach git.attachMessage}>
+	{#if action.hint}
+		<p class="hint" title={action.hint}>
+			<Icon icon={Info} class="size-3.5" />
+			<span class="text">{action.hint}</span>
+		</p>
+	{/if}
 	<TextArea
 		aria-label="Commit message"
 		placeholder="Commit message"
 		readonly={git.generating}
-		action={commits ? generate : undefined}
+		action={action.kind === "commit" ? generate : undefined}
 		bind:value={() => git.message, (value) => (git.message = value ?? "")}
 	/>
-	<PrimaryAction {git} {commits} />
+	<PrimaryAction {git} />
 </div>
 
 <style>
@@ -45,5 +52,23 @@ const commits = $derived(git.hasChanges || git.branch.step === undefined);
 	gap: var(--spacing-2);
 	padding: var(--spacing-3);
 	border-top: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+}
+.hint {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--spacing-1_5);
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
+}
+.text {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+.hint :global(svg) {
+	flex: none;
+	margin-top: var(--spacing-0_5);
 }
 </style>

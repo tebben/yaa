@@ -1,9 +1,10 @@
 import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
+import { type SyncStep, syncStep } from "@yaa/contracts/branch-stage";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { UpdateMethod } from "@yaa/contracts/git";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { Repo } from "./repo.svelte.ts";
-import { type SyncStep, syncStep, updateChoices } from "./sync.ts";
+import { updateChoices } from "./sync.ts";
 
 export type Question = {
 	title: string;

@@ -77,14 +77,17 @@ export const createRepoState = (repository: Repository, refs: Refs) => {
 		if (!hasLocal && !hasUpstream) return null;
 		const useLocal =
 			!hasUpstream || (hasLocal && (await refs.contains(dir, local, upstream)));
-		const behind = await run(dir, [
+		const counts = await run(dir, [
 			"rev-list",
+			"--left-right",
 			"--count",
-			`HEAD..${useLocal ? local : upstream}`,
+			`HEAD...${useLocal ? local : upstream}`,
 		]);
+		const [ahead = 0, behind = 0] = counts.trim().split(/\s+/).map(Number);
 		return {
 			name: useLocal ? defaultBranch : `${remote}/${defaultBranch}`,
-			behind: Number(behind.trim()),
+			behind,
+			ahead,
 		};
 	};
 

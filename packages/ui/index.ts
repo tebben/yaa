@@ -40,6 +40,7 @@ export { default as Ribbon } from "./lib/Ribbon.svelte";
 export { clampSize, resizeKey } from "./lib/resize.ts";
 export { default as Segmented } from "./lib/Segmented.svelte";
 export { default as Select } from "./lib/Select.svelte";
+export { default as StageLine } from "./lib/StageLine.svelte";
 export { default as Switch } from "./lib/Switch.svelte";
 export { type NumberRange, stepNumber } from "./lib/step-number.ts";
 export { default as TabClose } from "./lib/TabClose.svelte";

@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { PanelProps } from "@yaa/plugin-api/ui";
+import { StageLine } from "@yaa/ui";
 import { untrack } from "svelte";
 import AbsenceCard from "./AbsenceCard.svelte";
 import ChecksSection from "./ChecksSection.svelte";
@@ -18,6 +19,9 @@ const absence = $derived(pr.source.absence);
 </script>
 
 <section class="pr" aria-label={pr.source.terms.singular}>
+	{#if pr.stage}
+		<StageLine stage={pr.stage} short={pr.source.terms.short} />
+	{/if}
 	{#if request}
 		<RequestHeader {request} />
 		<ChecksSection {pr} checks={request.checks} />

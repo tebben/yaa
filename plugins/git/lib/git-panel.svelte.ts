@@ -8,14 +8,17 @@ import type {
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { onDestroy, tick } from "svelte";
+import type { Attachment } from "svelte/attachments";
 import { SvelteSet } from "svelte/reactivity";
 import { createBranchActions, type Question } from "./branch-actions.svelte.ts";
 import { createBranchChanges } from "./branch-changes.svelte.ts";
 import { type ChangeRow, changeRows } from "./change-rows.ts";
 import { coalesce } from "./coalesce.ts";
 import { createConflictActions } from "./conflict-actions.svelte.ts";
+import { footAction } from "./foot-action.ts";
 import { createRepo } from "./repo.svelte.ts";
 import { createRowFocus, type RowId } from "./row-focus.svelte.ts";
+import { createStage } from "./stage.svelte.ts";
 import { createStashes, stashFileKey } from "./stashes.svelte.ts";
 
 const SECTIONS: readonly GitSection[] = ["staged", "unstaged"];
@@ -172,6 +175,12 @@ export const createGitPanel = (panel: PanelContext) => {
 	const repo = createRepo(panel, refresh);
 	const stashes = createStashes(panel, () => repo.state?.branch, fail);
 	const branch = createBranchActions({ panel, repo, ask, fail });
+	let messageBox: HTMLElement | undefined;
+	const progress = createStage({
+		panel,
+		state: () => repo.state,
+		changes: () => changes?.length,
+	});
 	const conflicts = createConflictActions({
 		panel,
 		repo,
@@ -452,6 +461,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		"git.stageAll": stageAll,
 		"git.branchChanges": branchChanges.toggle,
 		"git.commit": commit,
+		"git.compose": () => messageBox?.querySelector("textarea")?.focus(),
 		"git.generate": () => void generate(),
 		"git.toggleView": toggleTree,
 		"git.fetch": branch.fetch,
@@ -487,9 +497,32 @@ export const createGitPanel = (panel: PanelContext) => {
 		return () => cancel.dispose();
 	});
 
+	const action = $derived(
+		footAction({
+			stage: progress.stage,
+			sync: branch.step,
+			hasChanges: hasChanges(),
+			state: repo.state,
+			singular: progress.singular,
+		}),
+	);
+
 	return {
 		repo,
 		branch,
+		// Where the branch stands on its way to the default branch.
+		progress,
+		// The foot button's next step.
+		get action() {
+			return action;
+		},
+		// The commit message's box, which `git.compose` puts focus in.
+		attachMessage: ((element: HTMLElement) => {
+			messageBox = element;
+			return () => {
+				messageBox = undefined;
+			};
+		}) satisfies Attachment<HTMLElement>,
 		branchChanges,
 		openAnnotations,
 		conflicts,
