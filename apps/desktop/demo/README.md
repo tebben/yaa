@@ -15,6 +15,7 @@ features on. Break it as you like: `pnpm run dev --fresh` makes it again.
 | `docs/guide.md` | the Markdown read view and its outline |
 | `assets/pixel.png` | a binary file |
 | `assets/tree.png`, `assets/logo.svg` | images in the editor, and in a chat with the fake agent's `/images` |
+| Fake agent's `/markdown` | chat code wrapping, syntax colours, line numbers and copying; long lines, indentation and an unlabelled block |
 
 ## Flow
 

@@ -76,10 +76,37 @@ export const readMarkdownTurn = async (page: Connection, repo: string) => {
 	await waitFor(page, `${CHAT}.value === "/markdown "`);
 	await press(page, ENTER);
 	await waitFor(page, `(${DOCK}).querySelector("pre code span[style]")`);
+	await waitFor(page, SETTLED);
+	await waitFor(
+		page,
+		`[...(${DOCK}).querySelectorAll(".code-block")].length === 2 &&
+			[...(${DOCK}).querySelectorAll(".code-block")].every((block) =>
+				block.scrollWidth <= block.clientWidth &&
+				block.querySelector(".number") !== null
+			)`,
+	);
+	await evaluate(
+		page,
+		`(${DOCK}).querySelector('.code-block button[aria-label="Copy code"]').focus()`,
+		z.undefined(),
+	);
+	await press(page, ENTER);
+	await waitFor(
+		page,
+		`(${DOCK}).querySelector('.code-block button[aria-label="Copied"]')`,
+	);
+	await evaluate(
+		page,
+		`(${DOCK}).querySelector('button[aria-label^="Scroll to bottom"]')?.click()`,
+		z.undefined(),
+	);
+	await waitFor(
+		page,
+		`!(${DOCK}).querySelector('button[aria-label^="Scroll to bottom"]')`,
+	);
 	// A link that wraps over two lines has no centre to point at.
 	const path = `(${DOCK}).querySelector('a[href="src/greeting.ts"]')`;
 	await waitFor(page, path);
 	await evaluate(page, `${path}.click()`, z.undefined());
 	await waitFor(page, editorShows("hi"));
-	await waitFor(page, SETTLED);
 };
