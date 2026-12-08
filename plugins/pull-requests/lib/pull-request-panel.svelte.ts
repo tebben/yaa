@@ -2,7 +2,7 @@ import {
 	type Annotation,
 	isOpen as stillOpen,
 } from "@yaa/contracts/annotations";
-import { branchStage } from "@yaa/contracts/branch-stage";
+import { branchStage, commitLabel } from "@yaa/contracts/branch-stage";
 import { fixRequest, mergeBlocker } from "@yaa/contracts/change-requests";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { GitTask, RepoState } from "@yaa/contracts/git";
@@ -53,6 +53,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	// Where the branch stands, and how many files have uncommitted changes.
 	let repo = $state.raw<RepoState>();
 	let uncommitted = $state.raw<number>();
+	let staged = $state.raw(0);
 	let generating = $state(false);
 	let busy = $state(false);
 	let confirming = $state(false);
@@ -147,6 +148,9 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		}
 		if (changesResult.status === "fulfilled") {
 			uncommitted = changesResult.value.length;
+			staged = changesResult.value.filter(
+				(change) => change.staged !== null && change.staged !== "unmerged",
+			).length;
 		}
 		if (!composing) {
 			if (stateResult.status === "fulfilled" && problemFromGit) {
@@ -371,7 +375,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		if (stage.next === "commit" && (uncommitted ?? 0) > 0) {
 			return {
 				kind: "commit",
-				label: `Commit ${files(uncommitted ?? 0)}`,
+				label: commitLabel(staged, uncommitted ?? 0),
 				sync: undefined,
 			} as const;
 		}

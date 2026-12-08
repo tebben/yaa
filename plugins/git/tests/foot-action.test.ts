@@ -23,7 +23,8 @@ const action = (
 	footAction({
 		stage: branchStage({ state: repo, changes, request }),
 		sync: syncStep(repo),
-		hasChanges: changes > 0,
+		staged: 0,
+		changed: changes,
 		state: repo,
 		singular: "pull request",
 	});

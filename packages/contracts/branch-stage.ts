@@ -54,6 +54,19 @@ export const syncStep = (state: RepoState): SyncStep | undefined => {
 		: undefined;
 };
 
+const files = (count: number) => `${count} ${count === 1 ? "file" : "files"}`;
+
+// What committing takes, said on its button: the staged files, or with none
+// staged every changed file, which the commit stages first.
+export const commitLabel = (staged: number, changed: number): string => {
+	if (staged > 0) {
+		return staged < changed
+			? `Commit ${staged} staged ${staged === 1 ? "file" : "files"}`
+			: `Commit ${files(staged)}`;
+	}
+	return changed > 0 ? `Stage and commit ${files(changed)}` : "Commit";
+};
+
 // The steps from a worktree's first change to its end, in order.
 export const STAGE_STEPS = [
 	"commit",

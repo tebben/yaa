@@ -330,11 +330,25 @@ export const createGitPanel = (panel: PanelContext) => {
 			focusRow(at);
 		});
 	};
+	// With nothing staged, committing takes every change, as Stage all would;
+	// not while files are in conflict, which need settling first.
+	const unstagedFirst = () =>
+		ofSection("staged").length === 0 && conflicts.files.length === 0
+			? allPaths("unstaged")
+			: [];
+	const canCommit = () =>
+		!busy &&
+		message.trim() !== "" &&
+		(ofSection("staged").length > 0 || unstagedFirst().length > 0);
 	const commit = () => {
-		if (ofSection("staged").length === 0 || message.trim() === "") return;
+		if (!canCommit()) return;
+		const staging = unstagedFirst();
 		void run(async () => {
 			committing = true;
 			try {
+				if (staging.length > 0) {
+					await panel.git.change("stage", "unstaged", staging);
+				}
 				await panel.git.commit(message);
 				setMessage("", true);
 			} finally {
@@ -501,7 +515,8 @@ export const createGitPanel = (panel: PanelContext) => {
 		footAction({
 			stage: progress.stage,
 			sync: branch.step,
-			hasChanges: hasChanges(),
+			staged: ofSection("staged").length,
+			changed: changes?.length ?? 0,
 			state: repo.state,
 			singular: progress.singular,
 		}),
@@ -550,7 +565,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			return hasChanges();
 		},
 		get canCommit() {
-			return !busy && ofSection("staged").length > 0 && message.trim() !== "";
+			return canCommit();
 		},
 		get committing() {
 			return committing;

@@ -1,4 +1,8 @@
-import type { BranchStage, SyncStep } from "@yaa/contracts/branch-stage";
+import {
+	type BranchStage,
+	commitLabel,
+	type SyncStep,
+} from "@yaa/contracts/branch-stage";
 import type { RepoState } from "@yaa/contracts/git";
 
 export type FootAction = {
@@ -15,7 +19,9 @@ type FootInput = {
 	stage: BranchStage | undefined;
 	// What there is to push or pull, apart from the stage.
 	sync: SyncStep | undefined;
-	hasChanges: boolean;
+	// Files staged, and files with any change.
+	staged: number;
+	changed: number;
 	state: RepoState | undefined;
 	// The host's word for a request: "pull request".
 	singular: string;
@@ -24,29 +30,32 @@ type FootInput = {
 const commits = (count: number) =>
 	count === 1 ? "1 commit" : `${count} commits`;
 
-const COMMIT: FootAction = { kind: "commit", label: "Commit" };
-
 // The git panel's main button. With a stage it is the branch's next step, the
 // one the pull request panel offers too; without one, on the default branch
 // or a repository no connector serves, it commits or syncs as it always did.
 export const footAction = ({
 	stage,
 	sync,
-	hasChanges,
+	staged,
+	changed,
 	state,
 	singular,
 }: FootInput): FootAction => {
+	const commit: FootAction = {
+		kind: "commit",
+		label: commitLabel(staged, changed),
+	};
 	if (stage === undefined) {
-		return hasChanges || sync === undefined
-			? COMMIT
+		return changed > 0 || sync === undefined
+			? commit
 			: { kind: sync.kind, label: sync.label, sync };
 	}
 	switch (stage.next) {
 		case "commit":
-			return COMMIT;
+			return commit;
 		case "sync":
 			return stage.sync === undefined
-				? COMMIT
+				? commit
 				: { kind: stage.sync.kind, label: stage.sync.label, sync: stage.sync };
 		case "request": {
 			const upstream = state?.upstream ?? null;

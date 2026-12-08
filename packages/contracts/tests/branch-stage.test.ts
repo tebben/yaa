@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { branchStage, syncStep } from "../branch-stage.ts";
+import { branchStage, commitLabel, syncStep } from "../branch-stage.ts";
 import type { RepoState } from "../git.ts";
 
 const state: RepoState = {
@@ -136,5 +136,16 @@ describe("branchStage", () => {
 				},
 			}),
 		).toBeUndefined();
+	});
+});
+
+describe("commitLabel", () => {
+	it("says what the commit takes: the staged files, or every change", () => {
+		expect(commitLabel(2, 2)).toBe("Commit 2 files");
+		expect(commitLabel(1, 4)).toBe("Commit 1 staged file");
+		expect(commitLabel(2, 4)).toBe("Commit 2 staged files");
+		expect(commitLabel(0, 4)).toBe("Stage and commit 4 files");
+		expect(commitLabel(0, 1)).toBe("Stage and commit 1 file");
+		expect(commitLabel(0, 0)).toBe("Commit");
 	});
 });
