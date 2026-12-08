@@ -1,6 +1,6 @@
 # 0014 ACP coverage of Copilot CLI and Claude Code
 
-Status: decided, 2026-11-26. M0 spike, branch `spike/acp` (probe scripts in `spikes/acp/`, kept for reference, not merged).
+Status: decided, 2026-11-26. The MCP count is superseded by `0040-switching-mcp-servers-and-skills.md`. M0 spike, branch `spike/acp` (probe scripts in `spikes/acp/`, kept for reference, not merged).
 
 Context: the chat header, the generated-text setting and the provider capabilities depend on what each agent exposes over ACP (`docs/spec/05-agents-chat.md`). The spike drove both agents from a raw JSON-RPC client over stdio and logged every message.
 

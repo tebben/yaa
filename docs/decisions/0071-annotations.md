@@ -1,6 +1,6 @@
 # 0071 Annotations: anchoring, old lines and writing them
 
-Status: decided, 2026-11-30.
+Status: decided, 2026-11-30. Within a review, sending queues instead of being refused (`0092-reviews-with-an-agent.md`); queue ownership changed in `0110-core-prompt-queue.md`.
 
 Context: `0050-core-owns-annotations.md` leaves open which text an annotation's lines are found in, how they are found again, where they are placed in a view whose text differs from it, how one is written in the editor, and what sending does while the chat is busy.
 

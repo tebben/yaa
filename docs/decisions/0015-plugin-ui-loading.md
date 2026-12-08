@@ -1,6 +1,6 @@
 # 0015 Plugin UI loading, styles and hot reload
 
-Status: decided, 2026-11-26. M0 spike, branch `spike/plugin-ui` (code in `spikes/plugin-ui/`, kept for reference, not merged).
+Status: decided, 2026-11-26. The rejection of production compilation is superseded by `0078-plugin-build-in-the-installed-app.md`. M0 spike, branch `spike/plugin-ui` (code in `spikes/plugin-ui/`, kept for reference, not merged).
 
 Context: plugin UI must run on the app's single Svelte runtime, get styles the app's Tailwind build does not contain, and reload in dev mode without restarting the app (`docs/spec/03-plugins.md`, `0005-plugin-hot-reload-dev-only.md`). The spike built a small Electron app with a hardened renderer (context isolation, sandbox, CSP), a `ui` package with a button, and a plugin with a `.svelte` panel and a `.svelte.ts` controller. It ran in dev mode (Vite dev server, plugin host as a `utilityProcess` with a watcher) and in prod mode (Vite build served over a custom protocol, prebuilt plugin).
 

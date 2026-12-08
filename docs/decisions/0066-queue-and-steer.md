@@ -1,6 +1,6 @@
 # 0066 Queued messages and steering
 
-Status: decided, 2026-11-29.
+Status: decided, 2026-11-29. The UI-owned queue is superseded by `0110-core-prompt-queue.md`; steering and keys remain.
 
 Context: the chat refused to send while a turn ran and left the draft in the prompt (`docs/spec/05-agents-chat.md`). The user asked for queued messages and steering. ACP has no way to send a message into a running turn.
 

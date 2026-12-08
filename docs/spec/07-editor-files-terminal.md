@@ -1,10 +1,8 @@
-<!-- Part of the yaa spec. Imported from the planning doc; this repo is now the source of truth. -->
-
 ## Editor, files and terminal
 
 Lands in: M3.
 
-**Editor**
+### Editor
 
 - Monaco, themed from the tokens, with language services for JSON only (`docs/decisions/0030-editor-monaco.md`). Highlighting comes from the TextMate grammars chat uses, among them Svelte, Vue, Astro, TSX, JSX and TOML; JSON is highlighted by its service, and a language without such a grammar by Monaco (`docs/decisions/0056-textmate-highlighting.md`). Monaco takes text only: a file that is not UTF-8, or over 10 MB, does not open in it.
 - A PNG, JPEG, GIF, WebP or AVIF file of at most 10 MB opens as its image, fitted into the panel and never enlarged, and follows the file on disk. The image zooms from fit up to 3200% and pans: Ctrl wheel or a trackpad pinch zooms around the pointer; dragging, or the wheel while the image overflows, pans. Image keys, which a text field does not take: `+` and `-` zoom, `0` fits, `1` shows 100%, and `H`, `J`, `K` and `L` pan while the image overflows the panel. Double-click toggles between fit and 100%. A small overlay shows the zoom level with Fit and 100% buttons. Above 400% pixels are drawn as squares. Each image opens fitted, and a file that changes on disk keeps its zoom. An SVG opens as the image its current text draws, unsaved edits included, and Ctrl Shift V or the icon ribbon switches to editing it; opening it at a line edits it.
@@ -24,11 +22,11 @@ Lands in: M3.
 - Line numbers count from the cursor's line by default, which shows its own number, so vim counts such as 5j read off the gutter; the `editor.lineNumbers` setting switches to absolute numbers or none.
 - The editor's settings page (`11-platform-services.md`) sets its font (empty follows the app's code font), font size, line height, ligatures, line wrap (at the panel edge by default; off, or at a column, are the other choices) and its column, line numbers, whitespace, whether tabs wrap, the current line's highlight, minimap, sticky scroll, indent guides, coloured bracket pairs, scrolling past the last line, indentation (detected, tab size, spaces), the cursor's style, blinking and movement, smooth scrolling and vim keys. A change applies to open editors at once.
 
-**File path matching**
+### File path matching
 
 Go to file, the files filter and chat's file mentions rank paths the same way. The typed characters must appear in order in the path, case and spaces ignored. Best first: the file name, with or without its extension; the start of the name; an unbroken piece of the name; of the path; characters spread over the name; over the path. Among spread matches, runs and word starts (after `/`, `.`, `-`, `_`, a space or a capital) rank higher. Equals go shorter path first.
 
-**Go to file**
+### Go to file
 
 A popup over the active worktree, part of the editor plugin, laid out as Text search below.
 
@@ -46,7 +44,7 @@ A popup over the active worktree, part of the editor plugin, laid out as Text se
 - The preview, as in Text search, shows the selected file from its start.
 - Arrow down, Ctrl J or Ctrl N and Arrow up, Ctrl K or Ctrl P move the selection, wrapping. Enter or a double click closes the popup and opens the file in the editor; a click selects. Ctrl D and Ctrl U scroll the preview half a page.
 
-**Text search**
+### Text search
 
 A popup over the active worktree, part of the editor plugin, which owns Monaco (`03-plugins.md`, Overlays; look in `docs/design/ui.md`). It adds no panel.
 
@@ -83,7 +81,7 @@ A popup over the active worktree, part of the editor plugin, which owns Monaco (
 
 - The query, the toggles and the selected match are kept per worktree in plugin storage, as they change. Reopening shows them with the query selected, so typing replaces it, runs the search again, and selects the same path and line if it is still there.
 
-**Files panel**
+### Files panel
 
 - A tree of the active worktree, folders first, with vertical indent guide lines under expanded folders and navigable with arrow or vim keys: Down or J and Up or K move, Right or L expands a folder and then steps into it, Left or H collapses it or steps out, and Enter opens: a folder expands or collapses, a file opens in the editor (see Editor above). Folders show only their chevron by default; `files.showFolderIcons` on the Files settings page adds a folder icon beside it.
 - Sticky folders, as in VS Code: when an open folder's row scrolls off the top while some of its contents are still in view, a copy of the row stays at the top, below the rows of the folders it sits in. At most 7 are held, and never more than half the list's height. As a folder's last row scrolls up, its held row moves up with it. Clicking a held folder closes it and leaves its own row where the held one was. A row that takes focus scrolls clear of the held ones.
@@ -93,17 +91,17 @@ A popup over the active worktree, part of the editor plugin, which owns Monaco (
 - Files carry git status decorations: M modified, A added, R renamed, U untracked, ! conflicted. A folder with changes in it has a dot, coloured as VS Code colours the folder, by the change in it that comes first in this order: conflicted, deleted, modified, renamed, added, untracked. Deleted files are not listed.
 - New file or folder (N), rename (R or F2) and delete (D or Delete) are in the palette and the leader menu. Y copies the selected row's path in the worktree and Shift Y its full path, as in the git panel. New and rename ask for the path in the worktree, so a rename can move; a new path that ends with `/` makes a folder, and the button says whether a file or a folder will be made; folders the path needs are made. Delete asks for confirmation and removes a folder with everything in it. Nothing is written over, and a path that leaves the worktree or touches `.git` is refused. Once the change is done focus goes to the list, unless the user moved it elsewhere while the change ran.
 
-**Terminal**
+### Terminal
 
 - Terminals open from the palette or a key, as tabs in the terminal panel's header, one or more per worktree, each running the user's shell (`$SHELL`, or `/bin/sh`) with the worktree as its first directory. A tab shows the program in the foreground, and the folder when that is not the worktree's. A shell gets the app's environment without Electron's and yaa's own variables, with `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=yaa` and `YAA_WORKTREE_INDEX` (see `02-worktrees.md`).
-- A panel that opens with no terminal makes one. A terminal closes with its tab, by command, or when its shell exits; closing it ends its program without asking. Closing the panel, or switching worktrees, leaves the terminals running. Finishing a worktree or removing its project ends them.
+- A panel opened without a terminal creates one. Closing its tab, running the close command or the shell exiting closes it and ends its program without asking. Closing the panel or switching worktrees leaves terminals running; finishing a worktree or removing its project ends them.
 - Keys: Ctrl backquote goes to the terminal and Ctrl Shift backquote opens a new one, both going to the panel, in whichever view has it; Ctrl PageDown and Ctrl PageUp go to the next and previous terminal; Ctrl Shift W closes it; Ctrl Shift C copies the selection and Ctrl Shift V pastes. Clear terminal, from the palette or its context menu, clears the scrollback. In insert mode every other key goes to its program, except the ones the app keeps (see Keyboard model in `01-ui-layout-theming.md`).
 - A focused terminal is in insert mode or normal mode, as a text field is edited or parked:
   - In normal mode no key reaches the program and every key acts as it would on any panel, the leader included. The `inputFocus` context key does not hold, and the cursor is hollow.
   - Focus landing on the terminal by a focus or tab key is in normal mode. Enter or I goes to insert mode, as does a click. Focus terminal, New terminal and a command that shows a terminal to type in, such as sign-in, start in insert mode.
   - Escape leaves insert mode and does not reach the program. Shift Escape sends the program an Escape and stays in insert mode (`docs/decisions/0055-terminal-escape.md`).
 - Core owns the PTYs, so they keep running when the user switches worktrees or the plugin host restarts. The panel renders with xterm.js and its WebGL addon, drawing without WebGL where there is none; core runs the PTYs with node-pty. Both sit behind one terminal interface in the plugin API (see `03-plugins.md`), so the emulator can change later. Ghostty's libghostty-vt was evaluated and deferred until a maintained browser renderer exists on its 1.x ABI (`docs/decisions/0017-terminal-xterm-first.md`).
-- Core keeps a headless mirror of each terminal with the same engine, so a reloaded renderer or a second window re-attaches to the current screen and the last 5000 lines of scrollback. The mirror answers a program's queries while no view is attached.
+- Core keeps a headless mirror of each terminal using the same engine. A reloaded renderer or second window reattaches to the current screen and last 5000 scrollback lines; the mirror answers program queries while no view is attached.
 - Core also opens terminals that run a worktree's setup and teardown and an agent's login command instead of a shell. While a task command runs, input reaches it and Ctrl C cancels it. Once a worktree's setup ends, whether it succeeded or failed, its terminal keeps its screen and hands over to the user's shell in the worktree's folder and becomes a normal terminal from then on, unless stopped by settling, finishing, closing the terminal or quitting (`docs/decisions/0093-setup-terminal-hands-over-to-shell.md`). Teardown and sign-in terminals keep their screen until closed, do not outlive the app, and stay on a settled worktree.
 - A program that writes faster than its output is shown is paused, and resumed once the views and the mirror have caught up (`docs/decisions/0033-terminal-flow-and-input.md`).
 - The terminals of a worktree and each one's working directory are stored, so after a restart they open there with a new shell and an empty screen; a directory that is gone gives way to the worktree's folder. The directory is read from `/proc`, so a system without it opens them in the worktree's folder.

@@ -1,14 +1,14 @@
 # Implementation plan
 
-Order matters. Each milestone ends on something usable and has an exit check: what you can do at the end, and which targets from `docs/spec/12-stack-packaging.md` are measured. Milestones are ordered, not dated. M0 answers the riskiest questions before M1 builds the plugin API. The plugin API is public and unstable until 1.0.0 and grows with the built-in plugins that use it (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`). Each spec section says which milestone it lands in; build nothing from a later milestone early. Details of each area live in `docs/spec/`.
+Milestones are ordered, not dated. Each has an exit check and may measure targets in `docs/spec/12-stack-packaging.md`. Each spec section names its milestone; do not build later items early. The plugin API is public and unstable until 1.0.0 (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`). Completed steps below remain as references; current requirements live in `docs/spec/`.
 
 ## Where we stand
 
-Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 8 are done. M5 is under way: reviews are built, apart from the items listed under M5. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward.
+Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 8 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward.
 
 Next: M4 step 9 (exit check).
 
-## Before M0: repo foundation (do first, no feature code)
+## Before M0: repo foundation (done)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
 2. Add Zod 4 to `contracts` for runtime schemas (`docs/decisions/0013-zod-schemas.md`).
 3. Run the `setup-ts-deep-modules` skill from `.claude/skills/` (dependency-cruiser, entry points only, `lint:boundaries`), and write our own `setup-svelte-structure` skill (thin `.svelte`, `.svelte.ts` controllers, pure `.ts`, `lint:svelte-size`). See `docs/spec/13-repo-conventions.md`.
@@ -18,7 +18,7 @@ Next: M4 step 9 (exit check).
 
 Exit: `pnpm install && pnpm run check` passes on a clean clone and in CI, and a deliberate boundary violation, an unexplained `@ts-ignore` and a spec section without `Lands in:` each make it fail.
 
-## M0: spikes (answer the risky questions; write each result to `docs/decisions/`)
+## M0: spikes (done)
 Rules for every spike:
 - One spike per agent session, on its own `spike/<name>` branch. Spike code never merges; only the decision file and the spec edits it causes land on `main`.
 - Time box: half a day of agent work. When the box runs out, write down what is known and what is not, and decide from that.
@@ -114,9 +114,9 @@ Build order, one pull request each. A step can start once the steps it names und
 Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitLab, see their CI state, and see the worktree's tokens and agent time in the overview after it is removed.
 
 ## M5: reviews, workflows and notifications
-Reviews with an agent first (`docs/spec/14-review.md`, `docs/decisions/0092-reviews-with-an-agent.md`): branch changes, annotations with authors and threads, the review with its agent tools, a new Review panel as the report (replacing the M3 annotations list), and publishing to the change request with reviewers' comments brought in. Then the workflow engine in core with durable state, manual triggers and the runs panel, then event and sensor triggers, HITL and auto steps, guardrails for unattended runs, notifications. The "review a PR" workflow starts a review with a step instead of a prompt of its own.
+Reviews with an agent come first (`docs/spec/14-review.md`, `docs/decisions/0092-reviews-with-an-agent.md`), followed by the workflow engine in core with durable state, manual triggers and the runs panel, then event and sensor triggers, HITL and auto steps, guardrails for unattended runs, and notifications. The "review a PR" workflow starts a review with a step instead of a prompt of its own.
 
-Reviews are built: branch changes (including untracked files) with the `base` annotation source; annotation authors, threads, file and change anchors and the dismissed state, with their migration; the review store, the review tools on the `yaa` MCP server, `review.prompt`, the start card with model picker and `yaa` server toggle, and entry points from the overview's requests panel and the pull request panel (including Review first before creating a PR); the Review panel with its keys, the editor's cards, `]a`/`[a` in vim, Ask from the editor and git panel, the report in the editor's read view, and Generate for the publish summary; publishing through `sc.submitReview` and `sc.replyToThread` on GitHub, GitLab (draft notes) and the fake connector, and reviewers' comments as annotations; incremental re-review of commits and files changed since the last reviewed commit; reproducible evidence on findings and automatic fix verification after Send to fix; suggested reading order in the panel and report; agent-drafted replies and fixes for reviewers' threads with user approval; and independent second-opinion reviews with agreed-finding markers. The smoke test covers reviewing a branch, opening the report, fixing and verifying findings, reviewing a request from the overview, dismissing, asking and publishing to the fake connector.
+Reviews are built, including agent tools, the Review panel and report, publishing, incremental re-review, fix verification and second opinions. See `docs/spec/14-review.md` for the features. The smoke test covers reviewing a branch, opening the report, fixing and verifying findings, reviewing a request from the overview, dismissing, asking and publishing to the fake connector.
 
 Exit: review a pull request from the overview with an agent against its issue, go through its findings in the panel and the editor, have the agent fix one, and publish a review with two inline comments; then the "review a PR" example workflow runs from a manual trigger and survives an app restart while waiting for approval.
 

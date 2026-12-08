@@ -7,7 +7,7 @@ Each open question becomes a spike or a decision file in this folder. When one i
 - **Workflow format:** declarative YAML or JSON with a service-call escape hatch (proposed), or TypeScript. Decide before the workflows plugin starts.
 - **Unattended runs:** which steps may be `auto` without a human, in particular push and MR creation. The proposed guardrails are in `docs/spec/10-workflows.md`.
 - **Other platforms:** when macOS and Windows builds start, and who tests them.
-- **Reviews** (`docs/spec/14-review.md`, proposed):
+- **Reviews** (`docs/spec/14-review.md`):
   - Whether a review keeps rounds (what was published when, and what the next review changed), or only the latest state with a published link per finding.
   - How much of the base diff `review_context` hands the agent itself, against the agent running `git diff` on its own, for agents that read slowly through tools.
 

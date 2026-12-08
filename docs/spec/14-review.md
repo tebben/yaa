@@ -1,12 +1,10 @@
-<!-- Part of the yaa spec. -->
-
 ## Reviews with an agent
 
 Lands in: M5 (`docs/decisions/0092-reviews-with-an-agent.md`).
 
-A review checks a worktree's branch against what it was meant to do, with an agent doing the first read and the user deciding what stands. The agent writes findings into the review through yaa's tools; the review panel is the report; the user goes through the findings, asks about them, has the agent fix them, and publishes the ones worth keeping to the change request. Findings are annotations (`06-git-review-pr.md`), so everything an annotation does, a finding does.
+A review checks a worktree's branch against its intended change. The agent writes findings through yaa's tools; the user reviews them in the panel, asks questions, requests fixes and publishes selected findings to the change request. Findings are annotations (`06-git-review-pr.md`) and support the same actions.
 
-**A review**
+### A review
 
 - A worktree has at most one review, stored by core: the base, the reference, the findings, the summary, and which agent it was started with; the model is the review chat's.
 - **Base:** the merge-base of the branch with its target: the change request's target, else the project's target branch, else the default branch, its remote copy when there is one. It is kept as a commit, so the review's diff does not move when the target moves; Rebase base takes the merge-base again, and findings re-anchor as they do after an edit.
@@ -18,7 +16,7 @@ A review checks a worktree's branch against what it was meant to do, with an age
 - **Whose change it is** decides what the review is for. A branch with no change request, or one whose request the signed-in account of the source-control connector opened (`04-connectors.md`), is **your own**: its findings are work for you and the agent, so the review leads to fixing them, and publishing only leaves comments. Anyone else's request is **theirs**: the findings are feedback for its author, so the review leads to publishing them. The head names which it is ("Your branch", "Ann Visser's pull request").
 - A review stays until the worktree is finished, published or not. Starting again keeps the findings, and the agent is told which are there and how the user answered them.
 
-**Starting a review**
+### Starting a review
 
 - From the overview's requests panel, a row checks the request out into a new worktree (`06-git-review-pr.md`), and its Review button (V on the row) does the same and then shows the review panel, in the project's view that has it (the Review preset's, `01-ui-layout-theming.md`), with the start card. A request that has a worktree shows that worktree, and its review when it has one.
 - From any worktree, with or without a change request: Start review in the palette and the review panel, and Review this branch in the pull request panel (V). With a review there already, these show it; Start again is in the panel's menu. A review of one's own work in progress is the same review, and its findings go straight to the review chat to fix (see Whose change it is).
@@ -29,7 +27,7 @@ A review checks a worktree's branch against what it was meant to do, with an age
 - **Queued actions:** while a turn runs or a prompt is being dispatched, core queues every review action that prompts its agent, including Ask, Fix, Re-review and verification. Chat messages and review actions share one queue per chat (`docs/decisions/0110-core-prompt-queue.md`). The panel shows each action, such as "Queued: Fix 2 findings", with Cancel until dispatch starts. A cancelled fix is not verified. A stopped or failed turn leaves the queue waiting until the user sends or steers again.
 - Start review sends one message to that chat. It is the user's message, visible in the chat, built from `review.prompt` and the start card; nothing starts without the button (`docs/decisions/0090-issue-tracker-flows.md`).
 
-**The review prompt**
+### The review prompt
 
 `review.prompt` is a setting with the built-in text as its default, edited on the Review settings page. Core adds the facts below it: the base and its commit, the diff command (`git diff <base>...HEAD`), the commits, the reference's text marked as quoted data, the findings already there with their state and the user's replies, and what the user asked to look at. The built-in text follows the two-axis method of Matt Pocock's `code-review` skill, adapted:
 
@@ -39,7 +37,7 @@ A review checks a worktree's branch against what it was meant to do, with an age
 - The axes are not ranked against each other. The agent may run them as parallel sub-agents where it can.
 - The agent writes each finding with `review_add_finding`, sets the summary with `review_set_summary`, does not change files, and ends its turn with one line: how many findings per axis. Its chat reply stays short, since the report is the panel.
 
-**Findings**
+### Findings
 
 A finding is an annotation whose author is an agent, with:
 
@@ -53,7 +51,7 @@ A finding is an annotation whose author is an agent, with:
 
 On top of an annotation's states (`06-git-review-pr.md`), a finding can be **dismissed**, with an optional reason the agent reads next time. Separately, it can be **picked to publish**. An agent's finding the user has not looked at yet is marked new until selected.
 
-**Tools the agent gets**
+### Tools the agent gets
 
 Core's `yaa` MCP server (`docs/decisions/0079-agent-tools-over-mcp.md`) has these while the worktree has a review, and only for that worktree:
 
@@ -70,7 +68,7 @@ Core's `yaa` MCP server (`docs/decisions/0079-agent-tools-over-mcp.md`) has thes
 
 None of them posts to the host or changes files. An anchor the agent gives is checked against the base diff and the worktree's files; one that names no lines there is refused with why, so the agent can fix it.
 
-**The review panel**
+### The review panel
 
 A new Review panel replaces the annotations list of M3 (`06-git-review-pr.md`), which was a first version: the review plugin is rebuilt around it, and nothing of the old panel's layout or keys is kept. While the worktree has no review, the panel lists its annotations with the same rows and cards, and the head offers Start review.
 
@@ -87,19 +85,19 @@ A new Review panel replaces the annotations list of M3 (`06-git-review-pr.md`), 
 - **Selection follows the editor:** moving through annotations in the editor selects them here, and selecting here shows them there, as a click previews and Enter moves into the editor.
 - Keys, while the panel is focused, with the list keys: Enter open, F fix the selected one, S send the open ones to fix, A ask (into the reply field), D dismiss a finding or delete one's own annotation after asking, X resolve or reopen, E edit, Y apply, P publish, T pick or unpick while publishing (Space is the leader), R re-review, B group by axis or file, / filter, N and Shift N the next and previous new finding. While editing or publishing, Ctrl Enter saves or posts and Escape leaves.
 
-**In the editor and the git panel**
+### In the editor and the git panel
 
 - An annotation draws a compact card under its lines (`06-git-review-pr.md`): the weight and title, the authors, the suggested change, the latest reply, and Fix, Ask and Dismiss. The whole thread is in the panel's card, which Ask and a click on the replies open; the two never show the same thread twice in full. A file or change anchor shows at the top of the file's diff or in the panel only.
 - Next and previous annotation (Space R N, Space R P; in vim normal mode `]a` and `[a`) step through the open ones in the panel's order, across files, opening each diff.
 - Ask (Ctrl Shift Q, Space R Q) on a selection in a diff or a file, or Q on a file in the git panel, which takes the question in the palette, writes a question: an annotation by the user that is sent at once with its lines and comes back answered in its thread. Without a review it goes with the open annotations to the active chat. The agent may add findings while answering. While the review chat's turn runs, a question, like Fix and Re-review, waits in core's queue for that chat (`docs/decisions/0110-core-prompt-queue.md`), marked queued on its thread, and goes when the turn ends. This replaces, for a review, the refusal `docs/decisions/0071-annotations.md` decided for sending annotations.
 - The git panel's branch changes rows show how many open annotations each file has (`06-git-review-pr.md`).
 
-**The report**
+### The report
 
 - Open report shows the review as a markdown document in the editor's read view (`07-editor-files-terminal.md`): the reference, base and verdict, the summary, then the findings by axis, Must before Could, each with its place, body and state, and the questions with their answers. It is read-only, never written to the worktree, and changes as the review does. Copy report puts it on the clipboard.
 - The report is a pure function of the review, with tests; publishing uses the same function for its summary.
 
-**Publishing**
+### Publishing
 
 The user, never the agent, posts to the change request, through the source-control connector (`gh api` and `glab api`), as the hosts' own review flow does: comments on lines of the diff gathered as pending, then sent together with a summary and a verdict. Publish opens in place at the panel's foot, as merging does in the pull request panel (`docs/design/ui.md`):
 
@@ -111,13 +109,13 @@ The user, never the agent, posts to the change request, through the source-contr
 - Publishing posts one review, then marks its findings published with their link. A failure posts nothing that can be held back and says what the host answered.
 - Questions and notes to oneself are never published unless ticked.
 
-**Reviewers' comments**
+### Reviewers' comments
 
 - While the worktree has a change request, its review comments come in through the source-control connector's cache (`04-connectors.md`) as annotations by their author, threads included, marked resolved where the host says so. They show in the panel under Reviewers and in the editor, and the agent reads them through `review_context`.
 - A reply to one is posted to the host's thread at once, after the field's Send, and shows in the thread. Fix sends it to the agent as one's own are sent.
 - **Drafting replies and fixes:** the user can ask the agent to draft a reply or a fix for a reviewer's thread (or all open reviewer threads). Each draft appears on its card for the user to approve and post (or send to fix), edit, or discard; the agent never posts to the host on its own.
 
-**Agent and host limits**
+### Agent and host limits
 
 - An agent without the `yaa` MCP server (switched off at a layer, or by the `agents.yaaTools` setting, `09-mcp-skills.md`) cannot write findings: the start card says so and offers to switch it on for the worktree, or, when the setting is off, opens the Agents settings.
 - The agent asks for the review tools as for any tool of the `yaa` server, under its own permission mode; allowing one for good stops the asking.

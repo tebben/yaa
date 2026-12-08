@@ -1,6 +1,5 @@
 # Decisions
 
-One file per decision or spike result, named `NNNN-title.md` with a number no other file has, with status and date, context, decision and consequences, in a few lines. How to add one: `docs/rules/docs.md`.
+Decision and spike records preserve the choice and its context; they are not a current feature specification. Start with the owning spec in `docs/README.md`, then read a linked decision when its rationale or history is needed. Check its status and text for later decisions that replace all or part of it.
 
-- `open-questions.md`: what is still open, and what has been closed with links to the decision files.
-- Decided: see the numbered files in this folder.
+Each numbered file has a unique `NNNN-title.md` name, status, date, context, decision and consequences. How to add one: `docs/rules/docs.md`. `open-questions.md` lists unresolved and closed questions.

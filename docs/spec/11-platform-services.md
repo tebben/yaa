@@ -1,5 +1,3 @@
-<!-- Part of the yaa spec. Imported from the planning doc; this repo is now the source of truth. -->
-
 ## Sessions, persistence and recovery
 
 Lands in: M1 for the database, migrations and the event log; M2 for the rest.
@@ -37,7 +35,7 @@ Lands in: M3 for text search; search across transcripts, annotations and runs: L
 
 Lands in: M3.
 
-Parallel worktrees will conflict. The git plugin handles them, with merge, rebase, stash and resolving with an agent (`06-git-review-pr.md`), and the editor merges the files (`07-editor-files-terminal.md`).
+The git plugin handles conflicts, merge, rebase, stash and resolving with an agent (`06-git-review-pr.md`); the editor merges files (`07-editor-files-terminal.md`).
 
 ## First run and environment check
 

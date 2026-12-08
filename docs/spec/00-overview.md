@@ -1,12 +1,10 @@
-<!-- Part of the yaa spec. Imported from the planning doc; this repo is now the source of truth. -->
-
 ## Overview
 
 Lands in: M1; the goals and working principles guide every milestone.
 
 A keyboard-first desktop IDE where every unit of work is a git worktree with its own agent chat, diff review, terminal and usage counter. The core stays small; almost everything else (git panel, PR/MR, Jira, chat extras) is a plugin built on the same API that third parties and agents use.
 
-**Goals**
+### Goals
 
 - Fast: the UI never blocks on agents, git or the network; panel and worktree switches feel instant.
 - Keyboard-navigable everywhere, with an optional vim layer, but a graphical grid UI and not a TUI.
@@ -14,13 +12,13 @@ A keyboard-first desktop IDE where every unit of work is a git worktree with its
 - Simple and beautiful: a small set of design tokens and a small set of reusable components.
 - Extensible: plugins add panels, header and footer items, commands, settings, connectors and agent providers, expose functions to other plugins, and can be written by an agent and hot-reloaded.
 
-**Non-goals for v1**
+### Non-goals for v1
 
 - Not a VS Code replacement: no debugger, no VS Code extension compatibility, no language features beyond what Monaco provides.
 - No hosted service: everything runs locally.
 - No custom agent: the app drives existing agents, GitHub Copilot CLI and Claude Code first, then Pi and Hermes.
 
-**Working principles**
+### Working principles
 
 - Iterative: ship a thin vertical slice first (see `docs/plan.md`), then widen.
 - No duplication: one primitive per job, composed upward; extract on the second use.
@@ -54,7 +52,7 @@ flowchart LR
 - **Agents and terminals:** core spawns, supervises and talks to every agent process and PTY, one agent per chat session, started in its worktree directory. A provider plugin supplies detection, spawn configuration and capability data, but never holds the process or the ACP connection. A plugin host crash therefore leaves running agents and terminals untouched. Electron's main process only creates the window, forks the core and plugin host, hands out ports, and shows the system dialogs only it can open, such as the folder and file pickers, when the core asks.
 - **Contracts:** one typed protocol package shared by the UI, the core and the plugin API. Every message, plugin manifest and settings file has a runtime schema in this package, and the core validates input from the renderer, plugins and disk against it. TypeScript types are inferred from the schemas, so there is one definition per message.
 
-**Transport (decided, see `docs/decisions/0018-core-transport-messageport.md`)**
+### Transport (decided, see `docs/decisions/0018-core-transport-messageport.md`)
 
 The core can run shell commands, so the channel to it must not be open to other local processes or to web pages.
 

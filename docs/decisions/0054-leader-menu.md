@@ -1,6 +1,6 @@
 # 0054 Leader menu: key sequences after a leader key
 
-Status: decided, 2026-11-28. Panel toggle keys and the V group are superseded by `docs/decisions/0069-views.md`.
+Status: decided, 2026-11-28. Terminal Escape is superseded by `0055-terminal-escape.md`; panel toggle keys and the V group by `docs/decisions/0069-views.md`.
 
 Context: every command with a key needs a modifier combination or a single key inside one panel, and there are few left that Monaco, the terminal and the desktop do not use. A leader menu, as which-key in LazyVim, gives room for grouped keys that show themselves.
 

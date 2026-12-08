@@ -2,7 +2,7 @@
 
 Status: decided, 2026-11-26.
 
-Context: `docs/spec/02-worktrees.md` puts a project's setup and teardown steps in project settings or in a project file that may be committed. Project settings arrive in M6, and the steps are needed in M2. The file's place and format, and which copy of it counts, had to be chosen.
+Context: `docs/spec/02-worktrees.md` puts setup and teardown steps in project settings or a committable project file. The steps are needed in M2, before project settings in M6. The file's location, format and authoritative copy were open.
 
 Decision:
 - `.yaa/worktree.json`, plain JSON as in `0020-settings-files-json.md`.

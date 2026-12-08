@@ -1,6 +1,6 @@
 # 0034 The chat panel: a plugin, its libraries and the agent API
 
-Status: decided, 2026-11-26. The pickers for model, effort and mode no longer use the palette (`0062-chat-composer-menus.md`).
+Status: decided, 2026-11-26. The theme choice is superseded by `0056-textmate-highlighting.md`; the pickers for model, effort and mode no longer use the palette (`0062-chat-composer-menus.md`).
 
 Context: M2 step 6 replaces the placeholder chat panel. `docs/spec/03-plugins.md` makes chat a plugin, which needs agent sessions in the plugin API, and the transcript needs markdown, highlighting, diffs and virtualization (`docs/spec/05-agents-chat.md`).
 

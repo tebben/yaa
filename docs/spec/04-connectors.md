@@ -1,5 +1,3 @@
-<!-- Part of the yaa spec. Imported from the planning doc; this repo is now the source of truth. -->
-
 ## Connectors
 
 Lands in: M4: GitHub, GitLab and Jira Cloud.
@@ -13,7 +11,7 @@ A connector gives the app and its plugins signed-in access to one service, so no
 - **Settings page:** a Connectors page lists every connector the loaded plugins contribute, grouped by category, each Connected (with the account and, for a CLI, its hosts), Signed out, Not installed or Not working (with what is wrong), with its version and a sign-in or sign-out button. It checks them when it opens, and one again by its button, as the Agents page does.
 - **Polling:** there are no webhooks for a local app, so connectors poll. Core keeps one cache per repository and connector that every panel, chip and badge reads, so two views of the same request cost one call. Only what is on screen is polled: the open worktree's request fast while its checks run, the others slowly, with backoff on errors and when the service reports a rate limit.
 
-**Per-project configuration**
+### Per-project configuration
 
 Each project keeps its connector choices in the database until project settings land in M6 and take them over (`11-platform-services.md`). They are edited on the project's page in the settings screen, under Projects, where each project has one (`11-platform-services.md`):
 
@@ -35,28 +33,28 @@ A tracker's panels are its own plugin's: Jira's and GitHub's issues differ too m
 | `resolveId(input)` | turn `123` into `PROJ-123` using the project prefix |
 | `getIssue(id)` | key, title, description, state, assignee and link |
 
-**Issue on a worktree**
+### Issue on a worktree
 
 A worktree started from an issue knows it: core stores the tracker, key, title and link with the worktree, never in the repository. The worktree's issue panel shows it, and the worktree opens with that panel in view; a footer chip with the key and the start of the title brings the panel back into view; the worktree's row in the left menu and in the overview names the key; a generated change request names it (`05-agents-chat.md`), and `@issue` in the chat's composer attaches it to a message: key, title, description and link (`05-agents-chat.md`).
 
-**Issue details**
+### Issue details
 
 An issue in the tracker's overview opens its details in a modal over the overview: a click on its row or card, or Enter on it. Vertical list keys snap to each row's primary open action, and `H` and `L` move onto a row's secondary buttons (such as the worktree button) and across board columns; only the worktree button starts or opens a worktree. The modal is 720px wide and at most 80% of the window high, its body scrolling with `J`, `K`, `Ctrl D`, `Ctrl U`, `G G` and `Shift G`, with `H` and `L` reaching adjacent controls; `Escape` parks a focused text field or closes the modal when not editing, returning focus to the row (`docs/decisions/0112-generic-keyboard-navigation.md`, updating `docs/decisions/0108-issue-details-and-actions.md`). It stays open on its issue while a change made in it takes the issue off the list. It shows what the worktree's issue panel shows and has the same actions, with New worktree or Open and the branch as its primary button in place of sending to a chat, which the overview has none of. Both have, in order: the summary (state, title, key, author and age), the facts that change in place, the description and comments with a comment box, and a foot with the primary button and icon buttons (`docs/decisions/0108-issue-details-and-actions.md`).
 
-**Flows**
+### Flows
 
 - From the tracker's overview panel: filter or search issues, read one's details, then start a worktree from its row or its details.
 - From the palette, New worktree from issue: enter a ticket id or key; the connector resolves and reads the issue, and the naming step opens for it. One that is not found is reported and nothing is created.
-- The naming step lets the user type a branch name directly (`02-worktrees.md`). Only when the project has enabled automatic branch name generation does it ask the model (using the project's model and prompt overrides, or the defaults in Generated text) to write a branch name from the issue's key, title and description; the user can edit or accept it with Enter, or type their own name at any time.
+- The naming step accepts a typed branch name and, when enabled for the project, offers a generated one (`02-worktrees.md`).
 - There is no automatic first prompt: the app has no default agent to start. The composer's `@issue` attaches the issue, and the issue panel's button sends it to the active chat (`docs/decisions/0090-issue-tracker-flows.md`).
 - yaa does not move an issue's status by itself. Moving a ticket to In progress when its worktree starts, or to In review when its request opens, is a workflow (`10-workflows.md`).
 
-**GitHub and GitLab issues**
+### GitHub and GitLab issues
 
 - Overview panel: open issues by default, closed ones on a toggle, filtered by text (key, title, labels, assignee and author) and by the label or assignee clicked on a row, with counts of open and closed. It lists the 50 latest of the chosen state and filters those; the counts are the host's. A row is one line: state, key, title, labels, assignee and the worktree button.
 - Worktree issue panel and details: the issue with its comments; the assignee, picked from the people the repository's issues can be given to, or nobody; the labels, each removed with its button and added from the repository's labels (GitLab's first 100 of each); buttons to comment, close or reopen and edit the title and description, which are markdown; and in the panel, one that sends the issue to the active chat.
 
-**Jira**
+### Jira
 
 - Overview panel: the issues the project's keys, parent or JQL select, as a list or as a board. The board groups those results into a column per status, in Jira's status-category order (to do, in progress, done); it does not read a Jira board's own columns or swimlanes. A project with no keys, parent or JQL is asked to choose them, since Jira refuses a query with no condition. The panel reads the latest 100 tickets once and filters them itself: by text, and by an assignee chosen from the people the scope's tickets are given to, and by the type or sprint clicked on a ticket. A button in the bar opens the project's settings, where the keys, parent and JQL are. One strip of status chips shows the counts and switches each status off or on in both views; the done category starts off. The view chosen is kept. A list row is one line: type, key, title, sprint, assignee, status and the worktree button.
 - Worktree ticket panel and details: the ticket with its description and comments; its status, moved through the transitions Jira allows; its assignee, searched for among the people it can be given to; its priority, from those the ticket's edit screen allows; its sprint and labels; buttons to comment and to change the title; and in the panel, one that sends the ticket to the active chat. Jira Cloud's description and comments are Atlassian Document Format, which the connector converts to markdown when it reads them, so the panel shows them read-only; editing it waits for a converter both ways (Later). Comments are written as plain text.

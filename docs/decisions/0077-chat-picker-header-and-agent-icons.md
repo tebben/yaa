@@ -2,7 +2,7 @@
 
 Status: decided, 2026-11-30.
 
-Context: the new-chat provider list rendered plain stacked buttons with no keyboard navigation, the chat header showed both a chat title chevron and a separate agent name next to an always-visible `+` button, and switching chats still opened the command palette rather than a menu like the composer's pickers.
+Context: the new-chat provider list was plain stacked buttons without keyboard navigation. The chat header showed a title chevron and a separate agent name beside an always-visible `+`; switching chats opened the palette rather than a menu like the composer's pickers.
 
 Decision:
 - **Menu-styled new-chat picker.** Starting a chat renders a centred `overlay` card in the chat panel with `Menu`-style selectable rows (agent icon, name, subtitle and mono version or sign-in cue), `j`/`k` and arrow navigation via `panel.list`, `Enter` to activate and `Escape` to return to the active chat when one exists.
