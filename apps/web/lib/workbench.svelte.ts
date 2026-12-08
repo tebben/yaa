@@ -498,6 +498,7 @@ export const createWorkbench = (core: CoreConnection) => {
 				command: "project.remove",
 				title: "Remove from the list",
 				group: "remove",
+				danger: true,
 			},
 			{
 				menu: "worktree",
@@ -516,6 +517,7 @@ export const createWorkbench = (core: CoreConnection) => {
 				command: "worktree.finish",
 				title: "Finish…",
 				group: "finish",
+				danger: true,
 			},
 		],
 	});

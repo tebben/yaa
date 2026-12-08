@@ -20,7 +20,11 @@ export const createContextMenus = (
 ) => {
 	const claims = new WeakMap<Event, Claim>();
 	let closing: (() => void) | undefined;
+	// What the open menu is on, marked with `data-menu-target`.
+	let marked: HTMLElement | undefined;
 	const close = () => {
+		marked?.removeAttribute("data-menu-target");
+		marked = undefined;
 		const done = closing;
 		closing = undefined;
 		done?.();
@@ -55,6 +59,10 @@ export const createContextMenus = (
 			closing = options.close;
 			const items = menu(location, options.keys?.() ?? {});
 			if (items.length === 0) close();
+			else if (options.mark !== false) {
+				marked = element;
+				element.setAttribute("data-menu-target", "");
+			}
 			return items;
 		},
 		// Once the chosen item has run, or the menu closed without one.

@@ -66,6 +66,7 @@ export const createEditorMenu = ({
 				target = undefined;
 			},
 			keys,
+			mark: false,
 		}),
 		// The menu of the markdown read view.
 		markdown: ((element) =>
@@ -77,6 +78,7 @@ export const createEditorMenu = ({
 					target = undefined;
 				},
 				keys,
+				mark: false,
 			})(element)) satisfies Attachment<HTMLElement>,
 		commands: {
 			// The selected code or text.

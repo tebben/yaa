@@ -210,7 +210,8 @@
 				"menu": "files.file",
 				"command": "files.delete",
 				"title": "Delete…",
-				"group": "edit"
+				"group": "edit",
+				"danger": true
 			},
 			{
 				"menu": "files.folder",
@@ -246,7 +247,8 @@
 				"menu": "files.folder",
 				"command": "files.delete",
 				"title": "Delete…",
-				"group": "edit"
+				"group": "edit",
+				"danger": true
 			}
 		],
 		"panels": [

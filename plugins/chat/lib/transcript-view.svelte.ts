@@ -197,6 +197,7 @@ export const createTranscriptView = ({
 		// selection in it, or else of the last one on screen; none on an entry
 		// that is not a message.
 		menu: panel.contextMenu("chat.message", {
+			mark: false,
 			open: (event) =>
 				aimAt(
 					entryOf(event.target instanceof Node ? event.target : undefined) ??

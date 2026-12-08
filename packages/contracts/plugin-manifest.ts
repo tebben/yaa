@@ -95,6 +95,8 @@ export const menuItem = z.strictObject({
 	when: z.string().min(1).exactOptional(),
 	// Items of one group stand together; a line parts them from the next.
 	group: z.string().min(1).exactOptional(),
+	// Whether it deletes or discards something, which shows in red.
+	danger: z.boolean().exactOptional(),
 });
 
 // Where a section sits in the left rail: above the spacer with Projects, or

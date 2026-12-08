@@ -303,7 +303,8 @@
 				"command": "review.dismiss",
 				"title": "Delete…",
 				"when": "review.yours",
-				"group": "edit"
+				"group": "edit",
+				"danger": true
 			},
 			{
 				"menu": "review.annotation",

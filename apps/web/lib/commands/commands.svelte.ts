@@ -291,7 +291,7 @@ export const createCommands = ({
 		// The items of the context menu at `location`, opened where `at` adds
 		// to the context keys or overrides them, such as the row it opened on:
 		// those whose command can run there, the app's first. Each shows its
-		// command's first key.
+		// command's first key that is not a leader sequence.
 		menu(location: string, at: Context = {}): ContextMenuItem[] {
 			const now = { ...context(), ...at };
 			return contributions.flatMap((entry) =>
@@ -305,13 +305,18 @@ export const createCommands = ({
 					) {
 						return [];
 					}
-					const [key] = keymap.keysFor(command.id);
+					// A key pressed from where the menu is; a leader sequence is the
+					// leader menu's to show.
+					const key = keymap
+						.keysFor(command.id)
+						.find((one) => !one.startsWith(`${leader} `));
 					return [
 						{
 							label:
 								item.title ?? command.label?.() ?? command.title ?? command.id,
 							...(key === undefined ? {} : { keys: keyParts(key) }),
 							group: item.group,
+							danger: item.danger,
 							run: command.run,
 						},
 					];

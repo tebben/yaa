@@ -244,6 +244,7 @@ export const createTerminalPanel = (panel: PanelContext) => {
 		mount,
 		// The terminal's context menu, on the screen around it.
 		menu: panel.contextMenu("terminal.screen", {
+			mark: false,
 			keys: () => ({
 				"terminal.selection":
 					selected !== undefined && view(selected).selection() !== "",

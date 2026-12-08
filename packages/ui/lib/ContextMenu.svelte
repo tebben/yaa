@@ -7,7 +7,8 @@ import { arrowLikeKeys } from "./menu-keys.ts";
 // Actions on what it wraps, from a right click, or the Menu key or Shift F10
 // on what has focus inside it. `items` is asked as the menu opens, with the
 // event, after the elements inside had it, so they can say what it opened on.
-// With no items no menu opens. A line parts items of different groups. J and
+// With no items no menu opens. A line parts items of different groups, and a
+// dangerous item is red. J and
 // K, Ctrl N and Ctrl P move like the arrows, as in the app's lists. Once it
 // closes, focus goes back to where it was, then the chosen item runs, then
 // `onclose`.
@@ -73,11 +74,21 @@ let chosen: ContextMenuItem | undefined;
 				<ContextMenu.Item
 					disabled={item.disabled ?? false}
 					onSelect={() => (chosen = item)}
-					class="flex h-row cursor-pointer items-center justify-between gap-4 rounded-chip px-2 text-text-soft outline-none data-disabled:cursor-default data-disabled:text-text-muted data-highlighted:bg-selection data-highlighted:text-text"
+					class={[
+						"flex h-row cursor-pointer items-center justify-between gap-4 rounded-chip px-2 outline-none data-disabled:cursor-default data-disabled:text-text-muted data-highlighted:bg-selection",
+						item.danger
+							? "text-tone-red"
+							: "text-text-soft data-highlighted:text-text",
+					]}
 				>
 					{item.label}
 					{#if item.keys}
-						<span class="text-xs text-text-muted">{item.keys.join(" ")}</span>
+						<!-- As key caps are spaced, without the caps. -->
+						<span class="inline-flex gap-1 text-xs text-text-muted">
+							{#each item.keys as key, index (index)}
+								<span>{key}</span>
+							{/each}
+						</span>
 					{/if}
 				</ContextMenu.Item>
 			{/each}

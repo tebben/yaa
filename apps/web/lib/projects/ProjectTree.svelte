@@ -52,6 +52,7 @@ const place = $derived(projects.place);
 					"yaa-row group flex h-control items-center gap-1.5 pr-2.5 pl-1",
 					overview && "yaa-row-selected",
 				]}
+				{@attach menu.project(project.id)}
 			>
 				<button
 					type="button"
@@ -68,7 +69,6 @@ const place = $derived(projects.place);
 					title={project.path}
 					aria-current={overview || undefined}
 					data-focus-entry={overview ? "" : undefined}
-					{@attach menu.project(project.id)}
 					onclick={() => projects.go({ project: project.id })}
 				>
 					{#if folderIcons}

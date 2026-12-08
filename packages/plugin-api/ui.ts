@@ -633,12 +633,15 @@ export type MenuContext = Readonly<
 // thing becomes the one its commands act on, as their keys do: the element
 // takes focus, unless focus is in it already, then `open` runs with the event,
 // for what focus does not say, such as the message of a transcript. `close`
-// runs once the chosen item has run, or the menu closed without one.
+// runs once the chosen item has run, or the menu closed without one. While
+// the menu is open the element shows that it is the menu's, unless `mark` is
+// false, as for an area such as a code editor whose selection says it.
 export type ContextMenuOptions = {
 	// Context keys that say what it opened on, read once `open` has run.
 	keys?: () => MenuContext;
 	open?: (event: MouseEvent) => void;
 	close?: () => void;
+	mark?: boolean;
 };
 
 // What every view a plugin draws gets for the checkout it works in, whatever

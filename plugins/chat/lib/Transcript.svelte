@@ -126,6 +126,8 @@ $effect(() => view.scrolls(follow));
 
 .entry {
 	padding: var(--spacing-1_5) var(--spacing-4);
+	/* For the line round it while its context menu is open. */
+	border-radius: var(--radius-panel);
 	user-select: text;
 }
 

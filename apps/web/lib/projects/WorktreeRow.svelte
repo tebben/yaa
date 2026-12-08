@@ -53,6 +53,7 @@ let {
 		"yaa-row group flex h-control items-center gap-1.5 pr-2.5",
 		selected && "yaa-row-selected",
 	]}
+	{@attach menu}
 >
 	<button
 		type="button"
@@ -65,7 +66,6 @@ let {
 		disabled={busy || onselect === undefined}
 		aria-current={selected || undefined}
 		data-focus-entry={selected ? "" : undefined}
-		{@attach menu}
 		onclick={onselect}
 	>
 		<BranchGraph {last} {busy} state={state ?? "idle"} />

@@ -488,7 +488,8 @@
 				"menu": "git.change",
 				"command": "git.discard",
 				"title": "Discard…",
-				"group": "discard"
+				"group": "discard",
+				"danger": true
 			},
 			{
 				"menu": "git.commit",
