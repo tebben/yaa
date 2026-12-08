@@ -36,6 +36,7 @@ Read `docs/README.md` first; it says which doc wins and where each topic lives.
 - Plugins: docs/rules/plugins.md
 - Testing: docs/rules/testing.md
 - Docs, specs and decisions: docs/rules/docs.md
+- Commits and PRs: docs/rules/commits.md
 
 ## Change style
 - Smallest change that leaves the design right. If the existing structure does not fit the task, refactor it first, in its own commit, then build on it. Never patch around it: no special-case flags or parameters for one caller, no copied code, no shims, no casts, `any` or suppression comments to quiet the checker.

@@ -99,6 +99,7 @@ The repo's own `AGENTS.md` at the root is the current version; edit it there rat
 - `plugins.md`: manifest fields, contribution points, tokens only, dispose everything registered, expose functions as services.
 - `testing.md`: tests import entry points only; test pure logic, contracts and the workflow engine, not components or wiring; use a fake agent, not a real one; the default check runs only the changed packages. See Testing strategy below.
 - `docs.md`: how specs, decisions and the plan are changed. This file exists before the foundation.
+- `commits.md`: conventional commit format for pull request titles and direct pushes to `main`. CI checks pull request titles, and the pre-push hook checks commits pushed directly to `main`.
 - Commits: conventional commit messages and small commits. A change is done when `check` passes: lint, typecheck (`tsc` for `.ts`, `svelte-check` for `.svelte`, since `tsc` does not read Svelte files), boundaries, Svelte size warning, unit tests.
 - Biome's support for `.svelte` files is partial and depends on the version; what the installed version lints and formats is in `docs/rules/svelte.md`.
 - Rules that agents tend to bend are enforced by `check`, not only written down. Lint fails on explicit `any`, on non-null assertions, and on suppression comments (`biome-ignore`, `@ts-ignore`, `@ts-expect-error`) that give no reason. The mapping to Biome, TypeScript and the repo scripts, and what stays review-only, is in `docs/rules/typescript.md`.

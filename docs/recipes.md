@@ -37,7 +37,7 @@ The files each common change touches, in the order to write them. The rules in `
 - The flow's module in `apps/desktop/scripts/smoke/`, with the shared actions from `page.ts`, called from `apps/desktop/scripts/smoke.ts`.
 
 ## A release
-1. Merge release-please's pull request, "chore(main): release X.Y.Z". The version and `CHANGELOG.md` come from the squash titles since the last release, so write them as conventional commits.
+1. Merge release-please's pull request, "chore: release X.Y.Z". The version and `CHANGELOG.md` come from the commit titles on `main` since the last release, so write pull request titles and direct commits as conventional commits (`docs/rules/commits.md`).
 2. Its checks start only with a `RELEASE_PLEASE_TOKEN` secret; without one, close and reopen the pull request.
 3. `release.yml` builds, attaches and publishes. If a job fails, rerun the failed jobs: the draft release waits.
 

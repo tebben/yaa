@@ -12,6 +12,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 		echo "Pre-push: check out the commit being pushed before pushing." >&2
 		exit 1
 	fi
+	if [ "$remote_ref" = "refs/heads/main" ]; then
+		node scripts/check-commit-msg.ts --main-push "$remote_sha" "$local_sha" </dev/null
+	fi
 	check=true
 done
 
