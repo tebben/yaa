@@ -1,5 +1,3 @@
-<!-- Part of the yaa spec. Imported from the planning doc; this repo is now the source of truth. -->
-
 ## Sessions, persistence and recovery
 
 Lands in: M1 for the database, migrations and the event log; M2 for the rest.
@@ -37,7 +35,7 @@ Lands in: M3 for text search; search across transcripts, annotations and runs: L
 
 Lands in: M3.
 
-Parallel worktrees will conflict. The git plugin handles them, with merge, rebase, stash and resolving with an agent (`06-git-review-pr.md`), and the editor merges the files (`07-editor-files-terminal.md`).
+The git plugin handles conflicts, merge, rebase, stash and resolving with an agent (`06-git-review-pr.md`); the editor merges files (`07-editor-files-terminal.md`).
 
 ## First run and environment check
 
@@ -83,7 +81,7 @@ Core, plugin host, agent protocol and workflow logs go to one place with levels 
 
 ## Plugin API versions and licence
 
-Lands in: M6.
+Lands in: M6 for the licence allow-list (notices from M3); Later (1.0.0) for plugin API version checks (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`).
 
 - The manifest declares the plugin API version it targets, and the plugin manager refuses or warns on a mismatch. It also checks the Svelte version a plugin was built with (see `03-plugins.md`). Plugins are installed by placing a folder in the plugin directory; there is no marketplace.
 - The app sends no telemetry. The licence is MIT (`docs/decisions/0001-licence-mit.md`). Third-party licences are collected into a generated notices file that ships with the app (from M3, with the packages), and CI fails when a dependency has a licence outside an allow-list (MIT, ISC, BSD, Apache-2.0, OFL for fonts).

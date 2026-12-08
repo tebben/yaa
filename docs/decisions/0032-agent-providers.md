@@ -1,6 +1,6 @@
 # 0032 Agent providers and the Claude Code adapter
 
-Status: decided, 2026-11-26.
+Status: decided, 2026-11-26. The adapter distribution choice is superseded by `0058-claude-adapter-download.md`.
 
 Context: M2 step 5 adds the provider contribution point (`docs/spec/05-agents-chat.md`). Open were how a provider says what to start, how the Claude Code adapter reaches the user's machine, where the sign-in state comes from, and how the fake agent fits the same interface.
 

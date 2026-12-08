@@ -1,6 +1,6 @@
 # 0062 The chat's options are menus on the composer
 
-Status: decided, 2026-11-29.
+Status: decided, 2026-11-29. Named provider modes, chat switching and the separate effort button when a model is present are superseded by `0075-default-permission-mode.md`, `0077-chat-picker-header-and-agent-icons.md` and `0096-a-shorter-composer.md`, respectively.
 
 Context: the chat panel redesign (M3 step 16) follows a mockup the user approved. Choosing a model, effort or mode opened the command palette, which is far from the button that shows the choice, and a header line repeated what the buttons show. The agents say more about a value than its name: Claude Code describes each model, Copilot CLI adds a cost multiplier (`_meta.copilotUsage`, `15x`).
 

@@ -1,6 +1,6 @@
 # 0011 Plugin API: public, unstable until M6
 
-Status: decided, 2026-11-26.
+Status: superseded by `0114-plugin-api-unstable-until-1-0.md`; decided 2026-11-26.
 
 Context: the API is shaped by the built-in plugins as they are written, so early versions will be wrong in places. Agents writing plugins tend to work around missing API instead of asking for it.
 

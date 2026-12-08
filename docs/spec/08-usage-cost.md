@@ -1,5 +1,3 @@
-<!-- Part of the yaa spec. Imported from the planning doc; this repo is now the source of truth. -->
-
 ## Usage tracking
 
 Lands in: M4.

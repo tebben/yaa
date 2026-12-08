@@ -1,6 +1,6 @@
 # 0061 Generated text: core runs one-shots, the user picks the model
 
-Status: decided, 2026-11-29.
+Status: decided, 2026-11-29. The typed-text hint is superseded by `0098-typed-text-instructs-the-commit-message.md`.
 
 Context: M3 step 6 builds generated text (`0007-generated-text-model.md`). The spec gave each provider an optional `complete(prompt, model)`, but core already holds every ACP session and a provider only says how to start its agent.
 

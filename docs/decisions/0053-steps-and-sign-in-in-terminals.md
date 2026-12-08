@@ -1,6 +1,6 @@
 # 0053 Setup, teardown and sign-in run in terminals
 
-Status: decided, 2026-11-28. Supersedes `0023-setup-output-and-sign-in-before-the-terminal.md`.
+Status: decided, 2026-11-28. Supersedes `0023-setup-output-and-sign-in-before-the-terminal.md`. Setup terminal lifetime is superseded by `0093-setup-terminal-hands-over-to-shell.md`.
 
 Context: M3 step 4 moves setup and teardown output and agent sign-in into the app's terminals, which so far ran only the user's shell and closed when it exited (`0033-terminal-flow-and-input.md`).
 

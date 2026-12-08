@@ -1,12 +1,12 @@
 # yaa docs
 
-Read this first. Authority order when sources disagree:
+Read this first, then the rule and spec files for the task; do not read every spec by default. Spec subsections have headings so you can jump to the relevant topic. Authority order when sources disagree:
 1. `docs/rules/*.md` (code conventions)
 2. `docs/spec/*.md` (what we build and why)
 3. `docs/design/ui.md` + `tokens.json` (how it looks)
 4. `docs/design/mockups/` (a guide only, not a pixel spec)
 
-`docs/plan.md` says what to do in what order. `docs/decisions/` records choices and spike results. If you change behaviour, update the spec file in the same change. How to change or add specs and decisions: `docs/rules/docs.md`. Domain terms: `docs/glossary.md`. Which files a common change touches: `docs/recipes.md`.
+`docs/plan.md` starts with current progress and the next step; completed milestone steps remain for references. `docs/decisions/README.md` indexes decisions and `docs/decisions/open-questions.md` lists unresolved choices. If you change behaviour, update the owning spec in the same change. How to change specs and decisions: `docs/rules/docs.md`. Domain terms: `docs/glossary.md`. Files a common change touches: `docs/recipes.md`.
 
 ## Spec index
 | File | Topic |
@@ -25,6 +25,6 @@ Read this first. Authority order when sources disagree:
 | spec/11-platform-services | sessions, permissions, notifications, search, settings, logs |
 | spec/12-stack-packaging | stack, performance, Linux packaging |
 | spec/13-repo-conventions | repo layout, Svelte structure, AGENTS.md, testing |
-| spec/14-review | reviews with an agent: findings, the report, publishing (proposed) |
+| spec/14-review | reviews with an agent: findings, the report, publishing |
 
 Milestones are in `docs/plan.md`.

@@ -1,6 +1,6 @@
 # 0002 Package manager and runtime: pnpm and Node
 
-Status: decided, 2026-11-26.
+Status: decided, 2026-11-26. Native modules do not need Electron rebuilds (`0019-native-modules-node-sqlite.md`).
 
 Context: the backend ships inside Electron, which runs Node. Native modules such as node-pty and the SQLite binding are rebuilt for Electron's Node.
 

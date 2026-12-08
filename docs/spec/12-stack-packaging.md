@@ -1,14 +1,12 @@
-<!-- Part of the yaa spec. Imported from the planning doc; this repo is now the source of truth. -->
-
 ## Tech stack and performance
 
 Lands in: M1; targets measured from M1 on.
 
-The UI stack is decided; the rest is proposed and confirmed in milestones 0 and 1.
+Choices and their status:
 
 | Layer | Choice | Status |
 | --- | --- | --- |
-| Desktop shell | Electron, so Chromium renders the same on every OS | proposed |
+| Desktop shell | Electron, so Chromium renders the same on every OS | in use since M1 |
 | UI | Svelte 5, Bits UI, Tailwind | decided |
 | Dock grid | `dockview-core` behind our own Svelte adapter (`docs/decisions/0016-dock-grid-dockview.md`) | decided |
 | Editor | Monaco | decided |
@@ -21,19 +19,19 @@ The UI stack is decided; the rest is proposed and confirmed in milestones 0 and 
 | Packaging | electron-builder, released through GitHub Actions and release-please | decided |
 | Lint, format, tests | Biome, `tsc` (TypeScript 6, since `svelte-check` 4 does not support 7), `svelte-check`, Vitest | in use since the repo foundation |
 
-**Tooling and assets (proposed)**
+### Tooling and assets
 
 - **Package manager and runtime:** pnpm workspaces and Node (`docs/decisions/0002-pnpm-and-node.md`).
 - **SQLite binding (decided):** Node's built-in `node:sqlite` in Electron's Node, imported only by the core's storage module (`docs/decisions/0019-native-modules-node-sqlite.md`).
 - **Native modules (decided):** node-pty is the only one. Native dependencies must be N-API, so they load in Electron without `@electron/rebuild`; electron-builder's rebuild step is off. pnpm's `allowBuilds` lists `node-pty` and `electron`. node-pty compiles on install, which needs python3, make and a C++ compiler.
 - **Bundled binaries (decided):** ripgrep, from `@vscode/ripgrep`, whose platform packages are optional dependencies that hold a prebuilt binary and run no install script; the x64 Linux one is ripgrep 15.0.0, statically linked. The core bundle leaves the package external, so it finds the binary in `node_modules` (`docs/decisions/0045-bundled-ripgrep.md`).
 - **Icons:** `@lucide/svelte`, the Svelte 5 build of Lucide (ISC license), imported per icon so unused icons are tree-shaken. Plugins use the same set through `ui`.
-- **Fonts:** bundled with the app, not fetched, so the app works offline: Geist Sans for the interface and Geist Mono for code and the terminal. Geist is free and open source under the SIL Open Font License, so it can be bundled and redistributed. The variable fonts come from `@fontsource-variable/geist` and `@fontsource-variable/geist-mono`, whose stylesheets name the families `Geist Variable` and `Geist Mono Variable`; the official `geist` package is built for Next.js and does not export its font files. The icons of Nerd Fonts, which shell prompts and terminal programs print, come from the bundled Symbols Nerd Font Mono (`docs/decisions/0035-nerd-font-symbols.md`), a fallback after Geist Mono. The font family is a theme token, so a theme can change it. Icons and fonts ship with their licence files.
+- **Fonts:** bundled for offline use: Geist Sans for the interface and Geist Mono for code and terminal, redistributable under the SIL Open Font License. The variable fonts come from `@fontsource-variable/geist` and `@fontsource-variable/geist-mono`, whose stylesheets name them `Geist Variable` and `Geist Mono Variable`; the official `geist` package targets Next.js and does not export fonts. Bundled Symbols Nerd Font Mono supplies icons printed by shell prompts and terminal programs, as a fallback after Geist Mono (`docs/decisions/0035-nerd-font-symbols.md`). A theme token sets the font family. Icons and fonts ship with their licence files.
 - **Platform:** x64 Linux only for now; arm64 is out of scope.
 
 A Rust backend is not needed: the work is waiting on agents, git and the network. Rust enters only as a native module or sidecar if a measured bottleneck appears, for example file watching on very large repositories.
 
-**Performance targets**
+### Performance targets
 
 These are proposed targets, measured from milestone 1 on. The smoke test (`docs/spec/13-repo-conventions.md`) reports all four on every run and fails only when a step fails, since shared CI runners are too noisy to gate on (`docs/decisions/0022-smoke-test.md`). The window counts as interactive once the dock is on screen, which the renderer marks as `yaa:interactive`. A worktree switch counts from the key to the frame that shows the other worktree's grid with its chat, open editor tab and terminal (`docs/decisions/0042-m2-measurements.md`, `docs/decisions/0083-m3-measurements.md`), and chat streaming by the frames dropped while the fake agent streams a long reply.
 
@@ -44,7 +42,7 @@ These are proposed targets, measured from milestone 1 on. The smoke test (`docs/
 | Command palette open | under 50 ms |
 | Chat streaming | batched to one render per animation frame, no dropped frames |
 
-**Techniques**
+### Techniques
 
 - Virtualize long lists: transcripts, file trees, Git's changes, diffs, issue lists. Lists of rows use `VirtualRows` from `@yaa/ui/scroll`, and their keys move focus by the rows' order, not by the rows on screen (`docs/decisions/0099-virtual-file-and-change-lists.md`).
 - Highlight lazily and off the critical path, with a plain-text fallback for large files.

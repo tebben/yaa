@@ -1,6 +1,6 @@
 # 0030 The editor: Monaco in a plugin, and what the plugin API gained
 
-Status: decided, 2026-11-26.
+Status: decided, 2026-11-26. The grammar choice is superseded by `0056-textmate-highlighting.md`.
 
 Context: the editor (M3 step 2) is the first plugin with a large UI library, tabs in place of a panel title, files opened by other plugins, and state that must survive a restart.
 

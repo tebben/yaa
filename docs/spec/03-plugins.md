@@ -1,12 +1,10 @@
-<!-- Part of the yaa spec. Imported from the planning doc; this repo is now the source of truth. -->
-
 ## Plugin system
 
-Lands in: M1 for the host and the first contribution points; the API grows through M4 and is frozen in M6 (`docs/decisions/0011-plugin-api-unstable-until-m6.md`). Hot reload, the user's plugins and the agent-authoring tools: M3.
+Lands in: M1 for the host and the first contribution points; the API grows with new features and is frozen at 1.0.0 (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`). Hot reload, the user's plugins and the agent-authoring tools: M3.
 
 Core provides the shell and a set of registries. Every feature, including the git panel, chat, files, terminal, GitHub and Jira, is a plugin that uses the same public API, so third-party and agent-written plugins have the same power as built-in ones. Trust model for v1: plugins run with full user permissions, like VS Code extensions, and declare what they use in the manifest for transparency; per-plugin permission prompts can be added later.
 
-**Package**
+### Package
 
 A plugin is a folder with a manifest (`plugin.json`: id, version, activation events, contributions, dependencies on other plugins) and up to three entry modules: a backend module that runs in the plugin host process, a UI module of Svelte components loaded in the renderer, and, for an agent provider, an agent module that core runs as a process of its own. Plugins import shared UI primitives from the app's design system so they match the look.
 
@@ -20,7 +18,7 @@ A plugin is a folder with a manifest (`plugin.json`: id, version, activation eve
 - Built-in plugins live in `plugins/` and are built with the app. The user's plugins live in `plugins/` in the data folder, as sources the app builds (`docs/decisions/0078-plugin-build-in-the-installed-app.md`). Core reads both folders at start, built-ins first. A plugin whose manifest has any problem, an id taken by an earlier plugin or a `when` that does not parse included, is not loaded, and the problems are logged.
 - Besides what the app shares with it at run time (`svelte` and `@yaa/ui`), a user's plugin can import `@yaa/plugin-api`, `@yaa/contracts`, `@yaa/commands`, `@yaa/syntax` and `@lucide/svelte`, with what those depend on, such as `zod`. Other packages come from a `node_modules` of its own.
 
-**Contribution points**
+### Contribution points
 
 | Point | What a plugin adds |
 | --- | --- |
@@ -37,7 +35,7 @@ A plugin is a folder with a manifest (`plugin.json`: id, version, activation eve
 | Editor extensions | Monaco decorations, gutter actions, widgets |
 | Menus | items of context menus (`menus`): one of the plugin's commands at a location, such as `files.file`, with an optional title, `when`, group and `danger` (`01-ui-layout-theming.md`) |
 
-**API surface**
+### API surface
 
 - A typed context object gives access to commands, views, settings, storage, git, worktrees, agent sessions and the event bus.
 - **Worktree** (UI): a panel or overlay reads git's files, ignored files and folders, each ignored file, the latest commit of a file, uncommitted changes text from HEAD or the index, and what the branch changed since its base; stages, unstages and discards changes, commits, and has a commit message, and a change request's title and description, generated (`05-agents-chat.md`). A view also knows its project (`project`), can start finishing its worktree (`finishWorktree`) and can show a settings page (`openSettings`). It also reads a conflicted file's three sides and a file at a commit; the checkout's state (upstream, default branch, what git is stopped in), branches, stashes, the commit log and a commit's details; and has core fetch, push, pull, merge, rebase, continue, skip, abort, settle a conflict and handle stashes, watching and cancelling what talks to a remote (`06-git-review-pr.md`). In the worktree's folder it reads folders, text and bounded binary files, writes a text file, creates, renames and removes, shows a file or folder in the system's file manager, and watches for changes. A write names the version it replaces and changes nothing if the file is at another. Core does the work, always for the view's own worktree, and refuses a path that leaves the folder or touches `.git` (`docs/decisions/0052-views-ask-core-for-worktrees.md`).
@@ -69,7 +67,7 @@ A plugin is a folder with a manifest (`plugin.json`: id, version, activation eve
 - **Events:** core emits typed events (`worktree.*`, `agent.*`, `git.*`, including agent questions, permission requests, tool calls and usage). Plugins subscribe, and may emit their own events under their namespace. This is how a plugin can show a questionnaire panel when an agent asks a question, or a panel of the skills an agent loaded.
 - **Services:** a plugin exposes functions to others with `services.expose(name, api)`. Consumers declare the dependency in their manifest and receive a versioned handle, so load order is resolved by the manager.
 
-**Process model**
+### Process model
 
 Backend plugin code runs in a separate plugin host process, so a crashing plugin does not take down the core or the agents. Agent processes and PTYs belong to core, not to the plugin host (see `00-overview.md`). An agent provider plugin returns detection results, spawn configuration and capabilities; core starts the process and owns the ACP connection. UI modules run in the renderer. Both are loaded lazily on their activation events.
 
@@ -77,30 +75,30 @@ Backend plugin code runs in a separate plugin host process, so a crashing plugin
 - When the host crashes, core forgets what it had activated and starts a new host on the next use, at once if an `onStartup` plugin needs one. After 3 crashes within a minute it stops restarting the host until yaa restarts, and plugin commands fail with that reason in the footer.
 - A UI module loads when one of its panels, overlays, sections or footer items first renders.
 
-**Plugin UI in the renderer**
+### Plugin UI in the renderer
 
 - Plugin UI runs on the app's single Svelte runtime and the app's `ui` package, never a bundled copy. Two Svelte runtimes in one page break context and reactivity. The app exposes a registry of the shared modules' real namespaces (every public client entry of `svelte`, the private entries compiled code imports, and the `ui` package's `@yaa/ui`, `@yaa/ui/focus`, `@yaa/ui/images`, `@yaa/ui/markdown` and `@yaa/ui/scroll`), and the yaa plugin build compiles a plugin's imports of them into reads from that registry. Import maps do not work, because compiled Svelte code reads live bindings from the runtime (`docs/decisions/0015-plugin-ui-loading.md`).
 - The plugin build (esbuild plus the Svelte compiler) compiles in runes mode and stamps the Svelte version into the output. The loader runs a plugin only on the exact Svelte version it was built with; on a mismatch the plugin manager refuses it and shows the command that rebuilds it. A plugin folder ships its built output beside its source, and third-party plugins are rebuilt when an app upgrade changes Svelte.
 - The app's Tailwind CSS is compiled at app build time, so it does not contain classes that only a plugin uses. Plugins never rely on Tailwind classes: they style with `ui` components, the token CSS variables and scoped `<style>` blocks, which the plugin build extracts into one CSS file declared in the manifest.
 - Plugin UI modules, styles and icons are served from `yaa://plugins/<id>/`, which the renderer's CSP allows. The app renders each plugin panel, overlay and section inside its own tree, so context reaches it, wrapped in an error boundary keyed by the plugin version, so a plugin that throws shows an error in place and a fixed version renders again.
 
-**API stability**
+### API stability
 
-The plugin API is public from M1: built-in, third-party and agent-written plugins all use it. Until the freeze in M6 it is unstable, version `0.x`, and changes whenever a plugin needs something it lacks.
+The plugin API is public from M1: built-in, third-party and agent-written plugins all use it. Until 1.0.0 it is unstable, version `0.x`, and changes whenever a plugin needs something it lacks.
 
 - A plugin that needs a capability the API does not offer gets it by changing the API: add or change the type in `plugin-api` and `contracts`, implement it in core, and update every built-in plugin that the change breaks, in the same change.
 - No workarounds: a plugin never imports core or another plugin's internals, never calls Electron, Node or the transport behind the API's back, never sends undeclared events, and never reimplements something core already does. The boundary lint enforces the import part.
 - No compatibility shims before the freeze: a changed API is changed everywhere, not kept in two versions.
-- At the freeze the API becomes `1.0`, and from then on manifests declare the version they target (see Plugin API versions in `11-platform-services.md`).
+- At 1.0.0 the API freezes as `1.0`, and from then on manifests declare the version they target (see Plugin API versions in `11-platform-services.md`).
 
-**Hot reload**
+### Hot reload
 
 - A watcher reloads a plugin on change: a user's plugin always, a built-in one in dev mode. A backend change restarts the plugin host (`docs/decisions/0049-plugin-reload-restarts-the-host.md`). What core had asked of the old host and not had answered fails as a lost connection, so nothing waits on it; the connector cache, which only reads, asks the new host again. Each request for a host carries an id that comes back with the host's port, and a port answering an earlier request than the latest is closed, so a host replaced while it started never takes the new one's place. The UI module is re-imported under a new version and swapped in place, with its new CSS loaded before the old is removed, and what its manifest registered is replaced. Imported UI modules are never evicted, so memory grows with each change until the window reloads.
 - Plugin state lives in storage, not in module memory, so a reload is invisible to the user.
 - A failed build or load keeps the previous version running and shows the error in the Plugins panel (`leader x p`), along with refused manifests, activation and render errors, and Svelte version mismatches with their rebuild command.
 - Plugin UI in Svelte needs a build step, so core runs the plugin build as an incremental watcher, which also builds the user's plugins at start. Built-in plugins ship prebuilt.
 
-**Agent-authored plugins**
+### Agent-authored plugins
 
 - An agent writes plugins into the user's folder. A repository holds none that the app loads (`docs/decisions/0081-no-project-plugin-folder.md`).
 - Every chat's agent gets the app's MCP server, `yaa`, unless it is switched off in the settings or for the worktree (`09-mcp-skills.md`, `docs/decisions/0079-agent-tools-over-mcp.md`). Its instructions point the agent at the authoring guide.

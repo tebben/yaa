@@ -1,12 +1,10 @@
-<!-- Part of the yaa spec. Imported from the planning doc; this repo is now the source of truth. -->
-
 ## Git panel, diffs and annotations
 
 Lands in: M3. Branch changes, the `base` side, authors, threads and file or change anchors: M5 (`docs/decisions/0092-reviews-with-an-agent.md`).
 
 The git panel is a built-in plugin that uses the `git` CLI through the core's git service.
 
-**Changes**
+### Changes
 
 - Lists changed files for the worktree as a flat list by default or as a tree, grouped into staged and unstaged, with per-file and per-folder stage, unstage and discard.
 - The two groups are sections titled `Staged changes` (shown only while something is staged) and `Changes`, each with a sentence-case heading, a count and a fold. Section headings stack as the list scrolls, and rows sit indented under vertical guide lines from their section and expanded folders. A heading's buttons stage all and discard all unstaged changes, or unstage all; the top heading also switches between list and tree.
@@ -24,18 +22,18 @@ The git panel is a built-in plugin that uses the `git` CLI through the core's gi
 - While core fetches or pushes, the panel shows the end of git's and its hooks' output, with Cancel (Escape). A failure shows what git said and offers a terminal, since git run by yaa cannot ask for a password or passphrase.
 - Pull, update, stash and applying a stash are refused while an agent is in a turn in the worktree.
 
-**Conflicts**
+### Conflicts
 
 - While git is stopped in a rebase, merge, cherry-pick or revert, started here or elsewhere, a banner names it, with the commit being applied and a rebase's step, and has Continue (C), Skip (not for a merge) and Abort, which asks first. Continue waits until no file is conflicted. The commit box is hidden meanwhile, and the footer says what git is doing and how many files are conflicted.
 - Conflicted files are listed apart, each with how it clashes, naming the sides by branch. A click opens it in the editor's merge view (`07-editor-files-terminal.md`); M marks it resolved, refused while it holds conflict markers.
 - Resolve with agent (R, for one file or all) sends the operation, the commit, the files and the sides' names to the active chat, asking the agent not to stage, commit, continue or abort. The user reviews and marks the files resolved.
 
-**Stash**
+### Stash
 
 - A button on the unstaged heading (Z) stashes the staged, unstaged and untracked changes, named by the typed commit message if there is one.
 - A folded Stashes section lists the stashes made on this branch, or on every branch: the repository's worktrees share one list. It shows only while it has a stash to list; a palette command switches between this branch and every branch, and unfolds it on every branch. A stash unfolds to its files, which open as diffs, and can be applied, popped, or dropped after asking. One that applies with conflicts is kept.
 
-**Commit graph**
+### Commit graph
 
 A second panel of the git plugin, Git graph.
 
@@ -47,7 +45,7 @@ A second panel of the git plugin, Git graph.
 - In the project overview it is a project panel that reads the main checkout, starts on All branches and keeps its branch scope per project (M4, `02-worktrees.md`).
 - The graph changes nothing: checkout, reset, cherry-pick and branch actions are not part of it.
 
-**Annotations**
+### Annotations
 
 Annotations turn review into a loop with the agent. Core stores them and knows each worktree's active chat; the editor draws them (`docs/decisions/0050-core-owns-annotations.md`).
 
@@ -61,14 +59,14 @@ Annotations turn review into a loop with the agent. Core stores them and knows e
    - It is a built-in plugin of its own; its rows, cards and keys are in `14-review.md`, which replaced the M3 list.
 4. When the agent edits the file, annotations are re-anchored by matching the stored snippet. When that fails, the annotation is marked stale instead of silently moving, and found again if its lines come back. Core does this while a panel that shows annotations is open, and whenever it reads or sends them.
 
-**Commit**
+### Commit
 
 - A message box, with a generate button as an icon inside it, over the commit button, at the foot of the panel while the changes scroll above them. Generate (Ctrl G while the panel is focused) has a model write the message from the staged changes, or from all changes when nothing is staged, without staging them. What is typed goes along, to be followed as instructions or built on as a draft, and is replaced by the result (`docs/decisions/0098-typed-text-instructs-the-commit-message.md`). The box is read-only meanwhile, and a failure shows above it. Model, prompt and what is sent are in `05-agents-chat.md`.
 - Creating a pull or merge request lives in the pull requests plugin, not here.
 
 ## Pull and merge requests
 
-Lands in: M4. Review comments as annotations: M5 (proposed, `14-review.md`).
+Lands in: M4. Review comments as annotations: M5 (`14-review.md`).
 
 A pull requests plugin, built on the source-control connector of the project's remote (`04-connectors.md`), covers the path from a finished worktree to a merged change. GitHub and GitLab implement the same interface, so the plugin has no host-specific code. In code and docs both are a **change request**; the UI uses the host's own words: pull request and PR on GitHub, merge request and MR on GitLab (`docs/decisions/0084-connectors-and-issue-trackers.md`).
 

@@ -2,7 +2,7 @@
 
 Status: decided, 2026-11-26. M0 spike, branch `spike/transport` (code in `spikes/transport/`, kept for reference, not merged).
 
-Context: the renderer and the plugin host need a channel to the core that other local processes and web pages cannot reach, that streams chat and terminal output fast, and that survives a page reload and a core crash (`docs/spec/00-overview.md`). The spike forked the core as an Electron `utilityProcess`, opened a hardened window (context isolation, sandbox, CSP) and compared five transports from the same page: a `MessagePort` handed to the page, the same port sending JSON strings, a port kept in the preload and called through `contextBridge`, `ipcRenderer` relayed through main, and a WebSocket served by the core with a token and an `Origin` check.
+Context: the renderer and plugin host need a fast core channel inaccessible to other local processes and web pages, surviving page reloads and core crashes (`docs/spec/00-overview.md`). The spike forked core as an Electron `utilityProcess`, opened a hardened window (context isolation, sandbox, CSP) and compared five transports: a page `MessagePort`, that port with JSON strings, a preload port via `contextBridge`, `ipcRenderer` relayed through main, and a core WebSocket with token and `Origin` checks.
 
 Versions: Electron 45.5.0 (Node 24.22.3 inside), `ws` 8.23.0, Linux on Wayland. Three runs; ranges below cover them.
 
@@ -23,7 +23,7 @@ Versions: Electron 45.5.0 (Node 24.22.3 inside), `ws` 8.23.0, Linux on Wayland. 
 - **Core crash:** the page's port fired `close`; main forked a new core and handed out new ports 145 to 149 ms after the crash. In-memory state was lost, as expected.
 - **Core lifetime:** the core exits with main, also when main is killed with SIGKILL.
 - **Binary data:** `MessagePortMain.postMessage` only transfers ports, so an `ArrayBuffer` from the core is copied, not transferred. Copied 64 KB buffers still ran at 1.8 to 2 GB/s.
-- **Many tiny messages block the page.** 200k events in one burst held the renderer's frames for up to 117 ms over a port; 20k larger events did not drop a frame. Ports have no backpressure.
+- **Many tiny messages block the page.** The 200k-event burst above held frames for up to 117 ms; 20k larger events dropped none. Ports have no backpressure.
 - **Inside a utility process:** only `net` and `systemPreferences` (and two AI modules) are available from `electron`; `utilityProcess` is not, so the core cannot fork a utility process itself. `child_process` works: `git` ran, and Electron's own binary with `ELECTRON_RUN_AS_NODE=1` ran a Node script.
 - **Plugin host:** a second `utilityProcess` forked by main (4 ms to spawn) with a port main brokers to the core: 15 µs median round trip. A host forked by the core as Electron-as-Node over Node IPC: 11 µs median, 33 ms to first reply.
 - Not verified: native modules (node-pty, SQLite) inside the utility process, which is the native-modules spike; flow control under a real PTY.

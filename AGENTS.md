@@ -20,7 +20,7 @@ Read `docs/README.md` first; it says which doc wins and where each topic lives.
 ## Architecture
 - Backend owns agents, git and plugins; the UI only subscribes. See docs/spec/00-overview.md.
 - Every package and plugin is a deep module: import entry points only. Read packages/README.md before adding or importing one.
-- The plugin API is unstable until M6. If a plugin needs something the API lacks, change the API (plugin-api, contracts, core) and fix the built-in plugins it breaks in the same change. Never work around it, never add compatibility shims (docs/spec/03-plugins.md).
+- The plugin API is unstable until 1.0.0. If a plugin needs something the API lacks, change the API (plugin-api, contracts, core) and fix the built-in plugins it breaks in the same change. Never work around it, never add compatibility shims (docs/spec/03-plugins.md).
 - Agents are reached through ACP behind one provider interface (docs/spec/05-agents-chat.md).
 - Worktree state (Idle, Running, Needs attention, Error, Done) is derived from events, never stored by hand.
 
