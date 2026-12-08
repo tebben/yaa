@@ -83,6 +83,7 @@ describe("createMergeWatcher", () => {
 	const watch = () => {
 		const markDone = vi.fn();
 		const record = vi.fn();
+		const merged = vi.fn();
 		const run = createMergeWatcher({
 			projects: () => [project],
 			sourceControl: async () => ({
@@ -102,8 +103,9 @@ describe("createMergeWatcher", () => {
 			}),
 			markDone,
 			record,
+			merged,
 		});
-		return { run, markDone, record };
+		return { run, markDone, record, merged };
 	};
 
 	it("marks a worktree done once for its merged request", async () => {
@@ -133,8 +135,24 @@ describe("createMergeWatcher", () => {
 		]);
 	});
 
+	it("has the repository fetched once for each merge, any branch's", async () => {
+		const { run, merged } = watch();
+		await run(
+			event([request(5, "merged", "other"), request(7, "open", "feat")]),
+		);
+		await run(
+			event([request(5, "merged", "other"), request(7, "open", "feat")]),
+		);
+		expect(merged).toHaveBeenCalledTimes(1);
+		await run(
+			event([request(5, "merged", "other"), request(7, "merged", "feat")]),
+		);
+		expect(merged).toHaveBeenCalledTimes(2);
+		expect(merged).toHaveBeenLastCalledWith(project);
+	});
+
 	it("ignores other resources and other repositories", async () => {
-		const { run, markDone } = watch();
+		const { run, markDone, merged } = watch();
 		await run({
 			...event([request(7, "merged", "feat")]),
 			resource: "request",
@@ -144,5 +162,6 @@ describe("createMergeWatcher", () => {
 			repository: "other/repo",
 		});
 		expect(markDone).not.toHaveBeenCalled();
+		expect(merged).not.toHaveBeenCalled();
 	});
 });
