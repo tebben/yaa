@@ -45,7 +45,7 @@ const ready = $derived(status?.state === "ready");
 >
 	<span class={{ icon: true, running: starting }}>
 		{#if starting}
-			<Icon icon={LoaderCircle} class="spin" />
+			<Icon icon={LoaderCircle} spin />
 		{:else}
 			<Icon icon={provider.icon ?? Bot} />
 		{/if}
@@ -69,7 +69,7 @@ const ready = $derived(status?.state === "ready");
 	{:else if status?.state === "signed-out" && provider.login}
 		<span class="signin"><Icon icon={LogIn} />Sign in</span>
 	{:else if checking && !status}
-		<span class="checking"><Icon icon={LoaderCircle} class="spin" /></span>
+		<span class="checking"><Icon icon={LoaderCircle} spin /></span>
 	{/if}
 </button>
 
@@ -186,21 +186,5 @@ const ready = $derived(status?.state === "ready");
 	display: flex;
 	flex: none;
 	color: var(--color-text-muted);
-}
-
-.row :global(.spin) {
-	animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-	to {
-		transform: rotate(360deg);
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.row :global(.spin) {
-		animation: none;
-	}
 }
 </style>

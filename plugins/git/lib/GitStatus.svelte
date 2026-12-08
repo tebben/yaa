@@ -13,7 +13,7 @@ const task = $derived(git.repo.task);
 {#if task}
 	<div class="status">
 		<div class="line">
-			<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
+			<Icon icon={LoaderCircle} spin class="size-3.5" />
 			<span class="doing">{doing[task.kind]}</span>
 			<Button variant="ghost" onclick={git.repo.cancel}>Cancel</Button>
 		</div>

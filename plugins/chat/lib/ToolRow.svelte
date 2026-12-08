@@ -40,7 +40,7 @@ const changed = $derived(changeSize(item));
 <div class="tool">
 	<div class="row">
 		{#if state.running}
-			<LoaderCircle class="spin" aria-hidden="true" />
+			<Icon icon={LoaderCircle} spin class="running" />
 		{:else if face.type === "mcp"}
 			<Icon icon={Plug} />
 		{:else if face.type === "skill"}
@@ -138,21 +138,8 @@ const changed = $derived(changeSize(item));
 	color: var(--color-state-error);
 }
 
-.row :global(.spin) {
+.row > :global(svg.running) {
 	color: var(--color-state-running);
-	animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-	to {
-		transform: rotate(1turn);
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.row :global(.spin) {
-		animation: none;
-	}
 }
 
 .chevron {

@@ -1,0 +1,18 @@
+/* An icon that turns while something is under way (`Icon`'s `spin`). Plugins
+   cannot rely on Tailwind's classes, and the app leaves out Tailwind's default
+   theme, which is where `animate-spin` would come from. */
+.yaa-spin {
+	animation: yaa-spin 1.2s linear infinite;
+}
+
+@keyframes yaa-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.yaa-spin {
+		animation: none;
+	}
+}

@@ -33,7 +33,7 @@ const sentHere = $derived(pr.sent === job.id);
 		<p class="muted">The log could not be read: {log.message}</p>
 	{:else if job.hasLog}
 		<p class="muted">
-			<Icon icon={LoaderCircle} class="size-3.5 animate-spin" /> Reading the log
+			<Icon icon={LoaderCircle} spin class="size-3.5" /> Reading the log
 		</p>
 	{/if}
 	<div class="buttons">

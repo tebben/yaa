@@ -7,7 +7,7 @@ let { label }: { label: string } = $props();
 </script>
 
 <p role="status" title={label}>
-	<Icon icon={LoaderCircle} />
+	<Icon icon={LoaderCircle} spin />
 	<span>{label}</span>
 </p>
 
@@ -26,24 +26,11 @@ p :global(svg) {
 	width: var(--spacing-3);
 	height: var(--spacing-3);
 	color: var(--color-state-running);
-	animation: spin 1.2s linear infinite;
 }
 
 span {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-@keyframes spin {
-	to {
-		transform: rotate(360deg);
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	p :global(svg) {
-		animation: none;
-	}
 }
 </style>
