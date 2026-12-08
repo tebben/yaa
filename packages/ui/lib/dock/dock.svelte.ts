@@ -503,6 +503,11 @@ export const createDock = ({
 		},
 		// Attached to each panel's content root by Dock.svelte.
 		trackFocus: memory.track,
+		focused(panelId: string) {
+			if (api?.activePanel?.id !== panelId) {
+				api?.getPanel(panelId)?.group.api.setActive();
+			}
+		},
 		frame,
 		headerHost,
 		hasOwnHeader(panelId: string) {

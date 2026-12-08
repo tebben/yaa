@@ -16,7 +16,7 @@ export const DOCK = `[...document.querySelectorAll(".yaa-dock")].find((dock) => 
 // The palette opens the files panel at the right edge of the grid.
 export const checkPanelPlacement = async (page: Connection) => {
 	// The git panel's header names the branch in place of a title.
-	const git = `(${DOCK}).querySelector('.dv-tab[data-tab-panel-id="git"] [title*="Tracks "], .dv-tab[data-tab-panel-id="git"] [title*="Not published"]')`;
+	const git = `[...(${DOCK}).querySelectorAll('.dv-tab[data-tab-panel-id="git"] [title*="Tracks "], .dv-tab[data-tab-panel-id="git"] [title*="Not published"]')].find((item) => item.checkVisibility())`;
 	const filesTab = `[...(${DOCK}).querySelectorAll(".dv-tab")].find((tab) => tab.textContent.trim() === "Files")`;
 	// The default view has the files panel; closed, it opens again at the edge.
 	await clickElement(

@@ -44,6 +44,10 @@ export const startAgent = async (page: Connection, name: string) => {
 export const playFakeTurn = async (page: Connection) => {
 	await startAgent(page, "Fake agent");
 	await waitFor(page, `document.activeElement === ${CHAT}`);
+	await press(page, { ...ENTER, modifiers: 8 });
+	await press(page, { ...ENTER, modifiers: 8 });
+	await press(page, ENTER);
+	await waitFor(page, `${CHAT}.value === "\\n\\n"`);
 	await type(page, "Make the greeting friendlier");
 	await press(page, ENTER);
 	await waitFor(page, `${FOOTER}.textContent.includes("Needs attention")`);
@@ -74,7 +78,20 @@ export const readMarkdownTurn = async (page: Connection, repo: string) => {
 	await waitFor(page, `(${DOCK}).querySelector('[role="option"]')`);
 	await press(page, ENTER);
 	await waitFor(page, `${CHAT}.value === "/markdown "`);
+	// A quick return must not leave the command context in the other panel.
+	await evaluate(
+		page,
+		`(() => {
+			document.querySelector('textarea[aria-label="Commit message"]').focus();
+			${CHAT}.focus();
+		})()`,
+		z.undefined(),
+	);
+	await press(page, { ...ENTER, modifiers: 8 });
+	await press(page, { ...ENTER, modifiers: 8 });
+	await waitFor(page, `${CHAT}.value === "/markdown \\n\\n"`);
 	await press(page, ENTER);
+	await waitFor(page, `${CHAT}.value === ""`);
 	await waitFor(page, `(${DOCK}).querySelector("pre code span[style]")`);
 	await waitFor(page, SETTLED);
 	await waitFor(
