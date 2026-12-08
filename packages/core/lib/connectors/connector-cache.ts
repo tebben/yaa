@@ -10,6 +10,7 @@ import { ProtocolError } from "@yaa/contracts/protocol";
 import type { Caller } from "@yaa/contracts/server";
 import {
 	DEFAULT_RATE_LIMIT_MS,
+	HOT_MS,
 	MIN_STALE_MS,
 	nextPollDelay,
 } from "./poll-policy.ts";
@@ -50,6 +51,8 @@ type CacheEntry = {
 	watchers: Map<string, CachePriority>;
 	snapshot: CacheSnapshot;
 	consecutiveErrors: number;
+	// Polled fast until then, after something changed what it holds.
+	hotUntil: number | undefined;
 	inFlight: Promise<CacheSnapshot> | undefined;
 	timer: NodeJS.Timeout | undefined;
 };
@@ -111,6 +114,7 @@ export const createConnectorCache = ({
 				watchers: new Map(),
 				snapshot: { status: "idle" },
 				consecutiveErrors: 0,
+				hotUntil: undefined,
 				inFlight: undefined,
 				timer: undefined,
 			};
@@ -132,6 +136,7 @@ export const createConnectorCache = ({
 			rateLimitedUntil: rateLimits.get(
 				repoKey(entry.connector, entry.repository),
 			),
+			hotUntil: entry.hotUntil,
 			now: now(),
 		});
 		entry.timer = setTimeout(() => {
@@ -323,11 +328,26 @@ export const createConnectorCache = ({
 			const entry = getOrCreate({ ...spec, priority: "active" });
 			return fetchEntry(entry, true);
 		},
+		// What an entry holds now, idle when nobody watched it.
+		snapshot(
+			connector: string,
+			repository: string,
+			resource: string,
+		): CacheSnapshot {
+			return (
+				entries.get(entryKey(connector, repository, resource))?.snapshot ?? {
+					status: "idle",
+				}
+			);
+		},
+		// Something changed what the matching entries hold: each watched one is
+		// read again now and polled fast for a while (`HOT_MS`).
 		invalidate(filter: {
 			connector: string;
 			repository?: string | undefined;
 			resource?: string | undefined;
 		}) {
+			const hotUntil = now() + HOT_MS;
 			for (const entry of entries.values()) {
 				if (entry.connector !== filter.connector) continue;
 				if (
@@ -343,6 +363,7 @@ export const createConnectorCache = ({
 					continue;
 				}
 				entry.consecutiveErrors = 0;
+				entry.hotUntil = hotUntil;
 				if (entry.snapshot.updatedAt !== undefined) {
 					const { updatedAt: _drop, ...rest } = entry.snapshot;
 					entry.snapshot = rest;

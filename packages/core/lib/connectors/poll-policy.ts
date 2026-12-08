@@ -12,6 +12,9 @@ export const SLOW_POLL_MS = 180_000;
 export const MIN_STALE_MS = 5_000;
 export const DEFAULT_RATE_LIMIT_MS = 60_000;
 export const MAX_BACKOFF_MS = 900_000;
+// How long an entry polls fast after something changed it, such as a push,
+// a merge or an agent's turn: the host takes a moment to show checks.
+export const HOT_MS = 120_000;
 
 const checkList = z.object({
 	checks: z.array(z.object({ status: z.string() })),
@@ -46,6 +49,8 @@ export type PollDelayInput = {
 	consecutiveErrors: number;
 	errorKind?: ConnectorErrorKind | undefined;
 	rateLimitedUntil?: number | undefined;
+	// Until when the entry polls fast whatever its priority, after a change.
+	hotUntil?: number | undefined;
 	now: number;
 };
 
@@ -55,14 +60,17 @@ export const nextPollDelay = ({
 	consecutiveErrors,
 	errorKind,
 	rateLimitedUntil,
+	hotUntil,
 	now,
 }: PollDelayInput): number => {
 	const base =
-		priority === "active"
-			? hasRunningChecks(data)
-				? FAST_POLL_MS
-				: NORMAL_POLL_MS
-			: SLOW_POLL_MS;
+		hotUntil !== undefined && hotUntil > now
+			? FAST_POLL_MS
+			: priority === "active"
+				? hasRunningChecks(data)
+					? FAST_POLL_MS
+					: NORMAL_POLL_MS
+				: SLOW_POLL_MS;
 	let delay = base;
 	if (consecutiveErrors > 0) {
 		delay =

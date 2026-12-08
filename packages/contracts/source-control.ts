@@ -122,6 +122,14 @@ export const draftReviewComment = z.object({
 // and the pull requests plugin share it, so one poll serves them all.
 export const REQUESTS_RESOURCE = "requests";
 
+// The polling cache's resource that holds a branch's latest request, as
+// `sc.getRequest` by branch returns it; the pull requests plugin watches it
+// fast, and core keeps `REQUESTS_RESOURCE` in step with it.
+const REQUEST_PREFIX = "request/";
+export const requestResource = (branch: string) => `${REQUEST_PREFIX}${branch}`;
+export const isRequestResource = (resource: string) =>
+	resource.startsWith(REQUEST_PREFIX);
+
 export const sourceControlProtocol = defineProtocol({
 	requests: {
 		"sc.listRequests": {

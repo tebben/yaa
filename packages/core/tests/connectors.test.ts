@@ -5,9 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type CacheChangedEvent,
 	createConnectorCache,
+	createRequestSync,
 	DEFAULT_RATE_LIMIT_MS,
 	FAST_POLL_MS,
+	HOT_MS,
 	hasRunningChecks,
+	listBehind,
 	MAX_BACKOFF_MS,
 	matchSourceControlConnector,
 	NORMAL_POLL_MS,
@@ -145,6 +148,88 @@ describe("poll policy", () => {
 				now: 1000,
 			}),
 		).toBe(120_000);
+	});
+
+	it("polls fast for a while after a change, whatever the priority", () => {
+		const settled = { request: { checks: [{ status: "passed" }] } };
+		const at = (now: number) =>
+			nextPollDelay({
+				priority: "background",
+				data: settled,
+				consecutiveErrors: 0,
+				hotUntil: 1000 + HOT_MS,
+				now,
+			});
+		expect(at(1000)).toBe(FAST_POLL_MS);
+		expect(at(1000 + HOT_MS)).toBe(SLOW_POLL_MS);
+	});
+});
+
+describe("request sync", () => {
+	const request = (
+		number: number,
+		state: "open" | "merged",
+		check: "running" | "passed" = "passed",
+	) => ({
+		number,
+		title: `Request ${number}`,
+		description: "",
+		state,
+		url: "",
+		author: "a",
+		sourceBranch: "feat",
+		targetBranch: "main",
+		fetchRef: `pull/${number}/head`,
+		headSha: "abc",
+		reviewState: "none",
+		mergeability: "mergeable",
+		canMerge: true,
+		checks: [{ id: "lint", name: "lint", status: check, hasLog: false }],
+		createdAt: number,
+		updatedAt: number,
+	});
+	const list = (...requests: ReturnType<typeof request>[]) => ({ requests });
+
+	it("says when the list lags behind a branch's request", () => {
+		expect(
+			listBehind(list(request(7, "open")), { request: request(7, "open") }),
+		).toBe(false);
+		expect(
+			listBehind(list(request(7, "open")), { request: request(7, "merged") }),
+		).toBe(true);
+		expect(
+			listBehind(list(request(7, "open", "running")), {
+				request: request(7, "open", "passed"),
+			}),
+		).toBe(true);
+		expect(listBehind(list(), { request: request(7, "open") })).toBe(true);
+		expect(listBehind(undefined, { request: request(7, "open") })).toBe(false);
+		expect(listBehind(list(), { request: null })).toBe(false);
+	});
+
+	it("reads the list again once per change of the branch's request", () => {
+		const invalidate = vi.fn();
+		const sync = createRequestSync({
+			snapshot: () => ({ data: list() }),
+			invalidate,
+		});
+		const event = (state: "open" | "merged") => ({
+			connector: "github",
+			repository: "o/r",
+			resource: "request/feat",
+			snapshot: { data: { request: request(7, state) } },
+		});
+		sync(event("open"));
+		sync(event("open"));
+		sync({ ...event("merged"), resource: "requests" });
+		expect(invalidate).toHaveBeenCalledTimes(1);
+		sync(event("merged"));
+		expect(invalidate).toHaveBeenCalledTimes(2);
+		expect(invalidate).toHaveBeenLastCalledWith({
+			connector: "github",
+			repository: "o/r",
+			resource: "requests",
+		});
 	});
 });
 
