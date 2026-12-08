@@ -67,7 +67,11 @@ import type {
 	SourceControlMatch,
 } from "@yaa/contracts/source-control";
 import type { Terminal, TerminalSize } from "@yaa/contracts/terminals";
-import type { TextQuery, TextSearchResult } from "@yaa/contracts/text-search";
+import type {
+	TextMatch,
+	TextQuery,
+	TextSearchResult,
+} from "@yaa/contracts/text-search";
 import type {
 	ProjectWorktreeUsage,
 	UsageGroup,
@@ -208,7 +212,12 @@ export type ViewSearch = {
 	// The lines of the worktree's files that match, as they are on disk. The
 	// plugin has one search running per worktree: a newer one ends it, and it
 	// answers `superseded`. One that takes more than 10 seconds fails.
-	text(query: TextQuery): Promise<TextSearchResult>;
+	// `onMatches` gets the matches in batches while the search runs, in the
+	// order they are found; the answer holds all of them, sorted.
+	text(
+		query: TextQuery,
+		onMatches: (matches: TextMatch[]) => void,
+	): Promise<TextSearchResult>;
 };
 
 // JSON values the plugin keeps for the view's worktree, across restarts,

@@ -2,7 +2,7 @@
 // plugin keeps there. Part of the core protocol.
 import * as z from "zod";
 import { pluginId } from "./plugin-manifest.ts";
-import { textQuery, textSearchResult } from "./text-search.ts";
+import { textMatch, textQuery, textSearchResult } from "./text-search.ts";
 import {
 	dirEntry,
 	fileBytes,
@@ -48,8 +48,15 @@ export const worktreeRequests = {
 	"files.watch": { params: z.object(inWorktree), result: done },
 	"files.unwatch": { params: z.object(inWorktree), result: done },
 	// One search runs for each plugin and worktree; a newer one ends it.
+	// `search.matches` carries its matches as they are found, under `search`,
+	// which the caller picks; the answer holds all of them, sorted.
 	"search.text": {
-		params: z.object({ plugin: pluginId, ...inWorktree, query: textQuery }),
+		params: z.object({
+			plugin: pluginId,
+			...inWorktree,
+			search: z.number().int(),
+			query: textQuery,
+		}),
 		result: textSearchResult,
 	},
 	"storage.get": {
@@ -66,4 +73,11 @@ export const worktreeRequests = {
 export const worktreeEvents = {
 	// Files changed in a watched worktree, or git's view of them did.
 	"files.changed": z.object(inWorktree),
+	// Matches of a running search, in the order ripgrep found them.
+	"search.matches": z.object({
+		plugin: pluginId,
+		...inWorktree,
+		search: z.number().int(),
+		matches: z.array(textMatch),
+	}),
 };

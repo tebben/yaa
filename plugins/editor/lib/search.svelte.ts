@@ -8,7 +8,7 @@ import { indexOfPlace, type MatchPlace } from "./search-rows.ts";
 import { readStored, type SearchToggles, searchMemory } from "./stored.ts";
 
 // How long typing rests before a search starts.
-const DEBOUNCE_MS = 150;
+const DEBOUNCE_MS = 50;
 // How long the popup rests before what it shows is kept.
 const KEEP_MS = 300;
 
@@ -30,6 +30,7 @@ type Results =
 const searchPreview = (
 	matches: readonly TextMatch[],
 	selected: TextMatch | undefined,
+	search: number,
 ): Previewed | undefined => {
 	if (selected === undefined) return undefined;
 	const { path, line, column, length } = selected;
@@ -65,8 +66,8 @@ const searchPreview = (
 		});
 	return {
 		path,
-		// A new result reads the file anew.
-		version: matches,
+		// A new search reads the file anew; its batches and answer do not.
+		version: search,
 		marks,
 		reveal: {
 			startLineNumber: line,
@@ -85,10 +86,16 @@ export const createSearch = (overlay: OverlayContext) => {
 	let toggles = $state.raw(DEFAULT_TOGGLES);
 	let results = $state.raw<Results>();
 	let selected = $state(0);
+	// The search the results are of.
+	let shown = $state(0);
 	// The kept place, to select once its search answers.
 	let wanted: MatchPlace | null = null;
 	// The latest search sent; the answers of earlier ones are stale.
 	let latest = 0;
+	// The matches the latest search has streamed in so far, which the first
+	// batch starts afresh, and whether the user moved the selection since.
+	let streamed: TextMatch[] = [];
+	let moved = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	// Whether the user has typed or toggled, which what was kept must not
 	// overwrite, and whether it is back, so it is not overwritten in turn.
@@ -106,6 +113,7 @@ export const createSearch = (overlay: OverlayContext) => {
 		const listed = next.kind === "matches" && next.matches.length > 0;
 		if (!listed && document.activeElement === list) field?.focus();
 		results = next;
+		shown = latest;
 	};
 
 	const search = () => {
@@ -116,12 +124,25 @@ export const createSearch = (overlay: OverlayContext) => {
 			results = undefined;
 			return;
 		}
-		overlay.search.text({ text, ...toggles }).then(
+		streamed = [];
+		moved = false;
+		// The old results stay up until the first matches of this search come.
+		const stream = (batch: TextMatch[]) => {
+			if (sent !== latest) return;
+			const first = streamed.length === 0;
+			streamed = [...streamed, ...batch];
+			show({ kind: "matches", matches: streamed, truncated: false });
+			if (first) selected = indexOfPlace(streamed, wanted);
+		};
+		overlay.search.text({ text, ...toggles }, stream).then(
 			(answer) => {
 				if (sent !== latest || answer.kind === "superseded") return;
+				// The answer is sorted: the selection follows the match the user
+				// moved to, and otherwise starts at the first or the kept one.
+				const place = moved && match ? match : wanted;
 				show(answer);
 				selected =
-					answer.kind === "matches" ? indexOfPlace(answer.matches, wanted) : 0;
+					answer.kind === "matches" ? indexOfPlace(answer.matches, place) : 0;
 				wanted = null;
 			},
 			(reason: unknown) => {
@@ -178,6 +199,7 @@ export const createSearch = (overlay: OverlayContext) => {
 
 	const move = (step: 1 | -1) => {
 		const count = matches.length;
+		moved = true;
 		if (count > 0) selected = (selected + step + count) % count;
 	};
 
@@ -205,9 +227,11 @@ export const createSearch = (overlay: OverlayContext) => {
 		next: () => move(1),
 		previous: () => move(-1),
 		first: () => {
+			moved = true;
 			if (matches.length > 0) selected = 0;
 		},
 		last: () => {
+			moved = true;
 			if (matches.length > 0) selected = matches.length - 1;
 		},
 	});
@@ -256,9 +280,10 @@ export const createSearch = (overlay: OverlayContext) => {
 		},
 		// What the preview shows: the selected match, when there is one.
 		get previewed() {
-			return searchPreview(matches, match);
+			return searchPreview(matches, match, shown);
 		},
 		select(index: number) {
+			moved = true;
 			selected = index;
 		},
 		open,

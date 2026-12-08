@@ -1,11 +1,19 @@
 import { spawn } from "node:child_process";
 import type { Logger } from "@yaa/contracts/log";
-import type { TextQuery, TextSearchResult } from "@yaa/contracts/text-search";
+import type {
+	TextMatch,
+	TextQuery,
+	TextSearchResult,
+} from "@yaa/contracts/text-search";
+import { createBatcher } from "./batcher.ts";
 import { createOutputReader } from "./parse-output.ts";
 import { ripgrepArguments } from "./ripgrep-arguments.ts";
 
 const LIMIT = 2000;
 const TIMEOUT_MS = 10_000;
+// Matches go out when this many are found, or this long after the first.
+const BATCH_SIZE = 100;
+const BATCH_MS = 50;
 // Enough of ripgrep's complaints to say what is wrong.
 const MAX_ERRORS = 4096;
 const NEWLINE = 0x0a;
@@ -30,26 +38,38 @@ const splitLines = (listener: (line: string) => void) => {
 	};
 };
 
+// Which search: a plugin's in a worktree, numbered by the plugin's view.
+type SearchAt = { plugin: string; worktree: string; search: number };
+type FoundMatches = SearchAt & { matches: TextMatch[] };
+
 // Text search with the bundled ripgrep (docs/decisions/0045-bundled-ripgrep.md).
 export const createTextSearch = ({
 	rgPath,
 	log,
 	limit = LIMIT,
+	batchSize = BATCH_SIZE,
+	batchMs = BATCH_MS,
 	timeoutMs = TIMEOUT_MS,
 }: {
 	rgPath: string;
 	log: Logger;
 	limit?: number;
+	batchSize?: number;
+	batchMs?: number;
 	timeoutMs?: number;
 }) => {
-	// What ends the search running for each key.
+	// What ends the search running for each plugin and worktree.
 	const running = new Map<string, () => void>();
 
+	const listeners = new Set<(found: FoundMatches) => void>();
+
+	// While it runs, the listeners get the matches as they are found.
 	const search = (
-		key: string,
+		at: SearchAt,
 		folder: string,
 		query: TextQuery,
 	): Promise<TextSearchResult> => {
+		const key = `${at.plugin} ${at.worktree}`;
 		running.get(key)?.();
 		return new Promise((resolve, reject) => {
 			const child = spawn(rgPath, ripgrepArguments(query), {
@@ -57,6 +77,13 @@ export const createTextSearch = ({
 				stdio: ["ignore", "pipe", "pipe"],
 			});
 			const output = createOutputReader(limit);
+			const batches = createBatcher<TextMatch>({
+				size: batchSize,
+				delayMs: batchMs,
+				send: (matches) => {
+					for (const listener of listeners) listener({ ...at, matches });
+				},
+			});
 			let errors = "";
 			let done = false;
 			// Settles the search once, and ends ripgrep if it still runs.
@@ -64,6 +91,7 @@ export const createTextSearch = ({
 				if (done) return;
 				done = true;
 				clearTimeout(timer);
+				batches.cancel();
 				if (running.get(key) === supersede) running.delete(key);
 				child.kill("SIGKILL");
 				settle();
@@ -79,6 +107,7 @@ export const createTextSearch = ({
 			const read = splitLines((line) => {
 				if (done) return;
 				output.read(line);
+				batches.add(output.take());
 				if (output.full) finish(() => resolve(output.result()));
 			});
 			child.stdout.on("data", (chunk: Buffer) => {
@@ -112,7 +141,12 @@ export const createTextSearch = ({
 		});
 	};
 
-	return { search };
+	return {
+		search,
+		onMatches(listener: (found: FoundMatches) => void) {
+			listeners.add(listener);
+		},
+	};
 };
 
 export type TextSearch = ReturnType<typeof createTextSearch>;
