@@ -13,6 +13,12 @@ describe("keybinding schema", () => {
 		).toBe(true);
 	});
 
+	it("accepts the plus key", () => {
+		expect(accepts({ key: "+", command: "a" })).toBe(true);
+		expect(accepts({ key: "ctrl++", command: "a" })).toBe(true);
+		expect(accepts({ key: "g +", command: "a" })).toBe(true);
+	});
+
 	it("accepts a command prefixed by - to remove a default", () => {
 		expect(accepts({ key: "ctrl+w", command: "-panel.close" })).toBe(true);
 	});

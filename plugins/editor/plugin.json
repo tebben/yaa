@@ -278,12 +278,7 @@
 				"command": "editor.togglePreview"
 			},
 			{
-				"key": "=",
-				"command": "editor.image.zoomIn",
-				"when": "!inputFocus"
-			},
-			{
-				"key": "shift+=",
+				"key": "+",
 				"command": "editor.image.zoomIn",
 				"when": "!inputFocus"
 			},
