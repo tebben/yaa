@@ -75,6 +75,46 @@
 				"panel": "editor"
 			},
 			{
+				"id": "editor.image.zoomIn",
+				"title": "Zoom image in",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.image.zoomOut",
+				"title": "Zoom image out",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.image.fit",
+				"title": "Fit image to the panel",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.image.actualSize",
+				"title": "Show image at 100%",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.image.panLeft",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.image.panDown",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.image.panUp",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.image.panRight",
+				"panel": "editor"
+			},
+			{
 				"id": "editor.toggleMarkdownToc",
 				"title": "Toggle Markdown table of contents",
 				"category": "Editor",
@@ -236,6 +276,51 @@
 			{
 				"key": "ctrl+shift+v",
 				"command": "editor.togglePreview"
+			},
+			{
+				"key": "=",
+				"command": "editor.image.zoomIn",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "shift+=",
+				"command": "editor.image.zoomIn",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "-",
+				"command": "editor.image.zoomOut",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "0",
+				"command": "editor.image.fit",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "1",
+				"command": "editor.image.actualSize",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "h",
+				"command": "editor.image.panLeft",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "j",
+				"command": "editor.image.panDown",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "k",
+				"command": "editor.image.panUp",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "l",
+				"command": "editor.image.panRight",
+				"when": "!inputFocus"
 			},
 			{
 				"key": "ctrl+alt+o",
