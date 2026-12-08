@@ -193,6 +193,11 @@ export const renamePath = async (
 	await rename(source, target);
 };
 
+// The absolute path to show in the system's file manager: the worktree's
+// folder for the empty path, or what is inside it.
+export const revealedPath = (root: string, path: string): Promise<string> =>
+	path === "" ? Promise.resolve(root) : inside(root, path);
+
 export const removePath = async (root: string, path: string): Promise<void> => {
 	await rm(await inside(root, path), { recursive: true });
 };

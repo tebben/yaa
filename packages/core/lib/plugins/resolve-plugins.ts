@@ -79,6 +79,15 @@ const manifestProblems = (
 			});
 		}
 	});
+	plugin.contributes.menus.forEach(({ when }, index) => {
+		const condition = when === undefined ? undefined : parseWhen(when);
+		if (condition?.ok === false) {
+			problems.push({
+				path: ["contributes", "menus", index, "when"],
+				message: condition.message,
+			});
+		}
+	});
 	plugin.contributes.panels.forEach(({ id }, index) => {
 		if (taken.panels.has(id)) {
 			problems.push({

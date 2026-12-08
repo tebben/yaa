@@ -1,21 +1,25 @@
 <script lang="ts" generics="T extends Tab">
 import type { Snippet } from "svelte";
+import type { Attachment } from "svelte/attachments";
 import TabClose from "./TabClose.svelte";
 import type { Tab } from "./tab.ts";
 
-// One tab of a strip: its button and its close button.
+// One tab of a strip: its button and its close button, and its context menu
+// if it has one.
 let {
 	tab,
 	icon,
 	onselect,
 	onclose,
 	ondblclick,
+	menu,
 }: {
 	tab: T;
 	icon: Snippet<[T]>;
 	onselect: () => void;
 	onclose: () => void;
 	ondblclick: () => void;
+	menu?: Attachment<HTMLElement> | undefined;
 } = $props();
 </script>
 
@@ -24,6 +28,7 @@ let {
 		"tab yaa-tab",
 		{ active: tab.active, italic: tab.italic, struck: tab.struck },
 	]}
+	{@attach menu}
 >
 	<button
 		type="button"

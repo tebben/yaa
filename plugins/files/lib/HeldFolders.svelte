@@ -17,6 +17,7 @@ let { view }: { view: FilesPanelController } = $props();
 					folderIcons={view.showFolderIcons}
 					onfocus={() => view.focused(row.path)}
 					onclick={() => view.fold(row.path)}
+					menu={view.menuOf(row)}
 				/>
 			</li>
 		{/each}

@@ -117,6 +117,14 @@
 				"panel": "chat"
 			},
 			{
+				"id": "chat.copy",
+				"panel": "chat"
+			},
+			{
+				"id": "chat.copyMarkdown",
+				"panel": "chat"
+			},
+			{
 				"id": "chat.scrollToEnd",
 				"title": "Scroll to bottom",
 				"category": "Chat",
@@ -350,6 +358,20 @@
 				"key": "leader a r",
 				"command": "chat.restart",
 				"global": true
+			}
+		],
+		"menus": [
+			{
+				"menu": "chat.message",
+				"command": "chat.copy",
+				"title": "Copy",
+				"when": "chat.message"
+			},
+			{
+				"menu": "chat.message",
+				"command": "chat.copyMarkdown",
+				"title": "Copy as markdown",
+				"when": "chat.message && !chat.selection"
 			}
 		],
 		"panels": [

@@ -30,3 +30,8 @@
 .yaa-row[aria-selected="true"]::after {
 	background: var(--row-selection);
 }
+
+/* The row a context menu is open on: a line round its tint (menu-target.css). */
+.yaa-row[data-menu-target]::after {
+	box-shadow: inset 0 0 0 1px var(--color-focus);
+}

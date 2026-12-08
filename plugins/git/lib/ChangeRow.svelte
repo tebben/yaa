@@ -49,6 +49,7 @@ const activate = (event: MouseEvent) => {
 		data-section={section}
 		data-path={row.path}
 		onclick={activate}
+		{@attach git.menuOf(section, row)}
 		ondblclick={() => {
 			if (!row.folder) git.open(section, row.path, true, true);
 		}}

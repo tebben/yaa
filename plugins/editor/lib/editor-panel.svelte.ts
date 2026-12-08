@@ -9,6 +9,7 @@ import { createArtifactView } from "./artifact-view.svelte.ts";
 import { createDiffModels, editsFile, isDiff } from "./diff-models.svelte.ts";
 import { createDiffView } from "./diff-view.svelte.ts";
 import { createDocuments } from "./documents.svelte.ts";
+import { createEditorMenu } from "./editor-menu.svelte.ts";
 import { type EditorSettings, editorSettings } from "./editor-options.ts";
 import { createEditorView } from "./editor-view.svelte.ts";
 import { createImageZoom } from "./image-zoom.svelte.ts";
@@ -18,6 +19,7 @@ import { createReviewReport } from "./review-report.svelte.ts";
 import { draft, readStored, storedTabs, type TabsState } from "./stored.ts";
 import {
 	activateTab,
+	closeOtherTabs,
 	closeTab,
 	cycleTab,
 	isVirtual,
@@ -408,11 +410,72 @@ export const createEditorPanel = (panel: PanelContext) => {
 			for (const command of registered) command.dispose();
 		};
 	});
+	const menu = createEditorMenu({
+		panel,
+		markdown: () =>
+			selectedTarget?.kind === "report"
+				? report.text
+				: active?.model?.getValue(),
+		fail,
+	});
+	// The tab a context menu is open on, which the tab commands act on in place
+	// of the active one until it closes.
+	let menuTab: string | undefined;
+	const tabOf = () => menuTab ?? tabs.active ?? undefined;
+	const pathOf = (id: string | undefined) => {
+		const target = tabs.open.find(
+			(tab) => targetKey(tab.target) === id,
+		)?.target;
+		return target === undefined ? undefined : targetPath(target);
+	};
+	const tabMenu = (id: string) =>
+		panel.contextMenu("editor.tab", {
+			open: () => {
+				menuTab = id;
+			},
+			close: () => {
+				menuTab = undefined;
+			},
+			keys: () => ({
+				"editor.tabFile": pathOf(id) !== undefined,
+				"editor.tabKept": !tabs.open.some(
+					(tab) => targetKey(tab.target) === id && tab.preview,
+				),
+			}),
+		});
+	// Runs `act` with the tab's file, if it shows one.
+	const withPath = (act: (path: string) => void) => () => {
+		const path = pathOf(tabOf());
+		if (path !== undefined) act(path);
+	};
+	const copy = (text: string) => {
+		panel.copy(text).catch(fail);
+	};
 	const commands: Record<string, () => void> = {
+		...menu.commands,
+		"editor.closeOthers": () => {
+			const id = tabOf();
+			if (id === undefined) return;
+			select(
+				closeOtherTabs(
+					tabs,
+					id,
+					(target) => !usesFile(target) || !documents.isDirty(target.path),
+				),
+			);
+		},
+		"editor.copyPath": withPath((path) =>
+			copy(`${panel.worktree.path}/${path}`),
+		),
+		"editor.copyRelativePath": withPath(copy),
+		"editor.reveal": withPath((path) => {
+			panel.files.reveal(path).catch(fail);
+		}),
 		"editor.save": saveActive,
 		"editor.reopenTab": () => select(reopenTab(tabs)),
 		"editor.keepTab": () => {
-			if (tabs.active !== null) update(keepTab(tabs, tabs.active));
+			const id = tabOf();
+			if (id !== undefined) update(keepTab(tabs, id));
 		},
 	};
 	for (const [command, run] of Object.entries(commands)) {
@@ -440,7 +503,8 @@ export const createEditorPanel = (panel: PanelContext) => {
 	$effect(() => {
 		if (!hasTab) return;
 		const closeTab = panel.commands.register("editor.closeTab", () => {
-			if (tabs.active !== null) requestClose(tabs.active);
+			const id = tabOf();
+			if (id !== undefined) requestClose(id);
 		});
 		return () => closeTab.dispose();
 	});
@@ -480,6 +544,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 
 	return {
 		announce,
+		menu: { code: menu.code, markdown: menu.markdown },
 		view,
 		diffView,
 		merge,
@@ -514,6 +579,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		fetchImage: (url: string) => panel.files.fetchImage(url),
 		openMarkdownFile: (path: string) =>
 			select(openTab(tabs, { kind: "file", path }, false)),
+		tabMenu,
 		get tabs() {
 			const filePaths = tabs.open
 				.map((tab) => targetPath(tab.target))

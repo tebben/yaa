@@ -249,6 +249,70 @@
 				"command": "review.sendAll",
 				"global": true
 			}
+		],
+		"menus": [
+			{
+				"menu": "review.annotation",
+				"command": "review.fix",
+				"title": "Fix",
+				"group": "act"
+			},
+			{
+				"menu": "review.annotation",
+				"command": "review.apply",
+				"title": "Apply suggested change",
+				"when": "review.suggestion",
+				"group": "act"
+			},
+			{
+				"menu": "review.annotation",
+				"command": "review.ask",
+				"title": "Ask…",
+				"group": "act"
+			},
+			{
+				"menu": "review.annotation",
+				"command": "review.edit",
+				"title": "Edit…",
+				"when": "review.yours",
+				"group": "edit"
+			},
+			{
+				"menu": "review.annotation",
+				"command": "review.resolve",
+				"title": "Resolve",
+				"when": "!review.resolved",
+				"group": "edit"
+			},
+			{
+				"menu": "review.annotation",
+				"command": "review.resolve",
+				"title": "Reopen",
+				"when": "review.resolved",
+				"group": "edit"
+			},
+			{
+				"menu": "review.annotation",
+				"command": "review.dismiss",
+				"title": "Dismiss",
+				"when": "!review.yours && !review.dismissed",
+				"group": "edit"
+			},
+			{
+				"menu": "review.annotation",
+				"command": "review.dismiss",
+				"title": "Delete…",
+				"when": "review.yours",
+				"group": "edit",
+				"danger": true
+			},
+			{
+				"menu": "review.annotation",
+				"command": "review.dismiss",
+				"title": "Restore",
+				"when": "!review.yours && review.dismissed",
+				"group": "edit"
+			}
 		]
 	}
 }

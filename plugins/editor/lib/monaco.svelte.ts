@@ -5,7 +5,7 @@ import "monaco-editor/features/register.all";
 import "monaco-editor/languages/definitions/register.all";
 import "monaco-editor/languages/features/json/register";
 import { fontStack } from "@yaa/ui";
-import { editor, Range, Uri } from "monaco-editor/editor";
+import { editor, KeyCode, Range, Uri } from "monaco-editor/editor";
 import startEditorWorker from "monaco-editor/editor/editor.worker?worker";
 import startJsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
 import { type EditorSettings, editorOptions } from "./editor-options.ts";
@@ -87,6 +87,42 @@ export const settingsOptions = (settings: EditorSettings) =>
 export const remeasureFonts = () =>
 	void document.fonts.ready.then(() => editor.remeasureFonts());
 
+// Shift F10 opens the panel's context menu at the cursor, as the Menu key
+// does, which Monaco would otherwise take for its own menu.
+export const menuOnShiftF10 = (on: editor.ICodeEditor) => {
+	on.onKeyDown((event) => {
+		if (
+			event.keyCode !== KeyCode.F10 ||
+			!event.shiftKey ||
+			event.ctrlKey ||
+			event.altKey ||
+			event.metaKey
+		) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		const position = on.getPosition();
+		const node = on.getDomNode();
+		const at = position && on.getScrolledVisiblePosition(position);
+		if (!node || !at) return;
+		const box = node.getBoundingClientRect();
+		const target =
+			document.activeElement instanceof HTMLElement &&
+			node.contains(document.activeElement)
+				? document.activeElement
+				: node;
+		target.dispatchEvent(
+			new MouseEvent("contextmenu", {
+				bubbles: true,
+				cancelable: true,
+				clientX: box.left + at.left,
+				clientY: box.top + at.top + at.height,
+			}),
+		);
+	});
+};
+
 export const createEditor = (
 	element: HTMLElement,
 	options: editor.IEditorOptions & editor.IGlobalEditorOptions,
@@ -102,7 +138,10 @@ export const createEditor = (
 		fixedOverflowWidgets: true,
 		// Where annotations are marked and added.
 		glyphMargin: true,
+		// The panel's own context menu shows in place of Monaco's.
+		contextmenu: false,
 	});
+	menuOnShiftF10(created);
 	remeasureFonts();
 	return created;
 };

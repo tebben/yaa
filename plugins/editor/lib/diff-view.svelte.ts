@@ -6,6 +6,7 @@ import type { Attachment } from "svelte/attachments";
 import type { EditorSettings } from "./editor-options.ts";
 import {
 	applyTheme,
+	menuOnShiftF10,
 	remeasureFonts,
 	settingsOptions,
 } from "./monaco.svelte.ts";
@@ -121,8 +122,12 @@ export const createDiffView = (
 					readOnly: true,
 					// Where annotations are marked and added.
 					glyphMargin: true,
+					// The panel's own context menu shows in place of Monaco's.
+					contextmenu: false,
 				});
 				view = created;
+				menuOnShiftF10(created.getOriginalEditor());
+				menuOnShiftF10(created.getModifiedEditor());
 				sides = [created.getOriginalEditor(), created.getModifiedEditor()].map(
 					(side, index) => {
 						const status = statuses[index];

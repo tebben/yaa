@@ -33,12 +33,16 @@ const focusFirstButton = (element: HTMLElement) => {
 		<!-- Made anew for each edit, so each one takes focus. -->
 		{#key edit}
 			<TextField
-				aria-label={edit.kind === "create"
-					? "New file or folder path"
-					: "New path"}
-				placeholder={edit.kind === "create"
-					? "Path; end with / for a folder"
-					: "Path in the worktree"}
+				aria-label={edit.kind === "rename"
+					? "New path"
+					: edit.folder
+						? "New folder path"
+						: "New file or folder path"}
+				placeholder={edit.kind === "rename"
+					? "Path in the worktree"
+					: edit.folder
+						? "Folder path"
+						: "Path; end with / for a folder"}
 				bind:value={() => edits.path, (text) => (edits.path = text)}
 				{@attach focus}
 			/>

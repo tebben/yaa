@@ -42,6 +42,7 @@ const node = $derived(
 		if (commit) graph.card.enter(commit.hash, event.currentTarget);
 	}}
 	onpointerleave={graph.card.leave}
+	{@attach commit && graph.commitMenu}
 >
 	<GraphLanes {row} {shown} {node} />
 	{#if commit?.place === "local"}

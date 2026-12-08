@@ -7,6 +7,7 @@ import X from "@lucide/svelte/icons/x";
 import type { RequestBadge } from "@yaa/contracts/change-requests";
 import { Icon } from "@yaa/ui";
 import FoldedCount from "./FoldedCount.svelte";
+import type { ProjectMenu } from "./project-menu.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
 import RowAction from "./RowAction.svelte";
 import SettledList from "./SettledList.svelte";
@@ -14,15 +15,18 @@ import WorktreeRow from "./WorktreeRow.svelte";
 import type { WorktreesController } from "./worktrees.svelte.ts";
 
 // Projects with their worktrees, drawn as a branch graph (docs/design/ui.md).
-// Hover actions are for the mouse; the palette reaches the same by key.
+// Hover actions are for the mouse; the palette reaches the same by key, and
+// each project and worktree has a context menu.
 let {
 	projects,
 	worktrees: actions,
+	menu,
 	badgeOf,
 	folderIcons,
 }: {
 	projects: ProjectsController;
 	worktrees: WorktreesController;
+	menu: ProjectMenu;
 	// A worktree's change request, from its project and branch.
 	badgeOf(project: string, branch: string): RequestBadge | undefined;
 	// A folder icon before each project's name.
@@ -49,6 +53,7 @@ const place = $derived(projects.place);
 					"yaa-row group flex h-control items-center gap-1.5 pr-2.5 pl-1",
 					overview && "yaa-row-selected",
 				]}
+				{@attach menu.project(project.id)}
 			>
 				<button
 					type="button"
@@ -100,6 +105,7 @@ const place = $derived(projects.place);
 						{@const main = worktree.index === 0}
 						<WorktreeRow
 							branch={worktree.branch}
+							menu={menu.worktree(project.id, worktree.id, main)}
 							title="{worktree.path}, YAA_WORKTREE_INDEX={worktree.index}"
 							{main}
 							last={index === worktrees.length - 1 && pending.length === 0}

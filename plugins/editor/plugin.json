@@ -69,6 +69,30 @@
 				"panel": "editor"
 			},
 			{
+				"id": "editor.closeOthers",
+				"title": "Close other editor tabs",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.copyPath",
+				"title": "Copy the open file's path",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.copyRelativePath",
+				"title": "Copy the open file's relative path",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.reveal",
+				"title": "Reveal the open file in the file manager",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
 				"id": "editor.togglePreview",
 				"title": "Toggle Markdown read view or SVG image",
 				"category": "Editor",
@@ -158,6 +182,14 @@
 				"id": "editor.merge.resolve",
 				"title": "Mark the file resolved",
 				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.copy",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.copyMarkdown",
 				"panel": "editor"
 			},
 			{
@@ -508,6 +540,87 @@
 			{
 				"key": "leader c r",
 				"command": "editor.merge.resolve"
+			}
+		],
+		"menus": [
+			{
+				"menu": "editor.code",
+				"command": "editor.copy",
+				"title": "Copy",
+				"when": "editor.selection",
+				"group": "copy"
+			},
+			{
+				"menu": "editor.code",
+				"command": "editor.copyMarkdown",
+				"title": "Copy as markdown",
+				"when": "editor.selection",
+				"group": "copy"
+			},
+			{
+				"menu": "editor.code",
+				"command": "editor.annotate",
+				"title": "Annotate…",
+				"group": "ask"
+			},
+			{
+				"menu": "editor.code",
+				"command": "editor.ask",
+				"title": "Ask the agent…",
+				"group": "ask"
+			},
+			{
+				"menu": "editor.markdown",
+				"command": "editor.copy",
+				"title": "Copy",
+				"when": "editor.selection",
+				"group": "copy"
+			},
+			{
+				"menu": "editor.markdown",
+				"command": "editor.copyMarkdown",
+				"title": "Copy as markdown",
+				"group": "copy"
+			},
+			{
+				"menu": "editor.tab",
+				"command": "editor.closeTab",
+				"title": "Close",
+				"group": "close"
+			},
+			{
+				"menu": "editor.tab",
+				"command": "editor.closeOthers",
+				"title": "Close others",
+				"group": "close"
+			},
+			{
+				"menu": "editor.tab",
+				"command": "editor.keepTab",
+				"title": "Keep open",
+				"when": "!editor.tabKept",
+				"group": "keep"
+			},
+			{
+				"menu": "editor.tab",
+				"command": "editor.copyPath",
+				"title": "Copy path",
+				"when": "editor.tabFile",
+				"group": "copy"
+			},
+			{
+				"menu": "editor.tab",
+				"command": "editor.copyRelativePath",
+				"title": "Copy relative path",
+				"when": "editor.tabFile",
+				"group": "copy"
+			},
+			{
+				"menu": "editor.tab",
+				"command": "editor.reveal",
+				"title": "Reveal in file manager",
+				"when": "editor.tabFile",
+				"group": "copy"
 			}
 		],
 		"panels": [

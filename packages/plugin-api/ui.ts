@@ -195,6 +195,9 @@ export type ViewFiles = {
 	rename(from: string, to: string): Promise<void>;
 	// Removes a file, or a folder with everything in it.
 	remove(path: string): Promise<void>;
+	// Shows a file or folder in the system's file manager; the empty path
+	// opens the checkout's folder.
+	reveal(path: string): Promise<void>;
 	// Calls `listener` after files change in the worktree, ignored folders
 	// aside, or after git's view of it does, as on staging; also after core
 	// started again, which may have missed changes.
@@ -621,6 +624,26 @@ export type ViewConnectors = {
 	): Promise<void>;
 };
 
+// Context keys a context menu adds where it opens.
+export type MenuContext = Readonly<
+	Record<string, string | boolean | undefined>
+>;
+
+// What a view's context menu opens on (`contextMenu`). As the menu opens, that
+// thing becomes the one its commands act on, as their keys do: the element
+// takes focus, unless focus is in it already, then `open` runs with the event,
+// for what focus does not say, such as the message of a transcript. `close`
+// runs once the chosen item has run, or the menu closed without one. While
+// the menu is open the element shows that it is the menu's, unless `mark` is
+// false, as for an area such as a code editor whose selection says it.
+export type ContextMenuOptions = {
+	// Context keys that say what it opened on, read once `open` has run.
+	keys?: () => MenuContext;
+	open?: (event: MouseEvent) => void;
+	close?: () => void;
+	mark?: boolean;
+};
+
 // What every view a plugin draws gets for the checkout it works in, whatever
 // shows it. Everything registered through it is disposed when the view
 // closes.
@@ -639,6 +662,16 @@ export type CheckoutContext = {
 	openDocument(document: OpenDocument): void;
 	// Shows a page of the settings screen, such as `connectors`.
 	openSettings(page: string): void;
+	// Puts text on the system's clipboard, which web content cannot do itself.
+	copy(text: string): Promise<void>;
+	// Gives the element a context menu: the items at `location`, any plugin's
+	// (`menus` in the manifest), whose `when` read `keys` over the window's
+	// context. A right click, or the Menu key or Shift F10 on what has focus,
+	// opens the menu of the innermost element with one.
+	contextMenu(
+		location: string,
+		options?: ContextMenuOptions,
+	): Attachment<HTMLElement>;
 	// Gives the app's list keys to the view's list while the view is in front:
 	// its panel focused or its overlay open. One list per view.
 	list(navigation: ListNavigation): Disposable;

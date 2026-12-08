@@ -155,7 +155,11 @@ export const createTerminalPanel = (panel: PanelContext) => {
 		"terminal.close": onSelected(close),
 		"terminal.next": () => cycle(1),
 		"terminal.previous": () => cycle(-1),
-		"terminal.copy": onSelected((id) => view(id).copy()),
+		"terminal.copy": onSelected((id) => {
+			const text = view(id).selection();
+			if (text !== "") panel.copy(text).catch(fail);
+		}),
+		"terminal.clear": onSelected((id) => view(id).clear()),
 	};
 	for (const [command, run] of Object.entries(commands)) {
 		panel.commands.register(command, run);
@@ -238,6 +242,14 @@ export const createTerminalPanel = (panel: PanelContext) => {
 	return {
 		attach,
 		mount,
+		// The terminal's context menu, on the screen around it.
+		menu: panel.contextMenu("terminal.screen", {
+			mark: false,
+			keys: () => ({
+				"terminal.selection":
+					selected !== undefined && view(selected).selection() !== "",
+			}),
+		}),
 		get tabs() {
 			return toTabs(list ?? [], panel.worktree.path, selected);
 		},

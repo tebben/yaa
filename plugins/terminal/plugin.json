@@ -44,6 +44,12 @@
 				"panel": "terminal"
 			},
 			{
+				"id": "terminal.clear",
+				"title": "Clear terminal",
+				"category": "Terminal",
+				"panel": "terminal"
+			},
+			{
 				"id": "terminal.insert",
 				"panel": "terminal"
 			}
@@ -205,6 +211,33 @@
 					}
 				}
 			]
-		}
+		},
+		"menus": [
+			{
+				"menu": "terminal.screen",
+				"command": "terminal.copy",
+				"title": "Copy",
+				"when": "terminal.selection",
+				"group": "copy"
+			},
+			{
+				"menu": "terminal.screen",
+				"command": "terminal.clear",
+				"title": "Clear",
+				"group": "copy"
+			},
+			{
+				"menu": "terminal.screen",
+				"command": "terminal.new",
+				"title": "New terminal",
+				"group": "terminal"
+			},
+			{
+				"menu": "terminal.screen",
+				"command": "terminal.close",
+				"title": "Close terminal",
+				"group": "terminal"
+			}
+		]
 	}
 }

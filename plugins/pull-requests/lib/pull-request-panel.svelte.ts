@@ -380,7 +380,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	};
 	const copyLink = () => {
 		const link = source.request?.url;
-		if (link !== undefined) navigator.clipboard.writeText(link).catch(fail);
+		if (link !== undefined) panel.copy(link).catch(fail);
 	};
 	const commands: Record<string, () => void> = {
 		"pull-requests.request.submit": submit,

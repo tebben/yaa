@@ -27,12 +27,14 @@ import {
 } from "./failures/index.ts";
 import { createRegions } from "./focus/index.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
+import { createContextMenus } from "./menus/index.ts";
 import { createOverlays } from "./overlays/index.ts";
 import { createOverview, createProjectConnectors } from "./overview/index.ts";
 import { createPalette } from "./palette/index.ts";
 import { createPlugins, overviewScope, PluginsPanel } from "./plugins/index.ts";
 import {
 	createIssueLookup,
+	createProjectMenu,
 	createProjects,
 	createWorktrees,
 	projectCommands,
@@ -112,6 +114,9 @@ export const createWorkbench = (core: CoreConnection) => {
 		);
 	};
 	const lists = createListViews();
+	const contextMenus = createContextMenus((location, at) =>
+		commands.menu(location, at),
+	);
 	const plugins = createPlugins({
 		core,
 		lists,
@@ -182,6 +187,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		pick: (source) => palette.pick(source),
 		keysFor: (command) => commands.keysFor(command),
+		contextMenu: (location, options) => contextMenus.on(location, options),
 		runCommand: (command) => commands.run(command),
 		sections: {
 			activeId: () => sections.activeId,
@@ -456,6 +462,22 @@ export const createWorkbench = (core: CoreConnection) => {
 	commands.register({ commands: leaderCommands(leader), keybindings: [] });
 	commands.register({ commands: switcherCommands(switcher), keybindings: [] });
 	commands.register({
+		commands: [
+			{
+				id: "contextMenu.open",
+				title: "Open context menu",
+				category: "View",
+				run: contextMenus.openOnFocus,
+			},
+		],
+		keybindings: [],
+	});
+	const projectMenu = createProjectMenu(contextMenus.on);
+	const copy = (text: string) =>
+		client
+			.request("clipboard.write", { text })
+			.catch((reason: unknown) => report(errorMessage(reason)));
+	commands.register({
 		commands: projectCommands({
 			projects,
 			worktrees,
@@ -466,8 +488,54 @@ export const createWorkbench = (core: CoreConnection) => {
 				return tick();
 			},
 			highlight: regions.highlight,
+			menuTarget: () => projectMenu.target,
+			reveal: (worktree) =>
+				void client
+					.request("files.reveal", { worktree, path: "" })
+					.catch((reason: unknown) => report(errorMessage(reason))),
+			copy: (text) => void copy(text),
 		}),
 		keybindings: [],
+		menus: [
+			{
+				menu: "project",
+				command: "project.settings",
+				title: "Settings",
+				group: "open",
+			},
+			{
+				menu: "project",
+				command: "project.reveal",
+				title: "Open in file manager",
+				group: "open",
+			},
+			{
+				menu: "project",
+				command: "project.remove",
+				title: "Remove from the list",
+				group: "remove",
+				danger: true,
+			},
+			{
+				menu: "worktree",
+				command: "worktree.open",
+				title: "Open",
+				group: "open",
+			},
+			{
+				menu: "worktree",
+				command: "worktree.copyBranch",
+				title: "Copy branch name",
+				group: "open",
+			},
+			{
+				menu: "worktree",
+				command: "worktree.finish",
+				title: "Finish…",
+				group: "finish",
+				danger: true,
+			},
+		],
 	});
 	commands.register({
 		commands: settingsCommands({
@@ -505,9 +573,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	const showFailures = () =>
 		palette.pick(
 			recentPick(failures.recent, (text) => {
-				navigator.clipboard
-					.writeText(text)
-					.catch((reason: unknown) => report(errorMessage(reason)));
+				void copy(text);
 			}),
 		);
 	commands.register({
@@ -622,6 +688,8 @@ export const createWorkbench = (core: CoreConnection) => {
 			return dock();
 		},
 		projects,
+		projectMenu,
+		contextMenus,
 		worktrees,
 		projectConnectors,
 		requests,

@@ -41,6 +41,9 @@ export const worktreeRequests = {
 		result: done,
 	},
 	"files.remove": { params: z.object(atPath), result: done },
+	// Shows the file or folder in the system's file manager; the empty path
+	// opens the worktree's folder.
+	"files.reveal": { params: z.object(atPath), result: done },
 	// `files.changed` follows for a watched worktree until it is unwatched.
 	"files.watch": { params: z.object(inWorktree), result: done },
 	"files.unwatch": { params: z.object(inWorktree), result: done },

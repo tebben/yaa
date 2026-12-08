@@ -36,6 +36,7 @@ describe("plugin manifest schema", () => {
 			contributes: {
 				commands: [],
 				keybindings: [],
+				menus: [],
 				keyGroups: [],
 				panels: [],
 				overlays: [],
@@ -97,6 +98,27 @@ describe("plugin manifest schema", () => {
 		expect(messages(reveal({ reveal: true }))).toEqual([
 			"Only a panel's, overlay's or section's command can reveal it",
 		]);
+	});
+
+	it("puts its own commands in context menus", () => {
+		const menus = (items: object[]) => ({
+			...hello,
+			contributes: { ...hello.contributes, menus: items },
+		});
+		expect(
+			messages(
+				menus([
+					{ menu: "files.file", command: "hello.greet", title: "Greet" },
+					{ menu: "project", command: "hello.greet", when: "!inputFocus" },
+				]),
+			),
+		).toEqual([]);
+		expect(
+			messages(menus([{ menu: "files.file", command: "git.stage" }])),
+		).toEqual(["Expected a command this plugin contributes"]);
+		expect(
+			messages(menus([{ menu: "Files file", command: "hello.greet" }])),
+		).toEqual(["Expected an id such as files.file"]);
 	});
 
 	it("accepts an overlay with commands that run in it", () => {
