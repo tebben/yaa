@@ -402,6 +402,19 @@ export const createDock = ({
 			});
 			api = dock;
 			root = element;
+			// dockview lays out a frame after its element changed, so for that
+			// frame the panels keep their old size while the grid moves under
+			// them. Laying out here, before paint, keeps them in step.
+			const resizing = new ResizeObserver((entries) => {
+				for (const {
+					contentRect: { width, height },
+				} of entries) {
+					if (width > 0 && height > 0) {
+						dock.layout(Math.round(width), Math.round(height));
+					}
+				}
+			});
+			resizing.observe(element);
 			restore(dock);
 			const changes = dock.onDidLayoutChange(() => {
 				panels.fill();
@@ -418,6 +431,7 @@ export const createDock = ({
 				},
 			);
 			return () => {
+				resizing.disconnect();
 				changes.dispose();
 				activeChanges.dispose();
 				fullScreenChanges.dispose();
