@@ -590,6 +590,7 @@ export const startCore = ({
 		check: checkForUpdate,
 		install: installUpdate,
 	});
+	const search = createTextSearch({ rgPath: ripgrepPath, log });
 	const server = createCoreServer({
 		artifacts,
 		updates,
@@ -621,11 +622,12 @@ export const startCore = ({
 		states,
 		terminals,
 		watches,
+		search,
 		worktreeRequests: createWorktreeRequests({
 			worktree,
 			watches,
 			reveal,
-			search: createTextSearch({ rgPath: ripgrepPath, log }),
+			search,
 			store: createPluginStore(db),
 		}),
 		gitRequests: createGitRequests({

@@ -52,7 +52,7 @@ A popup over the active worktree, part of the editor plugin, which owns Monaco (
 
 - Ctrl Shift S, or Search in files in the palette, opens it whenever a worktree's grid is on screen, with focus anywhere, Monaco and the terminal included. Escape or a click on the backdrop closes it and gives focus back to where it was.
 - The popup opens with focus in the search field. Enter moves it to the matches, where J and K move the selection and typing does nothing; I or / moves it back. Clicking a row, a toggle or the preview leaves focus where it is. With no matches, focus stays in or returns to the field.
-- Results follow typing after 150 ms; an empty field shows none. A new query cancels the search before it, and old results stay on screen until the new ones arrive.
+- Results follow typing after 50 ms; an empty field shows none. A new query cancels the search before it, and old results stay on screen until the first matches of the new one arrive. Core sends matches in batches while ripgrep runs (every 100 matches, or 50 ms after the first of a batch), so they show in the order found, then the whole result replaces them, sorted. The selection stays at the first row, or the kept match, unless it was moved meanwhile, and then follows the match it was on.
 - The query is literal text with smart case: all lower case matches any case, a capital makes the search case-sensitive. Toggles beside the field, marked while on:
 
 | Toggle | Key | Default |
