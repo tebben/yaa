@@ -5,6 +5,7 @@ import Folder from "@lucide/svelte/icons/folder";
 import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
 import X from "@lucide/svelte/icons/x";
 import type { RequestBadge } from "@yaa/contracts/change-requests";
+import type { Worktree } from "@yaa/contracts/projects";
 import { Icon } from "@yaa/ui";
 import FoldedCount from "./FoldedCount.svelte";
 import type { ProjectMenu } from "./project-menu.ts";
@@ -27,8 +28,8 @@ let {
 	projects: ProjectsController;
 	worktrees: WorktreesController;
 	menu: ProjectMenu;
-	// A worktree's change request, from its project and branch.
-	badgeOf(project: string, branch: string): RequestBadge | undefined;
+	// A worktree's change request, from its project and the worktree.
+	badgeOf(project: string, worktree: Worktree): RequestBadge | undefined;
 	// A folder icon before each project's name.
 	folderIcons: boolean;
 } = $props();
@@ -112,7 +113,7 @@ const place = $derived(projects.place);
 							selected={place?.worktree === worktree.id}
 							busy={actions.isFinishing(worktree.id)}
 							state={projects.stateOf(worktree.id)}
-							badge={badgeOf(project.id, worktree.branch)}
+							badge={badgeOf(project.id, worktree)}
 							issue={worktree.issue}
 							onselect={() =>
 								projects.go({ project: project.id, worktree: worktree.id })}

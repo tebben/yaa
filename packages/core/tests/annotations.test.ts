@@ -37,7 +37,7 @@ const setUp = () => {
 	const db = openDatabase(":memory:");
 	migrate(db, migrations);
 	db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
-		INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask', NULL);`);
+		INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask', NULL, NULL);`);
 	const files = new Map([["a.txt", before]]);
 	const sent: string[] = [];
 	let published: readonly Annotation[] = [];

@@ -432,6 +432,7 @@ export const startCore = ({
 				done: true,
 				reason: `#${number} merged: ${title}`,
 			}),
+		record: (worktree, request) => worktrees.setRequest(worktree, request),
 	});
 	const connectors = createConnectorsService({
 		plugins,

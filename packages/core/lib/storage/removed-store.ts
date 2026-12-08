@@ -21,8 +21,8 @@ export const createRemovedStore = (
 	now: () => number = Date.now,
 ): RemovedStore => {
 	const keepWorktrees = db.prepare(
-		`INSERT INTO removed_worktrees (id, project_id, branch, removed_at)
-		SELECT id, project_id, branch, ?1 FROM worktrees
+		`INSERT INTO removed_worktrees (id, project_id, branch, removed_at, request)
+		SELECT id, project_id, branch, ?1, request FROM worktrees
 		WHERE id = ?2 OR project_id = ?2`,
 	);
 	const deleteWorktree = db.prepare("DELETE FROM worktrees WHERE id = ?");

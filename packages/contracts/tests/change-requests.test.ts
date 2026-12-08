@@ -16,6 +16,7 @@ import {
 	requestBadge,
 	requestLabel,
 	reviewAnswer,
+	worktreeBadge,
 } from "../change-requests.ts";
 import type { ChangeRequest, CheckJob } from "../source-control.ts";
 
@@ -208,6 +209,28 @@ describe("badgesByBranch", () => {
 		});
 		expect(badges.get("b")?.state).toBe("merged");
 		expect(badges.has("c")).toBe(false);
+	});
+});
+
+describe("worktreeBadge", () => {
+	const live = new Map([
+		["feat", { state: "open", number: 9, checks: "running" } as const],
+	]);
+	const kept = { number: 4, state: "merged", url: "", headSha: "" } as const;
+
+	it("takes the host's request, else the one kept, and only the kept one once removed", () => {
+		expect(worktreeBadge(live, { branch: "feat", request: kept })?.number).toBe(
+			9,
+		);
+		expect(worktreeBadge(live, { branch: "old", request: kept })).toEqual({
+			state: "merged",
+			number: 4,
+			checks: "none",
+		});
+		expect(
+			worktreeBadge(live, { branch: "feat", request: kept }, true)?.number,
+		).toBe(4);
+		expect(worktreeBadge(live, { branch: "old" })).toBeUndefined();
 	});
 });
 

@@ -34,6 +34,7 @@ const fakeGit = (failing: readonly string[] = []) => {
 				remote: ["origin/fix", "origin/main"],
 			}),
 			unpushed: async () => 2,
+			commitOf: async () => "tip",
 			upstream: async (_repo: string, branch: string) =>
 				branch === "feature"
 					? { remote: "origin", branch: "feature" }
@@ -330,6 +331,7 @@ describe("worktrees", () => {
 					operation: null,
 				}),
 				unpushed: async () => 0,
+				commitOf: async () => undefined,
 				upstream: async () => undefined,
 			},
 			settings: () => ({
@@ -472,6 +474,29 @@ describe("worktrees", () => {
 			changes: 3,
 			unpushed: 2,
 			remoteBranch: "origin/feature",
+			merged: null,
+		});
+		// A merged request whose head is the branch's tip holds its commits,
+		// though a squash merge left them off the default branch.
+		worktrees.setRequest("id3", {
+			number: 7,
+			state: "merged",
+			url: "",
+			headSha: "tip",
+		});
+		await expect(worktrees.finishCheck("id3")).resolves.toMatchObject({
+			unpushed: 0,
+			merged: 7,
+		});
+		worktrees.setRequest("id3", {
+			number: 7,
+			state: "merged",
+			url: "",
+			headSha: "older",
+		});
+		await expect(worktrees.finishCheck("id3")).resolves.toMatchObject({
+			unpushed: 2,
+			merged: null,
 		});
 		await expect(worktrees.finishCheck("id4")).resolves.toMatchObject({
 			folder: false,

@@ -1,6 +1,7 @@
 // Usage of tokens and agent time (docs/spec/08-usage-cost.md): part of the
 // core protocol.
 import * as z from "zod";
+import { worktreeRequest } from "./projects.ts";
 
 const count = z.number().int().nonnegative();
 
@@ -45,11 +46,13 @@ export const usageGroup = z.object({
 // since the epoch, and `branch` the branch of that turn. `firstStarted` is
 // when the earliest of them began; `turns` counts the prompted ones,
 // `longestTurn` is the agent time of the longest, in milliseconds, and
-// `chats` the chats they were in.
+// `chats` the chats they were in. `request` is the latest change request
+// core saw for the worktree's branch, for a removed one too.
 export const projectWorktreeUsage = z.object({
 	worktree: z.string(),
 	branch: z.string(),
 	removed: z.boolean(),
+	request: worktreeRequest.nullable(),
 	lastEnded: count,
 	firstStarted: count,
 	turns: count,

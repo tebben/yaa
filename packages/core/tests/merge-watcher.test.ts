@@ -82,6 +82,7 @@ describe("createMergeWatcher", () => {
 	});
 	const watch = () => {
 		const markDone = vi.fn();
+		const record = vi.fn();
 		const run = createMergeWatcher({
 			projects: () => [project],
 			sourceControl: async () => ({
@@ -100,8 +101,9 @@ describe("createMergeWatcher", () => {
 				},
 			}),
 			markDone,
+			record,
 		});
-		return { run, markDone };
+		return { run, markDone, record };
 	};
 
 	it("marks a worktree done once for its merged request", async () => {
@@ -114,6 +116,21 @@ describe("createMergeWatcher", () => {
 			number: 7,
 			title: "Request 7",
 		});
+	});
+
+	it("keeps each worktree's latest request, settled ones too, not the main checkout's", async () => {
+		const { run, record } = watch();
+		await run(
+			event([
+				request(1, "open", "main"),
+				request(7, "merged", "feat"),
+				request(8, "closed", "old"),
+			]),
+		);
+		expect(record.mock.calls).toEqual([
+			["w1", { number: 7, state: "merged", url: "", headSha: "" }],
+			["w2", { number: 8, state: "closed", url: "", headSha: "" }],
+		]);
 	});
 
 	it("ignores other resources and other repositories", async () => {

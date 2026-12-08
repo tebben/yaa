@@ -11,6 +11,7 @@ import type {
 	FinishAction,
 	FinishCheck,
 	Worktree,
+	WorktreeRequest,
 } from "@yaa/contracts/projects";
 import type { CoreSettings } from "@yaa/contracts/settings";
 import { branchName } from "@yaa/contracts/worktree-name";
@@ -58,6 +59,8 @@ export type Worktrees = {
 	reopen(id: string): { problem?: string };
 	// Without a mode the worktree follows the default.
 	setPermissionMode(id: string, mode: PermissionMode | undefined): void;
+	// Keeps the latest request core saw for the worktree's branch.
+	setRequest(id: string, request: WorktreeRequest): void;
 	// The worktrees whose folder is being removed: still listed, but no
 	// longer in use, so nothing watches or runs in a folder as it goes.
 	leaving(): ReadonlySet<string>;
@@ -68,7 +71,7 @@ type WorktreesOptions = {
 	db: DatabaseSync;
 	git: Pick<
 		GitService,
-		"shared" | "status" | "branches" | "unpushed" | "upstream"
+		"shared" | "status" | "branches" | "unpushed" | "upstream" | "commitOf"
 	>;
 	settings(): Pick<CoreSettings, "worktree.directory">;
 	steps: Pick<StepsRunner, "setup" | "teardown" | "stop">;
@@ -118,6 +121,11 @@ export const createWorktrees = ({
 	);
 	const setMode = db.prepare(
 		"UPDATE worktrees SET permission_mode = ? WHERE id = ?",
+	);
+	// Written only when it changed, so a poll that finds the same request
+	// does not announce the project list again.
+	const setStoredRequest = db.prepare(
+		"UPDATE worktrees SET request = ? WHERE id = ? AND request IS NOT ?",
 	);
 	const listeners = new Set<() => void>();
 	const leaving = new Set<string>();
@@ -311,19 +319,27 @@ export const createWorktrees = ({
 		async finishCheck(id) {
 			const { found, repo } = created(id);
 			const folder = exists(found.path);
-			const [status, unpushed, upstream] = await Promise.all([
+			const [status, unpushed, upstream, tip] = await Promise.all([
 				folder ? git.status(found.path) : undefined,
 				git.unpushed(repo.path, found.branch, repo.default_branch),
 				git.upstream(repo.path, found.branch),
+				git.commitOf(repo.path, `refs/heads/${found.branch}`),
 			]);
+			// A squash or rebase merge leaves the commits off the target, and the
+			// host deletes the branch, yet they are what the request merged.
+			const merged =
+				found.request?.state === "merged" && found.request.headSha === tip
+					? found.request.number
+					: null;
 			return {
 				folder,
 				changes: status?.changes ?? 0,
-				unpushed,
+				unpushed: merged === null ? unpushed : 0,
 				remoteBranch:
 					upstream === undefined
 						? null
 						: `${upstream.remote}/${upstream.branch}`,
+				merged,
 			};
 		},
 		async finish(id, action, force) {
@@ -416,6 +432,12 @@ export const createWorktrees = ({
 				throw new Error(`No worktree ${id}`);
 			}
 			changed();
+		},
+		setRequest(id, request) {
+			const value = JSON.stringify(request);
+			if (Number(setStoredRequest.run(value, id, value).changes) > 0) {
+				changed();
+			}
 		},
 		leaving: () => leaving,
 		onChange(listener) {

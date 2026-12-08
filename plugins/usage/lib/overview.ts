@@ -1,4 +1,4 @@
-import type { Project } from "@yaa/contracts/projects";
+import type { Project, WorktreeRequest } from "@yaa/contracts/projects";
 import type { ProjectWorktreeUsage } from "@yaa/contracts/usage-protocol";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import {
@@ -54,6 +54,8 @@ export type WorktreeOverviewRow = {
 	// What the details show; the folder is undefined for a removed worktree.
 	entry: ProjectWorktreeUsage | undefined;
 	path: string | undefined;
+	// The latest request core kept for its branch.
+	request: WorktreeRequest | undefined;
 };
 
 // Figures of one model of one provider.
@@ -130,6 +132,7 @@ export const worktreeRows = (
 				usage: found && totalUsage(found.groups.map(figuresOf)),
 				entry: found,
 				path: worktree.path,
+				request: worktree.request,
 			} satisfies WorktreeOverviewRow,
 		};
 	});
@@ -148,6 +151,7 @@ export const worktreeRows = (
 				usage: totalUsage(entry.groups.map(figuresOf)),
 				entry,
 				path: undefined,
+				request: entry.request ?? undefined,
 			} satisfies WorktreeOverviewRow,
 		}));
 

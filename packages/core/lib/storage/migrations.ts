@@ -281,4 +281,8 @@ export const migrations: Migrations = [
 		worktree_id TEXT PRIMARY KEY REFERENCES worktrees (id) ON DELETE CASCADE,
 		at INTEGER NOT NULL
 	) STRICT;`,
+	// 25: the latest change request core saw for a worktree's branch, as JSON,
+	// kept when the worktree is removed (docs/decisions/0115-git-flow-after-a-merge.md).
+	`ALTER TABLE worktrees ADD COLUMN request TEXT;
+	ALTER TABLE removed_worktrees ADD COLUMN request TEXT;`,
 ];
