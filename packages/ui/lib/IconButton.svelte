@@ -55,6 +55,7 @@ let {
 >
 	<Icon
 		{icon}
-		class={`${size === "large" ? "size-4" : "size-3.5"} ${spinning ? "animate-spin" : ""}`}
+		spin={spinning}
+		class={size === "large" ? "size-4" : "size-3.5"}
 	/>
 </TooltipButton>

@@ -90,6 +90,7 @@ const syncHere = $derived(git.hasChanges ? git.branch.step : undefined);
 					shortcut={git.keysFor("git.fetch")}
 					tooltipSide="bottom"
 					disabled={git.repo.busy || state.publishRemote === null}
+					spinning={git.repo.task?.kind === "fetch"}
 					onclick={git.branch.fetch}
 				/>
 			</span>

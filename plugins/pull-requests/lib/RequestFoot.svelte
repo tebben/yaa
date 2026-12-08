@@ -52,7 +52,7 @@ const merging = $derived(primary?.kind === "merge" && pr.confirming);
 			<Button onclick={pr.cancelConfirm}>Cancel</Button>
 			<Button variant="primary" disabled={pr.busy} onclick={pr.submit}>
 				{#if pr.busy}
-					<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
+					<Icon icon={LoaderCircle} spin class="size-3.5" />
 				{:else}
 					<Icon icon={GitMerge} class="size-3.5" />
 				{/if}
@@ -70,7 +70,7 @@ const merging = $derived(primary?.kind === "merge" && pr.confirming);
 						title={primary.blocked}
 					>
 						{#if pr.busy}
-							<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
+							<Icon icon={LoaderCircle} spin class="size-3.5" />
 						{:else}
 							<Icon
 								icon={primary.kind === "finish" ? Check : GitMerge}

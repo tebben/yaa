@@ -58,6 +58,8 @@ export const createGitPanel = (panel: PanelContext) => {
 		}
 	};
 	let busy = $state(false);
+	// A commit runs the hooks, which can take a while.
+	let committing = $state(false);
 	let generating = $state(false);
 	let tree = $state(false);
 	let treeDirty = false;
@@ -322,8 +324,13 @@ export const createGitPanel = (panel: PanelContext) => {
 	const commit = () => {
 		if (ofSection("staged").length === 0 || message.trim() === "") return;
 		void run(async () => {
-			await panel.git.commit(message);
-			setMessage("", true);
+			committing = true;
+			try {
+				await panel.git.commit(message);
+				setMessage("", true);
+			} finally {
+				committing = false;
+			}
 		});
 	};
 	// The typed message, if any, names the stash.
@@ -511,6 +518,9 @@ export const createGitPanel = (panel: PanelContext) => {
 		},
 		get canCommit() {
 			return !busy && ofSection("staged").length > 0 && message.trim() !== "";
+		},
+		get committing() {
+			return committing;
 		},
 		get generating() {
 			return generating;

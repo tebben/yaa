@@ -52,7 +52,7 @@ const primary = $derived(pr.primary);
 			title="Write the title and description from the commits and the diff"
 		>
 			{#if pr.generating}
-				<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
+				<Icon icon={LoaderCircle} spin class="size-3.5" />
 				Generating
 			{:else}
 				<Icon icon={Sparkles} class="size-3.5" />
@@ -113,7 +113,7 @@ const primary = $derived(pr.primary);
 			title={primary.blocked || undefined}
 		>
 			{#if pr.busy}
-				<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
+				<Icon icon={LoaderCircle} spin class="size-3.5" />
 			{:else}
 				<Icon icon={GitPullRequest} class="size-3.5" />
 			{/if}

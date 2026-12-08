@@ -12,6 +12,7 @@
 @import "./lib/prose.css" layer(components);
 @import "./lib/rows.css" layer(components);
 @import "./lib/menu-target.css" layer(components);
+@import "./lib/spin.css" layer(components);
 @source "./lib";
 
 @theme {

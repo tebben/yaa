@@ -39,27 +39,24 @@ export const checksTone = (checks: readonly CheckJob[]): ChecksTone => {
 // Jobs that count as finished well: a skipped one is not a failure.
 const settledWell = (tally: CheckTally) => tally.passed + tally.skipped;
 
-// The checks in a sentence: "1 failed, 4 passed", "2 of 5 passed, 3 running".
+// The order the headline names the states in: what needs looking at first.
+const HEADLINE: readonly CheckStatus[] = [
+	"failed",
+	"running",
+	"queued",
+	"passed",
+	"skipped",
+	"cancelled",
+];
+
+// The checks spelled out, so a skipped one never reads as one still to run:
+// "1 failed · 4 passed", "5 passed · 2 skipped".
 export const checksHeadline = (checks: readonly CheckJob[]): string => {
 	const tally = tallyChecks(checks);
 	if (tally.total === 0) return "No checks";
-	if (tally.failed > 0) {
-		const rest = [
-			tally.running + tally.queued > 0
-				? `${tally.running + tally.queued} not finished`
-				: undefined,
-			settledWell(tally) > 0 ? `${settledWell(tally)} passed` : undefined,
-		].filter((part) => part !== undefined);
-		return [`${tally.failed} failed`, ...rest].join(", ");
-	}
-	if (tally.running + tally.queued > 0) {
-		const waiting =
-			tally.queued > 0 && tally.running === 0
-				? `${tally.queued} queued`
-				: `${tally.running + tally.queued} running`;
-		return `${settledWell(tally)} of ${tally.total} passed, ${waiting}`;
-	}
-	return tally.total === 1 ? "The check passed" : `All ${tally.total} passed`;
+	return HEADLINE.filter((status) => tally[status] > 0)
+		.map((status) => `${tally[status]} ${status}`)
+		.join(" · ");
 };
 
 // What the footer chip and a narrow row show: "2/4", "1 failed", "5/5".

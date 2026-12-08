@@ -79,11 +79,8 @@ const answers = $derived(
 				<dd>
 					<Icon
 						icon={answer.icon}
-						class={[
-							"size-4",
-							answer.tone,
-							answer.icon === LoaderCircle && "animate-spin",
-						].join(" ")}
+						spin={answer.icon === LoaderCircle}
+						class={`size-4 ${answer.tone}`}
 					/>
 					<span class="words">
 						<span class={answer.tone === "bad" ? "bad" : undefined}

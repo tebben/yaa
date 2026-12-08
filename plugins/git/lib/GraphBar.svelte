@@ -31,6 +31,7 @@ const fetched = $derived.by(() => {
 		label="Fetch"
 		shortcut={graph.keysFor("git.graph.fetch")}
 		disabled={graph.repo.busy || state?.publishRemote == null}
+		spinning={graph.repo.task?.kind === "fetch"}
 		onclick={() => void graph.repo.run({ kind: "fetch" })}
 	/>
 </div>

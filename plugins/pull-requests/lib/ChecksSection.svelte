@@ -3,11 +3,12 @@ import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import ExternalLink from "@lucide/svelte/icons/external-link";
 import {
+	checksTone,
 	formatDuration,
 	groupChecks,
 	tallyChecks,
 } from "@yaa/contracts/change-requests";
-import type { CheckJob } from "@yaa/contracts/source-control";
+import type { CheckJob, CheckStatus } from "@yaa/contracts/source-control";
 import { CheckIcon, Icon } from "@yaa/ui";
 import FailedJob from "./FailedJob.svelte";
 import type { PullRequestPanel } from "./pull-request-panel.svelte.ts";
@@ -20,26 +21,29 @@ let { pr, checks }: { pr: PullRequestPanel; checks: readonly CheckJob[] } =
 const groups = $derived(groupChecks(checks));
 const tally = $derived(tallyChecks(checks));
 const segments = $derived(groups.flatMap(({ jobs }) => jobs));
-const finished = $derived(tally.passed + tally.skipped + tally.failed);
-const tones = {
-	passed: "passed",
-	skipped: "idle",
-	failed: "failed",
-	running: "running",
-	queued: "idle",
-	cancelled: "idle",
-} as const;
+const finished = $derived(
+	tally.passed + tally.skipped + tally.failed + tally.cancelled,
+);
+// The count takes the colour of the run as a whole, so a finished run with
+// skipped jobs reads as passed.
+const tone = $derived(checksTone(checks));
+// Jobs that did not run, or not yet, say so where a duration would be.
+const worded: ReadonlySet<CheckStatus> = new Set([
+	"queued",
+	"skipped",
+	"cancelled",
+]);
 </script>
 
 {#if checks.length > 0}
 	<section class="checks" aria-label="Checks">
 		<h3>
 			<span>Checks</span>
-			<span class="count">{finished}/{tally.total}</span>
+			<span class={["count", tone]}>{finished}/{tally.total}</span>
 		</h3>
 		<div class="bar" aria-hidden="true">
 			{#each segments as job (job.id)}
-				<span class={tones[job.status]}></span>
+				<span class={job.status}></span>
 			{/each}
 		</div>
 		{#each groups as group (group.workflow)}
@@ -59,8 +63,8 @@ const tones = {
 					>
 						<CheckIcon status={job.status} class="size-4" />
 						<span class="name">{job.name}</span>
-						{#if job.status === "queued"}
-							<span class="duration">queued</span>
+						{#if worded.has(job.status)}
+							<span class="duration">{job.status}</span>
 						{:else if job.durationSeconds !== undefined}
 							<span class="duration"
 								>{formatDuration(job.durationSeconds)}</span
@@ -117,6 +121,15 @@ h3 {
 	color: var(--color-text-muted);
 	text-transform: none;
 }
+.count.passed {
+	color: var(--color-tone-green);
+}
+.count.failed {
+	color: var(--color-tone-red);
+}
+.count.running {
+	color: var(--color-tone-blue);
+}
 .bar {
 	display: flex;
 	flex: none;
@@ -137,6 +150,15 @@ h3 {
 }
 .bar .running {
 	background: var(--color-tone-blue);
+}
+/* Waiting is hollow; skipped and cancelled are filled but quiet. */
+.bar .queued {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+.bar .skipped,
+.bar .cancelled {
+	background: var(--color-text-muted);
 }
 .group {
 	padding: var(--spacing-1) var(--spacing-3);

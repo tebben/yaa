@@ -65,31 +65,33 @@ describe("checks", () => {
 		);
 	});
 
-	it("says where they stand in words", () => {
+	it("spells out each state, what needs looking at first", () => {
 		expect(checksHeadline([])).toBe("No checks");
-		expect(checksHeadline([job("a", "passed")])).toBe("The check passed");
 		expect(checksHeadline([job("a", "passed"), job("b", "passed")])).toBe(
-			"All 2 passed",
+			"2 passed",
 		);
+		expect(
+			checksHeadline([
+				job("a", "skipped"),
+				job("b", "passed"),
+				job("c", "skipped"),
+			]),
+		).toBe("1 passed · 2 skipped");
 		expect(
 			checksHeadline([
 				job("a", "passed"),
-				job("b", "passed"),
+				job("b", "queued"),
 				job("c", "running"),
-				job("d", "running"),
-				job("e", "running"),
+				job("d", "cancelled"),
 			]),
-		).toBe("2 of 5 passed, 3 running");
-		expect(checksHeadline([job("a", "passed"), job("b", "queued")])).toBe(
-			"1 of 2 passed, 1 queued",
-		);
+		).toBe("1 running · 1 queued · 1 passed · 1 cancelled");
 		expect(
 			checksHeadline([
-				job("a", "failed"),
-				job("b", "passed"),
-				job("c", "running"),
+				job("a", "passed"),
+				job("b", "failed"),
+				job("c", "passed"),
 			]),
-		).toBe("1 failed, 1 not finished, 1 passed");
+		).toBe("1 failed · 2 passed");
 	});
 
 	it("shortens them for the chip", () => {

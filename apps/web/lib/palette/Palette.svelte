@@ -119,7 +119,7 @@ const optionId = (index: number) => `palette-option-${index}`;
 					aria-live="polite"
 				>
 					{#if palette.rewriting}
-						<Icon icon={LoaderCircle} class="size-3.5 animate-spin" />
+						<Icon icon={LoaderCircle} spin class="size-3.5" />
 						Generating {source.rewrite.label}
 					{:else if palette.problem}
 						<span class="text-state-error">{palette.problem}</span>
