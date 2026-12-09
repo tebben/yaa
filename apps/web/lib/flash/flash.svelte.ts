@@ -8,8 +8,10 @@ import { focusRect, readScreen, type ScreenText } from "./screen-text.ts";
 export type FlashMatch = {
 	id: string;
 	rect: JumpRect;
-	// Its label as shown, none when the pattern needs more letters first.
-	label?: string;
+	// Its label as shown, none when the pattern needs more letters first, with
+	// where its left edge and its middle go, on whole pixels so the letter is
+	// sharp.
+	label?: { text: string; left: number; middle: number };
 	// The nearest match, which Enter jumps to.
 	nearest: boolean;
 };
@@ -117,7 +119,15 @@ export const createFlash = ({ highlight }: FlashOptions) => {
 				id,
 				rect,
 				nearest: id === first,
-				...(key === undefined ? {} : { label: keyLabel(key) }),
+				...(key === undefined
+					? {}
+					: {
+							label: {
+								text: keyLabel(key),
+								left: Math.round(rect.left + rect.width),
+								middle: Math.round(rect.top + rect.height / 2),
+							},
+						}),
 			};
 		});
 	};

@@ -24,8 +24,8 @@ const labelIn = (page: Connection, element: string) =>
 			const inside = (left, top) =>
 				left >= box.left && left <= box.right && top >= box.top && top <= box.bottom;
 			const label = [...${FLASH}.querySelectorAll(".label")].find((one) => {
-				const { left, top } = one.getBoundingClientRect();
-				return inside(left - 2, top + 2);
+				const { left, top, height } = one.getBoundingClientRect();
+				return inside(left - 2, top + height / 2);
 			});
 			return label?.textContent.trim() ?? "";
 		})()`,

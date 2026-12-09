@@ -21,9 +21,12 @@ export const focusableItems = (container: HTMLElement): HTMLElement[] => [
 ];
 
 // Where keyboard focus lands for the element: the element itself or the
-// nearest one around it that keys can focus.
+// nearest item around it that keys move between, else, for text in no item
+// such as a chat message, the nearest that takes focus at all, such as its
+// scroll area or panel.
 export const closestFocusable = (element: Element): HTMLElement | null =>
-	element.closest<HTMLElement>(FOCUSABLE);
+	element.closest<HTMLElement>(FOCUSABLE) ??
+	element.closest<HTMLElement>("[tabindex]");
 
 // The element if it is still in the container.
 const within = (container: HTMLElement, element: HTMLElement | undefined) =>
