@@ -7,7 +7,7 @@ import { arrowLikeKeys } from "./menu-keys.ts";
 // Actions on what it wraps, from a right click, or the Menu key or Shift F10
 // on what has focus inside it. `items` is asked as the menu opens, with the
 // event, after the elements inside had it, so they can say what it opened on.
-// With no items no menu opens. A line parts items of different groups, and a
+// With no items no menu opens, and one that is open closes. A line parts items of different groups, and a
 // dangerous item is red. J and
 // K, Ctrl N and Ctrl P move like the arrows, as in the app's lists. Once it
 // closes, focus goes back to where it was, then the chosen item runs, then
@@ -29,15 +29,18 @@ let {
 let shown = $state.raw<readonly ContextMenuItem[]>([]);
 let returnTo: HTMLElement | undefined;
 let chosen: ContextMenuItem | undefined;
+let open = $state(false);
 </script>
 
-<ContextMenu.Root>
+<ContextMenu.Root bind:open>
 	<ContextMenu.Trigger
 		class={className}
 		oncontextmenu={(event: MouseEvent) => {
 			const next = items(event);
 			if (next.length === 0) {
+				// Where nothing applies, a menu that is open closes.
 				event.preventDefault();
+				open = false;
 				return;
 			}
 			shown = next;
