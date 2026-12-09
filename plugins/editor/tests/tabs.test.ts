@@ -3,6 +3,7 @@ import {
 	closeOtherTabs,
 	closeTab,
 	cycleTab,
+	keepAllTabs,
 	keepTab,
 	NO_TABS,
 	openTab,
@@ -36,6 +37,18 @@ describe("tabs", () => {
 		expect(tabs.closed.map(targetPath)).toEqual(["c"]);
 	});
 
+	it("opens each file in a tab of its own when kept", () => {
+		expect(paths(openTab(three, file("p"), true))).toEqual([
+			"a",
+			"b",
+			"c",
+			"p",
+		]);
+		expect(
+			paths(openTab(openTab(NO_TABS, file("p"), true), file("q"), true)),
+		).toEqual(["p", "q"]);
+	});
+
 	it("reuses the preview tab where it stands", () => {
 		const tabs = openTab(openTab(three, file("p"), false), file("q"), false);
 		expect(paths(tabs)).toEqual(["a", "b", "c", "q"]);
@@ -53,6 +66,14 @@ describe("tabs", () => {
 		const again = openTab(preview, file("p"), true);
 		expect(again.open).toHaveLength(4);
 		expect(again.open.at(-1)?.preview).toBe(false);
+	});
+
+	it("keeps every preview tab, and leaves kept tabs as they are", () => {
+		const tabs = openTab(three, file("p"), false);
+		const kept = keepAllTabs(tabs);
+		expect(kept.open.every((tab) => !tab.preview)).toBe(true);
+		expect(paths(kept)).toEqual(paths(tabs));
+		expect(keepAllTabs(three)).toBe(three);
 	});
 
 	it("shows the neighbour of a closed active tab", () => {
