@@ -172,13 +172,14 @@ export const createAndFinishWorktree = async (
 			`document.querySelector('[role="dialog"][aria-label="Finish 1-smoke"]')`,
 		);
 	};
-	// Settled, it folds away under the project and reopens from the palette.
+	// Settled, it folds away under the project, which shows its overview, and
+	// reopens from the palette.
 	await finish();
 	await type(page, "Settle");
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`${HEADER}.textContent.includes("main") && ${MENU}.textContent.includes("Settled") && !${MENU}.textContent.includes("1-smoke")`,
+		`${HEADER}.textContent.includes("Overview") && ${MENU}.textContent.includes("Settled") && !${MENU}.textContent.includes("1-smoke")`,
 	);
 	await press(page, OPEN_PALETTE);
 	await waitFor(page, PALETTE);
@@ -194,7 +195,7 @@ export const createAndFinishWorktree = async (
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`${HEADER}.textContent.includes("main") && !${MENU}.textContent.includes("1-smoke")`,
+		`${HEADER}.textContent.includes("Overview") && !${MENU}.textContent.includes("1-smoke")`,
 	);
 	await access(join(dataDir, "teardown"));
 	await access(folder).then(
