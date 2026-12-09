@@ -288,9 +288,9 @@ export const createWorktrees = ({
 			const { worktree } = projects;
 			palette.pick(legendPick(worktree && projects.stateOf(worktree.id)));
 		},
-		// Says what finishing would lose, then asks how far to go. A finished
-		// or settled worktree that was open gives way to the project's main
-		// checkout.
+		// Says what finishing would lose, then asks how far to go. The open
+		// worktree gives way to the project's overview at once, while core
+		// does the rest in the background.
 		finish(project: string, id: string) {
 			const found = find(project);
 			const worktree = found?.worktrees.find((item) => item.id === id);
@@ -304,7 +304,7 @@ export const createWorktrees = ({
 						check,
 						accept(action, force) {
 							finishing = new Set([...finishing, id]);
-							const wasOpen = projects.place?.worktree === id;
+							if (projects.place?.worktree === id) projects.go({ project });
 							const key = `worktree.finish:${id}`;
 							client
 								.request("worktrees.finish", { id, action, force })
@@ -312,10 +312,6 @@ export const createWorktrees = ({
 									({ problem }) => {
 										if (problem === undefined) clear(key);
 										else report(problem, key);
-										const main = found.worktrees[0];
-										if (wasOpen && main && projects.worktree === undefined) {
-											projects.go({ project, worktree: main.id });
-										}
 									},
 									(reason: unknown) =>
 										report(`Worktrees: ${errorMessage(reason)}`, key),

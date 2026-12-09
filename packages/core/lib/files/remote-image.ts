@@ -1,14 +1,11 @@
-import type { RemoteImage } from "@yaa/contracts/worktree-files";
+import {
+	IMAGE_MIME_TYPES,
+	type RemoteImage,
+} from "@yaa/contracts/worktree-files";
 
 const MAX_BYTES = 10 * 1024 * 1024;
-const IMAGE_TYPES = new Set([
-	"image/png",
-	"image/jpeg",
-	"image/gif",
-	"image/webp",
-	"image/avif",
-	"image/svg+xml",
-]);
+// Servers send icons as either of these.
+const IMAGE_TYPES = new Set([...IMAGE_MIME_TYPES, "image/vnd.microsoft.icon"]);
 
 export const fetchImage = async (address: string): Promise<RemoteImage> => {
 	let url = new URL(address);

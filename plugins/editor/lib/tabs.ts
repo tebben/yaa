@@ -93,6 +93,11 @@ export const keepTab = (tabs: TabsState, id: string): TabsState => ({
 	),
 });
 
+export const keepAllTabs = (tabs: TabsState): TabsState =>
+	tabs.open.some((tab) => tab.preview)
+		? { ...tabs, open: tabs.open.map((tab) => ({ ...tab, preview: false })) }
+		: tabs;
+
 export const activateTab = (tabs: TabsState, id: string): TabsState =>
 	has(tabs, id) ? { ...tabs, active: id } : tabs;
 
