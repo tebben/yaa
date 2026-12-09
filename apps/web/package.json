@@ -7,6 +7,7 @@
 		"./connector-choices": "./connector-choices.ts",
 		"./countdown": "./countdown.ts",
 		"./failure-list": "./failure-list.ts",
+		"./navigation-history": "./navigation-history.ts",
 		"./overview-layout": "./overview-layout.ts",
 		"./section-list": "./section-list.ts",
 		"./update-notice": "./update-notice.ts",

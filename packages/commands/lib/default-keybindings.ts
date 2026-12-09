@@ -82,6 +82,10 @@ export const defaultKeybindings: readonly Keybinding[] = [
 	})),
 	{ key: "ctrl+g", command: "palette.rewrite" },
 	{ key: "ctrl+b", command: "menu.toggle" },
+	{ key: "ctrl+o", command: "navigation.back" },
+	{ key: "ctrl+i", command: "navigation.forward" },
+	{ key: "browserback", command: "navigation.back" },
+	{ key: "browserforward", command: "navigation.forward" },
 	{ key: "ctrl+,", command: "settings.open" },
 	{ key: "ctrl+,", command: "settings.close" },
 	// A panel keeps / for itself, such as to search in it.

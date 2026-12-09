@@ -17,6 +17,7 @@ import { appCommands } from "./app-commands.ts";
 import {
 	createCommands,
 	createListViews,
+	type Layer,
 	overlayLayer,
 } from "./commands/index.ts";
 import type { CoreConnection } from "./core-connection.ts";
@@ -28,6 +29,11 @@ import {
 import { createRegions } from "./focus/index.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
 import { createContextMenus } from "./menus/index.ts";
+import {
+	createNavigation,
+	type NavigationLocation,
+	navigationCommands,
+} from "./navigation/index.ts";
 import { createOverlays } from "./overlays/index.ts";
 import { createOverview, createProjectConnectors } from "./overview/index.ts";
 import { createPalette } from "./palette/index.ts";
@@ -386,17 +392,18 @@ export const createWorkbench = (core: CoreConnection) => {
 		"overlay.id": overlays.open?.id,
 		"switcher.open": switcher.open,
 	});
+	const topLayer = (): Layer | undefined => {
+		if (leader.open) return "leader";
+		// The `Modal` of `ui`, which views open by themselves.
+		if (document.querySelector("dialog:modal") !== null) return "modal";
+		if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
+		if (switcher.open) return "switcher";
+		return palette.open ? "palette" : undefined;
+	};
 	const commands = createCommands({
 		client,
 		context,
-		topLayer: () => {
-			if (leader.open) return "leader";
-			// The `Modal` of `ui`, which views open by themselves.
-			if (document.querySelector("dialog:modal") !== null) return "modal";
-			if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
-			if (switcher.open) return "switcher";
-			return palette.open ? "palette" : undefined;
-		},
+		topLayer,
 		typedInMenu: (key) => leader.press(key),
 	});
 	const leader = createLeaderMenu({ commands: () => commands });
@@ -421,9 +428,137 @@ export const createWorkbench = (core: CoreConnection) => {
 		report,
 		clear,
 	});
+	const currentLocation = (): NavigationLocation | undefined => {
+		if (sections.activeId === "projects") {
+			if (projects.view === "overview" && projects.selected !== undefined) {
+				return { kind: "overview", project: projects.selected.id };
+			}
+			if (
+				projects.view === "worktree" &&
+				projects.selected !== undefined &&
+				projects.worktree !== undefined
+			) {
+				const view = views.current(projects.worktree.id)?.id;
+				return {
+					kind: "worktree",
+					project: projects.selected.id,
+					worktree: projects.worktree.id,
+					...(view === undefined ? {} : { view }),
+				};
+			}
+			if (projects.loaded && projects.projects.length === 0) {
+				return { kind: "section", section: "projects" };
+			}
+			return undefined;
+		}
+		if (sections.activeId === "settings") {
+			return settings.page === undefined
+				? undefined
+				: { kind: "settings", page: settings.page.id };
+		}
+		return { kind: "section", section: sections.activeId };
+	};
+	const resolveLocation = (
+		entry: NavigationLocation,
+	): NavigationLocation | undefined => {
+		switch (entry.kind) {
+			case "overview":
+				return projects.projects.some(({ id }) => id === entry.project)
+					? entry
+					: undefined;
+			case "worktree": {
+				const project = projects.projects.find(
+					({ id }) => id === entry.project,
+				);
+				const worktree = project?.worktrees.find(
+					({ id, settled }) => id === entry.worktree && !settled,
+				);
+				if (worktree === undefined) return undefined;
+				const available = views.of(entry.worktree);
+				if (available.length === 0) return entry;
+				if (
+					entry.view !== undefined &&
+					available.some(({ id }) => id === entry.view)
+				) {
+					return entry;
+				}
+				const fallback = views.current(entry.worktree)?.id ?? available[0]?.id;
+				return {
+					kind: "worktree",
+					project: entry.project,
+					worktree: entry.worktree,
+					...(fallback === undefined ? {} : { view: fallback }),
+				};
+			}
+			case "settings":
+				return settings.pages.some(({ id }) => id === entry.page)
+					? entry
+					: undefined;
+			case "section":
+				if (entry.section === "projects") {
+					return projects.projects.length === 0 ? entry : undefined;
+				}
+				return sections.all.some(({ id }) => id === entry.section)
+					? entry
+					: undefined;
+		}
+	};
+	const applyLocation = (
+		target: NavigationLocation,
+		isCurrent: () => boolean,
+	): Promise<void> | undefined => {
+		switch (target.kind) {
+			case "overview":
+				if (
+					projects.place?.project !== target.project ||
+					projects.place?.worktree !== undefined
+				) {
+					projects.go({ project: target.project });
+				}
+				showSection("projects");
+				return undefined;
+			case "worktree": {
+				if (
+					projects.place?.project !== target.project ||
+					projects.place?.worktree !== target.worktree
+				) {
+					projects.go({ project: target.project, worktree: target.worktree });
+				}
+				showSection("projects");
+				const targetView = target.view;
+				if (targetView === undefined) return undefined;
+				if (views.of(target.worktree).length > 0) {
+					if (views.current(target.worktree)?.id !== targetView) {
+						views.show(target.worktree, targetView);
+					}
+					return undefined;
+				}
+				return views.whenOpen(target.worktree).then(() => {
+					if (!isCurrent()) return;
+					if (views.of(target.worktree).some(({ id }) => id === targetView)) {
+						views.show(target.worktree, targetView);
+					}
+				});
+			}
+			case "settings":
+				settings.show(target.page);
+				showSection("settings");
+				return undefined;
+			case "section":
+				showSection(target.section);
+				return undefined;
+		}
+	};
+	const navigation = createNavigation({
+		current: currentLocation,
+		resolve: resolveLocation,
+		apply: applyLocation,
+	});
+
 	const requests = createRequests({ core });
 	$effect.root(() => {
 		$effect(() => requests.sync(projects.projects));
+		$effect(() => navigation.record(currentLocation()));
 	});
 	const inPopupMenu = () =>
 		Boolean(document.activeElement?.closest('[role="menu"], [role="listbox"]'));
@@ -455,6 +590,10 @@ export const createWorkbench = (core: CoreConnection) => {
 	});
 	commands.register({ commands: leaderCommands(leader), keybindings: [] });
 	commands.register({ commands: switcherCommands(switcher), keybindings: [] });
+	commands.register({
+		commands: navigationCommands(navigation),
+		keybindings: [],
+	});
 	commands.register({
 		commands: [
 			{
@@ -656,6 +795,23 @@ export const createWorkbench = (core: CoreConnection) => {
 	plugins.onManifestsChanged(syncPluginContributions);
 	plugins.manifests.catch(unreachable);
 
+	const isHistoryButton = (button: number) => button === 3 || button === 4;
+	const handlePointerDown = (event: PointerEvent) => {
+		commands.cancelChord();
+		regions.hideHighlight();
+		if (isHistoryButton(event.button)) {
+			event.preventDefault();
+			event.stopPropagation();
+		}
+	};
+	const handleMouseButton = (event: MouseEvent) => {
+		if (!isHistoryButton(event.button)) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.type !== "pointerup" || topLayer() !== undefined) return;
+		commands.run(event.button === 3 ? "navigation.back" : "navigation.forward");
+	};
+
 	return {
 		views,
 		overview,
@@ -733,6 +889,8 @@ export const createWorkbench = (core: CoreConnection) => {
 			return menuVisible;
 		},
 		failures,
+		handlePointerDown,
+		handleMouseButton,
 	};
 };
 
