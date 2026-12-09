@@ -32,10 +32,10 @@ const layer = { [FLASH_LAYER]: "" };
 			{#if match.label}
 				<div
 					class="label"
-					style:left="{match.rect.left + match.rect.width}px"
-					style:top="{match.rect.top + match.rect.height / 2}px"
+					style:left="{match.label.left}px"
+					style:top="{match.label.middle}px"
 				>
-					{match.label}
+					{match.label.text}
 				</div>
 			{/if}
 		{/each}
@@ -77,19 +77,23 @@ const layer = { [FLASH_LAYER]: "" };
 
 .label {
 	position: absolute;
-	transform: translateY(-50%);
-	min-width: var(--spacing-4);
-	height: var(--spacing-4);
-	padding: 0 var(--spacing-0_5);
+	/* Centred on its line's middle by a whole number of pixels, not by a
+	   transform, which can land between pixels. */
+	margin-top: calc(var(--spacing-4_5) / -2);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: var(--spacing-4_5);
+	height: var(--spacing-4_5);
+	padding: 0 var(--spacing-1);
 	border-radius: var(--radius-chip);
 	background-color: var(--color-accent);
 	box-shadow: 0 0 0 1px var(--color-surface);
 	color: var(--color-surface);
 	font-family: var(--font-mono);
-	font-size: var(--text-2xs);
+	font-size: var(--text-xs);
 	font-weight: 600;
-	line-height: var(--spacing-4);
-	text-align: center;
+	line-height: 1;
 }
 
 .caret {

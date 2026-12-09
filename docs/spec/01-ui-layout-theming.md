@@ -147,13 +147,13 @@ Jump to any text on screen in a few keys, as flash.nvim does in Neovim (`docs/de
 
 - In the editor, it puts the cursor at the match's start. In a text field, it edits the field with the cursor at the match.
 - In the terminal, it selects the match and leaves insert mode, so the selection can be copied.
-- Anywhere else, it focuses the control the text is in, such as a tab, row or button, or the nearest element around it that takes focus, and shows the focus edge. It does not press it.
+- Anywhere else, it focuses the control the text is in, such as a tab, row or button, and shows the focus edge. It never presses or clicks it. Text in no control, such as a chat message, focuses the nearest element around it that takes focus, its scroll area or panel, so keys go on from there.
 - A plugin's panel that draws text itself or keeps a cursor in it says what it shows with `jumpText` (`03-plugins.md`).
 
 ### Look
 
 - The window dims toward `chrome`, with a hole over each match so matches keep their own colours. Each match is tinted `accent`, the nearest more strongly.
-- A label is a pill in `accent` with the letter in `surface`, Geist Mono at `2xs`, right after its match.
+- A label is a pill in `accent` with the letter in `surface`, Geist Mono at `xs`, right after its match, centred on its line and placed on whole pixels.
 - A box at the bottom centre, above the footer, shows a zap icon in `accent`, the pattern in Geist Mono and how many matches there are and how many need more letters.
 - Labels appear with no animation. A jump glides an `accent` box from where focus was to the match in 150 ms, then pulses it once; with reduced motion it does neither.
 
