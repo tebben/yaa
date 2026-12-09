@@ -1,5 +1,7 @@
 <script lang="ts">
 import type { ArtifactView } from "./artifact-view.svelte.ts";
+import ImageCanvas from "./ImageCanvas.svelte";
+import type { ImageZoom } from "./image-zoom.svelte.ts";
 import MarkdownPreview from "./MarkdownPreview.svelte";
 
 type ImageData = { data: string; mime: string };
@@ -9,9 +11,11 @@ type ImageData = { data: string; mime: string };
 let {
 	artifact,
 	fetch,
+	zoom,
 }: {
 	artifact: ArtifactView;
 	fetch: (url: string) => Promise<ImageData>;
+	zoom: ImageZoom;
 } = $props();
 
 // A link to a file opens the worktree's file of that name, which is not the
@@ -28,7 +32,7 @@ const followNoLinks = () => undefined;
 		{:else if artifact.kind === "pdf"}
 			<iframe class="frame" {title} src={url}></iframe>
 		{:else if artifact.kind === "image"}
-			<div class="stage"><img src={url} alt={title}></div>
+			<ImageCanvas {url} name={title} identity={url} {zoom} />
 		{:else if artifact.kind === "video"}
 			<div class="stage">
 				<video src={url} controls><track kind="captions"></video>
@@ -72,7 +76,6 @@ const followNoLinks = () => undefined;
 	padding: var(--spacing-4);
 }
 
-img,
 video {
 	max-width: 100%;
 	max-height: 100%;

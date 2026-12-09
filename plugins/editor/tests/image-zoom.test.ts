@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	canPan,
 	clampView,
 	fitScale,
 	fitView,
@@ -48,31 +47,53 @@ describe("image zoom", () => {
 		);
 	});
 
-	it("keeps the image over the panel and centres what it does not fill", () => {
+	it("keeps part of the image reachable on each axis", () => {
 		const far = clampView({ scale: 1, x: 900, y: -900 }, photo, panel);
-		expect(far).toEqual({ scale: 1, x: 200, y: -150 });
+		expect(far).toEqual({ scale: 1, x: 536, y: -386 });
 		expect(clampView({ scale: 1, x: 50, y: 50 }, icon, panel)).toEqual({
 			scale: 1,
-			x: 0,
-			y: 0,
+			x: 50,
+			y: 50,
 		});
 		const narrow = clampView(
 			{ scale: 1, x: 90, y: 90 },
 			{ width: 100, height: 600 },
 			panel,
 		);
-		expect(narrow).toEqual({ scale: 1, x: 0, y: 90 });
+		expect(narrow).toEqual({ scale: 1, x: 90, y: 90 });
+		expect(clampView({ scale: 1, x: 900, y: -900 }, icon, icon)).toEqual({
+			scale: 1,
+			x: 8,
+			y: -8,
+		});
 	});
 
-	it("pans within the limits and only when the image overflows", () => {
+	it("pans fitted and zoomed images within the limits", () => {
 		const zoomed = { scale: 1, x: 0, y: 0 };
 		expect(panBy(zoomed, { x: 500, y: 20 }, photo, panel)).toEqual({
 			scale: 1,
-			x: 200,
+			x: 500,
 			y: 20,
 		});
-		expect(canPan(zoomed, photo, panel)).toBe(true);
-		expect(canPan(fitView(photo, panel), photo, panel)).toBe(false);
+		expect(panBy(fitView(icon, panel), { x: 10, y: -20 }, icon, panel)).toEqual(
+			{
+				scale: 1,
+				x: 10,
+				y: -20,
+			},
+		);
+	});
+
+	it("zooms around the pointer even when an image fits", () => {
+		const view = { scale: 1, x: 30, y: -20 };
+		const around = { x: 80, y: 40 };
+		const next = zoomAround(view, 2, around, icon, panel);
+		expect((around.x - next.x) / next.scale).toBe(
+			(around.x - view.x) / view.scale,
+		);
+		expect((around.y - next.y) / next.scale).toBe(
+			(around.y - view.y) / view.scale,
+		);
 	});
 
 	it("toggles between fit and 100%", () => {
@@ -80,6 +101,9 @@ describe("image zoom", () => {
 		const actual = toggleFit(fit, { x: 0, y: 0 }, photo, panel);
 		expect(actual.scale).toBe(1);
 		expect(toggleFit(actual, { x: 0, y: 0 }, photo, panel)).toEqual(fit);
+		expect(toggleFit({ ...fit, x: 20 }, { x: 0, y: 0 }, photo, panel)).toEqual(
+			fit,
+		);
 		expect(
 			toggleFit(fitView(icon, panel), { x: 0, y: 0 }, icon, panel).scale,
 		).toBe(1);
