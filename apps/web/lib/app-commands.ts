@@ -318,6 +318,22 @@ export const appCommands = ({
 		category: "Panel",
 		run: () => dock()?.resize("height", 1),
 	},
+	...(["left", "down", "up", "right"] as const).flatMap(
+		(direction): Command[] => [
+			{
+				id: `panel.move.${direction}`,
+				title: `Move panel ${direction}`,
+				category: "Panel",
+				run: () => dock()?.move(direction, false),
+			},
+			{
+				id: `panel.tabInto.${direction}`,
+				title: `Move panel into the tabs ${direction}`,
+				category: "Panel",
+				run: () => dock()?.move(direction, true),
+			},
+		],
+	),
 	{
 		id: "panel.close",
 		title: "Close panel",
