@@ -3,6 +3,7 @@ import {
 	formatCost,
 	formatCount,
 	formatTime,
+	outputTokens,
 	totalTokens,
 	type UsageFigures,
 	usageDetail,
@@ -16,7 +17,7 @@ const tokens = $derived(usage?.tokens ?? null);
 
 <span class="num">{usage ? formatTime(usage.agentTime) : "—"}</span>
 <span class="num">{tokens ? formatCount(tokens.input) : "—"}</span>
-<span class="num">{tokens ? formatCount(tokens.output) : "—"}</span>
+<span class="num">{tokens ? formatCount(outputTokens(tokens)) : "—"}</span>
 <span class="num" title={usage ? usageDetail(usage) : undefined}
 	>{tokens ? formatCount(totalTokens(tokens)) : "—"}</span
 >

@@ -4,6 +4,7 @@ export {
 	formatCost,
 	formatCount,
 	formatTime,
+	outputTokens,
 	tokenSummary,
 	totalTokens,
 	totalUsage,

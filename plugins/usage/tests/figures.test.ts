@@ -4,6 +4,7 @@ import {
 	formatCost,
 	formatCount,
 	formatTime,
+	outputTokens,
 	totalTokens,
 	totalUsage,
 	usageDetail,
@@ -61,6 +62,8 @@ describe("usage totals", () => {
 
 	it("totals every bucket, cache included, and says the share of input from cache", () => {
 		expect(totalTokens({ ...tokens, reasoning: 100 })).toBe(1_117_500);
+		expect(outputTokens(tokens)).toBe(2400);
+		expect(outputTokens({ ...tokens, reasoning: 100 })).toBe(2500);
 		expect(cacheHit(tokens)).toBeCloseTo(1_100_000 / 1_115_000);
 		expect(cacheHit({ ...tokens, input: 0, cacheRead: 0, cacheWrite: 0 })).toBe(
 			undefined,

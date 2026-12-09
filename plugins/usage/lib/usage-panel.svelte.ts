@@ -4,6 +4,7 @@ import {
 	formatCost,
 	formatCount,
 	formatTime,
+	outputTokens,
 	totalTokens,
 	totalUsage,
 } from "./figures.ts";
@@ -30,7 +31,7 @@ export const createUsagePanel = (panel: ProjectPanelContext) => {
 				model: group.model === null ? "Unknown model" : modelName(group.model),
 				provider: providers.title(group.provider),
 				input: count(group.tokens?.input),
-				output: count(group.tokens?.output),
+				output: count(group.tokens && outputTokens(group.tokens)),
 				total: count(group.tokens && totalTokens(group.tokens)),
 				cost: formatCost(group),
 				unpriced: group.unpriced,
@@ -65,7 +66,10 @@ export const createUsagePanel = (panel: ProjectPanelContext) => {
 				},
 				{ label: "Agent time", value: formatTime(total.agentTime) },
 				{ label: "Input", value: count(total.tokens?.input) },
-				{ label: "Output", value: count(total.tokens?.output) },
+				{
+					label: "Output",
+					value: count(total.tokens && outputTokens(total.tokens)),
+				},
 			];
 		},
 		get problem() {
