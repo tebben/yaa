@@ -40,6 +40,10 @@ export const totalTokens = (tokens: UsageTokens): number =>
 	tokens.cacheRead +
 	tokens.cacheWrite;
 
+// Output with its reasoning, for views that do not show thinking apart.
+export const outputTokens = (tokens: UsageTokens): number =>
+	tokens.output + (tokens.reasoning ?? 0);
+
 // The share of the input that came from the cache, undefined without any.
 export const cacheHit = (tokens: UsageTokens): number | undefined => {
 	const input = tokens.input + tokens.cacheRead + tokens.cacheWrite;
