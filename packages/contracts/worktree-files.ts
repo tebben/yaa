@@ -11,12 +11,28 @@ const IMAGE_TYPES: Record<string, string> = {
 	webp: "image/webp",
 	avif: "image/avif",
 	svg: "image/svg+xml",
+	ico: "image/x-icon",
+	cur: "image/x-icon",
+	bmp: "image/bmp",
+	apng: "image/apng",
+	jfif: "image/jpeg",
+	pjpeg: "image/jpeg",
+	pjp: "image/jpeg",
 };
 
+// The types of the images the app shows.
+export const IMAGE_MIME_TYPES: ReadonlySet<string> = new Set(
+	Object.values(IMAGE_TYPES),
+);
+
 // The type of the image a path names, by its extension; undefined for a file
-// the app does not show as one.
-export const imageMime = (path: string): string | undefined =>
-	IMAGE_TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()];
+// the app does not show as one. A name with no extension, such as `png` or
+// `.png`, is no image, whatever a folder above it is called.
+export const imageMime = (path: string): string | undefined => {
+	const name = path.slice(path.lastIndexOf("/") + 1);
+	const dot = name.lastIndexOf(".");
+	return dot <= 0 ? undefined : IMAGE_TYPES[name.slice(dot + 1).toLowerCase()];
+};
 
 // What `git ls-files` knows of: tracked and untracked files, ignored ones
 // left out, and the folders git does not look into, such as a submodule, a
