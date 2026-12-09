@@ -66,8 +66,6 @@ export const createEditorPanel = (panel: PanelContext) => {
 		latest = editorSettings.parse(values);
 		wrapTabs = latest["editor.wrapTabs"];
 		previewTabs = latest["editor.previewTabs"];
-		// Turning previews off keeps the one that is open.
-		if (!previewTabs && back) update(keepAllTabs(tabs));
 		view.configure(latest);
 		diffView.configure(latest);
 	});
@@ -170,6 +168,13 @@ export const createEditorPanel = (panel: PanelContext) => {
 		else tabs = next;
 		panel.storage.set("tabs", next).catch(fail);
 	};
+
+	// Turning previews off keeps the one that is open. After the first watch,
+	// which has set `previewTabs`.
+	panel.settings.watch(() => {
+		const kept = keepAllTabs(tabs);
+		if (!previewTabs && back && kept !== tabs) update(kept);
+	});
 
 	const restored = Promise.all([
 		readStored(panel.storage, "tabs", storedTabs, NO_TABS),
