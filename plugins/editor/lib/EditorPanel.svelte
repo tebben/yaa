@@ -71,7 +71,11 @@ const showsText = $derived(
 	{/if}
 	<MarkdownPane {editor} />
 	<ImagePane {editor} />
-	<ArtifactPane artifact={editor.artifact} fetch={editor.fetchImage} />
+	<ArtifactPane
+		artifact={editor.artifact}
+		fetch={editor.fetchImage}
+		zoom={editor.zoom}
+	/>
 	{#if editor.active === undefined}
 		<p class="note">
 			No file is open. Pick one in the files panel, or use Go to file.

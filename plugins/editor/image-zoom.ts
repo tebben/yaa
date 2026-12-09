@@ -1,5 +1,4 @@
 export {
-	canPan,
 	clampView,
 	fitScale,
 	fitView,

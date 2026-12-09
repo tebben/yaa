@@ -124,6 +124,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	const zoom = createImageZoom({
 		panel,
 		shown: () => {
+			if (artifact.kind === "image") return artifact.url;
 			const image = read.image;
 			return image && "url" in image && selectedTarget?.kind === "file"
 				? selectedTarget.path

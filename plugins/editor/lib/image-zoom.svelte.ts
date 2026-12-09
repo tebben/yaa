@@ -1,7 +1,6 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { Attachment } from "svelte/attachments";
 import {
-	canPan,
 	clampView,
 	fitView,
 	isFit,
@@ -33,12 +32,13 @@ export const createImageZoom = ({ panel, shown }: ImageZoomOptions) => {
 	let image = $state<Size>(EMPTY);
 	let stage = $state<Size>(EMPTY);
 	// What the zoom is of, to start over on another image.
-	let of: string | undefined;
+	let of = $state<string>();
 	// Undefined while the image is fitted, which follows the panel's size.
 	let chosen = $state<View | undefined>();
 
 	const ready = $derived(
 		shown() !== undefined &&
+			shown() === of &&
 			image.width > 0 &&
 			image.height > 0 &&
 			stage.width > 0 &&
@@ -49,8 +49,6 @@ export const createImageZoom = ({ panel, shown }: ImageZoomOptions) => {
 			? fitView(image, stage)
 			: clampView(chosen, image, stage),
 	);
-	const pannable = $derived(ready && canPan(view, image, stage));
-
 	const set = (next: View) => {
 		chosen = isFit(next, image, stage) ? undefined : next;
 	};
@@ -58,7 +56,7 @@ export const createImageZoom = ({ panel, shown }: ImageZoomOptions) => {
 		if (ready) set(zoomAround(view, factor, around, image, stage));
 	};
 	const pan = (by: Point) => {
-		if (pannable) set(panBy(view, by, image, stage));
+		if (ready) set(panBy(view, by, image, stage));
 	};
 	const actual = (around: Point) => {
 		if (ready) set(zoomTo(view, 1, around, image, stage));
@@ -76,14 +74,12 @@ export const createImageZoom = ({ panel, shown }: ImageZoomOptions) => {
 			"editor.image.fit": fit,
 			"editor.image.actualSize": () => actual(CENTRE),
 		};
-		const pans = pannable
-			? {
-					"editor.image.panLeft": () => pan({ x: PAN_STEP, y: 0 }),
-					"editor.image.panRight": () => pan({ x: -PAN_STEP, y: 0 }),
-					"editor.image.panUp": () => pan({ x: 0, y: PAN_STEP }),
-					"editor.image.panDown": () => pan({ x: 0, y: -PAN_STEP }),
-				}
-			: {};
+		const pans = {
+			"editor.image.panLeft": () => pan({ x: PAN_STEP, y: 0 }),
+			"editor.image.panRight": () => pan({ x: -PAN_STEP, y: 0 }),
+			"editor.image.panUp": () => pan({ x: 0, y: PAN_STEP }),
+			"editor.image.panDown": () => pan({ x: 0, y: -PAN_STEP }),
+		};
 		const registered = Object.entries({ ...commands, ...pans }).map(
 			([id, handler]) => panel.commands.register(id, handler),
 		);
@@ -121,10 +117,22 @@ export const createImageZoom = ({ panel, shown }: ImageZoomOptions) => {
 			return image;
 		},
 		get panning() {
-			return pannable;
+			return ready;
 		},
 		// The image has loaded at this size; another file starts fitted.
-		loaded(file: string, size: Size) {
+		loaded(file: string, img: HTMLImageElement) {
+			// Let the browser resolve an SVG's intrinsic aspect ratio when its
+			// natural dimensions are unavailable.
+			const width = img.style.width;
+			const height = img.style.height;
+			img.style.width = "auto";
+			img.style.height = "auto";
+			const size = {
+				width: img.naturalWidth || img.offsetWidth,
+				height: img.naturalHeight || img.offsetHeight,
+			};
+			img.style.width = width;
+			img.style.height = height;
 			if (file !== of) chosen = undefined;
 			of = file;
 			image = size;
@@ -141,17 +149,14 @@ export const createImageZoom = ({ panel, shown }: ImageZoomOptions) => {
 
 			const wheel = (event: WheelEvent) => {
 				if (!ready) return;
-				if (event.ctrlKey) {
-					event.preventDefault();
-					zoom(wheelFactor(event.deltaY), fromCentre(node, event));
-				} else if (pannable) {
-					event.preventDefault();
-					pan({ x: -event.deltaX, y: -event.deltaY });
-				}
+				event.preventDefault();
+				zoom(wheelFactor(event.deltaY), fromCentre(node, event));
 			};
 			let drag: { id: number; at: Point } | undefined;
 			const down = (event: PointerEvent) => {
-				if (event.button !== 0 || !pannable) return;
+				if (event.button !== 0 || !ready || drag !== undefined) return;
+				event.preventDefault();
+				node.focus({ preventScroll: true });
 				drag = {
 					id: event.pointerId,
 					at: { x: event.clientX, y: event.clientY },
@@ -175,6 +180,7 @@ export const createImageZoom = ({ panel, shown }: ImageZoomOptions) => {
 			node.addEventListener("pointermove", move);
 			node.addEventListener("pointerup", up);
 			node.addEventListener("pointercancel", up);
+			node.addEventListener("lostpointercapture", up);
 			node.addEventListener("dblclick", double);
 			return () => {
 				observer.disconnect();
@@ -183,6 +189,7 @@ export const createImageZoom = ({ panel, shown }: ImageZoomOptions) => {
 				node.removeEventListener("pointermove", move);
 				node.removeEventListener("pointerup", up);
 				node.removeEventListener("pointercancel", up);
+				node.removeEventListener("lostpointercapture", up);
 				node.removeEventListener("dblclick", double);
 			};
 		}) satisfies Attachment<HTMLElement>,
