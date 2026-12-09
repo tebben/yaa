@@ -27,6 +27,8 @@ export type PanelFrame = {
 	// `closeActive` asks first; true means the panel closed something of its
 	// own and stays. Returns what takes the handler off again.
 	handleClose(handler: () => boolean): () => void;
+	// Closes the panel, as the close command does without asking `handleClose`.
+	close(): void;
 };
 
 // What the grid passes a panel's component: the kind it renders, so one
@@ -201,6 +203,10 @@ export const createDock = ({
 					closeHandlers.delete(panelId);
 				}
 			};
+		},
+		close() {
+			const panel = api?.getPanel(panelId);
+			if (panel !== undefined) close(panel);
 		},
 	});
 

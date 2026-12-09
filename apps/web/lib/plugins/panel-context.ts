@@ -92,6 +92,7 @@ export const createPanelContext = ({
 		},
 		header: frame.header,
 		handleClose: (handler) => track({ dispose: frame.handleClose(handler) }),
+		close: frame.close,
 		handleShowTerminal: (handler) =>
 			track(shownTerminals.register(worktree.id, kind, handler)),
 		handleOpenDocument: (handler) =>

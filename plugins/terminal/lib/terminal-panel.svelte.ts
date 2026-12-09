@@ -120,10 +120,12 @@ export const createTerminalPanel = (panel: PanelContext) => {
 				selected = neighbour(before, next, selected);
 			}
 		}
-		// A panel opens onto a terminal.
-		if (first && next.length === 0 && creating === 0) {
-			create(wanted);
-			wanted = false;
+		// A panel opens onto a terminal, and closes with its last one.
+		if (next.length === 0 && creating === 0) {
+			if (first) {
+				create(wanted);
+				wanted = false;
+			} else panel.close();
 		} else if (wanted && selected !== undefined) {
 			wanted = false;
 			select(selected);
