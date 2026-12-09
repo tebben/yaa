@@ -61,6 +61,11 @@
 				"global": true
 			},
 			{
+				"key": "ctrl+/",
+				"command": "terminal.focus",
+				"global": true
+			},
+			{
 				"key": "ctrl+shift+~",
 				"command": "terminal.new",
 				"global": true
