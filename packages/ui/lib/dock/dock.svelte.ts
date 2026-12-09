@@ -15,6 +15,7 @@ import {
 	type DockColumn,
 	parseDockLayout,
 } from "./dock-layout.ts";
+import { type GroupBox, planMove } from "./move-plan.ts";
 import { neighbour } from "./neighbour.ts";
 import { createPanelElements } from "./panel-elements.ts";
 
@@ -603,6 +604,57 @@ export const createDock = ({
 			if (api === undefined || group === undefined) return;
 			const size = group.api[axis] + step * RESIZE_STEP * api[axis];
 			group.api.setSize(axis === "width" ? { width: size } : { height: size });
+		},
+		// Moves the focused panel in the direction (docs/spec/01-ui-layout-theming.md):
+		// out of its tabs, past the group beside it, or to the grid's edge; as a
+		// tab of the group beside it with `asTab`. It keeps focus.
+		move(direction: DockDirection, asTab: boolean) {
+			const panel = api?.activePanel;
+			if (api === undefined || root === undefined || panel === undefined)
+				return;
+			const box = (group: IDockviewPanel["group"]): GroupBox => ({
+				box: group.element.getBoundingClientRect(),
+				kinds: group.panels.map((other) => other.id),
+			});
+			const others = api.groups.filter((group) => group !== panel.group);
+			const plan = planMove(
+				box(panel.group),
+				others.map(box),
+				root.getBoundingClientRect(),
+				direction,
+				asTab,
+			);
+			if (plan === undefined) return;
+			const hadFocus = root.contains(document.activeElement);
+			switch (plan.how) {
+				case "tab": {
+					const target = others[plan.target];
+					if (target) panel.api.moveTo({ group: target });
+					break;
+				}
+				case "beside": {
+					const target = others[plan.target];
+					if (target) panel.api.moveTo({ group: target, position: plan.side });
+					break;
+				}
+				case "split":
+					panel.api.moveTo({ group: panel.group, position: plan.side });
+					break;
+				case "edge": {
+					// A group of its own along the grid's edge, to move the panel into.
+					const edge = api.addGroup({
+						direction:
+							plan.side === "top"
+								? "above"
+								: plan.side === "bottom"
+									? "below"
+									: plan.side,
+					});
+					panel.api.moveTo({ group: edge });
+					break;
+				}
+			}
+			settle(panel, hadFocus);
 		},
 		// Closes the focused tab and focuses the panel that takes its place,
 		// unless that panel closed something of its own instead.
