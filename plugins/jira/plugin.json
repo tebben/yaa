@@ -116,7 +116,7 @@
 				"command": "jira.ticket.comment"
 			},
 			{
-				"key": "s",
+				"key": "shift+s",
 				"command": "jira.ticket.send",
 				"when": "!inputFocus"
 			},

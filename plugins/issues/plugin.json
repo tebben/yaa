@@ -65,7 +65,7 @@
 				"command": "issues.issue.comment"
 			},
 			{
-				"key": "s",
+				"key": "shift+s",
 				"command": "issues.issue.send",
 				"when": "!inputFocus"
 			},

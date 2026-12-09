@@ -151,7 +151,7 @@
 				"when": "!inputFocus"
 			},
 			{
-				"key": "s",
+				"key": "shift+s",
 				"command": "review.sendAll",
 				"when": "!inputFocus"
 			},

@@ -3,6 +3,7 @@ import type { editor } from "monaco-editor/editor";
 import type { VimAdapterInstance } from "monaco-vim";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import { editorJumpText } from "./editor-jump-text.svelte.ts";
 import type { EditorSettings } from "./editor-options.ts";
 import {
 	applyTheme,
@@ -17,10 +18,11 @@ type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
 // The panel's one Monaco editor, showing one file's model at a time and
 // coming back to each where it was left, set up by the editor's settings,
 // with vim keys, which reach `vimHost`, while they are on. Through
-// `captureKeys` the editor takes the keys the app does not keep.
+// `captureKeys` the editor takes the keys the app does not keep, and through
+// `jumpText` flash jump reads its lines.
 export const createEditorView = (
 	vimHost: VimHost,
-	captureKeys: PanelContext["captureKeys"],
+	{ captureKeys, jumpText }: Pick<PanelContext, "captureKeys" | "jumpText">,
 ) => {
 	let view = $state.raw<editor.IStandaloneCodeEditor>();
 	const places = new Map<string, editor.ICodeEditorViewState | null>();
@@ -88,6 +90,7 @@ export const createEditorView = (
 				const released = captureKeys("editor", () =>
 					editorTakesText(view, vim),
 				)(element);
+				const unread = jumpText(() => view && editorJumpText([view]))(element);
 				element.replaceChildren(text, status);
 				const created = createEditor(text, settingsOptions(settings));
 				view = created;
@@ -99,6 +102,7 @@ export const createEditorView = (
 					shown = undefined;
 					created.dispose();
 					if (typeof released === "function") released();
+					if (typeof unread === "function") unread();
 				};
 			})) satisfies Attachment<HTMLElement>,
 		// Takes changed settings, and the app's tokens again, which the

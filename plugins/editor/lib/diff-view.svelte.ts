@@ -3,6 +3,7 @@ import { editor } from "monaco-editor/editor";
 import type { VimAdapterInstance } from "monaco-vim";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import { editorJumpText } from "./editor-jump-text.svelte.ts";
 import type { EditorSettings } from "./editor-options.ts";
 import {
 	applyTheme,
@@ -31,7 +32,7 @@ type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
 
 export const createDiffView = (
 	vimHost: VimHost,
-	captureKeys: PanelContext["captureKeys"],
+	{ captureKeys, jumpText }: Pick<PanelContext, "captureKeys" | "jumpText">,
 ) => {
 	let view = $state.raw<editor.IStandaloneDiffEditor>();
 	let settings: EditorSettings | undefined;
@@ -115,6 +116,9 @@ export const createDiffView = (
 					const side = sides.find((one) => one.editor.hasTextFocus());
 					return editorTakesText(side?.editor, side?.vim);
 				})(element);
+				const unread = jumpText(() =>
+					editorJumpText(sides.map((side) => side.editor)),
+				)(element);
 				element.replaceChildren(text, ...statuses);
 				const created = editor.createDiffEditor(text, {
 					...diffScrollbarOptions(),
@@ -156,6 +160,7 @@ export const createDiffView = (
 					view = undefined;
 					going = undefined;
 					if (typeof released === "function") released();
+					if (typeof unread === "function") unread();
 				};
 			})) satisfies Attachment<HTMLElement>,
 		configure(next: EditorSettings) {

@@ -33,13 +33,15 @@ A Rust backend is not needed: the work is waiting on agents, git and the network
 
 ### Performance targets
 
-These are proposed targets, measured from milestone 1 on. The smoke test (`docs/spec/13-repo-conventions.md`) reports all four on every run and fails only when a step fails, since shared CI runners are too noisy to gate on (`docs/decisions/0022-smoke-test.md`). The window counts as interactive once the dock is on screen, which the renderer marks as `yaa:interactive`. A worktree switch counts from the key to the frame that shows the other worktree's grid with its chat, open editor tab and terminal (`docs/decisions/0042-m2-measurements.md`, `docs/decisions/0083-m3-measurements.md`), and chat streaming by the frames dropped while the fake agent streams a long reply.
+These are proposed targets, measured from milestone 1 on. The smoke test (`docs/spec/13-repo-conventions.md`) reports them all on every run and fails only when a step fails, since shared CI runners are too noisy to gate on (`docs/decisions/0022-smoke-test.md`). The window counts as interactive once the dock is on screen, which the renderer marks as `yaa:interactive`. A worktree switch counts from the key to the frame that shows the other worktree's grid with its chat, open editor tab and terminal (`docs/decisions/0042-m2-measurements.md`, `docs/decisions/0083-m3-measurements.md`), and chat streaming by the frames dropped while the fake agent streams a long reply. Flash jump's times are the renderer's own measures of reading the screen as it opens and of searching after a key (`yaa:flash-opened`, `yaa:flash-searched`).
 
 | Measure | Target |
 | --- | --- |
 | Window interactive after launch | 1.5 s or less on a mid-range laptop |
 | Worktree switch, layout repainted | under 100 ms |
 | Command palette open | under 50 ms |
+| Flash jump open | under 16 ms, one frame |
+| Flash jump, a key typed | under 4 ms, with the boxes of its matches |
 | Chat streaming | batched to one render per animation frame, no dropped frames |
 
 ### Techniques

@@ -8,7 +8,8 @@
 // which filters on /, follows the folder and makes and deletes a file, a file
 // opens from it in the editor, is edited and saved with vim keys, and another
 // by quick open, Space opens the leader menu in vim's normal mode and in the
-// terminal's, commands run in two terminals, which keep Ctrl W and are
+// terminal's, flash jump focuses a file's row and goes back into the editor's
+// text, commands run in two terminals, which keep Ctrl W and are
 // still there after a reload, text search opens from the terminal and opens a
 // match in the editor, the palette runs the hello plugin's command, a plugin
 // in the user's folder is built from its sources, runs, shows and hot-reloads
@@ -21,7 +22,7 @@
 // a diff and two terminals are opened, and keys switch between it and the main
 // checkout. A restart brings both worktrees' editor tabs, terminals and chats
 // back.
-// It prints the launch, palette open and worktree switch times and the frames
+// It prints the launch, palette open, worktree switch and flash jump times and the frames
 // of the streamed reply against the targets in docs/spec/12-stack-packaging.md,
 // and fails only when a step fails (docs/decisions/0022-smoke-test.md). Run
 // `pnpm run smoke`, which builds first, or `pnpm run smoke:package <program>`
@@ -36,6 +37,7 @@ import { launch, quit, running } from "./smoke/app.ts";
 import { playFakeTurn, readMarkdownTurn } from "./smoke/chat.ts";
 import { editorShows, editorTab, useEditor } from "./smoke/editor.ts";
 import { useFilesPanel } from "./smoke/files.ts";
+import { useFlash } from "./smoke/flash.ts";
 import { useGit } from "./smoke/git.ts";
 import {
 	useLeaderInEditor,
@@ -68,6 +70,8 @@ import {
 } from "./smoke/switching.ts";
 import { runInTerminal, terminalTabs, useTerminal } from "./smoke/terminal.ts";
 import {
+	FLASH_KEY_TARGET_MS,
+	FLASH_OPEN_TARGET_MS,
 	LAUNCH_TARGET_MS,
 	PALETTE_OPENS,
 	PALETTE_TARGET_MS,
@@ -109,6 +113,10 @@ try {
 	console.log("The editor opened, saved and quick-opened files.");
 	await useLeaderInEditor(first.page);
 	console.log("Space opened the leader menu in vim's normal mode.");
+	const flash = await useFlash(first.page);
+	console.log(
+		"Flash jump focused a file's row and put the cursor in the editor.",
+	);
 	await useMarkdownPreview(first.page, join(dataDir, "repo"));
 	console.log(
 		"Markdown preview rendered unsaved text, images, Mermaid and the outline.",
@@ -234,6 +242,8 @@ try {
 		median(firstSwitchTimes),
 		SWITCH_TARGET_MS,
 	);
+	reportTime("Flash jump open, median", flash.openMs, FLASH_OPEN_TARGET_MS);
+	reportTime("Flash jump key, median", flash.keyMs, FLASH_KEY_TARGET_MS);
 	reportFrames("Chat streaming", streamed);
 } catch (error) {
 	console.error(await readFile(logFile, "utf8").catch(() => "No log file."));

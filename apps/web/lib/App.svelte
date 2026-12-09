@@ -3,6 +3,7 @@ import { keyParts } from "@yaa/commands/key-chord";
 import { ContextMenu, TooltipProvider } from "@yaa/ui";
 import { untrack } from "svelte";
 import Docks from "./Docks.svelte";
+import { Flash } from "./flash/index.ts";
 import { LeaderMenu } from "./leader/index.ts";
 import { OverlayHost } from "./overlays/index.ts";
 import { Palette } from "./palette/index.ts";
@@ -232,6 +233,7 @@ const sectionShortcut = (section: SectionItem) =>
 		<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
 		<OverlayHost {overlays} />
 		<Switcher switcher={workbench.switcher} />
+		<Flash flash={workbench.flash} />
 		<LeaderMenu
 			menu={leader}
 			keysFor={commands.keysFor}

@@ -7,6 +7,7 @@ import {
 	TERMINAL_UNICODE,
 } from "@yaa/contracts/terminals";
 import type { PanelTerminals, TerminalLink } from "@yaa/plugin-api/ui";
+import { screenText } from "./screen-text.svelte.ts";
 import {
 	type TerminalSettings,
 	terminalOptions,
@@ -149,6 +150,9 @@ export const createTerminalView = ({
 		},
 		// The selected text, empty when nothing is selected.
 		selection: () => terminal.getSelection(),
+		// What flash jump reads of the screen; a jump selects the match and
+		// leaves insert mode, so the selection can be copied.
+		jumpText: () => screenText(terminal, leave),
 		// Clears the scrollback, leaving the prompt's line.
 		clear() {
 			terminal.clear();

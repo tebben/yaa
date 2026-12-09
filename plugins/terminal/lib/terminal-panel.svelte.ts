@@ -242,6 +242,10 @@ export const createTerminalPanel = (panel: PanelContext) => {
 	return {
 		attach,
 		mount,
+		// The terminal on screen's text, for flash jump.
+		jumpText: panel.jumpText(() =>
+			selected === undefined ? undefined : views.get(selected)?.jumpText(),
+		),
 		// The terminal's context menu, on the screen around it.
 		menu: panel.contextMenu("terminal.screen", {
 			mark: false,

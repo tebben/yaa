@@ -108,6 +108,30 @@ export type PluginBackendClient<P extends ProtocolDefinition> = Pick<
 // A widget that takes the keyboard for itself.
 export type CapturingWidget = "terminal" | "editor";
 
+// A box on screen, in the window's CSS pixels.
+export type JumpRect = {
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+};
+
+// The text on screen of a widget that draws it itself, such as a terminal,
+// or keeps a cursor in it, such as a code editor, for flash jump to search
+// in place of the widget's elements (docs/spec/01-ui-layout-theming.md).
+export type JumpText = {
+	// The lines on screen, top first.
+	readonly lines: readonly string[];
+	// Where characters `start` to `end` of a line are, undefined when out of
+	// sight.
+	rect(line: number, start: number, end: number): JumpRect | undefined;
+	// Puts the cursor, or a selection, on characters `start` to `end` of a line
+	// and focuses the widget.
+	jump(line: number, start: number, end: number): void;
+	// Where the cursor is, for a jump to glide from.
+	cursor?(): JumpRect | undefined;
+};
+
 // Git as it sees the view's worktree.
 export type ViewGit = {
 	files(): Promise<GitFiles>;
@@ -756,6 +780,9 @@ export type PanelContext = ViewContext & {
 		widget: CapturingWidget,
 		takesText?: () => boolean,
 	): Attachment<HTMLElement>;
+	// Marks an element whose text flash jump reads from `read`, called as
+	// flash opens, instead of from the element's own content.
+	jumpText(read: () => JumpText | undefined): Attachment<HTMLElement>;
 };
 
 export type PanelProps = { panel: PanelContext };

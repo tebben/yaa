@@ -22,6 +22,11 @@ const merge = $derived(editor.merge);
 	}}
 />
 {#if merge.file?.change && merge.mergeable}
-	<MergeSides {merge} worktree={editor.worktree} settings={editor.settings} />
+	<MergeSides
+		{merge}
+		worktree={editor.worktree}
+		settings={editor.settings}
+		jumpText={editor.jumpText}
+	/>
 	<MergeToolbar {merge} {keysFor} />
 {/if}

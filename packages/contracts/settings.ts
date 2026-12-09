@@ -366,7 +366,7 @@ export const coreSettings = {
 			"These go to the app only while keys in the editor are not text: in vim's normal and visual mode and in a read-only file.",
 		placeholder: "shift+h",
 		mono: true,
-		default: ["shift+h", "shift+l"],
+		default: ["shift+h", "shift+l", "s"],
 	}),
 	"updates.automatic": booleanSetting({
 		title: "Check for updates automatically",
