@@ -17,7 +17,15 @@
 					"discovery",
 					"mcp-toggling"
 				],
-				"tokenReport": { "inputHoldsCache": true, "cumulative": true }
+				"tokenReport": { "inputHoldsCache": true, "cumulative": true },
+				"permissionModes": {
+					"option": "allow_all",
+					"values": {
+						"ask": ["off"],
+						"risky": ["auto"],
+						"allow": ["on"]
+					}
+				}
 			}
 		]
 	}

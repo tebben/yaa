@@ -4,6 +4,7 @@ export {
 	closeOtherTabs,
 	closeTab,
 	cycleTab,
+	keepAllTabs,
 	keepTab,
 	NO_TABS,
 	openTab,

@@ -1,3 +1,4 @@
+import type { Placement } from "@yaa/contracts/views";
 import {
 	type AddPanelOptions,
 	createDockview,
@@ -17,6 +18,7 @@ import {
 } from "./dock-layout.ts";
 import { neighbour } from "./neighbour.ts";
 import { createPanelElements } from "./panel-elements.ts";
+import { capturePlacement, reopening } from "./placement.ts";
 
 // What a panel can do with its place in the grid.
 export type PanelFrame = {
@@ -62,20 +64,23 @@ export type DockOptions = {
 	kinds: ReadonlyMap<string, PanelKind>;
 	// The layout of the view on screen changed.
 	onChange(view: string, layout: string): void;
-	// The user closed the panel of the kind.
-	onClosed(kind: string): void;
+	// The user closed the panel of the kind, which stood as `placement` says;
+	// none when the grid had no size to measure.
+	onClosed(kind: string, placement: Placement | undefined): void;
 	// The user asked to add a panel beside the focused one.
 	onSplit(): void;
 };
 
 // A view for the grid to show. `source` is the view's layout as it is stored,
 // which says whether the grid already shows it. `layout` is what to restore;
-// when missing or no longer valid, the columns.
+// when missing or no longer valid, the columns. `placements` say where the
+// panels the view closed stood, by kind.
 export type DockView = {
 	id: string;
 	source: string | null;
 	layout: string | undefined;
 	columns: readonly DockColumn[];
+	placements?: Readonly<Record<string, Placement>> | undefined;
 };
 
 // Dock.svelte renders the part inside the app's tree and moves it to
@@ -130,10 +135,6 @@ export const createDock = ({
 	let shown: DockView | undefined;
 	// The grid as it was last restored or reported, to tell a change from it.
 	let written: string | undefined;
-	// By kind: how wide its panel was when it closed alone in its group, so
-	// it opens again at that width.
-	const widths = new Map<string, number>();
-
 	const slot = (
 		part: DockSlot["part"],
 		panelId: string,
@@ -216,15 +217,39 @@ export const createDock = ({
 		});
 	};
 
-	// Opens the kind's panel at the right edge of the grid, spanning its
-	// height, as wide as it was when it closed; the other panels give up
-	// room in proportion to their widths (docs/decisions/0046).
+	// Opens the kind's panel where the view closed it, as far as the panels
+	// there are still open: as a tab of its group, beside the panel it sat
+	// beside, or at the edge of the grid it touched, as big as it was. With
+	// no place to go by it opens at the right edge, spanning the grid's
+	// height. The other panels give up room in proportion to their sizes
+	// (docs/decisions/0046).
 	const addAtEdge = (dock: DockviewApi, kind: string) => {
-		const width = widths.get(kind);
-		add(dock, kind, {
-			position: { direction: "right" },
-			...(width === undefined ? {} : { initialWidth: width }),
-		});
+		const placement = shown?.placements?.[kind];
+		const again =
+			placement &&
+			reopening(placement, new Set(dock.panels.map((panel) => panel.id)));
+		if (again === undefined) {
+			add(dock, kind, { position: { direction: "right" } });
+		} else if (again.how === "tab") {
+			add(dock, kind, {
+				position: {
+					referencePanel: again.with,
+					direction: "within",
+					index: again.index,
+				},
+			});
+		} else {
+			const across = again.side === "left" || again.side === "right";
+			add(dock, kind, {
+				position:
+					again.how === "beside"
+						? { referencePanel: again.reference, direction: again.side }
+						: { direction: again.side },
+				...(across
+					? { initialWidth: again.size }
+					: { initialHeight: again.size }),
+			});
+		}
 	};
 
 	// Flashes the kind's panel, its group and its tab, once, to show where it
@@ -347,16 +372,34 @@ export const createDock = ({
 		else panel?.api.setActive();
 	};
 
+	// Where the panel stands, to open it there again once it is closed.
+	const placementOf = (panel: IDockviewPanel) => {
+		if (api === undefined) return;
+		const layout = parseDockLayout(serialize(api));
+		const { width, height } = panel.group.element.getBoundingClientRect();
+		if (layout === undefined || !width || !height) return;
+		return capturePlacement(
+			panel.id,
+			panel.group.id,
+			{ width, height },
+			layout,
+		);
+	};
+
 	const close = (panel: IDockviewPanel) => {
-		if (panel.group.panels.length === 1) {
-			widths.set(panel.id, panel.group.api.width);
-		}
+		const placement = placementOf(panel);
 		panels.park(panel.id);
 		const kind = panel.id;
 		panel.api.close();
 		panels.fill();
 		commit();
-		onClosed(kind);
+		if (shown !== undefined && placement !== undefined) {
+			shown = {
+				...shown,
+				placements: { ...shown.placements, [kind]: placement },
+			};
+		}
+		onClosed(kind, placement);
 	};
 
 	// dockview lays out its gaps itself, from the panel gap token.
@@ -466,7 +509,10 @@ export const createDock = ({
 		parking: panels.parking,
 		// Shows a view in the grid, which must be on screen.
 		load(view: DockView) {
-			if (shown?.id === view.id && shown.source === view.source) return;
+			if (shown?.id === view.id && shown.source === view.source) {
+				shown = view;
+				return;
+			}
 			untrack(() => {
 				// A change to the view on screen is reported before it leaves; a
 				// new layout of the same view replaces the grid's.
@@ -617,8 +663,8 @@ export const createDock = ({
 			const panel = api?.getPanel(panelId);
 			if (panel !== undefined) close(panel);
 		},
-		// Brings the kind's panel into view, opening it at the right edge of the
-		// grid when it is not there. With `takeOver` it becomes the active panel,
+		// Brings the kind's panel into view, opening it where it was
+		// closed, or at the right edge of the grid, when it is not there. With `takeOver` it becomes the active panel,
 		// for focus to move into; without, the active one stays, unless the two
 		// share a group.
 		show(kind: string, takeOver: boolean) {

@@ -15,7 +15,7 @@ The Claude adapter was renamed: `@zed-industries/claude-code-acp` and `@zed-indu
 | Models | config option, category `model`, 14 values incl. aliases (`default`, `opus`, `sonnet`, `haiku`) | config option, category `model`, plus a legacy `models` block; each model's `_meta` has a premium-request multiplier (`copilotUsage: "15x"`) |
 | Thinking effort | config option `effort`, category `thought_level`: `default, low, medium, high, xhigh, max` | config option `reasoning_effort`, category `thought_level`; the levels change per model (`none` for some, the option is absent for Haiku 4.5 and setting it errors) |
 | Effort follows model | yes: the `set_config_option` response returns the new option list (`fast` disappears for Haiku) | yes, same mechanism; some models add `contextTier` |
-| Modes | `default` (manual), `acceptEdits`, `plan`, `auto`, `bypassPermissions` | `agent`, `plan`, `autopilot`, plus `allow_all`: `off`, `auto`, `on` |
+| Modes | `default` (manual), `acceptEdits`, `plan`, `auto`, `bypassPermissions` | `agent`, `plan`, `autopilot`, plus `allow_all`: `off`, `auto`, `on`, which the Copilot manifest maps to Manual, Auto and Bypass |
 | Skills | `available_commands_update`, mixed with built-in commands; project skills marked `(project)` in the description; invoking `/name` runs the skill | same update, mixed with built-in commands; skills only recognisable by the input hint `instructions for the skill`; `/name` works. Reads `.github/skills` and `.claude/skills` |
 | Skill toggling over ACP | no | no |
 | MCP servers passed in `session/new` | yes (stdio, http, sse); tool calls carry `_meta.claudeCode.mcpServer` | yes (stdio, http, sse); tool named `<server>-<tool>` |
