@@ -46,6 +46,7 @@ export const createProjects = ({
 	listed,
 }: ProjectsOptions) => {
 	let projects = $state.raw<readonly Project[]>([]);
+	let loaded = $state(false);
 	let place = $state.raw<Place>();
 	// The worktrees that are not idle, and when and why their state began.
 	let states = $state.raw<Partial<Record<string, WorktreeState>>>({});
@@ -190,15 +191,20 @@ export const createProjects = ({
 		client.request("place.get", {}),
 	]).then(([list, saved]) => {
 		update(list.projects);
-		if (place !== undefined) return;
-		const start = saved.place && listedPlace(list.projects, saved.place);
-		const [first] = list.projects;
-		const main = first?.worktrees[0];
-		if (start) go(start);
-		else if (first && main) go({ project: first.id, worktree: main.id });
+		if (place === undefined) {
+			const start = saved.place && listedPlace(list.projects, saved.place);
+			const [first] = list.projects;
+			const main = first?.worktrees[0];
+			if (start) go(start);
+			else if (first && main) go({ project: first.id, worktree: main.id });
+		}
+		loaded = true;
 	}, fail);
 
 	return {
+		get loaded() {
+			return loaded;
+		},
 		get projects() {
 			return projects;
 		},

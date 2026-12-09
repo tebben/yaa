@@ -292,6 +292,10 @@ export const coreSettings = {
 			"ctrl+shift+c",
 			"ctrl+pageup",
 			"ctrl+pagedown",
+			"ctrl+o",
+			"ctrl+i",
+			"browserback",
+			"browserforward",
 		],
 	}),
 	// The keys the code editor gives up to the app while it has focus; every
@@ -348,6 +352,10 @@ export const coreSettings = {
 			"ctrl+shift+a",
 			"ctrl+shift+q",
 			"ctrl+enter",
+			"ctrl+o",
+			"ctrl+i",
+			"browserback",
+			"browserforward",
 		],
 	}),
 	// What the code editor gives up besides, only while keys there are not

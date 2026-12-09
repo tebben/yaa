@@ -44,6 +44,7 @@ import {
 } from "./smoke/leader.ts";
 import { useMarkdownPreview } from "./smoke/markdown.ts";
 import { menuWidthRestored, useMenuWidth } from "./smoke/menu.ts";
+import { useNavigation } from "./smoke/navigation.ts";
 import { waitFor } from "./smoke/page.ts";
 import { paletteOpenMs, runPluginCommand } from "./smoke/palette.ts";
 import { checkPanelPlacement, DOCK } from "./smoke/panels.ts";
@@ -164,6 +165,10 @@ try {
 	await switchWithSwitcher(first.page, STREAMED);
 	await switchWithSwitcher(first.page, MAIN);
 	console.log("The worktree switcher switched there and back.");
+	await useNavigation(first.page);
+	console.log(
+		"Ctrl+O, Ctrl+I and mouse back/forward stepped through navigation history.",
+	);
 	const paletteTimes: number[] = [];
 	for (let run = 0; run < PALETTE_OPENS; run += 1) {
 		paletteTimes.push(await paletteOpenMs(first.page));
