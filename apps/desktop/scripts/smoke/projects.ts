@@ -84,6 +84,12 @@ export const SEARCH = `document.querySelector('input[aria-label="Search projects
 export const menuButton = (text: string) =>
 	`[...${MENU}.querySelectorAll("button")].find((button) => button.textContent.includes(${JSON.stringify(text)}))`;
 
+// Opens the main checkout from the left menu, which shows its dock.
+export const openMain = async (page: Connection) => {
+	await clickElement(page, menuButton("main"));
+	await waitFor(page, `(${DOCK})?.querySelector('[aria-label="Files"]')`);
+};
+
 // Opens the project's overview, searches the tree, and opens the main
 // checkout, which shows the dock.
 export const openProject = async (page: Connection) => {
@@ -197,9 +203,8 @@ export const createAndFinishWorktree = async (
 		page,
 		`${HEADER}.textContent.includes("Overview") && !${MENU}.textContent.includes("1-smoke")`,
 	);
-	// The overview stays; the main checkout opens again for what follows.
-	await clickElement(page, menuButton("main"));
-	await waitFor(page, `(${DOCK})?.querySelector('[aria-label="Files"]')`);
+	// The overview shows; the main checkout opens again for what follows.
+	await openMain(page);
 	await access(join(dataDir, "teardown"));
 	await access(folder).then(
 		() => {

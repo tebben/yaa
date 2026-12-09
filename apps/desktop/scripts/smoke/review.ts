@@ -17,7 +17,13 @@ import {
 	waitFor,
 } from "./page.ts";
 import { DOCK } from "./panels.ts";
-import { createWorktree, HEADER, MENU, menuButton } from "./projects.ts";
+import {
+	createWorktree,
+	HEADER,
+	MENU,
+	menuButton,
+	openMain,
+} from "./projects.ts";
 
 const REVIEW = `(${DOCK}).querySelector('[aria-label="Review"]')`;
 const SPEC = "The reference's last point is not done";
@@ -68,8 +74,9 @@ const settleWorktree = async (page: Connection, branch: string) => {
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`${HEADER}.textContent.includes("main") && !${MENU}.textContent.includes(${JSON.stringify(branch)})`,
+		`${HEADER}.textContent.includes("Overview") && !${MENU}.textContent.includes(${JSON.stringify(branch)})`,
 	);
+	await openMain(page);
 };
 
 // Leaves the main checkout open, the review worktrees settled.
