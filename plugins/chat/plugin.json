@@ -364,6 +364,11 @@
 				"key": "leader a r",
 				"command": "chat.restart",
 				"global": true
+			},
+			{
+				"key": "leader a b",
+				"command": "chat.scrollToEnd",
+				"global": true
 			}
 		],
 		"menus": [
