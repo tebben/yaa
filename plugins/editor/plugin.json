@@ -693,6 +693,12 @@
 				{
 					"title": "Tabs",
 					"settings": {
+						"editor.previewTabs": {
+							"type": "boolean",
+							"title": "Preview tabs",
+							"description": "Open a file with a single click in an italic tab that the next file you open replaces, until you edit it, double-click it or keep it open.",
+							"default": false
+						},
 						"editor.wrapTabs": {
 							"type": "boolean",
 							"title": "Wrap tabs",
