@@ -12,7 +12,12 @@ import {
 	settingsOptions,
 } from "./monaco.svelte.ts";
 import { diffScrollbarOptions } from "./scrollbar.svelte.ts";
-import { attachVim, editorTakesText, type VimHost } from "./vim.svelte.ts";
+import {
+	attachVim,
+	editorTakesText,
+	setEscapeChord,
+	type VimHost,
+} from "./vim.svelte.ts";
 
 // The diff on screen: the tab it is for, and its two texts.
 type Shown = {
@@ -72,6 +77,12 @@ export const createDiffView = (
 	};
 	// Vim moves through a read-only side too, where it changes nothing.
 	const useVim = () => {
+		if (settings !== undefined) {
+			setEscapeChord(
+				settings["editor.vimEscape"],
+				settings["editor.vimEscapeTimeout"],
+			);
+		}
 		for (const side of sides) {
 			if (settings?.["editor.vim"] === true) {
 				side.vim ??= attachVim(side.editor, side.status, vimHost);

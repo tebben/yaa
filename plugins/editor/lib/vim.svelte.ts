@@ -30,6 +30,9 @@ type VimApi = {
 		args: object,
 		extra: { context: "normal" },
 	): void;
+	map(keys: string, to: string, context: "insert"): void;
+	unmap(keys: string, context: "insert"): void;
+	setOption(name: "insertModeEscKeysTimeout", value: number): void;
 };
 const isVimApi = (value: unknown): value is VimApi =>
 	typeof value === "object" &&
@@ -37,7 +40,13 @@ const isVimApi = (value: unknown): value is VimApi =>
 	"defineAction" in value &&
 	typeof value.defineAction === "function" &&
 	"mapCommand" in value &&
-	typeof value.mapCommand === "function";
+	typeof value.mapCommand === "function" &&
+	"map" in value &&
+	typeof value.map === "function" &&
+	"unmap" in value &&
+	typeof value.unmap === "function" &&
+	"setOption" in value &&
+	typeof value.setOption === "function";
 
 const ANNOTATION_KEYS = [
 	{ keys: "]a", command: "review.next" },
@@ -50,6 +59,18 @@ if (isVimApi(vimApi)) {
 		vimApi.mapCommand(keys, "action", command, {}, { context: "normal" });
 	}
 }
+
+// The keys that leave insert mode like Escape, in every editor: vim's key map
+// is shared. Changing them drops the previous chord first.
+let escapeChord: string | undefined;
+export const setEscapeChord = (chord: string, timeout: number) => {
+	if (!isVimApi(vimApi)) return;
+	vimApi.setOption("insertModeEscKeysTimeout", timeout);
+	if (chord === escapeChord) return;
+	if (escapeChord !== undefined) vimApi.unmap(escapeChord, "insert");
+	escapeChord = chord === "none" ? undefined : chord;
+	if (escapeChord !== undefined) vimApi.map(escapeChord, "<Esc>", "insert");
+};
 
 export const attachVim = (
 	target: editor.IStandaloneCodeEditor,

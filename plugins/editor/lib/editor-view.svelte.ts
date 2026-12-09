@@ -11,7 +11,12 @@ import {
 	remeasureFonts,
 	settingsOptions,
 } from "./monaco.svelte.ts";
-import { attachVim, editorTakesText, type VimHost } from "./vim.svelte.ts";
+import {
+	attachVim,
+	editorTakesText,
+	setEscapeChord,
+	type VimHost,
+} from "./vim.svelte.ts";
 
 type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
 
@@ -61,6 +66,12 @@ export const createEditorView = (
 
 	const useVim = (on: boolean) => {
 		if (view === undefined || status === undefined) return;
+		if (settings !== undefined) {
+			setEscapeChord(
+				settings["editor.vimEscape"],
+				settings["editor.vimEscapeTimeout"],
+			);
+		}
 		status.hidden = !on;
 		if (on) vim ??= attachVim(view, status, vimHost);
 		else {

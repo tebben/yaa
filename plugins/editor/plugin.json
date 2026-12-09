@@ -929,6 +929,39 @@
 							"title": "Vim keys",
 							"description": "Modal editing with a status line under the text; :w saves.",
 							"default": true
+						},
+						"editor.vimEscape": {
+							"type": "choice",
+							"title": "Escape chord",
+							"description": "Two keys typed in a row in insert mode that leave it, like Escape.",
+							"default": "none",
+							"options": [
+								{
+									"value": "none",
+									"label": "None"
+								},
+								{
+									"value": "jk",
+									"label": "J K"
+								},
+								{
+									"value": "jj",
+									"label": "J J"
+								},
+								{
+									"value": "kj",
+									"label": "K J"
+								}
+							]
+						},
+						"editor.vimEscapeTimeout": {
+							"type": "number",
+							"title": "Chord timeout (ms)",
+							"description": "How long the second key of the chord may take.",
+							"default": 200,
+							"min": 50,
+							"max": 1000,
+							"step": 50
 						}
 					}
 				}
