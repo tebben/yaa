@@ -10,4 +10,4 @@ Decision:
 - **Only the user's picks.** Options that core or a feature such as reviews sets are not saved.
 - **Running agents keep their mode**, as when the setting is changed (`0075`).
 
-Consequences: picking Bypass in one chat makes new chats everywhere start in Bypass, except in worktrees with a mode of their own. A provider without `permissionModes` in its manifest, such as Copilot today, saves nothing.
+Consequences: picking Bypass in one chat makes new chats everywhere start in Bypass, except in worktrees with a mode of their own. A provider without `permissionModes` in its manifest saves nothing; Copilot maps `allow_all` (`0038`).
