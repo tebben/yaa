@@ -9,6 +9,7 @@ export const editorSettings = z.object({
 	"editor.lineHeight": z.number(),
 	"editor.fontLigatures": z.boolean(),
 	"editor.wrapTabs": z.boolean(),
+	"editor.previewTabs": z.boolean(),
 	"editor.wordWrap": z.enum(["off", "on", "wordWrapColumn"]),
 	"editor.wordWrapColumn": z.number(),
 	"editor.lineNumbers": z.enum(["on", "relative", "off"]),
