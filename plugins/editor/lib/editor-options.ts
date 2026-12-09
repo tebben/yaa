@@ -40,6 +40,8 @@ export const editorSettings = z.object({
 	"editor.smoothCaret": z.boolean(),
 	"editor.smoothScrolling": z.boolean(),
 	"editor.vim": z.boolean(),
+	"editor.vimEscape": z.enum(["none", "jk", "jj", "kj"]),
+	"editor.vimEscapeTimeout": z.number(),
 });
 
 export type EditorSettings = z.infer<typeof editorSettings>;
