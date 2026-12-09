@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
+import copilot from "../../../plugins/copilot/plugin.json" with {
+	type: "json",
+};
 import {
 	applyPermissionMode,
 	currentPermissionMode,
 	pickedPermissionMode,
 	withShortNames,
+	withUnknownValues,
 } from "../permission-modes.ts";
+import { pluginManifest } from "../plugin-manifest.ts";
 
 const mapping = {
 	option: "mode",
@@ -84,6 +89,52 @@ describe("applyPermissionMode", () => {
 		expect(applyPermissionMode(mapping, "ask", [model])).toEqual({
 			action: "missing",
 		});
+	});
+});
+
+describe("withUnknownValues", () => {
+	it("has a mode applied again though the options already read it", () => {
+		const stale = [modeOption("auto", ["default", "auto"])];
+		expect(applyPermissionMode(mapping, "risky", stale)).toEqual({
+			action: "keep",
+		});
+		expect(
+			applyPermissionMode(mapping, "risky", withUnknownValues(stale)),
+		).toEqual({ action: "set", value: "auto" });
+	});
+
+	it("sets the client bypass of an agent whose options were left at it", () => {
+		const bypassing = { ...mapping, clientBypass: true };
+		const stale = [modeOption("bypass", ["default", "bypass"])];
+		expect(
+			applyPermissionMode(bypassing, "allow", withUnknownValues(stale)),
+		).toEqual({ action: "set", value: "bypass" });
+	});
+});
+
+describe("the Copilot provider", () => {
+	const copilotMapping =
+		pluginManifest.parse(copilot).contributes.providers?.[0]?.permissionModes;
+	const allowAll = (value: string) => ({
+		id: "allow_all",
+		value,
+		choices: ["off", "auto", "on"].map((choice) => ({ value: choice })),
+	});
+
+	it("maps its allow_all option to the three modes", () => {
+		expect(copilotMapping).toBeDefined();
+		if (copilotMapping === undefined) return;
+		expect(
+			applyPermissionMode(copilotMapping, "allow", [allowAll("off")]),
+		).toEqual({ action: "set", value: "on" });
+		expect(
+			pickedPermissionMode(copilotMapping, { id: "allow_all", value: "auto" }, [
+				allowAll("off"),
+			]),
+		).toBe("risky");
+		expect(currentPermissionMode(copilotMapping, [allowAll("off")])).toBe(
+			"ask",
+		);
 	});
 });
 

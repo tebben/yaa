@@ -9,6 +9,7 @@ import {
 	toolWrites,
 	writtenOutside,
 } from "../artifacts.ts";
+import { imageMime } from "../worktree-files.ts";
 
 const artifact = (id: string, version: number, source: string): Artifact => ({
 	type: "artifact",
@@ -124,5 +125,41 @@ describe("artifacts", () => {
 			"/tmp/b.md",
 			"/work/repo-2/c.txt",
 		]);
+	});
+});
+
+describe("images", () => {
+	it("reads the types Chromium shows, whatever the case", () => {
+		for (const [file, mime] of [
+			["favicon.ico", "image/x-icon"],
+			["pointer.CUR", "image/x-icon"],
+			["a/b.bmp", "image/bmp"],
+			["anim.apng", "image/apng"],
+			["photo.JFIF", "image/jpeg"],
+			["photo.pjpeg", "image/jpeg"],
+			["photo.pjp", "image/jpeg"],
+		] as const) {
+			expect(imageMime(file), file).toBe(mime);
+			expect(artifactKind(file), file).toBe("image");
+		}
+	});
+
+	it("leaves out the formats an image element does not decode", () => {
+		for (const file of ["a.tiff", "a.heic", "a.psd", "a.dng", "a.jxl"]) {
+			expect(imageMime(file), file).toBeUndefined();
+		}
+	});
+
+	it("takes a name with no extension for no image", () => {
+		for (const file of [
+			"png",
+			"svg",
+			"dir.svg/readme",
+			"foo.bar/png",
+			".png",
+			"",
+		]) {
+			expect(imageMime(file), file).toBeUndefined();
+		}
 	});
 });

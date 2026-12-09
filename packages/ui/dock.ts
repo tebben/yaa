@@ -19,4 +19,15 @@ export {
 	layoutKinds,
 	parseDockLayout,
 } from "./lib/dock/dock-layout.ts";
+export {
+	type GroupBox,
+	type Move,
+	type Position,
+	planMove,
+} from "./lib/dock/move-plan.ts";
 export { type Box, neighbour } from "./lib/dock/neighbour.ts";
+export {
+	capturePlacement,
+	type Reopening,
+	reopening,
+} from "./lib/dock/placement.ts";

@@ -498,6 +498,11 @@
 				"global": true
 			},
 			{
+				"key": "leader b o",
+				"command": "editor.closeOthers",
+				"global": true
+			},
+			{
 				"key": "leader r a",
 				"command": "editor.annotate",
 				"global": true

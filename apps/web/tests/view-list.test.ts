@@ -1,12 +1,14 @@
 import {
 	activeView,
 	besideDeleted,
+	cleared,
 	duplicated,
 	firstViews,
 	kindsInViews,
 	kindsOf,
 	moved,
 	withLayout,
+	withPlacement,
 } from "@yaa/web/view-list";
 import { describe, expect, it } from "vitest";
 
@@ -66,6 +68,14 @@ describe("active view", () => {
 			view("a"),
 			view("b", { layout: "text" }),
 		]);
+	});
+
+	it("remembers where a closed panel stood, until the view starts over", () => {
+		const placement = { edge: "right" as const, width: 300, height: 800 };
+		const placed = withPlacement(views, "b", "chat", placement);
+		expect(placed[0]).toEqual(view("a"));
+		expect(placed[1]?.placements).toEqual({ chat: placement });
+		expect(cleared(placed, "b")[1]).toEqual(view("b", { layout: null }));
 	});
 });
 
