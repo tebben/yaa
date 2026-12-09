@@ -59,6 +59,8 @@ export type AcpSessionOptions = {
 	emit(event: AgentEvent): void;
 };
 
+type ConfigEvent = Extract<AgentEvent, { type: "config" }>;
+
 export type AcpSession = {
 	// The agent's own id for the session.
 	readonly id: string;
@@ -71,6 +73,9 @@ export type AcpSession = {
 		attachments: readonly PromptAttachment[],
 	): Promise<boolean>;
 	setConfig(configId: string, value: string): Promise<void>;
+	// The options this agent process reported, with its client-side bypass;
+	// none when `session/load` or `session/resume` answered without any.
+	options(): ConfigEvent["options"] | undefined;
 	cancel(): void;
 	answerPermission(requestId: string, optionId: string): void;
 	answerQuestion(requestId: string, answer: QuestionAnswer): void;
@@ -148,7 +153,6 @@ export const openAcpSession = async ({
 	// While `session/load` replays the history, which the chat has already.
 	let replaying = false;
 	let bypassing = false;
-	type ConfigEvent = Extract<AgentEvent, { type: "config" }>;
 	let lastConfig: ConfigEvent | undefined;
 
 	const withBypass = (event: ConfigEvent): ConfigEvent => {
@@ -484,6 +488,7 @@ export const openAcpSession = async ({
 			);
 			emitEvent(configEvent(configOptions));
 		},
+		options: () => lastConfig && withBypass(lastConfig).options,
 		// ACP has the client answer what is still waiting as cancelled.
 		cancel() {
 			cancelPending();

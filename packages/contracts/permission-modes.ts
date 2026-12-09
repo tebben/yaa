@@ -62,6 +62,13 @@ type ConfigOption = {
 	choices?: readonly { value: string }[] | undefined;
 };
 
+// The options as an earlier run of the agent left them: their choices still
+// say what it offers, but their values say nothing of a fresh process, which
+// may have reset them. Applying a mode to these always sets it.
+export const withUnknownValues = <Option extends ConfigOption>(
+	options: readonly Option[],
+): Option[] => options.map((option) => ({ ...option, value: "" }));
+
 const mapped = (
 	mapping: PermissionModeMapping,
 	options: readonly ConfigOption[],
