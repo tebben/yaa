@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { PanelContext } from "@yaa/plugin-api/ui";
 import type { EditorSettings } from "./editor-options.ts";
 import type { Merge } from "./merge.svelte.ts";
 import { mergePane, type PaneSide } from "./merge-pane.svelte.ts";
@@ -9,10 +10,12 @@ let {
 	merge,
 	worktree,
 	settings,
+	jumpText,
 }: {
 	merge: Merge;
 	worktree: string;
 	settings: () => EditorSettings;
+	jumpText: PanelContext["jumpText"];
 } = $props();
 const panes = $derived<PaneSide[]>(
 	merge.base ? ["current", "base", "incoming"] : ["current", "incoming"],
@@ -34,7 +37,7 @@ const panes = $derived<PaneSide[]>(
 					{#key texts[side]}
 						<div
 							class="code"
-							{@attach mergePane(merge, side, worktree, settings)}
+							{@attach mergePane(merge, side, { worktree, settings, jumpText })}
 						></div>
 					{/key}
 				{/if}

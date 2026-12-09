@@ -13,6 +13,7 @@ import {
 	hover,
 	type Key,
 	press,
+	SHIFT,
 	type,
 	waitFor,
 } from "./page.ts";
@@ -93,13 +94,20 @@ export const useGit = async (page: Connection, repo: string) => {
 		page,
 		`(${section("Changes")})?.querySelector('button[title="git-smoke.txt"]')`,
 	);
-	// By keys: S stages and unstages the selected change, and focus follows it.
+	// By keys: Shift S stages and unstages the selected change, and focus
+	// follows it.
 	await evaluate(
 		page,
 		`void ${section("Changes")}.querySelector('button[title="git-smoke.txt"]').focus()`,
 		z.undefined(),
 	);
-	const stage: Key = { key: "s", code: "KeyS", keyCode: 83, text: "s" };
+	const stage: Key = {
+		key: "S",
+		code: "KeyS",
+		keyCode: 83,
+		modifiers: SHIFT,
+		text: "S",
+	};
 	for (const name of ["Staged changes", "Changes", "Staged changes"]) {
 		await press(page, stage);
 		await waitFor(

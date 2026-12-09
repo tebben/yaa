@@ -4,7 +4,7 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 ## Where we stand
 
-Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 8 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward.
+Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 8 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
 Next: M4 step 9 (exit check).
 
@@ -121,7 +121,7 @@ Reviews are built, including agent tools, the Review panel and report, publishin
 Exit: review a pull request from the overview with an agent against its issue, go through its findings in the panel and the editor, have the agent fix one, and publish a review with two inline comments; then the "review a PR" example workflow runs from a manual trigger and survives an app restart while waiting for approval.
 
 ## M6: polish and packaging
-yaa's light theme, following the operating system and user themes, first-run doctor, project and worktree settings layers, the URL scheme handler, and the licence allow-list in CI.
+yaa's light theme, following the operating system and user themes, first-run doctor, project and worktree settings layers, the URL scheme handler, and the licence allow-list in CI. Flash jump (`docs/spec/01-ui-layout-theming.md`, `docs/decisions/0117-flash-jump.md`) is done, brought forward at the user's request.
 
 Exit: the AppImage starts on Wayland and X11 on a recent Ubuntu, and the doctor reports every missing tool.
 

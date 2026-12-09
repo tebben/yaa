@@ -38,7 +38,8 @@ export type Key = {
 	modifiers?: number;
 	text?: string;
 };
-export const CTRL_SHIFT = 2 | 8;
+export const SHIFT = 8;
+export const CTRL_SHIFT = 2 | SHIFT;
 export const OPEN_PALETTE: Key = {
 	key: "P",
 	code: "KeyP",

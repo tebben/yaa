@@ -55,6 +55,7 @@ export type PaletteEntry = { id: string; title: string; category?: string };
 export type Layer =
 	| "palette"
 	| "leader"
+	| "flash"
 	| "modal"
 	| "switcher"
 	| `overlay:${string}`;
@@ -95,9 +96,15 @@ type CommandsOptions = {
 	context(): Context;
 	// The layer open over the window, if one is.
 	topLayer(): Layer | undefined;
-	// A key typed in the open leader menu that none of its commands takes.
-	typedInMenu(key: string): void;
+	// A key typed in a layer that takes every key, the leader menu or flash,
+	// that none of its commands takes, with the character it types.
+	typedInLayer(layer: KeyLayer, key: string, text: string): void;
 };
+
+// The layers that take every key, wherever focus is.
+type KeyLayer = "leader" | "flash";
+const takesEveryKey = (layer: Layer | undefined): layer is KeyLayer =>
+	layer === "leader" || layer === "flash";
 
 const always = () => true;
 
@@ -136,7 +143,7 @@ export const createCommands = ({
 	client,
 	context,
 	topLayer,
-	typedInMenu,
+	typedInLayer,
 }: CommandsOptions) => {
 	// Read when a key is pressed or the palette opens, never by markup, so it
 	// need not be reactive.
@@ -361,13 +368,13 @@ export const createCommands = ({
 		// The app's one key listener: a bound key runs its command and goes no
 		// further; every other key reaches the focused element. An element that
 		// captures the keyboard gets all but the keys the app keeps, and a few
-		// more while its keys are not text. The open leader menu takes every
-		// key, wherever focus is.
+		// more while its keys are not text. The open leader menu and flash take
+		// every key, wherever focus is.
 		handleKey(event: KeyboardEvent) {
 			const key = keyFromEvent(event);
 			if (key === undefined || event.isComposing) return;
 			const top = topLayer();
-			const inMenu = top === "leader";
+			const inMenu = takesEveryKey(top);
 			if (inMenu) cancelChord();
 			const captured = inMenu ? undefined : capturedBy(event.target);
 			const now =
@@ -421,8 +428,11 @@ export const createCommands = ({
 			event.preventDefault();
 			event.stopPropagation();
 			if (id !== undefined) run(id);
-			// A held key, the leader's own too, types in the menu once.
-			else if (!event.repeat) typedInMenu(key);
+			// A held key, the leader's own too, types in the layer once.
+			else if (takesEveryKey(top) && !event.repeat) {
+				const plain = !(event.ctrlKey || event.altKey || event.metaKey);
+				typedInLayer(top, key, plain ? event.key : "");
+			}
 		},
 	};
 };

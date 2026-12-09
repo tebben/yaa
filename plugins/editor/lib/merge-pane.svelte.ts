@@ -1,19 +1,26 @@
 import { type ConflictSide, sideRanges } from "@yaa/contracts/conflicts";
+import type { PanelContext } from "@yaa/plugin-api/ui";
 import { Range } from "monaco-editor/editor";
 import type { Attachment } from "svelte/attachments";
+import { editorJumpText } from "./editor-jump-text.svelte.ts";
 import type { EditorSettings } from "./editor-options.ts";
 import type { Merge } from "./merge.svelte.ts";
 import { createEditor, createModel, settingsOptions } from "./monaco.svelte.ts";
 
 export type PaneSide = ConflictSide | "base";
 
+type PaneOptions = {
+	worktree: string;
+	settings(): EditorSettings;
+	jumpText: PanelContext["jumpText"];
+};
+
 // One read-only side above the merged text, with its conflicting lines
 // coloured. It is made again when the side's text changes.
 export const mergePane = (
 	merge: Merge,
 	side: PaneSide,
-	worktree: string,
-	settings: () => EditorSettings,
+	{ worktree, settings, jumpText }: PaneOptions,
 ): Attachment<HTMLElement> => {
 	return (element) => {
 		const file = merge.file;
@@ -26,6 +33,7 @@ export const mergePane = (
 			minimap: { enabled: false },
 		});
 		view.setModel(model);
+		const unread = jumpText(() => editorJumpText([view]))(element);
 		const marks = view.createDecorationsCollection();
 		// Follows the conflicts still open in the merged text.
 		$effect(() => {
@@ -55,6 +63,7 @@ export const mergePane = (
 			if (shown !== undefined) view.revealLineInCenter(shown.start);
 		});
 		return () => {
+			if (typeof unread === "function") unread();
 			view.dispose();
 			model.dispose();
 		};

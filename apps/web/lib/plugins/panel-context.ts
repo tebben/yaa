@@ -6,6 +6,7 @@ import type {
 } from "@yaa/plugin-api/ui";
 import type { PanelFrame } from "@yaa/ui/dock";
 import { captureKeys } from "../commands/index.ts";
+import { jumpText } from "../flash/index.ts";
 import type { TerminalLinks } from "../terminals/index.ts";
 import { createPanelAgentContext } from "./panel-agent-context.ts";
 import { createPanelAgents } from "./panel-agents.ts";
@@ -112,6 +113,7 @@ export const createPanelContext = ({
 		},
 		logs: createPanelLogs({ core, track }),
 		captureKeys,
+		jumpText,
 	};
 
 	return { context, dispose };

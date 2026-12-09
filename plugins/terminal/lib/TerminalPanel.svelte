@@ -54,6 +54,7 @@ const terminals = createTerminalPanel(context);
 		<div
 			class="captured"
 			{@attach context.captureKeys("terminal")}
+			{@attach terminals.jumpText}
 			{@attach terminals.mount}
 		></div>
 	</div>

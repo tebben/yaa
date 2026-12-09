@@ -26,6 +26,7 @@ import {
 	failureCommands,
 	recentPick,
 } from "./failures/index.ts";
+import { createFlash, flashCommands } from "./flash/index.ts";
 import { createRegions } from "./focus/index.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
 import { createContextMenus } from "./menus/index.ts";
@@ -343,6 +344,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		menuOpen: () => menuVisible,
 		focusChrome: () => settings.focusHeaderFooter,
 	});
+	const flash = createFlash({ highlight: regions.highlight });
 
 	const toggleMenu = () => {
 		if (!sections.active.hasMenu) return;
@@ -394,6 +396,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	});
 	const topLayer = (): Layer | undefined => {
 		if (leader.open) return "leader";
+		if (flash.open) return "flash";
 		// The `Modal` of `ui`, which views open by themselves.
 		if (document.querySelector("dialog:modal") !== null) return "modal";
 		if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
@@ -404,7 +407,10 @@ export const createWorkbench = (core: CoreConnection) => {
 		client,
 		context,
 		topLayer,
-		typedInMenu: (key) => leader.press(key),
+		typedInLayer: (layer, key, text) => {
+			if (layer === "leader") leader.press(key);
+			else flash.press(key, text);
+		},
 	});
 	const leader = createLeaderMenu({ commands: () => commands });
 	const palette = createPalette({
@@ -589,6 +595,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		keyGroups,
 	});
 	commands.register({ commands: leaderCommands(leader), keybindings: [] });
+	commands.register({ commands: flashCommands(flash), keybindings: [] });
 	commands.register({ commands: switcherCommands(switcher), keybindings: [] });
 	commands.register({
 		commands: navigationCommands(navigation),
@@ -849,6 +856,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		commands,
 		palette,
 		leader,
+		flash,
 		overlays,
 		switcher,
 		plugins,

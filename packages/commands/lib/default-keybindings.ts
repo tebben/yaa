@@ -40,6 +40,10 @@ export const defaultKeybindings: readonly Keybinding[] = [
 	{ key: "backspace", command: "leader.back" },
 	{ key: "ctrl+d", command: "leader.scrollDown" },
 	{ key: "ctrl+u", command: "leader.scrollUp" },
+	{ key: "s", command: "flash.open", when: "!inputFocus" },
+	{ key: "escape", command: "flash.close" },
+	{ key: "backspace", command: "flash.back" },
+	{ key: "enter", command: "flash.jumpNearest" },
 	{ key: "escape", command: "palette.close" },
 	{ key: "escape", command: "overlay.close" },
 	{

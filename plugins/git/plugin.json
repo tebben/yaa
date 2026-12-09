@@ -257,7 +257,7 @@
 				"when": "!inputFocus"
 			},
 			{
-				"key": "s",
+				"key": "shift+s",
 				"command": "git.stage",
 				"when": "!inputFocus"
 			},

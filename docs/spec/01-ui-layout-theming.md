@@ -49,7 +49,7 @@ A view is a named grid of panels (`docs/decisions/0069-views.md`).
 ### Command palette
 
 - One keystroke opens it, Ctrl Shift P by default. A command that needs a choice, such as a new worktree's start branch and name, or how far to finish one, asks for it in the palette as a next step, with its own placeholder, notes above the list and items; Enter takes the selected item and Escape cancels. It lists every registered command that has a title and whose `when` condition holds where the palette was opened (project, worktree, focused panel), each with its first key and its category. A step may show its selection in the app before it is taken, as the theme picker does (see Theming): the window is then not dimmed. Typing filters the list: the typed characters must appear in order in the category and title, case and spaces ignored, and a run of characters or a match at the start of a word ranks higher. The arrow keys, Ctrl J and K, and Ctrl N and P move the selection, Enter runs the selected command after the palette closes and focus has returned, Escape or a click outside closes it. These keys are commands too.
-- **Layers:** the palette, the leader menu, the worktree and project switcher (`02-worktrees.md`), a modal dialog or a plugin's overlay, sits in a layer over the window and owns the keyboard while it is open: only the commands of that layer have keys, whatever else is bound, in `keybindings.json` too, and every other key types in it. One layer is open at a time, so the palette cannot open over an overlay. The palette's commands, and an overlay's, have no keys while their layer is closed (an overlay's command with `reveal` is how it opens), so no binding says whether a layer is open. An open overlay's layer holds its own commands and the app's Close overlay on Escape, so one that failed to load or threw can still be closed. A view's modal dialog, such as an issue's details (`04-connectors.md`), runs in the `modal` layer: `list.*` navigates and scrolls it and `input.leave` / `input.edit` park and resume its text fields when no popup menu or text field is taking typing, while Escape closes the modal when not editing a field (`docs/decisions/0112-generic-keyboard-navigation.md`).
+- **Layers:** the palette, the leader menu, flash jump, the worktree and project switcher (`02-worktrees.md`), a modal dialog or a plugin's overlay, sits in a layer over the window and owns the keyboard while it is open: only the commands of that layer have keys, whatever else is bound, in `keybindings.json` too, and every other key types in it. One layer is open at a time, so the palette cannot open over an overlay. The palette's commands, and an overlay's, have no keys while their layer is closed (an overlay's command with `reveal` is how it opens), so no binding says whether a layer is open. An open overlay's layer holds its own commands and the app's Close overlay on Escape, so one that failed to load or threw can still be closed. A view's modal dialog, such as an issue's details (`04-connectors.md`), runs in the `modal` layer: `list.*` navigates and scrolls it and `input.leave` / `input.edit` park and resume its text fields when no popup menu or text field is taking typing, while Escape closes the modal when not editing a field (`docs/decisions/0112-generic-keyboard-navigation.md`).
 - Plugins register commands, and may register a settings page that the palette's settings entry lists next to core settings. Plugin settings are rendered from a schema by default, or from a custom panel.
 
 ### Keyboard model
@@ -122,6 +122,40 @@ Each follows the leader. A capital is the letter with Shift. A panel's own keys 
 | x extensions | for plugins that fit no other group; h say hello (dev) |
 
 Kept free for later milestones: the groups i issues and pull requests (M4), o workflows and n notifications (M5).
+
+## Flash jump
+
+Lands in: M6, brought forward.
+
+Jump to any text on screen in a few keys, as flash.nvim does in Neovim (`docs/decisions/0117-flash-jump.md`).
+
+### Searching
+
+- S opens it where keys are not text: on a panel, a shell region, a parked field, a terminal in normal mode, and the editor where it passes the keys in `keyboard.editorNormalKeys`, which holds S by default. Where keys are text, Escape first. The command is Flash jump, which the palette lists and `keybindings.json` can bind.
+- It is a layer (see Layers) that leaves focus where it was until a jump. Every key typed adds to the pattern, Backspace takes one off and closes it when there is none, Escape closes it, and Enter jumps to the nearest match. A click, the window losing focus or being resized closes it.
+- It searches all the text in the window: the shell, every panel and section, text fields such as the composer, and what the editor and the terminal show. A pattern in lower case ignores case; a capital makes it match case. Matches do not overlap.
+- The screen is read once as flash opens; after that a key only searches what was read and moves the labels. Its targets are in `12-stack-packaging.md`.
+
+### Labels
+
+- Each match gets a label from the home row first (a s d f g h j k l), then the rows above and below, then the same letters with Shift. The match nearest to focus gets the first one.
+- No label is a letter that comes right after a match, in either case, so a key is either a label or the next letter of the pattern, never both. A match keeps its label from one key to the next while that label is still free.
+- When the labels run out, the remaining matches are highlighted without one: more of the pattern narrows them.
+- Labels are physical keys, as the leader menu's are.
+
+### Where a jump lands
+
+- In the editor, it puts the cursor at the match's start. In a text field, it edits the field with the cursor at the match.
+- In the terminal, it selects the match and leaves insert mode, so the selection can be copied.
+- Anywhere else, it focuses the control the text is in, such as a tab, row or button, or the nearest element around it that takes focus, and shows the focus edge. It does not press it.
+- A plugin's panel that draws text itself or keeps a cursor in it says what it shows with `jumpText` (`03-plugins.md`).
+
+### Look
+
+- The window dims toward `chrome`, with a hole over each match so matches keep their own colours. Each match is tinted `accent`, the nearest more strongly.
+- A label is a pill in `accent` with the letter in `surface`, Geist Mono at `2xs`, right after its match.
+- A box at the bottom centre, above the footer, shows a zap icon in `accent`, the pattern in Geist Mono and how many matches there are and how many need more letters.
+- Labels appear with no animation. A jump glides an `accent` box from where focus was to the match in 150 ms, then pulses it once; with reduced motion it does neither.
 
 ## Context menus
 

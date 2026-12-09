@@ -8,6 +8,7 @@ export {
 	navScroll,
 } from "./lib/focus/container-nav.ts";
 export {
+	closestFocusable,
 	createFocusMemory,
 	type FocusMemory,
 	focusableItems,

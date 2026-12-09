@@ -55,8 +55,8 @@ export const createEditorPanel = (panel: PanelContext) => {
 		save: () => saveActive(),
 		run: (command: string) => panel.commands.run(command),
 	};
-	const view = createEditorView(vimHost, panel.captureKeys);
-	const diffView = createDiffView(vimHost, panel.captureKeys);
+	const view = createEditorView(vimHost, panel);
+	const diffView = createDiffView(vimHost, panel);
 	const diffs = createDiffModels(panel, fail);
 	// The latest settings, which come before the panel renders.
 	let latest: EditorSettings | undefined;
@@ -550,6 +550,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 		diffView,
 		merge,
 		worktree: panel.worktree.id,
+		// For editors the panel's views make themselves to tell flash jump the
+		// text they show.
+		jumpText: panel.jumpText,
 		// For editors the panel's views make themselves.
 		settings(): EditorSettings {
 			if (latest === undefined) {

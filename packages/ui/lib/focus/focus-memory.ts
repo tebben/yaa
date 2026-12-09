@@ -20,6 +20,11 @@ export const focusableItems = (container: HTMLElement): HTMLElement[] => [
 	...container.querySelectorAll<HTMLElement>(FOCUSABLE),
 ];
 
+// Where keyboard focus lands for the element: the element itself or the
+// nearest one around it that keys can focus.
+export const closestFocusable = (element: Element): HTMLElement | null =>
+	element.closest<HTMLElement>(FOCUSABLE);
+
 // The element if it is still in the container.
 const within = (container: HTMLElement, element: HTMLElement | undefined) =>
 	element?.isConnected === true && container.contains(element)
