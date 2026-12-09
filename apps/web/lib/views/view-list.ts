@@ -1,4 +1,4 @@
-import type { ProjectViews, View } from "@yaa/contracts/views";
+import type { Placement, ProjectViews, View } from "@yaa/contracts/views";
 import { type DockColumn, layoutKinds } from "@yaa/ui/dock";
 
 // A layout a view can start with.
@@ -96,6 +96,28 @@ export const withLayout = (
 	layout: string | null,
 ): readonly View[] =>
 	views.map((view) => (view.id === id ? { ...view, layout } : view));
+
+// The view with no layout and no memory of where its panels were, to start
+// over.
+export const cleared = (views: readonly View[], id: string): readonly View[] =>
+	views.map((view) =>
+		view.id === id
+			? { id: view.id, name: view.name, preset: view.preset, layout: null }
+			: view,
+	);
+
+// The view told where a panel of the kind stood when it closed.
+export const withPlacement = (
+	views: readonly View[],
+	id: string,
+	kind: string,
+	placement: Placement,
+): readonly View[] =>
+	views.map((view) =>
+		view.id === id
+			? { ...view, placements: { ...view.placements, [kind]: placement } }
+			: view,
+	);
 
 // The first view that has a panel of the kind.
 export const firstViewWith = (
