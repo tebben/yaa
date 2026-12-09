@@ -18,7 +18,7 @@ import {
 } from "./dock-layout.ts";
 import { neighbour } from "./neighbour.ts";
 import { createPanelElements } from "./panel-elements.ts";
-import { capturePlacement, type GroupBox, reopening } from "./placement.ts";
+import { capturePlacement, reopening } from "./placement.ts";
 
 // What a panel can do with its place in the grid.
 export type PanelFrame = {
@@ -372,19 +372,17 @@ export const createDock = ({
 		else panel?.api.setActive();
 	};
 
-	const box = (group: IDockviewPanel["group"]): GroupBox => ({
-		box: group.element.getBoundingClientRect(),
-		kinds: group.panels.map((panel) => panel.id),
-	});
-
 	// Where the panel stands, to open it there again once it is closed.
 	const placementOf = (panel: IDockviewPanel) => {
-		if (api === undefined || root === undefined || !root.clientWidth) return;
+		if (api === undefined) return;
+		const layout = parseDockLayout(serialize(api));
+		const { width, height } = panel.group.element.getBoundingClientRect();
+		if (layout === undefined || !width || !height) return;
 		return capturePlacement(
 			panel.id,
-			box(panel.group),
-			api.groups.filter((group) => group !== panel.group).map(box),
-			root.getBoundingClientRect(),
+			panel.group.id,
+			{ width, height },
+			layout,
 		);
 	};
 

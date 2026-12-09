@@ -1,84 +1,84 @@
 import type { Placement } from "@yaa/contracts/views";
-import type { DockDirection } from "./dock.svelte.ts";
-import { type Box, neighbour } from "./neighbour.ts";
+import { Orientation } from "dockview-core";
+import type { DockLayout } from "./dock-layout.ts";
 
 type Side = NonNullable<Placement["edge"]>;
 
-// What the grid shows of a group: its box and the kinds of its panels.
-export type GroupBox = { box: Box; kinds: readonly string[] };
+type Node = DockLayout["grid"]["root"];
 
-// Sashes and rounding leave a group's edge a fraction of a pixel off the
-// grid's.
-const TOLERANCE = 2;
-
-const touches = (grid: Box, box: Box): Side | undefined => {
-	const spansHeight =
-		box.top - grid.top <= TOLERANCE && grid.bottom - box.bottom <= TOLERANCE;
-	const spansWidth =
-		box.left - grid.left <= TOLERANCE && grid.right - box.right <= TOLERANCE;
-	if (spansHeight && grid.right - box.right <= TOLERANCE) return "right";
-	if (spansHeight && box.left - grid.left <= TOLERANCE) return "left";
-	if (spansWidth && grid.bottom - box.bottom <= TOLERANCE) return "below";
-	if (spansWidth && box.top - grid.top <= TOLERANCE) return "above";
+// The path from the root to the leaf of the group: each branch on it with the
+// index taken, root first.
+const pathTo = (
+	node: Node,
+	group: string,
+): { branch: Node[]; index: number }[] | undefined => {
+	if (!Array.isArray(node.data)) return undefined;
+	for (const [index, child] of node.data.entries()) {
+		if (!Array.isArray(child.data)) {
+			if (child.data.id === group) return [{ branch: node.data, index }];
+			continue;
+		}
+		const below = pathTo(child, group);
+		if (below !== undefined) return [{ branch: node.data, index }, ...below];
+	}
 	return undefined;
 };
 
-// The direction to look in for a group the panel was beside, and the side of
-// that group the panel was on.
-const sides = [
-	["up", "below"],
-	["left", "right"],
-	["down", "above"],
-	["right", "left"],
-] as const;
+// The kinds of the panels under the node.
+const kindsUnder = (node: Node): string[] =>
+	Array.isArray(node.data) ? node.data.flatMap(kindsUnder) : node.data.views;
 
-const shared = (box: Box, other: Box, direction: DockDirection) =>
-	direction === "left" || direction === "right"
-		? Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top)
-		: Math.min(box.right, other.right) - Math.max(box.left, other.left);
-
-// Where the panel `kind` stood in its group, which `group` describes, among
-// the `others`, in the `grid`: as a tab of its group, as a group spanning one
-// edge of the grid, or beside the group that shares most of an edge with its
-// own.
+// Where the panel `kind` stood, in the group `group` of the `layout`, as
+// big as the group was: as a tab of its group; else beside the panel that
+// shares its row or column with it, on the side it was on; else, when it was
+// a column or row of the whole grid, at the grid's edge.
 export const capturePlacement = (
 	kind: string,
-	group: GroupBox,
-	others: readonly GroupBox[],
-	grid: Box,
+	group: string,
+	size: { width: number; height: number },
+	layout: DockLayout,
 ): Placement => {
-	const { box } = group;
-	const size = { width: box.right - box.left, height: box.bottom - box.top };
-	const index = group.kinds.indexOf(kind);
-	const siblings = group.kinds.filter((other) => other !== kind);
-	if (siblings.length > 0) {
-		return { tabbed: { with: siblings, index }, ...size };
-	}
-	const edge = touches(grid, box);
-	if (edge !== undefined) return { edge, ...size };
-	// The group it shared most of an edge with.
-	let best: { group: GroupBox; side: Side; length: number } | undefined;
-	for (const [direction, side] of sides) {
-		const found =
-			others[
-				neighbour(
-					box,
-					others.map((other) => other.box),
-					direction,
-				) ?? -1
-			];
-		const length = found && shared(box, found.box, direction);
-		if (found && length !== undefined && length > (best?.length ?? 0)) {
-			best = { group: found, side, length };
+	const path = pathTo(layout.grid.root, group);
+	const here = path?.at(-1);
+	const leaf = here?.branch[here.index]?.data;
+	if (leaf !== undefined && !Array.isArray(leaf)) {
+		const siblings = leaf.views.filter((other) => other !== kind);
+		if (siblings.length > 0) {
+			return {
+				tabbed: { with: siblings, index: leaf.views.indexOf(kind) },
+				...size,
+			};
 		}
 	}
-	if (best !== undefined) {
-		return {
-			beside: { kinds: [...best.group.kinds], side: best.side },
-			...size,
-		};
+	if (path === undefined || here === undefined) return size;
+	// The grid's own branch lays out along the grid's orientation, and each
+	// branch below it across the one above.
+	const across = (path.length - 1) % 2 === 1;
+	const horizontal =
+		(layout.grid.orientation === Orientation.HORIZONTAL) !== across;
+	const last = here.branch.length - 1;
+	if (path.length === 1) {
+		const edge: Side = horizontal
+			? here.index === 0 && last > 0
+				? "left"
+				: "right"
+			: here.index === 0 && last > 0
+				? "above"
+				: "below";
+		return { edge, ...size };
 	}
-	return size;
+	const next = here.branch[here.index + 1];
+	const previous = here.branch[here.index - 1];
+	const anchor = next ?? previous;
+	if (anchor === undefined) return size;
+	const side: Side = horizontal
+		? next === undefined
+			? "right"
+			: "left"
+		: next === undefined
+			? "below"
+			: "above";
+	return { beside: { kinds: kindsUnder(anchor), side }, ...size };
 };
 
 // How to open a panel again: as a tab next to `with`, beside `reference` on

@@ -1,63 +1,72 @@
 import { describe, expect, it } from "vitest";
 import { capturePlacement, reopening } from "../dock.ts";
 
-const grid = { left: 0, top: 0, right: 1000, bottom: 800 };
-const group = (
-	kinds: string[],
-	left: number,
-	top: number,
-	right: number,
-	bottom: number,
-) => ({ kinds, box: { left, top, right, bottom } });
-
-// Files | Editor over Terminal | Chat
-const files = group(["files"], 0, 0, 200, 800);
-const editor = group(["editor"], 200, 0, 700, 500);
-const terminal = group(["terminal"], 200, 500, 700, 800);
-const chat = group(["chat"], 700, 0, 1000, 800);
+// Files over Git | Editor over Terminal | Chat, as dockview saves it.
+const leaf = (id: string, views: string[] = [id]) => ({
+	type: "leaf" as const,
+	data: { id, views },
+});
+const branch = (...data: ReturnType<typeof leaf>[]) => ({
+	type: "branch" as const,
+	data,
+});
+const layout = (root: { type: "branch"; data: unknown[] }) =>
+	({
+		grid: { root, width: 1000, height: 800, orientation: "HORIZONTAL" },
+		panels: {},
+	}) as unknown as Parameters<typeof capturePlacement>[3];
+const code = layout({
+	type: "branch",
+	data: [
+		branch(leaf("files"), leaf("git")),
+		branch(leaf("editor"), leaf("terminal")),
+		leaf("chat"),
+	],
+});
+const size = { width: 300, height: 200 };
 
 describe("capturePlacement", () => {
 	it("remembers the tab it had and the tabs it shared", () => {
-		const tabs = group(["editor", "terminal", "git"], 200, 0, 700, 500);
-		expect(capturePlacement("terminal", tabs, [chat], grid)).toEqual({
+		const tabs = layout({
+			type: "branch",
+			data: [leaf("g", ["editor", "terminal", "git"]), leaf("chat")],
+		});
+		expect(capturePlacement("terminal", "g", size, tabs)).toEqual({
 			tabbed: { with: ["editor", "git"], index: 1 },
-			width: 500,
-			height: 500,
+			...size,
 		});
 	});
 
-	it("remembers the panel it sat beside, and on which side", () => {
-		expect(
-			capturePlacement("terminal", terminal, [files, editor, chat], grid),
-		).toEqual({
+	it("remembers the panel it was stacked with, and on which side", () => {
+		expect(capturePlacement("files", "files", size, code)).toEqual({
+			beside: { kinds: ["git"], side: "above" },
+			...size,
+		});
+		expect(capturePlacement("terminal", "terminal", size, code)).toEqual({
 			beside: { kinds: ["editor"], side: "below" },
-			width: 500,
-			height: 300,
+			...size,
 		});
 	});
 
-	it("remembers the edge of the grid a group spanned", () => {
-		expect(
-			capturePlacement("chat", chat, [files, editor, terminal], grid),
-		).toEqual({
+	it("remembers the edge of the grid for a whole column", () => {
+		expect(capturePlacement("chat", "chat", size, code)).toEqual({
 			edge: "right",
-			width: 300,
-			height: 800,
+			...size,
 		});
-		const bottom = group(["terminal"], 0, 500, 1000, 800);
-		const top = group(["editor"], 0, 0, 1000, 500);
-		expect(capturePlacement("terminal", bottom, [top], grid)).toMatchObject({
-			edge: "below",
-			height: 300,
+		const first = layout({ type: "branch", data: [leaf("a"), leaf("b")] });
+		expect(capturePlacement("a", "a", size, first)).toEqual({
+			edge: "left",
+			...size,
+		});
+		const only = layout({ type: "branch", data: [leaf("a")] });
+		expect(capturePlacement("a", "a", size, only)).toEqual({
+			edge: "right",
+			...size,
 		});
 	});
 
-	it("remembers only its size when nothing is beside it", () => {
-		const middle = group(["a"], 100, 100, 300, 300);
-		expect(capturePlacement("a", middle, [], grid)).toEqual({
-			width: 200,
-			height: 200,
-		});
+	it("remembers only its size when its group is not in the layout", () => {
+		expect(capturePlacement("x", "gone", size, code)).toEqual(size);
 	});
 });
 

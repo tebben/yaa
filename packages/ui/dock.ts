@@ -22,7 +22,6 @@ export {
 export { type Box, neighbour } from "./lib/dock/neighbour.ts";
 export {
 	capturePlacement,
-	type GroupBox,
 	type Reopening,
 	reopening,
 } from "./lib/dock/placement.ts";
