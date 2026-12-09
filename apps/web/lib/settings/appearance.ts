@@ -15,6 +15,7 @@ export type AppearanceSettings = Pick<
 	| "appearance.panelGap"
 	| "appearance.panelRadius"
 	| "appearance.focusEdge"
+	| "appearance.dimInactive"
 >;
 
 const channels = (hex: string) =>
@@ -69,6 +70,10 @@ export const appearanceVariables = (
 				? "color-mix(in srgb, var(--color-border) 75%, transparent)"
 				: "transparent",
 		"radius-panel": px(settings["appearance.panelRadius"]),
+		// Not a token: dock.css fades the grid's panels without focus.
+		"dock-inactive-opacity": String(
+			Number((1 - settings["appearance.dimInactive"] / 100).toFixed(2)),
+		),
 		"spacing-focus-side":
 			settings["appearance.focusEdge"] === "top"
 				? "0px"

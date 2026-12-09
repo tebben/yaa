@@ -162,6 +162,13 @@
 		var(--yaa-panel-line, var(--color-border-strong));
 }
 
+/* Panels without focus fade by the appearance setting, which is 1 (no fade)
+   by default. The header, footer and left menu stay as they are. */
+.yaa-dock .dv-groupview:not(.dv-active-group) {
+	opacity: var(--dock-inactive-opacity, 1);
+	transition: opacity 120ms ease-out;
+}
+
 /* The focused panel's tab lines are in the accent (TabItem's too). */
 .yaa-dock .dv-active-group {
 	--yaa-panel-line: var(--color-accent);

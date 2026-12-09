@@ -21,8 +21,17 @@ describe("appearanceVariables", () => {
 			if (tokens.has(name)) expect(value, name).toBe(tokens.get(name));
 		}
 		expect(variables["dock-separator"]).toBe("transparent");
+		expect(variables["dock-inactive-opacity"]).toBe("1");
 		expect(variables["color-accent"]).toBeUndefined();
 		expect(variables["font-sans"]).toBeUndefined();
+	});
+
+	it("fades the panels without focus by the setting", () => {
+		expect(
+			appearanceVariables({ ...defaults, "appearance.dimInactive": 35 })[
+				"dock-inactive-opacity"
+			],
+		).toBe("0.65");
 	});
 
 	it("derives the accent's shades as the theme's are", () => {
