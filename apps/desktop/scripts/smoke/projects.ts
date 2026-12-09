@@ -197,6 +197,9 @@ export const createAndFinishWorktree = async (
 		page,
 		`${HEADER}.textContent.includes("Overview") && !${MENU}.textContent.includes("1-smoke")`,
 	);
+	// The overview stays; the main checkout opens again for what follows.
+	await clickElement(page, menuButton("main"));
+	await waitFor(page, `(${DOCK})?.querySelector('[aria-label="Files"]')`);
 	await access(join(dataDir, "teardown"));
 	await access(folder).then(
 		() => {
