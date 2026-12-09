@@ -752,6 +752,8 @@ export type PanelContext = ViewContext & {
 	// Closing the panel by command, as with Ctrl W, first asks `handler` to
 	// close something inside it; false lets the panel close.
 	handleClose(handler: () => boolean): Disposable;
+	// Closes the panel, without asking `handleClose`.
+	close(): void;
 	// For a panel whose manifest entry has `opensFiles`: takes the files to
 	// open, the latest one asked for before it was there included.
 	// For a panel whose manifest says it shows terminals: takes the ones to

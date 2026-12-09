@@ -49,6 +49,9 @@ export const createTerminalPanel = (panel: PanelContext) => {
 	let creating = 0;
 	// Focus was asked for while there was no terminal to give it to.
 	let wanted = false;
+	// The panel asked to close a terminal. Terminals that end otherwise, as a
+	// finished worktree's do, leave the panel, which the worktrees share, open.
+	let closing = false;
 
 	// The latest settings, which come before the panel renders.
 	let settings: TerminalSettings | undefined;
@@ -120,10 +123,14 @@ export const createTerminalPanel = (panel: PanelContext) => {
 				selected = neighbour(before, next, selected);
 			}
 		}
-		// A panel opens onto a terminal.
+		if (next.length > 0) closing = false;
+		// A panel opens onto a terminal, and closes with its last one.
 		if (first && next.length === 0 && creating === 0) {
 			create(wanted);
 			wanted = false;
+		} else if (closing && next.length === 0 && creating === 0) {
+			closing = false;
+			panel.close();
 		} else if (wanted && selected !== undefined) {
 			wanted = false;
 			select(selected);
@@ -137,7 +144,11 @@ export const createTerminalPanel = (panel: PanelContext) => {
 		if (selected !== undefined) task(selected);
 	};
 	const close = (id: string) => {
-		panel.terminals.close(id).catch(fail);
+		closing = true;
+		panel.terminals.close(id).catch((reason: unknown) => {
+			closing = false;
+			fail(reason);
+		});
 	};
 	const cycle = (step: 1 | -1) => {
 		if (list === undefined || list.length === 0) return;
