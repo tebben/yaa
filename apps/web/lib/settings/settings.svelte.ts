@@ -66,6 +66,7 @@ const appearance = z.object(coreSettings).pick({
 	"appearance.panelGap": true,
 	"appearance.panelRadius": true,
 	"appearance.focusEdge": true,
+	"appearance.dimInactive": true,
 });
 
 const coreIcons: Record<string, IconSource> = {

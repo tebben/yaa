@@ -136,6 +136,16 @@ export const coreSettings = {
 			{ value: "top", label: "Top line" },
 		],
 	}),
+	"appearance.dimInactive": numberSetting({
+		title: "Dim other panels",
+		description:
+			"How much the panels without focus fade, so the focused one stands out. 0 keeps them as they are.",
+		default: 0,
+		min: 0,
+		max: 60,
+		step: 5,
+		unit: "%",
+	}),
 	"appearance.focusHeaderFooter": booleanSetting({
 		title: "Focus header and footer with keyboard",
 		description:
@@ -424,6 +434,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 					"appearance.panelGap",
 					"appearance.panelRadius",
 					"appearance.focusEdge",
+					"appearance.dimInactive",
 					"appearance.focusHeaderFooter",
 				],
 			},
