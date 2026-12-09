@@ -185,6 +185,11 @@ describe("openAcpSession with the fake agent", () => {
 		]);
 	});
 
+	it("reports the options of its own process, with the client bypass", async () => {
+		const { session } = await fakeSession();
+		expect(session.options()?.some(({ id }) => id === "mode")).toBe(true);
+	});
+
 	it("ends a failing turn with an error", async () => {
 		const { events, turn } = await fakeSession();
 		await turn("/fail");

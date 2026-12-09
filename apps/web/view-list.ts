@@ -1,6 +1,7 @@
 export {
 	activeView,
 	besideDeleted,
+	cleared,
 	columnsOf,
 	duplicated,
 	firstViews,
@@ -11,4 +12,5 @@ export {
 	presets,
 	renamed,
 	withLayout,
+	withPlacement,
 } from "./lib/views/view-list.ts";

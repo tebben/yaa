@@ -58,6 +58,7 @@ let {
 .steps {
 	display: flex;
 	align-items: center;
+	justify-content: safe center;
 	gap: var(--spacing-1_5);
 	overflow-x: auto;
 	padding-bottom: var(--spacing-3);
@@ -104,7 +105,8 @@ li {
 }
 
 .line {
-	flex: 1 0 var(--spacing-3);
+	flex: 0 1 calc(var(--spacing-4) * 2);
+	min-width: var(--spacing-3);
 	height: 1.5px;
 	background: var(--color-border-strong);
 }
