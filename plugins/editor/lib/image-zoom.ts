@@ -26,13 +26,12 @@ export const fitView = (image: Size, panel: Size): View => ({
 });
 
 const limit = (shown: number, room: number, offset: number) => {
-	const spare = (shown - room) / 2;
-	return spare <= 0 ? 0 : Math.min(spare, Math.max(-spare, offset));
+	const visible = Math.min(64, shown / 2, room / 2);
+	const bound = (shown + room) / 2 - visible;
+	return Math.min(bound, Math.max(-bound, offset));
 };
 
-// The view with its scale held between fit and the maximum, and the image
-// kept over the panel: an axis it does not fill is centred, one it overfills
-// does not show a gap beside the image.
+// Keep at least 64 pixels, or half of the smaller dimension, visible per axis.
 export const clampView = (view: View, image: Size, panel: Size): View => {
 	const scale = Math.min(
 		MAX_SCALE,
@@ -83,13 +82,8 @@ export const wheelFactor = (delta: number): number =>
 export const panBy = (view: View, by: Point, image: Size, panel: Size): View =>
 	clampView({ ...view, x: view.x + by.x, y: view.y + by.y }, image, panel);
 
-// Whether the image is larger than the panel on either axis, so it can pan.
-export const canPan = (view: View, image: Size, panel: Size): boolean =>
-	image.width * view.scale > panel.width ||
-	image.height * view.scale > panel.height;
-
 export const isFit = (view: View, image: Size, panel: Size): boolean =>
-	view.scale <= fitScale(image, panel);
+	view.scale <= fitScale(image, panel) && view.x === 0 && view.y === 0;
 
 // Double-click: from fit to 100% around the point, from anything else to fit.
 // An image that fits at 100% stays.
