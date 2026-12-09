@@ -54,8 +54,6 @@ const BINARY = new Set([
 	"mov",
 	"mp3",
 	"wav",
-	"ico",
-	"bmp",
 	"tiff",
 ]);
 

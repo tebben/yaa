@@ -26,3 +26,8 @@ export {
 	planMove,
 } from "./lib/dock/move-plan.ts";
 export { type Box, neighbour } from "./lib/dock/neighbour.ts";
+export {
+	capturePlacement,
+	type Reopening,
+	reopening,
+} from "./lib/dock/placement.ts";

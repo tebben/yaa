@@ -84,6 +84,12 @@ export const SEARCH = `document.querySelector('input[aria-label="Search projects
 export const menuButton = (text: string) =>
 	`[...${MENU}.querySelectorAll("button")].find((button) => button.textContent.includes(${JSON.stringify(text)}))`;
 
+// Opens the main checkout from the left menu, which shows its dock.
+export const openMain = async (page: Connection) => {
+	await clickElement(page, menuButton("main"));
+	await waitFor(page, `(${DOCK})?.querySelector('[aria-label="Files"]')`);
+};
+
 // Opens the project's overview, searches the tree, and opens the main
 // checkout, which shows the dock.
 export const openProject = async (page: Connection) => {
@@ -172,13 +178,14 @@ export const createAndFinishWorktree = async (
 			`document.querySelector('[role="dialog"][aria-label="Finish 1-smoke"]')`,
 		);
 	};
-	// Settled, it folds away under the project and reopens from the palette.
+	// Settled, it folds away under the project, which shows its overview, and
+	// reopens from the palette.
 	await finish();
 	await type(page, "Settle");
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`${HEADER}.textContent.includes("main") && ${MENU}.textContent.includes("Settled") && !${MENU}.textContent.includes("1-smoke")`,
+		`${HEADER}.textContent.includes("Overview") && ${MENU}.textContent.includes("Settled") && !${MENU}.textContent.includes("1-smoke")`,
 	);
 	await press(page, OPEN_PALETTE);
 	await waitFor(page, PALETTE);
@@ -194,8 +201,10 @@ export const createAndFinishWorktree = async (
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`${HEADER}.textContent.includes("main") && !${MENU}.textContent.includes("1-smoke")`,
+		`${HEADER}.textContent.includes("Overview") && !${MENU}.textContent.includes("1-smoke")`,
 	);
+	// The overview shows; the main checkout opens again for what follows.
+	await openMain(page);
 	await access(join(dataDir, "teardown"));
 	await access(folder).then(
 		() => {
