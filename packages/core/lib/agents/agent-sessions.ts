@@ -13,6 +13,7 @@ import {
 	type PermissionMode,
 	type PermissionModeMapping,
 	pickedPermissionMode,
+	withUnknownValues,
 } from "@yaa/contracts/permission-modes";
 import type { Worktree } from "@yaa/contracts/projects";
 import type { SwitchedOff } from "@yaa/contracts/providers";
@@ -290,7 +291,13 @@ export const createAgentSessions = ({
 		if (mapping === undefined) return;
 		const mode =
 			listed(chat.worktree).permissionMode ?? defaultPermissionMode();
-		const applied = applyPermissionMode(mapping, mode, lastOptions(chat));
+		// A resumed agent that reports no options may have reset the mode, so
+		// the options the chat kept last run only say what it offers.
+		const applied = applyPermissionMode(
+			mapping,
+			mode,
+			acp.options() ?? withUnknownValues(lastOptions(chat)),
+		);
 		if (applied.action === "set") {
 			await acp.setConfig(mapping.option, applied.value);
 		} else if (applied.action === "missing") {

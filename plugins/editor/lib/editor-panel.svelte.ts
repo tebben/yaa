@@ -23,6 +23,7 @@ import {
 	closeTab,
 	cycleTab,
 	isVirtual,
+	keepAllTabs,
 	keepTab,
 	NO_TABS,
 	openTab,
@@ -47,6 +48,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	let failure = $state<string>();
 	let unwatched = $state<string>();
 	let wrapTabs = $state(false);
+	let previewTabs = false;
 	const fail = (reason: unknown) => {
 		failure = errorMessage(reason);
 	};
@@ -63,6 +65,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	panel.settings.watch((values) => {
 		latest = editorSettings.parse(values);
 		wrapTabs = latest["editor.wrapTabs"];
+		previewTabs = latest["editor.previewTabs"];
 		view.configure(latest);
 		diffView.configure(latest);
 	});
@@ -166,12 +169,19 @@ export const createEditorPanel = (panel: PanelContext) => {
 		panel.storage.set("tabs", next).catch(fail);
 	};
 
+	// Turning previews off keeps the one that is open. After the first watch,
+	// which has set `previewTabs`.
+	panel.settings.watch(() => {
+		const kept = keepAllTabs(tabs);
+		if (!previewTabs && back && kept !== tabs) update(kept);
+	});
+
 	const restored = Promise.all([
 		readStored(panel.storage, "tabs", storedTabs, NO_TABS),
 		readStored(panel.storage, "drafts", z.array(draft), []),
 	]).then(([kept, drafts]) => {
 		documents.restore(drafts);
-		show(kept);
+		show(previewTabs ? kept : keepAllTabs(kept));
 		back = true;
 	});
 	restored.catch(fail);
@@ -522,6 +532,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 					tabs,
 					target,
 					keep === true ||
+						!previewTabs ||
 						(isDiff(target) && tabs.active === targetKey(target)),
 				),
 				{ at, focus },

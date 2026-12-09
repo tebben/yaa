@@ -8,6 +8,7 @@ import { migratePanelLayout } from "./panel-layout.ts";
 import {
 	activeView,
 	besideDeleted,
+	cleared,
 	columnsOf,
 	duplicated,
 	firstViews,
@@ -18,6 +19,7 @@ import {
 	type Preset,
 	renamed,
 	withLayout,
+	withPlacement,
 	withPreset,
 } from "./view-list.ts";
 
@@ -124,6 +126,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 			source: layout,
 			layout: layout === null ? undefined : migratePanelLayout(layout),
 			columns: columnsOf(view),
+			placements: view.placements,
 		});
 	};
 
@@ -220,7 +223,17 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 									if (list)
 										change(worktree, withLayout(list.views, view, layout));
 								},
-								onClosed: (kind) => release(worktree, [kind]),
+								onClosed: (kind, placement) => {
+									const list = listOf(worktree);
+									const shown = current(worktree);
+									if (list && shown && placement) {
+										change(
+											worktree,
+											withPlacement(list.views, shown.id, kind, placement),
+										);
+									}
+									release(worktree, [kind]);
+								},
 								onSplit,
 							}),
 						);
@@ -260,7 +273,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 		// Gives a view its preset's layout again, or empties it.
 		reset(worktree: string, id: string) {
 			const list = listOf(worktree);
-			if (list) restart(worktree, id, withLayout(list.views, id, null));
+			if (list) restart(worktree, id, cleared(list.views, id));
 		},
 		// Adds a view at the end and shows it.
 		create(worktree: string, name: string, preset: string | null) {
