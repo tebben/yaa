@@ -3,7 +3,6 @@
 import { textQuery } from "@yaa/contracts/text-search";
 import { editorTarget } from "@yaa/contracts/worktree-files";
 import * as z from "zod";
-import { targetKey } from "./tabs.ts";
 
 // A worktree's tabs, left to right. The one preview tab is reused by the next
 // file opened. `closed` holds the paths to reopen, the latest last.
@@ -33,24 +32,6 @@ export const searchMemory = z.object({
 
 // Which files Go to file lists beside the ones git does not ignore.
 export const fileToggles = searchToggles.pick({ hidden: true, ignored: true });
-
-// Tabs as stored before they could show diffs.
-const oldTabs = z
-	.object({
-		open: z.array(z.object({ path: z.string(), preview: z.boolean() })),
-		active: z.string().nullable(),
-		closed: z.array(z.string()),
-	})
-	.transform(({ open, active, closed }) => ({
-		open: open.map(({ path, preview }) => ({
-			target: { kind: "file" as const, path },
-			preview,
-		})),
-		active: active === null ? null : targetKey({ kind: "file", path: active }),
-		closed: closed.map((path) => ({ kind: "file" as const, path })),
-	}));
-
-export const storedTabs = z.union([tabsState, oldTabs]);
 
 export type TabsState = z.infer<typeof tabsState>;
 export type Draft = z.infer<typeof draft>;

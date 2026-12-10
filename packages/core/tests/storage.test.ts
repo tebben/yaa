@@ -213,26 +213,57 @@ describe("chat store", () => {
 			provider: "claude",
 			agentSession: "s2",
 		});
-		chats.append("one", 1, { type: "turn.end", stopReason: "end_turn" });
-		chats.append("one", 0, { type: "prompt", text: "hi", attachments: [] });
+		chats.append("one", {
+			type: "prompt",
+			text: "hi",
+			attachments: [],
+			at: 1,
+		});
+		chats.append("one", { type: "turn.end", stopReason: "end_turn", at: 2 });
 		expect(chats.all().map(({ id }) => id)).toEqual(["one", "two"]);
 		expect(chats.events("one")).toEqual([
-			{ type: "prompt", text: "hi", attachments: [] },
-			{ type: "turn.end", stopReason: "end_turn" },
+			{ type: "prompt", text: "hi", attachments: [], at: 1 },
+			{ type: "turn.end", stopReason: "end_turn", at: 2 },
 		]);
-		expect(chats.count("one")).toBe(2);
 		expect(chats.events("two")).toEqual([]);
-		expect(chats.count("two")).toBe(0);
 		expect(chats.last("one", ["prompt"])).toMatchObject({ text: "hi" });
 		expect(chats.last("one", ["prompt", "turn.end"])).toMatchObject({
 			type: "turn.end",
 		});
 		expect(chats.last("two", ["prompt"])).toBeUndefined();
 		expect(() =>
-			chats.append("one", 2, JSON.parse('{"type": "nothing"}')),
+			chats.append("one", { ...JSON.parse('{"type": "nothing"}'), at: 3 }),
 		).toThrow();
 		db.exec("DELETE FROM worktrees WHERE id = 'a'");
 		expect(chats.all().map(({ id }) => id)).toEqual(["two"]);
+	});
+
+	it("stores a run of chunks of one kind as one event, after a restart too", () => {
+		const db = openDatabase(":memory:");
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+			INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask', NULL, NULL);`);
+		const chat = {
+			id: "c",
+			worktree: "a",
+			provider: "claude",
+			agentSession: "s",
+		};
+		const before = createChatStore(db);
+		before.add(chat);
+		before.append("c", { type: "thinking", text: "Hm", at: 1 });
+		before.append("c", { type: "thinking", text: "m.", at: 2 });
+		before.append("c", { type: "message", text: "Do", at: 3 });
+		// A new store reads where the chat ended before it joins on.
+		const after = createChatStore(db);
+		after.append("c", { type: "message", text: "ne", at: 4 });
+		after.append("c", { type: "turn.end", stopReason: "end_turn", at: 5 });
+		after.append("c", { type: "message", text: "Again", at: 6 });
+		expect(after.events("c")).toEqual([
+			{ type: "thinking", text: "Hmm.", at: 1, until: 2 },
+			{ type: "message", text: "Done", at: 3, until: 4 },
+			{ type: "turn.end", stopReason: "end_turn", at: 5 },
+			{ type: "message", text: "Again", at: 6 },
+		]);
 	});
 });
 

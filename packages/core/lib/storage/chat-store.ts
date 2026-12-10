@@ -23,16 +23,16 @@ export type ChatStore = {
 		chat: string,
 		types: readonly AgentEvent["type"][],
 	): AgentEvent | undefined;
-	// How many events the chat has, which is the next one's number.
-	count(chat: string): number;
 	add(chat: StoredChat): void;
 	// The chat made active in the worktree, if one was.
 	active(worktree: string): string | undefined;
 	activate(worktree: string, chat: string): void;
 	// The agent's id for the chat's session, once it is another one.
 	setAgentSession(chat: string, agentSession: string): void;
-	// The event numbered `seq`, which is how many the chat had before it.
-	append(chat: string, seq: number, event: AgentEvent): void;
+	// The chat's next event. A message or thinking chunk that follows one of
+	// its kind joins it, so a streamed reply is one row, not one per chunk;
+	// `until` keeps when its last chunk came.
+	append(chat: string, event: AgentEvent & { at: number }): void;
 	// The folders of every stored chat's artifacts.
 	artifactFolders(): string[];
 };
@@ -44,7 +44,7 @@ const chatRow = z.object({
 	agent_session: z.string(),
 });
 const eventRow = z.object({ event: z.string() });
-const countRow = z.object({ count: z.number() });
+const tailRow = z.object({ seq: z.number(), type: z.string() });
 const activeRow = z.object({ chat_id: z.string() });
 const folderRow = z.object({ folder: z.string() });
 
@@ -65,8 +65,11 @@ export const createChatStore = (
 	const selectLast = db.prepare(
 		"SELECT event FROM chat_events WHERE chat_id = ? AND event ->> 'type' IN (SELECT value FROM json_each(?)) ORDER BY seq DESC LIMIT 1",
 	);
-	const selectCount = db.prepare(
-		"SELECT coalesce(max(seq) + 1, 0) AS count FROM chat_events WHERE chat_id = ?",
+	const selectTail = db.prepare(
+		"SELECT seq, event ->> 'type' AS type FROM chat_events WHERE chat_id = ? ORDER BY seq DESC LIMIT 1",
+	);
+	const joinChunk = db.prepare(
+		"UPDATE chat_events SET event = json_set(event, '$.text', (event ->> 'text') || ?, '$.until', ?) WHERE chat_id = ? AND seq = ?",
 	);
 	const insertChat = db.prepare(
 		"INSERT INTO chats (id, worktree_id, provider, agent_session, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -87,6 +90,17 @@ export const createChatStore = (
 		`INSERT INTO active_chats (worktree_id, chat_id) VALUES (?, ?)
 		ON CONFLICT (worktree_id) DO UPDATE SET chat_id = excluded.chat_id`,
 	);
+	// Each chat's last row, read once, so a chunk joins it without a read.
+	const tails = new Map<string, z.infer<typeof tailRow>>();
+	const tail = (chat: string) => {
+		const known = tails.get(chat);
+		if (known !== undefined) return known;
+		const found = selectTail.get(chat);
+		const read =
+			found === undefined ? { seq: -1, type: "" } : tailRow.parse(found);
+		tails.set(chat, read);
+		return read;
+	};
 	return {
 		active(worktree) {
 			const found = selectActive.get(worktree);
@@ -116,14 +130,22 @@ export const createChatStore = (
 			const found = selectLast.get(chat, JSON.stringify(types));
 			return found === undefined ? undefined : parseEvent(found);
 		},
-		count(chat) {
-			return countRow.parse(selectCount.get(chat)).count;
-		},
 		add({ id, worktree, provider, agentSession }) {
 			insertChat.run(id, worktree, provider, agentSession, now());
 		},
-		append(chat, seq, event) {
-			insertEvent.run(chat, seq, JSON.stringify(agentEvent.parse(event)));
+		append(chat, event) {
+			const checked = agentEvent.parse(event);
+			const last = tail(chat);
+			if (
+				(checked.type === "message" || checked.type === "thinking") &&
+				checked.type === last.type
+			) {
+				joinChunk.run(checked.text, event.at, chat, last.seq);
+				return;
+			}
+			const seq = last.seq + 1;
+			insertEvent.run(chat, seq, JSON.stringify(checked));
+			tails.set(chat, { seq, type: checked.type });
 		},
 		artifactFolders() {
 			return selectFolders.all().map((raw) => folderRow.parse(raw).folder);

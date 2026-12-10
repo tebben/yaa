@@ -22,7 +22,7 @@ import {
 import type { IconSource } from "@yaa/ui";
 import { SvelteMap } from "svelte/reactivity";
 import * as z from "zod";
-import type { CoreClient } from "../core-connection.ts";
+import type { CoreConnection } from "../core-connection.ts";
 import type { ProjectConnectors } from "../overview/index.ts";
 import type { Crumb } from "../shell/crumb.ts";
 import { createAgents } from "./agents.svelte.ts";
@@ -39,7 +39,7 @@ import {
 export type SettingsValues = Readonly<Record<string, unknown>>;
 
 type SettingsOptions = {
-	client: CoreClient;
+	core: CoreConnection;
 	manifests: Promise<readonly PluginManifest[]>;
 	onManifestsChanged?: (
 		listener: (plugins: readonly PluginManifest[]) => void,
@@ -84,7 +84,7 @@ const coreIcons: Record<string, IconSource> = {
 // the settings screen, its pages and its search
 // (docs/spec/11-platform-services.md).
 export const createSettings = ({
-	client,
+	core: { client, onRestart },
 	manifests,
 	onManifestsChanged,
 	report,
@@ -128,12 +128,24 @@ export const createSettings = ({
 		state = next;
 		apply();
 	};
-	// Plugin panels render once this is in, so a panel's `watch` hears the
-	// settings before the panel shows.
-	const loaded = client.request("settings.get", {}).then(take);
-	loaded.catch((reason: unknown) => {
-		report(`Settings unreadable: ${errorMessage(reason)}`);
-	});
+	// Plugin panels render once the first read is in, so a panel's `watch`
+	// hears the settings before the panel shows.
+	const loaded = Promise.withResolvers<void>();
+	// Read at start and again from a restarted core, whose changes while it
+	// was down sent no events.
+	const read = () => {
+		client.request("settings.get", {}).then(
+			(next) => {
+				take(next);
+				loaded.resolve();
+			},
+			(reason: unknown) => {
+				report(`Settings unreadable: ${errorMessage(reason)}`);
+			},
+		);
+	};
+	read();
+	onRestart(read);
 	client.subscribe("settings.changed", take);
 
 	const basePages = corePages(coreSettingsSections, coreSettings);
@@ -211,7 +223,7 @@ export const createSettings = ({
 		agents,
 		connectors,
 		projectConnectors,
-		loaded,
+		loaded: loaded.promise,
 		get values() {
 			return values;
 		},
