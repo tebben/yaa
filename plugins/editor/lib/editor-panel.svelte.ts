@@ -16,7 +16,7 @@ import { createImageZoom } from "./image-zoom.svelte.ts";
 import { createMerge } from "./merge.svelte.ts";
 import { createReadView } from "./read-view.svelte.ts";
 import { createReviewReport } from "./review-report.svelte.ts";
-import { draft, readStored, storedTabs, type TabsState } from "./stored.ts";
+import { draft, readStored, type TabsState, tabsState } from "./stored.ts";
 import {
 	activateTab,
 	closeOtherTabs,
@@ -177,7 +177,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	});
 
 	const restored = Promise.all([
-		readStored(panel.storage, "tabs", storedTabs, NO_TABS),
+		readStored(panel.storage, "tabs", tabsState, NO_TABS),
 		readStored(panel.storage, "drafts", z.array(draft), []),
 	]).then(([kept, drafts]) => {
 		documents.restore(drafts);
