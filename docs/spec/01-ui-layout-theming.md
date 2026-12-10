@@ -149,7 +149,7 @@ Jump to any text on screen in a few keys, as flash.nvim does in Neovim (`docs/de
 
 - In the editor, it puts the cursor at the match's start. In a text field, it edits the field with the cursor at the match.
 - In the terminal, it selects the match and leaves insert mode, so the selection can be copied.
-- Anywhere else, it focuses the control the text is in, such as a tab, row or button, and shows the focus edge. It never presses or clicks it. Text in no control, such as a chat message, focuses the nearest element around it that takes focus, its scroll area or panel, so keys go on from there.
+- Anywhere else, it focuses the control the text is in, such as a tab, row or button, and shows the focus edge. It never presses or clicks it. Text that names a control beside it focuses that control: a label's text its field, and a list row's title or description the row's primary item, where Up and Down land, such as a setting's switch. Text in no control, such as a chat message, focuses the nearest element around it that takes focus, its scroll area or panel, so keys go on from there.
 - A plugin's panel that draws text itself or keeps a cursor in it says what it shows with `jumpText` (`03-plugins.md`).
 
 ### Look

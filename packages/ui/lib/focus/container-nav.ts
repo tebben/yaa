@@ -1,5 +1,5 @@
 import type { Attachment } from "svelte/attachments";
-import { focusableItems } from "./focus-memory.ts";
+import { focusableItems, NAV_PRIMARY } from "./focus-memory.ts";
 import {
 	groupRows,
 	jumpEdge,
@@ -293,9 +293,7 @@ const collectItems = (
 			}
 		}
 
-		let primary =
-			element.hasAttribute("data-nav-primary") ||
-			element.hasAttribute("data-row");
+		let primary = element.matches(NAV_PRIMARY);
 		if (element.hasAttribute("data-toggle-group-item")) {
 			primary = element.getAttribute("data-state") === "on";
 		} else if (!primary) {
