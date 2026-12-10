@@ -10,8 +10,10 @@ export const createFileListing = ({ git, files, storage }: PanelContext) => {
 	let loaded = $state.raw<ReadonlyMap<string, readonly DirEntry[]>>(new Map());
 	let showIgnored = $state(false);
 	let showIgnoredDirty = false;
-	// Why the list may be wrong or out of date.
+	// Why the list may be wrong or out of date, until the next read.
 	let problem = $state<string>();
+	// Why the last thing the panel tried failed, until it tries the next.
+	let failure = $state<string>();
 	const tree = $derived(listing && buildTree(listing, loaded));
 
 	const read = async () => {
@@ -85,7 +87,7 @@ export const createFileListing = ({ git, files, storage }: PanelContext) => {
 			return tree;
 		},
 		get problem() {
-			return problem;
+			return failure ?? problem;
 		},
 		get showIgnored() {
 			return showIgnored;
@@ -101,28 +103,32 @@ export const createFileListing = ({ git, files, storage }: PanelContext) => {
 		refresh,
 		// Shows why something the panel tried failed.
 		report(error: unknown) {
-			problem = errorMessage(error);
+			failure = errorMessage(error);
 		},
 		// Reads a lazy folder that is being opened.
 		async load(path: string) {
+			failure = undefined;
 			try {
 				const entries = await files.readDir(path);
 				loaded = new Map(loaded).set(path, entries);
 			} catch (error) {
-				problem = errorMessage(error);
+				failure = errorMessage(error);
 			}
 		},
 		// Each resolves once the list shows the change, or rejects with why it
 		// was refused.
 		async create(path: string) {
+			failure = undefined;
 			await files.create(path);
 			await refresh();
 		},
 		async rename(from: string, to: string) {
+			failure = undefined;
 			await files.rename(from, to);
 			await refresh();
 		},
 		async remove(path: string) {
+			failure = undefined;
 			await files.remove(path);
 			await refresh();
 		},
