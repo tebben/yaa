@@ -38,18 +38,8 @@ export const activate: PluginBackend["activate"] = ({
 	};
 
 	providers.register("copilot", {
-		async detect() {
-			const path = await programs.find("copilot");
-			if (path === undefined) return { installed: false, problem: MISSING };
-			const { code, stdout, stderr } = await programs.run(path, ["--version"]);
-			const version = parseVersion(stdout);
-			return code === 0 && version !== undefined
-				? { installed: true, version }
-				: {
-						installed: false,
-						problem: `\`${path} --version\` failed: ${stderr || stdout}`,
-					};
-		},
+		detect: () =>
+			programs.detect("copilot", { parseVersion, missing: MISSING }),
 		// The CLI has no command that reports its sign-in, and asking the agent
 		// takes seconds. Signed out, it refuses the session with ACP's
 		// auth_required, which core turns into how to sign in

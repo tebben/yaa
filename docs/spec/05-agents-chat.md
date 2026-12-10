@@ -23,7 +23,7 @@ The spawn configuration names either a command on the machine or the plugin's ow
 
 ### Supervision
 
-Core logs what an agent writes to stderr. An agent that ends while its session is open, between turns too, fails the session with how it ended and its last 20 lines, which sets the worktree to Error, and the chat's next prompt starts it again and resumes the session (`11-platform-services.md`); one that ends while the session opens fails the start with the same. Finishing a worktree, removing its project or quitting yaa ends the agent and every process it started in its process group.
+Core logs what an agent writes to stderr. An agent that ends while its session is open, between turns too, fails the session with how it ended and its last 20 lines, which sets the worktree to Error, and the chat's next prompt starts it again and resumes the session (`11-platform-services.md`); one that ends while the session opens fails the start with the same. Finishing a worktree, removing its project or quitting yaa ends the agent and every process it started in its process group; quitting waits up to five seconds for core to do so.
 
 ### Fake agent
 
