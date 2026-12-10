@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import {
 	environmentCommand,
 	parseEnvironment,
+	storedLoginEnvironment,
+	storeLoginEnvironment,
 	withLoginEnvironment,
 	withoutAppImage,
 } from "@yaa/desktop/environment";
@@ -56,5 +58,26 @@ describe("withoutAppImage", () => {
 	it("leaves an environment outside an AppImage as it is", () => {
 		const env = { PATH: "/usr/bin", ARGV0: "zsh" };
 		expect(withoutAppImage(env)).toBe(env);
+	});
+});
+
+describe("the login environment a launch keeps", () => {
+	const variables = { PATH: "/home/me/.cargo/bin:/usr/bin" };
+
+	it("is read back for the same shell", () => {
+		const text = storeLoginEnvironment("/bin/zsh", variables);
+		expect(storedLoginEnvironment(text, "/bin/zsh")).toEqual(variables);
+	});
+
+	it("is not used for another shell", () => {
+		const text = storeLoginEnvironment("/bin/zsh", variables);
+		expect(storedLoginEnvironment(text, "/bin/bash")).toBeUndefined();
+	});
+
+	it("is not used when it does not parse", () => {
+		expect(storedLoginEnvironment("{", "/bin/zsh")).toBeUndefined();
+		expect(
+			storedLoginEnvironment('{"shell":"/bin/zsh"}', "/bin/zsh"),
+		).toBeUndefined();
 	});
 });

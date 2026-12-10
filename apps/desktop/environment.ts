@@ -3,6 +3,37 @@
 // shell adds to PATH, so a packaged app asks the login shell
 // (docs/spec/12-stack-packaging.md).
 
+import { z } from "zod";
+
+const storedLogin = z.object({
+	shell: z.string(),
+	variables: z.record(z.string(), z.string()),
+});
+
+// The login shell's variables as a launch keeps them for the next one.
+export const storeLoginEnvironment = (
+	shell: string,
+	variables: Record<string, string>,
+): string => JSON.stringify({ shell, variables });
+
+// The variables the last launch kept, when it asked the same shell; undefined
+// for none, another shell or what does not parse.
+export const storedLoginEnvironment = (
+	text: string,
+	shell: string,
+): Record<string, string> | undefined => {
+	let json: unknown;
+	try {
+		json = JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+	const parsed = storedLogin.safeParse(json);
+	return parsed.success && parsed.data.shell === shell
+		? parsed.data.variables
+		: undefined;
+};
+
 // Prints the environment between two marks, apart from whatever the shell's
 // startup files print. Read by POSIX shells and fish alike.
 export const environmentCommand = (mark: string): string =>

@@ -1,9 +1,12 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
 import type { LogRecord } from "@yaa/contracts/log";
 import {
 	environmentCommand,
 	parseEnvironment,
+	storedLoginEnvironment,
+	storeLoginEnvironment,
 	withLoginEnvironment,
 	withoutAppImage,
 } from "../environment.ts";
@@ -31,30 +34,58 @@ const readLoginEnvironment = (shell: string, own: NodeJS.ProcessEnv) =>
 	});
 
 // The environment of core and the plugin host. A packaged app takes the login
-// shell's, free of what an AppImage added; one run from a terminal in development already has it. A shell that
-// cannot be asked leaves the app's own, and the log says why.
+// shell's, free of what an AppImage added; one run from a terminal in
+// development already has it. The shell's startup files can take a second, so
+// a launch starts with what the last one read, kept in `stored`, and reads it
+// anew for the next launch. The first launch, or one with another shell, waits
+// for it. A shell that cannot be asked leaves the app's own, and the log says
+// why.
 export const childEnvironment = async ({
 	own: launched,
 	packaged,
+	stored,
 	log,
 }: {
 	own: NodeJS.ProcessEnv;
 	packaged: boolean;
+	// The file the login shell's variables are kept in between launches.
+	stored: string;
 	log(record: LogRecord): void;
 }): Promise<NodeJS.ProcessEnv> => {
 	if (!packaged) return launched;
 	const own = withoutAppImage(launched);
 	const shell = own["SHELL"] || "/bin/sh";
-	try {
-		return withLoginEnvironment(own, await readLoginEnvironment(shell, own));
-	} catch (error) {
+	const warn = (message: string, error: unknown) =>
 		log({
 			at: Date.now(),
 			level: "warn",
 			source: "main",
-			message: "could not read the login shell's environment",
+			message,
 			data: { shell, error: String(error) },
 		});
+	const fresh = readLoginEnvironment(shell, own).then((variables) => {
+		// Only the user may read it: startup files may export tokens.
+		writeFile(stored, storeLoginEnvironment(shell, variables), {
+			mode: 0o600,
+		}).catch((error: unknown) =>
+			warn("could not keep the login shell's environment", error),
+		);
+		return variables;
+	});
+	const kept = await readFile(stored, "utf8").then(
+		(text) => storedLoginEnvironment(text, shell),
+		() => undefined,
+	);
+	if (kept !== undefined) {
+		fresh.catch((error: unknown) =>
+			warn("could not read the login shell's environment", error),
+		);
+		return withLoginEnvironment(own, kept);
+	}
+	try {
+		return withLoginEnvironment(own, await fresh);
+	} catch (error) {
+		warn("could not read the login shell's environment", error);
 		return own;
 	}
 };
