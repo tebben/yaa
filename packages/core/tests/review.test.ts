@@ -84,7 +84,6 @@ const setUp = (
 	const submitted: unknown[] = [];
 	const configs: unknown[] = [];
 	let working = false;
-	let workingChat: string | undefined;
 	let chatCount = 0;
 	let messageCount = 0;
 	const queues = new Map<string, ReturnType<typeof createPromptQueue>>();
@@ -92,7 +91,7 @@ const setUp = (
 		const existing = queues.get(chat);
 		if (existing !== undefined) return existing;
 		const created = createPromptQueue({
-			running: working || workingChat === chat,
+			running: working,
 			async send(message) {
 				if (options.prompt !== undefined) await options.prompt(message.text);
 				prompts.push(message.text);
@@ -182,7 +181,6 @@ const setUp = (
 			},
 			queued: (chat) => queue(chat).messages,
 			dequeue: (chat, id) => queue(chat).remove(id),
-			working: (chat) => working || workingChat === chat,
 			name: (provider) => (provider === "copilot" ? "Copilot" : "Claude"),
 			provider: () => "claude",
 			async setConfig(chat, id, value) {
@@ -223,9 +221,6 @@ const setUp = (
 		work: (on: boolean) => {
 			working = on;
 			if (on) for (const queued of queues.values()) queued.started();
-		},
-		setWorkingChat: (chat: string | undefined) => {
-			workingChat = chat;
 		},
 	};
 };
@@ -278,7 +273,7 @@ describe("a review", () => {
 	it("queues what it sends while the chat's turn runs, and sends it at its end", async () => {
 		const { reviews, annotations, prompts, start, work } = setUp();
 		await start();
-		const one = await reviews.tools.addFinding("w", {
+		const one = await reviews.tools.addFinding("w", "chat-1", {
 			path: "a.ts",
 			startLine: 2,
 			title: "Two is not enough",
@@ -325,7 +320,7 @@ describe("a review", () => {
 	it("cancels a queued fix without sending or verifying it", async () => {
 		const { reviews, annotations, prompts, start, work } = setUp();
 		await start();
-		const finding = await reviews.tools.addFinding("w", {
+		const finding = await reviews.tools.addFinding("w", "chat-1", {
 			title: "Bug",
 			body: "Broken",
 			axis: "correctness",
@@ -359,19 +354,22 @@ describe("a review", () => {
 			weight: "could",
 		} as const;
 		const added = [
-			await reviews.tools.addFinding("w", {
+			await reviews.tools.addFinding("w", "chat-1", {
 				...finding,
 				path: "a.ts",
 				startLine: 2,
 			}),
-			await reviews.tools.addFinding("w", {
+			await reviews.tools.addFinding("w", "chat-1", {
 				...finding,
 				path: "a.ts",
 				startLine: 2,
 				side: "base",
 			}),
-			await reviews.tools.addFinding("w", { ...finding, path: "a.ts" }),
-			await reviews.tools.addFinding("w", finding),
+			await reviews.tools.addFinding("w", "chat-1", {
+				...finding,
+				path: "a.ts",
+			}),
+			await reviews.tools.addFinding("w", "chat-1", finding),
 		];
 		expect(added.map(({ anchor }) => anchor)).toMatchObject([
 			{ scope: "lines", source: "worktree", snippet: { lines: ["two"] } },
@@ -388,7 +386,11 @@ describe("a review", () => {
 			unread: true,
 		});
 		await expect(
-			reviews.tools.addFinding("w", { ...finding, path: "a.ts", startLine: 9 }),
+			reviews.tools.addFinding("w", "chat-1", {
+				...finding,
+				path: "a.ts",
+				startLine: 9,
+			}),
 		).rejects.toThrow("lines 9-9 are not in it");
 	});
 
@@ -400,10 +402,13 @@ describe("a review", () => {
 			text: "Mine",
 		});
 		await expect(
-			reviews.tools.updateFinding("w", { id: theirs.id, body: "Changed" }),
+			reviews.tools.updateFinding("w", "chat-1", {
+				id: theirs.id,
+				body: "Changed",
+			}),
 		).rejects.toThrow("Only your own findings");
-		await reviews.tools.reply("w", theirs.id, "Fair point");
-		await reviews.tools.updateFinding("w", {
+		await reviews.tools.reply("w", "chat-1", theirs.id, "Fair point");
+		await reviews.tools.updateFinding("w", "chat-1", {
 			id: theirs.id,
 			state: "resolved",
 		});
@@ -419,7 +424,7 @@ describe("a review", () => {
 	it("publishes picked findings inline where the request's diff shows their lines", async () => {
 		const { reviews, start, submitted } = setUp();
 		await start();
-		const inline = await reviews.tools.addFinding("w", {
+		const inline = await reviews.tools.addFinding("w", "chat-1", {
 			path: "a.ts",
 			startLine: 2,
 			title: "Name",
@@ -428,7 +433,7 @@ describe("a review", () => {
 			weight: "could",
 			suggestion: "two // twice",
 		});
-		const whole = await reviews.tools.addFinding("w", {
+		const whole = await reviews.tools.addFinding("w", "chat-1", {
 			title: "Tests",
 			body: "None added",
 			axis: "correctness",
@@ -538,7 +543,7 @@ describe("a review", () => {
 			skill: false,
 		});
 		expect(reviews.get("w")?.reviewedCommit).toBe(HEAD);
-		const onChanged = await reviews.tools.addFinding("w", {
+		const onChanged = await reviews.tools.addFinding("w", "chat-1", {
 			axis: "correctness",
 			weight: "must",
 			title: "Bug in a",
@@ -546,7 +551,7 @@ describe("a review", () => {
 			path: "a.ts",
 			startLine: 1,
 		});
-		const onUnchanged = await reviews.tools.addFinding("w", {
+		const onUnchanged = await reviews.tools.addFinding("w", "chat-1", {
 			axis: "standards",
 			weight: "could",
 			title: "Nit in b",
@@ -571,7 +576,7 @@ describe("a review", () => {
 			references: [],
 			skill: false,
 		});
-		const added = await reviews.tools.addFinding("w", {
+		const added = await reviews.tools.addFinding("w", "chat-1", {
 			axis: "correctness",
 			weight: "must",
 			title: "Null dereference",
@@ -589,7 +594,7 @@ describe("a review", () => {
 			output: "FAIL a.test.ts",
 			passed: false,
 		});
-		await reviews.tools.updateFinding("w", {
+		await reviews.tools.updateFinding("w", "chat-1", {
 			id: added.id,
 			state: "resolved",
 			evidence: {
@@ -612,7 +617,7 @@ describe("a review", () => {
 			references: [],
 			skill: false,
 		});
-		const first = await reviews.tools.addFinding("w", {
+		const first = await reviews.tools.addFinding("w", "chat-1", {
 			axis: "correctness",
 			weight: "must",
 			title: "First bug",
@@ -620,7 +625,7 @@ describe("a review", () => {
 			path: "a.ts",
 			startLine: 1,
 		});
-		const second = await reviews.tools.addFinding("w", {
+		const second = await reviews.tools.addFinding("w", "chat-1", {
 			axis: "standards",
 			weight: "could",
 			title: "Other nit",
@@ -705,13 +710,13 @@ describe("a review", () => {
 	});
 
 	it("runs an independent second opinion and marks agreed findings", async () => {
-		const { reviews, annotations, prompts, setWorkingChat } = setUp();
+		const { reviews, annotations, prompts } = setUp();
 		await reviews.start("w", {
 			provider: "claude",
 			references: [],
 			skill: false,
 		});
-		const primary = await reviews.tools.addFinding("w", {
+		const primary = await reviews.tools.addFinding("w", "chat-1", {
 			axis: "correctness",
 			weight: "must",
 			title: "Missing null check",
@@ -729,9 +734,8 @@ describe("a review", () => {
 		expect(prompts.at(-1)).toContain("independent second opinion");
 		expect(prompts.at(-1)).not.toContain(primary.id);
 		if (second === undefined) return;
-		setWorkingChat(second.chat);
 		// Overlapping finding on same axis marks the existing one agreed.
-		const agreed = await reviews.tools.addFinding("w", {
+		const agreed = await reviews.tools.addFinding("w", second.chat, {
 			axis: "correctness",
 			weight: "must",
 			title: "Null dereference",
@@ -743,7 +747,7 @@ describe("a review", () => {
 		expect(annotations.current("w")).toHaveLength(1);
 		expect(annotations.current("w")[0]?.finding?.agreedBy).toEqual(["Copilot"]);
 		// A distinct finding on another axis is added under the second agent.
-		const unique = await reviews.tools.addFinding("w", {
+		const unique = await reviews.tools.addFinding("w", second.chat, {
 			axis: "standards",
 			weight: "could",
 			title: "Extract helper",
@@ -753,7 +757,12 @@ describe("a review", () => {
 		});
 		expect(unique.author).toEqual({ kind: "agent", name: "Copilot" });
 		expect(annotations.current("w")).toHaveLength(2);
-		reviews.tools.setSummary("w", {
+		await reviews.tools.reply("w", second.chat, unique.id, "Still holds");
+		expect(annotations.current("w")[1]?.replies[0]?.author).toEqual({
+			kind: "agent",
+			name: "Copilot",
+		});
+		reviews.tools.setSummary("w", second.chat, {
 			verdict: "needsChanges",
 			text: "Confirmed null bug.",
 		});
@@ -761,7 +770,23 @@ describe("a review", () => {
 			verdict: "needsChanges",
 			text: "Confirmed null bug.",
 		});
-		setWorkingChat(undefined);
+		// The review's own agent, working at the same time, keeps its name and
+		// its summary.
+		const own = await reviews.tools.addFinding("w", "chat-1", {
+			axis: "spec",
+			weight: "could",
+			title: "Missing doc",
+			body: "The spec does not say",
+		});
+		expect(own.author).toEqual({ kind: "agent", name: "Claude" });
+		reviews.tools.setSummary("w", "chat-1", {
+			verdict: "looksGood",
+			text: "Fine after the fix.",
+		});
+		expect(reviews.get("w")?.summary?.text).toBe("Fine after the fix.");
+		expect(reviews.get("w")?.secondOpinion?.summary?.text).toBe(
+			"Confirmed null bug.",
+		);
 	});
 });
 

@@ -10,7 +10,6 @@ const INSTRUCTIONS =
 export const artifactTools = (artifacts: Artifacts): ToolPart => ({
 	instructions: INSTRUCTIONS,
 	register(server, { sessionId }) {
-		if (sessionId === undefined) return;
 		server.registerTool(
 			"artifact_publish",
 			{
