@@ -28,6 +28,7 @@ import {
 } from "./lib/content-security-policy.ts";
 import { type CoreProcess, startCoreProcess } from "./lib/core-process.ts";
 import { forkNode } from "./lib/fork-node.ts";
+import { routeFrameKeys } from "./lib/frame-keys.ts";
 import { createKeyring } from "./lib/keyring.ts";
 import { createPluginHostProcess } from "./lib/plugin-host-process.ts";
 import { childEnvironment } from "./lib/shell-environment.ts";
@@ -197,10 +198,11 @@ app.whenReady().then(() => {
 		pluginHost.stop();
 	});
 
-	openWindow({
+	const window = openWindow({
 		preload: join(here, "preload.cjs"),
 		url: devServerUrl ?? `${appOrigin}/index.html`,
 	});
+	routeFrameKeys(window.webContents);
 });
 
 app.on("window-all-closed", () => app.quit());

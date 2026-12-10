@@ -11,4 +11,10 @@ export {
 	overlayLayer,
 	type PaletteEntry,
 } from "./commands.svelte.ts";
+export {
+	frameHasFocus,
+	receiveFrameKeys,
+	scrollFrame,
+	takeFrameKeys,
+} from "./frame-keys.ts";
 export { createListViews, type ListViews } from "./list-views.ts";
