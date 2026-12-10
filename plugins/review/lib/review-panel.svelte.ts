@@ -227,9 +227,15 @@ export const createReviewPanel = (panel: PanelContext) => {
 	void panel.agents.providers().then((found) => {
 		providers = found;
 	}, fail);
-	// Reviewers' comments come in as the panel opens.
+	// Reviewers' comments come in as the panel opens, and again once the
+	// request has new commits; other changes to the review leave them be.
+	const requestAt = $derived(
+		review?.request == null
+			? undefined
+			: `${review.request.number}@${review.request.headSha}`,
+	);
 	$effect(() => {
-		if (review?.request == null) return;
+		if (requestAt === undefined) return;
 		panel.review.syncComments().catch(fail);
 	});
 
