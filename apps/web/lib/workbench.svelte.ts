@@ -37,6 +37,7 @@ import {
 	createNavigation,
 	type NavigationLocation,
 	navigationCommands,
+	resolveLocation,
 } from "./navigation/index.ts";
 import { createNewIssue, newIssueCommands } from "./new-issue/index.ts";
 import { createOverlays } from "./overlays/index.ts";
@@ -506,51 +507,6 @@ export const createWorkbench = (core: CoreConnection) => {
 		}
 		return { kind: "section", section: sections.activeId };
 	};
-	const resolveLocation = (
-		entry: NavigationLocation,
-	): NavigationLocation | undefined => {
-		switch (entry.kind) {
-			case "overview":
-				return projects.projects.some(({ id }) => id === entry.project)
-					? entry
-					: undefined;
-			case "worktree": {
-				const project = projects.projects.find(
-					({ id }) => id === entry.project,
-				);
-				const worktree = project?.worktrees.find(
-					({ id, settled }) => id === entry.worktree && !settled,
-				);
-				if (worktree === undefined) return undefined;
-				const available = views.of(entry.worktree);
-				if (available.length === 0) return entry;
-				if (
-					entry.view !== undefined &&
-					available.some(({ id }) => id === entry.view)
-				) {
-					return entry;
-				}
-				const fallback = views.current(entry.worktree)?.id ?? available[0]?.id;
-				return {
-					kind: "worktree",
-					project: entry.project,
-					worktree: entry.worktree,
-					...(fallback === undefined ? {} : { view: fallback }),
-				};
-			}
-			case "settings":
-				return settings.pages.some(({ id }) => id === entry.page)
-					? entry
-					: undefined;
-			case "section":
-				if (entry.section === "projects") {
-					return projects.projects.length === 0 ? entry : undefined;
-				}
-				return sections.all.some(({ id }) => id === entry.section)
-					? entry
-					: undefined;
-		}
-	};
 	const applyLocation = (
 		target: NavigationLocation,
 		isCurrent: () => boolean,
@@ -599,7 +555,14 @@ export const createWorkbench = (core: CoreConnection) => {
 	};
 	const navigation = createNavigation({
 		current: currentLocation,
-		resolve: resolveLocation,
+		resolve: (entry) =>
+			resolveLocation(entry, {
+				projects: projects.projects,
+				views: views.of,
+				currentView: (worktree) => views.current(worktree)?.id,
+				settingsPages: settings.pages,
+				sections: sections.all,
+			}),
 		apply: applyLocation,
 	});
 
