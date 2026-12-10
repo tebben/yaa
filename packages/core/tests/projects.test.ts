@@ -152,6 +152,9 @@ describe("projects", () => {
 		await projects.add("/repo");
 		await worktrees.create({ project: "id1", branch: "wt-1", base: "main" });
 		expect(setup({ db }).projects.list()).toHaveLength(1);
+		const [listed] = projects.list().flatMap((project) => project.worktrees);
+		expect(listed).toBeDefined();
+		expect(projects.worktree(listed?.id ?? "")).toEqual(listed);
 		let changes = 0;
 		projects.onChange(() => {
 			changes += 1;
@@ -159,6 +162,7 @@ describe("projects", () => {
 		projects.remove("id1");
 		projects.remove("id1");
 		expect(projects.list()).toEqual([]);
+		expect(projects.worktree(listed?.id ?? "")).toBeUndefined();
 		expect(changes).toBe(1);
 		expect(db.prepare("SELECT count(*) AS n FROM worktrees").get()).toEqual({
 			n: 0,
