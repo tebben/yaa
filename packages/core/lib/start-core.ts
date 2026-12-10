@@ -540,7 +540,6 @@ export const startCore = ({
 			prompt: (chat, text, details) => agents.prompt(chat, text, [], details),
 			queued: agents.queued,
 			dequeue: agents.dequeue,
-			working: agents.working,
 			provider: agents.provider,
 			name: providerTitle,
 		},
