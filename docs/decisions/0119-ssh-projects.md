@@ -41,6 +41,7 @@ Versions: OpenSSH 9.6p1 client and server, git 2.43.0, Node 22.23.5, Linux. The 
 ## Consequences
 
 - `docs/spec/00-overview.md` gains hosts: core spawns agents and PTYs on a project's host, not always locally.
-- Plugins that run a program in a worktree (`gh`, `glab`, the Claude adapter) get the worktree's host through `plugin-api`, a breaking change to the plugin API.
+- Agent provider plugins find, detect and query their program (`claude`, `copilot`, `agy`) and install the Claude adapter on the host the agent runs on, so `plugin-api`'s programs take a host, a breaking change to the plugin API.
+- `gh` and `glab` stay local, with the local sign-in, whether or not the host has them: every call names its repository with `-R` and none runs in a worktree. A code host only the SSH host can reach is not covered.
 - Local-only actions, such as revealing in the file manager, are hidden for SSH projects.
-- Proposed build order, one pull request each: (1) the host interface with the local host, a refactor with no behaviour change; (2) the SSH host and its connection state, with adding, listing, reconnecting and removing an SSH project, and git; (3) files, search and watching; (4) terminals and steps; (5) agents and agent tools; (6) plugin programs on the host.
+- Proposed build order, one pull request each: (1) the host interface with the local host, a refactor with no behaviour change; (2) the SSH host and its connection state, with adding, listing, reconnecting and removing an SSH project, and git; (3) files, search and watching; (4) terminals and steps; (5) agents and agent tools; (6) agent provider programs on the host.
