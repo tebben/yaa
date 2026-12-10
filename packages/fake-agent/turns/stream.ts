@@ -29,5 +29,7 @@ export const streamTurn: TurnScript = {
 			},
 		},
 	})),
+	// The smoke test measures the frames it streams in.
+	paced: true,
 	stop: { reason: "end_turn" },
 };
