@@ -283,6 +283,11 @@ export const startCore = ({
 		if (found === undefined) throw new Error(`No worktree ${id}`);
 		return found;
 	};
+	const projectOf = (id: string) => {
+		const found = projects.locate(id);
+		if (found === undefined) throw new Error(`No worktree ${id}`);
+		return found;
+	};
 	const watches = createWorktreeWatches({
 		pathOf: (id) => worktree(id).path,
 		git,
@@ -410,9 +415,7 @@ export const startCore = ({
 	// an issue, which only polling would show; what the worktree's project
 	// shows from its connectors is read again at once.
 	const refreshConnectors = async (worktree: string) => {
-		const project = projects
-			.list()
-			.find(({ worktrees }) => worktrees.some(({ id }) => id === worktree))?.id;
+		const project = projects.locate(worktree)?.project.id;
 		if (project === undefined) return;
 		const matches = await Promise.all([
 			connectors.resolveSourceControl(project).catch(() => null),
@@ -480,13 +483,6 @@ export const startCore = ({
 		},
 	});
 	process.on("exit", connectors.shutdown);
-	const projectOf = (id: string) => {
-		for (const project of projects.list()) {
-			const found = project.worktrees.find((one) => one.id === id);
-			if (found !== undefined) return { project, worktree: found };
-		}
-		throw new Error(`No worktree ${id}`);
-	};
 	const providerTitle = (provider: string) =>
 		plugins.plugins
 			.flatMap((plugin) => plugin.contributes.providers)
@@ -631,17 +627,12 @@ export const startCore = ({
 	const agentContext = createAgentContext({
 		store: createContextStore(db),
 		worktree: (id) => {
-			for (const project of projects.list()) {
-				const found = project.worktrees.find((one) => one.id === id);
-				if (found !== undefined) {
-					return {
-						path: found.path,
-						project: project.id,
-						repository: project.path,
-					};
-				}
-			}
-			throw new Error(`No worktree ${id}`);
+			const { project, worktree: found } = projectOf(id);
+			return {
+				path: found.path,
+				project: project.id,
+				repository: project.path,
+			};
 		},
 		yaaTools: () =>
 			coreSettings["agents.yaaTools"].parse(
@@ -703,13 +694,7 @@ export const startCore = ({
 		}),
 		gitRequests: createGitRequests({
 			worktree,
-			defaultBranch(id) {
-				const project = projects
-					.list()
-					.find(({ worktrees }) => worktrees.some((one) => one.id === id));
-				if (project === undefined) throw new Error(`No worktree ${id}`);
-				return project.defaultBranch;
-			},
+			defaultBranch: (id) => projectOf(id).project.defaultBranch,
 			busy: agents.busy,
 			git,
 			generate,
