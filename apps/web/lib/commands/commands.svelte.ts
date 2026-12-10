@@ -13,7 +13,8 @@ import { capturedBy } from "./capture-keys.ts";
 type AppKeysSetting =
 	| "keyboard.terminalAppKeys"
 	| "keyboard.editorAppKeys"
-	| "keyboard.editorNormalKeys";
+	| "keyboard.editorNormalKeys"
+	| "keyboard.frameAppKeys";
 
 // An action with an id (docs/spec/01-ui-layout-theming.md). Keys reach it
 // through keybindings; the palette lists the ones with a title.
@@ -187,6 +188,9 @@ export const createCommands = ({
 	// And the ones that are too while the editor's keys are not text, the
 	// leader aside. A terminal then does not have the keyboard at all.
 	let editorNormalKeys: ReadonlySet<string> = new Set();
+	// The keys a focused frame gives up, which main takes from it; the
+	// frame's keys are never text to the app, so the leader too.
+	let frameAppKeys = $state.raw<ReadonlySet<string>>(new Set());
 	const takeSettings = ({ values }: SettingsState) => {
 		const keys = (setting: AppKeysSetting) =>
 			new Set(coreSettings[setting].parse(values[setting]).map(normalizeKey));
@@ -196,6 +200,7 @@ export const createCommands = ({
 			editor: keys("keyboard.editorAppKeys"),
 		};
 		editorNormalKeys = keys("keyboard.editorNormalKeys");
+		frameAppKeys = keys("keyboard.frameAppKeys");
 	};
 	client.request("settings.get", {}).then(takeSettings);
 	client.subscribe("settings.changed", takeSettings);
@@ -338,6 +343,14 @@ export const createCommands = ({
 		// The key `leader` stands for.
 		get leader() {
 			return leader;
+		},
+		// The keys a focused frame gives up to the app now: every key while
+		// the leader menu or flash is open, which take every key.
+		frameKeys(): { keys: readonly string[]; all: boolean } {
+			return {
+				keys: [...frameAppKeys, normalizeKey(leader)],
+				all: takesEveryKey(topLayer()),
+			};
 		},
 		group: (sequence: string) => groups.get(sequence),
 		// What the leader menu lists after `sequence`: what can run from the

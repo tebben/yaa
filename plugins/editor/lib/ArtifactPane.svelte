@@ -27,10 +27,22 @@ const followNoLinks = () => undefined;
 	{@const { title, file } = artifact.target}
 	{@const url = artifact.url}
 	{#key url}
-		{#if artifact.kind === "page"}
-			<iframe class="frame" {title} src={url} sandbox="allow-scripts"></iframe>
-		{:else if artifact.kind === "pdf"}
-			<iframe class="frame" {title} src={url}></iframe>
+		{#if artifact.kind === "page" || artifact.kind === "pdf"}
+			<!-- Focus that arrives at the panel goes into the page, which then
+			     gets its keys and gives up the app's. -->
+			<div class="preview" data-focus-entry-scope>
+				{#if artifact.kind === "page"}
+					<iframe
+						class="frame"
+						{title}
+						src={url}
+						sandbox="allow-scripts"
+						data-focus-entry
+					></iframe>
+				{:else}
+					<iframe class="frame" {title} src={url} data-focus-entry></iframe>
+				{/if}
+			</div>
 		{:else if artifact.kind === "image"}
 			<ImageCanvas {url} name={title} identity={url} {zoom} />
 		{:else if artifact.kind === "video"}

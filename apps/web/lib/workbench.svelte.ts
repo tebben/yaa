@@ -19,6 +19,8 @@ import {
 	createListViews,
 	type Layer,
 	overlayLayer,
+	receiveFrameKeys,
+	takeFrameKeys,
 } from "./commands/index.ts";
 import type { CoreConnection } from "./core-connection.ts";
 import {
@@ -565,7 +567,12 @@ export const createWorkbench = (core: CoreConnection) => {
 	$effect.root(() => {
 		$effect(() => requests.sync(projects.projects));
 		$effect(() => navigation.record(currentLocation()));
+		$effect(() => {
+			const { keys, all } = commands.frameKeys();
+			takeFrameKeys(keys, all);
+		});
 	});
+	receiveFrameKeys();
 	const inPopupMenu = () =>
 		Boolean(document.activeElement?.closest('[role="menu"], [role="listbox"]'));
 	commands.register({

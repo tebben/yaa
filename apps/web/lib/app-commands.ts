@@ -9,7 +9,13 @@ import {
 	park,
 	unpark,
 } from "@yaa/ui/focus";
-import { type Command, type Layer, overlayLayer } from "./commands/index.ts";
+import {
+	type Command,
+	frameHasFocus,
+	type Layer,
+	overlayLayer,
+	scrollFrame,
+} from "./commands/index.ts";
 import type { RegionsController } from "./focus/index.ts";
 import type { OverlaysController } from "./overlays/index.ts";
 import type { PaletteController } from "./palette/index.ts";
@@ -168,6 +174,11 @@ const listCommands = ({
 					return;
 				}
 				regions.highlight();
+				// A page in a frame scrolls; main reaches it, not this page.
+				if (frameHasFocus()) {
+					if (action !== "left" && action !== "right") scrollFrame(action);
+					return;
+				}
 				const list = panelList();
 				const hasCustom =
 					list !== undefined &&
