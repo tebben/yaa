@@ -1,10 +1,11 @@
-import { coreSettings, coreSettingsSections } from "@yaa/contracts/settings";
+import { coreSettings } from "@yaa/contracts/settings";
 import { tokenValues } from "@yaa/ui/tokens";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import {
 	appearanceVariables,
 	corePages,
+	coreSettingsSections,
 	groupConnectors,
 	mixColors,
 	searchSettings,
@@ -101,6 +102,15 @@ describe("appearanceVariables", () => {
 		for (const name of fileIconTokens) {
 			expect(variables[name], name).toBe("var(--color-text-muted)");
 		}
+	});
+});
+
+describe("core settings pages", () => {
+	it("list every core setting once", () => {
+		const listed = coreSettingsSections.flatMap(({ groups }) =>
+			groups.flatMap(({ keys }) => keys),
+		);
+		expect([...listed].sort()).toEqual(Object.keys(coreSettings).sort());
 	});
 });
 

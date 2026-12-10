@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type {
 	FileContent,
 	GitAction,
@@ -6,7 +5,12 @@ import type {
 	GitRevision,
 	GitSection,
 } from "@yaa/contracts/worktree-files";
-import { removePath } from "../files/file-operations.ts";
+import {
+	MAX_TEXT_BYTES,
+	removePath,
+	textContent,
+	worktreePathNames,
+} from "../files/file-operations.ts";
 import { parseChanges } from "./parse-changes.ts";
 import type { Repository } from "./repository.ts";
 import { runGitBytes } from "./run-git.ts";
@@ -47,12 +51,7 @@ export const createWorktreeChanges = ({
 	return {
 		changes,
 		async read(dir, source, path) {
-			if (
-				path
-					.split("/")
-					.some((part) => ["", ".", "..", ".git"].includes(part.toLowerCase()))
-			)
-				throw new Error(`Not a path in the worktree: ${path}`);
+			worktreePathNames(path);
 			if (source === "head" && (await unborn(dir))) return { kind: "missing" };
 			// The tree to look the path up in, or else the index.
 			const tree =
@@ -90,22 +89,8 @@ export const createWorktreeChanges = ({
 			const hash = tree === undefined ? entry?.[1] : entry?.[2];
 			if (hash === undefined) return { kind: "missing" };
 			const size = Number((await run(dir, ["cat-file", "-s", hash])).trim());
-			if (size > 10 * 1024 * 1024) return { kind: "tooLarge" };
-			const bytes = await runGitBytes(dir, ["cat-file", "blob", hash]);
-			if (bytes.includes(0)) return { kind: "binary" };
-			try {
-				const text = new TextDecoder("utf-8", {
-					fatal: true,
-					ignoreBOM: true,
-				}).decode(bytes);
-				return {
-					kind: "text",
-					text,
-					version: createHash("sha256").update(bytes).digest("hex"),
-				};
-			} catch {
-				return { kind: "binary" };
-			}
+			if (size > MAX_TEXT_BYTES) return { kind: "tooLarge" };
+			return textContent(await runGitBytes(dir, ["cat-file", "blob", hash]));
 		},
 		change: (dir, action, section, paths) =>
 			indexes.run(dir, async () => {

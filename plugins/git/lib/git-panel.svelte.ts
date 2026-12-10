@@ -6,6 +6,7 @@ import type {
 	GitSection,
 } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { coalesce, createStoredDraft, registerCommands } from "@yaa/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { onDestroy, tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
@@ -13,7 +14,6 @@ import { SvelteSet } from "svelte/reactivity";
 import { createBranchActions, type Question } from "./branch-actions.svelte.ts";
 import { createBranchChanges } from "./branch-changes.svelte.ts";
 import { type ChangeRow, changeRows } from "./change-rows.ts";
-import { coalesce } from "./coalesce.ts";
 import { createConflictActions } from "./conflict-actions.svelte.ts";
 import { footAction } from "./foot-action.ts";
 import { createRepo } from "./repo.svelte.ts";
@@ -47,40 +47,20 @@ export const createGitPanel = (panel: PanelContext) => {
 	const unread = (error: unknown) => {
 		readProblem = errorMessage(error);
 	};
-	let message = $state("");
-	let messageDirty = false;
-	let messageTimer: ReturnType<typeof setTimeout> | undefined;
-	const saveMessageNow = () => {
-		clearTimeout(messageTimer);
-		messageTimer = undefined;
-		panel.storage
-			.set("commitMessage", message === "" ? undefined : message)
-			.catch(failed);
-	};
-	const setMessage = (next: string, immediate = false) => {
-		message = next;
-		messageDirty = true;
-		if (immediate) saveMessageNow();
-		else {
-			clearTimeout(messageTimer);
-			messageTimer = setTimeout(saveMessageNow, 200);
-		}
-	};
+	const message = createStoredDraft(
+		panel.storage,
+		() => "commitMessage",
+		failed,
+	);
 	let busy = $state(false);
 	// A commit runs the hooks, which can take a while.
 	let committing = $state(false);
 	let generating = $state(false);
 	let tree = $state(false);
 	let treeDirty = false;
-	void panel.storage.get("commitMessage").then((stored) => {
-		if (!messageDirty && typeof stored === "string") message = stored;
-	}, unread);
 	void panel.storage.get("tree").then((stored) => {
 		if (!treeDirty && typeof stored === "boolean") tree = stored;
 	}, unread);
-	onDestroy(() => {
-		if (messageTimer !== undefined) saveMessageNow();
-	});
 	// The sections and folders that are folded, as `section` or `section/path`.
 	const closed = new SvelteSet<string>();
 	// What waits for an answer, and the row it was asked from.
@@ -363,7 +343,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			: [];
 	const canCommit = () =>
 		!busy &&
-		message.trim() !== "" &&
+		message.text.trim() !== "" &&
 		(ofSection("staged").length > 0 || unstagedFirst().length > 0);
 	const commit = () => {
 		if (!canCommit()) return;
@@ -374,8 +354,8 @@ export const createGitPanel = (panel: PanelContext) => {
 				if (staging.length > 0) {
 					await panel.git.change("stage", "unstaged", staging);
 				}
-				await panel.git.commit(message);
-				setMessage("", true);
+				await panel.git.commit(message.text);
+				message.set("", true);
 			} finally {
 				committing = false;
 			}
@@ -383,7 +363,9 @@ export const createGitPanel = (panel: PanelContext) => {
 	};
 	// The typed message, if any, names the stash.
 	const stash = async () => {
-		if (await repo.run({ kind: "stash", message })) setMessage("", true);
+		if (await repo.run({ kind: "stash", message: message.text })) {
+			message.set("", true);
+		}
 	};
 	const hasChanges = () => (changes?.length ?? 0) > 0;
 	// Writes the message from the changes, following what is typed. The panel
@@ -393,7 +375,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		generating = true;
 		problem = undefined;
 		try {
-			setMessage(await panel.git.generateMessage(message), true);
+			message.set(await panel.git.generateMessage(message.text), true);
 		} catch (error) {
 			problem = errorMessage(error);
 		} finally {
@@ -470,7 +452,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		panel.copy(text).catch(failed);
 	};
 
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		"git.ask": askAbout,
 		"git.openDiff": onCurrent((row, section) => {
 			if (!row.folder) open(section, row.path, true);
@@ -520,21 +502,19 @@ export const createGitPanel = (panel: PanelContext) => {
 			const path = currentConflict();
 			conflicts.resolveWithAgent(path === undefined ? undefined : [path]);
 		},
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		panel.commands.register(command, run);
-	}
+	});
 	// Registered only while there is a question or a task to cancel, so Escape
 	// is free otherwise.
-	const cancellable = $derived(question !== undefined || repo.task !== null);
-	$effect(() => {
-		if (!cancellable) return;
-		const cancel = panel.commands.register("git.cancel", () => {
-			if (question === undefined) repo.cancel();
-			else cancelQuestion();
-		});
-		return () => cancel.dispose();
-	});
+	registerCommands(
+		panel.commands,
+		{
+			"git.cancel": () => {
+				if (question === undefined) repo.cancel();
+				else cancelQuestion();
+			},
+		},
+		() => question !== undefined || repo.task !== null,
+	);
 
 	const action = $derived(
 		footAction({
@@ -636,10 +616,10 @@ export const createGitPanel = (panel: PanelContext) => {
 		openDocument: panel.openDocument,
 		keysFor: panel.commands.keysFor,
 		get message() {
-			return message;
+			return message.text;
 		},
 		set message(value: string) {
-			setMessage(value);
+			message.set(value);
 		},
 		get question() {
 			return question;

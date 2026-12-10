@@ -232,7 +232,8 @@ export type ViewFiles = {
 	reveal(path: string): Promise<void>;
 	// Calls `listener` after files change in the worktree, ignored folders
 	// aside, or after git's view of it does, as on staging; also after core
-	// started again, which may have missed changes.
+	// started again, which may have missed changes. While the view's worktree
+	// is not on screen, changes are held and `listener` is called once it is.
 	watch(listener: () => void): FileWatch;
 };
 

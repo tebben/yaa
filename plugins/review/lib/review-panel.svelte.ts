@@ -22,6 +22,7 @@ import type {
 	PanelContext,
 	SessionNews,
 } from "@yaa/plugin-api/ui";
+import { coalesce, createStoredDraft, registerCommands } from "@yaa/ui";
 import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import {
@@ -113,7 +114,6 @@ export const createReviewPanel = (panel: PanelContext) => {
 	let grouping = $state<Grouping>("axis");
 	let fileOrder = $state.raw<readonly string[]>([]);
 	let selected = $state<string>();
-	let reply = $state("");
 	let replyField: HTMLTextAreaElement | undefined;
 	let editing = $state<string>();
 	let editText = $state("");
@@ -134,6 +134,12 @@ export const createReviewPanel = (panel: PanelContext) => {
 		failures++;
 		message = { text: errorMessage(reason), problem: true };
 	};
+	// The reply to the selected annotation; each keeps its own over a reload.
+	const reply = createStoredDraft(
+		panel.storage,
+		() => (selected === undefined ? undefined : `reply:${selected}`),
+		fail,
+	);
 	const clearProblem = () => {
 		if (message?.problem) message = undefined;
 	};
@@ -151,10 +157,11 @@ export const createReviewPanel = (panel: PanelContext) => {
 		}
 	};
 
-	const readOrder = () =>
-		panel.git.branchChanges().then((changes) => {
-			fileOrder = changes.files.map(({ path }) => path);
-		}, fail);
+	// One at a time, so an older answer never lands after a newer one.
+	const readOrder = coalesce(async () => {
+		const changes = await panel.git.branchChanges();
+		fileOrder = changes.files.map(({ path }) => path);
+	}, fail);
 	// A command can run as the palette opens the panel, before either has
 	// answered.
 	const { promise: reviewRead, resolve: readReview } =
@@ -313,7 +320,6 @@ export const createReviewPanel = (panel: PanelContext) => {
 	// Selecting one marks it read and shows it in the editor too.
 	const select = (one: Annotation, reveal = true) => {
 		if (selected !== one.id) {
-			reply = "";
 			editing = undefined;
 			deleting = undefined;
 		}
@@ -402,7 +408,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		);
 	const ask = async () => {
 		const one = current;
-		const text = reply.trim();
+		const text = reply.text.trim();
 		if (one === undefined || text === "") return;
 		await run(async () => {
 			if (one.author.kind === "reviewer") {
@@ -412,7 +418,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 			} else {
 				await panel.review.ask(one.id, text);
 			}
-			reply = "";
+			if (selected === one.id) reply.set("", true);
 		});
 	};
 	const dismiss = (one: Annotation) => {
@@ -423,7 +429,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		void run(() =>
 			panel.annotations.update(one.id, {
 				state: one.state === "dismissed" ? "open" : "dismissed",
-				...(reply.trim() === "" ? {} : { reason: reply.trim() }),
+				...(reply.text.trim() === "" ? {} : { reason: reply.text.trim() }),
 			}),
 		);
 	};
@@ -758,7 +764,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		grouping = grouping === "axis" ? "file" : "axis";
 	};
 
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		"review.fix": withCurrent((one) => void fix([one.id])),
 		"review.sendAll": sendAll,
 		"review.ask": () => void tick().then(() => replyField?.focus()),
@@ -784,48 +790,39 @@ export const createReviewPanel = (panel: PanelContext) => {
 			});
 		},
 		"review.report": openReport,
-	};
-	for (const [command, handler] of Object.entries(commands)) {
-		panel.commands.register(command, handler);
-	}
+	});
 	// Registered only while there is something to tick, save or back out of.
-	$effect(() => {
-		if (publishing === undefined) return;
-		const registered = [
-			panel.commands.register(
-				"review.pick",
-				withCurrent((one) => pick(one.id)),
-			),
-			panel.commands.register("review.generate", generateSummary),
-		];
-		return () => {
-			for (const command of registered) command.dispose();
-		};
-	});
-	$effect(() => {
-		if (editing === undefined) return;
-		const command = panel.commands.register("review.save", saveEdit);
-		return () => command.dispose();
-	});
-	$effect(() => {
-		if (
-			editing === undefined &&
-			deleting === undefined &&
-			publishing === undefined &&
-			start === undefined
-		) {
-			return;
-		}
-		const command = panel.commands.register("review.cancel", () => {
-			if (editing !== undefined || deleting !== undefined) {
-				editing = undefined;
-				deleting = undefined;
-			} else if (publishing !== undefined) publishing = undefined;
-			else start = undefined;
-			void tick().then(() => focusRow(selected));
-		});
-		return () => command.dispose();
-	});
+	registerCommands(
+		panel.commands,
+		{
+			"review.pick": withCurrent((one) => pick(one.id)),
+			"review.generate": generateSummary,
+		},
+		() => publishing !== undefined,
+	);
+	registerCommands(
+		panel.commands,
+		{ "review.save": saveEdit },
+		() => editing !== undefined,
+	);
+	registerCommands(
+		panel.commands,
+		{
+			"review.cancel": () => {
+				if (editing !== undefined || deleting !== undefined) {
+					editing = undefined;
+					deleting = undefined;
+				} else if (publishing !== undefined) publishing = undefined;
+				else start = undefined;
+				void tick().then(() => focusRow(selected));
+			},
+		},
+		() =>
+			editing !== undefined ||
+			deleting !== undefined ||
+			publishing !== undefined ||
+			start !== undefined,
+	);
 
 	return {
 		menuOf,
@@ -915,10 +912,10 @@ export const createReviewPanel = (panel: PanelContext) => {
 			panel.annotations.select({ id: one.id, ask: false, reveal: true });
 		},
 		get reply() {
-			return reply;
+			return reply.text;
 		},
 		set reply(text: string) {
-			reply = text;
+			reply.set(text);
 		},
 		ask: () => void ask(),
 		fix: (one: Annotation) => void fix([one.id]),
@@ -1062,9 +1059,14 @@ export const createReviewPanel = (panel: PanelContext) => {
 			}
 		},
 		editDraft(one: Annotation) {
-			if (one.draft === undefined) return;
-			reply = one.draft.text;
-			void tick().then(() => replyField?.focus());
+			const draft = one.draft;
+			if (draft === undefined) return;
+			select(one, false);
+			// After the selection's own reply is read, so this one replaces it.
+			void tick().then(() => {
+				reply.set(draft.text);
+				replyField?.focus();
+			});
 		},
 		discardDraft: (one: Annotation) =>
 			void run(() => panel.review.clearDraft(one.id)),

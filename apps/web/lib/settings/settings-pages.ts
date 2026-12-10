@@ -3,9 +3,9 @@ import type { Project } from "@yaa/contracts/projects";
 import {
 	type SettingDefinitions,
 	type SettingSpec,
-	type SettingsSection,
 	settingSpecs,
 } from "@yaa/contracts/settings";
+import type { SettingsSection } from "./core-sections.ts";
 
 export type ListedSetting = { key: string; spec: SettingSpec };
 export type SettingsPageGroup = {
