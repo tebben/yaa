@@ -4,7 +4,6 @@ import { createDock, type DockController, type PanelKind } from "@yaa/ui/dock";
 import { SvelteMap } from "svelte/reactivity";
 import type { CoreClient } from "../core-connection.ts";
 import { createTimeout } from "../shell/timeout.svelte.ts";
-import { migratePanelLayout } from "./panel-layout.ts";
 import {
 	activeView,
 	besideDeleted,
@@ -124,7 +123,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 		docks.get(worktree)?.load({
 			id,
 			source: layout,
-			layout: layout === null ? undefined : migratePanelLayout(layout),
+			layout: layout ?? undefined,
 			columns: columnsOf(view),
 			placements: view.placements,
 		});

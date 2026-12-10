@@ -11,7 +11,7 @@ import { arrive, editField, focusableItems } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { createClock } from "../clock.svelte.ts";
-import type { CoreClient } from "../core-connection.ts";
+import type { CoreConnection } from "../core-connection.ts";
 import type { Crumb } from "../shell/index.ts";
 import { waiting } from "../switcher/switch-rows.ts";
 import {
@@ -22,7 +22,7 @@ import {
 } from "./project-tree.ts";
 
 type ProjectsOptions = {
-	client: CoreClient;
+	core: CoreConnection;
 	// A failure, keyed by what failed when a later success clears it.
 	report(message: string, key?: string): void;
 	clear(key: string): void;
@@ -39,7 +39,7 @@ type ProjectsOptions = {
 // The project list core keeps, with each project's worktrees and their
 // states, where the grid is, and the search over the tree (docs/spec/02-worktrees.md).
 export const createProjects = ({
-	client,
+	core: { client, onRestart },
 	report,
 	clear,
 	log,
@@ -177,32 +177,39 @@ export const createProjects = ({
 		details = changed.details;
 		notifyProjectWatchers();
 	});
-	client.request("worktrees.states", {}).then((current) => {
-		states = current.states;
-		details = current.details;
-		notifyProjectWatchers();
-	}, fail);
-	client.request("place.visits", {}).then((saved) => {
-		visits = { ...saved.visits, ...visits };
-	}, fail);
-
 	client.subscribe("projects.changed", (changed) => update(changed.projects));
-	// The window opens where it was, while that is still listed; otherwise on
-	// the first project's main checkout.
-	Promise.all([
-		client.request("projects.list", {}),
-		client.request("place.get", {}),
-	]).then(([list, saved]) => {
-		update(list.projects);
-		if (place === undefined) {
-			const start = saved.place && listedPlace(list.projects, saved.place);
-			const [first] = list.projects;
-			const main = first?.worktrees[0];
-			if (start) go(start);
-			else if (first && main) go({ project: first.id, worktree: main.id });
-		}
-		loaded = true;
-	}, fail);
+
+	// What core holds, read at start and again from a restarted core, whose
+	// changes while it was down sent no events.
+	const read = () => {
+		client.request("worktrees.states", {}).then((current) => {
+			states = current.states;
+			details = current.details;
+			notifyProjectWatchers();
+		}, fail);
+		client.request("place.visits", {}).then((saved) => {
+			visits = { ...saved.visits, ...visits };
+		}, fail);
+		// The window opens where it was, while that is still listed; otherwise
+		// on the first project's main checkout.
+		Promise.all([
+			client.request("projects.list", {}),
+			client.request("place.get", {}),
+		]).then(([list, saved]) => {
+			update(list.projects);
+			if (place === undefined) {
+				const start = saved.place && listedPlace(list.projects, saved.place);
+				const [first] = list.projects;
+				const main = first?.worktrees[0];
+				if (start) go(start);
+				else if (first && main) go({ project: first.id, worktree: main.id });
+			}
+			loaded = true;
+		}, fail);
+		if (place?.worktree !== undefined) readStatus(place.worktree);
+	};
+	read();
+	onRestart(read);
 
 	return {
 		get loaded() {
