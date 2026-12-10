@@ -3,6 +3,7 @@ import {
 	promptAttachment,
 } from "@yaa/contracts/agent-events";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { editField } from "@yaa/ui/focus";
 import { onDestroy } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
@@ -289,37 +290,34 @@ export const createComposer = ({
 		focus();
 	};
 
-	// Registered only while they can act, so their keys are free otherwise.
-	const bind = (when: () => boolean, handlers: Record<string, () => void>) => {
-		$effect(() => {
-			if (!when()) return;
-			const registered = Object.entries(handlers).map(([command, run]) =>
-				panel.commands.register(command, run),
-			);
-			return () => {
-				for (const registration of registered) registration.dispose();
-			};
-		});
-	};
 	// The list keys move through the suggestions while they show.
 	const move = (step: 1 | -1) => {
 		selected = (current + suggestions.length + step) % suggestions.length;
 	};
-	bind(() => focused, { "chat.send": send });
-	bind(() => focused && (session()?.transcript.steering ?? false), {
-		"chat.steer": steer,
-	});
-	bind(() => focused && draft.text === "" && queued.length > 0, {
-		"chat.recallQueued": () => recall(queued.length - 1),
-	});
-	bind(() => focused && suggestions.length > 0, {
-		"chat.nextSuggestion": () => move(1),
-		"chat.previousSuggestion": () => move(-1),
-		"chat.acceptSuggestion": () => accept(),
-		"chat.dismissSuggestions": () => {
-			dismissed = draft.text;
+	// Registered only while they can act, so their keys are free otherwise.
+	registerCommands(panel.commands, { "chat.send": send }, () => focused);
+	registerCommands(
+		panel.commands,
+		{ "chat.steer": steer },
+		() => focused && (session()?.transcript.steering ?? false),
+	);
+	registerCommands(
+		panel.commands,
+		{ "chat.recallQueued": () => recall(queued.length - 1) },
+		() => focused && draft.text === "" && queued.length > 0,
+	);
+	registerCommands(
+		panel.commands,
+		{
+			"chat.nextSuggestion": () => move(1),
+			"chat.previousSuggestion": () => move(-1),
+			"chat.acceptSuggestion": () => accept(),
+			"chat.dismissSuggestions": () => {
+				dismissed = draft.text;
+			},
 		},
-	});
+		() => focused && suggestions.length > 0,
+	);
 
 	return {
 		get draft() {

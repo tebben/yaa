@@ -22,6 +22,7 @@ import type {
 	PanelContext,
 	SessionNews,
 } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import {
@@ -752,7 +753,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		grouping = grouping === "axis" ? "file" : "axis";
 	};
 
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		"review.fix": withCurrent((one) => void fix([one.id])),
 		"review.sendAll": sendAll,
 		"review.ask": () => void tick().then(() => replyField?.focus()),
@@ -778,48 +779,39 @@ export const createReviewPanel = (panel: PanelContext) => {
 			});
 		},
 		"review.report": openReport,
-	};
-	for (const [command, handler] of Object.entries(commands)) {
-		panel.commands.register(command, handler);
-	}
+	});
 	// Registered only while there is something to tick, save or back out of.
-	$effect(() => {
-		if (publishing === undefined) return;
-		const registered = [
-			panel.commands.register(
-				"review.pick",
-				withCurrent((one) => pick(one.id)),
-			),
-			panel.commands.register("review.generate", generateSummary),
-		];
-		return () => {
-			for (const command of registered) command.dispose();
-		};
-	});
-	$effect(() => {
-		if (editing === undefined) return;
-		const command = panel.commands.register("review.save", saveEdit);
-		return () => command.dispose();
-	});
-	$effect(() => {
-		if (
-			editing === undefined &&
-			deleting === undefined &&
-			publishing === undefined &&
-			start === undefined
-		) {
-			return;
-		}
-		const command = panel.commands.register("review.cancel", () => {
-			if (editing !== undefined || deleting !== undefined) {
-				editing = undefined;
-				deleting = undefined;
-			} else if (publishing !== undefined) publishing = undefined;
-			else start = undefined;
-			void tick().then(() => focusRow(selected));
-		});
-		return () => command.dispose();
-	});
+	registerCommands(
+		panel.commands,
+		{
+			"review.pick": withCurrent((one) => pick(one.id)),
+			"review.generate": generateSummary,
+		},
+		() => publishing !== undefined,
+	);
+	registerCommands(
+		panel.commands,
+		{ "review.save": saveEdit },
+		() => editing !== undefined,
+	);
+	registerCommands(
+		panel.commands,
+		{
+			"review.cancel": () => {
+				if (editing !== undefined || deleting !== undefined) {
+					editing = undefined;
+					deleting = undefined;
+				} else if (publishing !== undefined) publishing = undefined;
+				else start = undefined;
+				void tick().then(() => focusRow(selected));
+			},
+		},
+		() =>
+			editing !== undefined ||
+			deleting !== undefined ||
+			publishing !== undefined ||
+			start !== undefined,
+	);
 
 	return {
 		menuOf,

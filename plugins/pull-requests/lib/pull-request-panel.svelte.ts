@@ -18,6 +18,7 @@ import {
 	sourceControlProtocol,
 } from "@yaa/contracts/source-control";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { onDestroy } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { SvelteMap } from "svelte/reactivity";
@@ -520,7 +521,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		const link = source.request?.url;
 		if (link !== undefined) panel.copy(link).catch(fail);
 	};
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		"pull-requests.request.submit": submit,
 		"pull-requests.request.generate": () => void generate(),
 		"pull-requests.request.fix": () => {
@@ -538,22 +539,18 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		"pull-requests.request.merge": () => {
 			if (primary?.kind === "merge" || primary?.kind === "ready") submit();
 		},
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		panel.commands.register(command, run);
-	}
+	});
 	// Registered only while there is a question to back out of, so Escape is
 	// free otherwise.
-	$effect(() => {
-		if (!confirming) return;
-		const cancel = panel.commands.register(
-			"pull-requests.request.cancel",
-			() => {
+	registerCommands(
+		panel.commands,
+		{
+			"pull-requests.request.cancel": () => {
 				confirming = false;
 			},
-		);
-		return () => cancel.dispose();
-	});
+		},
+		() => confirming,
+	);
 
 	return {
 		source,

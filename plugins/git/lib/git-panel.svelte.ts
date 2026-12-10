@@ -6,6 +6,7 @@ import type {
 	GitSection,
 } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { onDestroy, tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
@@ -470,7 +471,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		panel.copy(text).catch(failed);
 	};
 
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		"git.ask": askAbout,
 		"git.openDiff": onCurrent((row, section) => {
 			if (!row.folder) open(section, row.path, true);
@@ -520,21 +521,19 @@ export const createGitPanel = (panel: PanelContext) => {
 			const path = currentConflict();
 			conflicts.resolveWithAgent(path === undefined ? undefined : [path]);
 		},
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		panel.commands.register(command, run);
-	}
+	});
 	// Registered only while there is a question or a task to cancel, so Escape
 	// is free otherwise.
-	const cancellable = $derived(question !== undefined || repo.task !== null);
-	$effect(() => {
-		if (!cancellable) return;
-		const cancel = panel.commands.register("git.cancel", () => {
-			if (question === undefined) repo.cancel();
-			else cancelQuestion();
-		});
-		return () => cancel.dispose();
-	});
+	registerCommands(
+		panel.commands,
+		{
+			"git.cancel": () => {
+				if (question === undefined) repo.cancel();
+				else cancelQuestion();
+			},
+		},
+		() => question !== undefined || repo.task !== null,
+	);
 
 	const action = $derived(
 		footAction({

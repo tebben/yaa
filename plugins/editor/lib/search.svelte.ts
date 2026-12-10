@@ -1,6 +1,7 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { TextMatch, TextSearchResult } from "@yaa/contracts/text-search";
 import type { OverlayContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import type { editor } from "monaco-editor/editor";
 import { onDestroy, tick } from "svelte";
 import type { Previewed } from "./file-preview.svelte.ts";
@@ -236,7 +237,7 @@ export const createSearch = (overlay: OverlayContext) => {
 		},
 	});
 
-	const commands: Record<string, () => void> = {
+	registerCommands(overlay.commands, {
 		// Its key again, while the popup is open, starts the query over.
 		"editor.search": () => field?.select(),
 		"editor.search.open": () => open(),
@@ -249,10 +250,7 @@ export const createSearch = (overlay: OverlayContext) => {
 		"editor.search.regex": () => toggle("regex"),
 		"editor.search.hidden": () => toggle("hidden"),
 		"editor.search.ignored": () => toggle("ignored"),
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		overlay.commands.register(command, run);
-	}
+	});
 
 	return {
 		get text() {
