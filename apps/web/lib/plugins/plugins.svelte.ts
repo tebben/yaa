@@ -560,7 +560,7 @@ export const createPlugins = ({
 			contextMenu,
 			runCommand,
 			lists,
-			worktrees,
+			worktrees: worktrees.view,
 			openDocument: (file: OpenDocument) => openDocument(found.id, file),
 			openSettings,
 			plugin: plugin.id,
@@ -642,7 +642,7 @@ export const createPlugins = ({
 							contextMenu,
 							runCommand,
 							lists,
-							worktrees,
+							worktrees: worktrees.view,
 							openDocument: (file) =>
 								void prepareWorktree(projectId, main.id)
 									.then(() => openDocument(main.id, file))
@@ -833,6 +833,7 @@ export const createPlugins = ({
 						connectors: connectorsList,
 						commands: viewCommands,
 						keysFor,
+						runCommand,
 						lists,
 						pick: (source) => {
 							if (
@@ -867,6 +868,9 @@ export const createPlugins = ({
 
 	return {
 		manifests,
+		// The checkouts whose views are on screen, which hear of file changes;
+		// the others hear once they show again.
+		showCheckouts: worktrees.show,
 		// Every connector the loaded plugins contribute, with icon URLs.
 		connectors: connectorsList,
 		onManifestsChanged(listener: (list: readonly PluginManifest[]) => void) {

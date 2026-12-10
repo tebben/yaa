@@ -1,4 +1,5 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { createIssue } from "./issue.svelte.ts";
 
 // The issue the worktree was started from, with what only a worktree has:
@@ -37,16 +38,13 @@ export const createIssuePanel = (panel: PanelContext) => {
 		}
 	};
 
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		"issues.issue.send": () => void send(),
 		"issues.issue.open": issue.open,
 		"issues.issue.toggle": issue.toggle,
 		"issues.issue.comment": issue.postComment,
 		"issues.issue.refresh": issue.refresh,
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		panel.commands.register(command, run);
-	}
+	});
 
 	return {
 		issue,

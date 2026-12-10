@@ -29,7 +29,7 @@ Source: `docs/spec/03-plugins.md`. The plugin API lands in M1 and stays unstable
 - Register `list()` (`panel.list` or `overlay.list`) only for virtualized rows or custom selection, returning `false` at boundaries when adjacent controls should take over; never bind your own navigation keys or handle navigation keys in local `keydown` listeners.
 - Always guard text input with `isTextEntry` / `isTextField` from `@yaa/ui/focus`, never `document.activeElement instanceof HTMLInputElement / HTMLTextAreaElement` (which breaks parked fields).
 - Never bind a non-leader single key (such as `g`) that is a strict prefix of an active non-leader chord (`g g`) in an overlapping context (`check:keys`).
-- Register a command that backs out of something, such as one on Escape, only while there is something to back out of.
+- Register a command that backs out of something, such as one on Escape, only while there is something to back out of. `registerCommands` from `@yaa/ui` registers a table of commands, and with a condition only while it holds.
 - A widget that takes the keyboard marks itself with `captureKeys` and lists what it gives up in a setting.
 
 ## Lifecycle and state

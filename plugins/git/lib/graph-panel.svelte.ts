@@ -2,8 +2,8 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { LogCommit, LogScope } from "@yaa/contracts/git";
 import type { GitChange } from "@yaa/contracts/worktree-files";
 import type { CheckoutContext } from "@yaa/plugin-api/ui";
+import { coalesce, registerCommands } from "@yaa/ui";
 import { onDestroy } from "svelte";
-import { coalesce } from "./coalesce.ts";
 import { createCommitDetails } from "./commit-details.svelte.ts";
 import { commitPage } from "./commit-text.ts";
 import { laneCount, layoutGraph } from "./graph-lanes.ts";
@@ -120,7 +120,7 @@ export const createGraphPanel = (
 	const current = () => activeRow()?.dataset["commit"];
 	const commitMenu = panel.contextMenu("git.commit");
 
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		"git.graph.info": () => {
 			const row = activeRow();
 			const hash = row?.dataset["commit"];
@@ -142,16 +142,12 @@ export const createGraphPanel = (
 		},
 		"git.graph.scope": toggleScope,
 		"git.graph.fetch": () => void repo.run({ kind: "fetch" }),
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		panel.commands.register(command, run);
-	}
-	const carded = $derived(card.shown !== undefined);
-	$effect(() => {
-		if (!carded) return;
-		const cancel = panel.commands.register("git.graph.cancel", card.close);
-		return () => cancel.dispose();
 	});
+	registerCommands(
+		panel.commands,
+		{ "git.graph.cancel": card.close },
+		() => card.shown !== undefined,
+	);
 
 	return {
 		// A commit's context menu, which takes focus as it opens.

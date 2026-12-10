@@ -1,4 +1,5 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import {
 	createWorktreeImages,
 	svgUrl,
@@ -117,20 +118,16 @@ export const createReadView = ({
 		if (key === undefined || current !== "markdown") return;
 		if (!outlines.delete(key)) outlines.add(key);
 	};
-	$effect(() => {
-		const mode =
-			toggleable === undefined
-				? undefined
-				: panel.commands.register("editor.togglePreview", toggle);
-		const toc =
-			current === "markdown"
-				? panel.commands.register("editor.toggleMarkdownToc", toggleToc)
-				: undefined;
-		return () => {
-			mode?.dispose();
-			toc?.dispose();
-		};
-	});
+	registerCommands(
+		panel.commands,
+		{ "editor.togglePreview": toggle },
+		() => toggleable !== undefined,
+	);
+	registerCommands(
+		panel.commands,
+		{ "editor.toggleMarkdownToc": toggleToc },
+		() => current === "markdown",
+	);
 
 	return {
 		get current() {

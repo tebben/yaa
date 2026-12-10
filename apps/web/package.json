@@ -12,6 +12,7 @@
 		"./navigation-history": "./navigation-history.ts",
 		"./overview-layout": "./overview-layout.ts",
 		"./section-list": "./section-list.ts",
+		"./stored-per-project": "./stored-per-project.ts",
 		"./update-notice": "./update-notice.ts",
 		"./view-list": "./view-list.ts"
 	},

@@ -5,6 +5,7 @@ export {
 	type ConnectorGroup,
 	groupConnectors,
 } from "./lib/settings/connector-groups.ts";
+export { coreSettingsSections } from "./lib/settings/core-sections.ts";
 export { modelOptions } from "./lib/settings/model-options.ts";
 export {
 	corePages,
