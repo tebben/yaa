@@ -47,7 +47,9 @@ export const nodeBuildOptions = (
 	platform: "node",
 	format: "esm",
 	target: "node24",
-	sourcemap: "inline",
+	// Its own file beside the module, for a debugger to find, which the app
+	// does not copy: inline, it was most of each module.
+	sourcemap: "linked",
 	write: false,
 	metafile: true,
 	logLevel: "silent",
@@ -119,9 +121,15 @@ export const planNodeWrites = (
 	out: string,
 	outputFiles: readonly OutputFile[],
 ): PlannedWrite[] => {
-	const js = outputFiles[0];
+	const js = outputFiles.find(({ path }) => extname(path) === ".js");
+	const map = outputFiles.find(({ path }) => extname(path) === ".map");
 	if (js === undefined) throw new Error("The build produced no module");
-	return [{ path: join(dir, out), contents: js.contents }];
+	return [
+		{ path: join(dir, out), contents: js.contents },
+		...(map === undefined
+			? []
+			: [{ path: join(dir, `${out}.map`), contents: map.contents }]),
+	];
 };
 
 const bytesEqual = (a: Uint8Array, b: Uint8Array): boolean => {

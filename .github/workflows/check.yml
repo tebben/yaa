@@ -84,9 +84,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run ${{ needs.changes.outputs.tests == 'all' && 'test' || 'test:changed' }}
 
+  # A change that is packaged has the same smoke test run against its
+  # AppImage, which covers this one.
   smoke:
     needs: changes
-    if: needs.changes.outputs.smoke == 'true'
+    if: needs.changes.outputs.smoke == 'true' && needs.changes.outputs.package != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

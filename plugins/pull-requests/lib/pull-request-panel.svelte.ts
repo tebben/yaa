@@ -18,7 +18,7 @@ import {
 	sourceControlProtocol,
 } from "@yaa/contracts/source-control";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { registerCommands } from "@yaa/ui";
+import { createStoredDraft, registerCommands } from "@yaa/ui";
 import { onDestroy } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { SvelteMap } from "svelte/reactivity";
@@ -46,8 +46,8 @@ const commitCount = (count: number) =>
 export const createPullRequestPanel = (panel: PanelContext) => {
 	const source = createRequestSource(panel);
 
-	let title = $state("");
-	let description = $state("");
+	// What the branch's commits suggest, shown until the user writes their own.
+	let suggested = $state.raw({ title: "", description: "" });
 	let target = $state(panel.project.defaultBranch);
 	// The branches a request can go into.
 	let targets = $state.raw<readonly string[]>([]);
@@ -75,7 +75,6 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	// The title's input, which `pull-requests.request.compose` puts focus in.
 	let titleBox: HTMLElement | undefined;
 	let configRead = false;
-	let draftDirty = false;
 	let targetDirty = false;
 	let gitRevision = 0;
 	let targetTimer: ReturnType<typeof setTimeout> | undefined;
@@ -87,6 +86,23 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	const failGit = (reason: unknown) => {
 		problem = errorMessage(reason);
 		problemFromGit = true;
+	};
+	// The title and description the user wrote or generated, which a reload
+	// keeps; while both are empty the form shows the suggested ones.
+	const titleDraft = createStoredDraft(panel.storage, () => "title", fail);
+	const descriptionDraft = createStoredDraft(
+		panel.storage,
+		() => "description",
+		fail,
+	);
+	const drafted = () => titleDraft.text !== "" || descriptionDraft.text !== "";
+	const title = () => (drafted() ? titleDraft.text : suggested.title);
+	const description = () =>
+		drafted() ? descriptionDraft.text : suggested.description;
+	// Writing either field takes the other's shown text as the user's too.
+	const write = (next: { title: string; description: string }, now = false) => {
+		titleDraft.set(next.title, now);
+		descriptionDraft.set(next.description, now);
 	};
 	panel.agents.watchActive((sessionId) => {
 		chat = sessionId;
@@ -167,12 +183,10 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		if (listedResult.status === "fulfilled") {
 			const listed = listedResult.value;
 			subjects = listed;
-			if (!draftDirty) {
-				({ title, description } = withIssue(
-					prefill(listed, panel.worktree.branch),
-					panel.worktree.issue?.key,
-				));
-			}
+			suggested = withIssue(
+				prefill(listed, panel.worktree.branch),
+				panel.worktree.issue?.key,
+			);
 			if (stateResult.status === "fulfilled" && problemFromGit) {
 				problem = undefined;
 				problemFromGit = false;
@@ -251,12 +265,14 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		problemFromGit = false;
 		try {
 			// What the user typed or kept from an earlier result; not the prefill.
-			const hint = draftDirty ? `${title}\n\n${description}`.trim() : "";
-			({ title, description } = withIssue(
-				await panel.git.generateRequest(target.trim(), hint),
-				panel.worktree.issue?.key,
-			));
-			draftDirty = true;
+			const hint = drafted() ? `${title()}\n\n${description()}`.trim() : "";
+			write(
+				withIssue(
+					await panel.git.generateRequest(target.trim(), hint),
+					panel.worktree.issue?.key,
+				),
+				true,
+			);
 		} catch (error) {
 			fail(error);
 		} finally {
@@ -267,7 +283,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	const create = () =>
 		act(async () => {
 			const { match, client } = calls();
-			if (title.trim() === "") throw new Error("Write a title first");
+			if (title().trim() === "") throw new Error("Write a title first");
 			const state = await panel.git.state();
 			unpushed = state.upstream === null ? null : state.upstream.ahead;
 			if (unpushed === null || unpushed > 0) {
@@ -282,12 +298,13 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 			}
 			await client.request("sc.createRequest", {
 				repo: match.repo,
-				title: title.trim(),
-				description,
+				title: title().trim(),
+				description: description(),
 				sourceBranch: panel.worktree.branch,
 				targetBranch: target.trim(),
 				draft,
 			});
+			write({ title: "", description: "" }, true);
 			await source.changed();
 		});
 
@@ -555,20 +572,18 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	return {
 		source,
 		get title() {
-			return title;
+			return title();
 		},
 		set title(value: string) {
-			if (value === title) return;
-			title = value;
-			draftDirty = true;
+			if (value !== title())
+				write({ title: value, description: description() });
 		},
 		get description() {
-			return description;
+			return description();
 		},
 		set description(value: string) {
-			if (value === description) return;
-			description = value;
-			draftDirty = true;
+			if (value !== description())
+				write({ title: title(), description: value });
 		},
 		get target() {
 			return target;

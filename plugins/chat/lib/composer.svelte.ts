@@ -26,28 +26,29 @@ export type Draft = { text: string; attachments: PromptAttachment[] };
 const EMPTY: Draft = { text: "", attachments: [] };
 const SAVE_DELAY_MS = 200;
 
-const parseDrafts = (value: unknown): [string, Draft][] => {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) {
-		return [];
+// Drafts are stored as two records by chat: their texts, written as they are
+// typed, and their attachments, written only when those change.
+const entriesOf = (value: unknown): [string, unknown][] =>
+	typeof value === "object" && value !== null && !Array.isArray(value)
+		? Object.entries(value)
+		: [];
+
+const parseDrafts = (texts: unknown, attachments: unknown) => {
+	const drafts = new Map<string, Draft>();
+	for (const [id, text] of entriesOf(texts)) {
+		if (typeof text === "string") drafts.set(id, { text, attachments: [] });
 	}
-	const entries: [string, Draft][] = [];
-	for (const [id, raw] of Object.entries(value)) {
-		if (typeof raw !== "object" || raw === null || Array.isArray(raw)) continue;
-		const text = "text" in raw && typeof raw.text === "string" ? raw.text : "";
-		const rawAttachments =
-			"attachments" in raw && Array.isArray(raw.attachments)
-				? raw.attachments
-				: [];
-		const attachments: PromptAttachment[] = [];
-		for (const item of rawAttachments) {
-			const parsed = promptAttachment.safeParse(item);
-			if (parsed.success) attachments.push(parsed.data);
+	for (const [id, list] of entriesOf(attachments)) {
+		if (!Array.isArray(list)) continue;
+		const parsed: PromptAttachment[] = [];
+		for (const item of list) {
+			const one = promptAttachment.safeParse(item);
+			if (one.success) parsed.push(one.data);
 		}
-		if (text !== "" || attachments.length > 0) {
-			entries.push([id, { text, attachments }]);
-		}
+		if (parsed.length === 0) continue;
+		drafts.set(id, { text: drafts.get(id)?.text ?? "", attachments: parsed });
 	}
-	return entries;
+	return drafts;
 };
 
 // An image pasted into the prompt, as the prompt carries it.
@@ -87,25 +88,50 @@ export const createComposer = ({
 }: ComposerOptions) => {
 	const drafts = new SvelteMap<string, Draft>();
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	// The attachments last stored, by chat. Typing keeps a draft's
+	// attachments the same array, so only a change to them stores their
+	// images again.
+	let storedAttachments = new Map<string, readonly PromptAttachment[]>();
 	const saveDraftsNow = () => {
 		clearTimeout(saveTimer);
 		saveTimer = undefined;
-		const nonEmpty = Object.fromEntries(
-			[...drafts].filter(
-				([, value]) => value.text !== "" || value.attachments.length > 0,
-			),
-		);
+		const texts: Record<string, string> = {};
+		const attachments = new Map<string, readonly PromptAttachment[]>();
+		for (const [id, value] of drafts) {
+			if (value.text !== "") texts[id] = value.text;
+			if (value.attachments.length > 0) attachments.set(id, value.attachments);
+		}
 		panel.storage
-			.set("drafts", Object.keys(nonEmpty).length === 0 ? undefined : nonEmpty)
+			.set("drafts", Object.keys(texts).length === 0 ? undefined : texts)
+			.catch(failed);
+		const same =
+			attachments.size === storedAttachments.size &&
+			[...attachments].every(
+				([id, value]) => storedAttachments.get(id) === value,
+			);
+		if (same) return;
+		storedAttachments = attachments;
+		panel.storage
+			.set(
+				"draftAttachments",
+				attachments.size === 0 ? undefined : Object.fromEntries(attachments),
+			)
 			.catch(failed);
 	};
 	const scheduleSaveDrafts = () => {
 		clearTimeout(saveTimer);
 		saveTimer = setTimeout(saveDraftsNow, SAVE_DELAY_MS);
 	};
-	void panel.storage.get("drafts").then((stored) => {
-		for (const [id, restored] of parseDrafts(stored)) {
-			if (!drafts.has(id)) drafts.set(id, restored);
+	void Promise.all([
+		panel.storage.get("drafts"),
+		panel.storage.get("draftAttachments"),
+	]).then(([texts, attachments]) => {
+		const restored = parseDrafts(texts, attachments);
+		storedAttachments = new Map(
+			[...restored].map(([id, { attachments }]) => [id, attachments]),
+		);
+		for (const [id, draft] of restored) {
+			if (!drafts.has(id)) drafts.set(id, draft);
 		}
 	}, failed);
 	onDestroy(() => {

@@ -40,6 +40,8 @@ type SwitcherOptions = {
 	go(place: Place): void;
 	clearError(worktree: string): void;
 	markRead(worktree: string): void;
+	// Moves focus into the grid on screen.
+	enterDock(): void;
 };
 
 export { NUMBERED, rowKey };
@@ -59,6 +61,7 @@ export const createSwitcher = ({
 	go,
 	clearError,
 	markRead,
+	enterDock,
 }: SwitcherOptions) => {
 	let mode = $state<SwitchMode>();
 	let filtering = $state(false);
@@ -123,13 +126,18 @@ export const createSwitcher = ({
 			isHere,
 		);
 
-	const hide = () => {
-		if (mode === undefined) return;
+	// Closes the overlay; gives what had focus before it.
+	const close = () => {
+		const back = returnFocus;
 		mode = undefined;
 		filtering = false;
 		query = "";
-		returnFocus?.focus();
 		returnFocus = undefined;
+		return back;
+	};
+	const hide = () => {
+		if (mode === undefined) return;
+		close()?.focus();
 	};
 
 	const setMode = (next: SwitchMode) => {
@@ -144,12 +152,15 @@ export const createSwitcher = ({
 	const openRow = (index: number) => {
 		const row = rows[index]?.row;
 		if (row === undefined) return;
-		hide();
+		close();
 		go(
 			row.worktree === undefined
 				? { project: row.project.id }
 				: { project: row.project.id, worktree: row.worktree.id },
 		);
+		// Into the grid it shows, once that is on screen: what had focus may be
+		// in the grid just left, now hidden, or nowhere at all.
+		void tick().then(enterDock);
 	};
 
 	const dismissRow = (index: number) => {
