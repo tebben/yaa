@@ -10,6 +10,7 @@ Decision:
 - The pre-push hook asks the same script, so a push checks what CI will.
 - Static checks, tests, smoke and the package build run as parallel jobs. One `check` job waits for them and is what branch protection requires; a job skipped as not needed counts as passed.
 - Pull requests build only the AppImage, the package the smoke test runs. `main` and releases build all three.
+- A release commit on `main` ("chore: release X.Y.Z", from release-please's pull request) skips the package build and the smoke test in `check.yml`: `release.yml` builds the tag's packages and runs the smoke test against its AppImage. Decided 2026-12-10; it was built twice before.
 
 Rejected: running everything on every pull request, which is what made CI slow; a third-party paths action, when a short script can be shared with the hook.
 
