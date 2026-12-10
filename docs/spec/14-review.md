@@ -66,7 +66,7 @@ Core's `yaa` MCP server (`docs/decisions/0079-agent-tools-over-mcp.md`) has thes
 | `review_set_reading_order` | sets a suggested reading order through the changed files, riskiest first, with one line on what each file does |
 | `review_draft_reply` | drafts a reply or fix for a reviewer's thread, for the user to approve before anything is posted or changed |
 
-None of them posts to the host or changes files. An anchor the agent gives is checked against the base diff and the worktree's files; one that names no lines there is refused with why, so the agent can fix it.
+None of them posts to the host or changes files. What a second opinion's chat calls them with is signed with its agent, and its summary is kept apart from the review's, whichever chat is working. An anchor the agent gives is checked against the base diff and the worktree's files; one that names no lines there is refused with why, so the agent can fix it.
 
 ### The review panel
 
