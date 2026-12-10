@@ -12,8 +12,15 @@ import type { CoreClient } from "../core-connection.ts";
 // together when the view closes or hot-reloads.
 export const createTracking = () => {
 	const registered = new Set<Disposable>();
+	let disposed = false;
 	return {
+		// What is tracked once its owner is gone, as a watch started when a
+		// lookup answers late, ends at once.
 		track(disposable: Disposable): Disposable {
+			if (disposed) {
+				disposable.dispose();
+				return { dispose() {} };
+			}
 			registered.add(disposable);
 			return {
 				dispose() {
@@ -22,6 +29,7 @@ export const createTracking = () => {
 			};
 		},
 		dispose() {
+			disposed = true;
 			for (const disposable of registered) disposable.dispose();
 			registered.clear();
 		},
