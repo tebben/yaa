@@ -72,11 +72,11 @@ describe("the worktree switcher's rows", () => {
 			["token", "waiting"],
 			["spec", "waiting"],
 			["queue", "waiting"],
-			["footer", "waiting"],
 			["hooks", "running"],
 			["tables", "running"],
 			["main", "recent"],
 			["api-main", "recent"],
+			["footer", "recent"],
 			["here", "here"],
 		]);
 	});
@@ -116,7 +116,7 @@ describe("the worktree switcher's rows", () => {
 			{
 				id: "api",
 				state: "attention",
-				summary: "2 waiting, 1 running",
+				summary: "1 waiting, 1 running",
 				reason: "feat/token: Allow Bash?",
 			},
 			{
@@ -157,16 +157,15 @@ describe("what waits on you", () => {
 	it("counts waiting worktrees but yours, with the most urgent state", () => {
 		const all = [...yaa.worktrees, ...api.worktrees];
 		expect(waiting(all, states, "here")).toEqual({
-			count: 4,
-			state: "attention",
-		});
-		expect(waiting(all, states, "token")).toEqual({
 			count: 3,
 			state: "attention",
 		});
+		expect(waiting(all, states, "token")).toEqual({
+			count: 2,
+			state: "attention",
+		});
 		expect(waiting(api.worktrees, { footer: "done" }, undefined)).toEqual({
-			count: 1,
-			state: "done",
+			count: 0,
 		});
 		expect(waiting(api.worktrees, { hooks: "running" }, undefined)).toEqual({
 			count: 0,
