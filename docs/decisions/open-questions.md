@@ -6,6 +6,7 @@ Each open question becomes a spike or a decision file in this folder. When one i
 
 - **Workflow format:** declarative YAML or JSON with a service-call escape hatch (proposed), or TypeScript. Decide before the workflows plugin starts.
 - **Unattended runs:** which steps may be `auto` without a human, in particular push and MR creation. The proposed guardrails are in `docs/spec/10-workflows.md`.
+- **SSH projects:** an SSH transport in core or a remote worker. The spike proposes the transport (`0119-ssh-projects.md`); it waits for agreement because it changes the architecture.
 - **Other platforms:** when macOS and Windows builds start, and who tests them.
 - **Reviews** (`docs/spec/14-review.md`):
   - Whether a review keeps rounds (what was published when, and what the next review changed), or only the latest state with a published link per finding.
