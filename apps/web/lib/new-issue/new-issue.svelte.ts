@@ -203,8 +203,10 @@ export const createNewIssue = ({
 	const restore = (unsent: UnsentIssue) => {
 		title = unsent.title;
 		body = unsent.body;
-		split = unsent.body !== "";
+		// A drafted issue stays apart, so Back to my note is there.
+		split = unsent.body !== "" || unsent.note !== null;
 		note = unsent.note;
+		draftedBy = unsent.draftedBy ?? undefined;
 		quote = unsent.quote;
 		labels = unsent.labels;
 		assignee = unsent.assignee;
@@ -293,6 +295,7 @@ export const createNewIssue = ({
 					title,
 					body,
 					note,
+					draftedBy: draftedBy ?? null,
 					quote,
 					labels: [...labels],
 					assignee,
@@ -429,6 +432,12 @@ export const createNewIssue = ({
 		} finally {
 			if (draft === drafts) drafting = undefined;
 		}
+	};
+
+	// Stops the draft under way, whose reply is then ignored.
+	const stopDraft = () => {
+		drafts += 1;
+		drafting = undefined;
 	};
 
 	// Creates the issue in the project's tracker; the next one starts from its
@@ -703,14 +712,11 @@ export const createNewIssue = ({
 			return draftedBy;
 		},
 		draft,
+		stopDraft,
 		// Esc: stops a draft, else closes the form keeping what it holds.
 		back() {
-			if (drafting !== undefined) {
-				drafts += 1;
-				drafting = undefined;
-				return;
-			}
-			putAway();
+			if (drafting !== undefined) stopDraft();
+			else putAway();
 		},
 		close: putAway,
 		discard() {

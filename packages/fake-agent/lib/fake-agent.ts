@@ -21,6 +21,7 @@ import { imagesTurn } from "../turns/images.ts";
 import {
 	issueChangeTurn,
 	issueDecidedTurn,
+	issueFormDraftTurn,
 	issuesTurn,
 } from "../turns/issues.ts";
 import { markdownTurn } from "../turns/markdown.ts";
@@ -80,6 +81,7 @@ const scripts: readonly TurnScript[] = [
 	issuesTurn,
 	issueChangeTurn,
 	issueDecidedTurn,
+	issueFormDraftTurn,
 ];
 
 const promptText = (prompt: PromptRequest["prompt"]) => {

@@ -452,8 +452,9 @@ describe("new issue store", () => {
 		expect(store.get("p")).toEqual({ unsent: null, remembered: null });
 		store.keep("p", {
 			title: "Crash",
-			body: "",
-			note: null,
+			body: "## Problem",
+			note: "it crashes",
+			draftedBy: "fake-large",
 			quote: "",
 			labels: ["bug"],
 			assignee: null,
@@ -467,8 +468,9 @@ describe("new issue store", () => {
 		expect(store.get("p")).toEqual({
 			unsent: {
 				title: "Crash",
-				body: "",
-				note: null,
+				body: "## Problem",
+				note: "it crashes",
+				draftedBy: "fake-large",
 				quote: "",
 				labels: ["bug"],
 				assignee: null,

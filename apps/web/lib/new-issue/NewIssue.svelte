@@ -38,7 +38,7 @@ let {
 		}}
 	>
 		<div
-			class="flex h-fit max-h-[calc(100vh_-_2_*_var(--spacing-palette-offset))] w-new-issue max-w-[calc(100vw_-_2_*_var(--spacing-modal-inset))] flex-col overflow-y-auto rounded-overlay border border-border-strong bg-overlay shadow-overlay"
+			class="flex h-fit max-h-[calc(100vh_-_2_*_var(--spacing-palette-offset))] w-new-issue max-w-[calc(100vw_-_2_*_var(--spacing-modal-inset))] flex-col overflow-hidden rounded-overlay border border-border-strong bg-overlay shadow-overlay"
 			role="dialog"
 			aria-modal="true"
 			aria-label="New issue"
@@ -61,17 +61,20 @@ let {
 			{:else if form.tracker.kind === "failed"}
 				<p class="px-3 py-4 text-state-error">{form.tracker.message}</p>
 			{:else}
-				<NewIssueText {form} />
-				<NewIssueQuote {form} />
-				<NewIssueFacts {form} />
-				<NewIssueNotes
-					{form}
-					{copy}
-					signIn={() => {
-						form.close();
-						openSettings("connectors");
-					}}
-				/>
+				<!-- A form taller than the window scrolls between its chips and its foot. -->
+				<div class="flex min-h-0 flex-col overflow-y-auto">
+					<NewIssueText {form} />
+					<NewIssueQuote {form} />
+					<NewIssueFacts {form} />
+					<NewIssueNotes
+						{form}
+						{copy}
+						signIn={() => {
+							form.close();
+							openSettings("connectors");
+						}}
+					/>
+				</div>
 				<NewIssueFoot {form} {agents} {keys} />
 			{/if}
 		</div>

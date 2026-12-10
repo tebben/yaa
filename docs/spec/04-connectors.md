@@ -65,7 +65,7 @@ An issue in the tracker's overview opens its details in a modal over the overvie
 
 ## New issue
 
-Lands in: M4 (proposed, `docs/decisions/0118-new-issue.md`).
+Lands in: M4 (`docs/decisions/0118-new-issue.md`).
 
 New issue creates an issue in the project's tracker, typed by the user, drafted by a model, or drafted by an agent in a chat. One form serves GitHub, GitLab and Jira; the rows that differ come from the connector's `createFields`. The chat's issue draft card is in `05-agents-chat.md`. Both end in Create or Create and start worktree, which opens the naming step for the new issue, as a worktree from an issue does (`02-worktrees.md`). The board is `docs/design/mockups/NewIssue.png`.
 
@@ -92,7 +92,7 @@ New issue creates an issue in the project's tracker, typed by the user, drafted 
 
 - Draft with AI (Ctrl G) turns the typed line, and any quote, into a title and a markdown body through a one-shot in core, with the project's issue model and prompt (`05-agents-chat.md`). Core adds below the prompt: the note, the quote (which the body keeps as it is, so the model refers to it rather than repeat it), the repository's labels, the similar issues, the repository's issue templates where the project allows them, and the format of the reply.
 - The labels come only from the repository's existing ones; core drops any other the model names.
-- While it drafts the form stays usable. Esc stops the draft, not the form. A field the user typed in is never overwritten; only empty ones are filled. Back to my note restores the original line.
+- While it drafts the form stays usable, and the Draft with AI button reads "Drafting… Stop". Esc or the button stops the draft, not the form. A field the user typed in is never overwritten; only empty ones are filled. Back to my note restores the original line.
 - Without a model, Draft with AI opens the model picker once; the pick is saved as `generate.issueModel`. Typing and creating need no model (`docs/decisions/0061-generated-text.md`).
 - The one-shot runs in a scratch folder without the repository (`05-agents-chat.md`), so it drafts from what the form gives it. An issue that needs the code read is drafted in a chat.
 
