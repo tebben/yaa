@@ -1,4 +1,5 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { createTicket } from "./ticket.svelte.ts";
 
 // The ticket the worktree was started from, with what only a worktree has:
@@ -41,15 +42,12 @@ export const createTicketPanel = (panel: PanelContext) => {
 		}
 	};
 
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		"jira.ticket.send": () => void send(),
 		"jira.ticket.open": ticket.open,
 		"jira.ticket.comment": ticket.postComment,
 		"jira.ticket.refresh": ticket.refresh,
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		panel.commands.register(command, run);
-	}
+	});
 
 	return {
 		ticket,

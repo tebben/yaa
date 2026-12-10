@@ -27,13 +27,13 @@ import { type AcpSession, openAcpSession } from "./acp-session.ts";
 import type { SessionOpening } from "./agent-context.ts";
 import type { AgentLaunch } from "./agent-launch.ts";
 import { type AgentProcess, startAgentProcess } from "./agent-process.ts";
+import type { ModelOption } from "./match-model.ts";
 import { createPromptQueue } from "./prompt-queue.ts";
 import {
 	type ConfigOptionLike,
 	resolveEffortOption,
 	type ThinkingIntent,
 } from "./resolve-effort.ts";
-import type { ModelOption } from "./resolve-target.ts";
 import {
 	gone,
 	turnUnderWay,

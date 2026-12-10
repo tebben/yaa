@@ -24,18 +24,7 @@ export const activate: PluginBackend["activate"] = ({
 	};
 
 	providers.register("antigravity", {
-		async detect() {
-			const path = await programs.find("agy");
-			if (path === undefined) return { installed: false, problem: MISSING };
-			const { code, stdout, stderr } = await programs.run(path, ["--version"]);
-			const version = parseVersion(stdout);
-			return code === 0 && version !== undefined
-				? { installed: true, version }
-				: {
-						installed: false,
-						problem: `\`${path} --version\` failed: ${stderr || stdout}`,
-					};
-		},
+		detect: () => programs.detect("agy", { parseVersion, missing: MISSING }),
 		// The CLI has no fast command that reports its sign-in. Signed out, it
 		// refuses the session with ACP's auth_required, which core turns into
 		// how to sign in.

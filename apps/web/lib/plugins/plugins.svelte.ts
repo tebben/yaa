@@ -833,6 +833,7 @@ export const createPlugins = ({
 						connectors: connectorsList,
 						commands: viewCommands,
 						keysFor,
+						runCommand,
 						lists,
 						pick: (source) => {
 							if (

@@ -18,14 +18,14 @@ Source: `docs/spec/13-repo-conventions.md`. Follow the `svelte-core-bestpractice
 - Text that names a control sits in the control, in its `<label>`, or in its list row (`.yaa-row` or `navRow`, with `navPrimary` on the control), so a flash jump to the text lands on the control.
 
 ## Size
-A `.svelte` file over about 150 lines, or a `<script>` over about 40, is a prompt to split. `lint:svelte-size` warns; it does not fail.
+A `.svelte` file over about 150 lines, or a `<script>` over about 40, is a prompt to split. `lint:svelte-size` warns at those, and fails a file over 300 lines.
 
 ## What the checks enforce
 | Rule | Check |
 | --- | --- |
 | Components never import the transport client | `lint:boundaries`, `svelte-no-transport` |
 | Pure `.ts` never imports `.svelte` | `lint:boundaries`, `pure-ts-no-svelte` |
-| Size trigger | `lint:svelte-size` (warning) |
+| Size trigger | `lint:svelte-size` (warning; fails over 300 lines) |
 | Types in `.svelte` | `svelte-check` in `typecheck` |
 | No `any`, no `!`, unexplained suppressions | Biome in `lint`, inside `.svelte` too |
 | No Bits UI outside `packages/ui` | `lint` (Biome `noRestrictedImports`) |
