@@ -24,8 +24,13 @@ export type CoreProcess = {
 	// Called after the core exited and a new one was forked, so every open
 	// page can be given a port to it.
 	onRestart(listener: () => void): void;
-	stop(): void;
+	// Ends the core; settles once it has exited, which ends the programs it
+	// started, or after STOP_WAIT_MS.
+	stop(): Promise<void>;
 };
+
+// How long quitting waits for the core to end what it started.
+const STOP_WAIT_MS = 5000;
 
 type StartOptions = {
 	entry: string;
@@ -232,7 +237,16 @@ export const startCoreProcess = ({
 		},
 		stop() {
 			stopping = true;
-			child?.kill();
+			const running = child;
+			if (running?.pid === undefined) return Promise.resolve();
+			return new Promise<void>((resolve) => {
+				const waited = setTimeout(resolve, STOP_WAIT_MS);
+				running.once("exit", () => {
+					clearTimeout(waited);
+					resolve();
+				});
+				running.kill();
+			});
 		},
 	};
 };

@@ -196,6 +196,43 @@ describe("protocol", () => {
 		expect(otherTicks).toEqual([1, 2]);
 	});
 
+	it("parses an event once for all its listeners, a listener subscribed twice included", async () => {
+		let parses = 0;
+		const counted = defineProtocol({
+			requests: { ping: { params: z.object({}), result: z.object({}) } },
+			events: {
+				tick: z.object({ n: z.number() }).transform((payload) => {
+					parses += 1;
+					return payload;
+				}),
+			},
+		});
+		const server = createServer(
+			counted,
+			{ ping: () => ({}) },
+			{
+				onError: vi.fn(),
+			},
+		);
+		const client = createClient(counted);
+		const [clientEnd, serverEnd] = createPortPair();
+		server.connect(serverEnd);
+		client.attach(clientEnd);
+		const ticks: number[] = [];
+		const listener = ({ n }: { n: number }) => ticks.push(n);
+		client.subscribe("tick", listener);
+		const second = client.subscribe("tick", listener);
+		client.subscribe("tick", ({ n }) => ticks.push(n * 10));
+		await client.request("ping", {});
+		server.emit("tick", { n: 1 });
+		await client.request("ping", {});
+		second.dispose();
+		server.emit("tick", { n: 2 });
+		await client.request("ping", {});
+		expect(ticks).toEqual([1, 1, 10, 2, 20]);
+		expect(parses).toBe(2);
+	});
+
 	it("rejects pending requests when the port closes, then resumes on a new port", async () => {
 		const { server, connect } = setup();
 		const { client, clientEnd } = connect();

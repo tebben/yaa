@@ -22,7 +22,7 @@ import type {
 	PanelContext,
 	SessionNews,
 } from "@yaa/plugin-api/ui";
-import { createStoredDraft } from "@yaa/ui";
+import { coalesce, createStoredDraft } from "@yaa/ui";
 import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import {
@@ -157,10 +157,11 @@ export const createReviewPanel = (panel: PanelContext) => {
 		}
 	};
 
-	const readOrder = () =>
-		panel.git.branchChanges().then((changes) => {
-			fileOrder = changes.files.map(({ path }) => path);
-		}, fail);
+	// One at a time, so an older answer never lands after a newer one.
+	const readOrder = coalesce(async () => {
+		const changes = await panel.git.branchChanges();
+		fileOrder = changes.files.map(({ path }) => path);
+	}, fail);
 	// A command can run as the palette opens the panel, before either has
 	// answered.
 	const { promise: reviewRead, resolve: readReview } =
@@ -233,9 +234,15 @@ export const createReviewPanel = (panel: PanelContext) => {
 	void panel.agents.providers().then((found) => {
 		providers = found;
 	}, fail);
-	// Reviewers' comments come in as the panel opens.
+	// Reviewers' comments come in as the panel opens, and again once the
+	// request has new commits; other changes to the review leave them be.
+	const requestAt = $derived(
+		review?.request == null
+			? undefined
+			: `${review.request.number}@${review.request.headSha}`,
+	);
 	$effect(() => {
-		if (review?.request == null) return;
+		if (requestAt === undefined) return;
 		panel.review.syncComments().catch(fail);
 	});
 
