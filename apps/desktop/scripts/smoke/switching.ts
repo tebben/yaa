@@ -6,7 +6,7 @@ import { type Connection, evaluate } from "../cdp.ts";
 import { keyOf } from "../key.ts";
 import { frameGapsDuring, keyToPaintMs } from "../measure.ts";
 import { ALT, CHAT, SETTLED, startAgent } from "./chat.ts";
-import { editorShows, editorTab, QUICK_OPEN } from "./editor.ts";
+import { editorShows, editorTab, quickOpen } from "./editor.ts";
 import {
 	clickElement,
 	ENTER,
@@ -136,17 +136,7 @@ export const openWorktreeTabsAndTerminals = async (
 		`document.activeElement?.closest(".monaco-diff-editor .modified") && !${editorTab("git-smoke.txt")}?.closest(".italic")`,
 	);
 
-	await press(page, QUICK_OPEN);
-	await waitFor(
-		page,
-		`document.activeElement === document.querySelector('[role="dialog"][aria-label="Go to file"] input')`,
-	);
-	await type(page, "stream-one");
-	await waitFor(
-		page,
-		`document.querySelector('[role="option"]')?.textContent.includes("stream-one.ts")`,
-	);
-	await press(page, ENTER);
+	await quickOpen(page, "stream-one", "stream-one.ts");
 	await waitFor(
 		page,
 		`${editorTab("stream-one.ts")} && ${editorShows("streamOne")} && document.activeElement?.closest(".monaco-editor")`,
@@ -156,17 +146,7 @@ export const openWorktreeTabsAndTerminals = async (
 	await press(page, keyOf("k"));
 	await waitFor(page, `!${editorTab("stream-one.ts")}?.closest(".italic")`);
 
-	await press(page, QUICK_OPEN);
-	await waitFor(
-		page,
-		`document.activeElement === document.querySelector('[role="dialog"][aria-label="Go to file"] input')`,
-	);
-	await type(page, "stream-two");
-	await waitFor(
-		page,
-		`document.querySelector('[role="option"]')?.textContent.includes("stream-two.ts")`,
-	);
-	await press(page, ENTER);
+	await quickOpen(page, "stream-two", "stream-two.ts");
 	await waitFor(
 		page,
 		`${editorTab("stream-two.ts")} && ${editorShows("streamTwo")}`,

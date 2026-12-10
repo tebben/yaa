@@ -47,6 +47,25 @@ export const VIM_COMMAND: Key = {
 };
 export const VIM_PROMPT = `document.activeElement?.closest(".vim")`;
 
+// Quick open: types `query` and opens the first match, once it is `file`.
+export const quickOpen = async (
+	page: Connection,
+	query: string,
+	file: string,
+) => {
+	await press(page, QUICK_OPEN);
+	await waitFor(
+		page,
+		`document.activeElement === document.querySelector('[role="dialog"][aria-label="Go to file"] input')`,
+	);
+	await type(page, query);
+	await waitFor(
+		page,
+		`document.querySelector('[role="option"]')?.textContent.includes(${JSON.stringify(file)})`,
+	);
+	await press(page, ENTER);
+};
+
 // A click in the files panel previews a file; Enter moves into the editor,
 // where / searches in the file and vim keys type into it and save it; quick
 // open opens another, which the files tree then selects.
@@ -75,17 +94,7 @@ export const useEditor = async (page: Connection, repo: string) => {
 			? true
 			: undefined,
 	);
-	await press(page, QUICK_OPEN);
-	await waitFor(
-		page,
-		`document.activeElement === document.querySelector('[role="dialog"][aria-label="Go to file"] input')`,
-	);
-	await type(page, "second");
-	await waitFor(
-		page,
-		`document.querySelector('[role="option"]')?.textContent.includes("second.ts")`,
-	);
-	await press(page, ENTER);
+	await quickOpen(page, "second", "second.ts");
 	await waitFor(page, editorShows("second"));
 	await waitFor(page, editorTab("first.ts"));
 	// The files tree selects the file the editor came to show.
