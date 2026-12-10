@@ -1,4 +1,5 @@
 import { type Client, createClient } from "@yaa/contracts/client";
+import { CRASH_LIMIT, recordCrash } from "@yaa/contracts/crash-budget";
 import { errorData, type Logger, type LogRecord } from "@yaa/contracts/log";
 import {
 	type PluginCoreProtocol,
@@ -14,7 +15,6 @@ import {
 	createServer,
 	type Handlers,
 } from "@yaa/contracts/server";
-import { CRASH_LIMIT, recordCrash } from "./crash-budget.ts";
 
 export type PluginHostClient = Client<PluginHostProtocol>;
 

@@ -1,14 +1,12 @@
 import type { ConnectorCallResult } from "@yaa/contracts/connectors";
+import { CRASH_LIMIT } from "@yaa/contracts/crash-budget";
 import { createLogger } from "@yaa/contracts/log";
 import { createPortPair } from "@yaa/contracts/port-pair";
 import { describe, expect, it } from "vitest";
 import {
-	CRASH_LIMIT,
-	CRASH_WINDOW_MS,
 	createPluginHostSupervisor,
 	manifestChanges,
 	type PluginFolder,
-	recordCrash,
 	resolvePlugins,
 	resolveSinglePlugin,
 } from "../plugins.ts";
@@ -90,27 +88,6 @@ describe("resolvePlugins", () => {
 			0,
 			"when",
 		]);
-	});
-});
-
-describe("recordCrash", () => {
-	it("uses up the budget with the limit's crash inside the window", () => {
-		let crashes: number[] = [];
-		for (let crash = 1; crash < CRASH_LIMIT; crash++) {
-			const result = recordCrash(crashes, crash * 1000);
-			expect(result.exhausted).toBe(false);
-			crashes = result.crashes;
-		}
-		expect(recordCrash(crashes, CRASH_LIMIT * 1000).exhausted).toBe(true);
-	});
-
-	it("forgets crashes older than the window", () => {
-		const old = Array.from({ length: CRASH_LIMIT - 1 }, (_, index) => index);
-		const result = recordCrash(old, CRASH_WINDOW_MS + CRASH_LIMIT);
-		expect(result).toEqual({
-			crashes: [CRASH_WINDOW_MS + CRASH_LIMIT],
-			exhausted: false,
-		});
 	});
 });
 
