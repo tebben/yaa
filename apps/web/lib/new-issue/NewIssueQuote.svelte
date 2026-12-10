@@ -2,11 +2,13 @@
 import Link from "@lucide/svelte/icons/link";
 import X from "@lucide/svelte/icons/x";
 import { Icon, IconButton } from "@yaa/ui";
+import { quoteShown } from "./issue-form.ts";
 import type { NewIssueController } from "./new-issue.svelte.ts";
 
 // The quote under the typed text, as the issue will have it, and whether its
 // code has a permalink.
 let { form }: { form: NewIssueController } = $props();
+const shown = $derived(quoteShown(form.quote));
 </script>
 
 {#if form.quote !== ""}
@@ -16,7 +18,7 @@ let { form }: { form: NewIssueController } = $props();
 		>
 			<pre
 				class="min-w-0 flex-1 overflow-x-auto px-3 py-2 font-mono text-sm text-text-soft"
-			>{form.quote}</pre>
+			>{shown}</pre>
 			<IconButton
 				icon={X}
 				label="Remove the quote"

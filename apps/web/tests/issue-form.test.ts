@@ -12,6 +12,7 @@ import {
 	noteOf,
 	offeredValues,
 	quoteMarkdown,
+	quoteShown,
 	rememberedValues,
 	rereadValues,
 	splitText,
@@ -171,6 +172,12 @@ describe("quoteMarkdown and issueBody", () => {
 		expect(issueBody("Why\n", "> q")).toBe("Why\n\n> q");
 		expect(issueBody("", "> q")).toBe("> q");
 		expect(issueBody("Why", "")).toBe("Why");
+	});
+
+	it("shows the quote's link as its text", () => {
+		expect(quoteShown("> [`a.ts:4`](https://h/x#L4) · abc1234\n> [b](c)")).toBe(
+			"> `a.ts:4` · abc1234\n> [b](c)",
+		);
 	});
 });
 

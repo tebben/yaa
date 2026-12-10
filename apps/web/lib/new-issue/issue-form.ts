@@ -99,6 +99,11 @@ export const quoteMarkdown = (quote: NewIssueQuote, link: QuoteLink) => {
 export const issueBody = (body: string, quote: string) =>
 	[body.trimEnd(), quote].filter((part) => part !== "").join("\n\n");
 
+// The quote as the form shows it: its first line's link as the link's text,
+// since the line under the quote says where it goes.
+export const quoteShown = (quote: string) =>
+	quote.replace(/^> \[(.*)\]\([^)\s]*\)/, "> $1");
+
 const offers = (field: CreateField, value: CreateFieldValue) => {
 	if (field.kind === "choice") {
 		return field.options.some(({ id }) => id === value);

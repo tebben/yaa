@@ -11,6 +11,7 @@ export {
 	noteOf,
 	offeredValues,
 	quoteMarkdown,
+	quoteShown,
 	rememberedValues,
 	rereadValues,
 	splitText,
