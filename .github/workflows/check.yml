@@ -41,6 +41,9 @@ jobs:
       tests: ${{ steps.changes.outputs.tests }}
       smoke: ${{ steps.changes.outputs.smoke }}
       package: ${{ steps.changes.outputs.package }}
+      # Merging release-please's pull request: release.yml packages the tag
+      # and runs the smoke test against it, so this run does neither.
+      release: "${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: release ') }}"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -88,7 +91,7 @@ jobs:
   # AppImage, which covers this one.
   smoke:
     needs: changes
-    if: needs.changes.outputs.smoke == 'true' && needs.changes.outputs.package != 'true'
+    if: needs.changes.outputs.smoke == 'true' && needs.changes.outputs.package != 'true' && needs.changes.outputs.release != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -111,7 +114,7 @@ jobs:
   # main builds them all, so a release finds them working.
   package:
     needs: changes
-    if: needs.changes.outputs.package == 'true'
+    if: needs.changes.outputs.package == 'true' && needs.changes.outputs.release != 'true'
     # The build container may need pushing.
     permissions:
       contents: read

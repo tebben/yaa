@@ -105,6 +105,7 @@ app.whenReady().then(() => {
 	const environment = childEnvironment({
 		own: process.env,
 		packaged: app.isPackaged,
+		stored: join(app.getPath("userData"), "login-environment.json"),
 		log: (record) => core.log(record),
 	});
 	const updater = createUpdater({
