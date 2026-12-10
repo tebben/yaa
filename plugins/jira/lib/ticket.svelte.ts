@@ -1,9 +1,8 @@
-import { errorMessage } from "@yaa/contracts/errors";
 import type { IssueTrackerMatch } from "@yaa/contracts/issue-tracker";
 import { type JiraUser, jiraProtocol } from "@yaa/contracts/jira";
-import type { Disposable, ResultOut } from "@yaa/contracts/protocol";
-import type { CheckoutContext, TypedCacheSnapshot } from "@yaa/plugin-api/ui";
-import { type Absence, absenceOf } from "@yaa/ui";
+import type { ResultOut } from "@yaa/contracts/protocol";
+import type { CheckoutContext } from "@yaa/plugin-api/ui";
+import { createTrackedIssue } from "@yaa/ui";
 
 type Read = ResultOut<typeof jiraProtocol, "issues.get">;
 
@@ -19,10 +18,24 @@ export const createTicket = (
 	project: string,
 	key: string | undefined,
 ) => {
-	let match = $state.raw<IssueTrackerMatch | undefined | null>(null);
-	let snapshot = $state.raw<TypedCacheSnapshot<Read>>();
-	let busy = $state(false);
-	let problem = $state<string>();
+	const tracked = createTrackedIssue<Read["issue"]>({
+		connectors: context.connectors,
+		project,
+		key,
+		watch: (found, key, listener) =>
+			context.connectors.watch(
+				{
+					connector: found.connector,
+					repository: found.repo.fullPath,
+					resource: `ticket/${key}`,
+					protocol: jiraProtocol,
+					method: "issues.get",
+					params: { repo: found.repo, key },
+					priority: "active",
+				},
+				listener,
+			),
+	});
 	let comment = $state("");
 	let assigning = $state(false);
 	let query = $state("");
@@ -31,62 +44,14 @@ export const createTicket = (
 	let title = $state("");
 	let priorities = $state.raw<readonly string[]>();
 	let searching: ReturnType<typeof setTimeout> | undefined;
-	let watching: (Disposable & { refresh(): Promise<void> }) | undefined;
 
-	const fail = (reason: unknown) => {
-		problem = errorMessage(reason);
-	};
-
-	const tracking = context.connectors.watchIssueTracker(project, (found) => {
-		match = found;
-		watching?.dispose();
-		watching = undefined;
-		snapshot = undefined;
-		if (!found || key === undefined) return;
-		watching = context.connectors.watch(
-			{
-				connector: found.connector,
-				repository: found.repo.fullPath,
-				resource: `ticket/${key}`,
-				protocol: jiraProtocol,
-				method: "issues.get",
-				params: { repo: found.repo, key },
-				priority: "active",
-			},
-			(next) => {
-				snapshot = next;
-			},
-		);
-	});
-
-	const ticket = $derived(snapshot?.data?.issue);
-	const absence = $derived<Absence | undefined>(
-		key === undefined ? { kind: "no-issue" } : absenceOf(match, snapshot),
-	);
+	const ticket = $derived(tracked.issue);
 
 	const client = (found: IssueTrackerMatch) =>
 		context.connectors.client(found.connector, jiraProtocol);
 
-	// A change at Jira, then the cache's entries of the site read anew, so
-	// every view of the ticket and the overview show it.
-	const change = async (
-		action: (found: IssueTrackerMatch, key: string) => Promise<void>,
-	) => {
-		if (busy || !match || !ticket) return;
-		busy = true;
-		problem = undefined;
-		try {
-			await action(match, ticket.key);
-			await context.connectors.invalidate(match.connector, match.repo.fullPath);
-		} catch (reason) {
-			fail(reason);
-		} finally {
-			busy = false;
-		}
-	};
-
 	const postComment = () =>
-		change(async (found, key) => {
+		tracked.change(async (found, key) => {
 			if (comment.trim() === "") return;
 			await client(found).request("jira.comment", {
 				key,
@@ -95,49 +60,49 @@ export const createTicket = (
 			comment = "";
 		});
 	const moveTo = (transitionId: string) =>
-		change(async (found, key) => {
+		tracked.change(async (found, key) => {
 			await client(found).request("jira.transition", { key, transitionId });
 		});
 	const assign = (accountId: string | null) =>
-		change(async (found, key) => {
+		tracked.change(async (found, key) => {
 			await client(found).request("jira.assign", { key, accountId });
 			assigning = false;
 		});
 	const edit = (fields: { title?: string; priority?: string }) =>
-		change(async (found, key) => {
+		tracked.change(async (found, key) => {
 			await client(found).request("jira.edit", { key, ...fields });
 			editing = false;
 		});
 	const search = (text: string) => {
 		query = text;
 		clearTimeout(searching);
-		if (text.trim() === "" || !match || !ticket) {
+		const found = tracked.match;
+		if (text.trim() === "" || !found || !ticket) {
 			users = [];
 			return;
 		}
-		const { connector } = match;
 		const projectKey = ticket.key.split("-")[0];
 		searching = setTimeout(() => {
-			context.connectors
-				.client(connector, jiraProtocol)
+			client(found)
 				.request("jira.searchUsers", {
 					query: text.trim(),
 					...(projectKey === undefined ? {} : { projectKey }),
 				})
-				.then(({ users: found }) => {
-					if (query === text) users = found;
-				}, fail);
+				.then(({ users: matching }) => {
+					if (query === text) users = matching;
+				}, tracked.fail);
 		}, SEARCH_DELAY);
 	};
 	// The priorities the ticket's screen allows, read when the picker first
 	// opens; undefined until then.
 	const loadPriorities = () => {
-		if (!match || !ticket || priorities !== undefined) return;
-		client(match)
+		const found = tracked.match;
+		if (!found || !ticket || priorities !== undefined) return;
+		client(found)
 			.request("jira.priorities", { key: ticket.key })
 			.then((result) => {
 				priorities = result.priorities;
-			}, fail);
+			}, tracked.fail);
 	};
 
 	return {
@@ -145,13 +110,13 @@ export const createTicket = (
 			return ticket;
 		},
 		get absence() {
-			return absence;
+			return tracked.absence;
 		},
 		get busy() {
-			return busy;
+			return tracked.busy;
 		},
 		get problem() {
-			return problem;
+			return tracked.problem;
 		},
 		get comment() {
 			return comment;
@@ -207,18 +172,13 @@ export const createTicket = (
 		open() {
 			if (ticket) window.open(ticket.url);
 		},
-		refresh() {
-			watching?.refresh().catch(fail);
-		},
-		fail,
-		clearProblem() {
-			problem = undefined;
-		},
+		refresh: tracked.refresh,
+		fail: tracked.fail,
+		clearProblem: tracked.clearProblem,
 		signIn: () => context.openSettings("connectors"),
 		dispose() {
 			clearTimeout(searching);
-			tracking.dispose();
-			watching?.dispose();
+			tracked.dispose();
 		},
 	};
 };
