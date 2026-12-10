@@ -157,6 +157,25 @@ export const createGitPanel = (panel: PanelContext) => {
 		}
 	};
 	const shownSections = $derived(SHOWN_ORDER.filter(shown));
+	// How many headings tall the list is. Headings stacked at its edges cover
+	// the rows between them, so they stack only while a row fits besides.
+	let listHeadings = $state(Number.POSITIVE_INFINITY);
+	const stacked = $derived(listHeadings >= shownSections.length + 1);
+	const attachList = (element: HTMLElement) => {
+		const detach = rowFocus.attach(element);
+		const resizing = new ResizeObserver(() => {
+			listHeadings =
+				element.clientHeight /
+				Number.parseFloat(
+					getComputedStyle(element).getPropertyValue("--spacing-control"),
+				);
+		});
+		resizing.observe(element);
+		return () => {
+			resizing.disconnect();
+			detach();
+		};
+	};
 
 	const branchChanges = createBranchChanges(panel, unread);
 	// The open annotations on each file, which its rows count.
@@ -545,7 +564,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		get loaded() {
 			return changes !== undefined;
 		},
-		attachList: rowFocus.attach,
+		attachList,
 		attachVirtual: rowFocus.attachVirtual,
 		// The element the sections scroll in.
 		get scroller() {
@@ -555,10 +574,15 @@ export const createGitPanel = (panel: PanelContext) => {
 		// rendered; -1 when it is in another section.
 		kept: rowFocus.keptIn,
 		shown,
-		// A heading's place in the stack of the shown sections' headings.
+		// A heading's place in the stack of the shown sections' headings, and
+		// whether they stack.
 		stack(section: Section) {
 			const top = Math.max(shownSections.indexOf(section), 0);
-			return { top, bottom: Math.max(shownSections.length - 1 - top, 0) };
+			return {
+				top,
+				bottom: Math.max(shownSections.length - 1 - top, 0),
+				stacked,
+			};
 		},
 		count: (section: GitSection) => ofSection(section).length,
 		get hasChanges() {

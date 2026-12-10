@@ -13,6 +13,7 @@ let {
 	open,
 	top = 0,
 	bottom = 0,
+	stacked = true,
 	ontoggle,
 	actions,
 }: {
@@ -22,6 +23,7 @@ let {
 	open: boolean;
 	top?: number;
 	bottom?: number;
+	stacked?: boolean;
 	ontoggle: () => void;
 	actions?: Snippet | undefined;
 } = $props();
@@ -42,7 +44,7 @@ const toggle = async () => {
 
 <div
 	bind:this={header}
-	class={["header", { subsequent: top > 0 }]}
+	class={["header", { stacked, subsequent: top > 0 }]}
 	data-section-header={section}
 	style:--stack-top={top}
 	style:--stack-bottom={bottom}
@@ -67,10 +69,7 @@ const toggle = async () => {
 
 <style>
 .header {
-	position: sticky;
-	top: calc(var(--stack-top) * var(--spacing-control));
-	bottom: calc(var(--stack-bottom) * var(--spacing-control));
-	z-index: calc(10 - var(--stack-top));
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-1);
@@ -80,12 +79,19 @@ const toggle = async () => {
 	background: var(--color-surface);
 }
 
+.stacked {
+	position: sticky;
+	top: calc(var(--stack-top) * var(--spacing-control));
+	bottom: calc(var(--stack-bottom) * var(--spacing-control));
+	z-index: calc(10 - var(--stack-top));
+}
+
 .subsequent {
 	border-top: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
 }
 
 /* Fades scrolling rows before they meet a stacked section heading. */
-.subsequent::before {
+.stacked.subsequent::before {
 	content: "";
 	position: absolute;
 	right: 0;
