@@ -20,10 +20,14 @@ import {
 	type ConnectorAuthStatus,
 	ConnectorError,
 	type ConnectorHost,
+	hostsAuthStatus,
 } from "@yaa/plugin-api";
 import * as z from "zod";
 
-const LOGIN_HOW = "Sign in with `gh auth login` in a terminal.";
+const SIGN_IN = {
+	preferred: "github.com",
+	how: "Sign in with `gh auth login` in a terminal.",
+};
 
 export const parseGhVersion = (stdout: string): string | undefined => {
 	const match = /^gh version ([^\s]+)/m.exec(stdout.trim());
@@ -68,48 +72,30 @@ export const parseGhAuthStatus = (
 					});
 				}
 			}
-			const connected =
-				hosts.find((h) => h.host === "github.com" && h.state === "connected") ??
-				hosts.find((h) => h.state === "connected");
-			if (connected !== undefined) {
-				return {
-					state: "connected",
-					...(connected.account === undefined
-						? {}
-						: { account: connected.account }),
-					hosts,
-				};
-			}
-			return {
-				state: "signed-out",
-				how: LOGIN_HOW,
-				...(hosts.length > 0 ? { hosts } : {}),
-			};
+			return hostsAuthStatus(hosts, SIGN_IN);
 		}
 	} catch {
 		// Fall back to text parsing for older `gh` versions.
 	}
 	const combined = `${stdout}\n${stderr}`;
 	if (/not logged into any/i.test(combined)) {
-		return { state: "signed-out", how: LOGIN_HOW };
+		return hostsAuthStatus([], SIGN_IN);
 	}
 	const accountMatch = /Logged in to ([^\s]+) account ([^\s(]+)/i.exec(
 		combined,
 	);
-	if (accountMatch?.[1] && accountMatch[2]) {
-		return {
-			state: "connected",
-			account: accountMatch[2],
-			hosts: [
-				{
-					host: accountMatch[1],
-					account: accountMatch[2],
-					state: "connected",
-				},
-			],
-		};
-	}
-	return { state: "signed-out", how: LOGIN_HOW };
+	return hostsAuthStatus(
+		accountMatch?.[1] && accountMatch[2]
+			? [
+					{
+						host: accountMatch[1],
+						account: accountMatch[2],
+						state: "connected",
+					},
+				]
+			: [],
+		SIGN_IN,
+	);
 };
 
 export const classifyGhError = (
