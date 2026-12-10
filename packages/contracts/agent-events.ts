@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { issueVisibility } from "./issue-tracker.ts";
 
 // The normalized events of an agent session (docs/spec/05-agents-chat.md).
 // Core turns each agent's ACP messages into these; the chat, worktree state
@@ -187,6 +188,42 @@ export const queuedPrompt = z.object({
 export type QueuedPrompt = z.infer<typeof queuedPrompt>;
 export type PromptReview = z.infer<typeof promptReview>;
 
+// An issue the agent drafted with yaa's `issue_draft` tool, which the chat
+// shows as a card for the user to decide (docs/spec/05-agents-chat.md, Issue
+// drafts). `id` numbers the chat's drafts from 1; `replaces` is the id of an
+// open draft this one takes the place of. The assignee and the tracker's
+// fields are as the agent named them. `tracker` is where the issue would go,
+// as the tool found it.
+export const issueDraft = z.object({
+	type: z.literal("issueDraft"),
+	id: z.string(),
+	title: z.string(),
+	body: z.string(),
+	labels: z.array(z.string()),
+	assignee: z.string().nullable(),
+	fields: z.record(z.string(), z.string()),
+	replaces: z.string().optional(),
+	tracker: z.object({
+		name: z.string(),
+		repo: z.string(),
+		visibility: issueVisibility,
+	}),
+});
+
+// What the user decided of a draft: created as an issue, or discarded.
+export const issueDraftDecision = z.discriminatedUnion("kind", [
+	z.object({
+		kind: z.literal("created"),
+		key: z.string(),
+		url: z.string(),
+		title: z.string(),
+	}),
+	z.object({ kind: z.literal("discarded") }),
+]);
+
+export type IssueDraft = z.infer<typeof issueDraft>;
+export type IssueDraftDecision = z.infer<typeof issueDraftDecision>;
+
 const events = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("queue"), messages: z.array(queuedPrompt) }),
 	z.object({ type: z.literal("queue.error"), message: z.string() }),
@@ -314,6 +351,17 @@ const events = z.discriminatedUnion("type", [
 		folder: z.string(),
 		file: z.string(),
 		source: z.string(),
+	}),
+	issueDraft,
+	// The draft is decided, or a later draft replaced it; either way its card
+	// waits no more.
+	z.object({
+		type: z.literal("issueDraft.resolved"),
+		id: z.string(),
+		outcome: z.union([
+			issueDraftDecision,
+			z.object({ kind: z.literal("replaced"), by: z.string() }),
+		]),
 	}),
 	z.object({ type: z.literal("title"), title: z.string() }),
 	// The session's config options, grouped by category (model,

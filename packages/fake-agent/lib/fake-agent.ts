@@ -18,6 +18,11 @@ import { backgroundTurn, quiet } from "../turns/background.ts";
 import { editTurn } from "../turns/edit.ts";
 import { failingTurn } from "../turns/failing.ts";
 import { imagesTurn } from "../turns/images.ts";
+import {
+	issueChangeTurn,
+	issueDecidedTurn,
+	issuesTurn,
+} from "../turns/issues.ts";
 import { markdownTurn } from "../turns/markdown.ts";
 import { replyTurn } from "../turns/reply.ts";
 import {
@@ -72,6 +77,9 @@ const scripts: readonly TurnScript[] = [
 	reviewAskTurn,
 	reviewFixTurn,
 	reviewVerifyTurn,
+	issuesTurn,
+	issueChangeTurn,
+	issueDecidedTurn,
 ];
 
 const promptText = (prompt: PromptRequest["prompt"]) => {

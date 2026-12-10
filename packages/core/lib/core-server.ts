@@ -18,6 +18,7 @@ import type { WorktreeWatches } from "./files/worktree-watches.ts";
 import type { GeneratedText } from "./generate/generated-text.ts";
 import type { GitRequestHandlers } from "./git/git-requests.ts";
 import type { RecentLogs } from "./log/recent-logs.ts";
+import type { IssueDrafts } from "./new-issue/issue-drafts.ts";
 import { createNewIssueRequests } from "./new-issue/new-issue-requests.ts";
 import type { PluginManager } from "./plugins/plugins.ts";
 import { createProjectRequests } from "./projects/project-requests.ts";
@@ -69,6 +70,7 @@ export type CoreServerOptions = {
 		"worktreeName" | "reviewSummary" | "issueDraft"
 	>;
 	newIssues: NewIssueStore;
+	issueDrafts: IssueDrafts;
 	projects: Projects;
 	worktrees: Worktrees;
 	states: StateTracker;
@@ -106,6 +108,7 @@ export const createCoreServer = ({
 	reviews,
 	generate,
 	newIssues,
+	issueDrafts,
 	projects,
 	worktrees,
 	states,
@@ -134,6 +137,7 @@ export const createCoreServer = ({
 			...createAgentRequests({
 				agents,
 				artifacts,
+				issueDrafts,
 				agentContext,
 				agentInspector,
 				plugins,

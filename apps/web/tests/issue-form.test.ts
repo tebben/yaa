@@ -2,12 +2,16 @@ import { ConnectorError } from "@yaa/contracts/connectors";
 import type { CreateField } from "@yaa/contracts/issue-tracker";
 import {
 	applyDraft,
+	blockedLine,
 	blockers,
 	failureOf,
 	fieldValues,
 	issueBody,
 	issueMarkdown,
 	linkRelated,
+	namedLabels,
+	namedPerson,
+	namedValues,
 	nextReread,
 	noteOf,
 	offeredValues,
@@ -265,5 +269,43 @@ describe("field values", () => {
 			assignee: "ana",
 			fields: { project: "APP", sprint: "13" },
 		});
+	});
+});
+
+describe("an agent's draft", () => {
+	const priority = field({
+		id: "priority",
+		name: "Priority",
+		kind: "choice",
+		options: [{ id: "2", name: "High" }],
+	});
+	const points = field({ id: "points", name: "Story points", kind: "number" });
+
+	it("takes the fields it names by name, and their options by name or id", () => {
+		expect(
+			namedValues([priority, components, points, version], {
+				priority: "high",
+				components: "Map, 1",
+				"Story points": "3",
+				version: "1.0",
+				Sprint: "Sprint 13",
+			}),
+		).toEqual({ priority: "2", components: ["1", "1"], points: 3 });
+		expect(namedValues([priority], { Priority: "Urgent" })).toEqual({});
+	});
+
+	it("keeps the labels and the person the tracker has", () => {
+		expect(namedLabels(["Bug", "ux"], ["bug", "perf"])).toEqual(["Bug"]);
+		const people = [{ id: "ana", name: "Ana Lima" }];
+		expect(namedPerson(people, "ana lima")).toBe("ana");
+		expect(namedPerson(people, "ANA")).toBe("ana");
+		expect(namedPerson(people, "bo")).toBeNull();
+		expect(namedPerson(people, null)).toBeNull();
+	});
+
+	it("says in one line what stops Create", () => {
+		expect(blockedLine(blockers([project, components, version], {}))).toBe(
+			"components needed; version not supported here",
+		);
 	});
 });

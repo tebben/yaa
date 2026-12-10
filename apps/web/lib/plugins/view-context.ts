@@ -2,6 +2,7 @@ import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type { Worktree } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type {
+	ChatIssueDraft,
 	CheckoutContext,
 	CreatedIssue,
 	OpenDocument,
@@ -123,13 +124,20 @@ export const createCheckoutContext = ({
 };
 
 // The app's New issue form, for any project, quoting what a worktree's view
-// selected.
+// selected, and deciding its chats' issue drafts.
 export type NewIssueHost = {
 	open(project: string, quoted?: QuotedFrom): void;
 	watchCreated(
 		project: string,
 		listener: (issue: CreatedIssue) => void,
 	): Disposable;
+	editDraft(project: string, draft: ChatIssueDraft): void;
+	createDraft(
+		project: string,
+		draft: ChatIssueDraft,
+		start: boolean,
+	): Promise<void>;
+	discardDraft(draft: ChatIssueDraft): Promise<void>;
 };
 
 // The form for an overview panel's project, its listeners gone with the
@@ -153,6 +161,9 @@ const viewNewIssue = (
 	...projectNewIssue(host, project, track),
 	open: (quote) =>
 		host.open(project, quote === undefined ? undefined : { worktree, quote }),
+	edit: (draft) => host.editDraft(project, draft),
+	create: (draft, start) => host.createDraft(project, draft, start),
+	discard: (draft) => host.discardDraft(draft),
 });
 
 // The part of a view's context that every worktree view has.

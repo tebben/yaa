@@ -1,3 +1,4 @@
+import type { IssueDraftDecision } from "@yaa/contracts/agent-events";
 import { errorMessage } from "@yaa/contracts/errors";
 import {
 	type CreateField,
@@ -14,6 +15,7 @@ import type { Disposable } from "@yaa/contracts/protocol";
 import type { ModelChoice } from "@yaa/contracts/settings";
 import { sourceControlProtocol } from "@yaa/contracts/source-control";
 import type {
+	ChatIssueDraft,
 	CreatedIssue,
 	NewIssueQuote,
 	ViewConnectors,
@@ -21,6 +23,7 @@ import type {
 import type { CoreClient } from "../core-connection.ts";
 import {
 	applyDraft,
+	blockedLine,
 	blockers,
 	type CreateFailure,
 	failureOf,
@@ -28,6 +31,9 @@ import {
 	issueBody,
 	issueMarkdown,
 	linkRelated,
+	namedLabels,
+	namedPerson,
+	namedValues,
 	nextReread,
 	noteOf,
 	offeredValues,
@@ -127,6 +133,8 @@ export const createNewIssue = ({
 	let failure = $state.raw<CreateFailure>();
 	let preview = $state(false);
 	let toast = $state.raw<Toast>();
+	// The chat's draft the form was filled in with, which creating decides.
+	let fromDraft: ChatIssueDraft | undefined;
 	// Each load, draft, search and permalink is answered only while it is the
 	// latest.
 	let loads = 0;
@@ -151,19 +159,20 @@ export const createNewIssue = ({
 		});
 
 	// The tracker's fields with the wanted values that decide them settled,
-	// one at a time, as far as the tracker offers them.
+	// one at a time, as far as the tracker offers them. What is wanted may
+	// depend on the fields offered, as a draft's fields named by name do.
 	const settledFields = async (
 		match: IssueTrackerMatch,
-		wanted: CreateFieldValues,
+		want: (fields: readonly CreateField[]) => CreateFieldValues,
 	) => {
 		let settled: CreateFieldValues = {};
 		let meta = await readFields(match, settled);
 		for (
-			let next = nextReread(meta.fields, wanted, settled);
+			let next = nextReread(meta.fields, want(meta.fields), settled);
 			next !== undefined;
-			next = nextReread(meta.fields, wanted, settled)
+			next = nextReread(meta.fields, want(meta.fields), settled)
 		) {
-			const value = wanted[next.id];
+			const value = want(meta.fields)[next.id];
 			if (value === undefined) break;
 			settled = { ...settled, [next.id]: value };
 			if (value !== next.value) meta = await readFields(match, settled);
@@ -188,6 +197,7 @@ export const createNewIssue = ({
 		needsModel = false;
 		failure = undefined;
 		preview = false;
+		fromDraft = undefined;
 	};
 
 	const restore = (unsent: UnsentIssue) => {
@@ -200,9 +210,23 @@ export const createNewIssue = ({
 		assignee = unsent.assignee;
 	};
 
-	const load = async (id: string, quoted: QuotedFrom | undefined) => {
+	// The form as an agent's draft fills it: its labels, assignee and fields
+	// once the tracker says which it offers.
+	const fill = (draft: ChatIssueDraft) => {
+		title = draft.title;
+		body = draft.body;
+		split = true;
+		note = null;
+		quote = "";
+	};
+
+	const load = async (
+		id: string,
+		from: { quoted?: QuotedFrom; draft?: ChatIssueDraft },
+	) => {
 		const load = ++loads;
 		const current = () => load === loads && project === id;
+		const { quoted, draft } = from;
 		tracker = { kind: "finding" };
 		try {
 			const [{ unsent, remembered }, match, config] = await Promise.all([
@@ -212,7 +236,10 @@ export const createNewIssue = ({
 			]);
 			if (!current()) return;
 			projectModel = readIssueDrafting(config.config).model;
-			if (unsent !== null) restore(unsent);
+			if (draft !== undefined) {
+				fill(draft);
+				keepSoon();
+			} else if (unsent !== null) restore(unsent);
 			if (quoted !== undefined) quoteFrom(id, quoted);
 			if (match === undefined) {
 				tracker = { kind: "none" };
@@ -222,25 +249,34 @@ export const createNewIssue = ({
 			if (!current()) return;
 			tracker = { kind: "found", match, title: name };
 			const wanted = unsent?.fields ?? remembered?.fields ?? {};
-			const meta = await settledFields(match, wanted);
+			const meta = await settledFields(match, (fields) =>
+				draft === undefined ? wanted : namedValues(fields, draft.fields),
+			);
 			if (!current()) return;
-			const kept =
-				unsent === null
-					? rememberedValues(meta.fields, wanted)
-					: offeredValues(meta.fields, wanted);
-			chosen = kept;
-			if (unsent === null && remembered !== null) {
-				labels = remembered.labels.filter((label) =>
-					meta.labels.includes(label),
-				);
-				assignee = meta.assignees.some(({ id }) => id === remembered.assignee)
-					? remembered.assignee
-					: null;
-				fromLast = new Set([
-					...(labels.length > 0 ? ["labels"] : []),
-					...(assignee !== null ? ["assignee"] : []),
-					...Object.keys(kept),
-				]);
+			if (draft !== undefined) {
+				chosen = namedValues(meta.fields, draft.fields);
+				labels = namedLabels(meta.labels, draft.labels);
+				assignee = namedPerson(meta.assignees, draft.assignee);
+				keepSoon();
+			} else {
+				const kept =
+					unsent === null
+						? rememberedValues(meta.fields, wanted)
+						: offeredValues(meta.fields, wanted);
+				chosen = kept;
+				if (unsent === null && remembered !== null) {
+					labels = remembered.labels.filter((label) =>
+						meta.labels.includes(label),
+					);
+					assignee = meta.assignees.some(({ id }) => id === remembered.assignee)
+						? remembered.assignee
+						: null;
+					fromLast = new Set([
+						...(labels.length > 0 ? ["labels"] : []),
+						...(assignee !== null ? ["assignee"] : []),
+						...Object.keys(kept),
+					]);
+				}
 			}
 			tracker = { kind: "found", match, title: name, meta };
 			searchSoon();
@@ -395,6 +431,54 @@ export const createNewIssue = ({
 		}
 	};
 
+	// Creates the issue in the project's tracker; the next one starts from its
+	// fields, and the tracker's panels read again.
+	const createIssue = async (
+		id: string,
+		match: IssueTrackerMatch,
+		fields: readonly CreateField[],
+		input: {
+			title: string;
+			body: string;
+			labels: readonly string[];
+			assignee: string | null;
+			fields: CreateFieldValues;
+		},
+	) => {
+		const { issue } = await issues(match).request("issues.create", {
+			repo: match.repo,
+			...input,
+			labels: [...input.labels],
+		});
+		void client
+			.request("newIssue.remember", {
+				project: id,
+				fields: toRemember(fields, input.fields, input.labels, input.assignee),
+			})
+			.catch((reason: unknown) => report(errorMessage(reason)));
+		void connectors
+			.invalidate(match.connector, match.repo.fullPath)
+			.catch((reason: unknown) => report(errorMessage(reason)));
+		for (const listener of created.get(id) ?? []) {
+			listener({ tracker: match.connector, key: issue.key });
+		}
+		return issue;
+	};
+
+	// Decides a chat's draft, folding its card and telling its agent.
+	const decide = (draft: ChatIssueDraft, decision: IssueDraftDecision) =>
+		client.request("agent.decideIssueDraft", {
+			sessionId: draft.sessionId,
+			id: draft.id,
+			decision,
+		});
+	const createdAs = (issue: IssueSummary): IssueDraftDecision => ({
+		kind: "created",
+		key: issue.key,
+		url: issue.url,
+		title: issue.title,
+	});
+
 	const create = async (start: boolean) => {
 		const at = found();
 		const id = project;
@@ -410,26 +494,19 @@ export const createNewIssue = ({
 		}
 		creating = true;
 		failure = undefined;
+		const draft = fromDraft;
 		try {
-			const { issue } = await issues(at.match).request("issues.create", {
-				repo: at.match.repo,
+			const issue = await createIssue(id, at.match, at.meta.fields, {
 				title,
 				body: issueBody(body, quote),
-				labels: [...labels],
+				labels,
 				assignee,
 				fields: now,
 			});
-			void client
-				.request("newIssue.remember", {
-					project: id,
-					fields: toRemember(at.meta.fields, now, labels, assignee),
-				})
-				.catch((reason: unknown) => report(errorMessage(reason)));
-			void connectors
-				.invalidate(at.match.connector, at.match.repo.fullPath)
-				.catch((reason: unknown) => report(errorMessage(reason)));
-			for (const listener of created.get(id) ?? []) {
-				listener({ tracker: at.match.connector, key: issue.key });
+			if (draft !== undefined) {
+				decide(draft, createdAs(issue)).catch((reason: unknown) =>
+					report(errorMessage(reason)),
+				);
 			}
 			title = "";
 			body = "";
@@ -446,6 +523,37 @@ export const createNewIssue = ({
 		} finally {
 			creating = false;
 		}
+	};
+
+	// Creates a chat's draft as it is, without the form, and decides it.
+	const createDraft = async (
+		id: string,
+		draft: ChatIssueDraft,
+		start: boolean,
+	) => {
+		const match = await connectors.issueTrackerFor(id);
+		if (match === undefined)
+			throw new Error("The project has no issue tracker");
+		const meta = await settledFields(match, (fields) =>
+			namedValues(fields, draft.fields),
+		);
+		const now = fieldValues(
+			meta.fields,
+			namedValues(meta.fields, draft.fields),
+		);
+		const blocked = blockers(meta.fields, now);
+		if (blocked.missing.length > 0 || blocked.unsupported.length > 0) {
+			throw new Error(`${blockedLine(blocked)}: use Edit`);
+		}
+		const issue = await createIssue(id, match, meta.fields, {
+			title: draft.title,
+			body: draft.body,
+			labels: namedLabels(meta.labels, draft.labels),
+			assignee: namedPerson(meta.assignees, draft.assignee),
+			fields: now,
+		});
+		await decide(draft, createdAs(issue));
+		if (start) createWorktreeFromIssue(id, issue);
 	};
 
 	return {
@@ -529,10 +637,8 @@ export const createNewIssue = ({
 			if (!field.rereads || at?.meta === undefined) return;
 			const load = ++loads;
 			try {
-				const meta = await settledFields(
-					at.match,
-					rereadValues(at.meta.fields, values()),
-				);
+				const wanted = rereadValues(at.meta.fields, values());
+				const meta = await settledFields(at.match, () => wanted);
 				if (load !== loads) return;
 				chosen = offeredValues(meta.fields, chosen);
 				tracker = { ...at, meta };
@@ -640,8 +746,19 @@ export const createNewIssue = ({
 			}
 			putAway();
 			project = id;
-			void load(id, quoted);
+			void load(id, quoted === undefined ? {} : { quoted });
 		},
+		// Opens the form filled in with a chat's draft, in place of what it
+		// held; creating there decides the draft.
+		editDraft(id: string, draft: ChatIssueDraft) {
+			putAway();
+			project = id;
+			fromDraft = draft;
+			void load(id, { draft });
+		},
+		createDraft,
+		discardDraft: (draft: ChatIssueDraft) =>
+			decide(draft, { kind: "discarded" }).then(() => undefined),
 		watchCreated(id: string, listener: (issue: CreatedIssue) => void) {
 			const listeners = created.get(id) ?? new Set();
 			listeners.add(listener);

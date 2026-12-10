@@ -5,7 +5,9 @@ import {
 	appendEvents,
 	chatStatus,
 	chatTitle,
+	draftsLabel,
 	EMPTY_TRANSCRIPT,
+	promptPlaceholder,
 } from "../transcript.ts";
 
 const prompt: AgentEvent = {
@@ -166,6 +168,62 @@ describe("a restored chat", () => {
 	});
 });
 
+describe("issue drafts", () => {
+	const draft = (id: string, replaces?: string): AgentEvent => ({
+		type: "issueDraft",
+		id,
+		title: `Draft ${id}`,
+		body: "",
+		labels: [],
+		assignee: null,
+		fields: {},
+		tracker: { name: "GitHub", repo: "acme/app", visibility: "private" },
+		...(replaces === undefined ? {} : { replaces }),
+	});
+	const ended: AgentEvent = { type: "turn.end", stopReason: "end_turn" };
+	const drafts = (events: AgentEvent[]) =>
+		read(events).items.flatMap((item) =>
+			item.kind === "issueDraft"
+				? [[item.draft.id, item.number, item.of, item.outcome?.kind]]
+				: [],
+		);
+
+	it("counts the drafts of each turn, and folds the decided and replaced", () => {
+		expect(
+			drafts([
+				prompt,
+				draft("1"),
+				draft("2"),
+				ended,
+				prompt,
+				{
+					type: "issueDraft.resolved",
+					id: "1",
+					outcome: { kind: "replaced", by: "3" },
+				},
+				draft("3", "1"),
+			]),
+		).toEqual([
+			["1", 1, 2, "replaced"],
+			["2", 2, 2, undefined],
+			["3", 1, 1, undefined],
+		]);
+	});
+
+	it("asks for changes while one waits, and says how many wait", () => {
+		const waiting = read([prompt, draft("1"), ended]);
+		expect(promptPlaceholder(waiting)).toBe(
+			"Ask for changes to the draft, or reply",
+		);
+		expect(activityLabel(waiting)).toBeUndefined();
+		expect(draftsLabel(waiting)).toBe("Waiting for you · 1 draft");
+		expect(draftsLabel(read([prompt, draft("1")]))).toBeUndefined();
+		expect(promptPlaceholder(read([prompt, ended]))).toBe(
+			"Message the agent. / for commands.",
+		);
+	});
+});
+
 describe("chatStatus and chatTitle", () => {
 	const permission: AgentEvent = {
 		type: "permission",
@@ -188,6 +246,35 @@ describe("chatStatus and chatTitle", () => {
 		expect(chatStatus(read([prompt, { type: "error", message: "gone" }]))).toBe(
 			"error",
 		);
+	});
+
+	it("needs you while an issue draft waits, after its turn too", () => {
+		const draft: AgentEvent = {
+			type: "issueDraft",
+			id: "1",
+			title: "Snap to edges",
+			body: "",
+			labels: [],
+			assignee: null,
+			fields: {},
+			tracker: { name: "GitHub", repo: "acme/app", visibility: "public" },
+		};
+		const ended: AgentEvent = { type: "turn.end", stopReason: "end_turn" };
+		expect(chatStatus(read([prompt, draft, ended]))).toBe("needs you");
+		expect(
+			chatStatus(
+				read([
+					prompt,
+					draft,
+					ended,
+					{
+						type: "issueDraft.resolved",
+						id: "1",
+						outcome: { kind: "discarded" },
+					},
+				]),
+			),
+		).toBe("idle");
 	});
 
 	it("names a chat by the agent's title, else by the first prompt", () => {

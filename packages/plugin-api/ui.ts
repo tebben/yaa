@@ -9,6 +9,7 @@ import type {
 } from "@yaa/contracts/agent-context";
 import type {
 	AgentEvent,
+	IssueDraft,
 	PromptAttachment,
 	QuestionAnswer,
 	QueuedPrompt,
@@ -757,10 +758,23 @@ export type ProjectNewIssue = {
 	watchCreated(listener: (issue: CreatedIssue) => void): Disposable;
 };
 
+// An issue an agent drafted in one of the worktree's chats
+// (docs/spec/05-agents-chat.md, Issue drafts).
+export type ChatIssueDraft = IssueDraft & { readonly sessionId: string };
+
 // The same for a worktree's views, which may quote what is selected: the
-// quote replaces the one the unsent issue had.
+// quote replaces the one the unsent issue had. A chat's issue drafts are
+// created, edited and discarded through it too; each decides the draft.
 export type ViewNewIssue = Omit<ProjectNewIssue, "open"> & {
 	open(quote?: NewIssueQuote): void;
+	// Opens the form filled in with the draft in place of what it held;
+	// creating there decides the draft.
+	edit(draft: ChatIssueDraft): void;
+	// Creates the issue as drafted, then starts a worktree from it if
+	// `start`. Rejects with what failed, such as a required field the draft
+	// leaves empty.
+	create(draft: ChatIssueDraft, start: boolean): Promise<void>;
+	discard(draft: ChatIssueDraft): Promise<void>;
 };
 
 // What every view of a worktree gets: the checkout is the worktree's.

@@ -53,3 +53,4 @@ export { default as TooltipButton } from "./lib/TooltipButton.svelte";
 export { default as TooltipProvider } from "./lib/TooltipProvider.svelte";
 export type { Tab } from "./lib/tab.ts";
 export { default as ViewButton } from "./lib/ViewButton.svelte";
+export { default as VisibilityChip } from "./lib/VisibilityChip.svelte";

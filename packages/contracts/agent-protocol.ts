@@ -8,6 +8,7 @@ import {
 } from "./agent-context.ts";
 import {
 	agentEvent,
+	issueDraftDecision,
 	promptAttachment,
 	questionAnswer,
 	queuedPrompt,
@@ -164,6 +165,17 @@ export const agentRequests = {
 	// artifact; refused for any other path.
 	"agent.keepArtifact": {
 		params: z.object({ sessionId: z.string(), path: z.string() }),
+		result: z.object({}),
+	},
+	// Decides one of the chat's open issue drafts: its card folds, and a line
+	// saying what became of it goes to the chat through its prompt queue.
+	// Refused for a draft already decided or replaced.
+	"agent.decideIssueDraft": {
+		params: z.object({
+			sessionId: z.string(),
+			id: z.string(),
+			decision: issueDraftDecision,
+		}),
 		result: z.object({}),
 	},
 };

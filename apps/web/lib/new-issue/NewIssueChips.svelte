@@ -1,10 +1,8 @@
 <script lang="ts">
 import Ellipsis from "@lucide/svelte/icons/ellipsis";
 import Folder from "@lucide/svelte/icons/folder";
-import Globe from "@lucide/svelte/icons/globe";
-import Lock from "@lucide/svelte/icons/lock";
 import X from "@lucide/svelte/icons/x";
-import { Icon, IconButton, Menu } from "@yaa/ui";
+import { IconButton, Menu, VisibilityChip } from "@yaa/ui";
 import NewIssueField from "./NewIssueField.svelte";
 import type { NewIssueController } from "./new-issue.svelte.ts";
 
@@ -53,19 +51,8 @@ const visibility = $derived(tracker?.meta?.visibility);
 	{#each chips as field (field.id)}
 		<NewIssueField {form} {field} chip />
 	{/each}
-	{#if visibility === "public"}
-		<span
-			class="flex h-control items-center gap-1.5 rounded-control border border-state-attention/40 bg-state-attention/10 px-2 text-sm text-state-attention"
-			><Icon icon={Globe} class="size-3.5" />Public</span
-		>
-	{:else if visibility !== undefined}
-		<span
-			class="flex h-control items-center gap-1.5 rounded-control px-1.5 text-sm text-text-muted"
-			title={visibility === "internal" ? "Internal" : "Private"}
-			><Icon icon={Lock} class="size-3.5" />{visibility === "internal"
-				? "Internal"
-				: "Private"}</span
-		>
+	{#if visibility !== undefined}
+		<VisibilityChip {visibility} />
 	{/if}
 	<span class="ml-auto flex items-center">
 		<Menu

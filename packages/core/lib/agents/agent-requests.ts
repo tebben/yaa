@@ -2,6 +2,7 @@ import type { agentRequests } from "@yaa/contracts/agent-protocol";
 import type { CoreProtocol } from "@yaa/contracts/core-protocol";
 import type { Handlers } from "@yaa/contracts/server";
 import type { Artifacts } from "../artifacts/artifacts.ts";
+import type { IssueDrafts } from "../new-issue/issue-drafts.ts";
 import type { PluginManager } from "../plugins/plugins.ts";
 import type { AgentContext } from "./agent-context.ts";
 import type { AgentInspector } from "./agent-inspector.ts";
@@ -11,6 +12,7 @@ type Options = {
 	plugins: PluginManager;
 	agents: AgentSessions;
 	artifacts: Artifacts;
+	issueDrafts: Pick<IssueDrafts, "decide">;
 	agentContext: AgentContext;
 	agentInspector: AgentInspector;
 	signIn(worktree: string, provider: string): { terminal: string };
@@ -20,6 +22,7 @@ export const createAgentRequests = ({
 	plugins,
 	agents,
 	artifacts,
+	issueDrafts,
 	agentContext,
 	agentInspector,
 	signIn,
@@ -87,6 +90,10 @@ export const createAgentRequests = ({
 	},
 	"agent.keepArtifact": async ({ sessionId, path }) => {
 		await artifacts.keep(sessionId, path);
+		return {};
+	},
+	"agent.decideIssueDraft": ({ sessionId, id, decision }) => {
+		issueDrafts.decide(sessionId, id, decision);
 		return {};
 	},
 });
