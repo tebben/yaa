@@ -6,6 +6,7 @@ import type {
 	GitSection,
 } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { coalesce } from "@yaa/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { onDestroy, tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
@@ -13,7 +14,6 @@ import { SvelteSet } from "svelte/reactivity";
 import { createBranchActions, type Question } from "./branch-actions.svelte.ts";
 import { createBranchChanges } from "./branch-changes.svelte.ts";
 import { type ChangeRow, changeRows } from "./change-rows.ts";
-import { coalesce } from "./coalesce.ts";
 import { createConflictActions } from "./conflict-actions.svelte.ts";
 import { footAction } from "./foot-action.ts";
 import { createRepo } from "./repo.svelte.ts";
