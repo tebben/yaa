@@ -1,4 +1,7 @@
-import type { GitIssuesProtocol } from "@yaa/contracts/issue-tracker";
+import {
+	createdIssueNumber,
+	type GitIssuesProtocol,
+} from "@yaa/contracts/issue-tracker";
 import type { Handlers } from "@yaa/contracts/server";
 import type {
 	RepoTarget,
@@ -26,6 +29,7 @@ import {
 	parseGhReviewComments,
 	parseGhSubmittedReview,
 	parseGhVersion,
+	parseGhVisibility,
 	resolveGhIssueId,
 } from "./parsers.ts";
 
@@ -328,17 +332,105 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 		},
 	};
 
+	const labelsOf = async (repo: RepoTarget) =>
+		parseGhLabels(
+			await runGh([
+				"label",
+				"list",
+				"-R",
+				ghRepoArg(repo),
+				"--limit",
+				"500",
+				"--json",
+				"name",
+			]),
+		);
+	const assigneesOf = async (repo: RepoTarget) =>
+		parseGhLogins(
+			await runGh([
+				"api",
+				...hostFlag(repo),
+				"--paginate",
+				`repos/${repo.owner}/${repo.name}/assignees`,
+				"--jq",
+				".[].login",
+			]),
+		);
+	const target = (repo: RepoTarget | undefined) => {
+		if (repo === undefined) {
+			throw new ConnectorError(
+				"error",
+				"GitHub issues require a repository target",
+			);
+		}
+		return repo;
+	};
+
 	const issues: Handlers<GitIssuesProtocol> = {
 		"issues.resolveId": ({ input }) => ({ key: resolveGhIssueId(input) }),
-		"issues.get": async ({ repo, key }) => {
-			if (repo === undefined) {
+		"issues.createFields": async ({ repo }) => {
+			const found = target(repo);
+			const [visibility, labels, logins] = await Promise.all([
+				runGh(["repo", "view", ghRepoArg(found), "--json", "visibility"]).then(
+					parseGhVisibility,
+				),
+				labelsOf(found),
+				assigneesOf(found),
+			]);
+			return {
+				visibility,
+				labels,
+				assignees: logins.map((login) => ({ id: login, name: login })),
+				fields: [],
+			};
+		},
+		"issues.create": async ({ repo, title, body, labels, assignee }) => {
+			const found = target(repo);
+			const out = await runGh(
+				[
+					"issue",
+					"create",
+					"-R",
+					ghRepoArg(found),
+					"--title",
+					title,
+					"--body-file",
+					"-",
+					...labels.flatMap((label) => ["--label", label]),
+					...(assignee === null ? [] : ["--assignee", assignee]),
+				],
+				body,
+			);
+			const number = createdIssueNumber(out);
+			if (number === undefined) {
 				throw new ConnectorError(
 					"error",
-					"GitHub issues require a repository target",
+					`GitHub created the issue but gave no link to it: ${out.trim()}`,
 				);
 			}
-			return { issue: await getIssue(repo, key) };
+			return { issue: await getIssue(found, number) };
 		},
+		"issues.search": async ({ repo, query }) => ({
+			issues: parseGhIssueList(
+				await runGh([
+					"issue",
+					"list",
+					"-R",
+					ghRepoArg(target(repo)),
+					"--state",
+					"open",
+					"--limit",
+					"10",
+					"--search",
+					`${query} sort:created-desc`,
+					"--json",
+					ISSUE_LIST_FIELDS,
+				]),
+			),
+		}),
+		"issues.get": async ({ repo, key }) => ({
+			issue: await getIssue(target(repo), key),
+		}),
 		"issues.list": async ({ repo, state, query, label, assignee, author }) => {
 			const args = [
 				"issue",
@@ -445,20 +537,7 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 			);
 			return { issue: await getIssue(repo, resolved) };
 		},
-		"issues.labels": async ({ repo }) => ({
-			labels: parseGhLabels(
-				await runGh([
-					"label",
-					"list",
-					"-R",
-					ghRepoArg(repo),
-					"--limit",
-					"500",
-					"--json",
-					"name",
-				]),
-			),
-		}),
+		"issues.labels": async ({ repo }) => ({ labels: await labelsOf(repo) }),
 		"issues.setLabels": async ({ repo, key, labels }) => {
 			const resolved = resolveGhIssueId(key);
 			const changes = ghLabelArgs(
@@ -478,16 +557,7 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 			return { issue: await getIssue(repo, resolved) };
 		},
 		"issues.assignees": async ({ repo }) => ({
-			users: parseGhLogins(
-				await runGh([
-					"api",
-					...hostFlag(repo),
-					"--paginate",
-					`repos/${repo.owner}/${repo.name}/assignees`,
-					"--jq",
-					".[].login",
-				]),
-			),
+			users: await assigneesOf(repo),
 		}),
 	};
 

@@ -55,6 +55,11 @@ export const issueTrackerMatch = z.object({
 export const issueLabel = (key: string): string =>
 	/^\d+$/.test(key) ? `#${key}` : key;
 
+// The number of the issue `gh issue create` or `glab issue create` made,
+// from the link to it each prints last.
+export const createdIssueNumber = (output: string): string | undefined =>
+	[...output.matchAll(/\/issues\/(\d+)\b/g)].at(-1)?.[1];
+
 // What a prompt carries of an issue: the text the agent reads.
 export const issueText = ({
 	key,
@@ -64,9 +69,86 @@ export const issueText = ({
 }: Pick<IssueSummary, "key" | "title" | "description" | "url">) =>
 	`Issue ${key}: ${title}\n${url}${description.trim() === "" ? "" : `\n\n${description.trim()}`}`;
 
+// Who can see the tracker's issues: a public repository's are anyone's, an
+// internal GitLab project's the instance's users', and the rest, Jira
+// included, the members'.
+export const issueVisibility = z.enum(["public", "internal", "private"]);
+
+// Someone an issue can be given to: the tracker's id for them and the name
+// the form shows.
+export const issuePerson = z.object({ id: z.string(), name: z.string() });
+
+// A value of a tracker's own field, as `issues.create` takes it: an option's
+// id, several of them, text or a number.
+export const createFieldValue = z.union([
+	z.string(),
+	z.array(z.string()),
+	z.number(),
+]);
+
+// A field the New issue form asks for besides the title, body, labels and
+// assignee, such as Jira's project, type, priority, parent or sprint
+// (docs/spec/04-connectors.md).
+export const createField = z.object({
+	// The tracker's own id, the key of its value in `issues.create`.
+	id: z.string().min(1),
+	name: z.string(),
+	required: z.boolean(),
+	// How the form asks for it; a field it cannot ask for is `unsupported`,
+	// which blocks creating when required.
+	kind: z.enum(["choice", "choices", "text", "number", "unsupported"]),
+	options: z.array(z.object({ id: z.string(), name: z.string() })).default([]),
+	value: createFieldValue.optional(),
+	// Changing it changes which fields the tracker asks for, so the form
+	// reads them again: Jira's project and issue type.
+	rereads: z.boolean().default(false),
+	// A chip in the form's top row, such as the Jira project, or a row.
+	placement: z.enum(["chip", "row"]).default("row"),
+});
+
+// The values of the tracker's own fields chosen so far, by field id.
+export const createFieldValues = z.record(z.string(), createFieldValue);
+
 // Minimal generic issue-tracker interface used by core and worktree creation.
 export const issueTrackerProtocol = defineProtocol({
 	requests: {
+		// What the New issue form asks for and offers, for the fields chosen
+		// so far.
+		"issues.createFields": {
+			params: z.object({
+				repo: repoTarget.optional(),
+				values: createFieldValues.default({}),
+			}),
+			result: z.object({
+				visibility: issueVisibility,
+				labels: z.array(z.string()),
+				assignees: z.array(issuePerson),
+				fields: z.array(createField),
+			}),
+		},
+		// Creates an issue; the body is markdown.
+		"issues.create": {
+			params: z.object({
+				repo: repoTarget.optional(),
+				title: z.string().trim().min(1),
+				body: z.string(),
+				labels: z.array(z.string().min(1)).default([]),
+				// An `issuePerson`'s id.
+				assignee: z.string().nullable().default(null),
+				fields: createFieldValues.default({}),
+			}),
+			result: z.object({ issue: issueSummary }),
+		},
+		// At most 10 open issues matching the text, newest first, within the
+		// fields chosen so far (Jira's project).
+		"issues.search": {
+			params: z.object({
+				repo: repoTarget.optional(),
+				values: createFieldValues.default({}),
+				query: z.string().trim().min(1),
+			}),
+			result: z.object({ issues: z.array(issueSummary) }),
+		},
 		"issues.resolveId": {
 			params: z.object({
 				input: z.string(),
@@ -167,5 +249,10 @@ export type IssueSummary = z.infer<typeof issueSummary>;
 export type IssueDetail = z.infer<typeof issueDetail>;
 export type IssueRef = z.infer<typeof issueRef>;
 export type IssueTrackerMatch = z.infer<typeof issueTrackerMatch>;
+export type IssueVisibility = z.infer<typeof issueVisibility>;
+export type IssuePerson = z.infer<typeof issuePerson>;
+export type CreateField = z.infer<typeof createField>;
+export type CreateFieldValue = z.infer<typeof createFieldValue>;
+export type CreateFieldValues = z.infer<typeof createFieldValues>;
 export type IssueTrackerProtocol = typeof issueTrackerProtocol;
 export type GitIssuesProtocol = typeof gitIssuesProtocol;

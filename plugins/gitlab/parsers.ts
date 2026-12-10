@@ -18,6 +18,7 @@ export {
 	parseGlabReply,
 	parseGlabUsernames,
 	parseGlabVersion,
+	parseGlabVisibility,
 	recordedOutcome,
 	resolveGlabIssueId,
 } from "./lib/parsers.ts";

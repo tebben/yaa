@@ -1,7 +1,9 @@
-import type {
-	IssueComment,
-	IssueDetail,
-	IssueSummary,
+import {
+	type IssueComment,
+	type IssueDetail,
+	type IssueSummary,
+	type IssueVisibility,
+	issueVisibility,
 } from "@yaa/contracts/issue-tracker";
 import type {
 	ChangeRequest,
@@ -488,6 +490,11 @@ export const parseGlabLabels = (stdout: string): string[] =>
 		.array(z.object({ name: z.string() }))
 		.parse(JSON.parse(stdout))
 		.map(({ name }) => name);
+
+// `projects/:id`: whether the project is public, internal or private.
+export const parseGlabVisibility = (stdout: string): IssueVisibility =>
+	z.object({ visibility: issueVisibility }).parse(JSON.parse(stdout))
+		.visibility;
 
 // `projects/:id/users`: the usernames of the project's members.
 export const parseGlabUsernames = (stdout: string): string[] =>

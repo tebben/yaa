@@ -13,6 +13,7 @@ import {
 	parseGhReply,
 	parseGhReviewComments,
 	parseGhVersion,
+	parseGhVisibility,
 	resolveGhIssueId,
 } from "../parsers.ts";
 
@@ -221,6 +222,14 @@ describe("github parsers", () => {
 			"bug",
 		]);
 		expect(ghLabelArgs(["bug"], ["bug"])).toEqual([]);
+	});
+});
+
+describe("parseGhVisibility", () => {
+	it("reads gh's upper-case visibility", () => {
+		expect(parseGhVisibility('{"visibility":"PUBLIC"}')).toBe("public");
+		expect(parseGhVisibility('{"visibility":"INTERNAL"}')).toBe("internal");
+		expect(() => parseGhVisibility('{"visibility":"SECRET"}')).toThrow();
 	});
 });
 

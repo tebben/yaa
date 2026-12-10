@@ -8,6 +8,21 @@ import {
 } from "@yaa/plugin-api";
 import * as z from "zod";
 import {
+	chosenType,
+	creatableTypes,
+	ISSUE_TYPE,
+	isSprintField,
+	jiraCreateFields,
+	jiraCreatePayload,
+	PROJECT,
+	parentJql,
+	parentTypeNames,
+	parseJiraFieldMeta,
+	parseJiraIssueTypes,
+	SPRINT_FIELD_TYPE,
+	similarJql,
+} from "./create-fields.ts";
+import {
 	buildJql,
 	normalizeSiteUrl,
 	parseJiraComment,
@@ -22,8 +37,6 @@ import {
 
 const CONFIG_KEY = "config";
 const TOKEN_KEY = "apiToken";
-// How Jira Software types its Sprint field.
-const SPRINT_FIELD_TYPE = "com.pyxis.greenhopper.jira:gh-sprint";
 
 const storedConfigSchema = z.object({
 	siteUrl: z.string(),
@@ -280,7 +293,211 @@ export const createJiraClient = ({
 		};
 	};
 
+	// A request with the signed-in site's credentials.
+	const api = async (
+		path: string,
+		init?: { method?: string; body?: unknown },
+	): Promise<unknown> => {
+		const { apiBaseUrl, email, token } = await credentials();
+		return requestJson(apiBaseUrl, email, token, path, init);
+	};
+
+	// The tickets a JQL query selects, as the panels list them.
+	const searchIssues = async (jql: string, maxResults: number) => {
+		const { siteUrl, apiBaseUrl, email, token } = await credentials();
+		const sprintField = await sprintFieldOf(apiBaseUrl, email, token);
+		const raw = searchResponseSchema.parse(
+			await api("/rest/api/3/search/jql", {
+				method: "POST",
+				body: {
+					jql,
+					maxResults,
+					fields: [
+						"summary",
+						"description",
+						"status",
+						"assignee",
+						"reporter",
+						"issuetype",
+						"priority",
+						"labels",
+						...(sprintField === undefined ? [] : [sprintField]),
+					],
+				},
+			}),
+		);
+		return raw.issues.map((item) => parseJiraIssueSummary(item, siteUrl));
+	};
+
+	const listProjects = async () =>
+		z
+			.object({ values: z.array(projectSchema) })
+			.parse(await api("/rest/api/3/project/search?maxResults=100")).values;
+
+	const pageOf = <T extends z.ZodType>(item: T) =>
+		z.object({ values: z.array(item) });
+
+	// The active sprints of the project's scrum boards.
+	const activeSprints = async (project: string) => {
+		const boards = pageOf(z.object({ id: z.number() })).parse(
+			await api(
+				`/rest/agile/1.0/board?type=scrum&projectKeyOrId=${encodeURIComponent(project)}`,
+			),
+		).values;
+		const sprints = await Promise.all(
+			boards.map(
+				async ({ id }) =>
+					pageOf(z.object({ id: z.number(), name: z.string() })).parse(
+						await api(`/rest/agile/1.0/board/${id}/sprint?state=active`),
+					).values,
+			),
+		);
+		return [
+			...new Map(
+				sprints
+					.flat()
+					.map(({ id, name }) => [
+						id,
+						{ id: String(id), name: `${name} (active)` },
+					]),
+			).values(),
+		];
+	};
+
+	// The fields of the chosen Jira project and issue type, the first of
+	// each when none is chosen yet. A chosen one that is not there fails,
+	// so a ticket never goes to another project or type than chosen.
+	const createMeta = async (values: Record<string, unknown>) => {
+		const projects = await listProjects();
+		const wanted =
+			typeof values[PROJECT] === "string" ? values[PROJECT] : undefined;
+		const project =
+			wanted === undefined
+				? projects[0]?.key
+				: projects.find(({ key }) => key === wanted)?.key;
+		if (project === undefined) {
+			throw new ConnectorError(
+				"not-found",
+				wanted === undefined
+					? "The Jira site has no project you can see"
+					: `Jira project ${wanted} is not one you can see`,
+			);
+		}
+		const types = creatableTypes(
+			parseJiraIssueTypes(
+				await api(
+					`/rest/api/3/issue/createmeta/${encodeURIComponent(project)}/issuetypes`,
+				),
+			),
+		);
+		const type = chosenType(
+			types,
+			typeof values[ISSUE_TYPE] === "string" ? values[ISSUE_TYPE] : undefined,
+		);
+		if (type === undefined) {
+			throw new ConnectorError(
+				"not-found",
+				`Jira project ${project} has no such issue type you can create`,
+			);
+		}
+		const meta = parseJiraFieldMeta(
+			await api(
+				`/rest/api/3/issue/createmeta/${encodeURIComponent(project)}/issuetypes/${type.id}?maxResults=200`,
+			),
+		);
+		return {
+			projects: projects.map(({ key, name }) => ({
+				id: key,
+				name: `${key} · ${name}`,
+			})),
+			project,
+			types,
+			type,
+			meta,
+		};
+	};
+
 	const handlers: Handlers<JiraProtocol> = {
+		"issues.createFields": async ({ values }) => {
+			const found = await createMeta(values);
+			const hasParent = found.meta.some(({ fieldId }) => fieldId === "parent");
+			const hasSprint = found.meta.some(isSprintField);
+			const parentNames = parentTypeNames(found.types, found.type);
+			const [parents, sprints, labels, users] = await Promise.all([
+				hasParent && parentNames.length > 0
+					? searchIssues(parentJql(found.project, parentNames), 50)
+					: Promise.resolve([]),
+				hasSprint ? activeSprints(found.project) : Promise.resolve([]),
+				api("/rest/api/3/label?maxResults=1000").then(
+					(raw) => pageOf(z.string()).parse(raw).values,
+				),
+				api(
+					`/rest/api/3/user/assignable/search?project=${encodeURIComponent(found.project)}&maxResults=100`,
+				).then(parseJiraUsers),
+			]);
+			return {
+				visibility: "private",
+				labels,
+				assignees: users.map(({ accountId, displayName }) => ({
+					id: accountId,
+					name: displayName,
+				})),
+				fields: jiraCreateFields({
+					projects: found.projects,
+					project: found.project,
+					types: found.types,
+					type: found.type.id,
+					meta: found.meta,
+					choices: {
+						parents: parents.map(({ key, title }) => ({
+							id: key,
+							name: `${key} ${title}`,
+						})),
+						sprints,
+					},
+				}),
+			};
+		},
+		"issues.create": async ({
+			title,
+			body,
+			labels,
+			assignee,
+			fields: values,
+		}) => {
+			const found = await createMeta(values);
+			const { apiBaseUrl, email, token } = await credentials();
+			const created = z.object({ key: z.string() }).parse(
+				await api("/rest/api/3/issue", {
+					method: "POST",
+					body: jiraCreatePayload({
+						fields: jiraCreateFields({
+							...found,
+							type: found.type.id,
+							choices: { parents: [], sprints: [] },
+						}),
+						sprintField: await sprintFieldOf(apiBaseUrl, email, token),
+						title,
+						body,
+						labels,
+						assignee,
+						values: {
+							...values,
+							[PROJECT]: found.project,
+							[ISSUE_TYPE]: found.type.id,
+						},
+					}),
+				}),
+			);
+			return { issue: await fetchIssue(created.key) };
+		},
+		"issues.search": async ({ query, values }) => {
+			const jql = similarJql(
+				query,
+				typeof values[PROJECT] === "string" ? values[PROJECT] : undefined,
+			);
+			return { issues: jql === undefined ? [] : await searchIssues(jql, 10) };
+		},
 		"issues.resolveId": ({ input, prefix }) => ({
 			key: resolveJiraKey(input, prefix),
 		}),
@@ -288,7 +505,6 @@ export const createJiraClient = ({
 			issue: await fetchIssue(key.trim().toUpperCase()),
 		}),
 		"jira.listIssues": async (scope) => {
-			const { siteUrl, apiBaseUrl, email, token } = await credentials();
 			const jql = buildJql(scope);
 			if (jql === undefined) {
 				throw new ConnectorError(
@@ -296,30 +512,7 @@ export const createJiraClient = ({
 					"Choose project keys, a parent or JQL for the project",
 				);
 			}
-			const sprintField = await sprintFieldOf(apiBaseUrl, email, token);
-			const raw = searchResponseSchema.parse(
-				await requestJson(apiBaseUrl, email, token, "/rest/api/3/search/jql", {
-					method: "POST",
-					body: {
-						jql,
-						maxResults: 100,
-						fields: [
-							"summary",
-							"description",
-							"status",
-							"assignee",
-							"reporter",
-							"issuetype",
-							"priority",
-							"labels",
-							...(sprintField === undefined ? [] : [sprintField]),
-						],
-					},
-				}),
-			);
-			return {
-				issues: raw.issues.map((item) => parseJiraIssueSummary(item, siteUrl)),
-			};
+			return { issues: await searchIssues(jql, 100) };
 		},
 		"jira.comment": async ({ key, body }) => {
 			const { apiBaseUrl, email, token } = await credentials();
@@ -407,17 +600,7 @@ export const createJiraClient = ({
 			const raw = await requestJson(apiBaseUrl, email, token, path);
 			return { users: parseJiraUsers(raw) };
 		},
-		"jira.listProjects": async () => {
-			const { apiBaseUrl, email, token } = await credentials();
-			const raw = await requestJson(
-				apiBaseUrl,
-				email,
-				token,
-				"/rest/api/3/project/search?maxResults=100",
-			);
-			const parsed = z.object({ values: z.array(projectSchema) }).parse(raw);
-			return { projects: parsed.values };
-		},
+		"jira.listProjects": async () => ({ projects: await listProjects() }),
 	};
 
 	return {

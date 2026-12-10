@@ -16,5 +16,6 @@ export {
 	parseGhReviewComments,
 	parseGhSubmittedReview,
 	parseGhVersion,
+	parseGhVisibility,
 	resolveGhIssueId,
 } from "./lib/parsers.ts";

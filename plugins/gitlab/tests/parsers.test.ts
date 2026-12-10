@@ -14,9 +14,19 @@ import {
 	parseGlabReply,
 	parseGlabUsernames,
 	parseGlabVersion,
+	parseGlabVisibility,
 	recordedOutcome,
 	resolveGlabIssueId,
 } from "../parsers.ts";
+
+describe("parseGlabVisibility", () => {
+	it("reads the project's visibility", () => {
+		expect(parseGlabVisibility('{"id":1,"visibility":"internal"}')).toBe(
+			"internal",
+		);
+		expect(() => parseGlabVisibility('{"id":1}')).toThrow();
+	});
+});
 
 describe("gitlab parsers", () => {
 	it("parses version, auth status with self-hosted hosts and signed-out token_source none", () => {

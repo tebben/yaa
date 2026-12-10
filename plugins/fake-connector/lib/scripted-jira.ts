@@ -1,4 +1,8 @@
 import type {
+	CreateField,
+	CreateFieldValues,
+} from "@yaa/contracts/issue-tracker";
+import type {
 	JiraIssueDetail,
 	JiraIssueSummary,
 	JiraProtocol,
@@ -7,6 +11,7 @@ import type {
 } from "@yaa/contracts/jira";
 import type { Handlers } from "@yaa/contracts/server";
 import { ConnectorError } from "@yaa/plugin-api";
+import { matchesWords } from "./similar.ts";
 
 // A Jira site's workflow, scripted: every status can move to every other.
 const WORKFLOW: readonly Pick<JiraTransition, "toStatus" | "toCategory">[] = [
@@ -23,6 +28,25 @@ const USERS: readonly JiraUser[] = [
 ];
 
 const PRIORITIES = ["Highest", "High", "Medium", "Low", "Lowest"];
+
+// The scripted site's issue types; an epic sits a level above the rest.
+const STORY = { id: "10001", name: "Story", level: 0 };
+const TYPES = [
+	STORY,
+	{ id: "10002", name: "Task", level: 0 },
+	{ id: "10003", name: "Bug", level: 0 },
+	{ id: "10000", name: "Epic", level: 1 },
+];
+
+const COMPONENTS = [
+	{ id: "c-parser", name: "Parser" },
+	{ id: "c-playground", name: "Playground" },
+	{ id: "c-docs", name: "Docs" },
+];
+
+const LABELS = ["map", "measure", "search", "ux"];
+
+const SPRINT_FIELD = "customfield_10020";
 
 const BASE = "https://demo.local/browse";
 const HOUR = 3_600_000;
@@ -171,7 +195,161 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 		})),
 	});
 
+	const typeOf = (values: CreateFieldValues) => {
+		const wanted = values["issuetype"];
+		if (wanted === undefined) return STORY;
+		const found = TYPES.find(({ id }) => id === wanted);
+		if (found === undefined) {
+			throw new ConnectorError("not-found", `No issue type ${String(wanted)}`);
+		}
+		return found;
+	};
+
+	// A row of the form, optional unless said.
+	const row = (
+		field: Pick<CreateField, "id" | "name" | "kind"> & Partial<CreateField>,
+	): CreateField => ({
+		required: false,
+		options: [],
+		rereads: false,
+		placement: "row",
+		...field,
+	});
+
+	// What Jira's create metadata would give the form: the project and type,
+	// then priority, a component every ticket needs, and below the epic
+	// level a parent and a sprint. A bug also needs its affected version,
+	// a kind the form cannot ask for.
+	const createFields = (values: CreateFieldValues): CreateField[] => {
+		const type = typeOf(values);
+		return [
+			row({
+				id: "project",
+				name: "Jira project",
+				required: true,
+				kind: "choice",
+				options: [{ id: "APP", name: "APP · App" }],
+				value: "APP",
+				rereads: true,
+				placement: "chip",
+			}),
+			row({
+				id: "issuetype",
+				name: "Type",
+				required: true,
+				kind: "choice",
+				options: TYPES.map(({ id, name }) => ({ id, name })),
+				value: type.id,
+				rereads: true,
+			}),
+			row({
+				id: "priority",
+				name: "Priority",
+				kind: "choice",
+				options: PRIORITIES.map((name) => ({ id: name, name })),
+				value: "Medium",
+			}),
+			...(type.level === 0
+				? [
+						row({
+							id: "parent",
+							name: "Parent",
+							kind: "choice",
+							options: [...tickets.values()]
+								.filter(({ issueType }) => issueType === "Epic")
+								.map(({ key, title }) => ({
+									id: key,
+									name: `${key} ${title}`,
+								})),
+						}),
+						row({
+							id: SPRINT_FIELD,
+							name: "Sprint",
+							kind: "choice",
+							options: [
+								{ id: "", name: "Backlog" },
+								{ id: "13", name: "Sprint 13 (active)" },
+							],
+							value: "",
+						}),
+					]
+				: []),
+			row({
+				id: "components",
+				name: "Component",
+				required: true,
+				kind: "choices",
+				options: COMPONENTS,
+			}),
+			...(type.name === "Bug"
+				? [
+						row({
+							id: "versions",
+							name: "Affects version",
+							required: true,
+							kind: "unsupported",
+						}),
+					]
+				: []),
+		];
+	};
+
 	const handlers: Handlers<JiraProtocol> = {
+		"issues.createFields": ({ values }) => ({
+			visibility: "private",
+			labels: LABELS,
+			assignees: USERS.map(({ accountId, displayName }) => ({
+				id: accountId,
+				name: displayName,
+			})),
+			fields: createFields(values),
+		}),
+		"issues.create": ({ title, body, labels, assignee, fields: values }) => {
+			const missing = createFields(values).filter(
+				({ id, required }) => required && (values[id] ?? "") === "",
+			);
+			if (missing.length > 0) {
+				throw new ConnectorError(
+					"error",
+					`Jira needs ${missing.map(({ name }) => name).join(", ")}`,
+				);
+			}
+			const number =
+				Math.max(...[...tickets.keys()].map((key) => Number(key.slice(4)))) + 1;
+			const user = USERS.find((one) => one.accountId === assignee);
+			const sprint = values[SPRINT_FIELD];
+			const [key, created] = ticket(number, {
+				title,
+				description: body,
+				issueType: typeOf(values).name,
+				state: "To Do",
+				priority:
+					typeof values["priority"] === "string"
+						? values["priority"]
+						: "Medium",
+				sprint: sprint === "13" ? "Sprint 13" : null,
+				labels: [...labels],
+				assignee: user?.displayName ?? null,
+				assigneeAccountId: user?.accountId ?? null,
+				reporter: "demo-user",
+				author: "demo-user",
+				createdAt: now(),
+				updatedAt: now(),
+			});
+			tickets.set(key, created);
+			return { issue: toSummary(created) };
+		},
+		"issues.search": ({ query }) => ({
+			issues: [...tickets.values()]
+				.filter(
+					(item) =>
+						item.stateCategory !== "done" &&
+						matchesWords(query, item.title, item.description),
+				)
+				.sort((a, b) => b.createdAt - a.createdAt)
+				.slice(0, 10)
+				.map(toSummary),
+		}),
 		"issues.resolveId": ({ input, prefix }) => {
 			const trimmed = input.trim();
 			if (trimmed === "") {
