@@ -2,6 +2,7 @@ import type { Place } from "@yaa/contracts/projects";
 import { age } from "@yaa/ui";
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import { createClock } from "../clock.svelte.ts";
 import type { ProjectsController } from "../projects/index.ts";
 import {
 	filterRows,
@@ -26,9 +27,6 @@ type SwitcherOptions = {
 // How many rows a number key opens.
 export const NUMBERED = 9;
 
-// How often the ages move on while the switcher is open.
-const TICK_MS = 30_000;
-
 const unmatched = (row: SwitchRow): MatchedRow => ({
 	row,
 	project: [],
@@ -43,8 +41,7 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 	let filtering = $state(false);
 	let query = $state("");
 	let selected = $state(0);
-	let now = $state(Date.now());
-	let ticking: ReturnType<typeof setInterval> | undefined;
+	const clock = createClock();
 	let returnFocus: HTMLElement | undefined;
 	let frame: HTMLElement | undefined;
 
@@ -69,8 +66,6 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 		mode = undefined;
 		filtering = false;
 		query = "";
-		clearInterval(ticking);
-		ticking = undefined;
 		returnFocus?.focus();
 		returnFocus = undefined;
 	};
@@ -130,10 +125,6 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 			filtering = false;
 			query = "";
 			selected = 0;
-			now = Date.now();
-			ticking ??= setInterval(() => {
-				now = Date.now();
-			}, TICK_MS);
 		},
 		// How long the row has waited, run, or been left; "now" under a minute;
 		// "here" where you are.
@@ -141,7 +132,7 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 			if (row.group === "here") return "here";
 			return row.since === undefined
 				? undefined
-				: (age(row.since, now) ?? "now");
+				: (age(row.since, clock.now) ?? "now");
 		},
 		hide,
 		// Escape: clears and hides the filter, then closes.

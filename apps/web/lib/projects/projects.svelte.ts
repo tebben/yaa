@@ -6,9 +6,11 @@ import type { BranchStatus, Place, Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type { StateDetail, WorktreeState } from "@yaa/contracts/worktree-state";
 import type { ProjectSnapshot, SectionProjectsState } from "@yaa/plugin-api/ui";
+import { age } from "@yaa/ui";
 import { arrive, editField, focusableItems } from "@yaa/ui/focus";
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import { createClock } from "../clock.svelte.ts";
 import type { CoreClient } from "../core-connection.ts";
 import type { Crumb } from "../shell/index.ts";
 import { waiting } from "../switcher/switch-rows.ts";
@@ -51,6 +53,7 @@ export const createProjects = ({
 	// The worktrees that are not idle, and when and why their state began.
 	let states = $state.raw<Partial<Record<string, WorktreeState>>>({});
 	let details = $state.raw<Partial<Record<string, StateDetail>>>({});
+	const clock = createClock();
 	// When the user last opened each worktree.
 	let visits = $state.raw<Partial<Record<string, number>>>({});
 	// The status of the open worktree, once core answers.
@@ -273,6 +276,12 @@ export const createProjects = ({
 		},
 		get details() {
 			return details;
+		},
+		// How long a worktree that is not idle has been in its state, such as
+		// "4m"; undefined while idle or under a minute.
+		ageOf(worktree: string): string | undefined {
+			const since = details[worktree]?.since;
+			return since === undefined ? undefined : age(since, clock.now);
 		},
 		get visits() {
 			return visits;

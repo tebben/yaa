@@ -8,23 +8,25 @@ import { type IssueRef, issueLabel } from "@yaa/contracts/issue-tracker";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import { RequestBadge } from "@yaa/ui";
 import type { Attachment } from "svelte/attachments";
+import { isWaiting } from "../switcher/switch-rows.ts";
 import { stateBadges, stateHint } from "../worktree-state.ts";
-import BranchGraph from "./BranchGraph.svelte";
 import RowAction from "./RowAction.svelte";
+import TreeGutter from "./TreeGutter.svelte";
 
-// A worktree in the project tree: its node in the branch graph, its branch
-// and the key of the issue it was started from. The main checkout is marked as the default branch and cannot be
-// finished. A worktree under way, being created or finished, cannot be
-// selected.
+// A worktree in the project tree: its node, its branch, the key of the issue
+// it was started from, and how long it has been in its state. Its branch is
+// in full text colour while it waits on you. The main checkout is marked as
+// the default branch and cannot be finished. A worktree under way, being
+// created or finished, cannot be selected.
 let {
 	branch,
 	menu,
 	title,
 	main,
-	last,
 	selected,
 	busy,
 	state,
+	age,
 	badge,
 	issue,
 	onselect,
@@ -35,10 +37,11 @@ let {
 	menu?: Attachment<HTMLElement> | undefined;
 	title: string;
 	main: boolean;
-	last: boolean;
 	selected: boolean;
 	busy: boolean;
 	state?: WorktreeState;
+	// How long it has been in its state, such as "4m", when not idle.
+	age?: string | undefined;
 	// The worktree's change request, if it has one.
 	badge?: RequestBadgeInfo | undefined;
 	// The issue the worktree was started from, if it was.
@@ -59,7 +62,7 @@ let {
 		type="button"
 		class={[
 			"flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left font-mono text-sm outline-none disabled:cursor-default",
-			selected ? "text-text" : "text-text-soft",
+			selected || (state && isWaiting(state)) ? "text-text" : "text-text-soft",
 			busy && "text-text-muted",
 		]}
 		title={state ? `${title}, ${stateHint(state)}` : title}
@@ -68,7 +71,7 @@ let {
 		data-focus-entry={selected ? "" : undefined}
 		onclick={onselect}
 	>
-		<BranchGraph {last} {busy} state={state ?? "idle"} />
+		<TreeGutter {busy} state={state ?? "idle"} />
 		{#if state}
 			<span class="sr-only">{stateBadges[state].label}:</span>
 		{/if}
@@ -76,34 +79,45 @@ let {
 		     smaller one has no line height, so the branch stays where it is. -->
 		<span class="flex min-w-0 flex-1 items-baseline gap-2">
 			<span class="truncate">{branch}</span>
-			{#if issue}
-				<span
-					class="ml-auto shrink-0 text-xs leading-none text-text-muted"
-					title="Started from {issueLabel(issue.key)}: {issue.title}"
-					>{issueLabel(issue.key)}</span
-				>
-			{/if}
-			{#if main}
-				<span class="ml-auto font-sans text-xs leading-none text-text-muted"
-					>default</span
-				>
-			{/if}
+			<span
+				class="ml-auto flex shrink-0 items-baseline gap-2 text-xs leading-none"
+			>
+				{#if issue}
+					<span
+						class="text-text-muted"
+						title="Started from {issueLabel(issue.key)}: {issue.title}"
+						>{issueLabel(issue.key)}</span
+					>
+				{/if}
+				{#if main}
+					<span class="font-sans text-text-muted">default</span>
+				{/if}
+				{#if age && state}
+					<span
+						class={[
+							"tabular-nums",
+							stateBadges[state].text,
+							onfinish && !busy && "group-hover:hidden",
+						]}
+						title={stateHint(state)}
+						>{age}</span
+					>
+				{/if}
+			</span>
 		</span>
 	</button>
-	{#if !main}
-		{#if badge}
-			<!-- A flex box, so the badge is not set on a line of text. -->
-			<span
-				class={["flex shrink-0", onfinish && !busy && "group-hover:hidden"]}
-				title="#{badge.number}, {requestLabel(badge)}"
-			>
-				<RequestBadge {badge} />
-			</span>
-		{/if}
-		{#if onfinish && !busy}
-			<div class="hidden group-hover:flex">
-				<RowAction icon={Archive} label="Finish {branch}" onclick={onfinish} />
-			</div>
-		{/if}
+	{#if badge && !main}
+		<!-- A flex box, so the badge is not set on a line of text. -->
+		<span
+			class={["flex shrink-0", onfinish && !busy && "group-hover:hidden"]}
+			title="#{badge.number}, {requestLabel(badge)}"
+		>
+			<RequestBadge {badge} />
+		</span>
+	{/if}
+	{#if onfinish && !busy}
+		<div class="hidden group-hover:flex">
+			<RowAction icon={Archive} label="Finish {branch}" onclick={onfinish} />
+		</div>
 	{/if}
 </li>

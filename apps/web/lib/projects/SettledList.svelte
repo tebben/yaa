@@ -8,7 +8,7 @@ import type { Worktree } from "@yaa/contracts/projects";
 import { Icon } from "@yaa/ui";
 import RowAction from "./RowAction.svelte";
 
-// A project's settled worktrees, below its branch graph and folded away at
+// A project's settled worktrees, below its worktrees and folded away at
 // first (docs/spec/02-worktrees.md). Selecting one reopens it.
 let {
 	settled,
