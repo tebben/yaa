@@ -6,7 +6,7 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 8 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
-Next: M4 step 9 (exit check).
+Next: M4 step 9 (New issue), then step 10 (exit check).
 
 ## Before M0: repo foundation (done)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -97,7 +97,7 @@ Build order, one pull request each. M3 starts when M2 has met its exit check, ex
 Exit: review an agent's change in the diff, annotate two lines, send them, and see the agent fix them. An agent writes a small plugin in yaa and sees it reload.
 
 ## M4: integrations
-Connectors for GitHub (`gh`), GitLab (`glab`) and Jira Cloud with the keyring, plus a fake connector for dev mode, signed in from settings; the pull requests plugin; issue trackers chosen per project, with worktrees started from an issue; usage of tokens and agent time; the project overview as a grid of project panels (`docs/decisions/0084-connectors-and-issue-trackers.md`, `0085-usage-without-cost.md`, `0086-project-overview-grid.md`).
+Connectors for GitHub (`gh`), GitLab (`glab`) and Jira Cloud with the keyring, plus a fake connector for dev mode, signed in from settings; the pull requests plugin; issue trackers chosen per project, with worktrees started from an issue and new issues from a form or a chat; usage of tokens and agent time; the project overview as a grid of project panels (`docs/decisions/0084-connectors-and-issue-trackers.md`, `0085-usage-without-cost.md`, `0086-project-overview-grid.md`).
 
 Build order, one pull request each. A step can start once the steps it names under "after" are merged. Each feature is a built-in plugin or extends one, and adds the plugin API it needs.
 
@@ -109,7 +109,8 @@ Build order, one pull request each. A step can start once the steps it names und
 6. **Done.** Jira, after 5 (`docs/decisions/0091-jira-panels.md`): project keys, parent and JQL; the overview panel as a list, then as a board grouping the results by status, with assignee, type and sprint filters; the worktree's ticket panel with the description read-only, comment, transitions and assign; the title prefix in a generated change request.
 7. **Done.** Worktree switcher, ahead of the exit check (`docs/decisions/0113-worktree-switcher.md`): each state's reason and start sent with the states, and the last opening of each worktree stored; Switch worktree and Switch project in one overlay with number keys and a hidden filter; the header's path as a button, the rail badge, the footer's waiting count and a folded project's badge.
 8. **Done.** Context menus (`docs/spec/01-ui-layout-theming.md`): the `menus` contribution point in plugin-api, contracts and core; one menu for the window that views give elements with an attachment; menus on files and folders, changes, commits, editor tabs, the editor and its markdown read view, chat messages, the terminal, review findings, and projects and worktrees in the left menu; Ctrl . to open one; copying and showing a file in the file manager through Electron main.
-9. Exit check, after all the others: the smoke test opens the overview and its panels on the demo project with the fake agent and the fake connector, creates a change request and sees its checks finish.
+9. New issue, after 5, 6 and 8 (`docs/spec/04-connectors.md`, `docs/spec/05-agents-chat.md`, `docs/decisions/0118-new-issue.md`), in five pull requests: the decision, specs and board; `create`, `search` and the create fields in contracts, with GitHub, GitLab, Jira (markdown to Atlassian Document Format) and the fake connector, tried on the demo project; the issue one-shot, issue templates, the draft and remembered fields per project, and the settings in core; the form, with the palette command, the issue panels' `+`, New issue from selection and the failed check's New issue; `issue_search` and `issue_draft` on the `yaa` MCP server, with the draft card and its Needs attention. Each screen of `docs/design/mockups/NewIssue.png` is then checked in the running app with the fake connector and fake agent.
+10. Exit check, after all the others: the smoke test opens the overview and its panels on the demo project with the fake agent and the fake connector, creates a change request and sees its checks finish.
 
 Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitLab, see their CI state, and see the worktree's tokens and agent time in the overview after it is removed.
 
