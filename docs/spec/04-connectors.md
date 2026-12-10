@@ -19,6 +19,7 @@ Each project keeps its connector choices in the database until project settings 
 - For Jira: the site, project key or keys, an optional parent (epic) to scope to, and an optional JQL filter that overrides the rest.
 - The merge method and target branch for pull or merge requests.
 - Automatic branch name generation from issues (off by default), with optional per-project overrides for the agent model and prompt from Generated text (`02-worktrees.md`, `05-agents-chat.md`).
+- For new issues (see New issue): optional overrides for the issue model and prompt from Generated text, and whether the repository's issue templates (`.github/ISSUE_TEMPLATE/*` or `.gitlab/issue_templates/*`) are added to the prompt, on by default.
 
 An issue tracker on GitHub or GitLab reads the repository of the project's `origin`, as the source-control connector does. The source-control connector follows the project's `origin` remote: GitHub for a github.com host, GitLab for gitlab.com or any host `glab auth status` lists, so a self-hosted GitLab is found once `glab` is signed in to it.
 
@@ -32,6 +33,9 @@ A tracker's panels are its own plugin's: Jira's and GitHub's issues differ too m
 | --- | --- |
 | `resolveId(input)` | turn `123` into `PROJ-123` using the project prefix |
 | `getIssue(id)` | key, title, description, state, assignee and link |
+| `createFields(scope)` | what the New issue form asks for this tracker: its labels, its assignees, whether the repository is public, and for Jira the fields of the chosen Jira project and issue type (see New issue) |
+| `create(draft)` | create an issue from a title, a markdown body, labels, an assignee and the tracker's own fields; returns the new issue |
+| `search(query)` | at most 10 open issues matching the text, newest first |
 
 ### Issue on a worktree
 
@@ -58,3 +62,43 @@ An issue in the tracker's overview opens its details in a modal over the overvie
 
 - Overview panel: the issues the project's keys, parent or JQL select, as a list or as a board. The board groups those results into a column per status, in Jira's status-category order (to do, in progress, done); it does not read a Jira board's own columns or swimlanes. A project with no keys, parent or JQL is asked to choose them, since Jira refuses a query with no condition. The panel reads the latest 100 tickets once and filters them itself: by text, and by an assignee chosen from the people the scope's tickets are given to, and by the type or sprint clicked on a ticket. A button in the bar opens the project's settings, where the keys, parent and JQL are. One strip of status chips shows the counts and switches each status off or on in both views; the done category starts off. The view chosen is kept. A list row is one line: type, key, title, sprint, assignee, status and the worktree button.
 - Worktree ticket panel and details: the ticket with its description and comments; its status, moved through the transitions Jira allows; its assignee, searched for among the people it can be given to; its priority, from those the ticket's edit screen allows; its sprint and labels; buttons to comment and to change the title; and in the panel, one that sends the ticket to the active chat. Jira Cloud's description and comments are Atlassian Document Format, which the connector converts to markdown when it reads them, so the panel shows them read-only; editing it waits for a converter both ways (Later). Comments are written as plain text.
+
+## New issue
+
+Lands in: M4 (proposed, `docs/decisions/0118-new-issue.md`).
+
+New issue creates an issue in the project's tracker, typed by the user, drafted by a model, or drafted by an agent in a chat. One form serves GitHub, GitLab and Jira; the rows that differ come from the connector's `createFields`. The chat's issue draft card is in `05-agents-chat.md`. Both end in Create or Create and start worktree, which opens the naming step for the new issue, as a worktree from an issue does (`02-worktrees.md`). The board is `docs/design/mockups/NewIssue.png`.
+
+### Entry points
+
+- **Palette:** New issue, from any worktree and from the overview. The project is the one you are in; the project chip changes it.
+- **Issue panels:** a `+` in the header of the issues plugin's panels and Jira's, on the overview and in the worktree.
+- **From a selection:** New issue from selection, in the context menu and the palette, in the editor, a diff and the terminal. The form opens with the selection quoted under the typed line. Code is quoted with its path and lines and a permalink to the commit when the commit is on the remote; otherwise with "not pushed" and no link. Creating never waits on a link. Terminal output is quoted as a log block.
+- **Failed check:** a failed job's row in the pull request panel has New issue next to Fix with agent. Its log's end is quoted, cut as Fix with agent cuts it, with a link to the run.
+- **No tracker:** New issue shows as unavailable, with a link to the project's page in Settings. There is no local backlog.
+
+### The form
+
+- It opens as one text field with the focus in it. A single line is a valid issue: the line becomes the title and the body stays empty. Enter starts a second line, which splits the field into a title and a markdown body with a Write and Preview toggle.
+- The top row has chips: the yaa project (a picker), the tracker and repository, and visibility. A public repository shows an amber Public chip; a private one, and every Jira site, a quiet lock chip.
+- Under the body, the facts rows hold the labels and the assignee, and for Jira the rows below. The labels, assignee, and Jira project, type, parent and sprint used last on the project come back the next time, marked "as last time".
+- **Similar issues:** once the title has settled, the tracker's `search` on it lists open issues above the foot, each with Open (the issue's details, `docs/decisions/0108-issue-details-and-actions.md`) and Link in body, which adds "Related: #204" (or the Jira key). They never block creating.
+- **Foot:** every control is the `control` height on one top edge. On the left, Draft with AI as a split button: a sparkle icon, its name and its keys (Ctrl G), joined on its right by the model's menu. After a draft it reads Redraft with AI. On the right, Create and start worktree (Ctrl Shift Enter) and Create, the primary button (Ctrl Enter), each with its keys inside.
+- **Esc keeps the draft.** Each project keeps one unsent draft, restored when the form opens again. Discard is in the form's menu.
+- **Failure** (signed out, rate limited, offline): the form stays open with the error in it, a sign-in link where signing in fixes it, and when to try again for a rate limit. Create becomes Try again, and nothing is cleared.
+- **Success:** the form closes and a toast shows the key with copy link and open. The new row shows in the issue panel at once, briefly tinted, since creating counts as a change made from yaa (see Polling above).
+
+### Drafting with AI
+
+- Draft with AI (Ctrl G) turns the typed line, and any quote, into a title and a markdown body through a one-shot in core, with the project's issue model and prompt (`05-agents-chat.md`). Core adds below the prompt: the note, the quote, the repository's labels, the similar issues, the repository's issue templates where the project allows them, and the format of the reply.
+- The labels come only from the repository's existing ones; core drops any other the model names.
+- While it drafts the form stays usable. Esc stops the draft, not the form. A field the user typed in is never overwritten; only empty ones are filled. Back to my note restores the original line.
+- Without a model, Draft with AI opens the model picker once; the pick is saved as `generate.issueModel`. Typing and creating need no model (`docs/decisions/0061-generated-text.md`).
+- The one-shot runs in a scratch folder without the repository (`05-agents-chat.md`), so it drafts from what the form gives it. An issue that needs the code read is drafted in a chat.
+
+### Jira fields
+
+- The Jira rows come from Jira's create metadata for the chosen Jira project and issue type: the Jira project (a chip in the top row), type, priority, parent, sprint (the backlog or the active sprint), and every other field Jira requires, marked `*`. Changing the type reads them again, which can add or remove rows.
+- Create stays disabled until the required fields are set. A required field the form cannot show names the field and offers Copy issue, which copies the title and body as markdown, since Jira Cloud's create page takes no values in its URL (`docs/decisions/0118-new-issue.md`).
+- The body is markdown and is converted to Atlassian Document Format on create: headings, paragraphs, emphasis, lists, task lists, code spans and blocks, quotes and links.
+- Similar issues use JQL `text ~` on the title within the Jira project, done issues left out.

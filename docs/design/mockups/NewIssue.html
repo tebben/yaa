@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>yaa · New issue mockups</title>
+<style>
+@font-face{font-family:"Geist";font-weight:100 900;src:url("../../../node_modules/.pnpm/@fontsource-variable+geist@5.3.0/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")}
+@font-face{font-family:"Geist Mono";font-weight:100 900;src:url("../../../node_modules/.pnpm/@fontsource-variable+geist-mono@5.3.0/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2")}
+:root{
+  --chrome:#0a0c10;--grid:#1e2330;--menu:#0e1117;--surface:#141821;--panelHeader:#0e1117;
+  --raised:#1b202c;--overlay:#1e2432;--hover:#212735;--pressed:#262d3d;--selection:#283145;
+  --border:#1d222e;--borderStrong:#2c3344;--text:#e6eaf2;--textSoft:#a7b0c0;--textMuted:#818b9e;
+  --accent:#8f9dff;--accentSoft:#222739;--focus:#5d66a4;
+  --green:#70bf56;--orange:#f0b183;--red:#d95757;--purple:#c4a7f2;--cyan:#82d0c8;--blue:#73b8ff;
+  --attention:#ffb454;--running:#73b8ff;--done:#70bf56;
+  --kw:#c4a7f2;--str:#a3d18c;--num:#f0b183;--cmt:#737d8f;--type:#82d0c8;
+  --sans:"Geist",sans-serif;
+  --mono:"Geist Mono",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#07080b;color:var(--text);font:13px/20px var(--sans);}
+.page{max-width:1320px;margin:0 auto;padding:40px 32px 80px}
+h1{font-size:22px;font-weight:600;margin:0 0 6px}
+.lede{color:var(--textSoft);max-width:860px;margin:0 0 28px}
+h2{font-size:16px;font-weight:600;margin:56px 0 4px;display:flex;gap:10px;align-items:baseline}
+h2 .n{font:500 12px var(--mono);color:var(--accent);background:var(--accentSoft);border-radius:4px;padding:1px 6px}
+.cap{color:var(--textSoft);max-width:900px;margin:0 0 14px}
+.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin:14px 0 0}
+.note{background:var(--menu);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--textSoft);font-size:12px;line-height:18px}
+.note b{color:var(--text);font-weight:500;display:block;margin-bottom:2px}
+.row2{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+
+svg.i{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.s12{width:12px;height:12px}
+svg.i.s16{width:16px;height:16px}
+
+/* window */
+.win{width:1240px;height:740px;background:var(--grid);border-radius:10px;overflow:hidden;display:grid;grid-template-columns:44px 1fr;grid-template-rows:1fr 28px;box-shadow:0 0 0 1px #000,0 20px 60px rgba(0,0,0,.5);position:relative}
+.rail{grid-row:1;background:var(--menu);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding-top:8px;gap:4px;color:var(--textMuted)}
+.rail .b{width:32px;height:32px;border-radius:6px;display:grid;place-items:center}
+.rail .b.on{background:var(--selection);color:var(--text)}
+.rail .mark{height:32px;display:grid;place-items:center;color:var(--accent);margin-bottom:4px}
+.rail .sp{flex:1}
+.main{grid-row:1;display:grid;grid-template-rows:40px 1fr;min-width:0}
+.hdr{background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 12px;font-size:14px;color:var(--textMuted)}
+.hdr .cur{color:var(--text);font-weight:500;display:flex;gap:6px;align-items:center}
+.hdr .sl{color:var(--borderStrong)}
+.hdr .spacer{flex:1}
+.views{display:flex;background:var(--menu);border-radius:6px;padding:2px;gap:2px}
+.views span{font:12px var(--mono);min-width:26px;height:22px;display:grid;place-items:center;border-radius:4px;color:var(--textMuted);padding:0 6px}
+.views span.on{background:var(--selection);color:var(--text)}
+.dock{display:grid;gap:4px;padding:4px;min-height:0}
+.foot{grid-column:1/3;background:var(--chrome);display:flex;align-items:center;gap:14px;padding:0 12px;font:12px var(--mono);color:var(--textMuted)}
+.foot .r{margin-left:auto;display:flex;gap:14px}
+
+.panel{background:var(--surface);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-height:0;min-width:0}
+.ph{height:36px;flex:none;background:var(--panelHeader);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;font-weight:500;color:var(--textSoft)}
+.ph.f{color:var(--text)}
+.ph .acts{margin-left:auto;display:flex;gap:2px}
+.ib{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--textMuted)}
+.ib.lit{background:var(--hover);color:var(--text);box-shadow:0 0 0 1px var(--focus)}
+.pb{padding:4px;overflow:hidden;flex:1;min-height:0}
+
+/* list rows */
+.lrow{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;margin:1px 0;border-radius:6px;font-size:13px;white-space:nowrap}
+.lrow .key{font:12px var(--mono);color:var(--textMuted);width:42px}
+.lrow .t{flex:1;overflow:hidden;text-overflow:ellipsis}
+.lrow.sel{background:rgba(40,49,69,.8)}
+.lrow.new{background:var(--accentSoft);box-shadow:inset 0 0 0 1px var(--focus)}
+.st-open{color:var(--green)}
+.lab{font-size:11px;line-height:16px;padding:0 6px;border-radius:4px;border:1px solid var(--borderStrong);color:var(--textSoft)}
+.lab.bug{color:#f2a0a0;border-color:#4a2f36}
+.lab.perf{color:var(--orange);border-color:#4a3a2c}
+.lab.feat{color:var(--cyan);border-color:#244340}
+.lab.ux{color:var(--purple);border-color:#3c3450}
+.who{width:18px;height:18px;border-radius:50%;background:#3a4560;color:var(--text);font-size:10px;display:grid;place-items:center}
+.btn{height:26px;padding:0 10px;border-radius:6px;background:var(--raised);border:1px solid var(--borderStrong);color:var(--text);display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#11142a;font-weight:500}
+.btn.q{background:transparent;border-color:transparent;color:var(--textSoft)}
+.btn[disabled]{opacity:.45}
+.kbd{font:11px var(--mono);min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:var(--raised);border:1px solid var(--borderStrong);color:var(--textSoft);display:inline-grid;place-items:center;line-height:1}
+.kbds{display:inline-flex;gap:2px;margin-left:4px}
+.split{display:inline-flex}
+.btn.ai{background:var(--accentSoft);border-color:var(--focus);color:var(--accent)}
+.btn.ai .kbd{background:transparent;border-color:var(--focus);color:var(--accent)}
+.split .btn.ai:first-child{border-radius:6px 0 0 6px}
+.split .btn.ai.m{border-radius:0 6px 6px 0;border-left-color:rgba(93,102,164,.5);margin-left:-1px;color:var(--textSoft);gap:4px}
+.btn.p .kbd{background:rgba(17,20,42,.18);border-color:rgba(17,20,42,.25);color:#11142a}
+.muted{color:var(--textMuted)}
+.soft{color:var(--textSoft)}
+.mono{font-family:var(--mono)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;background:var(--raised);border:1px solid var(--borderStrong);color:var(--textSoft);font-size:12px;white-space:nowrap}
+.chip.pub{color:var(--attention);border-color:#4d3d24;background:#231f17}
+.chip.priv{color:var(--textSoft)}
+
+/* overlay & modal */
+.dim{position:absolute;inset:0;background:rgba(5,6,9,.55)}
+.modal{position:absolute;background:var(--overlay);border:1px solid var(--borderStrong);border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden}
+.mtop{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--borderStrong)}
+.mtop .x{margin-left:auto}
+.mtop .chip{height:26px}
+.chip.sel{color:var(--text)}.ttype{width:14px;height:14px;border-radius:3px;display:inline-grid;place-items:center;font-size:9px;font-weight:600;color:#0b0d12}
+.info{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:6px;background:var(--surface);border:1px solid var(--border);font-size:12px;color:var(--textSoft)}
+.mbody{padding:12px;display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+.mfoot{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--borderStrong)}
+.mfoot .r{margin-left:auto;display:flex;gap:8px}
+.capture{font-size:15px;line-height:24px;color:var(--text);min-height:72px}
+.caret{display:inline-block;width:1.5px;height:18px;background:var(--accent);vertical-align:-3px;margin-left:1px}
+.ph-text{color:var(--textMuted)}
+.title-in{font-size:16px;font-weight:500;padding:6px 8px;border-radius:6px;background:var(--raised);border:1px solid var(--borderStrong)}
+.md{background:var(--raised);border:1px solid var(--borderStrong);border-radius:6px;padding:10px 12px;font:12.5px/19px var(--mono);color:var(--textSoft);overflow:hidden;flex:1;min-height:0;white-space:pre-wrap}
+.md .h{color:var(--accent)}
+.md .q{color:var(--textMuted)}
+.facts{display:grid;grid-template-columns:84px 1fr;gap:6px 10px;align-items:center;font-size:12px}
+.facts .k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--textMuted)}
+.facts .v{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tag-rem{font-size:11px;color:var(--textMuted)}
+.similar{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:var(--surface);border:1px solid var(--border);font-size:12px}
+.seg{display:inline-flex;background:var(--menu);border-radius:6px;padding:2px}
+.seg span{padding:0 8px;height:20px;display:grid;place-items:center;border-radius:4px;font-size:11px;color:var(--textMuted)}
+.seg span.on{background:var(--selection);color:var(--text)}
+.shimmer{height:10px;border-radius:4px;background:linear-gradient(90deg,var(--hover),var(--pressed),var(--hover));margin:6px 0}
+
+/* editor */
+.code{font:12.5px/20px var(--mono);padding:6px 0;white-space:pre}
+.code .ln{display:inline-block;width:40px;text-align:right;color:var(--textMuted);padding-right:14px;opacity:.7}
+.code .l.sel{background:rgba(40,49,69,.95)}
+.k{color:var(--kw)}.s{color:var(--str)}.nm{color:var(--num)}.c{color:var(--cmt)}.ty{color:var(--type)}
+.ctx{position:absolute;background:var(--overlay);border:1px solid var(--borderStrong);border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.45);padding:4px;width:260px}
+.ctx .r{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;color:var(--textSoft)}
+.ctx .r.on{background:var(--selection);color:var(--text)}
+.ctx .r .kbd{margin-left:auto}
+.ctx hr{border:0;border-top:1px solid var(--border);margin:4px 0}
+
+/* chat */
+.chat{display:flex;flex-direction:column;min-height:0;flex:1}
+.tx{flex:1;overflow:hidden;padding:12px 16px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.bubble{align-self:flex-end;max-width:78%;background:var(--raised);border-radius:18px;padding:8px 14px;color:var(--text)}
+.tool{display:flex;align-items:center;gap:8px;color:var(--textSoft);font-size:12.5px}
+.tool .mono{color:var(--textMuted)}
+.tool .r{margin-left:auto;color:var(--textMuted);font-size:12px}
+.card{background:var(--raised);border:1px solid var(--borderStrong);border-radius:10px;overflow:hidden}
+.card.wait{box-shadow:0 0 0 1px var(--focus)}
+.card .ch{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);font-size:12px;color:var(--textMuted)}
+.card .ch .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.card .cb{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.card .ct{font-size:14px;font-weight:500;color:var(--text)}
+.card .prose{color:var(--textSoft);font-size:12.5px;line-height:19px}
+.card .prose h4{margin:6px 0 2px;font-size:12px;color:var(--text);font-weight:500}
+.card .prose ul{margin:2px 0;padding-left:18px}
+.card .cf{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--border)}
+.card .cf .r{margin-left:auto;display:flex;gap:8px}
+.folded{display:flex;align-items:center;gap:8px;color:var(--textMuted);font-size:12px;padding:6px 10px;border:1px dashed var(--borderStrong);border-radius:8px}
+.done-card{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:8px 12px;border-radius:10px;background:var(--raised);border:1px solid var(--borderStrong)}
+.composer{margin:0 12px 12px;background:var(--raised);border:1px solid var(--borderStrong);border-radius:12px;padding:10px 12px}
+.composer .bar{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--textMuted);font-size:12px}
+.composer .send{margin-left:auto;width:26px;height:26px;border-radius:6px;background:var(--text)}
+.hints{display:flex;gap:14px;padding:0 14px 10px;font-size:11.5px;color:var(--textMuted)}
+.waitline{display:flex;align-items:center;gap:8px;color:var(--attention);font-size:12px}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+
+/* toast */
+.toast{position:absolute;right:16px;bottom:44px;background:var(--overlay);border:1px solid var(--borderStrong);border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.45);padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:12.5px;width:420px}
+.toast .r{margin-left:auto;display:flex;gap:4px}
+.banner{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:6px;background:#2a1d1f;border:1px solid #4a2a2e;color:#f2b8b8;font-size:12px}
+.banner .r{margin-left:auto}
+
+/* settings */
+.set{background:var(--surface);border-radius:10px;height:100%;overflow:hidden;display:flex;justify-content:center}
+.setcol{width:760px;padding:28px 0}
+.setcol h3{font-size:18px;font-weight:500;margin:0 0 4px}
+.setcol .d{color:var(--textSoft);margin-bottom:22px}
+.gt{font-weight:500;margin:0 0 8px}
+.grp{background:var(--menu);border-radius:10px;margin-bottom:22px}
+.sr{display:flex;align-items:center;gap:16px;padding:12px 14px;border-bottom:1px solid var(--border)}
+.sr:last-child{border-bottom:0}
+.sr .lbl{flex:1}
+.sr .lbl div:first-child{color:var(--text)}
+.sr .lbl div:last-child{color:var(--textMuted);font-size:13px}
+.sel-f{width:240px;height:26px;border-radius:6px;background:var(--raised);border:1px solid var(--borderStrong);display:flex;align-items:center;padding:0 8px;gap:6px;color:var(--text);font-size:12.5px}
+.sel-f svg{margin-left:auto;color:var(--textMuted)}
+.sw{width:32px;height:18px;border-radius:9px;background:var(--accent);position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#11142a}
+.ta{width:100%;background:var(--raised);border:1px solid var(--borderStrong);border-radius:6px;padding:8px 10px;font:12px/18px var(--mono);color:var(--textSoft);margin-top:8px;white-space:pre-wrap}
+.reset{color:var(--textMuted)}
+
+/* flow */
+.flow{display:grid;grid-template-columns:1fr 40px 1fr 40px 1fr;align-items:center;gap:0;margin:6px 0 10px}
+.fcol{display:flex;flex-direction:column;gap:8px}
+.fbox{background:var(--menu);border:1px solid var(--borderStrong);border-radius:8px;padding:9px 12px;font-size:12.5px}
+.fbox b{font-weight:500;display:block}
+.fbox span{color:var(--textMuted);font-size:12px}
+.fbox.hub{border-color:var(--focus);background:var(--accentSoft)}
+.arrow{color:var(--textMuted);text-align:center;font-size:18px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="issue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="branch" viewBox="0 0 24 24"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+  <symbol id="tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="term" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+  <symbol id="ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="merge" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></symbol>
+</svg>
+
+<div class="page">
+<h1>New issue: mockups and flow</h1>
+<p class="lede">Three ways in, one place to decide: the <b>New issue form</b> (typed, or drafted with Ctrl g) and the <b>issue draft card</b> in a chat lead to the same two actions, Create and Create and start worktree. Every screen below uses the dark theme's tokens. Labels, keys and wording are proposals.</p>
+
+<div class="flow">
+  <div class="fcol">
+    <div class="fbox"><b>Palette · New issue</b><span>from any worktree or overview; project = where you are</span></div>
+    <div class="fbox"><b>Issue panel's +</b><span>overview and worktree panels</span></div>
+    <div class="fbox"><b>New issue from selection</b><span>editor, diff, terminal, failed check</span></div>
+    <div class="fbox"><b>Chat · agent calls <span class="mono">issue_draft</span></b><span>after <span class="mono">issue_search</span>; one card per issue</span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="fcol">
+    <div class="fbox hub"><b>New issue form</b><span>type a line · Draft with AI (Ctrl g) · edit · similar issues · labels, assignee remembered</span></div>
+    <div class="fbox hub"><b>Issue draft card</b><span>in the transcript · type to ask for changes · Edit opens the form</span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="fcol">
+    <div class="fbox"><b>Create</b><span>toast with key and copy link · row appears in the panel</span></div>
+    <div class="fbox"><b>Create and start worktree</b><span>the naming step you have now, from the new issue</span></div>
+    <div class="fbox"><b>Fails?</b><span>form stays with the error and a sign-in link · draft kept</span></div>
+  </div>
+</div>
+
+<!-- 1 -->
+<h2><span class="n">1</span>Quick capture: one line, from wherever you are</h2>
+<p class="cap">Open with the issue panel's <b>+</b> or the palette. The form starts as a single field, and the cursor is in it. The chips in the top row say where the issue goes: the project, the tracker and repository, and whether the repository is public. The project defaults to where you are, and the chip changes it.</p>
+<div class="win">
+  <div class="rail"><div class="mark"><svg class="i s16"><use href="#merge"/></svg></div><div class="b on"><svg class="i s16"><use href="#grid"/></svg></div><div class="b"><svg class="i s16"><use href="#layers"/></svg></div><div class="sp"></div><div class="b"><svg class="i s16"><use href="#sliders"/></svg></div></div>
+  <div class="main">
+    <div class="hdr"><svg class="i"><use href="#folder"/></svg>geo-viewer<span class="sl">/</span><span class="cur"><svg class="i"><use href="#grid"/></svg>Overview</span><span class="spacer"></span><div class="views"><span class="on">1</span><span>2</span></div></div>
+    <div class="dock" style="grid-template-columns:1.5fr 1fr">
+      <div class="panel">
+        <div class="ph f"><svg class="i"><use href="#issue"/></svg>Issues<span class="muted" style="font-weight:400;font-size:12px">· GitHub · 18 open</span><div class="acts"><div class="ib lit"><svg class="i"><use href="#plus"/></svg></div><div class="ib"><svg class="i"><use href="#x"/></svg></div></div></div>
+        <div class="pb">
+          <div class="lrow sel"><svg class="i st-open"><use href="#issue"/></svg><span class="key">#229</span><span class="t">Tile cache grows without bound after zoom changes</span><span class="lab perf">performance</span><div class="who">TE</div><span class="btn">Start worktree</span></div>
+          <div class="lrow"><svg class="i st-open"><use href="#issue"/></svg><span class="key">#226</span><span class="t">Add EPSG:3857 fallback when the CRS header is missing</span><span class="lab feat">feature</span><div class="who">AK</div><span class="btn">Start worktree</span></div>
+          <div class="lrow"><svg class="i st-open"><use href="#issue"/></svg><span class="key">#221</span><span class="t">Export selection to DXF keeps layer names</span><span class="lab feat">feature</span><div class="who">TE</div><span class="btn">Start worktree</span></div>
+          <div class="lrow"><svg class="i st-open"><use href="#issue"/></svg><span class="key">#198</span><span class="t">Tile cache never shrinks after a layer toggle</span><span class="lab bug">bug</span><div class="who">MR</div><span class="btn">Start worktree</span></div>
+          <div class="lrow"><svg class="i st-open"><use href="#issue"/></svg><span class="key">#204</span><span class="t">Measure tool snaps to the wrong vertex on touch</span><span class="lab bug">bug</span><div class="who">TE</div><span class="btn">Start worktree</span></div>
+        </div>
+      </div>
+      <div class="panel"><div class="ph"><svg class="i"><use href="#branch"/></svg>Worktrees</div><div class="pb">
+        <div class="lrow"><span class="dot" style="color:var(--running)"></span><span class="t mono" style="font-size:12px">229-tile-cache-zoom</span><span class="muted">Running</span></div>
+        <div class="lrow"><span class="dot" style="color:var(--attention)"></span><span class="t mono" style="font-size:12px">221-dxf-layer-names</span><span class="muted">Needs you</span></div>
+      </div></div>
+    </div>
+  </div>
+  <div class="foot"><span>main</span><span>2 worktrees</span><span class="r"><span>$ 4.20 this week</span></span></div>
+
+  <div class="dim"></div>
+  <div class="modal" style="left:270px;top:120px;width:720px">
+    <div class="mtop">
+      <span class="chip"><svg class="i s12"><use href="#folder"/></svg>geo-viewer<svg class="i s12"><use href="#chev"/></svg></span>
+      <span class="chip">GitHub · tilecraft/geo-viewer</span>
+      <span class="chip pub"><svg class="i s12"><use href="#globe"/></svg>Public</span>
+      <div class="ib x"><svg class="i"><use href="#x"/></svg></div>
+    </div>
+    <div class="mbody">
+      <div class="capture">measure tool should snap to edges too, not only vertices; hard to measure along a road<span class="caret"></span></div>
+    </div>
+    <div class="mfoot">
+      <span class="split"><span class="btn ai"><svg class="i s12"><use href="#spark"/></svg>Draft with AI<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">g</span></span></span><span class="btn ai m">Sonnet 4.6<svg class="i s12"><use href="#chev"/></svg></span></span>
+      <div class="r">
+        <span class="btn">Create and start worktree<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">Shift</span><span class="kbd">↵</span></span></span>
+        <span class="btn p">Create<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">↵</span></span></span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <div class="note"><b>A one-liner is a valid issue</b>Create works right away: the line becomes the title and the body is empty. The title and body fields only split apart after Ctrl g, or when you press Enter for a second line.</div>
+  <div class="note"><b>Public in sight</b>The amber chip only shows for a public repository. A private one shows a quiet lock chip. It's in the same place on the chat card.</div>
+  <div class="note"><b>Esc keeps the draft</b>Closing the form keeps one draft per project. Opening the form again brings it back. Discard is in the form's menu.</div>
+</div>
+
+<!-- 2 -->
+<h2><span class="n">2</span>After Draft with AI: drafted, with similar issues and remembered fields</h2>
+<p class="cap">The project's issue prompt turns the line into a title and a body. Labels only come from the repository's own list. The assignee and labels you used last are filled in and marked as such. Similar open issues show above the foot and come from the tracker's search on the title.</p>
+<div class="row2">
+<div class="win" style="width:1240px;height:760px">
+  <div class="rail"><div class="mark"><svg class="i s16"><use href="#merge"/></svg></div><div class="b on"><svg class="i s16"><use href="#grid"/></svg></div><div class="sp"></div><div class="b"><svg class="i s16"><use href="#sliders"/></svg></div></div>
+  <div class="main"><div class="hdr"><svg class="i"><use href="#folder"/></svg>geo-viewer<span class="sl">/</span><span class="cur"><svg class="i"><use href="#grid"/></svg>Overview</span></div><div class="dock"><div class="panel"></div></div></div>
+  <div class="foot"><span>main</span></div>
+  <div class="dim"></div>
+  <div class="modal" style="left:250px;top:40px;width:760px;height:640px">
+    <div class="mtop">
+      <span class="chip"><svg class="i s12"><use href="#folder"/></svg>geo-viewer<svg class="i s12"><use href="#chev"/></svg></span>
+      <span class="chip">GitHub · tilecraft/geo-viewer</span>
+      <span class="chip pub"><svg class="i s12"><use href="#globe"/></svg>Public</span>
+      <div class="ib x"><svg class="i"><use href="#x"/></svg></div>
+    </div>
+    <div class="mbody">
+      <div class="title-in">Measure tool: snap to edges as well as vertices</div>
+      <div style="display:flex;align-items:center;gap:8px"><div class="seg"><span class="on">Write</span><span>Preview</span></div><span class="muted" style="font-size:12px">Drafted by Sonnet 4.6 from your note · the issue prompt from project settings</span><span style="margin-left:auto" class="btn q"><svg class="i s12"><use href="#reset"/></svg>Back to my note</span></div>
+      <div class="md">
+<span class="h">## Problem</span>
+The measure tool snaps only to vertices. Measuring along a road or a
+parcel edge means clicking vertex after vertex, and a long edge has none.
+
+<span class="h">## Proposal</span>
+- Snap to the nearest point on an edge when no vertex is within the snap radius
+- Vertices win over edges when both are in range
+- Show which one is active: a filled dot for a vertex, a tick on the edge
+
+<span class="h">## Done when</span>
+- [ ] A measurement can start and end mid-edge
+- [ ] Snapping on touch uses the same rules (see #204)
+- [ ] The snap radius setting applies to edges
+
+<span class="q">Original note: measure tool should snap to edges too, not only vertices; …</span>
+      </div>
+      <div class="facts">
+        <span class="k">Labels</span><span class="v"><span class="lab feat">feature</span><span class="lab ux">ux</span><span class="ib" style="width:22px;height:22px"><svg class="i s12"><use href="#plus"/></svg></span></span>
+        <span class="k">Assignee</span><span class="v"><div class="who">TE</div><span>teebs</span><span class="tag-rem">· as last time</span></span>
+      </div>
+      <div class="similar"><svg class="i s12 muted"><use href="#search"/></svg><span class="muted">Similar</span><svg class="i s12 st-open"><use href="#issue"/></svg><span class="mono muted">#204</span><span>Measure tool snaps to the wrong vertex on touch</span><span style="margin-left:auto" class="btn q"><svg class="i s12"><use href="#ext"/></svg>Open</span><span class="btn q">Link in body</span></div>
+    </div>
+    <div class="mfoot">
+      <span class="split"><span class="btn ai"><svg class="i s12"><use href="#spark"/></svg>Redraft with AI<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">g</span></span></span><span class="btn ai m">Sonnet 4.6<svg class="i s12"><use href="#chev"/></svg></span></span>
+      <div class="r">
+        <span class="btn">Create and start worktree<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">Shift</span><span class="kbd">↵</span></span></span>
+        <span class="btn p">Create<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">↵</span></span></span>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<div class="row2" style="margin-top:16px">
+  <div class="modal" style="position:relative;width:620px">
+    <div class="mtop"><span class="chip"><svg class="i s12"><use href="#folder"/></svg>geo-viewer</span><span class="chip">GitHub · tilecraft/geo-viewer</span><span class="chip pub"><svg class="i s12"><use href="#globe"/></svg>Public</span></div>
+    <div class="mbody">
+      <div class="title-in">Measure tool: snap to edges<span class="caret"></span></div>
+      <div class="md" style="flex:none"><span class="muted" style="font-family:var(--sans)">Drafting the body with Sonnet 4.6…</span><div class="shimmer" style="width:90%"></div><div class="shimmer" style="width:70%"></div><div class="shimmer" style="width:80%"></div></div>
+    </div>
+    <div class="mfoot"><span class="muted" style="font-size:12px">Your title stays: only the empty fields are filled</span><div class="r"><span class="btn q">Stop <span class="kbd">Esc</span></span></div></div>
+  </div>
+  <div class="notes" style="flex:1;margin:0;grid-template-columns:1fr">
+    <div class="note"><b>While drafting (left)</b>The form stays usable. Esc stops the draft, not the form. A field you typed in is never overwritten. Back to my note restores your line.</div>
+    <div class="note"><b>Similar issues</b>The connector searches the tracker for open issues as the title settles. Nothing blocks you: Open shows the issue's details, and Link in body adds "Related: #204".</div>
+    <div class="note"><b>Remembered fields</b>The labels, assignee and Jira type used last are kept per project. Jira adds its own rows here: project, type and priority.</div>
+  </div>
+</div>
+
+<!-- 2b -->
+<h2><span class="n">2b</span>The same form for a Jira project</h2>
+<p class="cap">The form is the same; the connector says which fields it adds. Jira adds the Jira project (the GEO chip), issue type, priority, parent and sprint. Required fields come from Jira's create metadata for that project and type, so a field a project makes mandatory shows here, marked. Jira sites are private, so the chip is a quiet lock.</p>
+<div class="row2">
+<div class="modal" style="position:relative;width:760px">
+  <div class="mtop">
+    <span class="chip"><svg class="i s12"><use href="#folder"/></svg>geo-viewer<svg class="i s12"><use href="#chev"/></svg></span>
+    <span class="chip">Jira · tilecraft.atlassian.net</span>
+    <span class="chip sel">GEO<svg class="i s12"><use href="#chev"/></svg></span>
+    <span class="chip priv"><svg class="i s12"><use href="#lock"/></svg>Private</span>
+    <div class="ib x"><svg class="i"><use href="#x"/></svg></div>
+  </div>
+  <div class="mbody">
+    <div class="title-in">Measure tool: snap to edges as well as vertices</div>
+    <div style="display:flex;align-items:center;gap:8px"><div class="seg"><span class="on">Write</span><span>Preview</span></div><span class="muted" style="font-size:12px">Drafted by Sonnet 4.6 · sent to Jira as rich text</span><span style="margin-left:auto" class="btn q"><svg class="i s12"><use href="#reset"/></svg>Back to my note</span></div>
+    <div class="md" style="flex:none;height:150px"><span class="h">## Problem</span>
+The measure tool snaps only to vertices. Measuring along a road or a
+parcel edge means clicking vertex after vertex.
+
+<span class="h">## Done when</span>
+- [ ] A measurement can start and end mid-edge
+- [ ] Snapping on touch uses the same rules (see GEO-497)</div>
+    <div class="facts">
+      <span class="k">Type</span><span class="v"><span class="chip sel"><span class="ttype" style="background:var(--green)">S</span>Story<svg class="i s12"><use href="#chev"/></svg></span><span class="tag-rem">· as last time</span></span>
+      <span class="k">Priority</span><span class="v"><span class="chip sel">Medium<svg class="i s12"><use href="#chev"/></svg></span></span>
+      <span class="k">Parent</span><span class="v"><span class="chip sel"><span class="ttype" style="background:var(--purple)">E</span>GEO-90 Map tools<svg class="i s12"><use href="#chev"/></svg></span></span>
+      <span class="k">Sprint</span><span class="v"><span class="chip">Backlog<svg class="i s12"><use href="#chev"/></svg></span><span class="muted">or Sprint 42 (active)</span></span>
+      <span class="k">Component <span style="color:var(--attention)">*</span></span><span class="v"><span class="chip">Pick a component<svg class="i s12"><use href="#chev"/></svg></span><span class="muted">required by GEO</span></span>
+      <span class="k">Labels</span><span class="v"><span class="lab">measure</span><span class="ib" style="width:22px;height:22px"><svg class="i s12"><use href="#plus"/></svg></span></span>
+      <span class="k">Assignee</span><span class="v"><div class="who">TE</div><span>Tim E.</span><span class="tag-rem">· as last time</span></span>
+    </div>
+    <div class="similar"><svg class="i s12 muted"><use href="#search"/></svg><span class="muted">Similar</span><span class="ttype" style="background:var(--red)">B</span><span class="mono muted">GEO-497</span><span>Measure tool snaps to the wrong vertex on touch</span><span style="margin-left:auto" class="btn q"><svg class="i s12"><use href="#ext"/></svg>Open</span><span class="btn q">Link in body</span></div>
+  </div>
+  <div class="mfoot">
+    <span class="split"><span class="btn ai"><svg class="i s12"><use href="#spark"/></svg>Redraft with AI<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">g</span></span></span><span class="btn ai m">Sonnet 4.6<svg class="i s12"><use href="#chev"/></svg></span></span>
+    <div class="r">
+      <span class="btn" disabled>Create and start worktree<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">Shift</span><span class="kbd">↵</span></span></span>
+      <span class="btn p" disabled>Create<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">↵</span></span></span>
+    </div>
+  </div>
+</div>
+<div class="notes" style="flex:1;margin:0;grid-template-columns:1fr">
+  <div class="note"><b>Fields from Jira, not hard-coded</b>Type, priority and required fields come from Jira's create metadata for the Jira project and type. Create stays disabled until the required ones are set. Changing the type can add or remove fields.</div>
+  <div class="note"><b>A field yaa can't show</b>Some required custom fields have kinds the form doesn't support. The form says which one and offers Copy issue, which copies the title and body as markdown to finish in Jira. Jira Cloud's create page takes no values in its URL, so there is no prefilled link. Nothing is half-created.</div>
+  <div class="note"><b>Markdown in, rich text out</b>The body is written in markdown, as for GitHub, and converted to Jira's document format on create. Headings, lists, checkboxes, code and links survive.</div>
+  <div class="note"><b>Remembered per project</b>Jira project, type, parent, sprint choice, labels and assignee come back as last used. Labels are Jira's existing ones.</div>
+  <div class="note"><b>Similar and in chat</b>Similar issues use a JQL text search. A Jira draft card in chat shows the type, priority and parent in its facts line, and Edit opens this form.</div>
+</div>
+</div>
+
+<!-- 3 -->
+<h2><span class="n">3</span>From a selection: the context comes with you</h2>
+<p class="cap">Select code, a diff hunk or terminal output and pick New issue from selection, from the context menu or the palette. The form opens with the selection quoted and a permalink. Type your line above it and press Ctrl g, which drafts with the quote as context.</p>
+<div class="row2">
+<div class="win" style="width:760px;height:520px">
+  <div class="rail"><div class="mark"><svg class="i s16"><use href="#merge"/></svg></div><div class="b"><svg class="i s16"><use href="#grid"/></svg></div><div class="b on"><svg class="i s16"><use href="#branch"/></svg></div><div class="sp"></div></div>
+  <div class="main"><div class="hdr"><svg class="i"><use href="#folder"/></svg>geo-viewer<span class="sl">/</span><span class="cur"><svg class="i"><use href="#branch"/></svg>229-tile-cache-zoom</span></div>
+  <div class="dock"><div class="panel">
+    <div class="ph f"><svg class="i"><use href="#file"/></svg><span class="mono" style="font-size:12.5px">measure.ts</span></div>
+    <div class="code"><div class="l"><span class="ln">41</span><span class="k">export function</span> snap(p: <span class="ty">Point</span>, layer: <span class="ty">Layer</span>) {</div><div class="l sel"><span class="ln">42</span>  <span class="k">const</span> v = layer.nearestVertex(p, SNAP_RADIUS);</div><div class="l sel"><span class="ln">43</span>  <span class="k">if</span> (v) <span class="k">return</span> v;</div><div class="l sel"><span class="ln">44</span>  <span class="k">return</span> p; <span class="c">// no edge snapping</span></div><div class="l"><span class="ln">45</span>}</div><div class="l"><span class="ln">46</span></div><div class="l"><span class="ln">47</span><span class="k">const</span> SNAP_RADIUS = <span class="nm">8</span>;</div></div>
+  </div></div></div>
+  <div class="foot"><span>229-tile-cache-zoom</span><span>↑0 ↓0</span></div>
+  <div class="ctx" style="left:330px;top:150px">
+    <div class="r"><svg class="i"><use href="#msg"/></svg>Send to chat</div>
+    <div class="r"><svg class="i"><use href="#pencil"/></svg>Annotate</div>
+    <hr>
+    <div class="r on"><svg class="i"><use href="#issue"/></svg>New issue from selection</div>
+  </div>
+</div>
+<div class="modal" style="position:relative;width:500px">
+  <div class="mtop"><span class="chip"><svg class="i s12"><use href="#folder"/></svg>geo-viewer</span><span class="chip pub"><svg class="i s12"><use href="#globe"/></svg>Public</span><div class="ib x"><svg class="i"><use href="#x"/></svg></div></div>
+  <div class="mbody">
+    <div class="capture" style="min-height:0;font-size:14px">snap falls back to the raw point, edges ignored<span class="caret"></span></div>
+    <div class="md" style="flex:none;font-size:12px"><span class="q">&gt; <span style="color:var(--accent)">src/map/measure.ts:42-44</span> · 9f3c1e2</span>
+<span class="q">&gt; ```ts</span>
+<span class="q">&gt; const v = layer.nearestVertex(p, SNAP_RADIUS);</span>
+<span class="q">&gt; if (v) return v;</span>
+<span class="q">&gt; return p; // no edge snapping</span>
+<span class="q">&gt; ```</span></div>
+    <div style="display:flex;gap:6px;align-items:center;font-size:12px" class="muted"><svg class="i s12"><use href="#link"/></svg>Permalink to <span class="mono">9f3c1e2</span>, on origin</div>
+  </div>
+  <div class="mfoot"><span class="split"><span class="btn ai"><svg class="i s12"><use href="#spark"/></svg>Draft with AI<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">g</span></span></span><span class="btn ai m">Sonnet 4.6<svg class="i s12"><use href="#chev"/></svg></span></span><div class="r"><span class="btn p">Create<span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">↵</span></span></span></div></div>
+</div>
+</div>
+<div class="notes">
+  <div class="note"><b>Unpushed code</b>The snippet is quoted with its path and "not pushed" instead of a link. Creating is never blocked over a link.</div>
+  <div class="note"><b>Failed check, terminal</b>A failed check's row gets New issue next to Send to chat. Its error is quoted with a link to the run. Terminal output is quoted as a log block.</div>
+  <div class="note"><b>Which project</b>The project the selection came from, always. It shows on the chip but there's nothing to choose.</div>
+</div>
+
+<!-- 4 -->
+<h2><span class="n">4</span>Discussing it with the agent: search, then draft cards</h2>
+<p class="cap">This is any chat, here in the main checkout. The agent reads the code, looks for duplicates with <span class="mono">issue_search</span>, then calls <span class="mono">issue_draft</span> once per issue. Each card waits for you. To change one, type in the composer, and the agent's next draft replaces that card. Edit opens the form from screen 2.</p>
+<div class="win" style="height:820px">
+  <div class="rail"><div class="mark"><svg class="i s16"><use href="#merge"/></svg></div><div class="b"><svg class="i s16"><use href="#grid"/></svg></div><div class="b on"><svg class="i s16"><use href="#branch"/></svg></div><div class="sp"></div></div>
+  <div class="main"><div class="hdr"><svg class="i"><use href="#folder"/></svg>geo-viewer<span class="sl">/</span><span class="cur"><svg class="i"><use href="#branch"/></svg>main</span><span class="spacer"></span><div class="views"><span class="on">1</span><span>2</span></div></div>
+  <div class="dock" style="grid-template-columns:1fr 640px">
+    <div class="panel"><div class="ph"><svg class="i"><use href="#file"/></svg><span class="mono" style="font-size:12.5px">measure.ts</span></div><div class="code" style="opacity:.6"><div class="l"><span class="ln">41</span><span class="k">export function</span> snap(p: <span class="ty">Point</span>, layer: <span class="ty">Layer</span>) {</div><div class="l"><span class="ln">42</span>  <span class="k">const</span> v = layer.nearestVertex(p, SNAP_RADIUS);</div><div class="l"><span class="ln">43</span>  <span class="k">if</span> (v) <span class="k">return</span> v;</div><div class="l"><span class="ln">44</span>  <span class="k">return</span> p;</div><div class="l"><span class="ln">45</span>}</div></div></div>
+    <div class="panel">
+      <div class="ph f"><svg class="i"><use href="#msg"/></svg>Chat 2<div class="acts"><div class="ib"><svg class="i"><use href="#plus"/></svg></div><div class="ib"><svg class="i"><use href="#x"/></svg></div></div></div>
+      <div class="chat">
+        <div class="tx">
+          <div class="bubble">The measure tool should snap to edges too. And we need a visible cue for what it snapped to. Make issues for it, split however makes sense.</div>
+          <div class="tool"><svg class="i s12"><use href="#file"/></svg>Read <span class="mono">src/map/measure.ts</span></div>
+          <div class="tool"><svg class="i s12"><use href="#search"/></svg>issue_search <span class="mono">snap measure edge</span><span class="r">2 open</span></div>
+          <div>#204 covers touch snapping to the wrong vertex, so I'll link it rather than repeat it. I'd split this in two: the snapping rule, and the cue in the overlay.</div>
+          <div class="folded"><svg class="i s12"><use href="#issue"/></svg>Draft replaced · Measure tool: snap to edges and show a cue</div>
+
+          <div class="card wait">
+            <div class="ch"><svg class="i s12" style="color:var(--accent)"><use href="#issue"/></svg>Issue draft 1 of 2<span class="r"><span class="chip" style="height:20px">GitHub · tilecraft/geo-viewer</span><span class="chip pub" style="height:20px"><svg class="i s12"><use href="#globe"/></svg>Public</span></span></div>
+            <div class="cb">
+              <div class="ct">Measure tool: snap to edges as well as vertices</div>
+              <div class="prose">
+                <h4>Problem</h4>Snapping only finds vertices, so measuring along a road means clicking vertex by vertex; <span class="mono">snap()</span> falls back to the raw point.
+                <h4>Done when</h4><ul><li>A measurement can start and end mid-edge</li><li>Vertices win when both are in range</li></ul>
+                <span class="muted">Related: #204 · Show all</span>
+              </div>
+              <div style="display:flex;gap:6px"><span class="lab feat">feature</span><span class="lab ux">ux</span><div class="who" style="margin-left:4px">TE</div></div>
+            </div>
+            <div class="cf"><span class="btn q"><svg class="i s12"><use href="#pencil"/></svg>Edit</span><span class="btn q">Discard</span><div class="r"><span class="btn">Create and start worktree</span><span class="btn p">Create</span></div></div>
+          </div>
+
+          <div class="done-card"><svg class="i" style="color:var(--done)"><use href="#check"/></svg>Created <span class="mono" style="color:var(--accent)">#233</span> Show the snap target in the measure overlay<span style="margin-left:auto;display:flex;gap:2px"><span class="ib"><svg class="i s12"><use href="#copy"/></svg></span><span class="ib"><svg class="i s12"><use href="#ext"/></svg></span></span></div>
+        </div>
+        <div class="composer">
+          <div class="ph-text">Ask for changes to the draft, or reply…<span class="caret"></span></div>
+          <div class="bar"><span>Auto</span><span>Sonnet 4.6</span><span>High</span><span class="send"></span></div>
+        </div>
+        <div class="hints"><span class="waitline"><span class="dot"></span>Waiting for you · 1 draft</span><span>Enter sends changes</span></div>
+      </div>
+    </div>
+  </div></div>
+  <div class="foot"><span>main</span><span class="r"><span style="color:var(--attention)">1 needs you</span></span></div>
+</div>
+<div class="notes">
+  <div class="note"><b>The decision is the next prompt</b>issue_draft shows the card and returns at once, and the agent ends its turn: Antigravity ends any tool call after 3 minutes, so none waits on you. Create sends "Issue draft 1 created as #232" to the chat, Discard "Issue draft 1 discarded". To change a draft, type in the composer; the agent's next draft replaces the card.</div>
+  <div class="note"><b>Several drafts</b>Each issue is its own card, decided on its own. Draft 2 below it is already created and folded to one line with copy and open.</div>
+  <div class="note"><b>Needs attention</b>A waiting card counts as waiting on you, like a question. The worktree's state, the footer count and the switcher all show it.</div>
+  <div class="note"><b>Same prompt</b>The <span class="mono">issue_draft</span> tool's description carries the project's issue prompt, so drafts from chat match the ones from Ctrl g.</div>
+</div>
+
+<!-- 5 -->
+<h2><span class="n">5</span>After Create, and when it fails</h2>
+<p class="cap">On success there's a toast and the new row in the issue panel. On failure nothing is lost: the form stays open with the error in it.</p>
+<div class="row2">
+<div class="win" style="width:820px;height:440px">
+  <div class="rail"><div class="mark"><svg class="i s16"><use href="#merge"/></svg></div><div class="b on"><svg class="i s16"><use href="#grid"/></svg></div><div class="sp"></div></div>
+  <div class="main"><div class="hdr"><svg class="i"><use href="#folder"/></svg>geo-viewer<span class="sl">/</span><span class="cur"><svg class="i"><use href="#grid"/></svg>Overview</span></div>
+  <div class="dock"><div class="panel">
+    <div class="ph f"><svg class="i"><use href="#issue"/></svg>Issues<span class="muted" style="font-weight:400;font-size:12px">· GitHub · 19 open</span><div class="acts"><div class="ib"><svg class="i"><use href="#plus"/></svg></div></div></div>
+    <div class="pb">
+      <div class="lrow new"><svg class="i st-open"><use href="#issue"/></svg><span class="key">#232</span><span class="t">Measure tool: snap to edges as well as vertices</span><span class="lab feat">feature</span><span class="lab ux">ux</span><div class="who">TE</div><span class="btn">Start worktree</span></div>
+      <div class="lrow"><svg class="i st-open"><use href="#issue"/></svg><span class="key">#229</span><span class="t">Tile cache grows without bound after zoom changes</span><span class="lab perf">performance</span><div class="who">TE</div><span class="btn">Start worktree</span></div>
+      <div class="lrow"><svg class="i st-open"><use href="#issue"/></svg><span class="key">#226</span><span class="t">Add EPSG:3857 fallback when the CRS header is missing</span><span class="lab feat">feature</span><div class="who">AK</div><span class="btn">Start worktree</span></div>
+    </div>
+  </div></div></div>
+  <div class="foot"><span>main</span></div>
+  <div class="toast"><svg class="i" style="color:var(--done)"><use href="#check"/></svg>Created <span class="mono" style="color:var(--accent)">#232</span><span class="muted">Measure tool: snap to edges…</span><span class="r"><span class="ib"><svg class="i s12"><use href="#copy"/></svg></span><span class="ib"><svg class="i s12"><use href="#ext"/></svg></span></span></div>
+</div>
+<div class="modal" style="position:relative;width:440px">
+  <div class="mtop"><span class="chip"><svg class="i s12"><use href="#folder"/></svg>geo-viewer</span><span class="chip pub"><svg class="i s12"><use href="#globe"/></svg>Public</span></div>
+  <div class="mbody">
+    <div class="banner"><svg class="i"><use href="#alert"/></svg>GitHub sign-in expired. Your draft is kept.<span class="r btn" style="height:22px"><svg class="i s12"><use href="#login"/></svg>Sign in</span></div>
+    <div class="title-in" style="font-size:14px">Measure tool: snap to edges as well as vertices</div>
+    <div class="md" style="flex:none;height:70px"><span class="h">## Problem</span>
+The measure tool snaps only to vertices…</div>
+  </div>
+  <div class="mfoot"><div class="r"><span class="btn p">Try again <span class="kbd">Ctrl</span><span class="kbd">↵</span></span></div></div>
+</div>
+</div>
+<div class="notes">
+  <div class="note"><b>The new row</b>It's tinted for a moment. The panel reads again at once through the cache's "changed from yaa" path.</div>
+  <div class="note"><b>Create and start worktree</b>Goes straight to the naming step you have now, filled from the new issue. This screen is skipped.</div>
+  <div class="note"><b>Errors</b>Signed out leads to sign-in. Rate limited says when to retry. Offline says so. In every case Create becomes Try again and nothing is cleared.</div>
+</div>
+
+<!-- 6 -->
+<h2><span class="n">6</span>Settings: one prompt per project, default in Generated text</h2>
+<p class="cap">The model and prompt default to Settings → Generated text, as the branch name does. The project page overrides either one. Repository issue templates are added to the prompt when present.</p>
+<div class="win" style="height:640px">
+  <div class="rail"><div class="mark"><svg class="i s16"><use href="#merge"/></svg></div><div class="b"><svg class="i s16"><use href="#grid"/></svg></div><div class="sp"></div><div class="b on"><svg class="i s16"><use href="#sliders"/></svg></div></div>
+  <div class="main"><div class="hdr"><span class="cur"><svg class="i"><use href="#sliders"/></svg>Settings</span><span class="sl">/</span>Projects<span class="sl">/</span><span class="cur">geo-viewer</span></div>
+  <div class="dock"><div class="set"><div class="setcol">
+    <h3>geo-viewer</h3><div class="d">Connectors, worktrees and generated text for this project.</div>
+    <div class="gt">Issues</div>
+    <div class="grp">
+      <div class="sr"><div class="lbl"><div>Issue tracker</div><div>Where new issues go and where the overview's issues come from</div></div><div class="sel-f">GitHub · tilecraft/geo-viewer<svg class="i s12"><use href="#chev"/></svg></div></div>
+      <div class="sr"><div class="lbl"><div>Issue model</div><div>Drafts issues with Ctrl g. Default from Generated text.</div></div><span class="reset"><svg class="i s12"><use href="#reset"/></svg></span><div class="sel-f">Sonnet 4.6 · Claude Code<svg class="i s12"><use href="#chev"/></svg></div></div>
+      <div class="sr" style="display:block"><div style="display:flex;gap:16px;align-items:center"><div class="lbl"><div>Issue prompt</div><div>What a good issue is here. Used by Ctrl g and by agents drafting in chat.</div></div><span class="reset"><svg class="i s12"><use href="#reset"/></svg></span></div>
+        <div class="ta">Write a GitHub issue for this project. Title: imperative, under 70 chars.
+Body: ## Problem (what the user hits, not the fix), ## Proposal,
+## Done when (checklist a reviewer can tick). Link related issues.
+Keep it under 200 words. Only use labels from the given list.</div></div>
+      <div class="sr"><div class="lbl"><div>Use the repository's issue templates</div><div><span class="mono">bug_report.md</span>, <span class="mono">feature_request.md</span> found in <span class="mono">.github/ISSUE_TEMPLATE</span></div></div><div class="sw"></div></div>
+    </div>
+  </div></div></div></div>
+  <div class="foot"><span>Settings</span></div>
+</div>
+<div class="notes">
+  <div class="note"><b>Nothing to set up first</b>Without a model chosen, Ctrl g opens the model picker once, as branch names do. Typing and creating need no model.</div>
+  <div class="note"><b>No tracker</b>New issue shows as unavailable, with a link to this page. There's no local backlog.</div>
+  <div class="note"><b>Remembered, not configured</b>Labels and assignee are remembered from your last issue, so there are no defaults to configure here.</div>
+</div>
+
+</div>
+</body>
+</html>
