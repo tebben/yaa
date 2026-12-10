@@ -9,14 +9,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	createWorktreeFiles,
-	fetchImage,
-	type TreeWatcher,
-	watchTree,
-} from "../files.ts";
+import { createWorktreeFiles, fetchImage } from "../files.ts";
 import { parseChanges, parseFiles } from "../git.ts";
-import { localMachine } from "../machine.ts";
+import { localMachine, type TreeWatcher } from "../machine.ts";
 
 const {
 	createPath,
@@ -282,7 +277,7 @@ describe("watchTree", () => {
 			});
 		let watcher: TreeWatcher | undefined;
 		try {
-			watcher = await watchTree({
+			watcher = await localMachine.watchTree({
 				root,
 				gitDirs: { own: gitDir, common: gitDir },
 				ignored: async () => [],
@@ -319,7 +314,7 @@ describe("watchTree", () => {
 		let asked = 0;
 		let watcher: TreeWatcher | undefined;
 		try {
-			watcher = await watchTree({
+			watcher = await localMachine.watchTree({
 				root,
 				gitDirs: { own: gitDir, common: gitDir },
 				ignored: async () => {

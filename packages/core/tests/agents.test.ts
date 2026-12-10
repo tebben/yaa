@@ -22,9 +22,10 @@ import {
 	normalizeQuestion,
 	openAcpSession,
 	promptContent,
-	startAgentProcess,
+	startAgentOn,
 	workUnderWay,
 } from "../agents.ts";
+import { localMachine } from "../machine.ts";
 import type { StateEvent } from "../state.ts";
 import {
 	type ChatStore,
@@ -591,9 +592,9 @@ describe("promptContent", () => {
 	});
 });
 
-describe("startAgentProcess", () => {
+describe("startAgentOn", () => {
 	const run = (script: string) =>
-		startAgentProcess({
+		startAgentOn(localMachine)({
 			launch: { command: "/bin/sh", args: ["-c", script], env: {} },
 			cwd: "/",
 			log,
@@ -607,7 +608,7 @@ describe("startAgentProcess", () => {
 	});
 
 	it("says when the agent could not start", async () => {
-		const agent = startAgentProcess({
+		const agent = startAgentOn(localMachine)({
 			launch: { command: "/nowhere/agent", args: [], env: {} },
 			cwd: "/",
 			log,

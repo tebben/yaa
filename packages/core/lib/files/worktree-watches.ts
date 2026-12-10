@@ -1,5 +1,5 @@
 import { errorData, type Logger } from "@yaa/contracts/log";
-import { type TreeWatcher, watchTree } from "./watch-tree.ts";
+import type { Machine, TreeWatcher } from "../machine/machine.ts";
 
 export type WorktreeWatches = {
 	// Resolves once changes are seen. Watching a watched worktree does
@@ -12,6 +12,8 @@ export type WorktreeWatches = {
 };
 
 type WatchesOptions = {
+	// Where the worktrees are.
+	machine: Pick<Machine, "watchTree">;
 	pathOf(worktree: string): string;
 	git: {
 		gitDirs(dir: string): Promise<{ own: string; common: string }>;
@@ -21,6 +23,7 @@ type WatchesOptions = {
 };
 
 export const createWorktreeWatches = ({
+	machine,
 	pathOf,
 	git,
 	log,
@@ -30,7 +33,7 @@ export const createWorktreeWatches = ({
 
 	const start = async (worktree: string) => {
 		const root = pathOf(worktree);
-		return watchTree({
+		return machine.watchTree({
 			root,
 			gitDirs: await git.gitDirs(root),
 			ignored: async () =>

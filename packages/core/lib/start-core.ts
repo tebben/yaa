@@ -14,6 +14,7 @@ import { createWorktreeTools } from "./agent-tools/worktree-tools.ts";
 import { createYaaTools } from "./agent-tools/yaa-tools.ts";
 import { createAgentContext } from "./agents/agent-context.ts";
 import { createAgentInspector } from "./agents/agent-inspector.ts";
+import { startAgentOn } from "./agents/agent-process.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
 import { createOneShot } from "./agents/one-shot.ts";
 import { createScratchAgents } from "./agents/scratch-agents.ts";
@@ -41,7 +42,7 @@ import { createProjects } from "./projects/projects.ts";
 import { createWorktrees } from "./projects/worktrees.ts";
 import { reviewSessionEvent } from "./review/review-events.ts";
 import { createReviewHost } from "./review/review-host.ts";
-import { hasReviewSkill } from "./review/review-skill.ts";
+import { hasReviewSkillIn } from "./review/review-skill.ts";
 import { reviewTools } from "./review/review-tools.ts";
 import { createReviews } from "./review/reviews.ts";
 import { createTextSearch } from "./search/text-search.ts";
@@ -49,6 +50,8 @@ import { createAppSettings } from "./settings/app-settings.ts";
 import { resolveKeybindings } from "./settings/resolve-keybindings.ts";
 import { watchSettingsFile } from "./settings/watch-settings-file.ts";
 import { createStateTracker } from "./state/state-tracker.ts";
+import { copyFilesOn } from "./steps/copy-files.ts";
+import { readStepsOn } from "./steps/read-steps.ts";
 import { createStepsRunner } from "./steps/worktree-steps.ts";
 import { createAnnotationStore } from "./storage/annotation-store.ts";
 import { createChatStore } from "./storage/chat-store.ts";
@@ -167,10 +170,13 @@ export const startCore = ({
 		terminals: { task: (id, title) => terminals.task(id, title) },
 		events: states,
 		log,
+		read: readStepsOn(machine.files),
+		copy: copyFilesOn(machine.files),
 	});
 	const worktrees = createWorktrees({
 		db,
 		git,
+		files: machine.files,
 		// Read only once a worktree is made, after `settings` exists.
 		settings: () => settings.current().values,
 		steps,
@@ -197,6 +203,7 @@ export const startCore = ({
 	});
 	const chatStore = createChatStore(db);
 	const agents = createAgentSessions({
+		start: startAgentOn(machine),
 		context: (worktree, provider) =>
 			agentContext.forSession(worktree, provider),
 		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
@@ -236,6 +243,8 @@ export const startCore = ({
 		dir: join(dataDir, "agent-scratch"),
 		log,
 		agentLog: createLogger(write, "agent"),
+		// The scratch folder is the app's own, on this machine.
+		start: startAgentOn(localMachine),
 	});
 	const agentInspector = createAgentInspector({
 		status: (provider) => plugins.providerStatus(provider),
@@ -281,6 +290,7 @@ export const startCore = ({
 		return found;
 	};
 	const watches = createWorktreeWatches({
+		machine,
 		pathOf: (id) => worktree(id).path,
 		git,
 		log,
@@ -321,11 +331,11 @@ export const startCore = ({
 				.warn("re-anchoring annotations failed", errorData(error));
 		});
 	});
-	const terminals = createTerminals({ db, worktree, log });
+	const terminals = createTerminals({ db, worktree, log, machine });
 	process.on("exit", terminals.shutdown);
 	const artifacts = createArtifacts({
 		// Main serves the same folder (apps/desktop/lib/artifact-protocol.ts).
-		store: createArtifactStore(join(dataDir, "artifacts")),
+		store: createArtifactStore(join(dataDir, "artifacts"), machine.files),
 		chat: (id) => {
 			const chat = agents.chat(id);
 			return { events: chat.events, root: worktree(chat.worktree).path };
@@ -535,7 +545,7 @@ export const startCore = ({
 			coreSettings["review.prompt"].parse(
 				settings.current().values["review.prompt"],
 			),
-		skill: hasReviewSkill,
+		skill: hasReviewSkillIn(files),
 		// Changes only follow a client's request or an agent's tool call, once
 		// `server` exists.
 		changed: (id, review) =>
@@ -642,7 +652,7 @@ export const startCore = ({
 		check: checkForUpdate,
 		install: installUpdate,
 	});
-	const search = createTextSearch({ rgPath: ripgrepPath, log });
+	const search = createTextSearch({ machine, rgPath: ripgrepPath, log });
 	const server = createCoreServer({
 		artifacts,
 		updates,

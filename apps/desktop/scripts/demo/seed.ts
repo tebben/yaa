@@ -47,6 +47,7 @@ const addToDatabase = async (
 		const worktrees = createWorktrees({
 			db,
 			git,
+			files: localMachine.files,
 			home: homedir(),
 			settings: () => ({
 				"worktree.directory": worktreeFolder,

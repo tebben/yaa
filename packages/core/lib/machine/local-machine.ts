@@ -1,6 +1,8 @@
 import { execFile, spawn } from "node:child_process";
 import { KILL_AFTER_MS, signalGroup } from "../process-group.ts";
 import { localFiles } from "./local-files.ts";
+import { spawnLocalPty } from "./local-pty.ts";
+import { watchLocalTree } from "./local-watch-tree.ts";
 import type { Machine, MachineEnv, ProcessEnd } from "./machine.ts";
 
 const withEnv = (env: MachineEnv | undefined) =>
@@ -11,6 +13,9 @@ const withCwd = (cwd: string | undefined) => (cwd === undefined ? {} : { cwd });
 // This machine.
 export const localMachine: Machine = {
 	files: localFiles,
+	pty: spawnLocalPty,
+	shell: process.env["SHELL"] || "/bin/sh",
+	watchTree: watchLocalTree,
 	run: (command, args, { cwd, env, input, maxBuffer } = {}) =>
 		new Promise((resolve, reject) => {
 			const child = execFile(

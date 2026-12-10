@@ -15,6 +15,9 @@ import {
 // default branch main, a local branch `feature` and origin's `main` and
 // `fix`; anything else is no repository. Shared and remote commands are
 // recorded in order, and one that names a folder in `failing` fails.
+// What stat says of a folder that is there.
+const FOLDER = { kind: "folder", size: 0, mtimeMs: 0 } as const;
+
 const fakeGit = (failing: readonly string[] = []) => {
 	const shared: string[] = [];
 	const record = async (repo: string, args: readonly string[]) => {
@@ -96,7 +99,7 @@ const setup = ({
 			},
 		},
 		home: "/home/me",
-		exists: (path) => folders.has(path),
+		files: { stat: async (path) => (folders.has(path) ? FOLDER : undefined) },
 		newId,
 	});
 	return { db, projects, worktrees, shared, folders, ran };
@@ -381,7 +384,7 @@ describe("worktrees", () => {
 				stop: async () => {},
 			},
 			home: "/home/me",
-			exists: (path) => folders.has(path),
+			files: { stat: async (path) => (folders.has(path) ? FOLDER : undefined) },
 			newId: () => "id-detached",
 		});
 		const created = await worktrees.createFromRef({
@@ -464,7 +467,7 @@ describe("worktrees", () => {
 					stop: async () => {},
 				},
 				home: root,
-				exists: existsSync,
+				files: localMachine.files,
 				newId,
 			});
 
@@ -721,11 +724,11 @@ describe("worktrees", () => {
 			index: 1,
 			settled: true,
 		});
-		expect(worktrees.reopen("id3")).toEqual({});
+		expect(await worktrees.reopen("id3")).toEqual({});
 		expect(projects.list()[0]?.worktrees[1]).toMatchObject({ settled: false });
 		await worktrees.finish("id3", "settle", false);
 		folders.delete("/home/me/wt/repo/wt-1");
-		expect(worktrees.reopen("id3")).toEqual({
+		expect(await worktrees.reopen("id3")).toEqual({
 			problem: expect.stringContaining("is gone"),
 		});
 	});

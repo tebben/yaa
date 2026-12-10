@@ -13,6 +13,7 @@ import {
 	it,
 	vi,
 } from "vitest";
+import { localMachine } from "../machine.ts";
 import {
 	createBatcher,
 	createOutputReader,
@@ -238,7 +239,7 @@ describe("excerptOf", () => {
 describe("createTextSearch", () => {
 	let root = "";
 	const log = createLogger(() => undefined, "core");
-	const search = createTextSearch({ rgPath, log });
+	const search = createTextSearch({ machine: localMachine, rgPath, log });
 	const found = async (text: string, changes: Partial<TextQuery> = {}) => {
 		const result = await search.search(at(), root, query(text, changes));
 		if (result.kind !== "matches") throw new Error(result.kind);
@@ -295,7 +296,12 @@ describe("createTextSearch", () => {
 	});
 
 	it("stops at the limit", async () => {
-		const capped = createTextSearch({ rgPath, log, limit: 2 });
+		const capped = createTextSearch({
+			machine: localMachine,
+			rgPath,
+			log,
+			limit: 2,
+		});
 		const result = await capped.search(at(), root, query("needle"));
 		expect(result).toMatchObject({ kind: "matches", truncated: true });
 		expect(result.kind === "matches" && result.matches.length).toBe(2);
@@ -311,7 +317,12 @@ describe("createTextSearch", () => {
 	});
 
 	it("gives the listeners matches while it searches, the answer holding all", async () => {
-		const streaming = createTextSearch({ rgPath, log, batchSize: 1 });
+		const streaming = createTextSearch({
+			machine: localMachine,
+			rgPath,
+			log,
+			batchSize: 1,
+		});
 		const batches: unknown[] = [];
 		streaming.onMatches((found) => batches.push(found));
 		const result = await streaming.search(at(), root, query("needle"));

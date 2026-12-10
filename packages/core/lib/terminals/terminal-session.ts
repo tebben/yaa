@@ -3,8 +3,8 @@ import {
 	type TerminalSize,
 	type TerminalSnapshot,
 } from "@yaa/contracts/terminals";
+import type { Pty } from "../machine/machine.ts";
 import type { Mirror } from "./mirror.ts";
-import type { Pty } from "./pty.ts";
 
 // The program is paused once the mirror or a view is further than this behind
 // its output, and resumed once all are within what a view may leave unsaid.

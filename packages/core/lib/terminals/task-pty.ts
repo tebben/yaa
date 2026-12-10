@@ -1,8 +1,8 @@
 import { constants } from "node:os";
 import type { TerminalSize } from "@yaa/contracts/terminals";
+import type { Exit, MachineEnv, Pty, SpawnPty } from "../machine/machine.ts";
 import { KILL_AFTER_MS } from "../process-group.ts";
 import { createOutputLines } from "./output-lines.ts";
-import type { Exit, Pty, SpawnPty } from "./pty.ts";
 
 export type TaskCommand = {
 	command: string;
@@ -28,7 +28,7 @@ export type TaskPty = {
 type TaskPtyOptions = TerminalSize & {
 	spawn: SpawnPty;
 	cwd: string;
-	env: NodeJS.ProcessEnv;
+	env: MachineEnv;
 };
 
 const signalName = (number: number) =>

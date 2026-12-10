@@ -10,4 +10,6 @@ export type {
 	RunOptions,
 	RunResult,
 	StartOptions,
+	TreeWatcher,
+	TreeWatcherOptions,
 } from "./lib/machine/machine.ts";

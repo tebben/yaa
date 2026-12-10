@@ -44,6 +44,7 @@ Versions: OpenSSH 9.6p1 client and server, git 2.43.0, Node 22.23.5, Linux. The 
 - `docs/spec/00-overview.md` gains machines: core spawns agents and PTYs on a project's machine, not always locally.
 - Agent provider plugins find, detect and query their program (`claude`, `copilot`, `agy`) and install the Claude adapter on the host the agent runs on, so `plugin-api`'s programs take a machine, a breaking change to the plugin API.
 - `gh` and `glab` stay local, with the local sign-in, whether or not the host has them: every call names its repository with `-R` and none runs in a worktree. A code host only the SSH host can reach is not covered.
+- Core's worktree code (git, files, search, terminals, steps, projects, review) may not import Node's file and process modules or `node-pty`; a lint rule in `biome.json` refuses them, so new code cannot go around the machine.
 - Local-only actions, such as revealing in the file manager, are hidden for SSH projects.
 - The plugin API hands a plugin a worktree's folder as a bare path today. Before 1.0 it becomes something that names the machine too, so a plugin cannot read a local folder of the same path by mistake.
 - Build order: `docs/plan.md`, SSH projects.

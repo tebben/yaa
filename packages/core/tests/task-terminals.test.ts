@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { createLogger } from "@yaa/contracts/log";
 import { describe, expect, it } from "vitest";
+import { localMachine } from "../machine.ts";
 import { createProjects } from "../projects.ts";
 import { openDatabase } from "../storage.ts";
 import { createTerminals } from "../terminals.ts";
@@ -24,7 +25,7 @@ const setup = async () => {
 			db,
 			worktree: () => worktree,
 			log: createLogger(() => {}, "core"),
-			env: { PATH: process.env["PATH"] },
+			machine: { ...localMachine, shell: "/bin/sh" },
 		});
 	const terminals = open();
 	return { terminals, open, worktree: worktree.id };

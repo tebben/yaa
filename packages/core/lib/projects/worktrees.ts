@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { errorMessage } from "@yaa/contracts/errors";
@@ -16,6 +15,7 @@ import type {
 import type { CoreSettings } from "@yaa/contracts/settings";
 import { branchName } from "@yaa/contracts/worktree-name";
 import type { GitService } from "../git/git-service.ts";
+import type { MachineFiles } from "../machine/machine.ts";
 import type { StepsRunner } from "../steps/worktree-steps.ts";
 import { createRemovedStore } from "../storage/removed-store.ts";
 import {
@@ -56,7 +56,7 @@ export type Worktrees = {
 		force: boolean,
 	): Promise<{ problem?: string }>;
 	// Puts a settled worktree back in use.
-	reopen(id: string): { problem?: string };
+	reopen(id: string): Promise<{ problem?: string }>;
 	// Without a mode the worktree follows the default.
 	setPermissionMode(id: string, mode: PermissionMode | undefined): void;
 	// Keeps the latest request core saw for the worktree's branch.
@@ -83,7 +83,8 @@ type WorktreesOptions = {
 	steps: Pick<StepsRunner, "setup" | "teardown" | "stop">;
 	// What a leading ~ in a path stands for.
 	home: string;
-	exists?: (path: string) => boolean;
+	// The files of the machine the projects are on.
+	files: Pick<MachineFiles, "stat">;
 	newId?: () => string;
 	now?: () => number;
 };
@@ -105,10 +106,11 @@ export const createWorktrees = ({
 	settings,
 	steps,
 	home,
-	exists = existsSync,
+	files,
 	newId = randomUUID,
 	now = Date.now,
 }: WorktreesOptions): Worktrees => {
+	const exists = async (path: string) => (await files.stat(path)) !== undefined;
 	const selectProject = db.prepare(
 		"SELECT id, path, name, default_branch FROM projects WHERE id = ?",
 	);
@@ -214,7 +216,7 @@ export const createWorktrees = ({
 			repo.name,
 			planned.branch.replaceAll("/", "-"),
 		);
-		if (exists(path)) return { problem: `${path} exists already` };
+		if (await exists(path)) return { problem: `${path} exists already` };
 		try {
 			await git.shared(repo.path, [
 				"worktree",
@@ -324,7 +326,7 @@ export const createWorktrees = ({
 		},
 		async finishCheck(id) {
 			const { found, repo } = created(id);
-			const folder = exists(found.path);
+			const folder = await exists(found.path);
 			const [status, unpushed, upstream, tip] = await Promise.all([
 				folder ? git.status(found.path) : undefined,
 				git.unpushed(repo.path, found.branch, repo.default_branch),
@@ -363,7 +365,7 @@ export const createWorktrees = ({
 				changed();
 				return {};
 			}
-			const folder = exists(found.path);
+			const folder = await exists(found.path);
 			if (folder) {
 				const { problem } = await steps.teardown({
 					worktree: id,
@@ -422,9 +424,9 @@ export const createWorktrees = ({
 			}
 			return {};
 		},
-		reopen(id) {
+		async reopen(id) {
 			const { found } = created(id);
-			if (!exists(found.path)) {
+			if (!(await exists(found.path))) {
 				return {
 					problem: `${found.path} is gone: remove the worktree to clear it`,
 				};
