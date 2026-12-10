@@ -564,18 +564,8 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 	};
 
 	return {
-		async detect(): Promise<Detection> {
-			const path = await programs.find("gh");
-			if (path === undefined) return { installed: false, problem: MISSING };
-			const { code, stdout, stderr } = await programs.run(path, ["--version"]);
-			const version = parseGhVersion(stdout);
-			return code === 0 && version !== undefined
-				? { installed: true, version }
-				: {
-						installed: false,
-						problem: `\`${path} --version\` failed: ${(stderr || stdout).trim()}`,
-					};
-		},
+		detect: (): Promise<Detection> =>
+			programs.detect("gh", { parseVersion: parseGhVersion, missing: MISSING }),
 		async authStatus() {
 			const bin = await installed();
 			const { stdout, stderr } = await programs.run(

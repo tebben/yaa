@@ -2,6 +2,7 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { Disposable } from "@yaa/contracts/protocol";
 import { imageMime } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { onDestroy, tick, untrack } from "svelte";
 import * as z from "zod";
 import { createAnnotations } from "./annotations.svelte.ts";
@@ -402,9 +403,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 	};
 	// Registered only while the merge view shows.
 	const merging = $derived(selectedTarget?.kind === "merge");
-	$effect(() => {
-		if (!merging) return;
-		const handlers: Record<string, () => void> = {
+	registerCommands(
+		panel.commands,
+		{
 			"editor.merge.next": merge.next,
 			"editor.merge.previous": merge.previous,
 			"editor.merge.current": () => merge.take("current"),
@@ -413,14 +414,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 			"editor.merge.resolve": () => {
 				void merge.resolve();
 			},
-		};
-		const registered = Object.entries(handlers).map(([command, run]) =>
-			panel.commands.register(command, run),
-		);
-		return () => {
-			for (const command of registered) command.dispose();
-		};
-	});
+		},
+		() => merging,
+	);
 	const menu = createEditorMenu({
 		panel,
 		markdown: () =>
@@ -462,7 +458,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	const copy = (text: string) => {
 		panel.copy(text).catch(fail);
 	};
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		...menu.commands,
 		"editor.closeOthers": () => {
 			const id = tabOf();
@@ -488,37 +484,29 @@ export const createEditorPanel = (panel: PanelContext) => {
 			const id = tabOf();
 			if (id !== undefined) update(keepTab(tabs, id));
 		},
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		panel.commands.register(command, run);
-	}
+	});
 	// Registered only while there is another tab to go to, so without one
 	// Shift H and L go to the panel's neighbours in its group.
-	const hasTabs = $derived(tabs.open.length > 1);
-	$effect(() => {
-		if (!hasTabs) return;
-		const next = panel.commands.register("editor.nextTab", () =>
-			select(cycleTab(tabs, 1)),
-		);
-		const previous = panel.commands.register("editor.previousTab", () =>
-			select(cycleTab(tabs, -1)),
-		);
-		return () => {
-			next.dispose();
-			previous.dispose();
-		};
-	});
+	registerCommands(
+		panel.commands,
+		{
+			"editor.nextTab": () => select(cycleTab(tabs, 1)),
+			"editor.previousTab": () => select(cycleTab(tabs, -1)),
+		},
+		() => tabs.open.length > 1,
+	);
 	// Registered only while there is a tab, so without one its key closes the
 	// panel.
-	const hasTab = $derived(tabs.active !== null);
-	$effect(() => {
-		if (!hasTab) return;
-		const closeTab = panel.commands.register("editor.closeTab", () => {
-			const id = tabOf();
-			if (id !== undefined) requestClose(id);
-		});
-		return () => closeTab.dispose();
-	});
+	registerCommands(
+		panel.commands,
+		{
+			"editor.closeTab": () => {
+				const id = tabOf();
+				if (id !== undefined) requestClose(id);
+			},
+		},
+		() => tabs.active !== null,
+	);
 	panel.handleClose(() => {
 		const { active: path } = tabs;
 		if (path === null) return false;
