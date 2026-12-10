@@ -1,4 +1,13 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import {
+	closeSync,
+	mkdtempSync,
+	openSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { changedFiles, checksFor } from "./changes.ts";
 
 const env = { ...process.env };
@@ -35,11 +44,43 @@ if (process.platform === "linux") {
 	}
 }
 
+// Builds the app for the smoke test while the checks run. Its output goes to
+// a file, as the checks block this process from reading a pipe, and is shown
+// only if it fails.
+const buildApp = () =>
+	new Promise<void>((resolve) => {
+		const folder = mkdtempSync(join(tmpdir(), "yaa-pre-push-"));
+		const log = join(folder, "build.log");
+		const out = openSync(log, "w");
+		const child = spawn("pnpm", ["--filter", "@yaa/desktop", "build"], {
+			stdio: ["ignore", out, out],
+			env,
+		});
+		closeSync(out);
+		// A failed check ends the hook, and the build with it.
+		process.on("exit", () => child.kill());
+		const fail = (why: string) => {
+			console.error(`Building the app failed: ${why}`);
+			console.error(readFileSync(log, "utf8"));
+			process.exit(1);
+		};
+		child.on("error", (error) => fail(error.message));
+		child.on("close", (code) => {
+			if (code !== 0) fail(`exit code ${code}`);
+			rmSync(folder, { recursive: true, force: true });
+			resolve();
+		});
+	});
+
 const checks = checksFor(changedFiles());
+const built = checks.smoke ? buildApp() : Promise.resolve();
 run("pnpm", ["run", "check:static"]);
 if (checks.tests !== "none") {
 	run("pnpm", ["run", checks.tests === "all" ? "test" : "test:changed"]);
 }
+await built;
+// The app is built already, so the smoke test runs on its own.
+const smoke = "apps/desktop/scripts/smoke.ts";
 if (!checks.smoke) {
 	console.log("Pre-push: only docs and tests changed, so no smoke test.");
 } else if (process.platform === "linux") {
@@ -48,10 +89,9 @@ if (!checks.smoke) {
 	run("xvfb-run", [
 		"--auto-servernum",
 		"--server-args=-screen 0 1280x1024x24",
-		"pnpm",
-		"run",
-		"smoke",
+		"node",
+		smoke,
 	]);
 } else {
-	run("pnpm", ["run", "smoke"]);
+	run("node", [smoke]);
 }
