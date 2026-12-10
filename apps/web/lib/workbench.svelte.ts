@@ -56,6 +56,7 @@ import {
 	createProjects,
 	createWorktrees,
 	projectCommands,
+	projectMenus,
 } from "./projects/index.ts";
 import { createRequests } from "./requests/index.ts";
 import type { SectionItem } from "./sections/index.ts";
@@ -669,58 +670,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			copy: (text) => void copy(text),
 		}),
 		keybindings: [],
-		menus: [
-			{
-				menu: "project",
-				command: "project.settings",
-				title: "Settings",
-				group: "open",
-			},
-			{
-				menu: "project",
-				command: "project.reveal",
-				title: "Open in file manager",
-				group: "open",
-			},
-			{
-				menu: "project",
-				command: "project.remove",
-				title: "Remove from the list",
-				group: "remove",
-				danger: true,
-			},
-			{
-				menu: "worktree",
-				command: "worktree.open",
-				title: "Open",
-				group: "open",
-			},
-			{
-				menu: "worktree",
-				command: "worktree.copyBranch",
-				title: "Copy branch name",
-				group: "open",
-			},
-			{
-				menu: "worktree",
-				command: "worktree.clearError",
-				title: "Dismiss error",
-				group: "state",
-			},
-			{
-				menu: "worktree",
-				command: "worktree.markRead",
-				title: "Mark replies read",
-				group: "state",
-			},
-			{
-				menu: "worktree",
-				command: "worktree.finish",
-				title: "Finish…",
-				group: "finish",
-				danger: true,
-			},
-		],
+		menus: projectMenus,
 	});
 	commands.register({
 		commands: settingsCommands({
