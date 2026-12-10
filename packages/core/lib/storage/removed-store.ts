@@ -34,12 +34,15 @@ export const createRemovedStore = (
 	const takeProject = db.prepare(
 		"DELETE FROM removed_projects WHERE path = ? RETURNING id",
 	);
+	// Gives the disk back the pages the removed chats held.
+	const vacuum = () => db.exec("PRAGMA incremental_vacuum");
 	return {
 		worktree(id) {
 			inTransaction(db, () => {
 				keepWorktrees.run(now(), id);
 				deleteWorktree.run(id);
 			});
+			vacuum();
 		},
 		project(id) {
 			let removed = false;
@@ -50,6 +53,7 @@ export const createRemovedStore = (
 				// Its worktrees go with it.
 				removed = Number(deleteProject.run(id).changes) > 0;
 			});
+			if (removed) vacuum();
 			return removed;
 		},
 		restore(path) {
