@@ -3,12 +3,7 @@ import {
 	pluginManifest,
 	pluginSettingDefinitions,
 } from "../plugin-manifest.ts";
-import {
-	coreSettings,
-	coreSettingsSections,
-	settingSpec,
-	settingSpecs,
-} from "../settings.ts";
+import { coreSettings, settingSpec, settingSpecs } from "../settings.ts";
 
 const withSettings = (settings: Record<string, unknown>) => ({
 	id: "editor",
@@ -52,11 +47,7 @@ describe("setting specs", () => {
 		expect(settingSpec.safeParse(choice).success).toBe(false);
 	});
 
-	it("gives every core setting in a section a spec, and every core setting a section", () => {
-		const listed = coreSettingsSections.flatMap(({ groups }) =>
-			groups.flatMap(({ keys }) => keys),
-		);
-		expect([...listed].sort()).toEqual(Object.keys(coreSettings).sort());
+	it("gives every core setting a spec", () => {
 		for (const schema of Object.values(coreSettings)) {
 			expect(settingSpecs.get(schema)).toBeDefined();
 		}

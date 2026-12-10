@@ -28,6 +28,7 @@ export type SectionContextOptions = {
 	connectors: () => Promise<readonly PluginConnector[]>;
 	commands: PanelHandlers<void>;
 	keysFor(command: string): readonly string[];
+	runCommand(command: string): void;
 	lists: ListViews;
 	pick(source: PickSource): void;
 	projects: SectionProjects;
@@ -60,6 +61,7 @@ export const createSectionContext = ({
 	connectors,
 	commands,
 	keysFor,
+	runCommand,
 	lists,
 	pick,
 	projects,
@@ -97,6 +99,7 @@ export const createSectionContext = ({
 		backend: createPluginBackend(client, plugin, track),
 		commands: {
 			keysFor,
+			run: runCommand,
 			register(command, handler) {
 				if (!declared.has(command)) {
 					throw new Error(

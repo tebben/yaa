@@ -1,4 +1,4 @@
-import type { QueuedPrompt } from "@yaa/contracts/agent-events";
+import type { AgentEvent, QueuedPrompt } from "@yaa/contracts/agent-events";
 import type { Annotation, AnnotationSource } from "@yaa/contracts/annotations";
 import type { ReviewView } from "@yaa/contracts/review";
 import type {
@@ -13,6 +13,7 @@ import {
 	diffLines,
 	type HostRequest,
 	publishPlan,
+	reviewSessionEvent,
 } from "../review.ts";
 import {
 	createAnnotationStore,
@@ -787,6 +788,48 @@ describe("a review", () => {
 		expect(reviews.get("w")?.secondOpinion?.summary?.text).toBe(
 			"Confirmed null bug.",
 		);
+	});
+});
+
+describe("a chat's events for its review", () => {
+	const routed = (event: AgentEvent) => {
+		const calls: unknown[][] = [];
+		reviewSessionEvent(
+			{
+				queueChanged: (...args) => void calls.push(["queueChanged", ...args]),
+				promptStarted: async (...args) =>
+					void calls.push(["promptStarted", ...args]),
+				turnEnded: (...args) => void calls.push(["turnEnded", ...args]),
+			},
+			{ sessionId: "s1", worktree: "w1", provider: "p", seq: 0, event },
+		);
+		return calls;
+	};
+
+	it("tell it its queue changed and a review action started", () => {
+		expect(routed({ type: "queue", messages: [] })).toEqual([
+			["queueChanged", "w1", "s1"],
+		]);
+		const review = { worktree: "w1", ids: ["a"], action: "fix" as const };
+		expect(
+			routed({ type: "prompt", text: "Fix", attachments: [], review }),
+		).toEqual([["promptStarted", "s1", review]]);
+	});
+
+	it("end its turn, failed unless it ended on its own", () => {
+		expect(routed({ type: "turn.end", stopReason: "end_turn" })).toEqual([
+			["turnEnded", "s1", true],
+		]);
+		expect(routed({ type: "turn.end", stopReason: "cancelled" })).toEqual([
+			["turnEnded", "s1", false],
+		]);
+		expect(routed({ type: "error", message: "gone" })).toEqual([
+			["turnEnded", "s1", false],
+		]);
+		expect(routed({ type: "interrupted" })).toEqual([
+			["turnEnded", "s1", false],
+		]);
+		expect(routed({ type: "resuming" })).toEqual([]);
 	});
 });
 
