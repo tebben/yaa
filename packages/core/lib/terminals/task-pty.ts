@@ -68,7 +68,11 @@ export const createTaskPty = ({
 			}
 			const started = spawn({
 				shell: "/bin/sh",
-				args: ["-c", command],
+				// The shell leads the terminal's session until the command has
+				// ended. Left last, the command would replace the shell and lead
+				// it: one that closes its output as it exits, as cp does, closes
+				// the terminal, whose hangup then ends it by SIGHUP.
+				args: ["-c", `${command}\nexit $?`],
 				cwd,
 				env,
 				...size,
