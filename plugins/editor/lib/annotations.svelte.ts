@@ -4,6 +4,7 @@ import { snippetAt } from "@yaa/contracts/annotation-anchor";
 import type { Annotation, LinesAnchor } from "@yaa/contracts/annotations";
 import type { ReviewView } from "@yaa/contracts/review";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { focusStayed } from "@yaa/ui/focus";
 import type { editor } from "monaco-editor/editor";
 import { tick } from "svelte";
@@ -160,18 +161,15 @@ export const createAnnotations = ({
 		});
 	};
 	// Registered only while there is a text to annotate.
-	const can = $derived(targets.some((target) => target.text() !== undefined));
-	$effect(() => {
-		if (!can) return;
-		const commands = [
-			panel.commands.register("editor.annotate", () => annotate(false)),
-			panel.commands.register("editor.ask", () => annotate(true)),
-			panel.commands.register("editor.newIssue", newIssue),
-		];
-		return () => {
-			for (const command of commands) command.dispose();
-		};
-	});
+	registerCommands(
+		panel.commands,
+		{
+			"editor.annotate": () => annotate(false),
+			"editor.ask": () => annotate(true),
+			"editor.newIssue": newIssue,
+		},
+		() => targets.some((target) => target.text() !== undefined),
+	);
 	// Moving through annotations in the review panel shows them here, once
 	// the diff that has them is drawn.
 	panel.annotations.watchSelected((selection) => {
@@ -211,16 +209,14 @@ export const createAnnotations = ({
 		}
 	};
 	// Registered only while one is written, so their keys are free otherwise.
-	$effect(() => {
-		if (writing === undefined) return;
-		const registered = [
-			panel.commands.register("editor.annotation.save", () => void save()),
-			panel.commands.register("editor.annotation.cancel", close),
-		];
-		return () => {
-			for (const command of registered) command.dispose();
-		};
-	});
+	registerCommands(
+		panel.commands,
+		{
+			"editor.annotation.save": () => void save(),
+			"editor.annotation.cancel": close,
+		},
+		() => writing !== undefined,
+	);
 
 	return {
 		// What is being annotated, if something is.

@@ -2,7 +2,7 @@ import Bot from "@lucide/svelte/icons/bot";
 import { errorMessage } from "@yaa/contracts/errors";
 import { withShortNames } from "@yaa/contracts/permission-modes";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import type { MenuItem } from "@yaa/ui";
+import { type MenuItem, registerCommands } from "@yaa/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { isWorking } from "./agent-status.ts";
 import {
@@ -205,22 +205,23 @@ export const createChatPanel = (panel: PanelContext) => {
 	};
 
 	// Escape stops the agent; registered only while it works.
-	$effect(() => {
-		const id = shown && isWorking(shown.transcript) ? shown.id : undefined;
-		if (id === undefined) return;
-		const stop = panel.commands.register("chat.stop", () => {
-			composer.focus();
-			panel.agents.cancel(id).catch(failed);
-		});
-		return () => stop.dispose();
-	});
+	registerCommands(
+		panel.commands,
+		{
+			"chat.stop": () => {
+				composer.focus();
+				if (shown) panel.agents.cancel(shown.id).catch(failed);
+			},
+		},
+		() => shown !== undefined && isWorking(shown.transcript),
+	);
 
 	// Escape leaves the new-chat picker when a chat exists to go back to.
-	$effect(() => {
-		if (!asking || sessions.all.length === 0) return;
-		const cancel = panel.commands.register("chat.cancelNew", back);
-		return () => cancel.dispose();
-	});
+	registerCommands(
+		panel.commands,
+		{ "chat.cancelNew": back },
+		() => asking && sessions.all.length > 0,
+	);
 
 	// The list keys move through the provider picker when choosing an agent,
 	// and else through the transcript unless text is being typed.
@@ -250,7 +251,7 @@ export const createChatPanel = (panel: PanelContext) => {
 			: { artifacts: [], outside: [] },
 	);
 
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		"chat.new": newChat,
 		"chat.switch": () => {
 			historyOpen = true;
@@ -272,10 +273,7 @@ export const createChatPanel = (panel: PanelContext) => {
 		"chat.scrollToEnd": () => {
 			view.scrollToEnd();
 		},
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		panel.commands.register(command, run);
-	}
+	});
 
 	return {
 		composer,

@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createGitService } from "../git.ts";
 import { createProjects, createWorktrees } from "../projects.ts";
-import { createUsageStore, openDatabase } from "../storage.ts";
+import {
+	createPluginStore,
+	createUsageStore,
+	openDatabase,
+} from "../storage.ts";
 
 // A git where /repo, and any folder under it, is one repository with
 // default branch main, a local branch `feature` and origin's `main` and
@@ -166,6 +170,23 @@ describe("projects", () => {
 		expect(changes).toBe(1);
 		expect(db.prepare("SELECT count(*) AS n FROM worktrees").get()).toEqual({
 			n: 0,
+		});
+	});
+
+	it("gives the disk back what a removed project's worktrees held", async () => {
+		const db = openDatabase(":memory:");
+		const { projects } = setup({ db });
+		const added = await projects.add("/repo");
+		if ("problem" in added) throw new Error(added.problem);
+		const [main] = added.project.worktrees;
+		if (main === undefined) throw new Error("No worktree");
+		const storage = createPluginStore(db);
+		for (const key of Array.from({ length: 50 }, (_, index) => `k${index}`)) {
+			storage.set({ plugin: "p", worktree: main.id, key }, "x".repeat(10_000));
+		}
+		projects.remove(added.project.id);
+		expect(db.prepare("PRAGMA freelist_count").get()).toEqual({
+			freelist_count: 0,
 		});
 	});
 });

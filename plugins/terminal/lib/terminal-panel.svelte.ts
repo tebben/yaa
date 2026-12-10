@@ -2,6 +2,7 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type { Terminal } from "@yaa/contracts/terminals";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { onDestroy } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { neighbour, toTabs } from "./terminal-tabs.ts";
@@ -156,7 +157,7 @@ export const createTerminalPanel = (panel: PanelContext) => {
 		const next = list.at((index + step) % list.length);
 		if (next !== undefined) select(next.id);
 	};
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		"terminal.focus": () => {
 			if (selected !== undefined) select(selected);
 			else if (list?.length === 0 && creating === 0) create(true);
@@ -179,10 +180,7 @@ export const createTerminalPanel = (panel: PanelContext) => {
 			}
 		}),
 		"terminal.clear": onSelected((id) => view(id).clear()),
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		panel.commands.register(command, run);
-	}
+	});
 
 	$effect(() => {
 		if (host === undefined) return;

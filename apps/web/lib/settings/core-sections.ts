@@ -1,0 +1,140 @@
+// A titled part of a settings section, listing its settings by key.
+export type SettingsGroup = { title: string; keys: readonly string[] };
+
+// A page of the settings screen. Plugins add one each with their settings
+// contribution.
+export type SettingsSection = {
+	id: string;
+	title: string;
+	description: string;
+	groups: readonly SettingsGroup[];
+	// Something of the app's own that the page shows below its groups.
+	view?: "agents" | "connectors";
+};
+
+// Core's pages, in the order the settings screen lists them; each core
+// setting (`coreSettings` in @yaa/contracts/settings) is on one.
+export const coreSettingsSections: readonly SettingsSection[] = [
+	{
+		id: "appearance",
+		title: "Appearance",
+		description: "Colour, text and the layout of the panels.",
+		groups: [
+			{
+				title: "Colour",
+				keys: [
+					"appearance.theme",
+					"appearance.customAccent",
+					"appearance.accent",
+					"appearance.monoFileIcons",
+				],
+			},
+			{
+				title: "Text",
+				keys: [
+					"appearance.textSize",
+					"appearance.uiFont",
+					"appearance.codeFont",
+				],
+			},
+			{
+				title: "Layout",
+				keys: [
+					"appearance.panelGap",
+					"appearance.panelRadius",
+					"appearance.focusEdge",
+					"appearance.dimInactive",
+					"appearance.focusHeaderFooter",
+				],
+			},
+			{ title: "Header", keys: ["appearance.viewNames"] },
+			{
+				title: "Left menu",
+				keys: ["appearance.title", "appearance.projectIcons"],
+			},
+		],
+	},
+	{
+		id: "worktrees",
+		title: "Worktrees",
+		description: "Where new worktrees go.",
+		groups: [
+			{
+				title: "New worktrees",
+				keys: ["worktree.directory"],
+			},
+		],
+	},
+	{
+		id: "generate",
+		title: "Generated text",
+		description:
+			"Commit messages, branch names, pull request text and issues, written by a model of one of your agents.",
+		groups: [
+			{
+				title: "Commit message",
+				keys: ["generate.commitModel", "generate.commitPrompt"],
+			},
+			{
+				title: "Branch name",
+				keys: ["generate.branchModel", "generate.branchPrompt"],
+			},
+			{
+				title: "Pull or merge request",
+				keys: ["generate.requestModel", "generate.requestPrompt"],
+			},
+			{
+				title: "Issue",
+				keys: ["generate.issueModel", "generate.issuePrompt"],
+			},
+		],
+	},
+	{
+		id: "review",
+		title: "Review",
+		description:
+			"How an agent reviews a branch against its spec and the repository's rules.",
+		groups: [{ title: "Instructions", keys: ["review.prompt"] }],
+	},
+	{
+		id: "keyboard",
+		title: "Keyboard",
+		description:
+			"Keys are bound in keybindings.json, next to settings.json in the app's config folder.",
+		groups: [
+			{ title: "Leader menu", keys: ["keyboard.leader"] },
+			{
+				title: "Editor",
+				keys: ["keyboard.editorAppKeys", "keyboard.editorNormalKeys"],
+			},
+			{ title: "Terminal", keys: ["keyboard.terminalAppKeys"] },
+			{ title: "Pages", keys: ["keyboard.frameAppKeys"] },
+		],
+	},
+	{
+		id: "updates",
+		title: "Updates",
+		description:
+			"New releases of yaa. A deb or rpm asks for your password to install one, and only when you choose to restart.",
+		groups: [{ title: "Releases", keys: ["updates.automatic"] }],
+	},
+	{
+		id: "agents",
+		title: "Agents",
+		description:
+			"The coding agents yaa works with. Opening this page starts each installed one to see whether it is connected.",
+		groups: [
+			{ title: "Permissions", keys: ["agents.permissionMode"] },
+			{ title: "Tools", keys: ["agents.yaaTools"] },
+		],
+		view: "agents",
+	},
+	{
+		id: "connectors",
+		title: "Connectors",
+		description:
+			"Signed-in services for pull requests, merge requests, CI checks and issue trackers.",
+		groups: [],
+		view: "connectors",
+	},
+];
