@@ -3,6 +3,7 @@ import {
 	classifyGlabError,
 	glabBulkPublish,
 	glabDraftNote,
+	glabFileUrl,
 	glabRepoArg,
 	parseGlabAuthStatus,
 	parseGlabDiscussions,
@@ -184,6 +185,20 @@ describe("gitlab parsers", () => {
 				remoteUrl: "",
 			}),
 		).toBe("https://gitlab.corp.local/team/sub/app");
+		const repo = {
+			host: "gitlab.corp.local",
+			owner: "team/sub",
+			name: "app",
+			fullPath: "team/sub/app",
+			remoteUrl: "",
+		};
+		const at = { repo, commit: "abc123", path: "src/a.ts" };
+		expect(glabFileUrl({ ...at, startLine: 4, endLine: 4 })).toBe(
+			"https://gitlab.corp.local/team/sub/app/-/blob/abc123/src/a.ts#L4",
+		);
+		expect(glabFileUrl({ ...at, startLine: 4, endLine: 9 })).toBe(
+			"https://gitlab.corp.local/team/sub/app/-/blob/abc123/src/a.ts#L4-9",
+		);
 
 		const detail = parseGlabIssueDetail(
 			{

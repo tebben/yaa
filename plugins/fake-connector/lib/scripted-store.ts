@@ -482,6 +482,9 @@ export const createScriptedStore = (
 			}
 			return { log: `Job ${jobId} finished cleanly.` };
 		},
+		"sc.fileUrl": ({ commit, path, startLine, endLine }) => ({
+			url: `https://demo.local/demo/parser-playground/blob/${commit}/${path}#L${startLine}-L${endLine}`,
+		}),
 		"sc.getReviewComments": ({ number }) => ({
 			comments: reviewComments.get(number) ?? [],
 		}),

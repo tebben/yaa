@@ -1,3 +1,4 @@
+import type { AnnotationSource } from "@yaa/contracts/annotations";
 import type {
 	CommitDetails,
 	CommitFile,
@@ -25,6 +26,13 @@ export type History = {
 	): Promise<GitLog>;
 	details(dir: string, commit: string): Promise<CommitDetails>;
 	stashFiles(dir: string, stash: string): Promise<CommitFile[]>;
+	// The commit whose text of `path` the `source` shows, when it is that
+	// commit's and a remote branch has the commit, with that remote's name.
+	pushedCommit(
+		dir: string,
+		path: string,
+		source: AnnotationSource,
+	): Promise<{ commit: string; remote: string } | null>;
 };
 
 export const createHistory = (repository: Repository, refs: Refs): History => {
@@ -186,6 +194,38 @@ export const createHistory = (repository: Repository, refs: Refs): History => {
 				...(await files(dir, stash, base)),
 				...(untracked === undefined ? [] : await files(dir, untracked, null)),
 			];
+		},
+		async pushedCommit(dir, path, source) {
+			const commit =
+				typeof source === "object"
+					? source.commit
+					: await found(run(dir, ["rev-parse", "--verify", "--quiet", "HEAD"]));
+			if (commit === undefined) return null;
+			// The worktree's or the index's text is the commit's only while it
+			// is unchanged against it.
+			if (source === "worktree" || source === "index") {
+				const [kept, changed] = await Promise.all([
+					lines(dir, ["ls-tree", "--name-only", commit, "--", path]),
+					lines(dir, [
+						"diff",
+						...(source === "index" ? ["--cached"] : []),
+						"--name-only",
+						commit,
+						"--",
+						path,
+					]),
+				]);
+				if (kept.length === 0 || changed.length > 0) return null;
+			}
+			const [ref] = await lines(dir, [
+				"branch",
+				"--remotes",
+				"--contains",
+				commit,
+				"--format=%(refname)",
+			]);
+			const remote = /^refs\/remotes\/([^/]+)\//.exec(ref ?? "")?.[1];
+			return remote === undefined ? null : { commit, remote };
 		},
 	};
 };

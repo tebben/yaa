@@ -3,7 +3,11 @@ import {
 	isOpen as stillOpen,
 } from "@yaa/contracts/annotations";
 import { branchStage, commitLabel } from "@yaa/contracts/branch-stage";
-import { fixRequest, mergeBlocker } from "@yaa/contracts/change-requests";
+import {
+	fixRequest,
+	logEnd,
+	mergeBlocker,
+} from "@yaa/contracts/change-requests";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { GitTask, RepoState } from "@yaa/contracts/git";
 import type { ReviewView } from "@yaa/contracts/review";
@@ -479,6 +483,19 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		});
 	};
 
+	// New issue on a failed job: the end of its log, cut as Fix with agent
+	// cuts it, quoted with a link to the run.
+	const newIssue = (job: CheckJob) =>
+		act(async () => {
+			const log = await readLog(job);
+			panel.newIssue.open({
+				kind: "log",
+				title: `Check ${job.name} failed`,
+				text: logEnd(log),
+				url: job.url,
+			});
+		});
+
 	// The job row with focus, or the first failed job.
 	const focusedJob = () => {
 		const id =
@@ -664,6 +681,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 			confirming = false;
 		},
 		fix: (job: CheckJob) => void fix(job),
+		newIssue: (job: CheckJob) => void newIssue(job),
 		isOpen,
 		toggle(job: CheckJob) {
 			opened.set(job.id, !isOpen(job));

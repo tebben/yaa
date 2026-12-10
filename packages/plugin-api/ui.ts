@@ -17,6 +17,7 @@ import type {
 	Annotation,
 	AnnotationChange,
 	AnnotationDraft,
+	AnnotationSource,
 } from "@yaa/contracts/annotations";
 import type { Client } from "@yaa/contracts/client";
 import type {
@@ -725,14 +726,41 @@ export type CheckoutContext = {
 // An issue New issue created, in the tracker that serves the project.
 export type CreatedIssue = { readonly tracker: string; readonly key: string };
 
-// The app's New issue form for the view's project
+// What New issue quotes under the typed line: a worktree's code, which the
+// form links at its commit when a remote has it, or a log, such as terminal
+// output or a failed check's, with a link to where it came from.
+export type NewIssueQuote =
+	| {
+			readonly kind: "code";
+			readonly path: string;
+			readonly source: AnnotationSource;
+			readonly startLine: number;
+			readonly endLine: number;
+			// Monaco's language id, for the code block.
+			readonly language: string;
+			readonly text: string;
+	  }
+	| {
+			readonly kind: "log";
+			readonly title: string;
+			readonly text: string;
+			readonly url?: string | undefined;
+	  };
+
+// The app's New issue form for an overview panel's project
 // (docs/spec/04-connectors.md, New issue).
-export type ViewNewIssue = {
+export type ProjectNewIssue = {
 	// Opens the form, with the project's unsent issue if it has one.
 	open(): void;
 	// Calls `listener` with each issue the form creates for the project, such
 	// as to tint its row.
 	watchCreated(listener: (issue: CreatedIssue) => void): Disposable;
+};
+
+// The same for a worktree's views, which may quote what is selected: the
+// quote replaces the one the unsent issue had.
+export type ViewNewIssue = Omit<ProjectNewIssue, "open"> & {
+	open(quote?: NewIssueQuote): void;
 };
 
 // What every view of a worktree gets: the checkout is the worktree's.
@@ -851,7 +879,7 @@ export type ProjectPanelContext = CheckoutContext & {
 	};
 	readonly providers: PanelAgents["providers"];
 	readonly usage: ProjectUsage;
-	readonly newIssue: ViewNewIssue;
+	readonly newIssue: ProjectNewIssue;
 	// Shows an element in the panel's header in place of its title.
 	readonly header: Attachment<HTMLElement>;
 	// As on a worktree's panel.

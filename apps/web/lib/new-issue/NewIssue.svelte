@@ -4,6 +4,7 @@ import NewIssueChips from "./NewIssueChips.svelte";
 import NewIssueFacts from "./NewIssueFacts.svelte";
 import NewIssueFoot from "./NewIssueFoot.svelte";
 import NewIssueNotes from "./NewIssueNotes.svelte";
+import NewIssueQuote from "./NewIssueQuote.svelte";
 import NewIssueText from "./NewIssueText.svelte";
 import type { NewIssueController } from "./new-issue.svelte.ts";
 
@@ -61,6 +62,7 @@ let {
 				<p class="px-3 py-4 text-state-error">{form.tracker.message}</p>
 			{:else}
 				<NewIssueText {form} />
+				<NewIssueQuote {form} />
 				<NewIssueFacts {form} />
 				<NewIssueNotes
 					{form}

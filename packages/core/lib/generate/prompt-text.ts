@@ -135,7 +135,10 @@ export const issuePrompt = (
 	[
 		instructions,
 		...section("Note", note),
-		...section("Quote", quote === "" ? "" : fitPatches([quote], MAX_QUOTE)),
+		...section(
+			"Quote, added under the body as it is: refer to it, do not repeat it",
+			quote === "" ? "" : fitPatches([quote], MAX_QUOTE),
+		),
 		...section("Labels of the repository", labels.join("\n")),
 		...section(
 			"Similar open issues",

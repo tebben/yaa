@@ -1,5 +1,6 @@
 export {
 	classifyGhError,
+	ghFileUrl,
 	ghLabelArgs,
 	ghRepoArg,
 	ghReviewPayload,

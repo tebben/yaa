@@ -140,6 +140,22 @@ export const classifyGhError = (
 export const ghRepoArg = (repo: RepoTarget): string =>
 	repo.host === "github.com" ? repo.fullPath : `${repo.host}/${repo.fullPath}`;
 
+// A permalink to a file's lines at a commit: `#L4` for one, `#L4-L9` for more.
+export const ghFileUrl = ({
+	repo,
+	commit,
+	path,
+	startLine,
+	endLine,
+}: {
+	repo: RepoTarget;
+	commit: string;
+	path: string;
+	startLine: number;
+	endLine: number;
+}): string =>
+	`https://${repo.host}/${repo.fullPath}/blob/${commit}/${encodeURI(path)}#L${startLine}${endLine > startLine ? `-L${endLine}` : ""}`;
+
 const timestamp = (iso: string | null | undefined): number | undefined => {
 	if (!iso) return undefined;
 	const ms = Date.parse(iso);

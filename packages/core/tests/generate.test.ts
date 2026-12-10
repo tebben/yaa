@@ -416,7 +416,7 @@ describe("issuePrompt", () => {
 			templates: [{ path: "t.md", text: "## Steps" }],
 		});
 		expect(prompt).toMatch(
-			/^Write it\n\n## Note\ncrash\n\n## Quote\n> log\n\n## Labels of the repository\nbug\n\n## Similar open issues\n#204 Crash on start\n\n## Issue templates[^\n]*\n### t\.md\n## Steps\n\n## Reply format\n/,
+			/^Write it\n\n## Note\ncrash\n\n## Quote[^\n]*\n> log\n\n## Labels of the repository\nbug\n\n## Similar open issues\n#204 Crash on start\n\n## Issue templates[^\n]*\n### t\.md\n## Steps\n\n## Reply format\n/,
 		);
 	});
 

@@ -12,7 +12,12 @@ import {
 import { readIssueDrafting, type UnsentIssue } from "@yaa/contracts/new-issue";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type { ModelChoice } from "@yaa/contracts/settings";
-import type { CreatedIssue, ViewConnectors } from "@yaa/plugin-api/ui";
+import { sourceControlProtocol } from "@yaa/contracts/source-control";
+import type {
+	CreatedIssue,
+	NewIssueQuote,
+	ViewConnectors,
+} from "@yaa/plugin-api/ui";
 import type { CoreClient } from "../core-connection.ts";
 import {
 	applyDraft,
@@ -20,11 +25,14 @@ import {
 	type CreateFailure,
 	failureOf,
 	fieldValues,
+	issueBody,
 	issueMarkdown,
 	linkRelated,
 	nextReread,
 	noteOf,
 	offeredValues,
+	type QuoteLink,
+	quoteMarkdown,
 	rememberedValues,
 	rereadValues,
 	splitText,
@@ -58,11 +66,18 @@ type Tracker =
 
 export type Toast = { project: string; tracker: string; issue: IssueSummary };
 
+// What a worktree's view quotes, from that worktree.
+export type QuotedFrom = { worktree: string; quote: NewIssueQuote };
+
 type NewIssueOptions = {
 	client: CoreClient;
 	connectors: Pick<
 		ViewConnectors,
-		"issueTrackerFor" | "projectConfig" | "client" | "invalidate"
+		| "issueTrackerFor"
+		| "sourceControlFor"
+		| "projectConfig"
+		| "client"
+		| "invalidate"
 	>;
 	// The connector's name, such as GitHub.
 	connectorTitle(connector: string): Promise<string>;
@@ -95,6 +110,9 @@ export const createNewIssue = ({
 	let split = $state(false);
 	let note = $state<string | null>(null);
 	let quote = $state("");
+	// Where the code quoted since the form opened is on the host; undefined
+	// for a log, or a quote kept from before.
+	let quoteLink = $state.raw<QuoteLink>();
 	let labels = $state.raw<readonly string[]>([]);
 	let assignee = $state<string | null>(null);
 	let chosen = $state.raw<CreateFieldValues>({});
@@ -109,10 +127,12 @@ export const createNewIssue = ({
 	let failure = $state.raw<CreateFailure>();
 	let preview = $state(false);
 	let toast = $state.raw<Toast>();
-	// Each load, draft and search is answered only while it is the latest.
+	// Each load, draft, search and permalink is answered only while it is the
+	// latest.
 	let loads = 0;
 	let drafts = 0;
 	let searches = 0;
+	let links = 0;
 	let settle: ReturnType<typeof setTimeout> | undefined;
 	let keeping: ReturnType<typeof setTimeout> | undefined;
 	let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -157,6 +177,7 @@ export const createNewIssue = ({
 		split = false;
 		note = null;
 		quote = "";
+		quoteLink = undefined;
 		labels = [];
 		assignee = null;
 		chosen = {};
@@ -179,7 +200,7 @@ export const createNewIssue = ({
 		assignee = unsent.assignee;
 	};
 
-	const load = async (id: string) => {
+	const load = async (id: string, quoted: QuotedFrom | undefined) => {
 		const load = ++loads;
 		const current = () => load === loads && project === id;
 		tracker = { kind: "finding" };
@@ -192,6 +213,7 @@ export const createNewIssue = ({
 			if (!current()) return;
 			projectModel = readIssueDrafting(config.config).model;
 			if (unsent !== null) restore(unsent);
+			if (quoted !== undefined) quoteFrom(id, quoted);
 			if (match === undefined) {
 				tracker = { kind: "none" };
 				return;
@@ -255,6 +277,49 @@ export const createNewIssue = ({
 		keeping = setTimeout(keep, KEEP_MS);
 	};
 
+	// Quotes what a view selected in place of the quote there was. Code shows
+	// at once and gains its permalink when one is found; creating never waits
+	// for it.
+	const quoteFrom = (id: string, { worktree, quote: quoted }: QuotedFrom) => {
+		const link = ++links;
+		const show = (found: QuoteLink | undefined) => {
+			if (link !== links || project !== id) return;
+			quoteLink = found;
+			quote = quoteMarkdown(quoted, found ?? { kind: "none" });
+			keepSoon();
+		};
+		if (quoted.kind === "log") {
+			show(undefined);
+			return;
+		}
+		show({ kind: "finding" });
+		const permalink = async (): Promise<QuoteLink> => {
+			const [{ at }, match] = await Promise.all([
+				client.request("git.pushedCommit", {
+					worktree,
+					path: quoted.path,
+					source: quoted.source,
+				}),
+				connectors.sourceControlFor(id),
+			]);
+			if (at === null || match === undefined) return { kind: "none" };
+			const { url } = await connectors
+				.client(match.connector, sourceControlProtocol)
+				.request("sc.fileUrl", {
+					repo: match.repo,
+					commit: at.commit,
+					path: quoted.path,
+					startLine: quoted.startLine,
+					endLine: quoted.endLine,
+				});
+			return { kind: "found", ...at, url };
+		};
+		permalink().then(show, (reason: unknown) => {
+			show({ kind: "none" });
+			report(errorMessage(reason));
+		});
+	};
+
 	// Keeps what the form holds for its project and empties it.
 	const putAway = () => {
 		if (project === undefined) return;
@@ -262,6 +327,7 @@ export const createNewIssue = ({
 		clearTimeout(settle);
 		loads += 1;
 		drafts += 1;
+		links += 1;
 		project = undefined;
 		reset();
 	};
@@ -348,7 +414,7 @@ export const createNewIssue = ({
 			const { issue } = await issues(at.match).request("issues.create", {
 				repo: at.match.repo,
 				title,
-				body,
+				body: issueBody(body, quote),
 				labels: [...labels],
 				assignee,
 				fields: now,
@@ -487,7 +553,21 @@ export const createNewIssue = ({
 			keepSoon();
 		},
 		get markdown() {
-			return issueMarkdown({ title, body });
+			return issueMarkdown({ title, body: issueBody(body, quote) });
+		},
+		// The quote under the typed text, as markdown, and where its code is on
+		// the host.
+		get quote() {
+			return quote;
+		},
+		get quoteLink() {
+			return quoteLink;
+		},
+		removeQuote() {
+			links += 1;
+			quote = "";
+			quoteLink = undefined;
+			keepSoon();
 		},
 		get model() {
 			return model();
@@ -551,12 +631,16 @@ export const createNewIssue = ({
 			clearTimeout(toastTimer);
 			toast = undefined;
 		},
-		// Opens the form for the project, putting away one open for another.
-		open(id: string) {
-			if (project === id) return;
+		// Opens the form for the project, putting away one open for another;
+		// open already, it takes the quote.
+		open(id: string, quoted?: QuotedFrom) {
+			if (project === id) {
+				if (quoted !== undefined) quoteFrom(id, quoted);
+				return;
+			}
 			putAway();
 			project = id;
-			void load(id);
+			void load(id, quoted);
 		},
 		watchCreated(id: string, listener: (issue: CreatedIssue) => void) {
 			const listeners = created.get(id) ?? new Set();

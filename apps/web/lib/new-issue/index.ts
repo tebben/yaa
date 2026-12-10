@@ -5,5 +5,6 @@ export { default as NewIssue } from "./NewIssue.svelte";
 export {
 	createNewIssue,
 	type NewIssueController,
+	type QuotedFrom,
 } from "./new-issue.svelte.ts";
 export { newIssueCommands } from "./new-issue-commands.ts";

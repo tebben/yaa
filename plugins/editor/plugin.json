@@ -205,6 +205,12 @@
 				"panel": "editor"
 			},
 			{
+				"id": "editor.newIssue",
+				"title": "New issue from selection",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
 				"id": "editor.annotation.save",
 				"panel": "editor"
 			},
@@ -572,6 +578,13 @@
 				"menu": "editor.code",
 				"command": "editor.ask",
 				"title": "Ask the agent…",
+				"group": "ask"
+			},
+			{
+				"menu": "editor.code",
+				"command": "editor.newIssue",
+				"title": "New issue from selection",
+				"when": "editor.selection",
 				"group": "ask"
 			},
 			{

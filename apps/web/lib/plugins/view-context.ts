@@ -6,6 +6,7 @@ import type {
 	CreatedIssue,
 	OpenDocument,
 	PanelSettings,
+	ProjectNewIssue,
 	ViewContext,
 	ViewNewIssue,
 	ViewProject,
@@ -13,6 +14,7 @@ import type {
 } from "@yaa/plugin-api/ui";
 import type { ListViews } from "../commands/index.ts";
 import type { CoreConnection } from "../core-connection.ts";
+import type { QuotedFrom } from "../new-issue/index.ts";
 import type { PanelHandlers } from "./panel-handlers.ts";
 import {
 	createPluginBackend,
@@ -120,23 +122,37 @@ export const createCheckoutContext = ({
 	return { context, track, dispose };
 };
 
-// The app's New issue form, for any project.
+// The app's New issue form, for any project, quoting what a worktree's view
+// selected.
 export type NewIssueHost = {
-	open(project: string): void;
+	open(project: string, quoted?: QuotedFrom): void;
 	watchCreated(
 		project: string,
 		listener: (issue: CreatedIssue) => void,
 	): Disposable;
 };
 
-// The form for the view's project, its listeners gone with the view.
-export const viewNewIssue = (
+// The form for an overview panel's project, its listeners gone with the
+// panel.
+export const projectNewIssue = (
 	host: NewIssueHost,
 	project: string,
 	track: (disposable: Disposable) => Disposable,
-): ViewNewIssue => ({
+): ProjectNewIssue => ({
 	open: () => host.open(project),
 	watchCreated: (listener) => track(host.watchCreated(project, listener)),
+});
+
+// The same for a worktree's view, whose quotes are the worktree's.
+const viewNewIssue = (
+	host: NewIssueHost,
+	project: string,
+	worktree: string,
+	track: (disposable: Disposable) => Disposable,
+): ViewNewIssue => ({
+	...projectNewIssue(host, project, track),
+	open: (quote) =>
+		host.open(project, quote === undefined ? undefined : { worktree, quote }),
 });
 
 // The part of a view's context that every worktree view has.
@@ -161,7 +177,7 @@ export const createViewContext = ({
 		worktree,
 		project,
 		finishWorktree,
-		newIssue: viewNewIssue(newIssue, project.id, track),
+		newIssue: viewNewIssue(newIssue, project.id, worktree.id, track),
 	};
 
 	return { checkout, context, track, dispose };

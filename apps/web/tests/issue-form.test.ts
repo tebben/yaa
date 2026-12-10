@@ -5,11 +5,13 @@ import {
 	blockers,
 	failureOf,
 	fieldValues,
+	issueBody,
 	issueMarkdown,
 	linkRelated,
 	nextReread,
 	noteOf,
 	offeredValues,
+	quoteMarkdown,
 	rememberedValues,
 	rereadValues,
 	splitText,
@@ -103,6 +105,72 @@ describe("linkRelated and issueMarkdown", () => {
 	it("writes the title as a heading over the body", () => {
 		expect(issueMarkdown({ title: " Fix ", body: "" })).toBe("# Fix\n");
 		expect(issueMarkdown({ title: "Fix", body: "Why" })).toBe("# Fix\n\nWhy");
+	});
+});
+
+describe("quoteMarkdown and issueBody", () => {
+	const code = {
+		kind: "code",
+		path: "src/a.ts",
+		source: "worktree",
+		startLine: 4,
+		endLine: 5,
+		language: "typescript",
+		text: "const a = 1;\n\nreturn a;\n",
+	} as const;
+
+	it("quotes code with its place, and its permalink once found", () => {
+		const body = [
+			"> ```typescript",
+			"> const a = 1;",
+			">",
+			"> return a;",
+			"> ```",
+		];
+		expect(quoteMarkdown(code, { kind: "finding" })).toBe(
+			["> `src/a.ts:4-5`", ...body].join("\n"),
+		);
+		expect(quoteMarkdown(code, { kind: "none" })).toBe(
+			["> `src/a.ts:4-5` · not pushed", ...body].join("\n"),
+		);
+		expect(
+			quoteMarkdown(
+				{ ...code, endLine: 4 },
+				{
+					kind: "found",
+					commit: "abcdef123",
+					remote: "origin",
+					url: "https://h/x",
+				},
+			).split("\n")[0],
+		).toBe("> [`src/a.ts:4`](https://h/x) · abcdef1");
+	});
+
+	it("quotes a log with a link to where it came from, fenced past its backticks", () => {
+		expect(
+			quoteMarkdown(
+				{
+					kind: "log",
+					title: "Check unit failed",
+					text: "a ``` b",
+					url: "https://ci/1",
+				},
+				{ kind: "finding" },
+			),
+		).toBe(
+			[
+				"> [Check unit failed](https://ci/1)",
+				"> ````text",
+				"> a ``` b",
+				"> ````",
+			].join("\n"),
+		);
+	});
+
+	it("adds the quote under what was written", () => {
+		expect(issueBody("Why\n", "> q")).toBe("Why\n\n> q");
+		expect(issueBody("", "> q")).toBe("> q");
+		expect(issueBody("Why", "")).toBe("Why");
 	});
 });
 
