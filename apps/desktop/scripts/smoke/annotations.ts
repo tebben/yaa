@@ -1,4 +1,5 @@
 // Annotations: made in the editor, kept on their lines and sent to the chat.
+import { execFileSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -18,6 +19,18 @@ import {
 	waitFor,
 } from "./page.ts";
 import { DOCK } from "./panels.ts";
+
+// A committed file with a change, whose diff the annotations step annotates,
+// made before the app starts.
+export const addChangedFile = async (repo: string) => {
+	const file = join(repo, "deleted-smoke.txt");
+	await writeFile(file, "original text\n");
+	const git = (...args: string[]) =>
+		execFileSync("git", ["-C", repo, ...args], { stdio: "ignore" });
+	git("add", "deleted-smoke.txt");
+	git("commit", "--message=Annotated diff fixture");
+	await writeFile(file, "restored");
+};
 
 const ANNOTATION = `(${DOCK}).querySelector(".yaa-annotation")`;
 const REVIEW = `(${DOCK}).querySelector('[aria-label="Review"]')`;

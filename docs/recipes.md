@@ -34,7 +34,7 @@ The files each common change touches, in the order to write them. The rules in `
 - See it with `pnpm run dev --fresh`.
 
 ## A step in the smoke test
-- The flow's module in `apps/desktop/scripts/smoke/`, with the shared actions from `page.ts`, called from `apps/desktop/scripts/smoke.ts`.
+- The flow's module in `apps/desktop/scripts/smoke/`, with the shared actions from `page.ts`, called from the scenario it belongs to in `smoke/scenarios.ts`. A new scenario also joins the smoke job's matrix in `.github/workflows/check.yml`.
 
 ## A release
 1. Merge release-please's pull request, "chore: release X.Y.Z". The version and `CHANGELOG.md` come from the commit titles on `main` since the last release, so write pull request titles and direct commits as conventional commits (`docs/rules/commits.md`).

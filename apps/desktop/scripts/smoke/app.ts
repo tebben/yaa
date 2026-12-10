@@ -11,6 +11,7 @@ import { appOrigin } from "@yaa/contracts/app-urls";
 import { z } from "zod";
 import { outDir } from "../bundle.ts";
 import { type Connection, connect, evaluate } from "../cdp.ts";
+import { program } from "./options.ts";
 
 export const STEP_TIMEOUT_MS = 15_000;
 // Longer than a step, whose own deadline runs in the page.
@@ -55,13 +56,12 @@ export const devToolsEndpoint = async (dataDir: string) => {
 // The app that is running, stopped if a step fails.
 export let running: ChildProcess | undefined;
 
-const [packaged] = process.argv.slice(2);
 // This package's own Electron, whatever the PATH holds.
 const electron = z.string().parse(createRequire(import.meta.url)("electron"));
 const [command, ...appArgs] =
-	packaged === undefined
+	program === undefined
 		? [electron, join(outDir, "main.js")]
-		: [resolve(packaged)];
+		: [resolve(program)];
 
 // Variables that a parent yaa session or a Node tool sets, which would change
 // what the app loads.
@@ -121,6 +121,9 @@ export const launch = async (dataDir: string): Promise<App> => {
 		)?.webSocketDebuggerUrl;
 	});
 	const page = await connect(pageUrl, COMMAND_TIMEOUT_MS);
+	// Scenarios run side by side on one screen, where only one window has the
+	// system's focus; each page behaves as the focused one.
+	await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
 	// The mark App sets once the dock is on screen, in epoch milliseconds.
 	// Polled from here: the mark keeps its time, and the page's first
 	// document may still be replaced by the app's.
