@@ -10,7 +10,12 @@ import type {
 	ProjectSnapshot,
 	TypedCacheSnapshot,
 } from "@yaa/plugin-api/ui";
-import { type Absence, absenceOf, worktreeOfIssue } from "@yaa/ui";
+import {
+	type Absence,
+	absenceOf,
+	createFreshIssue,
+	worktreeOfIssue,
+} from "@yaa/ui";
 import {
 	assignees,
 	type Facet,
@@ -46,6 +51,7 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 	const fail = (reason: unknown) => {
 		problem = reason instanceof Error ? reason.message : String(reason);
 	};
+	const fresh = createFreshIssue(panel.newIssue);
 
 	// Reads the tickets again, from the tracker and scope now chosen.
 	const watch = () => {
@@ -201,12 +207,14 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 					rows: status.tickets.map((ticket) => ({
 						ticket,
 						worktree: worktreeOf(ticket),
+						fresh: ticket.key === fresh.key,
 					})),
 				}));
 		},
 		get unscoped() {
 			return unscoped;
 		},
+		newIssue: () => panel.newIssue.open(),
 		get absence() {
 			return absence;
 		},

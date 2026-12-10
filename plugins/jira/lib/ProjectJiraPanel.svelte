@@ -1,4 +1,5 @@
 <script lang="ts">
+import Plus from "@lucide/svelte/icons/plus";
 import Search from "@lucide/svelte/icons/search";
 import Settings from "@lucide/svelte/icons/settings";
 import X from "@lucide/svelte/icons/x";
@@ -103,6 +104,12 @@ const facets = $derived(
 				shortcut={undefined}
 				onclick={jira.choose}
 			/>
+			<IconButton
+				icon={Plus}
+				label="New issue"
+				shortcut={panel.commands.keysFor("issue.new")}
+				onclick={jira.newIssue}
+			/>
 		</div>
 		<StatusStrip statuses={jira.statuses} ontoggle={jira.toggleStatus} />
 		{#if jira.view === "board"}
@@ -117,6 +124,7 @@ const facets = $derived(
 				{#each jira.columns as column (column.name)}
 					{#each column.rows as row (row.ticket.key)}
 						<TicketRow
+							fresh={row.fresh}
 							ticket={row.ticket}
 							worktree={row.worktree}
 							onopen={() => jira.open(row.ticket.key)}

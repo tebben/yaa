@@ -14,6 +14,7 @@ let {
 		rows: {
 			ticket: JiraIssueSummary;
 			worktree: { id: string; branch: string } | undefined;
+			fresh: boolean;
 		}[];
 	})[];
 	onopen: (key: string) => void;
@@ -38,6 +39,7 @@ let {
 					<TicketCard
 						ticket={row.ticket}
 						worktree={row.worktree}
+						fresh={row.fresh}
 						onopen={() => onopen(row.ticket.key)}
 						onact={() => onact(row)}
 						{ontoggle}

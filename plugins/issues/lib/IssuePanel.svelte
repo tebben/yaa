@@ -1,7 +1,8 @@
 <script lang="ts">
+import Plus from "@lucide/svelte/icons/plus";
 import Send from "@lucide/svelte/icons/send";
 import type { PanelProps } from "@yaa/plugin-api/ui";
-import { Button, Icon } from "@yaa/ui";
+import { Button, Icon, IconButton } from "@yaa/ui";
 import { untrack } from "svelte";
 import IssueView from "./IssueView.svelte";
 import { createIssuePanel } from "./issue-panel.svelte.ts";
@@ -23,6 +24,12 @@ const view = createIssuePanel(untrack(() => panel));
 		<Icon icon={Send} class="size-3.5" />
 		{view.sent ? "Sent to the chat" : "Work on it"}
 	</Button>
+	<IconButton
+		icon={Plus}
+		label="New issue"
+		shortcut={panel.commands.keysFor("issue.new")}
+		onclick={panel.newIssue.open}
+	/>
 {/snippet}
 
 <IssueView issue={view.issue} {primary} keys={view.keys} />

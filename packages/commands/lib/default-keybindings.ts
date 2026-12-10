@@ -84,6 +84,11 @@ export const defaultKeybindings: readonly Keybinding[] = [
 		command: `switcher.open.${index + 1}`,
 		when: "!inputFocus",
 	})),
+	// The New issue form's keys.
+	{ key: "escape", command: "newIssue.back" },
+	{ key: "ctrl+g", command: "newIssue.draft" },
+	{ key: "ctrl+enter", command: "newIssue.create" },
+	{ key: "ctrl+shift+enter", command: "newIssue.createAndStart" },
 	{ key: "ctrl+g", command: "palette.rewrite" },
 	{ key: "ctrl+b", command: "menu.toggle" },
 	{ key: "ctrl+o", command: "navigation.back" },

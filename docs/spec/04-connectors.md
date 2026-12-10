@@ -72,7 +72,7 @@ New issue creates an issue in the project's tracker, typed by the user, drafted 
 ### Entry points
 
 - **Palette:** New issue, from any worktree and from the overview. The project is the one you are in; the project chip changes it.
-- **Issue panels:** a `+` in the header of the issues plugin's panels and Jira's, on the overview and in the worktree.
+- **Issue panels:** a `+` in the issues plugin's panels and Jira's: at the end of the overview panel's bar, and beside Work on it in the worktree's panel. The new issue's row is tinted for a few seconds once the panel reads it.
 - **From a selection:** New issue from selection, in the context menu and the palette, in the editor, a diff and the terminal. The form opens with the selection quoted under the typed line. Code is quoted with its path and lines and a permalink to the commit when the commit is on the remote; otherwise with "not pushed" and no link. Creating never waits on a link. Terminal output is quoted as a log block.
 - **Failed check:** a failed job's row in the pull request panel has New issue next to Fix with agent. Its log's end is quoted, cut as Fix with agent cuts it, with a link to the run.
 - **No tracker:** New issue shows as unavailable, with a link to the project's page in Settings. There is no local backlog.
@@ -82,9 +82,9 @@ New issue creates an issue in the project's tracker, typed by the user, drafted 
 - It opens as one text field with the focus in it. A single line is a valid issue: the line becomes the title and the body stays empty. Enter starts a second line, which splits the field into a title and a markdown body with a Write and Preview toggle.
 - The top row has chips: the yaa project (a picker), the tracker and repository, and visibility. A public repository shows an amber Public chip; a private one, and every Jira site, a quiet lock chip.
 - Under the body, the facts rows hold the labels and the assignee, and for Jira the rows below. The labels, assignee, and Jira project, type, parent and sprint used last on the project come back the next time, marked "as last time".
-- **Similar issues:** once the title has settled, the tracker's `search` on it lists open issues above the foot, each with Open (the issue's details, `docs/decisions/0108-issue-details-and-actions.md`) and Link in body, which adds "Related: #204" (or the Jira key). They never block creating.
-- **Foot:** every control is the `control` height on one top edge. On the left, Draft with AI as a split button: a sparkle icon, its name and its keys (Ctrl G), joined on its right by the model's menu. After a draft it reads Redraft with AI. On the right, Create and start worktree (Ctrl Shift Enter) and Create, the primary button (Ctrl Enter), each with its keys inside.
-- **Esc keeps the draft.** Each project keeps one unsent draft, restored when the form opens again. Discard is in the form's menu.
+- **Similar issues:** once the title has settled, the tracker's `search` on it lists open issues above the foot, each with Open (the issue on the tracker's site) and Link in body, which adds "Related: #204" (or the Jira key). They never block creating.
+- **Foot:** every control is the `control` height on one top edge. On the left, Draft with AI as a split button: a sparkle icon, its name and its keys (Ctrl G), joined on its right by the model's menu. After a draft it reads Redraft with AI. On the right, Create and start worktree (Ctrl Shift Enter) and Create, the primary button (Ctrl Enter), each with its keys inside. When a long model name leaves no room, those two wrap to a second line, still on the right.
+- **Esc keeps the draft.** Each project keeps one unsent draft, restored when the form opens again. It is kept half a second after each edit, so it outlives a reload or quit with the form open. Discard is in the form's menu.
 - **Failure** (signed out, rate limited, offline): the form stays open with the error in it, a sign-in link where signing in fixes it, and when to try again for a rate limit. Create becomes Try again, and nothing is cleared.
 - **Success:** the form closes and a toast shows the key with copy link and open. The new row shows in the issue panel at once, briefly tinted, since creating counts as a change made from yaa (see Polling above).
 

@@ -1,10 +1,13 @@
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type { Worktree } from "@yaa/contracts/projects";
+import type { Disposable } from "@yaa/contracts/protocol";
 import type {
 	CheckoutContext,
+	CreatedIssue,
 	OpenDocument,
 	PanelSettings,
 	ViewContext,
+	ViewNewIssue,
 	ViewProject,
 	ViewStorage,
 } from "@yaa/plugin-api/ui";
@@ -51,6 +54,7 @@ export type ViewContextOptions = Omit<
 	worktree: Worktree;
 	project: ViewProject;
 	finishWorktree(): void;
+	newIssue: NewIssueHost;
 };
 
 // What every view of a checkout gets (`git`, `files`, `search`, `storage`,
@@ -116,11 +120,31 @@ export const createCheckoutContext = ({
 	return { context, track, dispose };
 };
 
+// The app's New issue form, for any project.
+export type NewIssueHost = {
+	open(project: string): void;
+	watchCreated(
+		project: string,
+		listener: (issue: CreatedIssue) => void,
+	): Disposable;
+};
+
+// The form for the view's project, its listeners gone with the view.
+export const viewNewIssue = (
+	host: NewIssueHost,
+	project: string,
+	track: (disposable: Disposable) => Disposable,
+): ViewNewIssue => ({
+	open: () => host.open(project),
+	watchCreated: (listener) => track(host.watchCreated(project, listener)),
+});
+
 // The part of a view's context that every worktree view has.
 export const createViewContext = ({
 	worktree,
 	project,
 	finishWorktree,
+	newIssue,
 	...options
 }: ViewContextOptions) => {
 	const {
@@ -137,6 +161,7 @@ export const createViewContext = ({
 		worktree,
 		project,
 		finishWorktree,
+		newIssue: viewNewIssue(newIssue, project.id, track),
 	};
 
 	return { checkout, context, track, dispose };

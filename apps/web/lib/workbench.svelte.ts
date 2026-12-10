@@ -4,6 +4,7 @@ import { keyLabel } from "@yaa/commands/key-chord";
 import type { Context } from "@yaa/commands/when";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
+import { modelChoice } from "@yaa/contracts/settings";
 import type { PanelKind } from "@yaa/ui/dock";
 import {
 	isCheckable,
@@ -37,10 +38,16 @@ import {
 	type NavigationLocation,
 	navigationCommands,
 } from "./navigation/index.ts";
+import { createNewIssue, newIssueCommands } from "./new-issue/index.ts";
 import { createOverlays } from "./overlays/index.ts";
 import { createOverview, createProjectConnectors } from "./overview/index.ts";
 import { createPalette } from "./palette/index.ts";
-import { createPlugins, overviewScope, PluginsPanel } from "./plugins/index.ts";
+import {
+	createConnectorAccess,
+	createPlugins,
+	overviewScope,
+	PluginsPanel,
+} from "./plugins/index.ts";
 import {
 	createIssueLookup,
 	createProjectMenu,
@@ -126,9 +133,31 @@ export const createWorkbench = (core: CoreConnection) => {
 	const contextMenus = createContextMenus((location, at) =>
 		commands.menu(location, at),
 	);
+	// Before the plugins, whose views open it; what it reads of the settings
+	// and the worktrees it reads only once it opens.
+	const newIssue = createNewIssue({
+		client,
+		connectors: createConnectorAccess({ core, track: (stop) => stop }),
+		connectorTitle: async (id) =>
+			(await plugins.connectors()).find((connector) => connector.id === id)
+				?.title ?? id,
+		globalModel: () => {
+			const parsed = modelChoice.safeParse(
+				settings.values?.["generate.issueModel"],
+			);
+			return parsed.success ? parsed.data : null;
+		},
+		setGlobalModel: (model) => settings.set("generate.issueModel", model),
+		setProjectModel: (project, model) =>
+			projectConnectors.setModel(project, "issue", model),
+		createWorktreeFromIssue: (project, issue) =>
+			worktrees.createFromIssue(project, issue),
+		report,
+	});
 	const plugins = createPlugins({
 		core,
 		lists,
+		newIssue,
 		terminals: createTerminalLinks(core),
 		// Panels render only after `settings` exists.
 		settings: {
@@ -403,6 +432,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		if (document.querySelector("dialog:modal") !== null) return "modal";
 		if (overlays.open !== undefined) return overlayLayer(overlays.open.id);
 		if (switcher.open) return "switcher";
+		if (newIssue.project !== undefined) return "newIssue";
 		return palette.open ? "palette" : undefined;
 	};
 	const commands = createCommands({
@@ -604,6 +634,14 @@ export const createWorkbench = (core: CoreConnection) => {
 	commands.register({ commands: leaderCommands(leader), keybindings: [] });
 	commands.register({ commands: flashCommands(flash), keybindings: [] });
 	commands.register({ commands: switcherCommands(switcher), keybindings: [] });
+	commands.register({
+		commands: newIssueCommands(
+			newIssue,
+			() => projects.selected?.id,
+			inPopupMenu,
+		),
+		keybindings: [],
+	});
 	commands.register({
 		commands: navigationCommands(navigation),
 		keybindings: [],
@@ -830,6 +868,15 @@ export const createWorkbench = (core: CoreConnection) => {
 		views,
 		overview,
 		viewActions,
+		// Where the New issue form sends the user, and its clipboard.
+		newIssueLinks: {
+			openSettings: (page: string) => {
+				settings.show(page);
+				openSection("settings");
+			},
+			openProjectSettings,
+			copy: (text: string) => void copy(text),
+		},
 		// The worktree whose grid is on screen.
 		get onScreen() {
 			return onScreen();
@@ -866,6 +913,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		flash,
 		overlays,
 		switcher,
+		newIssue,
 		plugins,
 		clickSection,
 		// The Projects button counts what waits on you, in the colour of the

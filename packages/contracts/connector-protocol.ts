@@ -2,6 +2,7 @@ import * as z from "zod";
 import {
 	cachePriority,
 	cacheSnapshot,
+	connectorCallResult,
 	connectorReport,
 	projectConnectorConfig,
 } from "./connectors.ts";
@@ -37,13 +38,15 @@ export const connectorRequests = {
 			z.object({ kind: z.literal("report"), report: connectorReport }),
 		]),
 	},
+	// The connector's reply, or what kind of failure it had, so the caller
+	// can tell signing in or waiting from other errors.
 	"connectors.call": {
 		params: z.object({
 			connector: z.string(),
 			method: z.string(),
 			params: z.unknown(),
 		}),
-		result: z.object({ result: z.unknown() }),
+		result: connectorCallResult,
 	},
 	"connectors.resolveSourceControl": {
 		params: z.object({ project: z.string() }),

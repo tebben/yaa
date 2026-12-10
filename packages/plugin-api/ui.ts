@@ -633,7 +633,9 @@ export type ViewConnectors = {
 	// An issue of the project's tracker by its key, as the tracker has it now.
 	// Rejects when there is no tracker or the tracker does not know the key.
 	issue(projectId: string, key: string): Promise<IssueDetail>;
-	// Typed client calling a connector's service through core.
+	// Typed client calling a connector's service through core. A request the
+	// connector fails rejects with a `ConnectorError`, whose kind says whether
+	// signing in or waiting would help.
 	client<P extends ProtocolDefinition>(
 		connector: string,
 		protocol: P,
@@ -720,12 +722,26 @@ export type CheckoutContext = {
 	readonly connectors: ViewConnectors;
 };
 
+// An issue New issue created, in the tracker that serves the project.
+export type CreatedIssue = { readonly tracker: string; readonly key: string };
+
+// The app's New issue form for the view's project
+// (docs/spec/04-connectors.md, New issue).
+export type ViewNewIssue = {
+	// Opens the form, with the project's unsent issue if it has one.
+	open(): void;
+	// Calls `listener` with each issue the form creates for the project, such
+	// as to tint its row.
+	watchCreated(listener: (issue: CreatedIssue) => void): Disposable;
+};
+
 // What every view of a worktree gets: the checkout is the worktree's.
 export type ViewContext = CheckoutContext & {
 	// The worktree the view is for.
 	readonly worktree: Worktree;
 	// The project the worktree belongs to.
 	readonly project: ViewProject;
+	readonly newIssue: ViewNewIssue;
 	// Starts finishing the worktree: the app says what that would lose and
 	// asks how far to go (docs/spec/02-worktrees.md).
 	finishWorktree(): void;
@@ -835,6 +851,7 @@ export type ProjectPanelContext = CheckoutContext & {
 	};
 	readonly providers: PanelAgents["providers"];
 	readonly usage: ProjectUsage;
+	readonly newIssue: ViewNewIssue;
 	// Shows an element in the panel's header in place of its title.
 	readonly header: Attachment<HTMLElement>;
 	// As on a worktree's panel.

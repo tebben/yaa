@@ -52,6 +52,7 @@ import {
 import { createSectionContext, SECTION_SCOPE } from "./section-context.ts";
 import { createSelectedAnnotations } from "./selected-annotations.ts";
 import { createShownFiles } from "./shown-files.ts";
+import type { NewIssueHost } from "./view-context.ts";
 import { createViewMounts } from "./view-mounts.svelte.ts";
 import { createViewWorktrees } from "./view-worktree.ts";
 
@@ -107,6 +108,7 @@ type PluginsOptions = {
 	createWorktreeFromIssue(project: string, issue: IssueSummary): void;
 	// Opens the project's connector choices.
 	chooseConnectors(project: string): void;
+	newIssue: NewIssueHost;
 	// The project whose overview is on screen, if one is.
 	openOverview(): string | undefined;
 	// A project's overview dock, once it is there.
@@ -167,6 +169,7 @@ export const createPlugins = ({
 	createWorktreeFromRef,
 	createWorktreeFromIssue,
 	chooseConnectors,
+	newIssue,
 	openOverview,
 	overviewDock,
 	watchProject,
@@ -556,6 +559,7 @@ export const createPlugins = ({
 			worktree: found,
 			project: owner,
 			finishWorktree: () => finishWorktree(owner.id, found.id),
+			newIssue,
 		};
 	};
 
@@ -647,6 +651,7 @@ export const createPlugins = ({
 							createWorktreeFromIssue: (issue) =>
 								createWorktreeFromIssue(projectId, issue),
 							chooseConnectors: () => chooseConnectors(projectId),
+							newIssue,
 							pick: (source) => {
 								if (
 									openOverview() === projectId &&

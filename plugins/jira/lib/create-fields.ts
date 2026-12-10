@@ -108,15 +108,21 @@ const fieldOf = (
 	meta: JiraFieldMeta,
 	choices: JiraFieldChoices,
 ): CreateField | undefined => {
-	const base = { id: meta.fieldId, name: meta.name, required: meta.required };
+	const base: Omit<CreateField, "kind" | "options"> = {
+		id: meta.fieldId,
+		name: meta.name,
+		required: meta.required,
+		rereads: false,
+		remembered: false,
+		placement: "row",
+	};
 	const allowed = (meta.allowedValues ?? []).flatMap(optionOf);
 	if (meta.fieldId === PARENT) {
 		return {
 			...base,
 			kind: "choice",
 			options: [...choices.parents],
-			rereads: false,
-			placement: "row",
+			remembered: true,
 		};
 	}
 	if (isSprintField(meta)) {
@@ -125,18 +131,11 @@ const fieldOf = (
 			kind: "choice",
 			options: [{ id: "", name: "Backlog" }, ...choices.sprints],
 			value: "",
-			rereads: false,
-			placement: "row",
+			remembered: true,
 		};
 	}
 	if (meta.fieldId === PRIORITY) {
-		return {
-			...base,
-			kind: "choice",
-			options: allowed,
-			rereads: false,
-			placement: "row",
-		};
+		return { ...base, kind: "choice", options: allowed };
 	}
 	if (!meta.required || meta.hasDefaultValue) return undefined;
 	const kind: CreateField["kind"] =
@@ -149,7 +148,7 @@ const fieldOf = (
 				: meta.schema.type === "number"
 					? "number"
 					: "unsupported";
-	return { ...base, kind, options: allowed, rereads: false, placement: "row" };
+	return { ...base, kind, options: allowed };
 };
 
 // The fields the form shows for a Jira ticket: the Jira project and the
@@ -177,6 +176,7 @@ export const jiraCreateFields = ({
 		options: [...projects],
 		value: project,
 		rereads: true,
+		remembered: true,
 		placement: "chip",
 	},
 	{
@@ -187,6 +187,7 @@ export const jiraCreateFields = ({
 		options: types.map(({ id, name }) => ({ id, name })),
 		value: type,
 		rereads: true,
+		remembered: true,
 		placement: "row",
 	},
 	...meta

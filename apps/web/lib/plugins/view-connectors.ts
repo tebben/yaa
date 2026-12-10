@@ -1,4 +1,4 @@
-import type { CacheSnapshot } from "@yaa/contracts/connectors";
+import { type CacheSnapshot, ConnectorError } from "@yaa/contracts/connectors";
 import { errorMessage } from "@yaa/contracts/errors";
 import { issueTrackerProtocol } from "@yaa/contracts/issue-tracker";
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
@@ -140,6 +140,13 @@ export const createConnectorAccess = ({
 					method,
 					params: parsedParams.data,
 				});
+				if (!reply.ok) {
+					throw new ConnectorError(
+						reply.kind,
+						reply.message,
+						reply.retryAfterMs,
+					);
+				}
 				const parsed = safeParse(resultSchema(protocol, method), reply.result);
 				if (parsed.success) return parsed.data;
 				throw new ProtocolError(

@@ -12,6 +12,8 @@ import { createProjectUsage } from "./project-usage.ts";
 import {
 	type CheckoutContextOptions,
 	createCheckoutContext,
+	type NewIssueHost,
+	viewNewIssue,
 } from "./view-context.ts";
 
 // Where a project panel's commands and list registrations sit, apart from any
@@ -31,6 +33,7 @@ type ProjectPanelContextOptions = Omit<
 	createWorktreeFromRef(branch: string, ref: string, command?: string): void;
 	createWorktreeFromIssue(issue: IssueSummary): void;
 	chooseConnectors(): void;
+	newIssue: NewIssueHost;
 	providers(): Promise<readonly PluginProvider[]>;
 	pick(source: PickSource): void;
 	frame: PanelFrame;
@@ -46,6 +49,7 @@ export const createProjectPanelContext = ({
 	createWorktreeFromRef,
 	createWorktreeFromIssue,
 	chooseConnectors,
+	newIssue,
 	providers,
 	pick,
 	frame,
@@ -102,6 +106,7 @@ export const createProjectPanelContext = ({
 		},
 		providers,
 		usage: createProjectUsage({ core, project: project.id, track }),
+		newIssue: viewNewIssue(newIssue, project.id, track),
 		header: frame.header,
 		handleClose: (handler) => track({ dispose: frame.handleClose(handler) }),
 		pick,

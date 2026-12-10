@@ -1,9 +1,8 @@
 <script lang="ts">
 import Plus from "@lucide/svelte/icons/plus";
 import User from "@lucide/svelte/icons/user";
-import X from "@lucide/svelte/icons/x";
 import type { IssueDetail } from "@yaa/contracts/issue-tracker";
-import { Fact, Facts, Icon, Menu } from "@yaa/ui";
+import { Fact, Facts, LabelChip, Menu } from "@yaa/ui";
 import type { Issue } from "./issue.svelte.ts";
 
 // Who has the issue and its labels, each changed in place: a menu of the
@@ -45,17 +44,11 @@ const others = $derived(
 	</Fact>
 	<Fact label="Labels">
 		{#each detail.labels as name (name)}
-			<span class="label">
+			<LabelChip
 				{name}
-				<button
-					type="button"
-					aria-label={`Remove the label ${name}`}
-					disabled={issue.busy}
-					onclick={() => issue.removeLabel(name)}
-				>
-					<Icon icon={X} class="size-3" />
-				</button>
-			</span>
+				disabled={issue.busy}
+				onremove={() => issue.removeLabel(name)}
+			/>
 		{/each}
 		<Menu
 			icon={Plus}
@@ -75,26 +68,3 @@ const others = $derived(
 		/>
 	</Fact>
 </Facts>
-
-<style>
-.label {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--spacing-0_5);
-	padding: 0 var(--spacing-1) 0 var(--spacing-2);
-	border-radius: 9px;
-	background: var(--color-pressed);
-	color: var(--color-text-soft);
-	font-size: var(--text-xs);
-	line-height: 18px;
-}
-.label button {
-	display: flex;
-	border-radius: 9px;
-	color: var(--color-text-muted);
-	outline-color: var(--color-focus);
-}
-.label button:hover {
-	color: var(--color-text);
-}
-</style>

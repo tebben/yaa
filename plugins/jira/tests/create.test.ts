@@ -197,21 +197,22 @@ describe("Jira create fields", () => {
 			},
 		});
 		expect(
-			fields.map(({ id, kind, required, rereads, placement }) => [
+			fields.map(({ id, kind, required, rereads, remembered, placement }) => [
 				id,
 				kind,
 				required,
 				rereads,
+				remembered,
 				placement,
 			]),
 		).toEqual([
-			["project", "choice", true, true, "chip"],
-			["issuetype", "choice", true, true, "row"],
-			["priority", "choice", false, false, "row"],
-			["parent", "choice", false, false, "row"],
-			["customfield_10020", "choice", false, false, "row"],
-			["components", "choices", true, false, "row"],
-			["customfield_2", "unsupported", true, false, "row"],
+			["project", "choice", true, true, true, "chip"],
+			["issuetype", "choice", true, true, true, "row"],
+			["priority", "choice", false, false, false, "row"],
+			["parent", "choice", false, false, true, "row"],
+			["customfield_10020", "choice", false, false, true, "row"],
+			["components", "choices", true, false, false, "row"],
+			["customfield_2", "unsupported", true, false, false, "row"],
 		]);
 		expect(fields[4]?.options).toEqual([
 			{ id: "", name: "Backlog" },
