@@ -111,7 +111,7 @@ The user, never the agent, posts to the change request, through the source-contr
 
 ### Reviewers' comments
 
-- While the worktree has a change request, its review comments come in through the source-control connector's cache (`04-connectors.md`) as annotations by their author, threads included, marked resolved where the host says so. They show in the panel under Reviewers and in the editor, and the agent reads them through `review_context`.
+- While the worktree has a change request, its review comments come in through the source-control connector's cache (`04-connectors.md`) as annotations by their author, threads included, marked resolved where the host says so. They are read when the review starts, when its panel opens and when the request gets new commits. They show in the panel under Reviewers and in the editor, and the agent reads them through `review_context`.
 - A reply to one is posted to the host's thread at once, after the field's Send, and shows in the thread. Fix sends it to the agent as one's own are sent.
 - **Drafting replies and fixes:** the user can ask the agent to draft a reply or a fix for a reviewer's thread (or all open reviewer threads). Each draft appears on its card for the user to approve and post (or send to fix), edit, or discard; the agent never posts to the host on its own.
 
