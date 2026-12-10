@@ -236,6 +236,20 @@ export const coreSettings = {
 		required: true,
 		multiline: true,
 	}),
+	"generate.issueModel": modelSetting({
+		title: "Model",
+		description:
+			"Drafts an issue from what you typed in New issue. A project can choose its own.",
+	}),
+	"generate.issuePrompt": textSetting({
+		title: "Prompt",
+		description:
+			"What you typed, the quote, the repository's labels, similar issues and its issue templates follow it, then the format of the reply.",
+		default:
+			'Write an issue for the note below. Give it an imperative title under 70 characters. In the body, write a short Problem section and a Proposal section, then a "Done when" checklist. Link the similar issues below that are related. Keep it under 200 words, and keep what the note says: do not invent facts. Pick labels only from the list below.',
+		required: true,
+		multiline: true,
+	}),
 	// How an agent reviews a branch (docs/spec/14-review.md). Core adds the
 	// review's facts below it.
 	"review.prompt": textSetting({
@@ -529,7 +543,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		id: "generate",
 		title: "Generated text",
 		description:
-			"Commit messages, branch names and pull request text, written by a model of one of your agents.",
+			"Commit messages, branch names, pull request text and issues, written by a model of one of your agents.",
 		groups: [
 			{
 				title: "Commit message",
@@ -542,6 +556,10 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 			{
 				title: "Pull or merge request",
 				keys: ["generate.requestModel", "generate.requestPrompt"],
+			},
+			{
+				title: "Issue",
+				keys: ["generate.issueModel", "generate.issuePrompt"],
 			},
 		],
 	},

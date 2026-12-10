@@ -109,6 +109,66 @@ export const branchPrompt = (
 	].join("\n\n");
 };
 
+// The most characters of a quote, and of all issue templates together.
+const MAX_QUOTE = 20_000;
+const MAX_TEMPLATES = 12_000;
+
+export type IssueInput = {
+	note: string;
+	quote: string;
+	labels: readonly string[];
+	similar: readonly { key: string; title: string }[];
+	templates: readonly { path: string; text: string }[];
+};
+
+// Core's part of the issue prompt, so an edited prompt cannot change what
+// `issueText` reads.
+const ISSUE_REPLY =
+	"Reply with the issue's title on the first line, then its body in markdown. End with a line that starts with `Labels:` and names the chosen labels, separated by commas, or nothing. Reply with nothing else.";
+
+// The prompt for drafting an issue from what the user typed in New issue
+// (docs/spec/04-connectors.md, Drafting with AI).
+export const issuePrompt = (
+	instructions: string,
+	{ note, quote, labels, similar, templates }: IssueInput,
+) =>
+	[
+		instructions,
+		...section("Note", note),
+		...section("Quote", quote === "" ? "" : fitPatches([quote], MAX_QUOTE)),
+		...section("Labels of the repository", labels.join("\n")),
+		...section(
+			"Similar open issues",
+			similar.map(({ key, title }) => `${key} ${title}`).join("\n"),
+		),
+		...section(
+			"Issue templates of the repository: follow the one that fits the note",
+			fitPatches(
+				templates.map(({ path, text }) => `### ${path}\n${text.trimEnd()}\n`),
+				MAX_TEMPLATES,
+			),
+		),
+		...section("Reply format", ISSUE_REPLY),
+	].join("\n\n");
+
+const LABELS_LINE = /^labels:(.*)$/i;
+
+// An issue's title, body and labels from the reply. A label that is not one
+// of `labels` is dropped; the others take the repository's spelling.
+export const issueText = (reply: string, labels: readonly string[]) => {
+	const lines = unwrapReply(reply).split("\n");
+	const named = LABELS_LINE.exec(lines.at(-1)?.trim() ?? "")?.[1];
+	const known = new Map(labels.map((label) => [label.toLowerCase(), label]));
+	const picked = (named ?? "")
+		.split(",")
+		.map((label) => known.get(label.trim().replace(/^`|`$/g, "").toLowerCase()))
+		.filter((label) => label !== undefined);
+	const { title, description } = requestText(
+		(named === undefined ? lines : lines.slice(0, -1)).join("\n"),
+	);
+	return { title, body: description, labels: [...new Set(picked)] };
+};
+
 // The summary of a review to post on its change request, from the report of
 // the findings it posts (docs/spec/14-review.md, Publishing).
 export const reviewSummaryPrompt = (report: string) =>

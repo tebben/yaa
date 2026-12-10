@@ -52,6 +52,7 @@ import { createContextStore } from "./storage/context-store.ts";
 import { openDatabase } from "./storage/database.ts";
 import { createEventLog } from "./storage/event-log.ts";
 import { createMenuStore } from "./storage/menu-store.ts";
+import { createNewIssueStore } from "./storage/new-issue-store.ts";
 import { createOverviewStore } from "./storage/overview-store.ts";
 import { createPlaceStore } from "./storage/place-store.ts";
 import { createPluginAppStore } from "./storage/plugin-app-store.ts";
@@ -253,6 +254,12 @@ export const startCore = ({
 		// Read only once a client asks for text, after `settings` exists.
 		settings: () => settings.current().values,
 		projectConfig: (project) => projectConnectors.get(project),
+		// Read only once a client asks for a draft, after `projects` exists.
+		projectPath(id) {
+			const found = projects.list().find((project) => project.id === id);
+			if (found === undefined) throw new Error(`No project ${id}`);
+			return found.path;
+		},
 		complete: createOneShot({
 			agents: scratchAgents,
 			permissionModes: (provider) => plugins.permissionModes(provider),
@@ -646,6 +653,7 @@ export const startCore = ({
 		annotations,
 		reviews,
 		generate,
+		newIssues: createNewIssueStore(db),
 		agentContext,
 		log,
 		rendererLog: createLogger(write, "renderer"),

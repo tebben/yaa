@@ -53,6 +53,7 @@ describe("choices", () => {
 			method: "merge",
 			target: undefined,
 			branchName: { auto: false, model: undefined, prompt: undefined },
+			issueDrafting: { model: undefined, prompt: undefined, templates: true },
 		});
 	});
 
@@ -66,6 +67,7 @@ describe("choices", () => {
 			method: "squash",
 			target: "develop",
 			branchName: { auto: false, model: undefined, prompt: undefined },
+			issueDrafting: { model: undefined, prompt: undefined, templates: true },
 		});
 		expect(
 			readChoices(withChoice(chosen, { kind: "target", branch: undefined }))
@@ -79,10 +81,11 @@ describe("choices", () => {
 	it("stores per-project auto branch naming and model or prompt overrides", () => {
 		const enabled = withChoice(
 			withChoice(withChoice(config, { kind: "branchAuto", enabled: true }), {
-				kind: "branchModel",
+				kind: "model",
+				task: "branchName",
 				model: { provider: "claude", model: "sonnet" },
 			}),
-			{ kind: "branchPrompt", text: "Use feat/<key>-<slug>" },
+			{ kind: "prompt", task: "branchName", text: "Use feat/<key>-<slug>" },
 		);
 		expect(readChoices(enabled).branchName).toEqual({
 			auto: true,
@@ -91,12 +94,33 @@ describe("choices", () => {
 		});
 		const reset = withChoice(
 			withChoice(withChoice(enabled, { kind: "branchAuto", enabled: false }), {
-				kind: "branchModel",
+				kind: "model",
+				task: "branchName",
 				model: null,
 			}),
-			{ kind: "branchPrompt", text: "   " },
+			{ kind: "prompt", task: "branchName", text: "   " },
 		);
 		expect(reset.config).toEqual({});
+	});
+
+	it("stores the issue drafting overrides, with templates on unless switched off", () => {
+		expect(readChoices(config).issueDrafting).toEqual({
+			model: undefined,
+			prompt: undefined,
+			templates: true,
+		});
+		const off = withChoice(
+			withChoice(config, { kind: "issueTemplates", enabled: false }),
+			{ kind: "prompt", task: "issue", text: "Short issues" },
+		);
+		expect(off.config).toEqual({
+			"issue.templates": false,
+			"issue.prompt": "Short issues",
+		});
+		expect(readChoices(off).issueDrafting.templates).toBe(false);
+		expect(
+			withChoice(off, { kind: "issueTemplates", enabled: true }).config,
+		).toEqual({ "issue.prompt": "Short issues" });
 	});
 
 	it("keeps what a tracker asks of the project under its id, and drops blank text", () => {
