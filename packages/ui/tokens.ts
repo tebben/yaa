@@ -51,6 +51,7 @@ export type TokenName =
 	| "spacing-switcher"
 	| "spacing-switcher-project"
 	| "spacing-switcher-branch"
+	| "spacing-new-issue"
 	| "spacing-finder-width"
 	| "spacing-finder-height"
 	| "spacing-key-menu"
@@ -187,6 +188,7 @@ export const tokenValues = {
 	"spacing-switcher": "880px",
 	"spacing-switcher-project": "140px",
 	"spacing-switcher-branch": "220px",
+	"spacing-new-issue": "780px",
 	"spacing-finder-width": "1280px",
 	"spacing-finder-height": "840px",
 	"spacing-key-menu": "340px",

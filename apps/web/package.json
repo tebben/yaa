@@ -8,6 +8,7 @@
 		"./countdown": "./countdown.ts",
 		"./failure-list": "./failure-list.ts",
 		"./flash-labels": "./flash-labels.ts",
+		"./issue-form": "./issue-form.ts",
 		"./navigation-history": "./navigation-history.ts",
 		"./overview-layout": "./overview-layout.ts",
 		"./section-list": "./section-list.ts",

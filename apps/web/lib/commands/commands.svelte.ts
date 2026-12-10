@@ -59,6 +59,7 @@ export type Layer =
 	| "flash"
 	| "modal"
 	| "switcher"
+	| "newIssue"
 	| `overlay:${string}`;
 
 export const overlayLayer = (overlay: string): Layer => `overlay:${overlay}`;

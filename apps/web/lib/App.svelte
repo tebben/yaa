@@ -5,6 +5,7 @@ import { untrack } from "svelte";
 import Docks from "./Docks.svelte";
 import { Flash } from "./flash/index.ts";
 import { LeaderMenu } from "./leader/index.ts";
+import { CreatedToast, NewIssue } from "./new-issue/index.ts";
 import { OverlayHost } from "./overlays/index.ts";
 import { Palette } from "./palette/index.ts";
 import {
@@ -233,6 +234,17 @@ const sectionShortcut = (section: SectionItem) =>
 		<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
 		<OverlayHost {overlays} />
 		<Switcher switcher={workbench.switcher} />
+		<NewIssue
+			form={workbench.newIssue}
+			projects={projects.projects}
+			agents={settings.agents}
+			keys={(id) => shortcut(id) ?? []}
+			{...workbench.newIssueLinks}
+		/>
+		<CreatedToast
+			form={workbench.newIssue}
+			copy={workbench.newIssueLinks.copy}
+		/>
 		<Flash flash={workbench.flash} />
 		<LeaderMenu
 			menu={leader}
@@ -240,7 +252,8 @@ const sectionShortcut = (section: SectionItem) =>
 			place={`${projects.selected?.id} ${projects.worktree?.id} ${sections.activeId}`}
 			covered={palette.open ||
 				overlays.open !== undefined ||
-				workbench.switcher.open}
+				workbench.switcher.open ||
+				workbench.newIssue.project !== undefined}
 		/>
 	</ContextMenu>
 </TooltipProvider>

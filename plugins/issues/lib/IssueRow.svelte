@@ -11,19 +11,22 @@ import IssueIcon from "./IssueIcon.svelte";
 let {
 	issue,
 	worktree,
+	fresh = false,
 	onopen,
 	onact,
 	ontoggle,
 }: {
 	issue: IssueSummary;
 	worktree: { branch: string } | undefined;
+	// New issue just created it: the row is tinted for a moment.
+	fresh?: boolean;
 	onopen: () => void;
 	onact: () => void;
 	ontoggle: (facet: IssueFacet, value: string) => void;
 } = $props();
 </script>
 
-<li class="row yaa-row">
+<li class={["row yaa-row", fresh && "fresh"]}>
 	<IssueIcon closed={isClosed(issue)} class="size-4" />
 	<button type="button" class="open" data-row data-nav-primary onclick={onopen}>
 		<span class="key">{issueLabel(issue.key)}</span>
@@ -65,6 +68,10 @@ let {
 	padding: 0 var(--spacing-3);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
+	transition: background-color 600ms;
+}
+.fresh {
+	background: var(--color-accent-soft);
 }
 .open {
 	display: flex;

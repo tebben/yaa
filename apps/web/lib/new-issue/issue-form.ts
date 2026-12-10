@@ -1,0 +1,196 @@
+import { ConnectorError } from "@yaa/contracts/connectors";
+import { errorMessage } from "@yaa/contracts/errors";
+import type {
+	CreateField,
+	CreateFieldValue,
+	CreateFieldValues,
+} from "@yaa/contracts/issue-tracker";
+import type { RememberedFields } from "@yaa/contracts/new-issue";
+
+// What New issue holds (docs/spec/04-connectors.md, The form), and the rules
+// between its fields. Pure: the controller keeps the state.
+
+export type IssueText = { title: string; body: string };
+
+// The single field's text as a title and a body, split at its first line
+// break.
+export const splitText = (text: string): IssueText => {
+	const at = text.indexOf("\n");
+	return at < 0
+		? { title: text, body: "" }
+		: { title: text.slice(0, at), body: text.slice(at + 1) };
+};
+
+// What the user typed, as a model drafts from it.
+export const noteOf = ({ title, body }: IssueText) =>
+	[title, body].filter((text) => text.trim() !== "").join("\n\n");
+
+export type Drafted = IssueText & { labels: readonly string[] };
+
+// The form after a draft: a field the user changed while it drafted keeps
+// what they typed, and labels they picked stay.
+export const applyDraft = (
+	now: Drafted,
+	started: IssueText,
+	draft: Drafted,
+): Drafted => ({
+	title: now.title === started.title ? draft.title : now.title,
+	body: now.body === started.body ? draft.body : now.body,
+	labels: now.labels.length === 0 ? draft.labels : now.labels,
+});
+
+// The body with a line naming a related issue, once.
+export const linkRelated = (body: string, key: string) => {
+	const line = `Related: ${key}`;
+	if (body.split("\n").some((text) => text.trim() === line)) return body;
+	const kept = body.trimEnd();
+	return kept === "" ? line : `${kept}\n\n${line}`;
+};
+
+// The issue as markdown, for Copy issue.
+export const issueMarkdown = ({ title, body }: IssueText) =>
+	body.trim() === "" ? `# ${title.trim()}\n` : `# ${title.trim()}\n\n${body}`;
+
+const offers = (field: CreateField, value: CreateFieldValue) => {
+	if (field.kind === "choice") {
+		return field.options.some(({ id }) => id === value);
+	}
+	if (field.kind === "choices") {
+		return (
+			Array.isArray(value) &&
+			value.every((one) => field.options.some(({ id }) => id === one))
+		);
+	}
+	return field.kind !== "unsupported";
+};
+
+// The values the fields still offer; a Jira project or type the site no
+// longer has is dropped.
+export const offeredValues = (
+	fields: readonly CreateField[],
+	values: CreateFieldValues,
+): CreateFieldValues =>
+	Object.fromEntries(
+		fields.flatMap((field) => {
+			const value = values[field.id];
+			return value !== undefined && offers(field, value)
+				? [[field.id, value]]
+				: [];
+		}),
+	);
+
+// The remembered values of the fields that are remembered and still offer
+// them.
+export const rememberedValues = (
+	fields: readonly CreateField[],
+	remembered: CreateFieldValues,
+): CreateFieldValues =>
+	offeredValues(
+		fields.filter((field) => field.remembered),
+		remembered,
+	);
+
+// The next field that decides which fields the tracker asks for and whose
+// wanted value it offers but is not settled yet, one at a time, since a Jira
+// type is only offered once its project is chosen.
+export const nextReread = (
+	fields: readonly CreateField[],
+	wanted: CreateFieldValues,
+	settled: CreateFieldValues,
+): CreateField | undefined =>
+	fields.find((field) => {
+		const value = wanted[field.id];
+		return (
+			field.rereads &&
+			value !== undefined &&
+			settled[field.id] === undefined &&
+			offers(field, value)
+		);
+	});
+
+// The value of each field: the one chosen, else the tracker's default.
+export const fieldValues = (
+	fields: readonly CreateField[],
+	chosen: CreateFieldValues,
+): CreateFieldValues =>
+	Object.fromEntries(
+		fields.flatMap((field) => {
+			const value = chosen[field.id] ?? field.value;
+			return value === undefined ? [] : [[field.id, value]];
+		}),
+	);
+
+// The values that decide which fields the tracker asks for, to read them
+// again with.
+export const rereadValues = (
+	fields: readonly CreateField[],
+	values: CreateFieldValues,
+): CreateFieldValues =>
+	Object.fromEntries(
+		fields.flatMap((field) => {
+			const value = values[field.id];
+			return field.rereads && value !== undefined ? [[field.id, value]] : [];
+		}),
+	);
+
+const empty = (value: CreateFieldValue | undefined) =>
+	value === undefined ||
+	value === "" ||
+	(Array.isArray(value) && value.length === 0);
+
+// What stops Create: the required fields without a value, and those the
+// form cannot ask for, by name.
+export const blockers = (
+	fields: readonly CreateField[],
+	values: CreateFieldValues,
+) => ({
+	missing: fields
+		.filter(
+			(field) =>
+				field.required &&
+				field.kind !== "unsupported" &&
+				empty(values[field.id]),
+		)
+		.map(({ name }) => name),
+	unsupported: fields
+		.filter((field) => field.required && field.kind === "unsupported")
+		.map(({ name }) => name),
+});
+
+export type CreateFailure = {
+	message: string;
+	// Signing in to the tracker would fix it.
+	signIn: boolean;
+	// When a rate limit lets the tracker be asked again.
+	retryAt: number | undefined;
+};
+
+// What the form says of a create that failed.
+export const failureOf = (error: unknown, now: number): CreateFailure => {
+	const kind = error instanceof ConnectorError ? error.kind : "error";
+	const wait = error instanceof ConnectorError ? error.retryAfterMs : undefined;
+	return {
+		message: errorMessage(error),
+		signIn: kind === "auth",
+		retryAt:
+			kind === "rate-limit" && wait !== undefined ? now + wait : undefined,
+	};
+};
+
+// What the next issue starts from: the labels and assignee, and the values
+// of the fields the tracker marks remembered.
+export const toRemember = (
+	fields: readonly CreateField[],
+	values: CreateFieldValues,
+	labels: readonly string[],
+	assignee: string | null,
+): RememberedFields => ({
+	labels: [...labels],
+	assignee,
+	fields: Object.fromEntries(
+		fields.flatMap((field) => {
+			const value = values[field.id];
+			return field.remembered && value !== undefined ? [[field.id, value]] : [];
+		}),
+	),
+});

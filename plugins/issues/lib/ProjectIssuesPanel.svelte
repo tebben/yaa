@@ -1,8 +1,9 @@
 <script lang="ts">
+import Plus from "@lucide/svelte/icons/plus";
 import Search from "@lucide/svelte/icons/search";
 import X from "@lucide/svelte/icons/x";
 import type { ProjectPanelProps } from "@yaa/plugin-api/ui";
-import { Icon, IssueAbsence, Segmented, TextField } from "@yaa/ui";
+import { Icon, IconButton, IssueAbsence, Segmented, TextField } from "@yaa/ui";
 import { untrack } from "svelte";
 
 import IssueDetails from "./IssueDetails.svelte";
@@ -66,12 +67,19 @@ const facets = $derived(
 					}
 				/>
 			</span>
+			<IconButton
+				icon={Plus}
+				label="New issue"
+				shortcut={panel.commands.keysFor("issue.new")}
+				onclick={issues.newIssue}
+			/>
 		</div>
 		<ul>
 			{#each issues.rows as row (row.issue.key)}
 				<IssueRow
 					issue={row.issue}
 					worktree={row.worktree}
+					fresh={row.fresh}
 					onopen={() => issues.open(row.issue.key)}
 					onact={() => issues.act(row)}
 					ontoggle={issues.toggle}

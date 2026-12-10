@@ -12,19 +12,22 @@ import TypeIcon from "./TypeIcon.svelte";
 let {
 	ticket,
 	worktree,
+	fresh = false,
 	onopen,
 	onact,
 	ontoggle,
 }: {
 	ticket: JiraIssueSummary;
 	worktree: { branch: string } | undefined;
+	// New issue just created it: the row is tinted for a moment.
+	fresh?: boolean;
 	onopen: () => void;
 	onact: () => void;
 	ontoggle: (facet: Facet, value: string) => void;
 } = $props();
 </script>
 
-<li class="row yaa-row">
+<li class={["row yaa-row", fresh && "fresh"]}>
 	<button
 		type="button"
 		class="type above"
@@ -68,6 +71,9 @@ let {
 </li>
 
 <style>
+.row.fresh {
+	background: var(--color-accent-soft);
+}
 .row {
 	display: grid;
 	grid-template-columns:

@@ -10,19 +10,22 @@ import TypeIcon from "./TypeIcon.svelte";
 let {
 	ticket,
 	worktree,
+	fresh = false,
 	onopen,
 	onact,
 	ontoggle,
 }: {
 	ticket: JiraIssueSummary;
 	worktree: { branch: string } | undefined;
+	// New issue just created it: the card is tinted for a moment.
+	fresh?: boolean;
 	onopen: () => void;
 	onact: () => void;
 	ontoggle: (facet: Facet, value: string) => void;
 } = $props();
 </script>
 
-<li class="card" data-nav-row>
+<li class={["card", fresh && "fresh"]} data-nav-row>
 	<span class="head">
 		<button
 			type="button"
@@ -59,6 +62,9 @@ let {
 </li>
 
 <style>
+.card.fresh {
+	background: var(--color-accent-soft);
+}
 .card {
 	position: relative;
 	display: flex;
@@ -70,6 +76,7 @@ let {
 	background: var(--color-raised);
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
+	transition: background-color 600ms;
 }
 .card:hover,
 .card:has(.open:focus-visible) {

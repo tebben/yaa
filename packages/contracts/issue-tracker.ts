@@ -102,6 +102,9 @@ export const createField = z.object({
 	// Changing it changes which fields the tracker asks for, so the form
 	// reads them again: Jira's project and issue type.
 	rereads: z.boolean().default(false),
+	// Its value comes back on the project's next issue, "as last time": Jira's
+	// project, issue type, parent and sprint.
+	remembered: z.boolean().default(false),
 	// A chip in the form's top row, such as the Jira project, or a row.
 	placement: z.enum(["chip", "row"]).default("row"),
 });

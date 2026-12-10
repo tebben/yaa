@@ -212,6 +212,7 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 		required: false,
 		options: [],
 		rereads: false,
+		remembered: false,
 		placement: "row",
 		...field,
 	});
@@ -231,6 +232,7 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 				options: [{ id: "APP", name: "APP · App" }],
 				value: "APP",
 				rereads: true,
+				remembered: true,
 				placement: "chip",
 			}),
 			row({
@@ -241,6 +243,7 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 				options: TYPES.map(({ id, name }) => ({ id, name })),
 				value: type.id,
 				rereads: true,
+				remembered: true,
 			}),
 			row({
 				id: "priority",
@@ -261,6 +264,7 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 									id: key,
 									name: `${key} ${title}`,
 								})),
+							remembered: true,
 						}),
 						row({
 							id: SPRINT_FIELD,
@@ -271,6 +275,7 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 								{ id: "13", name: "Sprint 13 (active)" },
 							],
 							value: "",
+							remembered: true,
 						}),
 					]
 				: []),

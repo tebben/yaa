@@ -9,7 +9,12 @@ import type {
 	ProjectSnapshot,
 	TypedCacheSnapshot,
 } from "@yaa/plugin-api/ui";
-import { type Absence, absenceOf, worktreeOfIssue } from "@yaa/ui";
+import {
+	type Absence,
+	absenceOf,
+	createFreshIssue,
+	worktreeOfIssue,
+} from "@yaa/ui";
 import { type IssueFacet, type IssueFilter, matchesIssue } from "../issues.ts";
 
 type IssueState = "open" | "closed";
@@ -55,12 +60,14 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 		project = next;
 	});
 
+	const fresh = createFreshIssue(panel.newIssue);
 	const issues = $derived(snapshot?.data?.issues ?? []);
 	const rows = $derived(
 		issues
 			.filter((issue) => matchesIssue(issue, filter))
 			.map((issue) => ({
 				issue,
+				fresh: issue.key === fresh.key,
 				worktree: match
 					? worktreeOfIssue(
 							project?.project.worktrees ?? [],
@@ -132,6 +139,7 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 		get rows() {
 			return rows;
 		},
+		newIssue: () => panel.newIssue.open(),
 		// The host's totals, which the list's 50 rows may be less than.
 		get counts() {
 			return snapshot?.data?.counts;
