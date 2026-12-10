@@ -16,13 +16,12 @@ export type SwitchSource = {
 	visits: Partial<Record<string, number>>;
 };
 
-// Waiting on you: the worktree is blocked on you, failed, has a reply you
-// have not read, or is ready to finish.
+// Waiting on you: the worktree is blocked on you, failed, or has a reply you
+// have not read. Ready to finish is shown but does not ask you to act.
 export const waitingStates: readonly WorktreeState[] = [
 	"attention",
 	"error",
 	"unread",
-	"done",
 ];
 
 export const isWaiting = (state: WorktreeState) =>
