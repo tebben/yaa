@@ -38,6 +38,7 @@ import { createDraftTrackers, issueTools } from "./new-issue/issue-tools.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
 import { createProjects } from "./projects/projects.ts";
 import { createWorktrees } from "./projects/worktrees.ts";
+import { reviewSessionEvent } from "./review/review-events.ts";
 import { createReviewHost } from "./review/review-host.ts";
 import { hasReviewSkill } from "./review/review-skill.ts";
 import { reviewTools } from "./review/review-tools.ts";
@@ -219,23 +220,9 @@ export const startCore = ({
 		// Sessions emit only after a client starts one, once `server` exists.
 		emit: (event) => {
 			server.emit("agent.event", event);
-			if (event.event.type === "queue")
-				reviews.queueChanged(event.worktree, event.sessionId);
-			if (event.event.type === "prompt" && event.event.review !== undefined) {
-				void reviews.promptStarted(event.sessionId, event.event.review);
-			}
-			if (event.event.type === "turn.end") {
+			reviewSessionEvent(reviews, event);
+			if (event.event.type === "turn.end")
 				void refreshConnectors(event.worktree);
-				reviews.turnEnded(
-					event.sessionId,
-					event.event.stopReason !== "cancelled",
-				);
-			} else if (
-				event.event.type === "error" ||
-				event.event.type === "interrupted"
-			) {
-				reviews.turnEnded(event.sessionId, false);
-			}
 		},
 		activated: (worktree, sessionId) =>
 			server.emit("agent.activated", { worktree, sessionId }),
@@ -280,6 +267,11 @@ export const startCore = ({
 		projects.list().flatMap((project) => project.worktrees);
 	const worktree = (id: string) => {
 		const found = projects.worktree(id);
+		if (found === undefined) throw new Error(`No worktree ${id}`);
+		return found;
+	};
+	const projectOf = (id: string) => {
+		const found = projects.locate(id);
 		if (found === undefined) throw new Error(`No worktree ${id}`);
 		return found;
 	};
@@ -410,9 +402,7 @@ export const startCore = ({
 	// an issue, which only polling would show; what the worktree's project
 	// shows from its connectors is read again at once.
 	const refreshConnectors = async (worktree: string) => {
-		const project = projects
-			.list()
-			.find(({ worktrees }) => worktrees.some(({ id }) => id === worktree))?.id;
+		const project = projects.locate(worktree)?.project.id;
 		if (project === undefined) return;
 		const matches = await Promise.all([
 			connectors.resolveSourceControl(project).catch(() => null),
@@ -480,13 +470,6 @@ export const startCore = ({
 		},
 	});
 	process.on("exit", connectors.shutdown);
-	const projectOf = (id: string) => {
-		for (const project of projects.list()) {
-			const found = project.worktrees.find((one) => one.id === id);
-			if (found !== undefined) return { project, worktree: found };
-		}
-		throw new Error(`No worktree ${id}`);
-	};
 	const providerTitle = (provider: string) =>
 		plugins.plugins
 			.flatMap((plugin) => plugin.contributes.providers)
@@ -631,17 +614,12 @@ export const startCore = ({
 	const agentContext = createAgentContext({
 		store: createContextStore(db),
 		worktree: (id) => {
-			for (const project of projects.list()) {
-				const found = project.worktrees.find((one) => one.id === id);
-				if (found !== undefined) {
-					return {
-						path: found.path,
-						project: project.id,
-						repository: project.path,
-					};
-				}
-			}
-			throw new Error(`No worktree ${id}`);
+			const { project, worktree: found } = projectOf(id);
+			return {
+				path: found.path,
+				project: project.id,
+				repository: project.path,
+			};
 		},
 		yaaTools: () =>
 			coreSettings["agents.yaaTools"].parse(
@@ -703,13 +681,7 @@ export const startCore = ({
 		}),
 		gitRequests: createGitRequests({
 			worktree,
-			defaultBranch(id) {
-				const project = projects
-					.list()
-					.find(({ worktrees }) => worktrees.some((one) => one.id === id));
-				if (project === undefined) throw new Error(`No worktree ${id}`);
-				return project.defaultBranch;
-			},
+			defaultBranch: (id) => projectOf(id).project.defaultBranch,
 			busy: agents.busy,
 			git,
 			generate,

@@ -1,10 +1,12 @@
-// Warns when a .svelte file is large enough to split (docs/rules/svelte.md).
-// A warning, not a failure: the limits are proposals until real code tests them.
+// Warns when a .svelte file is large enough to split, and fails when it is
+// far past that (docs/rules/svelte.md).
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const MAX_FILE_LINES = 150;
 const MAX_SCRIPT_LINES = 40;
+// Past this a file holds several parts that no warning got split off.
+const FAIL_FILE_LINES = 300;
 
 const files = execFileSync(
 	"git",
@@ -32,11 +34,17 @@ const warn = (file: string, message: string): void => {
 	}
 };
 
+let failed = false;
 for (const file of files) {
 	const source = readFileSync(file, "utf8");
 	const lines = source.split("\n").length;
 	const script = scriptLines(source);
-	if (lines > MAX_FILE_LINES) {
+	if (lines > FAIL_FILE_LINES) {
+		console.error(
+			`${file}: ${lines} lines (over ${FAIL_FILE_LINES}); split it into components`,
+		);
+		failed = true;
+	} else if (lines > MAX_FILE_LINES) {
 		warn(file, `${lines} lines (over ${MAX_FILE_LINES}); split it`);
 	}
 	if (script > MAX_SCRIPT_LINES) {
@@ -46,3 +54,4 @@ for (const file of files) {
 		);
 	}
 }
+if (failed) process.exit(1);

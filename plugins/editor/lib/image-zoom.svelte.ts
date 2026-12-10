@@ -1,4 +1,5 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import type { Attachment } from "svelte/attachments";
 import {
 	clampView,
@@ -66,27 +67,20 @@ export const createImageZoom = ({ panel, shown }: ImageZoomOptions) => {
 	};
 	const CENTRE: Point = { x: 0, y: 0 };
 
-	$effect(() => {
-		if (!ready) return;
-		const commands = {
+	registerCommands(
+		panel.commands,
+		{
 			"editor.image.zoomIn": () => zoom(STEP, CENTRE),
 			"editor.image.zoomOut": () => zoom(1 / STEP, CENTRE),
 			"editor.image.fit": fit,
 			"editor.image.actualSize": () => actual(CENTRE),
-		};
-		const pans = {
 			"editor.image.panLeft": () => pan({ x: PAN_STEP, y: 0 }),
 			"editor.image.panRight": () => pan({ x: -PAN_STEP, y: 0 }),
 			"editor.image.panUp": () => pan({ x: 0, y: PAN_STEP }),
 			"editor.image.panDown": () => pan({ x: 0, y: -PAN_STEP }),
-		};
-		const registered = Object.entries({ ...commands, ...pans }).map(
-			([id, handler]) => panel.commands.register(id, handler),
-		);
-		return () => {
-			for (const command of registered) command.dispose();
-		};
-	});
+		},
+		() => ready,
+	);
 
 	// The pointer's place from the stage's centre.
 	const fromCentre = (node: HTMLElement, event: MouseEvent): Point => {
