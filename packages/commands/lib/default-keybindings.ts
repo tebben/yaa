@@ -75,15 +75,20 @@ export const defaultKeybindings: readonly Keybinding[] = [
 		when: "focus.highlight",
 	},
 	{ key: "enter", command: "palette.run" },
-	// The switcher's keys; digits and / type while its filter shows.
+	// The switcher's keys; digits, d and / type while its filter shows.
 	{ key: "escape", command: "switcher.back" },
 	{ key: "enter", command: "switcher.run" },
+	{ key: "tab", command: "switcher.toggleMode" },
+	{ key: "alt+w", command: "switcher.worktrees" },
+	{ key: "alt+o", command: "switcher.overviews" },
 	{ key: "/", command: "switcher.filter", when: "!inputFocus" },
+	{ key: "d", command: "switcher.dismiss", when: "!inputFocus" },
 	...Array.from({ length: 9 }, (_, index) => ({
 		key: `${index + 1}`,
 		command: `switcher.open.${index + 1}`,
 		when: "!inputFocus",
 	})),
+	{ key: "0", command: "switcher.open.0", when: "!inputFocus" },
 	// The New issue form's keys.
 	{ key: "escape", command: "newIssue.back" },
 	{ key: "ctrl+g", command: "newIssue.draft" },
@@ -108,6 +113,7 @@ export const defaultKeybindings: readonly Keybinding[] = [
 	{ key: "alt+k", command: "worktree.previous" },
 	{ key: "alt+a", command: "worktree.nextAttention" },
 	{ key: "alt+w", command: "worktree.switch" },
+	{ key: "alt+o", command: "project.switch" },
 	{ key: "ctrl+h", command: "focus.left" },
 	{ key: "ctrl+j", command: "focus.down" },
 	{ key: "ctrl+k", command: "focus.up" },

@@ -172,6 +172,26 @@ export const projectCommands = ({
 			},
 		},
 		{
+			id: "worktree.clearError",
+			title: "Dismiss worktree error",
+			category: "Worktree",
+			when: "worktree.error",
+			run: () => {
+				const id = target()?.worktree;
+				if (id !== undefined) worktrees.clearError(id);
+			},
+		},
+		{
+			id: "worktree.markRead",
+			title: "Mark worktree replies read",
+			category: "Worktree",
+			when: "worktree.unread",
+			run: () => {
+				const id = target()?.worktree;
+				if (id !== undefined) worktrees.markRead(id);
+			},
+		},
+		{
 			id: "worktree.permissionMode",
 			title: "Set permission mode",
 			category: "Worktree",

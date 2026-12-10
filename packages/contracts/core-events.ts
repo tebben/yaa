@@ -82,6 +82,17 @@ export const coreEvent = z.discriminatedUnion("type", [
 		done: z.boolean(),
 		reason: z.string(),
 	}),
+	// The user dismissed the worktree's error state, returning its errored
+	// chats and failed steps to idle.
+	z.object({
+		type: z.literal("worktree.error.dismissed"),
+		worktree: z.string(),
+	}),
+	// The user marked the worktree's unread replies read without opening it.
+	z.object({
+		type: z.literal("worktree.unread.dismissed"),
+		worktree: z.string(),
+	}),
 ]);
 
 export type CoreEvent = z.infer<typeof coreEvent>;

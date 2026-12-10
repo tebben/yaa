@@ -59,4 +59,18 @@ export const createProjectRequests = ({
 		});
 		return {};
 	},
+	"worktrees.clearError": ({ id }) => {
+		states.append({
+			type: "worktree.error.dismissed",
+			worktree: id,
+		});
+		return {};
+	},
+	"worktrees.markRead": ({ id }) => {
+		states.append({
+			type: "worktree.unread.dismissed",
+			worktree: id,
+		});
+		return {};
+	},
 });

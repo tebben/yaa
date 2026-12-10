@@ -342,6 +342,39 @@ const reduceWorktree = (
 			});
 		case "worktree.done.set":
 			return withDone(sources, at, event.done, event.reason);
+		case "worktree.error.dismissed": {
+			const stepsCleared =
+				sources.steps.state === "error"
+					? withSteps(sources, at, {
+							...sources.steps,
+							state: "idle",
+							failure: "",
+						})
+					: sources;
+			return {
+				...stepsCleared,
+				chats: new Map(
+					[...stepsCleared.chats].map(([id, chat]) => [
+						id,
+						chat.turn === "error"
+							? changed(chat, { ...chat, turn: "idle", failure: "" }, at)
+							: chat,
+					]),
+				),
+			};
+		}
+		case "worktree.unread.dismissed":
+			return {
+				...sources,
+				chats: new Map(
+					[...sources.chats].map(([id, chat]) => [
+						id,
+						chat.unread
+							? changed(chat, { ...chat, unread: false, reply: "" }, at)
+							: chat,
+					]),
+				),
+			};
 	}
 };
 

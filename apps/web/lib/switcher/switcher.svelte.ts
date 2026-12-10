@@ -5,27 +5,44 @@ import type { Attachment } from "svelte/attachments";
 import { createClock } from "../clock.svelte.ts";
 import type { ProjectsController } from "../projects/index.ts";
 import {
+	canDismissRow,
 	filterRows,
+	initialSelection,
 	type MatchedRow,
+	NUMBERED,
 	projectRows,
+	rowKey,
 	type SwitchRow,
+	waiting,
 	worktreeRows,
 } from "./switch-rows.ts";
 
 // Which switcher is open: the worktrees, or the projects' overviews.
 export type SwitchMode = "worktree" | "project";
 
+export type PinTag = "here" | "active";
+
 type SwitcherOptions = {
 	projects: Pick<
 		ProjectsController,
-		"projects" | "states" | "details" | "visits" | "worktree" | "selected"
+		| "projects"
+		| "states"
+		| "details"
+		| "visits"
+		| "worktree"
+		| "selected"
+		| "view"
 	>;
+	// The active rail section, so the switcher knows whether the user is
+	// literally on the active worktree or overview, or in another section.
+	section(): { id: string; title: string };
 	// Opens the row's place, as selecting it in the left menu does.
 	go(place: Place): void;
+	clearError(worktree: string): void;
+	markRead(worktree: string): void;
 };
 
-// How many rows a number key opens.
-export const NUMBERED = 9;
+export { NUMBERED, rowKey };
 
 const unmatched = (row: SwitchRow): MatchedRow => ({
 	row,
@@ -33,10 +50,16 @@ const unmatched = (row: SwitchRow): MatchedRow => ({
 	branch: [],
 });
 
-// The worktree switcher and the project switcher: one overlay that lists
-// what waits on you first, opened with a key, with a filter shown by `/`
-// (docs/spec/02-worktrees.md). It owns the keyboard while open.
-export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
+// The worktree switcher and the project overview switcher: one overlay that
+// pins the active item on top and lists what waits on you next, with a filter
+// shown by `/` (docs/spec/02-worktrees.md). It owns the keyboard while open.
+export const createSwitcher = ({
+	projects,
+	section,
+	go,
+	clearError,
+	markRead,
+}: SwitcherOptions) => {
 	let mode = $state<SwitchMode>();
 	let filtering = $state(false);
 	let query = $state("");
@@ -51,6 +74,18 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 		details: projects.details,
 		visits: projects.visits,
 	});
+	// Whether the user is literally viewing the active row right now.
+	const isHere = $derived.by(() => {
+		if (section().id !== "projects") return false;
+		if (mode === "project") {
+			return projects.view === "overview" && projects.selected !== undefined;
+		}
+		return (
+			mode === "worktree" &&
+			projects.view === "worktree" &&
+			projects.worktree !== undefined
+		);
+	});
 	const all = $derived.by(() => {
 		if (mode === "project") return projectRows(source(), projects.selected?.id);
 		return mode === "worktree"
@@ -60,6 +95,33 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 	const rows = $derived(
 		filtering ? filterRows(query, all) : all.map(unmatched),
 	);
+	const clampedSelected = $derived(
+		rows.length === 0 ? 0 : Math.min(selected, rows.length - 1),
+	);
+	const waitingSummary = $derived(
+		waiting(
+			projects.projects.flatMap(({ worktrees }) => worktrees),
+			projects.states,
+			section().id === "projects" && projects.view === "worktree"
+				? projects.worktree?.id
+				: undefined,
+		),
+	);
+	const singleProject = $derived(projects.projects.length <= 1);
+	const showDividerAfterFirst = $derived(
+		!filtering && rows.length > 1 && rows[0]?.row.group === "active",
+	);
+	const canDismissSelected = $derived.by(() => {
+		const row = rows[clampedSelected]?.row;
+		return row !== undefined && canDismissRow(row);
+	});
+
+	const defaultSelected = () =>
+		initialSelection(
+			rows.map(({ row }) => row),
+			filtering,
+			isHere,
+		);
 
 	const hide = () => {
 		if (mode === undefined) return;
@@ -68,6 +130,15 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 		query = "";
 		returnFocus?.focus();
 		returnFocus = undefined;
+	};
+
+	const setMode = (next: SwitchMode) => {
+		const wasFiltering = filtering;
+		mode = next;
+		filtering = false;
+		query = "";
+		selected = defaultSelected();
+		if (wasFiltering) frame?.focus();
 	};
 
 	const openRow = (index: number) => {
@@ -81,10 +152,17 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 		);
 	};
 
+	const dismissRow = (index: number) => {
+		const row = rows[index]?.row;
+		if (row === undefined || !canDismissRow(row)) return;
+		if (row.state === "error") clearError(row.id);
+		else if (row.state === "unread") markRead(row.id);
+	};
+
 	const move = (step: 1 | -1) => {
 		const count = rows.length;
 		if (count === 0) return;
-		selected = (selected + step + count) % count;
+		selected = (clampedSelected + step + count) % count;
 	};
 
 	return {
@@ -101,7 +179,7 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 			return rows;
 		},
 		get selected() {
-			return selected;
+			return clampedSelected;
 		},
 		get query() {
 			return query;
@@ -110,10 +188,27 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 			query = text;
 			selected = 0;
 		},
-		// Where you switch from, for the title.
+		get waiting() {
+			return waitingSummary;
+		},
+		get singleProject() {
+			return singleProject;
+		},
+		get showDividerAfterFirst() {
+			return showDividerAfterFirst;
+		},
+		get canDismissSelected() {
+			return canDismissSelected;
+		},
+		// Where you switch from, for the header.
 		get from() {
+			const activeSection = section();
+			if (activeSection.id !== "projects") return activeSection.title;
 			const project = projects.selected?.name;
-			if (mode === "project" || projects.worktree === undefined) return project;
+			if (projects.view === "overview") {
+				return project === undefined ? undefined : `${project} / Overview`;
+			}
+			if (projects.worktree === undefined) return project;
 			return `${project ?? ""} / ${projects.worktree.branch}`;
 		},
 		show(next: SwitchMode) {
@@ -121,19 +216,35 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 				const active = document.activeElement;
 				returnFocus = active instanceof HTMLElement ? active : undefined;
 			}
-			mode = next;
-			filtering = false;
-			query = "";
-			selected = 0;
+			setMode(next);
 		},
-		// How long the row has waited, run, or been left; "now" under a minute;
-		// "here" where you are.
+		// Switches to `next`, or closes if already showing it.
+		toggle(next: SwitchMode) {
+			if (mode === next) {
+				hide();
+				return;
+			}
+			setMode(next);
+		},
+		setMode,
+		toggleMode() {
+			if (mode === undefined) return;
+			setMode(mode === "worktree" ? "project" : "worktree");
+		},
+		pinTag(row: SwitchRow): PinTag | undefined {
+			if (row.group !== "active") return undefined;
+			return isHere ? "here" : "active";
+		},
+		// How long the row has waited, run, or been left; "now" under a minute.
 		ageOf(row: SwitchRow): string | undefined {
-			if (row.group === "here") return "here";
+			if (row.group === "active") return undefined;
 			return row.since === undefined
 				? undefined
 				: (age(row.since, clock.now) ?? "now");
 		},
+		canDismiss: canDismissRow,
+		dismissRow,
+		dismissSelected: () => dismissRow(clampedSelected),
 		hide,
 		// Escape: clears and hides the filter, then closes.
 		back() {
@@ -143,7 +254,7 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 			}
 			filtering = false;
 			query = "";
-			selected = 0;
+			selected = defaultSelected();
 			frame?.focus();
 		},
 		showFilter() {
@@ -151,7 +262,7 @@ export const createSwitcher = ({ projects, go }: SwitcherOptions) => {
 			selected = 0;
 		},
 		openRow,
-		runSelected: () => openRow(selected),
+		runSelected: () => openRow(clampedSelected),
 		select(index: number) {
 			selected = index;
 		},

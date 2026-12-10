@@ -208,17 +208,15 @@ const SWITCH_WORKTREE: Key = {
 	keyCode: 87,
 	modifiers: ALT,
 };
-const FIRST_ROW: Key = { key: "1", code: "Digit1", keyCode: 49, text: "1" };
-
-// The worktree switcher opens on Alt W, and 1 opens its first row: with two
-// worktrees, the other one.
+// The worktree switcher opens on Alt W, pinning the active worktree at 1 and
+// focusing row 2: with two worktrees, Enter opens the other one.
 export const switchWithSwitcher = async (page: Connection, to: typeof MAIN) => {
 	await press(page, SWITCH_WORKTREE);
 	await waitFor(
 		page,
 		`document.querySelector('[aria-label="Switch worktree"]')`,
 	);
-	await press(page, FIRST_ROW);
+	await press(page, ENTER);
 	await waitFor(
 		page,
 		`!document.querySelector('[aria-label="Switch worktree"]') && ${HEADER}.textContent.includes(${JSON.stringify(to.branch)})`,

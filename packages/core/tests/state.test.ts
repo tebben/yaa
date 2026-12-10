@@ -285,6 +285,35 @@ describe("what a state is about, and since when", () => {
 			reason: { kind: "done", text: "#199 merged: Switcher" },
 		});
 	});
+
+	it("dismisses errored chats and failed steps without clearing other active sources", () => {
+		const dismissError: StateEvent = {
+			type: "worktree.error.dismissed",
+			worktree,
+		};
+		expect(after(failedTurn, dismissError)).toBe("idle");
+		expect(after(failedSteps, dismissError)).toBe("idle");
+		expect(
+			after(failedTurn, { type: "chat.turn.started", ...second }, dismissError),
+		).toBe("running");
+		expect(after(failedTurn, dismissError, failedTurn)).toBe("error");
+	});
+
+	it("marks unread replies read on a worktree without clearing active turns", () => {
+		const dismissUnread: StateEvent = {
+			type: "worktree.unread.dismissed",
+			worktree,
+		};
+		expect(after(endedUnseen, dismissUnread)).toBe("idle");
+		expect(
+			after(
+				endedUnseen,
+				{ type: "chat.turn.started", ...second },
+				dismissUnread,
+			),
+		).toBe("running");
+		expect(after(endedUnseen, dismissUnread, endedUnseen)).toBe("unread");
+	});
 });
 
 describe("chatEvent", () => {

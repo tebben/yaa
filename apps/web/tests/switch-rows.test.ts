@@ -2,8 +2,11 @@ import type { Project, Worktree } from "@yaa/contracts/projects";
 import type { StateDetail, WorktreeState } from "@yaa/contracts/worktree-state";
 import { describe, expect, it } from "vitest";
 import {
+	canDismissRow,
 	filterRows,
+	initialSelection,
 	projectRows,
+	rowKey,
 	type SwitchSource,
 	waiting,
 	worktreeRows,
@@ -65,10 +68,11 @@ const source: SwitchSource = {
 };
 
 describe("the worktree switcher's rows", () => {
-	it("puts what waits on you first by state and age, then running, then recent", () => {
+	it("pins the active row first, then waiting by state and age, running, and recent", () => {
 		expect(
 			worktreeRows(source, "here").map(({ id, group }) => [id, group]),
 		).toEqual([
+			["here", "active"],
 			["token", "waiting"],
 			["spec", "waiting"],
 			["queue", "waiting"],
@@ -77,19 +81,18 @@ describe("the worktree switcher's rows", () => {
 			["main", "recent"],
 			["api-main", "recent"],
 			["footer", "recent"],
-			["here", "here"],
 		]);
 	});
 
-	it("puts where you are last, leaves out what is settled, and keeps the reasons", () => {
+	it("pins the active row first, leaves out what is settled, and keeps the reasons", () => {
 		const rows = worktreeRows(source, "main");
-		expect(rows.at(-1)).toMatchObject({ id: "main", group: "here" });
+		expect(rows[0]).toMatchObject({ id: "main", group: "active" });
 		expect(rows.map(({ id }) => id)).not.toContain("old");
 		expect(rows.find(({ id }) => id === "here")).toMatchObject({
 			group: "recent",
 			since: 400,
 		});
-		expect(rows[0]).toMatchObject({ reason: "Allow Bash?", since: 10 });
+		expect(rows[1]).toMatchObject({ reason: "Allow Bash?", since: 10 });
 	});
 
 	it("gives a quiet worktree its issue as the reason", () => {
@@ -111,7 +114,7 @@ describe("the worktree switcher's rows", () => {
 		).not.toHaveProperty("reason");
 	});
 
-	it("lists projects by their most urgent worktree, with counts", () => {
+	it("lists projects by their most urgent worktree, pinning the active one first", () => {
 		expect(projectRows(source, undefined)).toMatchObject([
 			{
 				id: "api",
@@ -129,11 +132,48 @@ describe("the worktree switcher's rows", () => {
 		const quiet = { ...source, states: {}, details: {} };
 		const rows = projectRows(quiet, "api");
 		expect(rows).toMatchObject([
+			{ id: "api", group: "active", summary: "4 worktrees" },
 			{ id: "yaa", state: "idle", group: "recent", since: 400 },
-			{ id: "api", group: "here", summary: "4 worktrees" },
 		]);
-		expect(rows[0]).toMatchObject({ summary: "5 worktrees" });
-		expect(rows[0]).not.toHaveProperty("reason");
+		expect(rows[1]).toMatchObject({ summary: "5 worktrees" });
+		expect(rows[1]).not.toHaveProperty("reason");
+	});
+
+	it("numbers rows 1 to 9, then 0 for the tenth, and none after", () => {
+		expect(Array.from({ length: 11 }, (_, index) => rowKey(index))).toEqual([
+			"1",
+			"2",
+			"3",
+			"4",
+			"5",
+			"6",
+			"7",
+			"8",
+			"9",
+			"0",
+			undefined,
+		]);
+	});
+
+	it("focuses row 2 only when already viewing a pinned active row", () => {
+		const rows = worktreeRows(source, "here");
+		expect(initialSelection(rows, false, true)).toBe(1);
+		expect(initialSelection(rows, false, false)).toBe(0);
+		expect(initialSelection(rows, true, true)).toBe(0);
+		expect(initialSelection(rows.slice(0, 1), false, true)).toBe(0);
+		expect(initialSelection(worktreeRows(source, undefined), false, true)).toBe(
+			0,
+		);
+	});
+
+	it("allows dismissing error and unread worktree rows only", () => {
+		const rows = worktreeRows(
+			{ ...source, states: { ...states, main: "unread" } },
+			"here",
+		);
+		const dismissible = rows.filter(canDismissRow).map(({ id }) => id);
+		expect(dismissible).toEqual(["queue", "main"]);
+		expect(projectRows(source, undefined).some(canDismissRow)).toBe(false);
 	});
 });
 

@@ -45,8 +45,17 @@ export const waiting = (
 	return { count: found.length, ...(state && { state }) };
 };
 
-// "here" is where you are: last, without a number.
-export type SwitchGroup = "waiting" | "running" | "recent" | "here";
+// How many rows a number key opens: 1 to 9, then 0 for the tenth.
+export const NUMBERED = 10;
+
+// The single-digit key cap for a row index, or undefined from row 11 on.
+export const rowKey = (index: number): string | undefined => {
+	if (index >= 0 && index < 9) return String(index + 1);
+	return index === 9 ? "0" : undefined;
+};
+
+// "active" is the active worktree or project, pinned first.
+export type SwitchGroup = "active" | "waiting" | "running" | "recent";
 
 // One row of a switcher: a worktree, or a project's overview.
 export type SwitchRow = {
@@ -64,21 +73,39 @@ export type SwitchRow = {
 	reason?: string;
 };
 
+// Worktree states the user can clear from the switcher without opening the
+// worktree. Live permission/question requests are not dismissible.
+export const canDismissRow = (row: SwitchRow): boolean =>
+	row.worktree !== undefined &&
+	(row.state === "error" || row.state === "unread");
+
+// Which row starts focused: the second row when already viewing the pinned
+// first row (so Enter still jumps to the top waiting or recent item), and
+// the first row when coming from another view or filtering.
+export const initialSelection = (
+	rows: readonly Pick<SwitchRow, "group">[],
+	filtering: boolean,
+	here: boolean,
+): number => {
+	if (filtering || rows.length <= 1) return 0;
+	return here && rows[0]?.group === "active" ? 1 : 0;
+};
+
 const groupOf = (state: WorktreeState): SwitchGroup => {
 	if (isWaiting(state)) return "waiting";
 	return state === "running" ? "running" : "recent";
 };
 
 const groupOrder: readonly SwitchGroup[] = [
+	"active",
 	"waiting",
 	"running",
 	"recent",
-	"here",
 ];
 
-// Waiting by state, most urgent first, then the longest waiting; running the
-// longest running first; recent the last visited first, those never visited
-// last. Ties keep the left menu's order.
+// Active first; waiting by state, most urgent first, then the longest
+// waiting; running the longest running first; recent the last visited first,
+// those never visited last. Ties keep the left menu's order.
 const byGroup = (a: SwitchRow, b: SwitchRow) =>
 	groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group) ||
 	(a.group === "waiting"
@@ -106,18 +133,19 @@ const reasonOf = (
 };
 
 // Every worktree in use, in all projects, in the switcher's order, with the
-// one you are in last.
+// active one pinned first.
 export const worktreeRows = (
 	source: SwitchSource,
-	current: string | undefined,
+	active: string | undefined,
 ): SwitchRow[] =>
 	source.projects
 		.flatMap((project) =>
 			project.worktrees.flatMap((worktree): SwitchRow[] => {
 				if (worktree.settled) return [];
 				const state = source.states[worktree.id] ?? "idle";
-				const group = worktree.id === current ? "here" : groupOf(state);
-				const since = sinceOf(group, worktree.id, source);
+				const natural = groupOf(state);
+				const group = worktree.id === active ? "active" : natural;
+				const since = sinceOf(natural, worktree.id, source);
 				const reason = reasonOf(worktree, state, source);
 				return [
 					{
@@ -134,21 +162,21 @@ export const worktreeRows = (
 		)
 		.sort(byGroup);
 
-// Every project, in the same order, with the one you are in last: each as
+// Every project, in the same order, with the active one pinned first: each as
 // its most urgent worktree, why it waits or what it runs, and how many of
 // its worktrees wait and run; then by your last visit to any of them.
 export const projectRows = (
 	source: SwitchSource,
-	current: string | undefined,
+	active: string | undefined,
 ): SwitchRow[] =>
 	source.projects
 		.map((project): SwitchRow => {
 			const rows = worktreeRows({ ...source, projects: [project] }, undefined);
 			const [first] = rows;
 			const busy = first !== undefined && first.group !== "recent";
-			const counts = groupOrder.flatMap((group) => {
+			const counts = (["waiting", "running"] as const).flatMap((group) => {
 				const count = rows.filter((row) => row.group === group).length;
-				return group === "recent" || count === 0 ? [] : [`${count} ${group}`];
+				return count === 0 ? [] : [`${count} ${group}`];
 			});
 			const summary =
 				counts.length > 0
@@ -165,7 +193,7 @@ export const projectRows = (
 				id: project.id,
 				project,
 				state: busy ? first.state : "idle",
-				group: project.id === current ? "here" : busy ? first.group : "recent",
+				group: project.id === active ? "active" : busy ? first.group : "recent",
 				summary,
 				...(since !== undefined && { since }),
 				...(reason && { reason }),
