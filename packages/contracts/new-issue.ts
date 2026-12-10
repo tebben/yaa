@@ -16,12 +16,14 @@ const formFields = {
 };
 
 // A project's unsent issue, restored when the form opens again. `note` is
-// what the user typed before a model drafted, for Back to my note; `quote`
-// is the selection or log the form was opened with.
+// what the user typed before a model drafted, for Back to my note, and
+// `draftedBy` that model; `quote` is the selection or log the form was
+// opened with.
 export const unsentIssue = z.object({
 	title: z.string(),
 	body: z.string(),
 	note: z.string().nullable().default(null),
+	draftedBy: z.string().nullable().default(null),
 	quote: z.string().default(""),
 	...formFields,
 });

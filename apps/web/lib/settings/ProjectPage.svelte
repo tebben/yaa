@@ -107,6 +107,13 @@ const targets = $derived<Option[]>([
 					{@render row(field.label, field.description, fieldControl)}
 				{/each}
 			{/if}
+			<ProjectIssueDrafting
+				{project}
+				{connectors}
+				{agents}
+				drafting={choices.issueDrafting}
+				defaults={defaults.issue}
+			/>
 		</div>
 	</section>
 	<section class="flex flex-col gap-2">
@@ -150,13 +157,6 @@ const targets = $derived<Option[]>([
 		{agents}
 		branchName={choices.branchName}
 		defaults={defaults.branchName}
-	/>
-	<ProjectIssueDrafting
-		{project}
-		{connectors}
-		{agents}
-		drafting={choices.issueDrafting}
-		defaults={defaults.issue}
 	/>
 {:else}
 	<p class="text-text-muted">Reading the project's settings…</p>

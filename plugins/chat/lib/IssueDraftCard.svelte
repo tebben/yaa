@@ -39,10 +39,16 @@ const failure = $derived(view.draftFailure(item.key));
 {#if item.outcome === undefined}
 	<section class="card" aria-label="Issue draft">
 		<header>
-			<Icon icon={CircleDot} class="size-3.5 text-accent" />
-			Issue draft{item.of > 1 ? ` ${item.number} of ${item.of}` : ""}
+			<span class="mark"><Icon icon={CircleDot} class="size-3.5" /></span>
+			<span class="name"
+				>Issue draft{item.of > 1 ? ` ${item.number} of ${item.of}` : ""}</span
+			>
 			<span class="chips">
-				<span class="chip">{draft.tracker.name} · {draft.tracker.repo}</span>
+				<span
+					class="chip"
+					title={`${draft.tracker.name} · ${draft.tracker.repo}`}
+					>{draft.tracker.name} · {draft.tracker.repo}</span
+				>
 				<VisibilityChip visibility={draft.tracker.visibility} />
 			</span>
 		</header>
@@ -116,7 +122,7 @@ const failure = $derived(view.draftFailure(item.key));
 		</span>
 	</p>
 {:else}
-	<p class="folded">
+	<p class="folded set-aside">
 		<Icon icon={CircleDot} class="size-3.5" />
 		{item.outcome.kind === "replaced" ? "Draft replaced" : "Discarded"}
 		<span class="title">{draft.title}</span>
@@ -135,7 +141,6 @@ const failure = $derived(view.draftFailure(item.key));
 header,
 footer {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-2);
 	padding: var(--spacing-2) var(--spacing-3);
@@ -148,10 +153,30 @@ header {
 }
 
 footer {
+	flex-wrap: wrap;
 	border-top: 1px solid var(--color-border);
 }
 
-.chips,
+.mark {
+	display: flex;
+	flex: none;
+	color: var(--color-accent);
+}
+
+.name {
+	flex: none;
+}
+
+/* The tracker's chip gives way first, cut short, so the header stays one
+   line in a narrow chat. */
+.chips {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--spacing-1_5);
+	margin-left: auto;
+}
+
 .create {
 	display: flex;
 	flex-wrap: wrap;
@@ -161,14 +186,17 @@ footer {
 }
 
 .chip {
-	display: inline-flex;
-	align-items: center;
+	min-width: 0;
 	height: var(--spacing-control);
+	overflow: hidden;
 	padding: 0 var(--spacing-2);
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-control);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
+	line-height: calc(var(--spacing-control) - 2px);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .body {
@@ -184,8 +212,19 @@ h3 {
 	font-weight: var(--font-weight-medium);
 }
 
+/* The body as a preview: small, its headings no bigger than its text. */
 .prose {
 	color: var(--color-text-soft);
+	font-size: var(--text-sm);
+}
+
+.prose :global(:is(h1, h2, h3, h4, h5, h6)) {
+	color: var(--color-text);
+	font-size: var(--text-sm);
+}
+
+.prose :global(.yaa-prose > * + *) {
+	margin-top: var(--spacing-1_5);
 }
 
 .labels {
@@ -218,8 +257,19 @@ h3 {
 	align-items: center;
 	gap: var(--spacing-2);
 	min-width: 0;
+	min-height: var(--spacing-row);
+	padding: var(--spacing-1) var(--spacing-1) var(--spacing-1) var(--spacing-3);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-overlay);
 	color: var(--color-text-muted);
 	font-size: var(--text-sm);
+}
+
+/* A draft that went no further is set aside, not done. */
+.set-aside {
+	padding-right: var(--spacing-3);
+	border-style: dashed;
+	font-size: var(--text-xs);
 }
 
 .done {

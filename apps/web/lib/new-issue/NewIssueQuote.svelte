@@ -30,9 +30,11 @@ const shown = $derived(quoteShown(form.quote));
 			<p class="flex items-center gap-1.5 text-sm text-text-muted">
 				<Icon icon={Link} class="size-3.5" />
 				{#if link.kind === "found"}
-					Permalink to <span class="font-mono">{link.commit.slice(0, 7)}</span>,
-					on
-					{link.remote}
+					<span>
+						Permalink to
+						<span class="font-mono">{link.commit.slice(0, 7)}</span>, on
+						{link.remote}
+					</span>
 				{:else if link.kind === "none"}
 					Not pushed, so quoted without a link
 				{:else}

@@ -61,7 +61,7 @@ const people = $derived([
 			{@render asLastTime("assignee")}
 		</Fact>
 		{#each rows as field (field.id)}
-			<Fact label={field.required ? `${field.name} *` : field.name}>
+			<Fact label={field.name} required={field.required}>
 				<NewIssueField {form} {field} />
 				{@render asLastTime(field.id)}
 			</Fact>

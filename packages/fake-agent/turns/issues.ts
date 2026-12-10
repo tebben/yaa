@@ -66,6 +66,28 @@ export const issuesTurn: TurnScript = {
 	stop: { reason: "end_turn" },
 };
 
+// New issue's Draft with AI, as core asks for it: the title, the body, and a
+// labels line (docs/spec/04-connectors.md).
+export const issueFormDraftTurn: TurnScript = {
+	name: "issue-form-draft",
+	description: "Draft an issue for New issue's Draft with AI",
+	matches: (prompt) =>
+		prompt.includes("Reply with the issue's title on the first line"),
+	steps: [
+		say(
+			600,
+			[
+				"Measure tool: snap to edges as well as vertices",
+				"",
+				snapBody,
+				"",
+				"Labels: enhancement",
+			].join("\n"),
+		),
+	],
+	stop: { reason: "end_turn" },
+};
+
 // What the user decided of a draft, as core sends it.
 export const issueDecidedTurn: TurnScript = {
 	name: "issue-decided",

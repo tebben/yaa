@@ -11,11 +11,13 @@ let { children }: { children: Snippet } = $props();
 </dl>
 
 <style>
+/* One label column, as wide as the widest label; each `Fact` is a row. */
 .facts {
-	display: flex;
+	display: grid;
 	flex: none;
-	flex-direction: column;
-	gap: var(--spacing-1);
+	grid-template-columns: auto 1fr;
+	column-gap: var(--spacing-2);
+	row-gap: var(--spacing-1);
 	padding: var(--spacing-2) var(--spacing-3);
 	border-bottom: 1px solid var(--color-border);
 }

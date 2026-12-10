@@ -7,7 +7,7 @@ import { Icon } from "@yaa/ui";
 let { label, waiting = false }: { label: string; waiting?: boolean } = $props();
 </script>
 
-<p role="status" title={label}>
+<p role="status" title={label} class={{ waiting }}>
 	{#if waiting}
 		<span class="dot"></span>
 	{:else}
@@ -31,6 +31,10 @@ p :global(svg) {
 	width: var(--spacing-3);
 	height: var(--spacing-3);
 	color: var(--color-state-running);
+}
+
+.waiting {
+	color: var(--color-state-attention);
 }
 
 .dot {

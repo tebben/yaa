@@ -48,20 +48,27 @@ const blocked = $derived(
 			form.needsModel ? "border-state-attention" : "border-accent/50",
 		]}
 	>
-		<button
-			type="button"
-			class="inline-flex h-full items-center gap-1.5 px-2 text-sm text-accent outline-focus hover:bg-accent-soft focus-visible:outline-1 disabled:text-text-muted"
-			disabled={form.drafting}
-			onclick={() => void form.draft()}
-		>
-			<Icon icon={Sparkles} class="size-3.5" />
-			{form.drafting
-				? "Drafting…"
-				: form.draftedBy
-					? "Redraft with AI"
-					: "Draft with AI"}
-			<Kbd keys={keys("newIssue.draft")} />
-		</button>
+		{#if form.drafting}
+			<button
+				type="button"
+				class="inline-flex h-full items-center gap-1.5 px-2 text-sm text-text-soft outline-focus hover:bg-accent-soft focus-visible:outline-1"
+				onclick={form.stopDraft}
+			>
+				<Icon icon={Sparkles} class="size-3.5 text-accent" />
+				Drafting… Stop
+				<Kbd keys={keys("newIssue.back")} />
+			</button>
+		{:else}
+			<button
+				type="button"
+				class="inline-flex h-full items-center gap-1.5 px-2 text-sm text-accent outline-focus hover:bg-accent-soft focus-visible:outline-1"
+				onclick={() => void form.draft()}
+			>
+				<Icon icon={Sparkles} class="size-3.5" />
+				{form.draftedBy ? "Redraft with AI" : "Draft with AI"}
+				<Kbd keys={keys("newIssue.draft")} />
+			</button>
+		{/if}
 		<span class="h-full border-l border-accent/50"></span>
 		<Menu
 			text={form.model?.model ?? "Pick a model"}
@@ -78,11 +85,6 @@ const blocked = $derived(
 			onselect={(picked) => form.setModel(models.choose(picked) ?? null)}
 		/>
 	</div>
-	{#if form.drafting}
-		<span class="flex h-control items-center gap-1 text-sm text-text-muted"
-			><Kbd keys={keys("newIssue.back")} /> stops</span
-		>
-	{/if}
 	<div class="ml-auto flex shrink-0 gap-2">
 		<Button
 			variant="ghost"
