@@ -9,7 +9,13 @@ let {
 	git,
 	top = 0,
 	bottom = 0,
-}: { git: GitPanelController; top?: number; bottom?: number } = $props();
+	stacked = true,
+}: {
+	git: GitPanelController;
+	top?: number;
+	bottom?: number;
+	stacked?: boolean;
+} = $props();
 const stashes = $derived(git.stashes);
 </script>
 
@@ -32,6 +38,7 @@ const stashes = $derived(git.stashes);
 			open={stashes.open}
 			{top}
 			{bottom}
+			{stacked}
 			ontoggle={stashes.toggle}
 			actions={scope}
 		/>
