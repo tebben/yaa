@@ -9,7 +9,7 @@ const namespace = "yaa-shared";
 const shared: ReadonlySet<string> = new Set(sharedModules);
 const isShared = (path: string): path is SharedModule => shared.has(path);
 
-// Svelte and @yaa/ui are the app's: a plugin's imports of them become reads
+// Svelte, @yaa/ui, @yaa/syntax and zod are the app's: a plugin's imports of them become reads
 // from the app's registry of real namespaces, so the plugin runs on the
 // app's single runtime. A CommonJS stub keeps the bindings live: esbuild
 // reads each export through a getter on the real namespace
@@ -18,7 +18,7 @@ export const sharedModulesPlugin: Plugin = {
 	name: "yaa-shared-modules",
 	setup(build) {
 		build.onResolve(
-			{ filter: /^(?:svelte(?:\/.*)?|@yaa\/ui(?:\/.*)?)$/ },
+			{ filter: /^(?:svelte|@yaa\/ui|@yaa\/syntax|zod)(?:\/.*)?$/ },
 			({ path }) =>
 				isShared(path)
 					? { path, namespace }

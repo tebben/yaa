@@ -27,6 +27,12 @@ export const sharedModules = [
 	"@yaa/ui/images",
 	"@yaa/ui/markdown",
 	"@yaa/ui/scroll",
+	// The app's highlighter and its grammars, and the schemas' library, which
+	// a plugin would otherwise bundle again.
+	"@yaa/syntax/highlighter",
+	"@yaa/syntax/line-tokenizer",
+	"@yaa/syntax/token-kind",
+	"zod",
 ] as const;
 
 export type SharedModule = (typeof sharedModules)[number];
