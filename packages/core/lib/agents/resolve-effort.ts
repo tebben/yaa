@@ -58,6 +58,47 @@ export const isOffWord = (value: string | undefined): boolean =>
 export const isEffortWord = (token: string): boolean =>
 	token in EFFORT_ALIASES || OFF_SYNONYMS.has(token);
 
+const NEGATIVE_THINKING_PHRASES = [
+	"without thinking",
+	"no thinking",
+	"non-thinking",
+	"non thinking",
+	"thinking off",
+	"no reasoning",
+] as const;
+
+const POSITIVE_THINKING_PHRASE = "with thinking";
+
+// Whether the query asks for thinking on or off, and the query without the
+// words that said so.
+export const extractThinkingIntent = (
+	query: string,
+): { query: string; thinkingIntent?: ThinkingIntent } => {
+	let updated = query;
+	let thinkingIntent: ThinkingIntent | undefined;
+	for (const phrase of NEGATIVE_THINKING_PHRASES) {
+		const pattern = new RegExp(`\\b${phrase.replace(" ", "\\s+")}\\b`, "gi");
+		if (pattern.test(updated)) {
+			thinkingIntent = "off";
+			updated = updated.replace(pattern, " ");
+		}
+	}
+	const positive = new RegExp(
+		`\\b${POSITIVE_THINKING_PHRASE.replace(" ", "\\s+")}\\b`,
+		"gi",
+	);
+	if (positive.test(updated)) {
+		thinkingIntent ??= "on";
+		// Keep "thinking" in the query so model variants like "(Thinking)" match
+		// directly; providers without it fall back below.
+		updated = updated.replace(/\bwith(?=\s+thinking\b)/gi, " ");
+	}
+	return {
+		query: updated.replace(/\s+/g, " ").trim(),
+		...(thinkingIntent === undefined ? {} : { thinkingIntent }),
+	};
+};
+
 // Maps a resolved effort/thinking intent onto the session's `thought_level`
 // ACP config option, refusing unsupported explicit requests.
 export const resolveEffortOption = (

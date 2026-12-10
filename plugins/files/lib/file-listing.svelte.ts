@@ -1,6 +1,7 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { DirEntry } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { coalesce } from "@yaa/ui";
 import { buildTree, type Listing } from "./file-tree.ts";
 
 // A worktree's files as the backend last listed them, kept up to date.
@@ -48,27 +49,9 @@ export const createFileListing = ({ git, files, storage }: PanelContext) => {
 	};
 
 	// One read at a time; changes during it lead to one more.
-	let reading: Promise<void> | undefined;
-	let again = false;
-	const refresh = (): Promise<void> => {
-		if (reading !== undefined) {
-			again = true;
-			return reading;
-		}
-		reading = (async () => {
-			try {
-				do {
-					again = false;
-					await read();
-				} while (again);
-			} catch (error) {
-				problem = errorMessage(error);
-			} finally {
-				reading = undefined;
-			}
-		})();
-		return reading;
-	};
+	const refresh = coalesce(read, (error) => {
+		problem = errorMessage(error);
+	});
 
 	const watching = files.watch(() => void refresh());
 	void storage

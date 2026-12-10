@@ -4,6 +4,7 @@ import { createDock, type DockController, type PanelKind } from "@yaa/ui/dock";
 import { SvelteMap } from "svelte/reactivity";
 import type { CoreClient } from "../core-connection.ts";
 import { createTimeout } from "../shell/timeout.svelte.ts";
+import { createStoredPerProject } from "./stored-per-project.ts";
 import {
 	activeView,
 	besideDeleted,
@@ -22,8 +23,6 @@ import {
 	withPreset,
 } from "./view-list.ts";
 
-// Dragging a sash changes the layout on every frame; save once it settles.
-const SAVE_DELAY_MS = 500;
 // How long deleting a view can be undone from the footer.
 const UNDO_MS = 10_000;
 
@@ -41,20 +40,27 @@ type ViewsOptions = {
 // dock is created the first time it opens and kept while the app runs, so
 // switching back finds its panels as they were.
 export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
-	// By project, once core has answered.
-	const lists = new SvelteMap<string, ProjectViews>();
+	// By project. Which view each worktree shows is told to core apart.
+	const lists = createStoredPerProject<ProjectViews>({
+		read: (project) =>
+			client.request("views.get", { project }).then(({ views, active }) => ({
+				views: views.length > 0 ? views : [...firstViews],
+				active,
+			})),
+		write: (project, { views }) =>
+			client.request("views.save", { project, views }),
+		fail,
+	});
 	// By worktree.
 	const docks = new SvelteMap<string, DockController>();
 	const projects = new SvelteMap<string, string>();
 	// By worktree: the view it showed before the one it shows.
 	const previous = new Map<string, string>();
-	const loading = new Map<string, Promise<void>>();
 	const openingDocks = new Map<string, Promise<void>>();
 	let available = $state.raw<ReadonlyMap<string, PanelKind>>(new Map());
 	kinds.then((all) => {
 		available = all;
 	}, fail);
-	const timers = new Map<string, ReturnType<typeof setTimeout>>();
 	// The view deleted last, while that can be undone.
 	let deleted = $state.raw<{
 		worktree: string;
@@ -65,26 +71,6 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 	const forget = createTimeout(() => {
 		deleted = undefined;
 	});
-
-	const load = (project: string) => {
-		let request = loading.get(project);
-		if (request === undefined) {
-			request = client.request("views.get", { project }).then(
-				({ views, active }) => {
-					lists.set(project, {
-						views: views.length > 0 ? views : [...firstViews],
-						active,
-					});
-				},
-				(reason: unknown) => {
-					loading.delete(project);
-					throw reason;
-				},
-			);
-			loading.set(project, request);
-		}
-		return request;
-	};
 
 	const listOf = (worktree: string) => {
 		const project = projects.get(worktree);
@@ -101,17 +87,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 		const project = projects.get(worktree);
 		const list = listOf(worktree);
 		if (project === undefined || list === undefined) return;
-		lists.set(project, { ...list, views: [...views] });
-		clearTimeout(timers.get(project));
-		timers.set(
-			project,
-			setTimeout(() => {
-				timers.delete(project);
-				const saved = lists.get(project)?.views;
-				if (saved === undefined) return;
-				client.request("views.save", { project, views: saved }).catch(fail);
-			}, SAVE_DELAY_MS),
-		);
+		lists.change(project, { ...list, views: [...views] });
 	};
 
 	// Shows the worktree's view in its dock, which must be on screen. Reads
@@ -209,7 +185,7 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 		open(worktree: string, project: string) {
 			if (projects.has(worktree)) return;
 			projects.set(worktree, project);
-			const opening = Promise.all([load(project), kinds])
+			const opening = Promise.all([lists.load(project), kinds])
 				.then(
 					([, all]) => {
 						if (!projects.has(worktree)) return;
@@ -349,12 +325,8 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 				previous.delete(id);
 			}
 			const known = new Set(listed.map(({ id }) => id));
-			for (const project of [...loading.keys()]) {
-				if (known.has(project)) continue;
-				loading.delete(project);
-				lists.delete(project);
-				clearTimeout(timers.get(project));
-				timers.delete(project);
+			for (const project of lists.projects()) {
+				if (!known.has(project)) lists.forget(project);
 			}
 		},
 	};

@@ -27,6 +27,7 @@ import {
 } from "../agents.ts";
 import type { StateEvent } from "../state.ts";
 import {
+	type ChatStore,
 	createChatStore,
 	migrate,
 	migrations,
@@ -745,12 +746,15 @@ describe("workUnderWay", () => {
 });
 
 describe("createAgentSessions", () => {
-	const setUpSessions = () => {
+	// `stored` fills the store before core starts on it, and may watch it.
+	const setUpSessions = (
+		stored: (store: ChatStore) => ChatStore = (store) => store,
+	) => {
 		const db = openDatabase(":memory:");
 		migrate(db, migrations);
 		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
 			INSERT INTO worktrees VALUES ('w', 'p', 'feature', '/r', 0, 0, NULL, 'ask', NULL, NULL);`);
-		const store = createChatStore(db);
+		const store = stored(createChatStore(db));
 		const coreEvents: StateEvent[] = [];
 		const sessionEvents: SessionEvent[] = [];
 		const activated: { worktree: string; sessionId: string }[] = [];
@@ -789,6 +793,30 @@ describe("createAgentSessions", () => {
 		});
 		return { db, store, coreEvents, sessionEvents, activated, sessions };
 	};
+
+	it("leaves the history of a chat put away at start unread as worktrees change", () => {
+		const read: string[] = [];
+		const { sessions } = setUpSessions((store) => {
+			store.add({
+				id: "c",
+				worktree: "w",
+				provider: "fake",
+				agentSession: "s",
+			});
+			store.append("c", { type: "message", text: "Done", at: 1 });
+			return {
+				...store,
+				events(chat) {
+					read.push(chat);
+					return store.events(chat);
+				},
+			};
+		});
+		const out = { listed: new Set(["w"]), inUse: new Set<string>() };
+		sessions.keep(out);
+		sessions.keep(out);
+		expect(read).toEqual([]);
+	});
 
 	it("configures model and effort on start and exposes sessionInfo", async () => {
 		const { sessions, store, sessionEvents } = setUpSessions();
