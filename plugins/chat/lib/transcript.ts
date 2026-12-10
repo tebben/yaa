@@ -141,6 +141,7 @@ const appendText = (
 	kind: "message" | "thinking",
 	text: string,
 	at: number | undefined,
+	until: number | undefined,
 ) => {
 	const last = items.at(-1);
 	// A message with what its turn used is whole: what follows is another.
@@ -148,9 +149,9 @@ const appendText = (
 		items[items.length - 1] = {
 			...last,
 			text: last.text + text,
-			until: at ?? last.until,
+			until: until ?? last.until,
 		};
-	} else items.push({ key, at, until: at, kind, text });
+	} else items.push({ key, at, until, kind, text });
 };
 
 // A start is a new call, even under an id an earlier turn used. An update
@@ -369,7 +370,7 @@ const apply = (draft: Draft, event: AgentEvent) => {
 			break;
 		case "message":
 		case "thinking":
-			appendText(items, key, event.type, event.text, at);
+			appendText(items, key, event.type, event.text, at, event.until ?? at);
 			break;
 		case "tool.start":
 		case "tool.update":
