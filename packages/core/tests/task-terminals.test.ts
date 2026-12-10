@@ -50,6 +50,17 @@ describe("task terminals", () => {
 		expect(terminals.list(worktree)).toEqual([]);
 	});
 
+	// Programs such as cp close their output as they exit. That closes the
+	// terminal, which hangs up whatever leads its session if it still runs.
+	it("reports how a command ended that closed the terminal before it exited", async () => {
+		const { terminals, worktree } = await setup();
+		const task = terminals.task(worktree, "teardown");
+		await expect(
+			task.run(run("sh -c 'exec 0<&- 1>&- 2>&-; sleep 0.2'")),
+		).resolves.toEqual({});
+		terminals.close(task.id);
+	});
+
 	it("ends a command that is aborted or whose terminal is closed", async () => {
 		const { terminals, worktree } = await setup();
 		const task = terminals.task(worktree, "setup");
