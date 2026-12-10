@@ -14,8 +14,9 @@ import { clientMessage, type ErrorCode } from "./wire.ts";
 
 // The connection a request came over.
 export type Caller = {
-	// Calls `listener` once the connection is gone.
-	onClose(listener: () => void): void;
+	// Calls `listener` once the connection is gone, unless the returned
+	// function is called first.
+	onClose(listener: () => void): () => void;
 };
 
 // `C` is what a handler gets after the params: a server passes the caller,
@@ -121,14 +122,21 @@ export const createServer = <P extends ProtocolDefinition>(
 
 	return {
 		connect(port) {
-			const closing: (() => void)[] = [];
+			const closing = new Set<() => void>();
 			const connection: Connection = {
 				port,
 				events: new Set(),
 				caller: {
 					onClose(listener) {
-						if (connections.has(connection)) closing.push(listener);
-						else listener();
+						if (!connections.has(connection)) {
+							listener();
+							return () => {};
+						}
+						const once = () => listener();
+						closing.add(once);
+						return () => {
+							closing.delete(once);
+						};
 					},
 				},
 			};
@@ -138,7 +146,9 @@ export const createServer = <P extends ProtocolDefinition>(
 			});
 			port.onClose(() => {
 				if (!connections.delete(connection)) return;
-				for (const listener of closing.splice(0)) listener();
+				const listeners = [...closing];
+				closing.clear();
+				for (const listener of listeners) listener();
 			});
 		},
 

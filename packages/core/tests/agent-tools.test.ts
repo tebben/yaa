@@ -134,7 +134,10 @@ describe("createToolServer", () => {
 
 	// The bridge as an agent runs it.
 	const agent = (launch: ReturnType<typeof start>["open"]) => {
-		const { server, close } = launch({ worktree: "worktree" });
+		const { server, close } = launch({
+			worktree: "worktree",
+			sessionId: "chat",
+		});
 		const child = spawn(server.command, server.args, {
 			env: {
 				...process.env,

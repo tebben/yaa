@@ -71,6 +71,31 @@ describe("protocol", () => {
 		await vi.waitFor(() => expect(gone).toHaveBeenCalledOnce());
 	});
 
+	it("does not tell a handler that stopped waiting for its caller to go", async () => {
+		const gone = vi.fn();
+		const kept = vi.fn();
+		const server = createServer(
+			testProtocol,
+			{
+				...handlers,
+				add: ({ a, b }, caller) => {
+					caller.onClose(gone)();
+					caller.onClose(kept);
+					return { sum: a + b };
+				},
+			},
+			{ onError: vi.fn() },
+		);
+		const client = createClient(testProtocol);
+		const [clientEnd, serverEnd] = createPortPair();
+		server.connect(serverEnd);
+		client.attach(clientEnd);
+		await client.request("add", { a: 1, b: 1 });
+		clientEnd.close();
+		await vi.waitFor(() => expect(kept).toHaveBeenCalledOnce());
+		expect(gone).not.toHaveBeenCalled();
+	});
+
 	it("answers a request with the parsed result", async () => {
 		const { client } = setup().connect();
 		await expect(client.request("add", { a: 2, b: 3 })).resolves.toEqual({

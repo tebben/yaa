@@ -3,6 +3,10 @@ import { BrowserWindow, session, shell } from "electron";
 
 type WindowOptions = { preload: string; url: string };
 
+// How long a press lets a frame open a web link: Chromium's transient
+// activation.
+const ACTIVATION_MS = 5000;
+
 // Applies to every page of the default session: a CSP on every response,
 // the app's own schemes included, by its URL, and no permissions granted to
 // web content. Chromium's PDF viewer, an extension built into Electron, keeps
@@ -62,9 +66,18 @@ export const openWindow = ({ preload, url }: WindowOptions): BrowserWindow => {
 			event.preventDefault();
 		}
 	});
+	// When the user last pressed a key or button, as Chromium's activation of
+	// a page: a navigation does not say whether a gesture started it.
+	let activated = Number.NEGATIVE_INFINITY;
+	window.webContents.on("input-event", (_event, input) => {
+		if (["mouseDown", "keyDown", "rawKeyDown"].includes(input.type)) {
+			activated = Date.now();
+		}
+	});
 	// A frame shows an artifact and stays on it: a web link in it goes to the
-	// browser, and anything else is not followed. A PDF artifact shows in the
-	// PDF viewer's frame, the one extension the app has.
+	// browser, once per press of the user's, and anything else is not
+	// followed. A PDF artifact shows in the PDF viewer's frame, the one
+	// extension the app has.
 	window.webContents.on("will-frame-navigate", (event) => {
 		if (event.isMainFrame) return;
 		const target = new URL(event.url);
@@ -72,9 +85,10 @@ export const openWindow = ({ preload, url }: WindowOptions): BrowserWindow => {
 			return;
 		}
 		event.preventDefault();
-		if (["http:", "https:"].includes(target.protocol)) {
-			void shell.openExternal(event.url);
-		}
+		if (!["http:", "https:"].includes(target.protocol)) return;
+		if (Date.now() - activated > ACTIVATION_MS) return;
+		activated = Number.NEGATIVE_INFINITY;
+		void shell.openExternal(event.url);
 	});
 	window.once("ready-to-show", () => window.show());
 	void window.loadURL(url);
