@@ -683,10 +683,9 @@ export type ContextMenuOptions = {
 	mark?: boolean;
 };
 
-// What every view a plugin draws gets for the checkout it works in, whatever
-// shows it. Everything registered through it is disposed when the view
-// closes.
-export type CheckoutContext = {
+// What every view a plugin draws gets, a section's included. Everything
+// registered through it is disposed when the view closes.
+export type PluginViewContext = {
 	backend<P extends ProtocolDefinition>(protocol: P): PluginBackendClient<P>;
 	readonly commands: {
 		// Runs `handler` for a command the manifest contributes to this view,
@@ -697,6 +696,17 @@ export type CheckoutContext = {
 		// Runs any command, as the palette does, such as another plugin's.
 		run(command: string): void;
 	};
+	// Gives the app's list keys to the view's list while the view is in front:
+	// its panel focused, its overlay open or its section shown. One list per
+	// view.
+	list(navigation: ListNavigation): Disposable;
+	readonly settings: PanelSettings;
+	readonly connectors: ViewConnectors;
+};
+
+// What every view a plugin draws gets for the checkout it works in, whatever
+// shows it.
+export type CheckoutContext = PluginViewContext & {
 	// Shows the panel that opens files, with the file in it.
 	openDocument(document: OpenDocument): void;
 	// Shows a page of the settings screen, such as `connectors`.
@@ -711,17 +721,12 @@ export type CheckoutContext = {
 		location: string,
 		options?: ContextMenuOptions,
 	): Attachment<HTMLElement>;
-	// Gives the app's list keys to the view's list while the view is in front:
-	// its panel focused or its overlay open. One list per view.
-	list(navigation: ListNavigation): Disposable;
 	// The checkout's git, files and search, which core does, and what the
 	// plugin keeps for it. A plugin needs no backend for these.
 	readonly git: ViewGit;
 	readonly files: ViewFiles;
 	readonly search: ViewSearch;
 	readonly storage: ViewStorage;
-	readonly settings: PanelSettings;
-	readonly connectors: ViewConnectors;
 };
 
 // An issue New issue created, in the tracker that serves the project.
@@ -939,24 +944,16 @@ export type SectionProjects = {
 
 // What one top-level section gets. One component mounts the main content and
 // portals its left-menu drawer and header-end controls into the shell.
-export type SectionContext = {
+export type SectionContext = PluginViewContext & {
 	// Portals the section's left-menu content into the shell's drawer.
 	readonly menu: Attachment<HTMLElement>;
 	// Portals optional controls into the right end of the content header.
 	readonly headerEnd: Attachment<HTMLElement>;
 	// Updates the breadcrumbs after the section's root crumb.
 	setCrumbs(crumbs: readonly SectionCrumb[]): void;
-	backend<P extends ProtocolDefinition>(protocol: P): PluginBackendClient<P>;
-	readonly commands: {
-		register(command: string, handler: () => void): Disposable;
-		keysFor(command: string): readonly string[];
-	};
-	list(navigation: ListNavigation): Disposable;
 	pick(source: PickSource): void;
-	readonly settings: PanelSettings;
 	readonly storage: PluginStorage;
 	readonly projects: SectionProjects;
-	readonly connectors: ViewConnectors;
 };
 
 export type SectionProps = { section: SectionContext };
