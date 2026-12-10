@@ -81,6 +81,9 @@ const cleanEnvironment = (dataDir: string): NodeJS.ProcessEnv => ({
 	SHELL: "/bin/bash",
 	PATH: "/usr/local/bin:/usr/bin:/bin",
 	YAA_DEV: "1",
+	// The fake agent's turns wait a tenth of their scripted time, apart from
+	// the streamed reply whose frames are measured.
+	YAA_FAKE_AGENT_DELAY_SCALE: "0.1",
 	// Where it is installed, it asks about every new AppImage first.
 	APPIMAGELAUNCHER_DISABLE: "1",
 });
