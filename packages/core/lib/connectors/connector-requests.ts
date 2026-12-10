@@ -9,7 +9,8 @@ export const createConnectorRequests = (
 	"connectors.inspect": ({ connector }) => connectors.inspect(connector),
 	"connectors.signIn": (params) => connectors.signIn(params),
 	"connectors.signOut": (params) => connectors.signOut(params),
-	"connectors.call": (params) => connectors.call(params),
+	"connectors.call": ({ connector, method, params }) =>
+		connectors.rawCall(connector, method, params),
 	"connectors.resolveSourceControl": async ({ project }) => ({
 		match: await connectors.resolveSourceControl(project),
 	}),
