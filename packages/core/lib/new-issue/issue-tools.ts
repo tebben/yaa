@@ -83,7 +83,6 @@ export const issueTools = ({
 }: Options): ToolPart => ({
 	instructions: INSTRUCTIONS,
 	register(server, { worktree, sessionId }) {
-		if (sessionId === undefined) return;
 		const project = projectOf(worktree);
 		const found = async () => {
 			const one = await tracker(project);
