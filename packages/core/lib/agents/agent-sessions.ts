@@ -138,8 +138,8 @@ export const createAgentSessions = ({
 	start: startProcess = startAgentProcess,
 }: AgentSessionsOptions) => {
 	const chats = new Map<string, Chat>();
-	// The worktree of every agent still wanted, those of sessions being opened
-	// included.
+	// The worktree of every agent still wanted and running, those of sessions
+	// being opened included.
 	const agents = new Map<AgentProcess, string>();
 	// How many panels show each chat to the user, window in front.
 	const viewers = new Map<string, number>();
@@ -343,7 +343,10 @@ export const createAgentSessions = ({
 		});
 		agents.set(agent, worktree);
 		const access = tools ? openTools({ worktree, sessionId: id }) : undefined;
-		void agent.exited.then(() => access?.close());
+		void agent.exited.then(() => {
+			agents.delete(agent);
+			access?.close();
+		});
 		try {
 			const acp = await openAcpSession({
 				agent,
