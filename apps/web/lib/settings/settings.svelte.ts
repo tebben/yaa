@@ -15,7 +15,6 @@ import type { Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
 import {
 	coreSettings,
-	coreSettingsSections,
 	type SettingsState,
 	type ViewNames,
 } from "@yaa/contracts/settings";
@@ -28,6 +27,7 @@ import type { Crumb } from "../shell/crumb.ts";
 import { createAgents } from "./agents.svelte.ts";
 import { appearanceVariables } from "./appearance.ts";
 import { createConnectors } from "./connectors.svelte.ts";
+import { coreSettingsSections } from "./core-sections.ts";
 import {
 	corePages,
 	pluginPages,
