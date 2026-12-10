@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,6 +8,9 @@ import {
 	createGeneratedText,
 	fitPatches,
 	generatedName,
+	issuePrompt,
+	issueText,
+	readIssueTemplates,
 	requestPrompt,
 	requestText,
 	splitPatch,
@@ -140,6 +143,7 @@ describe("createGeneratedText", () => {
 				prompt = sent;
 				return "message";
 			},
+			projectPath: () => dir,
 			git: createGitService(),
 		}).commitMessage(dir, hint);
 		return prompt;
@@ -187,6 +191,7 @@ describe("createGeneratedText", () => {
 				prompt = sent;
 				return "Title\n\nBody";
 			},
+			projectPath: () => dir,
 			git: createGitService(),
 		});
 		expect(await text.changeRequest(dir, "main", "")).toEqual({
@@ -222,6 +227,7 @@ describe("createGeneratedText", () => {
 				config: {},
 			}),
 			complete: async () => "feat/157-resize",
+			projectPath: () => dir,
 			git: createGitService(),
 		});
 		await expect(disabled.worktreeName("p1", issue)).rejects.toThrow(
@@ -236,6 +242,7 @@ describe("createGeneratedText", () => {
 				config: { "branchName.auto": true },
 			}),
 			complete: async () => "name",
+			projectPath: () => dir,
 			git: createGitService(),
 		});
 		await expect(noModel.worktreeName("p1", issue)).rejects.toThrow(
@@ -259,6 +266,7 @@ describe("createGeneratedText", () => {
 				usedPrompt = prompt;
 				return "feat/157-resize";
 			},
+			projectPath: () => dir,
 			git: createGitService(),
 		});
 		await expect(withDefaults.worktreeName("p1", issue)).resolves.toBe(
@@ -287,6 +295,7 @@ describe("createGeneratedText", () => {
 				usedPrompt = prompt;
 				return "fix/157-drag";
 			},
+			projectPath: () => dir,
 			git: createGitService(),
 		});
 		await expect(withOverrides.worktreeName("p1", issue)).resolves.toBe(
@@ -295,5 +304,160 @@ describe("createGeneratedText", () => {
 		expect(usedModel).toEqual({ provider: "claude", model: "haiku" });
 		expect(usedPrompt).toContain("Project prompt");
 		expect(usedPrompt).not.toContain("Global prompt");
+	});
+
+	describe("issueDraft", () => {
+		const input = {
+			note: "crash on resize",
+			quote: "",
+			labels: ["bug", "ui"],
+			similar: [],
+		};
+		const drafted = (config: Record<string, unknown>) => {
+			const asked: { model?: unknown; prompt: string } = { prompt: "" };
+			const text = createGeneratedText({
+				settings: () => ({
+					"generate.issueModel": { provider: "fake", model: "global" },
+					"generate.issuePrompt": "Global prompt",
+				}),
+				projectConfig: () => ({
+					sourceControl: null,
+					issueTracker: null,
+					config,
+				}),
+				projectPath: () => dir,
+				complete: async (choice, prompt) => {
+					asked.model = choice;
+					asked.prompt = prompt;
+					return "Fix the crash on resize\n\nIt crashes.\n\nLabels: Bug, docs";
+				},
+				git: createGitService(),
+			});
+			return { asked, draft: text.issueDraft("p1", input) };
+		};
+
+		it("drafts with Generated text's model and the repository's templates", async () => {
+			mkdirSync(join(dir, ".github/ISSUE_TEMPLATE"), { recursive: true });
+			write(".github/ISSUE_TEMPLATE/bug.md", "## Steps\n");
+			const { asked, draft } = drafted({});
+			await expect(draft).resolves.toEqual({
+				title: "Fix the crash on resize",
+				body: "It crashes.",
+				labels: ["bug"],
+			});
+			expect(asked.model).toEqual({ provider: "fake", model: "global" });
+			expect(asked.prompt).toContain("Global prompt");
+			expect(asked.prompt).toContain("### .github/ISSUE_TEMPLATE/bug.md");
+		});
+
+		it("takes the project's model and prompt, and leaves templates out when it says so", async () => {
+			mkdirSync(join(dir, ".github/ISSUE_TEMPLATE"), { recursive: true });
+			write(".github/ISSUE_TEMPLATE/bug.md", "## Steps\n");
+			const { asked, draft } = drafted({
+				"issue.model": { provider: "claude", model: "haiku" },
+				"issue.prompt": "Project prompt",
+				"issue.templates": false,
+			});
+			await draft;
+			expect(asked.model).toEqual({ provider: "claude", model: "haiku" });
+			expect(asked.prompt).toContain("Project prompt");
+			expect(asked.prompt).not.toContain("Global prompt");
+			expect(asked.prompt).not.toContain("ISSUE_TEMPLATE");
+		});
+
+		it("asks for a model when neither the project nor Settings has one", async () => {
+			const text = createGeneratedText({
+				settings: () => ({}),
+				projectPath: () => dir,
+				complete: async () => "",
+				git: createGitService(),
+			});
+			await expect(text.issueDraft("p1", input)).rejects.toThrow(
+				"Pick a model for issues",
+			);
+		});
+	});
+});
+
+describe("readIssueTemplates", () => {
+	let dir = "";
+	beforeEach(() => {
+		dir = mkdtempSync(join(tmpdir(), "yaa-templates-"));
+	});
+	afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+	it("reads GitHub's and GitLab's templates, without GitHub's chooser config", async () => {
+		mkdirSync(join(dir, ".github/ISSUE_TEMPLATE/nested"), { recursive: true });
+		mkdirSync(join(dir, ".gitlab/issue_templates"), { recursive: true });
+		writeFileSync(join(dir, ".github/ISSUE_TEMPLATE/feature.yml"), "name: F\n");
+		writeFileSync(join(dir, ".github/ISSUE_TEMPLATE/bug.md"), "Bug\n");
+		writeFileSync(join(dir, ".github/ISSUE_TEMPLATE/config.yml"), "x\n");
+		writeFileSync(join(dir, ".github/ISSUE_TEMPLATE/notes.txt"), "x\n");
+		writeFileSync(join(dir, ".gitlab/issue_templates/Default.md"), "GL\n");
+		await expect(readIssueTemplates(dir)).resolves.toEqual([
+			{ path: ".github/ISSUE_TEMPLATE/bug.md", text: "Bug\n" },
+			{ path: ".github/ISSUE_TEMPLATE/feature.yml", text: "name: F\n" },
+			{ path: ".gitlab/issue_templates/Default.md", text: "GL\n" },
+		]);
+	});
+
+	it("gives none for a repository without templates", async () => {
+		await expect(readIssueTemplates(dir)).resolves.toEqual([]);
+	});
+});
+
+describe("issuePrompt", () => {
+	it("puts the note, quote, labels, similar issues and templates below the instructions, then the reply's format", () => {
+		const prompt = issuePrompt("Write it", {
+			note: "crash",
+			quote: "> log",
+			labels: ["bug"],
+			similar: [{ key: "#204", title: "Crash on start" }],
+			templates: [{ path: "t.md", text: "## Steps" }],
+		});
+		expect(prompt).toMatch(
+			/^Write it\n\n## Note\ncrash\n\n## Quote\n> log\n\n## Labels of the repository\nbug\n\n## Similar open issues\n#204 Crash on start\n\n## Issue templates[^\n]*\n### t\.md\n## Steps\n\n## Reply format\n/,
+		);
+	});
+
+	it("leaves out what is empty", () => {
+		const prompt = issuePrompt("Write it", {
+			note: "crash",
+			quote: "",
+			labels: [],
+			similar: [],
+			templates: [],
+		});
+		expect(prompt).not.toContain("## Quote");
+		expect(prompt).not.toContain("## Labels");
+		expect(prompt).not.toContain("## Issue templates");
+	});
+});
+
+describe("issueText", () => {
+	it("reads the title, the body and only the repository's labels", () => {
+		expect(
+			issueText(
+				"```markdown\n# Fix it\n\n## Problem\nIt breaks.\n\nLabels: `UI`, bug, wontfix, ui\n```",
+				["bug", "ui"],
+			),
+		).toEqual({
+			title: "Fix it",
+			body: "## Problem\nIt breaks.",
+			labels: ["ui", "bug"],
+		});
+	});
+
+	it("reads a reply without a labels line", () => {
+		expect(issueText("Fix it\n\nBody", ["bug"])).toEqual({
+			title: "Fix it",
+			body: "Body",
+			labels: [],
+		});
+		expect(issueText("Fix it\nLabels:", ["bug"])).toEqual({
+			title: "Fix it",
+			body: "",
+			labels: [],
+		});
 	});
 });

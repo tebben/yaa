@@ -1,14 +1,19 @@
 import type { ProjectConnectorConfig } from "@yaa/contracts/connectors";
+import { readIssueDrafting } from "@yaa/contracts/new-issue";
 import { coreSettings, type ModelChoice } from "@yaa/contracts/settings";
 import { readBranchNaming } from "@yaa/contracts/worktree-name";
 import * as z from "zod";
 import { readText } from "../files/file-operations.ts";
 import type { GitService } from "../git/git-service.ts";
+import { readIssueTemplates } from "./issue-templates.ts";
 import {
 	type BranchIssue,
 	branchPrompt,
 	commitPrompt,
 	generatedName,
+	type IssueInput,
+	issuePrompt,
+	issueText,
 	requestPrompt,
 	requestText,
 	reviewSummaryPrompt,
@@ -25,11 +30,15 @@ const settings = z.object(coreSettings).pick({
 	"generate.branchPrompt": true,
 	"generate.requestModel": true,
 	"generate.requestPrompt": true,
+	"generate.issueModel": true,
+	"generate.issuePrompt": true,
 });
 
 type Options = {
 	settings(): Record<string, unknown>;
 	projectConfig?: (project: string) => ProjectConnectorConfig;
+	// The project's main checkout, where its issue templates are read.
+	projectPath(project: string): string;
 	complete(choice: ModelChoice, prompt: string): Promise<string>;
 	git: Pick<GitService, "changes" | "diff" | "subjects" | "branchWork">;
 };
@@ -42,6 +51,7 @@ const unpicked = (task: string) =>
 export const createGeneratedText = ({
 	settings: values,
 	projectConfig,
+	projectPath,
 	complete,
 	git,
 }: Options) => {
@@ -99,6 +109,25 @@ export const createGeneratedText = ({
 			const choice = settings.parse(values())["generate.requestModel"];
 			if (choice === null) throw unpicked("change requests");
 			return unwrapReply(await complete(choice, reviewSummaryPrompt(report)));
+		},
+		// With the project's issue model and prompt, else Generated text's.
+		async issueDraft(project: string, input: Omit<IssueInput, "templates">) {
+			const drafting = readIssueDrafting(projectConfig?.(project).config ?? {});
+			const read = settings.parse(values());
+			const choice = drafting.model ?? read["generate.issueModel"];
+			if (choice === null) {
+				throw new Error(
+					"Pick a model for issues in project settings or Settings, under Generated text",
+				);
+			}
+			const templates = drafting.templates
+				? await readIssueTemplates(projectPath(project))
+				: [];
+			const prompt = issuePrompt(
+				drafting.prompt ?? read["generate.issuePrompt"],
+				{ ...input, templates },
+			);
+			return issueText(await complete(choice, prompt), input.labels);
 		},
 		async worktreeName(project: string, issue: BranchIssue, hint?: string) {
 			const naming = readBranchNaming(projectConfig?.(project).config ?? {});

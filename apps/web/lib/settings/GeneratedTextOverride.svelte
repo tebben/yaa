@@ -4,10 +4,11 @@ import type {
 	GenerateOverride,
 	GenerateTask,
 } from "@yaa/contracts/generate-override";
-import { type ModelChoice, modelChoice } from "@yaa/contracts/settings";
+import { modelChoice } from "@yaa/contracts/settings";
 import { IconButton, TextArea } from "@yaa/ui";
 import type { ProjectConnectors } from "../overview/index.ts";
 import type { AgentsController } from "./agents.svelte.ts";
+import type { GeneratedDefault } from "./generated-defaults.ts";
 import ModelControl from "./ModelControl.svelte";
 
 // A project's model and prompt for one generated text, over the ones in
@@ -19,8 +20,7 @@ let {
 	task,
 	name,
 	override,
-	globalModel,
-	globalPrompt,
+	defaults,
 	modelHelp,
 	promptHelp,
 	disabled = false,
@@ -32,17 +32,16 @@ let {
 	// What the text is, as it starts a label: "Branch name".
 	name: string;
 	override: GenerateOverride;
-	globalModel: ModelChoice | null;
-	globalPrompt: string;
+	defaults: GeneratedDefault;
 	modelHelp: string;
 	promptHelp: string;
 	disabled?: boolean;
 } = $props();
 
 const modelPlaceholder = $derived(
-	globalModel === null
+	defaults.model === null
 		? "Default (none in Generated text)"
-		: `Default (${globalModel.model})`,
+		: `Default (${defaults.model.model})`,
 );
 </script>
 
@@ -100,7 +99,7 @@ const modelPlaceholder = $derived(
 	</div>
 	<TextArea
 		value={override.prompt ?? ""}
-		placeholder={globalPrompt}
+		placeholder={defaults.prompt}
 		aria-label={`${name} prompt`}
 		{disabled}
 		onchange={(event) =>

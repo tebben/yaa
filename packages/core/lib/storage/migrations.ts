@@ -285,4 +285,11 @@ export const migrations: Migrations = [
 	// kept when the worktree is removed (docs/decisions/0115-git-flow-after-a-merge.md).
 	`ALTER TABLE worktrees ADD COLUMN request TEXT;
 	ALTER TABLE removed_worktrees ADD COLUMN request TEXT;`,
+	// 26: each project's unsent New issue and the fields its last created
+	// issue used, as JSON (docs/decisions/0118-new-issue.md).
+	`CREATE TABLE new_issues (
+		project_id TEXT PRIMARY KEY REFERENCES projects (id) ON DELETE CASCADE,
+		unsent TEXT,
+		remembered TEXT
+	) STRICT;`,
 ];

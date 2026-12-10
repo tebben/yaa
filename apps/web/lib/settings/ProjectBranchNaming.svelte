@@ -1,10 +1,10 @@
 <script lang="ts">
-import type { ModelChoice } from "@yaa/contracts/settings";
 import type { ProjectBranchNaming } from "@yaa/contracts/worktree-name";
 import { Switch } from "@yaa/ui";
 import type { ProjectConnectors } from "../overview/index.ts";
 import type { AgentsController } from "./agents.svelte.ts";
 import GeneratedTextOverride from "./GeneratedTextOverride.svelte";
+import type { GeneratedDefault } from "./generated-defaults.ts";
 
 // Per-project automatic branch naming from issue tracker tickets, with
 // optional model and prompt overrides over Settings → Generated text.
@@ -13,15 +13,13 @@ let {
 	connectors,
 	agents,
 	branchName,
-	globalModel,
-	globalPrompt,
+	defaults,
 }: {
 	project: string;
 	connectors: ProjectConnectors;
 	agents: AgentsController;
 	branchName: ProjectBranchNaming;
-	globalModel: ModelChoice | null;
-	globalPrompt: string;
+	defaults: GeneratedDefault;
 } = $props();
 </script>
 
@@ -51,8 +49,7 @@ let {
 			task="branchName"
 			name="Branch name"
 			override={branchName}
-			{globalModel}
-			{globalPrompt}
+			{defaults}
 			modelHelp="Agent model for branch names. Leave unset to use Generated text."
 			promptHelp="Instructions for naming a branch from an issue. Leave empty to use Generated text."
 			disabled={!branchName.auto}

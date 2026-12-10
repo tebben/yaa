@@ -7,6 +7,7 @@ import {
 	createContextStore,
 	createEventLog,
 	createMenuStore,
+	createNewIssueStore,
 	createOverviewStore,
 	createPlaceStore,
 	createPluginAppStore,
@@ -440,6 +441,50 @@ describe("project connector store", () => {
 			issueTracker: null,
 			config: {},
 		});
+	});
+});
+
+describe("new issue store", () => {
+	it("keeps one unsent issue and the remembered fields per project, until the project goes", () => {
+		const db = openDatabase(":memory:");
+		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0)");
+		const store = createNewIssueStore(db);
+		expect(store.get("p")).toEqual({ unsent: null, remembered: null });
+		store.keep("p", {
+			title: "Crash",
+			body: "",
+			note: null,
+			quote: "",
+			labels: ["bug"],
+			assignee: null,
+			fields: { issuetype: "10003" },
+		});
+		store.remember("p", {
+			labels: ["ui"],
+			assignee: "ana",
+			fields: { project: "APP" },
+		});
+		expect(store.get("p")).toEqual({
+			unsent: {
+				title: "Crash",
+				body: "",
+				note: null,
+				quote: "",
+				labels: ["bug"],
+				assignee: null,
+				fields: { issuetype: "10003" },
+			},
+			remembered: {
+				labels: ["ui"],
+				assignee: "ana",
+				fields: { project: "APP" },
+			},
+		});
+		store.keep("p", null);
+		expect(store.get("p").unsent).toBeNull();
+		expect(store.get("p").remembered?.assignee).toBe("ana");
+		db.exec("DELETE FROM projects WHERE id = 'p'");
+		expect(store.get("p")).toEqual({ unsent: null, remembered: null });
 	});
 });
 

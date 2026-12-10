@@ -53,6 +53,7 @@ describe("choices", () => {
 			method: "merge",
 			target: undefined,
 			branchName: { auto: false, model: undefined, prompt: undefined },
+			issueDrafting: { model: undefined, prompt: undefined, templates: true },
 		});
 	});
 
@@ -66,6 +67,7 @@ describe("choices", () => {
 			method: "squash",
 			target: "develop",
 			branchName: { auto: false, model: undefined, prompt: undefined },
+			issueDrafting: { model: undefined, prompt: undefined, templates: true },
 		});
 		expect(
 			readChoices(withChoice(chosen, { kind: "target", branch: undefined }))
@@ -99,6 +101,26 @@ describe("choices", () => {
 			{ kind: "prompt", task: "branchName", text: "   " },
 		);
 		expect(reset.config).toEqual({});
+	});
+
+	it("stores the issue drafting overrides, with templates on unless switched off", () => {
+		expect(readChoices(config).issueDrafting).toEqual({
+			model: undefined,
+			prompt: undefined,
+			templates: true,
+		});
+		const off = withChoice(
+			withChoice(config, { kind: "issueTemplates", enabled: false }),
+			{ kind: "prompt", task: "issue", text: "Short issues" },
+		);
+		expect(off.config).toEqual({
+			"issue.templates": false,
+			"issue.prompt": "Short issues",
+		});
+		expect(readChoices(off).issueDrafting.templates).toBe(false);
+		expect(
+			withChoice(off, { kind: "issueTemplates", enabled: true }).config,
+		).toEqual({ "issue.prompt": "Short issues" });
 	});
 
 	it("keeps what a tracker asks of the project under its id, and drops blank text", () => {

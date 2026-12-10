@@ -57,6 +57,7 @@
 		"./connectors": "./connectors.ts",
 		"./source-control": "./source-control.ts",
 		"./issue-tracker": "./issue-tracker.ts",
+		"./new-issue": "./new-issue.ts",
 		"./jira": "./jira.ts",
 		"./connector-protocol": "./connector-protocol.ts"
 	},

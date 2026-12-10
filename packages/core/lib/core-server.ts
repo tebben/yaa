@@ -18,6 +18,7 @@ import type { WorktreeWatches } from "./files/worktree-watches.ts";
 import type { GeneratedText } from "./generate/generated-text.ts";
 import type { GitRequestHandlers } from "./git/git-requests.ts";
 import type { RecentLogs } from "./log/recent-logs.ts";
+import { createNewIssueRequests } from "./new-issue/new-issue-requests.ts";
 import type { PluginManager } from "./plugins/plugins.ts";
 import { createProjectRequests } from "./projects/project-requests.ts";
 import type { Projects } from "./projects/projects.ts";
@@ -29,6 +30,7 @@ import type { AppSettings } from "./settings/app-settings.ts";
 import type { SettingsFile } from "./settings/watch-settings-file.ts";
 import type { StateTracker } from "./state/state-tracker.ts";
 import type { MenuStore } from "./storage/menu-store.ts";
+import type { NewIssueStore } from "./storage/new-issue-store.ts";
 import type { OverviewStore } from "./storage/overview-store.ts";
 import type { PlaceStore } from "./storage/place-store.ts";
 import type { PluginAppStore } from "./storage/plugin-app-store.ts";
@@ -62,7 +64,11 @@ export type CoreServerOptions = {
 	agentInspector: AgentInspector;
 	annotations: Annotations;
 	reviews: Reviews;
-	generate: Pick<GeneratedText, "worktreeName" | "reviewSummary">;
+	generate: Pick<
+		GeneratedText,
+		"worktreeName" | "reviewSummary" | "issueDraft"
+	>;
+	newIssues: NewIssueStore;
 	projects: Projects;
 	worktrees: Worktrees;
 	states: StateTracker;
@@ -99,6 +105,7 @@ export const createCoreServer = ({
 	annotations,
 	reviews,
 	generate,
+	newIssues,
 	projects,
 	worktrees,
 	states,
@@ -138,6 +145,7 @@ export const createCoreServer = ({
 			...gitRequests,
 			...createUsageRequests(usage, prices),
 			...createConnectorRequests(connectors),
+			...createNewIssueRequests(newIssues, generate),
 			"logs.recent": () => recentLogs.list(),
 			"logs.write": ({ level, message }) => {
 				rendererLog[level](message);

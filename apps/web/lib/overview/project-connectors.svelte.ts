@@ -132,6 +132,8 @@ export const createProjectConnectors = ({
 			}),
 		setBranchAuto: (id: string, enabled: boolean) =>
 			change(id, { kind: "branchAuto", enabled }),
+		setIssueTemplates: (id: string, enabled: boolean) =>
+			change(id, { kind: "issueTemplates", enabled }),
 		setModel: (id: string, task: GenerateTask, model: ModelChoice | null) =>
 			change(id, { kind: "model", task, model }),
 		setPrompt: (id: string, task: GenerateTask, text: string) =>

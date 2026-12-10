@@ -26,6 +26,10 @@ export {
 } from "./lib/storage/migrate.ts";
 export { migrations } from "./lib/storage/migrations.ts";
 export {
+	createNewIssueStore,
+	type NewIssueStore,
+} from "./lib/storage/new-issue-store.ts";
+export {
 	createOverviewStore,
 	type OverviewStore,
 } from "./lib/storage/overview-store.ts";

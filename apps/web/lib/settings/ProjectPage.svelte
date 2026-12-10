@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { ModelChoice } from "@yaa/contracts/settings";
+import type { GenerateTask } from "@yaa/contracts/generate-override";
 import { mergeMethod } from "@yaa/contracts/source-control";
 import { type Option, Select, TextField } from "@yaa/ui";
 import type { Snippet } from "svelte";
@@ -10,23 +10,24 @@ import {
 } from "../overview/connector-choices.ts";
 import type { ProjectConnectors } from "../overview/index.ts";
 import type { AgentsController } from "./agents.svelte.ts";
+import type { GeneratedDefault } from "./generated-defaults.ts";
 import ProjectBranchNaming from "./ProjectBranchNaming.svelte";
+import ProjectIssueDrafting from "./ProjectIssueDrafting.svelte";
 
 // What one project chooses for itself: where its issues are, how its
-// pull or merge requests are merged and against which branch, and whether
-// worktrees from issues auto-generate branch names (docs/spec/04-connectors.md).
+// pull or merge requests are merged and against which branch, whether
+// worktrees from issues auto-generate branch names, and how New issue drafts
+// (docs/spec/04-connectors.md).
 let {
 	project,
 	connectors,
 	agents,
-	globalBranchModel,
-	globalBranchPrompt,
+	defaults,
 }: {
 	project: string;
 	connectors: ProjectConnectors;
 	agents: AgentsController;
-	globalBranchModel: ModelChoice | null;
-	globalBranchPrompt: string;
+	defaults: Record<GenerateTask, GeneratedDefault>;
 } = $props();
 
 const config = $derived(connectors.config(project));
@@ -148,8 +149,14 @@ const targets = $derived<Option[]>([
 		{connectors}
 		{agents}
 		branchName={choices.branchName}
-		globalModel={globalBranchModel}
-		globalPrompt={globalBranchPrompt}
+		defaults={defaults.branchName}
+	/>
+	<ProjectIssueDrafting
+		{project}
+		{connectors}
+		{agents}
+		drafting={choices.issueDrafting}
+		defaults={defaults.issue}
 	/>
 {:else}
 	<p class="text-text-muted">Reading the project's settings…</p>

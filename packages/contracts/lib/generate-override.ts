@@ -3,7 +3,7 @@ import { type ModelChoice, modelChoice } from "./settings/setting-spec.ts";
 // The generated texts whose model and prompt a project can choose over
 // Settings → Generated text (docs/spec/05-agents-chat.md), by the prefix of
 // their keys in the project's config.
-export type GenerateTask = "branchName";
+export type GenerateTask = "branchName" | "issue";
 
 export type GenerateOverride = {
 	model: ModelChoice | undefined;
