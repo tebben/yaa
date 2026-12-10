@@ -79,10 +79,11 @@ describe("choices", () => {
 	it("stores per-project auto branch naming and model or prompt overrides", () => {
 		const enabled = withChoice(
 			withChoice(withChoice(config, { kind: "branchAuto", enabled: true }), {
-				kind: "branchModel",
+				kind: "model",
+				task: "branchName",
 				model: { provider: "claude", model: "sonnet" },
 			}),
-			{ kind: "branchPrompt", text: "Use feat/<key>-<slug>" },
+			{ kind: "prompt", task: "branchName", text: "Use feat/<key>-<slug>" },
 		);
 		expect(readChoices(enabled).branchName).toEqual({
 			auto: true,
@@ -91,10 +92,11 @@ describe("choices", () => {
 		});
 		const reset = withChoice(
 			withChoice(withChoice(enabled, { kind: "branchAuto", enabled: false }), {
-				kind: "branchModel",
+				kind: "model",
+				task: "branchName",
 				model: null,
 			}),
-			{ kind: "branchPrompt", text: "   " },
+			{ kind: "prompt", task: "branchName", text: "   " },
 		);
 		expect(reset.config).toEqual({});
 	});

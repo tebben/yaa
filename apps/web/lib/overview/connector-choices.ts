@@ -1,4 +1,8 @@
 import type { ProjectConnectorConfig } from "@yaa/contracts/connectors";
+import {
+	type GenerateTask,
+	generateKey,
+} from "@yaa/contracts/generate-override";
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type { ModelChoice } from "@yaa/contracts/settings";
 import { type MergeMethod, mergeMethod } from "@yaa/contracts/source-control";
@@ -70,8 +74,8 @@ export const withChoice = (
 		| { kind: "target"; branch: string | undefined }
 		| { kind: "field"; name: string; text: string }
 		| { kind: "branchAuto"; enabled: boolean }
-		| { kind: "branchModel"; model: ModelChoice | null }
-		| { kind: "branchPrompt"; text: string },
+		| { kind: "model"; task: GenerateTask; model: ModelChoice | null }
+		| { kind: "prompt"; task: GenerateTask; text: string },
 ): ProjectConnectorConfig => {
 	if (choice.kind === "tracker") {
 		return { ...config, issueTracker: choice.connector };
@@ -88,12 +92,14 @@ export const withChoice = (
 	} else if (choice.kind === "branchAuto") {
 		if (choice.enabled) next["branchName.auto"] = true;
 		else delete next["branchName.auto"];
-	} else if (choice.kind === "branchModel") {
-		if (choice.model === null) delete next["branchName.model"];
-		else next["branchName.model"] = choice.model;
-	} else if (choice.kind === "branchPrompt") {
-		if (choice.text.trim() === "") delete next["branchName.prompt"];
-		else next["branchName.prompt"] = choice.text;
+	} else if (choice.kind === "model") {
+		const key = generateKey(choice.task, "model");
+		if (choice.model === null) delete next[key];
+		else next[key] = choice.model;
+	} else if (choice.kind === "prompt") {
+		const key = generateKey(choice.task, "prompt");
+		if (choice.text.trim() === "") delete next[key];
+		else next[key] = choice.text;
 	} else if (choice.branch === undefined) {
 		delete next["targetBranch"];
 	} else {

@@ -1,4 +1,7 @@
-import { type ModelChoice, modelChoice } from "./settings/setting-spec.ts";
+import {
+	type GenerateOverride,
+	readGenerateOverride,
+} from "./generate-override.ts";
 
 // Branch naming for new worktrees (docs/spec/02-worktrees.md): user-typed
 // branch names are validated verbatim without templates, and per-project
@@ -8,11 +11,7 @@ export type WorktreeName =
 	| { branch: string; folder: string }
 	| { problem: string };
 
-export type ProjectBranchNaming = {
-	auto: boolean;
-	model: ModelChoice | undefined;
-	prompt: string | undefined;
-};
+export type ProjectBranchNaming = GenerateOverride & { auto: boolean };
 
 // What git accepts as a branch name, narrowed to plain characters.
 const validBranch = (name: string) =>
@@ -33,13 +32,7 @@ export const branchName = (text: string): WorktreeName => {
 // Reads a project's automatic branch naming settings from its stored config.
 export const readBranchNaming = (
 	config: Readonly<Record<string, unknown>>,
-): ProjectBranchNaming => {
-	const model = modelChoice.safeParse(config["branchName.model"]);
-	const prompt = config["branchName.prompt"];
-	return {
-		auto: config["branchName.auto"] === true,
-		model: model.success ? model.data : undefined,
-		prompt:
-			typeof prompt === "string" && prompt.trim() !== "" ? prompt : undefined,
-	};
-};
+): ProjectBranchNaming => ({
+	auto: config["branchName.auto"] === true,
+	...readGenerateOverride(config, "branchName"),
+});

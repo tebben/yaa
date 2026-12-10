@@ -44,6 +44,7 @@
 		"./views": "./views.ts",
 		"./permission-modes": "./permission-modes.ts",
 		"./worktree-name": "./worktree-name.ts",
+		"./generate-override": "./generate-override.ts",
 		"./worktree-state": "./worktree-state.ts",
 		"./worktree-steps": "./worktree-steps.ts",
 		"./worktree-files": "./worktree-files.ts",
