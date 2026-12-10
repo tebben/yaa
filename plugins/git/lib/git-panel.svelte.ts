@@ -36,11 +36,17 @@ const SHOWN_ORDER: readonly Section[] = [
 export const createGitPanel = (panel: PanelContext) => {
 	// Undefined until core has answered once.
 	let changes = $state.raw<GitChange[]>();
+	// Why the last action failed, until the next one starts.
 	let problem = $state<string>();
 	const fail = (reason: string) => {
 		problem = reason;
 	};
-	const unread = (error: unknown) => fail(errorMessage(error));
+	const failed = (error: unknown) => fail(errorMessage(error));
+	// Why the panel may not show what is there, until the next read.
+	let readProblem = $state<string>();
+	const unread = (error: unknown) => {
+		readProblem = errorMessage(error);
+	};
 	let message = $state("");
 	let messageDirty = false;
 	let messageTimer: ReturnType<typeof setTimeout> | undefined;
@@ -49,7 +55,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		messageTimer = undefined;
 		panel.storage
 			.set("commitMessage", message === "" ? undefined : message)
-			.catch(unread);
+			.catch(failed);
 	};
 	const setMessage = (next: string, immediate = false) => {
 		message = next;
@@ -85,7 +91,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			(error: unknown) => `Not updating on changes: ${errorMessage(error)}`,
 		);
 		changes = await panel.git.changes();
-		problem = unwatched;
+		readProblem = unwatched;
 	}, unread);
 	// Apart from the changes, which staging waits for and this takes longer
 	// than.
@@ -414,7 +420,7 @@ export const createGitPanel = (panel: PanelContext) => {
 	const toggleTree = () => {
 		tree = !tree;
 		treeDirty = true;
-		panel.storage.set("tree", tree).catch(unread);
+		panel.storage.set("tree", tree).catch(failed);
 	};
 
 	// A question about the focused file, typed in the palette, for the
@@ -461,7 +467,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			if (at !== undefined) act(at.row, at.section);
 		};
 	const copy = (text: string) => {
-		panel.copy(text).catch(unread);
+		panel.copy(text).catch(failed);
 	};
 
 	const commands: Record<string, () => void> = {
@@ -602,7 +608,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		},
 		generate: () => void generate(),
 		get problem() {
-			return problem ?? repo.problem;
+			return problem ?? readProblem ?? repo.problem;
 		},
 		// Staging goes on while a fetch or push does.
 		get busy() {

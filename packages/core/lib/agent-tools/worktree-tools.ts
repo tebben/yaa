@@ -316,10 +316,7 @@ export const createWorktreeTools = ({
 				},
 				async ({ refresh }) => {
 					if (refresh) resetCache();
-					const caller =
-						context.sessionId === undefined
-							? undefined
-							: sessionInfo(context.sessionId);
+					const caller = sessionInfo(context.sessionId);
 					const lines: string[] = [];
 					if (caller !== undefined) {
 						const modelDisplay = formatModelDisplay(
@@ -414,7 +411,6 @@ export const createWorktreeTools = ({
 				},
 				async (input) => {
 					if (
-						context.sessionId !== undefined &&
 						spawnedChats.has(context.sessionId) &&
 						(sessionInfo(context.sessionId)?.promptCount ?? 0) <= 1
 					) {
@@ -423,10 +419,7 @@ export const createWorktreeTools = ({
 						);
 					}
 
-					const callerInfo =
-						context.sessionId === undefined
-							? undefined
-							: sessionInfo(context.sessionId);
+					const callerInfo = sessionInfo(context.sessionId);
 
 					let resolved: Extract<ResolvedTarget, { ok: true }> | undefined;
 					if (input.prompt !== undefined) {

@@ -1,10 +1,10 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { UpdateState } from "@yaa/contracts/updates";
 import { updateNotice } from "../../update-notice.ts";
-import type { CoreClient } from "../core-connection.ts";
+import type { CoreConnection } from "../core-connection.ts";
 
 type UpdatesOptions = {
-	client: CoreClient;
+	core: CoreConnection;
 	report(message: string): void;
 	// Whether an agent is at work in any worktree.
 	working(): boolean;
@@ -12,7 +12,11 @@ type UpdatesOptions = {
 
 // The app's own updates as core knows them, and the two things the user can
 // do about them.
-export const createUpdates = ({ client, report, working }: UpdatesOptions) => {
+export const createUpdates = ({
+	core: { client, onRestart },
+	report,
+	working,
+}: UpdatesOptions) => {
 	let state = $state<UpdateState>({ kind: "unavailable" });
 	let asked = $state(false);
 	let confirming = $state(false);
@@ -22,9 +26,15 @@ export const createUpdates = ({ client, report, working }: UpdatesOptions) => {
 		state = next.state;
 		if (state.kind !== "ready") confirming = false;
 	});
-	client.request("updates.get", {}).then((result) => {
-		state = result.state;
-	}, failed);
+	// Read at start and again from a restarted core, whose changes while it
+	// was down sent no events.
+	const read = () => {
+		client.request("updates.get", {}).then((result) => {
+			state = result.state;
+		}, failed);
+	};
+	read();
+	onRestart(read);
 
 	return {
 		get ready() {

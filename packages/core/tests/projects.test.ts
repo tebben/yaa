@@ -12,10 +12,18 @@ import {
 
 // A git where /repo, and any folder under it, is one repository with
 // default branch main, a local branch `feature` and origin's `main` and
-// `fix`; anything else is no repository. Shared commands are recorded, and
-// one that names a folder in `failing` fails.
+// `fix`; anything else is no repository. Shared and remote commands are
+// recorded in order, and one that names a folder in `failing` fails.
 const fakeGit = (failing: readonly string[] = []) => {
 	const shared: string[] = [];
+	const record = async (repo: string, args: readonly string[]) => {
+		const line = [repo, ...args].join(" ");
+		shared.push(line);
+		if (failing.some((word) => args.includes(word))) {
+			throw new Error(`cannot ${args[0]}`);
+		}
+		return "";
+	};
 	return {
 		shared,
 		git: {
@@ -43,13 +51,9 @@ const fakeGit = (failing: readonly string[] = []) => {
 				branch === "feature"
 					? { remote: "origin", branch: "feature" }
 					: undefined,
-			async shared(repo: string, args: readonly string[]) {
-				const line = [repo, ...args].join(" ");
-				shared.push(line);
-				if (failing.some((word) => args.includes(word))) {
-					throw new Error(`cannot ${args[0]}`);
-				}
-				return "";
+			shared: record,
+			async remote(repo: string, args: readonly string[]) {
+				await record(repo, args);
 			},
 		},
 	};
@@ -152,6 +156,9 @@ describe("projects", () => {
 		await projects.add("/repo");
 		await worktrees.create({ project: "id1", branch: "wt-1", base: "main" });
 		expect(setup({ db }).projects.list()).toHaveLength(1);
+		const [listed] = projects.list().flatMap((project) => project.worktrees);
+		expect(listed).toBeDefined();
+		expect(projects.worktree(listed?.id ?? "")).toEqual(listed);
 		let changes = 0;
 		projects.onChange(() => {
 			changes += 1;
@@ -159,6 +166,7 @@ describe("projects", () => {
 		projects.remove("id1");
 		projects.remove("id1");
 		expect(projects.list()).toEqual([]);
+		expect(projects.worktree(listed?.id ?? "")).toBeUndefined();
 		expect(changes).toBe(1);
 		expect(db.prepare("SELECT count(*) AS n FROM worktrees").get()).toEqual({
 			n: 0,
@@ -341,6 +349,9 @@ describe("worktrees", () => {
 						);
 					}
 					return "";
+				},
+				remote: async (dir, args) => {
+					shared.push(`${dir} ${args.join(" ")}`);
 				},
 				status: async () => ({
 					branch: "feature",

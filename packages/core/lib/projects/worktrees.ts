@@ -71,7 +71,13 @@ type WorktreesOptions = {
 	db: DatabaseSync;
 	git: Pick<
 		GitService,
-		"shared" | "status" | "branches" | "unpushed" | "upstream" | "commitOf"
+		| "shared"
+		| "remote"
+		| "status"
+		| "branches"
+		| "unpushed"
+		| "upstream"
+		| "commitOf"
 	>;
 	settings(): Pick<CoreSettings, "worktree.directory">;
 	steps: Pick<StepsRunner, "setup" | "teardown" | "stop">;
@@ -276,7 +282,7 @@ export const createWorktrees = ({
 					// possible; if it has local commits, diverged, or is checked out
 					// elsewhere, keep it as-is.
 					await git
-						.shared(repo.path, [
+						.remote(repo.path, [
 							"fetch",
 							"--quiet",
 							"origin",
@@ -284,7 +290,7 @@ export const createWorktrees = ({
 						])
 						.catch(() => undefined);
 				} else {
-					await git.shared(repo.path, [
+					await git.remote(repo.path, [
 						"fetch",
 						"--quiet",
 						"origin",
@@ -300,7 +306,7 @@ export const createWorktrees = ({
 				/already (?:used by worktree|checked out)/i.test(result.problem)
 			) {
 				try {
-					await git.shared(repo.path, ["fetch", "--quiet", "origin", ref]);
+					await git.remote(repo.path, ["fetch", "--quiet", "origin", ref]);
 				} catch (error) {
 					return { problem: errorMessage(error) };
 				}
@@ -402,7 +408,7 @@ export const createWorktrees = ({
 					found.branch,
 				]);
 				if (action === "deleteRemote" && upstream !== undefined) {
-					await git.shared(repo.path, [
+					await git.remote(repo.path, [
 						"push",
 						upstream.remote,
 						"--delete",
