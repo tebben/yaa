@@ -14,6 +14,7 @@ import {
 	type Absence,
 	absenceOf,
 	createFreshIssue,
+	createStoredValue,
 	worktreeOfIssue,
 } from "@yaa/ui";
 import {
@@ -42,7 +43,6 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 	let scope = $state.raw<JiraScope | undefined>();
 	let snapshot = $state.raw<TypedCacheSnapshot<Listed>>();
 	let project = $state.raw<ProjectSnapshot>();
-	let view = $state<View>("list");
 	let filter = $state<TicketFilter>({ query: "" });
 	let hidden = $state.raw<ReadonlySet<string> | undefined>();
 	let problem = $state<string>();
@@ -51,6 +51,12 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 	const fail = (reason: unknown) => {
 		problem = reason instanceof Error ? reason.message : String(reason);
 	};
+	const view = createStoredValue<View>(panel.storage, VIEW_KEY, {
+		initial: "list",
+		parse: (stored) =>
+			stored === "list" || stored === "board" ? stored : undefined,
+		failed: fail,
+	});
 	const fresh = createFreshIssue(panel.newIssue);
 
 	// Reads the tickets again, from the tracker and scope now chosen.
@@ -89,9 +95,6 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 	panel.project.watch((next) => {
 		project = next;
 	});
-	panel.storage.get(VIEW_KEY).then((saved) => {
-		if (saved === "board") view = "board";
-	}, fail);
 
 	const tickets = $derived(snapshot?.data?.issues ?? []);
 	const people = $derived(assignees(tickets));
@@ -161,11 +164,10 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 
 	return {
 		get view() {
-			return view;
+			return view.value;
 		},
 		setView(next: string) {
-			view = next === "board" ? "board" : "list";
-			panel.storage.set(VIEW_KEY, view).catch(fail);
+			view.value = next === "board" ? "board" : "list";
 		},
 		get filter() {
 			return filter;

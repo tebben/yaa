@@ -48,6 +48,7 @@ export { default as StageLine } from "./lib/StageLine.svelte";
 export { default as Switch } from "./lib/Switch.svelte";
 export { type NumberRange, stepNumber } from "./lib/step-number.ts";
 export { createStoredDraft } from "./lib/stored-draft.svelte.ts";
+export { createStoredValue } from "./lib/stored-value.svelte.ts";
 export { default as TabClose } from "./lib/TabClose.svelte";
 export { default as TabStrip } from "./lib/TabStrip.svelte";
 export { default as TextArea } from "./lib/TextArea.svelte";
@@ -55,5 +56,10 @@ export { default as TextField } from "./lib/TextField.svelte";
 export { default as TooltipButton } from "./lib/TooltipButton.svelte";
 export { default as TooltipProvider } from "./lib/TooltipProvider.svelte";
 export type { Tab } from "./lib/tab.ts";
+export {
+	createTrackedIssue,
+	type IssueEntry,
+	type TrackedIssue,
+} from "./lib/tracked-issue.svelte.ts";
 export { default as ViewButton } from "./lib/ViewButton.svelte";
 export { default as VisibilityChip } from "./lib/VisibilityChip.svelte";

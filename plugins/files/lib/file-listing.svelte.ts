@@ -1,7 +1,7 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { DirEntry } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { coalesce } from "@yaa/ui";
+import { coalesce, createStoredValue } from "@yaa/ui";
 import { buildTree, type Listing } from "./file-tree.ts";
 
 // A worktree's files as the backend last listed them, kept up to date.
@@ -9,12 +9,19 @@ export const createFileListing = ({ git, files, storage }: PanelContext) => {
 	let listing = $state.raw<Listing>();
 	// The entries of the lazy folders opened so far.
 	let loaded = $state.raw<ReadonlyMap<string, readonly DirEntry[]>>(new Map());
-	let showIgnored = $state(false);
-	let showIgnoredDirty = false;
 	// Why the list may be wrong or out of date, until the next read.
 	let problem = $state<string>();
 	// Why the last thing the panel tried failed, until it tries the next.
 	let failure = $state<string>();
+	const report = (error: unknown) => {
+		failure = errorMessage(error);
+	};
+	const showIgnored = createStoredValue(storage, "showIgnored", {
+		initial: false,
+		parse: (stored) => (stored === true ? true : undefined),
+		format: (value) => value || undefined,
+		failed: report,
+	});
 	const tree = $derived(listing && buildTree(listing, loaded));
 
 	const read = async () => {
@@ -26,7 +33,7 @@ export const createFileListing = ({ git, files, storage }: PanelContext) => {
 		const [listed, changes, ignored] = await Promise.all([
 			git.files(),
 			git.changes(),
-			showIgnored ? git.ignored() : [],
+			showIgnored.value ? git.ignored() : [],
 		]);
 		const next = { ...listed, changes, ignored };
 		// A folder that is gone since it was opened drops out.
@@ -54,15 +61,7 @@ export const createFileListing = ({ git, files, storage }: PanelContext) => {
 	});
 
 	const watching = files.watch(() => void refresh());
-	void storage
-		.get("showIgnored")
-		.then(
-			(stored) => {
-				if (!showIgnoredDirty && stored === true) showIgnored = true;
-			},
-			() => undefined,
-		)
-		.then(() => refresh());
+	void showIgnored.read.then(() => refresh());
 
 	return {
 		// Undefined until the first listing arrives.
@@ -73,21 +72,15 @@ export const createFileListing = ({ git, files, storage }: PanelContext) => {
 			return failure ?? problem;
 		},
 		get showIgnored() {
-			return showIgnored;
+			return showIgnored.value;
 		},
 		toggleIgnored() {
-			showIgnored = !showIgnored;
-			showIgnoredDirty = true;
-			void storage
-				.set("showIgnored", showIgnored || undefined)
-				.catch(() => undefined);
+			showIgnored.value = !showIgnored.value;
 			void refresh();
 		},
 		refresh,
 		// Shows why something the panel tried failed.
-		report(error: unknown) {
-			failure = errorMessage(error);
-		},
+		report,
 		// Reads a lazy folder that is being opened.
 		async load(path: string) {
 			failure = undefined;

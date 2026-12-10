@@ -76,6 +76,31 @@ export class ConnectorError extends Error {
 	}
 }
 
+// The sign-in state from the hosts a host's CLI reports: connected as the
+// account of `preferred` when signed in there, else of the first host signed
+// in; signed out, with `how` to sign in, when none is.
+export const hostsAuthStatus = (
+	hosts: readonly ConnectorHost[],
+	{ preferred, how }: { preferred: string; how: string },
+): ConnectorAuthStatus => {
+	const connected =
+		hosts.find(
+			(entry) => entry.host === preferred && entry.state === "connected",
+		) ?? hosts.find((entry) => entry.state === "connected");
+	if (connected === undefined) {
+		return {
+			state: "signed-out",
+			how,
+			...(hosts.length > 0 ? { hosts: [...hosts] } : {}),
+		};
+	}
+	return {
+		state: "connected",
+		...(connected.account === undefined ? {} : { account: connected.account }),
+		hosts: [...hosts],
+	};
+};
+
 export const connectorCallResult = z.discriminatedUnion("ok", [
 	z.object({ ok: z.literal(true), result: z.unknown() }),
 	z.object({

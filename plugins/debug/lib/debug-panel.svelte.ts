@@ -2,6 +2,7 @@ import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { LogRecord } from "@yaa/contracts/log";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { createStoredValue } from "@yaa/ui";
 import { onDestroy } from "svelte";
 import {
 	type FilterChoice,
@@ -11,6 +12,7 @@ import {
 	levelChoices,
 	matches,
 	sourceChoices,
+	storedFilter,
 	worktreeChoices,
 } from "../log-filter.ts";
 
@@ -29,8 +31,6 @@ type LogScroller = {
 // component sets up.
 export const createDebugPanel = (panel: PanelContext) => {
 	let records = $state.raw<readonly LogRecord[]>([]);
-	let filter = $state.raw<LogFilter>(initialFilter);
-	let filterDirty = false;
 	let scroller: LogScroller | undefined;
 
 	panel.list({
@@ -60,36 +60,14 @@ export const createDebugPanel = (panel: PanelContext) => {
 			return true;
 		},
 	});
-	void panel.storage.get("filter").then(
-		(stored) => {
-			if (
-				filterDirty ||
-				typeof stored !== "object" ||
-				stored === null ||
-				Array.isArray(stored)
-			) {
-				return;
-			}
-			const field = (name: string) =>
-				name in stored
-					? Object.entries(stored).find(([key]) => key === name)?.[1]
-					: undefined;
-			const level = levelChoices.find(({ value }) => value === field("level"));
-			const source = sourceChoices.find(
-				({ value }) => value === field("source"),
-			);
-			const worktree = worktreeChoices.find(
-				({ value }) => value === field("worktree"),
-			);
-			filter = {
-				level: level?.value ?? initialFilter.level,
-				source: source?.value ?? initialFilter.source,
-				worktree: worktree?.value ?? initialFilter.worktree,
-			};
-		},
-		() => undefined,
-	);
 	let failure = $state<string>();
+	const filter = createStoredValue(panel.storage, "filter", {
+		initial: initialFilter,
+		parse: storedFilter,
+		failed: (error) => {
+			failure = errorMessage(error);
+		},
+	});
 	let waiting: LogRecord[] = [];
 	let frame: number | undefined;
 
@@ -112,7 +90,9 @@ export const createDebugPanel = (panel: PanelContext) => {
 	});
 
 	const shown = $derived(
-		records.filter((record) => matches(record, filter, panel.worktree.id)),
+		records.filter((record) =>
+			matches(record, filter.value, panel.worktree.id),
+		),
 	);
 
 	const pick = <K extends keyof LogFilter>(
@@ -127,15 +107,13 @@ export const createDebugPanel = (panel: PanelContext) => {
 				fuzzyMatch(query, choices, ({ label }) => label).map((choice) => ({
 					id: String(choice.value),
 					label: choice.label,
-					...(choice.value === filter[key] ? { detail: "current" } : {}),
+					...(choice.value === filter.value[key] ? { detail: "current" } : {}),
 				})),
 			empty: () => "No such filter",
 			accept(item) {
 				const chosen = choices.find(({ value }) => String(value) === item.id);
 				if (chosen !== undefined) {
-					filter = { ...filter, [key]: chosen.value };
-					filterDirty = true;
-					void panel.storage.set("filter", filter).catch(() => undefined);
+					filter.value = { ...filter.value, [key]: chosen.value };
 				}
 			},
 		});
@@ -158,9 +136,9 @@ export const createDebugPanel = (panel: PanelContext) => {
 		},
 		get labels() {
 			return {
-				level: labelOf(levelChoices, filter.level),
-				source: labelOf(sourceChoices, filter.source),
-				worktree: labelOf(worktreeChoices, filter.worktree),
+				level: labelOf(levelChoices, filter.value.level),
+				source: labelOf(sourceChoices, filter.value.source),
+				worktree: labelOf(worktreeChoices, filter.value.worktree),
 			};
 		},
 		pickers,

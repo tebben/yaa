@@ -2,7 +2,7 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { LogCommit, LogScope } from "@yaa/contracts/git";
 import type { GitChange } from "@yaa/contracts/worktree-files";
 import type { CheckoutContext } from "@yaa/plugin-api/ui";
-import { coalesce, registerCommands } from "@yaa/ui";
+import { coalesce, createStoredValue, registerCommands } from "@yaa/ui";
 import { onDestroy } from "svelte";
 import { createCommitDetails } from "./commit-details.svelte.ts";
 import { commitPage } from "./commit-text.ts";
@@ -28,7 +28,6 @@ export const createGraphPanel = (
 	let commits = $state.raw<readonly LogCommit[]>();
 	let changes = $state.raw<readonly GitChange[]>([]);
 	let more = $state(false);
-	let scope = $state<LogScope>(defaultScope);
 	let limit = PAGE;
 	let unfolded = $state<string>();
 	let problem = $state<string>();
@@ -41,6 +40,12 @@ export const createGraphPanel = (
 	const fail = (reason: unknown) => {
 		problem = errorMessage(reason);
 	};
+	const scope = createStoredValue<LogScope>(panel.storage, "graphScope", {
+		initial: defaultScope,
+		parse: (stored) =>
+			stored === "all" || stored === "branch" ? stored : undefined,
+		failed: fail,
+	});
 	const details = createCommitDetails(panel, fail);
 	const card = createHoverCard(details.load);
 
@@ -50,7 +55,7 @@ export const createGraphPanel = (
 			(error: unknown) => `Not updating on changes: ${errorMessage(error)}`,
 		);
 		const [log, found, state] = await Promise.all([
-			panel.git.log(scope, limit),
+			panel.git.log(scope.value, limit),
 			panel.git.changes(),
 			panel.git.state(),
 		]);
@@ -68,10 +73,7 @@ export const createGraphPanel = (
 	}, fail);
 	const repo = createRepo(panel, refresh);
 	const watching = panel.files.watch(() => void refresh());
-	void panel.storage.get("graphScope").then((stored) => {
-		if (stored === "all" || stored === "branch") scope = stored;
-		return refresh();
-	}, fail);
+	void scope.read.then(() => refresh());
 
 	const head = $derived(commits?.find((commit) => commit.head)?.hash);
 	const entries = $derived<readonly GraphEntry[]>([
@@ -106,9 +108,8 @@ export const createGraphPanel = (
 		panel.copy(hash).catch(fail);
 	};
 	const toggleScope = () => {
-		scope = scope === "all" ? "branch" : "all";
+		scope.value = scope.value === "all" ? "branch" : "all";
 		limit = PAGE;
-		panel.storage.set("graphScope", scope).catch(fail);
 		void refresh();
 	};
 
@@ -180,7 +181,7 @@ export const createGraphPanel = (
 			return unfolded;
 		},
 		get scope() {
-			return scope;
+			return scope.value;
 		},
 		get now() {
 			return now;

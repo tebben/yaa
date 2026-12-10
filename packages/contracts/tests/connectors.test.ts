@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
 	ConnectorError,
+	type ConnectorHost,
 	connectorAuthStatus,
 	connectorCallResult,
 	connectorReport,
+	hostsAuthStatus,
 } from "../connectors.ts";
 import { gitIssuesProtocol, issueTrackerProtocol } from "../issue-tracker.ts";
 import { jiraProtocol } from "../jira.ts";
@@ -159,5 +161,46 @@ describe("connector contracts", () => {
 			resultSchema(issueTrackerProtocol, "issues.get").parse(jiraDetail).issue
 				.key,
 		).toBe("PROJ-12");
+	});
+});
+
+describe("a CLI's hosts as a sign-in state", () => {
+	const how = "Sign in with `cli auth login`.";
+	const other: ConnectorHost = {
+		host: "git.example.com",
+		account: "me",
+		state: "connected",
+	};
+	const main: ConnectorHost = {
+		host: "github.com",
+		account: "you",
+		state: "connected",
+	};
+	const broken: ConnectorHost = {
+		host: "github.com",
+		state: "error",
+		problem: "expired",
+	};
+
+	it("is connected as the preferred host's account, else the first signed in", () => {
+		const hosts = [other, main];
+		expect(hostsAuthStatus(hosts, { preferred: "github.com", how })).toEqual({
+			state: "connected",
+			account: "you",
+			hosts,
+		});
+		expect(
+			hostsAuthStatus([other, broken], { preferred: "github.com", how }),
+		).toEqual({ state: "connected", account: "me", hosts: [other, broken] });
+	});
+
+	it("is signed out with how to sign in, keeping the hosts' problems", () => {
+		expect(hostsAuthStatus([], { preferred: "github.com", how })).toEqual({
+			state: "signed-out",
+			how,
+		});
+		const status = hostsAuthStatus([broken], { preferred: "github.com", how });
+		expect(status).toEqual({ state: "signed-out", how, hosts: [broken] });
+		expect(connectorAuthStatus.parse(status)).toEqual(status);
 	});
 });
