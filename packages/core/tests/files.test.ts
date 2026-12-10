@@ -302,4 +302,55 @@ describe("watchTree", () => {
 			watcher?.close();
 		}
 	});
+
+	it("asks git what it ignores only for folders it has not checked", async () => {
+		const gitDir = join(dir, "git");
+		await mkdir(gitDir);
+		let seen = () => {};
+		const next = () =>
+			new Promise<void>((resolve) => {
+				seen = resolve;
+			});
+		let asked = 0;
+		let watcher: TreeWatcher | undefined;
+		try {
+			watcher = await watchTree({
+				root,
+				gitDirs: { own: gitDir, common: gitDir },
+				ignored: async () => {
+					asked += 1;
+					return ["build/"];
+				},
+				onChange: () => seen(),
+				onError: (error) => {
+					throw error;
+				},
+			});
+			let change = next();
+			await mkdir(join(root, "src"));
+			await change;
+			change = next();
+			await writeFile(join(root, "src", "file"), "");
+			await change;
+			const before = asked;
+			change = next();
+			await writeFile(join(root, "src", "file"), "again");
+			await change;
+			expect(asked).toBe(before);
+			change = next();
+			await mkdir(join(root, "build"));
+			await change;
+			expect(asked).toBe(before + 1);
+			// What the ignored folder holds is not watched.
+			let late = false;
+			seen = () => {
+				late = true;
+			};
+			await writeFile(join(root, "build", "out"), "");
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			expect(late).toBe(false);
+		} finally {
+			watcher?.close();
+		}
+	});
 });

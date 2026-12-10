@@ -22,6 +22,7 @@ import type {
 	PanelContext,
 	SessionNews,
 } from "@yaa/plugin-api/ui";
+import { coalesce } from "@yaa/ui";
 import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import {
@@ -62,6 +63,9 @@ type Publishing = {
 	picked: SvelteSet<string>;
 	verdict: PublishVerdict;
 	body: string;
+	// The body as the panel last drafted it from the plan: the body follows
+	// the plan until the user changes it.
+	drafted: string;
 	plan: PublishPlan | undefined;
 	posting: boolean;
 	generating: boolean;
@@ -148,10 +152,11 @@ export const createReviewPanel = (panel: PanelContext) => {
 		}
 	};
 
-	const readOrder = () =>
-		panel.git.branchChanges().then((changes) => {
-			fileOrder = changes.files.map(({ path }) => path);
-		}, fail);
+	// One at a time, so an older answer never lands after a newer one.
+	const readOrder = coalesce(async () => {
+		const changes = await panel.git.branchChanges();
+		fileOrder = changes.files.map(({ path }) => path);
+	}, fail);
 	// A command can run as the palette opens the panel, before either has
 	// answered.
 	const { promise: reviewRead, resolve: readReview } =
@@ -224,9 +229,15 @@ export const createReviewPanel = (panel: PanelContext) => {
 	void panel.agents.providers().then((found) => {
 		providers = found;
 	}, fail);
-	// Reviewers' comments come in as the panel opens.
+	// Reviewers' comments come in as the panel opens, and again once the
+	// request has new commits; other changes to the review leave them be.
+	const requestAt = $derived(
+		review?.request == null
+			? undefined
+			: `${review.request.number}@${review.request.headSha}`,
+	);
 	$effect(() => {
-		if (review?.request == null) return;
+		if (requestAt === undefined) return;
 		panel.review.syncComments().catch(fail);
 	});
 
@@ -612,16 +623,21 @@ export const createReviewPanel = (panel: PanelContext) => {
 					one.state === "dismissed"),
 		),
 	);
+	// Counts the plans asked for, so only the latest one's answer shows.
+	let plans = 0;
 	const replan = () => {
 		const form = publishing;
 		if (form === undefined) return;
+		const asked = ++plans;
 		panel.review.plan([...form.picked]).then((plan) => {
-			if (publishing !== form) return;
+			if (publishing !== form || asked !== plans) return;
 			form.plan = plan;
 			const summaryOnly = plan.summary.flatMap(
 				({ id }) => all.find((one) => one.id === id) ?? [],
 			);
-			if (review != null) form.body = publishBody(review, summaryOnly);
+			if (review == null || form.body !== form.drafted) return;
+			form.body = publishBody(review, summaryOnly);
+			form.drafted = form.body;
 		}, fail);
 	};
 	const openPublishing = () => {
@@ -640,6 +656,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 			),
 			verdict: "comment",
 			body: "",
+			drafted: "",
 			plan: undefined,
 			posting: false,
 			generating: false,
