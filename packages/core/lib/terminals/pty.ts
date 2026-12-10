@@ -26,6 +26,9 @@ export type Pty = {
 // it.
 export type Exit = { code: number; signal: number | undefined };
 
+// What node-pty's resize says of a pseudo-terminal that is closed.
+const CLOSED = /\b(ENOTTY|EBADF)\b/;
+
 export type SpawnPty = (
 	options: TerminalSize & {
 		shell: string;
@@ -57,7 +60,17 @@ export const spawnPty: SpawnPty = ({
 	let wrote = false;
 	return {
 		write: (data) => child.write(data),
-		resize: ({ cols, rows }) => child.resize(cols, rows),
+		resize({ cols, rows }) {
+			try {
+				child.resize(cols, rows);
+			} catch (error) {
+				// node-pty reports an ended program a moment after its
+				// pseudo-terminal closes, and in between it cannot be sized:
+				// nothing is left to size.
+				if (!(error instanceof Error && CLOSED.test(error.message)))
+					throw error;
+			}
+		},
 		pause: () => child.pause(),
 		resume: () => child.resume(),
 		kill: () => child.kill(),
