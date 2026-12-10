@@ -13,7 +13,7 @@ Updating a spec:
 1. A change that alters behaviour updates the spec file in the same commit. Code and spec never disagree on the main branch.
 2. Edit the file that owns the topic (index in `docs/README.md`). Do not repeat a fact in a second file. Link to another file by its path, for example `see 02-worktrees.md`, never by a section name alone.
 3. Mark the status of anything not settled: `(proposed)`, `(open, see docs/decisions/open-questions.md)` or `(unverified)`. Unverified claims about third-party packages, APIs or versions name the spike or check that will verify them.
-4. Do not change something a decision file records as decided. Propose the change to the user; if they agree, write a new decision file that supersedes the old one, then edit the spec.
+4. Do not change something a decision file records as decided without the user's agreement. Once they agree, edit that decision file in place so it states the current choice, move the old choice to its Rejected line with the reason (add the line if the file has none), then edit the spec. Do not write a new decision file that supersedes the old one.
 5. Do not add features that are not in the spec or plan. Ask first.
 
 Adding a spec file:
