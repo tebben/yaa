@@ -44,15 +44,18 @@ export const createClient = <P extends ProtocolDefinition>(
 	let nextId = 0;
 	const pending = new Map<number, Pending>();
 	const queued: z.infer<typeof requestMessage>[] = [];
-	const listeners = new Map<string, Set<(payload: unknown) => void>>();
+	// Each subscribed event's listeners, by event so each gets its payload's
+	// type, and what parses a payload once and hands it to them.
+	const listeners: {
+		[E in EventName<P>]?: Set<(payload: PayloadOut<P, E>) => void>;
+	} = {};
+	const deliver = new Map<string, (payload: unknown) => void>();
 
 	const receive = (raw: unknown): void => {
 		// The server is ours: a malformed message is a bug, so it throws.
 		const message = serverMessage.parse(raw);
 		if (message.kind === "event") {
-			for (const listener of listeners.get(message.event) ?? []) {
-				listener(message.payload);
-			}
+			deliver.get(message.event)?.(message.payload);
 			return;
 		}
 		const request = pending.get(message.id);
@@ -102,26 +105,34 @@ export const createClient = <P extends ProtocolDefinition>(
 		},
 
 		subscribe(event, listener) {
-			const schema = eventSchema(protocol, event);
-			// Parsed per subscription so the listener gets the schema's type.
-			const wrapped = (payload: unknown) => {
-				const parsed = safeParse(schema, payload);
-				// The server is ours: a payload that breaks its schema is a bug.
-				if (!parsed.success) throw parsed.error;
-				listener(parsed.data);
-			};
-			let eventListeners = listeners.get(event);
+			let eventListeners = listeners[event];
 			if (eventListeners === undefined) {
-				eventListeners = new Set();
-				listeners.set(event, eventListeners);
+				const created = new Set<
+					(payload: PayloadOut<P, typeof event>) => void
+				>();
+				const schema = eventSchema(protocol, event);
+				deliver.set(event, (payload) => {
+					const parsed = safeParse(schema, payload);
+					// The server is ours: a payload that breaks its schema is a bug.
+					if (!parsed.success) throw parsed.error;
+					for (const each of created) each(parsed.data);
+				});
+				listeners[event] = created;
+				eventListeners = created;
 				port?.postMessage({ kind: "subscribe", event });
 			}
-			eventListeners.add(wrapped);
+			// Its own function, so the same listener can subscribe twice.
+			const subscribed = (payload: PayloadOut<P, typeof event>) =>
+				listener(payload);
+			eventListeners.add(subscribed);
 			return {
 				dispose() {
-					const current = listeners.get(event);
-					if (current?.delete(wrapped) !== true || current.size > 0) return;
-					listeners.delete(event);
+					const current = listeners[event];
+					if (current?.delete(subscribed) !== true || current.size > 0) {
+						return;
+					}
+					delete listeners[event];
+					deliver.delete(event);
 					port?.postMessage({ kind: "unsubscribe", event });
 				},
 			};
@@ -131,7 +142,7 @@ export const createClient = <P extends ProtocolDefinition>(
 			port = next;
 			next.onMessage(receive);
 			next.onClose(() => lose(next));
-			for (const event of listeners.keys()) {
+			for (const event of deliver.keys()) {
 				next.postMessage({ kind: "subscribe", event });
 			}
 			for (const message of queued.splice(0)) next.postMessage(message);
