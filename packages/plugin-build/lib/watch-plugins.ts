@@ -1,6 +1,6 @@
 import { type FSWatcher, watch } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { errorMessage } from "@yaa/contracts/errors";
 import {
 	type PluginManifest,
@@ -16,11 +16,13 @@ import {
 import {
 	AGENT_SOURCE,
 	BACKEND_SOURCE,
+	chunksDir,
 	iconFiles,
 	nodeBuildOptions,
 	type PlannedWrite,
 	planNodeWrites,
 	planUiWrites,
+	pruneChunks,
 	uiBuildOptions,
 	writeIfChanged,
 } from "./build-plugin.ts";
@@ -119,11 +121,13 @@ const outputPathsOf = (
 	pluginDir: string,
 	manifest: PluginManifest,
 ): Set<string> =>
-	new Set(
-		[manifest.main, manifest.ui, manifest.styles, manifest.agent]
+	new Set([
+		...[manifest.main, manifest.ui, manifest.styles, manifest.agent]
 			.filter((path): path is string => path !== undefined)
 			.map((path) => resolve(pluginDir, path)),
-	);
+		// The UI's chunks, as a folder: their names change with every build.
+		...(manifest.ui === undefined ? [] : [chunksDir(pluginDir, manifest.ui)]),
+	]);
 
 const folderExists = async (path: string): Promise<boolean> => {
 	try {
@@ -199,7 +203,7 @@ export const startPluginWatcher: StartPluginWatcher = async ({
 				state.dir,
 				out,
 				styles === "" ? undefined : styles,
-				files,
+				result,
 			);
 		}
 		return planNodeWrites(state.dir, key, files);
@@ -323,6 +327,9 @@ export const startPluginWatcher: StartPluginWatcher = async ({
 			agentWrites === undefined ? false : writeIfChanged(agentWrites),
 			uiWrites === undefined ? false : writeIfChanged(uiWrites),
 		]);
+		if (uiWrites !== undefined && manifest.ui !== undefined) {
+			await pruneChunks(state.dir, manifest.ui, uiWrites);
+		}
 
 		const icons = new Set(
 			iconFiles(manifest).map((path) => resolve(state.dir, path)),
@@ -348,7 +355,13 @@ export const startPluginWatcher: StartPluginWatcher = async ({
 		changedPath: string | null,
 	) => {
 		if (state.closed || closed) return;
-		if (changedPath !== null && state.outputPaths.has(changedPath)) return;
+		if (
+			changedPath !== null &&
+			(state.outputPaths.has(changedPath) ||
+				state.outputPaths.has(dirname(changedPath)))
+		) {
+			return;
+		}
 		state.dirty.add(changedPath);
 		clearTimeout(state.timer);
 		state.timer = setTimeout(() => {

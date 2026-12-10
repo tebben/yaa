@@ -22,7 +22,7 @@ await Promise.all(
 		const manifest = await buildPlugin(dir);
 		const target = join(outDir, "plugins", basename(dir));
 		await Promise.all(
-			builtFiles(manifest).map((file) =>
+			(await builtFiles(dir, manifest)).map((file) =>
 				cp(join(dir, file), join(target, file)),
 			),
 		);

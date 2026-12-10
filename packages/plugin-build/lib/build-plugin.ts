@@ -1,11 +1,23 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, extname, join } from "node:path";
+import {
+	mkdir,
+	readdir,
+	readFile,
+	rename,
+	rm,
+	writeFile,
+} from "node:fs/promises";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import {
 	type PluginManifest,
 	pluginManifest,
 } from "@yaa/contracts/plugin-manifest";
 import { svelteVersionExport } from "@yaa/contracts/plugin-ui";
-import { type BuildOptions, build, type OutputFile } from "esbuild";
+import {
+	type BuildOptions,
+	type BuildResult,
+	build,
+	type OutputFile,
+} from "esbuild";
 import { VERSION } from "svelte/compiler";
 import { sharedModulesPlugin } from "./shared-modules-plugin.ts";
 import { createSveltePlugin } from "./svelte-plugin.ts";
@@ -15,6 +27,12 @@ import { workerPlugin } from "./worker-plugin.ts";
 export const BACKEND_SOURCE = "main.ts";
 export const AGENT_SOURCE = "agent.ts";
 export const UI_SOURCE = "ui.ts";
+// The folder beside the UI module that its chunks are written to.
+export const CHUNKS = "chunks";
+
+// Where a UI module's chunks go, in the plugin folder.
+export const chunksDir = (dir: string, out: string): string =>
+	join(dir, dirname(out), CHUNKS);
 
 export const readManifest = async (dir: string): Promise<PluginManifest> =>
 	pluginManifest.parse(
@@ -75,6 +93,11 @@ export const uiBuildOptions = (
 	outdir: join(dir, dirname(out)),
 	bundle: true,
 	format: "esm",
+	// What the UI imports with `import()` loads when it is first needed, from
+	// a chunk beside the module. A chunk's name carries its content's hash, so
+	// a rebuilt one has a new URL and no cache serves the old.
+	splitting: true,
+	chunkNames: `${CHUNKS}/[name]-[hash]`,
 	platform: "browser",
 	target: "esnext",
 	write: false,
@@ -89,16 +112,41 @@ export const uiBuildOptions = (
 
 export type PlannedWrite = { path: string; contents: Uint8Array };
 
-// Extracts the JS and optional CSS writes from a UI build result.
+// Extracts the writes of a UI build result: the module, its optional CSS and
+// its chunks.
 export const planUiWrites = (
 	dir: string,
 	out: string,
 	styles: string | undefined,
-	outputFiles: readonly OutputFile[],
+	{ outputFiles = [], metafile }: Pick<BuildResult, "outputFiles" | "metafile">,
 ): PlannedWrite[] => {
-	const css = outputFiles.find(({ path }) => extname(path) === ".css");
-	const js = outputFiles.find(({ path }) => extname(path) === ".js");
+	const inChunks = ({ path }: OutputFile) =>
+		dirname(path) === chunksDir(dir, out);
+	const chunks = outputFiles.filter(inChunks);
+	const own = outputFiles.filter((file) => !inChunks(file));
+	const css = own.find(({ path }) => extname(path) === ".css");
+	const js = own.find(({ path }) => extname(path) === ".js");
 	if (js === undefined) throw new Error("The UI build produced no module");
+	// The CSS sources an output was made from, by output path.
+	const sources = new Map(
+		Object.entries(metafile?.outputs ?? {}).map(([path, output]) => [
+			resolve(path),
+			Object.keys(output.inputs),
+		]),
+	);
+	const inUiCss = new Set(css === undefined ? [] : sources.get(css.path));
+	// A chunk's CSS is never loaded, as the app loads the UI's one CSS file.
+	// It is left out when that file has all of it already, as when a lazy
+	// module imports what the UI imports too; other styles fail the build.
+	const chunkCss = chunks.filter(({ path }) => extname(path) === ".css");
+	const unloaded = chunkCss.filter(({ path }) =>
+		(sources.get(path) ?? [path]).some((source) => !inUiCss.has(source)),
+	);
+	if (unloaded.length > 0) {
+		throw new Error(
+			`A module the UI loads with import() has styles (${unloaded.map(({ path }) => basename(path)).join(", ")}); import it statically`,
+		);
+	}
 	if (css !== undefined && styles === undefined) {
 		throw new Error(
 			'The UI module has styles; declare their file in plugin.json, for example "styles": "dist/ui.css"',
@@ -113,7 +161,35 @@ export const planUiWrites = (
 			contents: css?.contents ?? new Uint8Array(),
 		});
 	}
+	for (const { path, contents } of chunks) {
+		if (extname(path) === ".js") writes.push({ path, contents });
+	}
 	return writes;
+};
+
+// The files in a chunks folder; none when a UI has never had chunks.
+const chunkNames = (folder: string): Promise<string[]> =>
+	readdir(folder).catch((error: unknown) => {
+		if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+			return [];
+		}
+		throw error;
+	});
+
+// Removes the chunks an earlier build wrote that `writes` no longer has.
+export const pruneChunks = async (
+	dir: string,
+	out: string,
+	writes: readonly PlannedWrite[],
+): Promise<void> => {
+	const folder = chunksDir(dir, out);
+	const kept = new Set(writes.map(({ path }) => path));
+	await Promise.all(
+		(await chunkNames(folder))
+			.map((name) => join(folder, name))
+			.filter((path) => !kept.has(path))
+			.map((path) => rm(path, { force: true })),
+	);
 };
 
 export const planNodeWrites = (
@@ -176,9 +252,9 @@ const buildUi = async (
 		...uiBuildOptions(dir, out),
 		logLevel: "warning",
 	});
-	await writeIfChanged(
-		planUiWrites(dir, out, styles, result.outputFiles ?? []),
-	);
+	const writes = planUiWrites(dir, out, styles, result);
+	await writeIfChanged(writes);
+	await pruneChunks(dir, out, writes);
 };
 
 // Builds a plugin folder's backend, UI and agent modules to the paths its
@@ -224,10 +300,23 @@ export const iconFiles = ({ contributes }: PluginManifest): string[] => {
 
 // The files a built plugin needs at run time, relative to its folder: what
 // the build copies into the app.
-export const builtFiles = (manifest: PluginManifest): string[] => [
-	"plugin.json",
-	...[manifest.main, manifest.ui, manifest.styles, manifest.agent].flatMap(
-		(path) => (path === undefined ? [] : [path]),
-	),
-	...iconFiles(manifest),
-];
+export const builtFiles = async (
+	dir: string,
+	manifest: PluginManifest,
+): Promise<string[]> => {
+	const { ui } = manifest;
+	const chunks =
+		ui === undefined
+			? []
+			: (await chunkNames(chunksDir(dir, ui))).map((name) =>
+					join(dirname(ui), CHUNKS, name),
+				);
+	return [
+		"plugin.json",
+		...[manifest.main, ui, manifest.styles, manifest.agent].flatMap((path) =>
+			path === undefined ? [] : [path],
+		),
+		...chunks,
+		...iconFiles(manifest),
+	];
+};
