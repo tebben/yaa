@@ -4,7 +4,7 @@ import {
 } from "@yaa/contracts/agent-events";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { registerCommands } from "@yaa/ui";
-import { editField, park } from "@yaa/ui/focus";
+import { editField, park, watchParked } from "@yaa/ui/focus";
 import { onDestroy } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import type { Session } from "./sessions.svelte.ts";
@@ -147,6 +147,9 @@ export const createComposer = ({
 	// The next input to mount takes focus.
 	let wanted = false;
 	let focused = $state(false);
+	// Whether the prompt is parked: the suggestions show only while it is
+	// being edited.
+	let parked = $state(false);
 	// The draft whose suggestions Escape dismissed.
 	let dismissed = $state<string>();
 	let selected = $state(0);
@@ -163,7 +166,7 @@ export const createComposer = ({
 	// The issue the worktree was started from, which `@issue` attaches.
 	const issue = $derived(panel.worktree.issue);
 	const suggestions = $derived<readonly Suggestion[]>(
-		draft.text === dismissed
+		parked || draft.text === dismissed
 			? []
 			: mention !== undefined
 				? [
@@ -397,9 +400,14 @@ export const createComposer = ({
 			input = node;
 			if (wanted) node.focus();
 			wanted = false;
+			const unwatch = watchParked(node, (now) => {
+				parked = now;
+			});
 			return () => {
+				unwatch();
 				input = undefined;
 				focused = false;
+				parked = false;
 			};
 		},
 		focused(has: boolean) {

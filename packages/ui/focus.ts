@@ -36,4 +36,5 @@ export {
 	isTextField,
 	park,
 	unpark,
+	watchParked,
 } from "./lib/focus/text-field.ts";
