@@ -18,6 +18,10 @@ export {
 	type SessionInfo,
 	type StartConfig,
 } from "./lib/agents/agent-sessions.ts";
+export type {
+	AvailableProvider,
+	ModelOption,
+} from "./lib/agents/match-model.ts";
 export { claudeActivity } from "./lib/agents/normalize-claude.ts";
 export {
 	type NormalizedQuestion,
@@ -33,10 +37,8 @@ export {
 	type ThinkingIntent,
 } from "./lib/agents/resolve-effort.ts";
 export {
-	type AvailableProvider,
 	type CallerAgent,
 	type DisconnectedProvider,
-	type ModelOption,
 	mentionsProvider,
 	type ResolvedTarget,
 	resolveAgentTarget,
