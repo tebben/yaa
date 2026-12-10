@@ -3,9 +3,11 @@ import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import type { SVGAttributes } from "svelte/elements";
 
 // A worktree's state as a glyph, which differs by shape as well as colour
-// (docs/design/ui.md): a turning arc, a dot in a ring, a plain dot, an
-// alert, a check and a small open ring. It takes its colour from the text colour around it.
-// Under way, it pulses; a running one under way shows as an open ring.
+// (docs/design/ui.md): a turning arc, a dot in a ring, a plain dot, a filled
+// alert, a filled check and a small open ring. It takes its colour from the
+// text colour around it; the filled ones cut their mark out, so it shows on
+// any background. Under way, it pulses; a running one under way shows as an
+// open ring.
 let {
 	state,
 	busy = false,
@@ -16,6 +18,8 @@ let {
 	busy?: boolean;
 } & SVGAttributes<SVGSVGElement> = $props();
 const shape = $derived(state === "running" && busy ? "idle" : state);
+const id = $props.id();
+const cut = `${id}-cut`;
 </script>
 
 <svg
@@ -44,14 +48,25 @@ const shape = $derived(state === "running" && busy ? "idle" : state);
 		<circle cx="6" cy="6" r="4.5" stroke-width="1.25" />
 	{:else if shape === "unread"}
 		<circle cx="6" cy="6" r="3" fill="currentColor" stroke="none" />
-	{:else if shape === "error"}
-		<circle cx="6" cy="6" r="4.75" stroke-width="1.25" />
-		<path d="M6 3.5v3" />
-		<path d="M6 8.5h.01" />
-	{:else if shape === "done"}
-		<path d="M2.5 6.5l2.5 2.5l4.5-5.5" />
+	{:else if shape === "error" || shape === "done"}
+		<mask id={cut}>
+			<rect width="12" height="12" fill="white" stroke="none" />
+			{#if shape === "error"}
+				<path d="M6 3.5v2.75M6 8.5h.01" stroke="black" />
+			{:else}
+				<path d="M3.75 6.1l1.5 1.5l3-3.35" stroke="black" />
+			{/if}
+		</mask>
+		<circle
+			cx="6"
+			cy="6"
+			r="5.25"
+			fill="currentColor"
+			stroke="none"
+			mask="url(#{cut})"
+		/>
 	{:else}
-		<circle cx="6" cy="6" r="3" />
+		<circle cx="6" cy="6" r="2.25" />
 	{/if}
 </svg>
 

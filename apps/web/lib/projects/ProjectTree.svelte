@@ -15,7 +15,7 @@ import SettledList from "./SettledList.svelte";
 import WorktreeRow from "./WorktreeRow.svelte";
 import type { WorktreesController } from "./worktrees.svelte.ts";
 
-// Projects with their worktrees, drawn as a branch graph (docs/design/ui.md).
+// Projects with their worktrees under an indent guide (docs/design/ui.md).
 // Hover actions are for the mouse; the palette reaches the same by key, and
 // each project and worktree has a context menu.
 let {
@@ -102,17 +102,17 @@ const place = $derived(projects.place);
 			</div>
 			{#if expanded}
 				<ul>
-					{#each worktrees as worktree, index (worktree.id)}
+					{#each worktrees as worktree (worktree.id)}
 						{@const main = worktree.index === 0}
 						<WorktreeRow
 							branch={worktree.branch}
 							menu={menu.worktree(project.id, worktree.id, main)}
 							title="{worktree.path}, YAA_WORKTREE_INDEX={worktree.index}"
 							{main}
-							last={index === worktrees.length - 1 && pending.length === 0}
 							selected={place?.worktree === worktree.id}
 							busy={actions.isFinishing(worktree.id)}
 							state={projects.stateOf(worktree.id)}
+							age={projects.ageOf(worktree.id)}
 							badge={badgeOf(project.id, worktree)}
 							issue={worktree.issue}
 							onselect={() =>
@@ -122,12 +122,11 @@ const place = $derived(projects.place);
 								: () => actions.finish(project.id, worktree.id)}
 						/>
 					{/each}
-					{#each pending as item, index (item)}
+					{#each pending as item (item)}
 						<WorktreeRow
 							branch={item.branch}
 							title="Creating {item.branch}"
 							main={false}
-							last={index === pending.length - 1}
 							selected={false}
 							busy
 						/>
