@@ -10,7 +10,7 @@
 	"scripts": {
 		"lint": "biome check . && node scripts/check-suppressions.ts",
 		"format": "biome check --write .",
-		"typecheck": "tsc -p . && tsc -p tsconfig.preload.json && svelte-check --tsconfig ./tsconfig.web.json",
+		"typecheck": "node scripts/typecheck.ts",
 		"dev": "pnpm --filter @yaa/desktop dev",
 		"app": "pnpm --filter @yaa/desktop app",
 		"test": "pnpm -r --filter '!yaa' test",
