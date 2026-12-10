@@ -40,7 +40,7 @@ const anchor = {
 // (docs/spec/14-review.md, Tools the agent gets).
 export const reviewTools = (reviews: Reviews): ToolPart => ({
 	instructions: INSTRUCTIONS,
-	register(server, { worktree }) {
+	register(server, { worktree, sessionId: chat }) {
 		if (!reviews.has(worktree)) return;
 		const { tools } = reviews;
 		const done = (what: string) => text(what);
@@ -95,7 +95,7 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 				}),
 			},
 			async (input) => {
-				const added = await tools.addFinding(worktree, input);
+				const added = await tools.addFinding(worktree, chat, input);
 				return done(`Added finding ${annotationRef(added)}.`);
 			},
 		);
@@ -121,7 +121,7 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 				}),
 			},
 			async (update) => {
-				await tools.updateFinding(worktree, update);
+				await tools.updateFinding(worktree, chat, update);
 				return done(`Updated ${update.id}.`);
 			},
 		);
@@ -137,7 +137,7 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 				}),
 			},
 			async ({ id, text: reply }) => {
-				await tools.reply(worktree, id, reply);
+				await tools.reply(worktree, chat, id, reply);
 				return done(`Replied on ${id}.`);
 			},
 		);
@@ -159,7 +159,7 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 				}),
 			},
 			async ({ verdict, text: paragraph, found }) => {
-				tools.setSummary(worktree, {
+				tools.setSummary(worktree, chat, {
 					verdict,
 					text: paragraph,
 					...(found === undefined ? {} : { found }),

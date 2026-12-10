@@ -82,7 +82,12 @@ export const createConnectorCache = ({
 	newId = randomUUID,
 }: ConnectorCacheOptions) => {
 	const entries = new Map<string, CacheEntry>();
-	const subscriptions = new Map<string, CacheEntry>();
+	// Each watch's entry, with what stops waiting for its caller's connection
+	// to close.
+	const subscriptions = new Map<
+		string,
+		{ entry: CacheEntry; forget: () => void }
+	>();
 	const rateLimits = new Map<string, number>();
 	let closed = false;
 
@@ -125,9 +130,18 @@ export const createConnectorCache = ({
 		return entry;
 	};
 
+	// Polls a watched entry; one nobody watches is forgotten once a new watch
+	// would read it again anyway.
 	const schedule = (entry: CacheEntry) => {
 		clearTimer(entry);
-		if (closed || entry.watchers.size === 0) return;
+		if (closed) return;
+		if (entry.watchers.size === 0) {
+			const key = entryKey(entry.connector, entry.repository, entry.resource);
+			entry.timer = setTimeout(() => {
+				if (entries.get(key) === entry) entries.delete(key);
+			}, MIN_STALE_MS);
+			return;
+		}
 		const delay = nextPollDelay({
 			priority: effectivePriority(entry),
 			data: entry.snapshot.data,
@@ -273,21 +287,19 @@ export const createConnectorCache = ({
 
 		entry.inFlight = run.finally(() => {
 			entry.inFlight = undefined;
-			if (!closed && entry.watchers.size > 0) schedule(entry);
+			schedule(entry);
 		});
 		return entry.inFlight;
 	};
 
 	const unwatch = (subscriptionId: string) => {
-		const entry = subscriptions.get(subscriptionId);
-		if (entry === undefined) return;
+		const subscription = subscriptions.get(subscriptionId);
+		if (subscription === undefined) return;
+		const { entry, forget } = subscription;
 		subscriptions.delete(subscriptionId);
+		forget();
 		entry.watchers.delete(subscriptionId);
-		if (entry.watchers.size === 0) {
-			clearTimer(entry);
-		} else if (entry.inFlight === undefined) {
-			schedule(entry);
-		}
+		if (entry.inFlight === undefined) schedule(entry);
 	};
 
 	return {
@@ -298,8 +310,10 @@ export const createConnectorCache = ({
 			const entry = getOrCreate(spec);
 			const subscriptionId = newId();
 			entry.watchers.set(subscriptionId, spec.priority);
-			subscriptions.set(subscriptionId, entry);
-			caller?.onClose(() => unwatch(subscriptionId));
+			subscriptions.set(subscriptionId, {
+				entry,
+				forget: caller?.onClose(() => unwatch(subscriptionId)) ?? (() => {}),
+			});
 
 			const currentNow = now();
 			const limitedUntil = rateLimits.get(

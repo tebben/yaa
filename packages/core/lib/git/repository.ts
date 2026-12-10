@@ -34,15 +34,10 @@ export const createRepository = (run: RunGit): Repository => {
 		queue,
 		indexes,
 		mainCheckout,
+		// Asks whether HEAD names an object, which does not read the checkout.
 		unborn: async (dir) =>
-			(
-				await run(dir, [
-					"--no-optional-locks",
-					"status",
-					"--porcelain=v2",
-					"--branch",
-				])
-			).includes("# branch.oid (initial)"),
+			(await run(dir, ["cat-file", "--batch-check"], "HEAD\n")) ===
+			"HEAD missing\n",
 		async exclusive(dir, task) {
 			const repo = await mainCheckout(dir);
 			return queue.run(repo, () => indexes.run(dir, task));

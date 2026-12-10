@@ -300,7 +300,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			projectConnectors.trackerOf(project)?.issuePanels?.project,
 	});
 	const settings = createSettings({
-		client,
+		core,
 		manifests: plugins.manifests,
 		onManifestsChanged: plugins.onManifestsChanged,
 		report,
@@ -328,7 +328,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 	});
 	const projects = createProjects({
-		client,
+		core,
 		report,
 		clear,
 		log,
@@ -351,7 +351,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		markRead: (id) => worktrees.markRead(id),
 	});
 	const updates = createUpdates({
-		client,
+		core,
 		report,
 		working: () =>
 			projects.projects.some(({ worktrees }) =>
@@ -445,7 +445,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		return palette.open ? "palette" : undefined;
 	};
 	const commands = createCommands({
-		client,
+		core,
 		context,
 		topLayer,
 		typedInLayer: (layer, key, text) => {
