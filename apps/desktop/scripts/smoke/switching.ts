@@ -221,6 +221,8 @@ export const switchWithSwitcher = async (page: Connection, to: typeof MAIN) => {
 		page,
 		`!document.querySelector('[aria-label="Switch worktree"]') && ${HEADER}.textContent.includes(${JSON.stringify(to.branch)})`,
 	);
+	// Focus moves into the grid on screen, not to the page.
+	await waitFor(page, `(${DOCK}).contains(document.activeElement)`);
 };
 
 // After a restart the chat is back with its transcript, and its next prompt

@@ -735,10 +735,16 @@ export const navigateContainer = (
 		if (handled !== undefined) return handled;
 	}
 
-	const scroller = findScrollable(container, active, scrollEl);
-	const halfViewport = scroller?.clientHeight
-		? Math.floor(scroller.clientHeight / 2)
-		: FALLBACK_VIEWPORT;
+	// Found only when needed: looking for it may walk the whole container.
+	let found: { scroller: HTMLElement | undefined } | undefined;
+	const scrollerOf = () => {
+		found ??= { scroller: findScrollable(container, active, scrollEl) };
+		return found.scroller;
+	};
+	const halfViewport = () => {
+		const height = scrollerOf()?.clientHeight;
+		return height ? Math.floor(height / 2) : FALLBACK_VIEWPORT;
+	};
 
 	let targetIndex: number | undefined;
 	switch (action) {
@@ -783,11 +789,11 @@ export const navigateContainer = (
 			break;
 		case "halfPageDown":
 			if (orientation === "horizontal") return false;
-			targetIndex = stepHalfPage(rows, activeIndex, 1, halfViewport);
+			targetIndex = stepHalfPage(rows, activeIndex, 1, halfViewport());
 			break;
 		case "halfPageUp":
 			if (orientation === "horizontal") return false;
-			targetIndex = stepHalfPage(rows, activeIndex, -1, halfViewport);
+			targetIndex = stepHalfPage(rows, activeIndex, -1, halfViewport());
 			break;
 	}
 
@@ -798,15 +804,15 @@ export const navigateContainer = (
 	}
 
 	if (
-		scroller !== undefined &&
-		(action === "next" ||
-			action === "previous" ||
-			action === "first" ||
-			action === "last" ||
-			action === "halfPageDown" ||
-			action === "halfPageUp")
+		action === "next" ||
+		action === "previous" ||
+		action === "first" ||
+		action === "last" ||
+		action === "halfPageDown" ||
+		action === "halfPageUp"
 	) {
-		return applyScroll(scroller, action);
+		const scroller = scrollerOf();
+		return scroller !== undefined && applyScroll(scroller, action);
 	}
 	return false;
 };
