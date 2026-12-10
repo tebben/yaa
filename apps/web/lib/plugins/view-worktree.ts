@@ -24,9 +24,19 @@ export type ViewWorktree = {
 
 // What views ask core about their worktrees: git, files, search and the
 // plugin's storage. Core watches a worktree once, however many views listen.
+// The views of a worktree that is not on screen hear of its changes once it
+// is again, so an agent working in the background keeps no hidden panel
+// reading.
 export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 	const listeners = new Map<string, Set<() => void>>();
+	let shown: ReadonlySet<string> = new Set();
+	// Worktrees that changed while not on screen.
+	const missed = new Set<string>();
 	const changed = (worktree: string) => {
+		if (!shown.has(worktree)) {
+			if (listeners.has(worktree)) missed.add(worktree);
+			return;
+		}
 		for (const listener of listeners.get(worktree) ?? []) listener();
 	};
 	client.subscribe("files.changed", ({ worktree }) => changed(worktree));
@@ -60,6 +70,7 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 		const dispose = () => {
 			if (!watching.delete(entry) || watching.size > 0) return;
 			listeners.delete(worktree);
+			missed.delete(worktree);
 			client.request("files.unwatch", { worktree }).catch(() => {
 				// The core went away, and its watches with it.
 			});
@@ -73,7 +84,21 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 		return { dispose };
 	};
 
-	return ({ plugin, worktree, track }: ViewWorktreeOptions): ViewWorktree => {
+	// The worktrees whose views are on screen now.
+	const show = (worktrees: ReadonlySet<string>) => {
+		shown = worktrees;
+		for (const worktree of missed) {
+			if (!shown.has(worktree)) continue;
+			missed.delete(worktree);
+			changed(worktree);
+		}
+	};
+
+	const view = ({
+		plugin,
+		worktree,
+		track,
+	}: ViewWorktreeOptions): ViewWorktree => {
 		const at = { worktree };
 		return {
 			git: {
@@ -215,6 +240,8 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 			},
 		};
 	};
+
+	return { view, show };
 };
 
-export type ViewWorktrees = ReturnType<typeof createViewWorktrees>;
+export type ViewWorktrees = ReturnType<typeof createViewWorktrees>["view"];

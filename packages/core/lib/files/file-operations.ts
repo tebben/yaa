@@ -42,16 +42,22 @@ const nearestReal = async (path: string): Promise<string> => {
 
 const REFUSED: ReadonlySet<string> = new Set(["", ".", "..", ".git"]);
 
-// The absolute path of a path inside the worktree at `root`. Refused: one
-// that is not made of plain names, one in `.git`, and one whose folder a
-// link leads out of the worktree. The last name may itself be a link, which
-// is then what the caller moves or removes.
-const inside = async (root: string, path: string): Promise<string> => {
+// The names of a path in a worktree. Refused: one that is not made of plain
+// names, and one in `.git`.
+export const worktreePathNames = (path: string): string[] => {
 	const names = path.split("/");
 	if (names.some((name) => REFUSED.has(name.toLowerCase()))) {
 		throw new Error(`Not a path in the worktree: ${path}`);
 	}
-	const target = join(root, ...names);
+	return names;
+};
+
+// The absolute path of a path inside the worktree at `root`. Refused as
+// `worktreePathNames` refuses, and one whose folder a link leads out of the
+// worktree. The last name may itself be a link, which is then what the
+// caller moves or removes.
+const inside = async (root: string, path: string): Promise<string> => {
+	const target = join(root, ...worktreePathNames(path));
 	const real = await realpath(root);
 	const parent = await nearestReal(dirname(target));
 	if (parent !== real && !parent.startsWith(real + sep)) {
@@ -77,7 +83,7 @@ const fileInside = async (root: string, path: string): Promise<string> => {
 };
 
 // Larger files are not opened as text.
-const MAX_TEXT_BYTES = 10 * 1024 * 1024;
+export const MAX_TEXT_BYTES = 10 * 1024 * 1024;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 const versionOf = (bytes: Uint8Array) =>
@@ -93,12 +99,18 @@ const bytesOf = (path: string) =>
 // A byte order mark stays in the text, so writing it back keeps it.
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-const decode = (bytes: Uint8Array): string | undefined => {
-	if (bytes.includes(0)) return undefined;
+// A file's bytes as text with its version, or binary when they are not UTF-8
+// or hold a zero byte.
+export const textContent = (bytes: Uint8Array): FileContent => {
+	if (bytes.includes(0)) return { kind: "binary" };
 	try {
-		return utf8.decode(bytes);
+		return {
+			kind: "text",
+			text: utf8.decode(bytes),
+			version: versionOf(bytes),
+		};
 	} catch {
-		return undefined;
+		return { kind: "binary" };
 	}
 };
 
@@ -129,10 +141,7 @@ export const readText = async (
 	if (found.size > MAX_TEXT_BYTES) return { kind: "tooLarge" };
 	const bytes = await bytesOf(target);
 	if (bytes === null) return { kind: "missing" };
-	const text = decode(bytes);
-	return text === undefined
-		? { kind: "binary" }
-		: { kind: "text", text, version: versionOf(bytes) };
+	return textContent(bytes);
 };
 
 // Writes over the file at `version`, or makes it when `version` is null and
