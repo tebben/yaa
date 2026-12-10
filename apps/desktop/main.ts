@@ -188,11 +188,19 @@ app.whenReady().then(() => {
 		if (event.senderFrame !== event.sender.mainFrame) return;
 		givePort(core, event.sender);
 	});
-	app.on("will-quit", () => {
+	// Quitting waits for the core to end the agents and programs it started:
+	// an app that exits at once may take the core with it before it does.
+	let coreStopped = false;
+	app.on("will-quit", (event) => {
+		if (coreStopped) return;
+		event.preventDefault();
 		// Core first: it would see a host that went as a crash, and fail what
 		// waits on it, in its chats too.
-		core.stop();
-		pluginHost.stop();
+		void core.stop().then(() => {
+			coreStopped = true;
+			pluginHost.stop();
+			app.quit();
+		});
 	});
 
 	const window = openWindow({

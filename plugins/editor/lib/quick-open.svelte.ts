@@ -2,6 +2,7 @@ import { matchPaths } from "@yaa/commands/fuzzy-match";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { IgnoredFiles } from "@yaa/contracts/worktree-files";
 import type { OverlayContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { listedFiles } from "./quick-open-files.ts";
 import { type FileToggles, fileToggles, readStored } from "./stored.ts";
 
@@ -91,16 +92,13 @@ export const createQuickOpen = (overlay: OverlayContext) => {
 		},
 	});
 
-	const commands: Record<string, () => void> = {
+	registerCommands(overlay.commands, {
 		// Its key again, while the popup is open, starts the query over.
 		"editor.quickOpen": () => field?.select(),
 		"editor.quickOpen.open": () => open(),
 		"editor.quickOpen.hidden": () => toggle("hidden"),
 		"editor.quickOpen.ignored": () => toggle("ignored"),
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		overlay.commands.register(command, run);
-	}
+	});
 
 	return {
 		get text() {

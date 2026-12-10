@@ -21,7 +21,7 @@ The files each common change touches, in the order to write them. The rules in `
 - `pnpm run check:keys` says when a binding no longer reaches its command.
 
 ## A setting
-- Core's: the spec in `coreSettings` and its place in `coreSettingsSections`, both in `packages/contracts/settings.ts`.
+- Core's: the spec in `coreSettings` in `packages/contracts/settings.ts`, and its place on the settings screen in `coreSettingsSections` in `apps/web/lib/settings/core-sections.ts`.
 - A plugin's: `contributes.settings` in `plugin.json`; a view reads it with `settings.watch`.
 
 ## A database change

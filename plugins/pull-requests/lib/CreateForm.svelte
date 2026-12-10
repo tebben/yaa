@@ -1,18 +1,14 @@
 <script lang="ts">
 import CircleDot from "@lucide/svelte/icons/circle-dot";
-import CloudUpload from "@lucide/svelte/icons/cloud-upload";
 import GitBranch from "@lucide/svelte/icons/git-branch";
 import GitCommitHorizontal from "@lucide/svelte/icons/git-commit-horizontal";
-import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
-import Info from "@lucide/svelte/icons/info";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import Sparkles from "@lucide/svelte/icons/sparkles";
 import { issueLabel } from "@yaa/contracts/issue-tracker";
-import { Button, Icon, IconButton, Select, Switch, TextArea } from "@yaa/ui";
-import LeadButton from "./LeadButton.svelte";
-import PushStatus from "./PushStatus.svelte";
+import { Icon, IconButton, Select, TextArea } from "@yaa/ui";
+import CreateEmpty from "./CreateEmpty.svelte";
+import CreateFoot from "./CreateFoot.svelte";
 import type { PullRequestPanel } from "./pull-request-panel.svelte.ts";
-import ReviewFirst from "./ReviewFirst.svelte";
 
 // The new request as it will read: where it goes, its title and description,
 // which a model can write from what is typed, its commits and the issue it
@@ -22,7 +18,6 @@ let {
 	keys,
 }: { pr: PullRequestPanel; keys: (command: string) => readonly string[] } =
 	$props();
-const primary = $derived(pr.primary);
 const options = $derived(
 	pr.targets.map((name) => ({ value: name, label: name })),
 );
@@ -43,23 +38,7 @@ const options = $derived(
 {/snippet}
 
 {#if pr.empty}
-	<div class="empty">
-		<span class="mark"><Icon icon={GitPullRequest} class="size-4" /></span>
-		<b>Nothing to propose yet</b>
-		<p>
-			{pr.branch} has no commits beyond {pr.target}.
-			{#if pr.uncommitted > 0}
-				Commit the
-				{pr.uncommitted === 1
-					? "changed file"
-					: `${pr.uncommitted} changed files`}
-				first.
-			{/if}
-		</p>
-	</div>
-	{#if pr.lead}
-		<div class="foot"><LeadButton {pr} /></div>
-	{/if}
+	<CreateEmpty {pr} />
 {:else}
 	<div class="route">
 		<span class="chip">
@@ -127,75 +106,7 @@ const options = $derived(
 		{/if}
 	</div>
 
-	<div class="foot">
-		<PushStatus {pr} />
-		<ReviewFirst {pr} />
-		{#if pr.lacking}
-			<p class="reason">
-				<Icon icon={Info} class="size-3.5" />
-				{pr.lacking}
-			</p>
-		{:else if primary?.blocked}
-			<p class="reason">
-				<Icon icon={Info} class="size-3.5" />
-				{primary.blocked}
-			</p>
-		{:else if pr.unpushed === null}
-			<p class="reason">
-				<Icon icon={CloudUpload} class="size-3.5" />
-				{pr.branch} is published when you create the {pr.source.terms.singular}.
-			</p>
-		{:else if pr.unpushed}
-			<p class="reason">
-				<Icon icon={Info} class="size-3.5" />
-				{pr.unpushed === 1
-					? "1 commit is pushed"
-					: `${pr.unpushed} commits are pushed`}
-				when you create the {pr.source.terms.singular}.
-			</p>
-		{/if}
-		{#if pr.lead}
-			<div class="row">
-				<LeadButton {pr} />
-				{#if primary}
-					<Button
-						disabled={pr.busy || primary.blocked !== undefined}
-						onclick={pr.submit}
-						title={primary.blocked || primary.label}
-					>
-						<Icon icon={GitPullRequest} class="size-3.5" />
-						Create anyway
-					</Button>
-				{/if}
-			</div>
-		{:else if primary}
-			<div class="row">
-				<label class="draft">
-					<Switch
-						checked={pr.draft}
-						label="Draft"
-						onchange={(checked) => (pr.draft = checked)}
-					/>
-					<span>Draft</span>
-				</label>
-				<span class="grow">
-					<Button
-						variant="primary"
-						disabled={pr.busy || primary.blocked !== undefined}
-						onclick={pr.submit}
-						title={primary.blocked || primary.label}
-					>
-						{#if pr.busy}
-							<Icon icon={LoaderCircle} spin class="size-3.5" />
-						{:else}
-							<Icon icon={GitPullRequest} class="size-3.5" />
-						{/if}
-						<span class="cut">{primary.label}</span>
-					</Button>
-				</span>
-			</div>
-		{/if}
-	</div>
+	<CreateFoot {pr} />
 {/if}
 
 <style>
@@ -323,67 +234,6 @@ const options = $derived(
 }
 .note {
 	flex: none;
-	font-size: var(--text-xs);
-}
-.empty {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: var(--spacing-2);
-	padding: var(--spacing-4);
-	text-align: center;
-}
-.empty p {
-	color: var(--color-text-muted);
-	font-size: var(--text-xs);
-}
-.mark {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: var(--spacing-control);
-	height: var(--spacing-control);
-	border-radius: var(--radius-control);
-	background: var(--color-accent-soft);
-	color: var(--color-accent);
-}
-b {
-	font-weight: var(--font-weight-medium);
-}
-.foot {
-	display: flex;
-	flex: none;
-	flex-direction: column;
-	gap: var(--spacing-2);
-	padding: var(--spacing-3);
-	border-top: 1px solid var(--color-border);
-}
-.row {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-2);
-}
-.row .grow {
-	display: flex;
-}
-.row .grow :global(button) {
-	flex: 1;
-	min-width: 0;
-}
-.draft {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: var(--spacing-1_5);
-	font-size: var(--text-sm);
-}
-.reason {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-1_5);
-	color: var(--color-text-muted);
 	font-size: var(--text-xs);
 }
 </style>

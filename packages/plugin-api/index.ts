@@ -113,6 +113,14 @@ export type ProgramOptions = {
 // How a program that ran to its end ended.
 export type ProgramResult = { code: number; stdout: string; stderr: string };
 
+export type DetectOptions = {
+	// The version in what `--version` printed, or undefined when there is none.
+	parseVersion(stdout: string): string | undefined;
+	// What the user is told when the program is not on the PATH.
+	missing: string;
+	env?: Readonly<Record<string, string>> | undefined;
+};
+
 export type PluginContext = {
 	// The plugin's id from its manifest.
 	readonly id: string;
@@ -162,6 +170,10 @@ export type PluginContext = {
 			args: string[],
 			options?: ProgramOptions,
 		): Promise<ProgramResult>;
+		// Whether a CLI is installed, by finding `name` and running it with
+		// `--version`: its version as `parseVersion` reads it from the output, or
+		// what is wrong, `missing` when it is not on the PATH.
+		detect(name: string, options: DetectOptions): Promise<Detection>;
 	};
 	// Files outside the worktrees, read only, such as an agent's own
 	// configuration. Paths are absolute; a leading ~ is the home folder.
