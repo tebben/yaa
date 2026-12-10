@@ -78,6 +78,14 @@ export const createProjects = ({
 					({ id, settled }) => id === place?.worktree && !settled,
 				),
 	);
+	// Each listed worktree with its project, by the worktree's id.
+	const byWorktree = $derived(
+		new Map(
+			projects.flatMap((project) =>
+				project.worktrees.map((one) => [one.id, { project, worktree: one }]),
+			),
+		),
+	);
 	const tree = $derived(filterTree(query, projects));
 	// What waits on you in every project, but the worktree you are in.
 	const waitingAll = $derived(
@@ -218,6 +226,9 @@ export const createProjects = ({
 		get projects() {
 			return projects;
 		},
+		project: (id: string) => projects.find((project) => project.id === id),
+		// A listed worktree with its project, settled or not.
+		locate: (worktree: string) => byWorktree.get(worktree),
 		get tree() {
 			return tree;
 		},

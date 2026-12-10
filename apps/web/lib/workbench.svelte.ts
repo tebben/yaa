@@ -173,10 +173,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		report,
 		clear,
 		// Panels render and commands run only after `projects` exists.
-		worktree: (id) =>
-			projects.projects
-				.flatMap(({ worktrees }) => worktrees)
-				.find((worktree) => worktree.id === id),
+		worktree: (id) => projects.locate(id)?.worktree,
 		openWorktree: () => projects.worktree?.id,
 		// Docks and the palette come later; plugins reach for them only once a
 		// panel or command runs.
@@ -184,11 +181,8 @@ export const createWorkbench = (core: CoreConnection) => {
 		reveal: (worktree, kind, takeOver) =>
 			views.reveal(worktree, kind, takeOver),
 		goToPanel: (worktree, kind) => views.goTo(worktree, kind),
-		project: (id) => projects.projects.find((project) => project.id === id),
-		projectOf: (worktree) =>
-			projects.projects.find(({ worktrees }) =>
-				worktrees.some(({ id }) => id === worktree),
-			),
+		project: (id) => projects.project(id),
+		projectOf: (worktree) => projects.locate(worktree)?.project,
 		openSettings: (page) => {
 			settings.show(page);
 			openSection("settings");
@@ -206,17 +200,15 @@ export const createWorkbench = (core: CoreConnection) => {
 		watchProject: (projectId, listener) =>
 			projects.watchProject(projectId, listener),
 		openProjectWorktree(projectId, worktreeId, command) {
-			const found = projects.projects
-				.find(({ id }) => id === projectId)
-				?.worktrees.find(({ id }) => id === worktreeId);
-			if (found === undefined) return;
-			if (found.settled) {
-				worktrees.reopen(projectId, found.id, () =>
-					runIn(projectId, found.id, command),
+			const found = projects.locate(worktreeId);
+			if (found?.project.id !== projectId) return;
+			if (found.worktree.settled) {
+				worktrees.reopen(projectId, worktreeId, () =>
+					runIn(projectId, worktreeId, command),
 				);
 			} else {
-				projects.go({ project: projectId, worktree: found.id });
-				runIn(projectId, found.id, command);
+				projects.go({ project: projectId, worktree: worktreeId });
+				runIn(projectId, worktreeId, command);
 			}
 			openSection("projects");
 		},
@@ -238,12 +230,9 @@ export const createWorkbench = (core: CoreConnection) => {
 		projects: {
 			watch: (listener) => projects.watch(listener),
 			openWorktree(projectId, worktreeId) {
-				const project = projects.projects.find(({ id }) => id === projectId);
-				const found = project?.worktrees.find(
-					({ id, settled }) => id === worktreeId && !settled,
-				);
-				if (project === undefined || found === undefined) return;
-				projects.go({ project: project.id, worktree: found.id });
+				const found = projects.locate(worktreeId);
+				if (found?.project.id !== projectId || found.worktree.settled) return;
+				projects.go({ project: projectId, worktree: worktreeId });
 				openSection("projects");
 			},
 		},
@@ -290,7 +279,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	const projectConnectors = createProjectConnectors({
 		client,
 		connectors: plugins.connectors,
-		project: (id) => projects.projects.find((listed) => listed.id === id),
+		project: (id) => projects.project(id),
 		showPanel: (project, panel) => overview.goTo(project, panel),
 		report,
 	});
@@ -320,9 +309,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		projects: () => projects.projects,
 		projectConnectors,
 		openTerminal: (worktreeId, terminalId) => {
-			const project = projects.projects.find(({ worktrees }) =>
-				worktrees.some(({ id }) => id === worktreeId),
-			);
+			const project = projects.locate(worktreeId)?.project;
 			if (project === undefined) return;
 			void prepareWorktree(project.id, worktreeId).then(
 				() => plugins.showTerminal(worktreeId, terminalId),
