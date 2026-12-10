@@ -62,6 +62,12 @@ export const useTerminal = async (page: Connection, dataDir: string) => {
 			: undefined,
 	);
 	await runInTerminal(page, 'echo "$SMOKE"', out("same"), "same\n");
+	await openSecondTerminal(page);
+};
+
+// From a terminal that went into `inner`, opens a second one and goes back to
+// the first.
+export const openSecondTerminal = async (page: Connection) => {
 	// Wait for the 500 ms cwd check to update the tab label before clicking + next to it.
 	await waitFor(
 		page,

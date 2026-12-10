@@ -88,12 +88,17 @@ jobs:
       - run: pnpm run ${{ needs.changes.outputs.tests == 'all' && 'test' || 'test:changed' }}
 
   # A change that is packaged has the same smoke test run against its
-  # AppImage, which covers this one.
+  # AppImage, which covers this one. Each scenario gets a runner of its own:
+  # side by side on one, they would slow each other and skew the timings.
   smoke:
     needs: changes
     if: needs.changes.outputs.smoke == 'true' && needs.changes.outputs.package != 'true' && needs.changes.outputs.release != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [workbench, terminal, review, switching]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -107,7 +112,7 @@ jobs:
       # the runner allows them, as the deb's AppArmor profile will
       # (docs/spec/12-stack-packaging.md).
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" pnpm run smoke
+      - run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" pnpm run smoke --scenario ${{ matrix.scenario }}
         timeout-minutes: 5
 
   # A pull request builds only the AppImage, the package the smoke test runs;
