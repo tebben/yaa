@@ -2,7 +2,7 @@ import { issueTrackerProtocol } from "@yaa/contracts/issue-tracker";
 import type { Project } from "@yaa/contracts/projects";
 import { sourceControlProtocol } from "@yaa/contracts/source-control";
 import type { ConnectorsService } from "../connectors/connectors-service.ts";
-import type { ReviewHost } from "./reviews.ts";
+import type { ReviewHost } from "./review-ports.ts";
 
 const requests = sourceControlProtocol.requests;
 type Requests = typeof requests;

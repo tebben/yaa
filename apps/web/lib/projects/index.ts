@@ -2,7 +2,7 @@
 // search and the worktree commands (docs/spec/02-worktrees.md).
 export { createIssueLookup } from "./issue-lookup.ts";
 export { default as ProjectMenu } from "./ProjectMenu.svelte";
-export { projectCommands } from "./project-commands.ts";
+export { projectCommands, projectMenus } from "./project-commands.ts";
 export {
 	createProjectMenu,
 	type MenuTarget,
