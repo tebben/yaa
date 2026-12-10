@@ -37,6 +37,9 @@ export type TurnScript = {
 	// Whether a prompt that is not the slash command plays it.
 	matches?: (prompt: string) => boolean;
 	steps: TurnStep[];
+	// Played at its own pace whatever the agent's delay scale, as its timing is
+	// what it shows.
+	paced?: boolean;
 	stop: { reason: StopReason; usage?: Usage };
 	// What the agent does on its own after the turn, which cancelling ends.
 	later?: TurnStep[];

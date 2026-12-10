@@ -279,7 +279,7 @@ export const startCore = ({
 	const allWorktrees = () =>
 		projects.list().flatMap((project) => project.worktrees);
 	const worktree = (id: string) => {
-		const found = allWorktrees().find((candidate) => candidate.id === id);
+		const found = projects.worktree(id);
 		if (found === undefined) throw new Error(`No worktree ${id}`);
 		return found;
 	};
@@ -540,7 +540,6 @@ export const startCore = ({
 			prompt: (chat, text, details) => agents.prompt(chat, text, [], details),
 			queued: agents.queued,
 			dequeue: agents.dequeue,
-			working: agents.working,
 			provider: agents.provider,
 			name: providerTitle,
 		},
@@ -572,10 +571,7 @@ export const startCore = ({
 		reportStartError: (id, provider, message) => {
 			agents.recordStartError(id, provider, message);
 		},
-		isWorktreeInUse: (id) =>
-			allWorktrees().some(
-				(candidate) => candidate.id === id && !candidate.settled,
-			),
+		isWorktreeInUse: (id) => projects.worktree(id)?.settled === false,
 		log,
 	});
 	const newIssues = createNewIssueStore(db);

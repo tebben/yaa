@@ -21,6 +21,8 @@ import {
 export type Projects = {
 	// In the order they were added, each with its worktrees.
 	list(): Project[];
+	// One listed worktree, read by itself.
+	worktree(id: string): Worktree | undefined;
 	add(path: string): Promise<AddProjectResult>;
 	remove(id: string): void;
 	onChange(listener: () => void): void;
@@ -51,6 +53,9 @@ export const createProjects = ({
 	);
 	const selectWorktrees = db.prepare(
 		`SELECT ${WORKTREE_COLUMNS} FROM worktrees ORDER BY idx > 0, created_at, rowid`,
+	);
+	const selectWorktree = db.prepare(
+		`SELECT ${WORKTREE_COLUMNS} FROM worktrees WHERE id = ?`,
 	);
 	const selectByPath = db.prepare("SELECT id FROM projects WHERE path = ?");
 	const insert = db.prepare(
@@ -85,6 +90,10 @@ export const createProjects = ({
 
 	return {
 		list,
+		worktree(id) {
+			const raw = selectWorktree.get(id);
+			return raw === undefined ? undefined : toWorktree(worktreeRow.parse(raw));
+		},
 		async add(given) {
 			const path = expandHome(given.trim(), home);
 			if (!isAbsolute(path)) {
