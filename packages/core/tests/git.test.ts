@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	createGitService,
@@ -232,6 +236,51 @@ describe("git service", () => {
 			"end /a gc",
 			"end /b fetch",
 		]);
+	});
+
+	it("reads no history from a branch without a commit, then the first one", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "yaa-unborn-"));
+		const git = (...args: string[]) => execFileSync("git", args, { cwd: dir });
+		try {
+			git("init", "-q", "-b", "main");
+			const service = createGitService();
+			await expect(service.subjects(dir, 5)).resolves.toEqual([]);
+			git(
+				"-c",
+				"user.name=Test",
+				"-c",
+				"user.email=test@example.invalid",
+				"commit",
+				"-q",
+				"--allow-empty",
+				"-m",
+				"First",
+			);
+			await expect(service.subjects(dir, 5)).resolves.toEqual(["First"]);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("runs a remote command beside a shared command that has not ended", async () => {
+		let endGc = () => {};
+		const git = createGitService(
+			(_dir, args) =>
+				args[0] === "worktree"
+					? Promise.resolve("worktree /a\n")
+					: new Promise((resolve) => {
+							endGc = () => resolve("");
+						}),
+			async (dir, args) => {
+				remote.push(`${dir} ${args.join(" ")}`);
+			},
+		);
+		const remote: string[] = [];
+		const gc = git.shared("/a", ["gc"]);
+		await git.remote("/a", ["push", "origin", "--delete", "old"]);
+		expect(remote).toEqual(["/a push origin --delete old"]);
+		endGc();
+		await gc;
 	});
 
 	it("names the default branch from origin's HEAD, else the checked-out branch", async () => {

@@ -1,8 +1,3 @@
-export {
-	CRASH_LIMIT,
-	CRASH_WINDOW_MS,
-	recordCrash,
-} from "./lib/plugins/crash-budget.ts";
 export { createPluginHostSupervisor } from "./lib/plugins/plugin-host-supervisor.ts";
 export {
 	formatPluginProblems,
