@@ -12,7 +12,13 @@ let {
 	git,
 	top = 0,
 	bottom = 0,
-}: { git: GitPanelController; top?: number; bottom?: number } = $props();
+	stacked = true,
+}: {
+	git: GitPanelController;
+	top?: number;
+	bottom?: number;
+	stacked?: boolean;
+} = $props();
 const branch = $derived(git.branchChanges);
 const title = $derived(
 	branch.base === null
@@ -34,6 +40,7 @@ const title = $derived(
 			open={branch.open}
 			{top}
 			{bottom}
+			{stacked}
 			ontoggle={branch.toggle}
 		/>
 		{#if branch.open && git.scroller}
