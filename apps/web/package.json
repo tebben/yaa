@@ -26,6 +26,7 @@
 		"@yaa/commands": "workspace:*",
 		"@yaa/contracts": "workspace:*",
 		"@yaa/plugin-api": "workspace:*",
+		"@yaa/syntax": "workspace:*",
 		"@yaa/ui": "workspace:*",
 		"svelte": "~5.59.1",
 		"zod": "^4.6.7"

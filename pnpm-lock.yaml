@@ -255,6 +255,9 @@ importers:
       '@yaa/plugin-api':
         specifier: workspace:*
         version: link:../../packages/plugin-api
+      '@yaa/syntax':
+        specifier: workspace:*
+        version: link:../../packages/syntax
       '@yaa/ui':
         specifier: workspace:*
         version: link:../../packages/ui
