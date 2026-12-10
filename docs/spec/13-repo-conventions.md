@@ -98,6 +98,6 @@ Lands in: before M0 (repo foundation).
 
 The goal is a fast loop, not coverage. `docs/rules/testing.md` defines what gets tests, how to run them and the proposed budget. The fake ACP agent replays scripted events so chat, state and workflow logic can be tested without a model.
 
-The smoke suite builds the app, runs it in dev mode with a new data folder and drives it over the DevTools protocol. It measures the targets in `12-stack-packaging.md`. The pre-push hook and CI select tests and smoke coverage by change (`scripts/changes.ts`, `docs/decisions/0095-checks-follow-the-change.md`).
+The smoke suite builds the app, runs it in dev mode with a new data folder and drives it over the DevTools protocol. The app gets a home folder of its own, bash and the system's PATH, so it runs the same on a developer's machine as in CI, without their agents' CLIs or shell configuration. It measures the targets in `12-stack-packaging.md`. The pre-push hook and CI select tests and smoke coverage by change (`scripts/changes.ts`, `docs/decisions/0095-checks-follow-the-change.md`).
 
 `check` selects changed packages and their dependents with `pnpm -r --filter "...[origin/main]" --filter "!yaa"`, excluding the workspace root. On pnpm 12, committed, staged and modified files count, but untracked files do not. CI uses the same filter for pull requests that change only packages; `check:all` runs everything on `main`.

@@ -2,7 +2,9 @@
 // app whose program is the smoke test's argument.
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFile, rm } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { appOrigin } from "@yaa/contracts/app-urls";
@@ -54,13 +56,38 @@ export const devToolsEndpoint = async (dataDir: string) => {
 export let running: ChildProcess | undefined;
 
 const [packaged] = process.argv.slice(2);
+// This package's own Electron, whatever the PATH holds.
+const electron = z.string().parse(createRequire(import.meta.url)("electron"));
 const [command, ...appArgs] =
 	packaged === undefined
-		? ["electron", join(outDir, "main.js")]
+		? [electron, join(outDir, "main.js")]
 		: [resolve(packaged)];
+
+// Variables that a parent yaa session or a Node tool sets, which would change
+// what the app loads.
+const inherited = (name: string) =>
+	!name.startsWith("YAA_") && name !== "NODE_PATH" && name !== "NODE_ENV";
+
+// The app runs as on a fresh machine, the same here as in CI: a home folder
+// of its own, bash without the user's configuration, and a PATH without the
+// user's own programs, such as their agents' CLIs.
+const cleanEnvironment = (dataDir: string): NodeJS.ProcessEnv => ({
+	...Object.fromEntries(
+		Object.entries(process.env).filter(([name]) => inherited(name)),
+	),
+	HOME: join(dataDir, "home"),
+	// The X server's cookie, which X clients look for in the home folder.
+	XAUTHORITY: process.env["XAUTHORITY"] ?? join(homedir(), ".Xauthority"),
+	SHELL: "/bin/bash",
+	PATH: "/usr/local/bin:/usr/bin:/bin",
+	YAA_DEV: "1",
+	// Where it is installed, it asks about every new AppImage first.
+	APPIMAGELAUNCHER_DISABLE: "1",
+});
 
 export const launch = async (dataDir: string): Promise<App> => {
 	await rm(join(dataDir, "DevToolsActivePort"), { force: true });
+	await mkdir(join(dataDir, "home"), { recursive: true });
 	const launchedAt = Date.now();
 	const child = spawn(
 		command,
@@ -68,17 +95,7 @@ export const launch = async (dataDir: string): Promise<App> => {
 		// Dev mode echoes every log line; the log file is printed on failure.
 		{
 			stdio: ["ignore", "ignore", "inherit"],
-			env: {
-				// Ignore dev settings inherited from a parent yaa session.
-				...Object.fromEntries(
-					Object.entries(process.env).filter(
-						([name]) => !name.startsWith("YAA_"),
-					),
-				),
-				YAA_DEV: "1",
-				// Where it is installed, it asks about every new AppImage first.
-				APPIMAGELAUNCHER_DISABLE: "1",
-			},
+			env: cleanEnvironment(dataDir),
 		},
 	);
 	running = child;
