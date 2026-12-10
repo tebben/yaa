@@ -45,6 +45,7 @@ import { createOverview, createProjectConnectors } from "./overview/index.ts";
 import { createPalette } from "./palette/index.ts";
 import {
 	createConnectorAccess,
+	createPluginRegistrations,
 	createPlugins,
 	overviewScope,
 	PluginsPanel,
@@ -781,67 +782,41 @@ export const createWorkbench = (core: CoreConnection) => {
 		commands: panelCommands(appEntries, gridTarget),
 		keybindings: [],
 	});
-	// One disposable per loaded plugin, undone and replaced when a plugin hot
-	// reloads or is removed (docs/decisions/0049-plugin-reload-restarts-the-host.md).
-	const pluginRegistrations = new Map<
-		string,
-		{ signature: string; dispose(): void }
-	>();
+	const pluginRegistrations = createPluginRegistrations((plugin, error) =>
+		report(`Plugin ${plugin}: ${errorMessage(error)}`),
+	);
 	const syncPluginContributions = (manifests: readonly PluginManifest[]) => {
 		views.setKinds(worktreeKindsOf(manifests));
 		overview.setKinds(projectKindsOf(manifests));
 		sections.setPluginSections(plugins.sectionsOf(manifests));
-		const present = new Set(manifests.map(({ id }) => id));
-		for (const [id, entry] of [...pluginRegistrations]) {
-			if (present.has(id)) continue;
-			entry.dispose();
-			pluginRegistrations.delete(id);
-		}
-		// One plugin that clashes with another contributor loses its
-		// commands; the rest still register.
-		for (const manifest of manifests) {
-			const pluginPanels = plugins.panelEntries([manifest]);
-			const pluginSections = plugins.sectionsOf([manifest]);
-			const signature = JSON.stringify({
-				manifest,
-				revision: plugins.revisionOf(manifest.id),
-			});
-			const existing = pluginRegistrations.get(manifest.id);
-			if (existing?.signature === signature) continue;
-			existing?.dispose();
-			pluginRegistrations.delete(manifest.id);
-			try {
-				const own = commands.register(plugins.contributions(manifest));
-				try {
-					const panels = commands.register({
-						commands: panelCommands(pluginPanels, gridTarget),
-						keybindings: [],
-					});
-					try {
-						const sectionItems = commands.register({
-							commands: pluginSectionCommands(pluginSections, showSection),
+		pluginRegistrations.sync(
+			manifests.map((manifest) => ({
+				id: manifest.id,
+				signature: JSON.stringify({
+					manifest,
+					revision: plugins.revisionOf(manifest.id),
+				}),
+				steps: [
+					() => commands.register(plugins.contributions(manifest)),
+					() =>
+						commands.register({
+							commands: panelCommands(
+								plugins.panelEntries([manifest]),
+								gridTarget,
+							),
 							keybindings: [],
-						});
-						pluginRegistrations.set(manifest.id, {
-							signature,
-							dispose() {
-								sectionItems.dispose();
-								panels.dispose();
-								own.dispose();
-							},
-						});
-					} catch (error) {
-						panels.dispose();
-						throw error;
-					}
-				} catch (error) {
-					own.dispose();
-					throw error;
-				}
-			} catch (error) {
-				report(`Plugin ${manifest.id}: ${errorMessage(error)}`);
-			}
-		}
+						}),
+					() =>
+						commands.register({
+							commands: pluginSectionCommands(
+								plugins.sectionsOf([manifest]),
+								showSection,
+							),
+							keybindings: [],
+						}),
+				],
+			})),
+		);
 	};
 	plugins.onManifestsChanged(syncPluginContributions);
 	plugins.manifests.catch(unreachable);

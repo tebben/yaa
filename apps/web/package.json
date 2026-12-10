@@ -11,6 +11,7 @@
 		"./issue-form": "./issue-form.ts",
 		"./navigation-history": "./navigation-history.ts",
 		"./overview-layout": "./overview-layout.ts",
+		"./plugin-registrations": "./plugin-registrations.ts",
 		"./section-list": "./section-list.ts",
 		"./update-notice": "./update-notice.ts",
 		"./view-list": "./view-list.ts"
