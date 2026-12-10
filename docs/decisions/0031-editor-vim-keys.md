@@ -11,4 +11,4 @@ Decision: monaco-vim 0.4.4 with a pnpm patch (`patches/`):
 
 The keys that reach vim are set by `0051-key-precedence-and-editor-keys.md`.
 
-Consequences: an update of Monaco or monaco-vim has to re-check the patch, since the extension uses Monaco internals. Switching vim keys off waits for plugin settings.
+Consequences: an update of Monaco or monaco-vim has to re-check the patch, since the extension uses Monaco internals. The app's `keyboard.vim` setting switches them off (`docs/spec/01-ui-layout-theming.md`).

@@ -27,14 +27,31 @@ export const editSettingsText = (
 	return `${JSON.stringify(next, null, "\t")}\n`;
 };
 
+// Settings that were dropped, and ones that moved to another key.
+const REMOVED = ["appearance.menuWidth"];
+const RENAMED: Readonly<Record<string, string>> = {
+	"editor.vim": "keyboard.vim",
+	"editor.vimEscape": "keyboard.vimEscape",
+	"editor.vimEscapeTimeout": "keyboard.vimEscapeTimeout",
+};
+
+// settings.json as an earlier version wrote it, brought to today's keys: a
+// renamed setting keeps its value and its place, unless the file has the new
+// key already. A file with nothing to change, or that does not parse, comes
+// back as it is.
 export const migrateSettingsText = (text: string | undefined) => {
 	const parsed = parseJson(text);
-	if (
-		parsed.kind !== "json" ||
-		!isObject(parsed.data) ||
-		!Object.hasOwn(parsed.data, "appearance.menuWidth")
-	) {
-		return text;
+	if (parsed.kind !== "json" || !isObject(parsed.data)) return text;
+	const file = parsed.data;
+	const stale = (key: string) =>
+		REMOVED.includes(key) || Object.hasOwn(RENAMED, key);
+	if (!Object.keys(file).some(stale)) return text;
+	const next: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(file)) {
+		if (REMOVED.includes(key)) continue;
+		const renamed = Object.hasOwn(RENAMED, key) ? RENAMED[key] : undefined;
+		if (renamed === undefined) next[key] = value;
+		else if (!Object.hasOwn(file, renamed)) next[renamed] = value;
 	}
-	return editSettingsText(text, "appearance.menuWidth", undefined);
+	return `${JSON.stringify(next, null, "\t")}\n`;
 };

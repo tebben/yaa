@@ -24,6 +24,26 @@ describe("settings migration", () => {
 		expect(migrateSettingsText(migrated)).toBe(migrated);
 	});
 
+	it("moves the editor's vim settings to the keyboard's", () => {
+		const migrated = migrateSettingsText(
+			'{"editor.vim":false,"editor.wrap":true,"editor.vimEscape":"jk","editor.vimEscapeTimeout":300}',
+		);
+		expect(migrated && Object.entries(JSON.parse(migrated))).toEqual([
+			["keyboard.vim", false],
+			["editor.wrap", true],
+			["keyboard.vimEscape", "jk"],
+			["keyboard.vimEscapeTimeout", 300],
+		]);
+		expect(migrateSettingsText(migrated)).toBe(migrated);
+	});
+
+	it("keeps the new key when the file has both", () => {
+		const migrated = migrateSettingsText(
+			'{"editor.vim":false,"keyboard.vim":true}',
+		);
+		expect(migrated && JSON.parse(migrated)).toEqual({ "keyboard.vim": true });
+	});
+
 	it("leaves missing, invalid and unrelated files unchanged", () => {
 		for (const text of [undefined, "{", "[]", '{"editor.wrap":true}']) {
 			expect(migrateSettingsText(text)).toBe(text);

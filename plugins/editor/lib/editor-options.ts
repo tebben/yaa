@@ -1,8 +1,10 @@
+import { coreSettings } from "@yaa/contracts/settings";
 import type { editor } from "monaco-editor/editor";
 import * as z from "zod";
 
-// The editor's settings, as plugin.json declares them; the app sends them
-// checked and with their defaults.
+// The editor's settings, as plugin.json declares them, and the app's vim
+// settings, which the editor follows; the app sends them checked and with
+// their defaults.
 export const editorSettings = z.object({
 	"editor.fontFamily": z.string(),
 	"editor.fontSize": z.number(),
@@ -39,9 +41,9 @@ export const editorSettings = z.object({
 	]),
 	"editor.smoothCaret": z.boolean(),
 	"editor.smoothScrolling": z.boolean(),
-	"editor.vim": z.boolean(),
-	"editor.vimEscape": z.enum(["none", "jk", "jj", "kj"]),
-	"editor.vimEscapeTimeout": z.number(),
+	"keyboard.vim": coreSettings["keyboard.vim"],
+	"keyboard.vimEscape": coreSettings["keyboard.vimEscape"],
+	"keyboard.vimEscapeTimeout": coreSettings["keyboard.vimEscapeTimeout"],
 });
 
 export type EditorSettings = z.infer<typeof editorSettings>;

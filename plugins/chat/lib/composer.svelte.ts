@@ -4,7 +4,7 @@ import {
 } from "@yaa/contracts/agent-events";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { registerCommands } from "@yaa/ui";
-import { editField } from "@yaa/ui/focus";
+import { editField, park } from "@yaa/ui/focus";
 import { onDestroy } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import type { Session } from "./sessions.svelte.ts";
@@ -138,6 +138,12 @@ export const createComposer = ({
 		if (saveTimer !== undefined) saveDraftsNow();
 	});
 	let input: HTMLTextAreaElement | undefined;
+	// With the app's vim keys on, Enter leaves the prompt parked once it has
+	// sent, so the keys after it act on the chat.
+	let vim = false;
+	panel.settings.watch((values) => {
+		vim = values["keyboard.vim"] === true;
+	});
 	// The next input to mount takes focus.
 	let wanted = false;
 	let focused = $state(false);
@@ -231,14 +237,18 @@ export const createComposer = ({
 	};
 
 	// Sends the draft, or while a turn runs queues it, to go out when the turn
-	// ends.
+	// ends. False when there was nothing to send.
 	const send = () => {
 		const shown = session();
-		if (shown === undefined || !hasDraft) return;
+		if (shown === undefined || !hasDraft) return false;
 		const sent = draft;
 		drafts.delete(shown.id);
 		saveDraftsNow();
 		post(shown.id, sent);
+		return true;
+	};
+	const sendByKey = () => {
+		if (send() && vim && input !== undefined) park(input);
 	};
 
 	// Sends a message into the turn that is running: the queued one at `index`,
@@ -321,7 +331,7 @@ export const createComposer = ({
 		selected = (current + suggestions.length + step) % suggestions.length;
 	};
 	// Registered only while they can act, so their keys are free otherwise.
-	registerCommands(panel.commands, { "chat.send": send }, () => focused);
+	registerCommands(panel.commands, { "chat.send": sendByKey }, () => focused);
 	registerCommands(
 		panel.commands,
 		{ "chat.steer": steer },

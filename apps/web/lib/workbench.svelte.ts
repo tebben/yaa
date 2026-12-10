@@ -443,6 +443,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			if (layer === "leader") leader.press(key);
 			else flash.press(key, text);
 		},
+		leaveField: "input.leave",
 	});
 	const leader = createLeaderMenu({ commands: () => commands });
 	const palette = createPalette({
