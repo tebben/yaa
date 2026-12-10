@@ -183,6 +183,18 @@ export const sourceControlProtocol = defineProtocol({
 			}),
 			result: z.object({ log: z.string() }),
 		},
+		// The address of a file's lines at a commit on the host's site, a
+		// permalink; asks the host nothing.
+		"sc.fileUrl": {
+			params: z.object({
+				repo: repoTarget,
+				commit: z.string().min(1),
+				path: z.string().min(1),
+				startLine: z.number().int().positive(),
+				endLine: z.number().int().positive(),
+			}),
+			result: z.object({ url: z.string() }),
+		},
 		"sc.getReviewComments": {
 			params: z.object({
 				repo: repoTarget,

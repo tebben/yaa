@@ -1,5 +1,5 @@
 // The editor panel's annotations: drawn in its editors, and the one being
-// written.
+// written. New issue from selection quotes the same selected lines.
 import { snippetAt } from "@yaa/contracts/annotation-anchor";
 import type { Annotation, LinesAnchor } from "@yaa/contracts/annotations";
 import type { ReviewView } from "@yaa/contracts/review";
@@ -128,13 +128,36 @@ export const createAnnotations = ({
 			const shown = target.text();
 			return on && shown ? [{ on, shown }] : [];
 		});
-	const annotate = (ask: boolean) => {
+	// The editor with focus, else the first with a text, and its selection.
+	const selected = () => {
 		const found = annotatable();
 		const target = found.find(({ on }) => on.hasTextFocus()) ?? found[0];
 		const selection = target?.on.getSelection();
-		if (target && selection) {
-			write(target.on, target.shown, selectedLines(selection), ask);
-		}
+		return target && selection ? { ...target, selection } : undefined;
+	};
+	const annotate = (ask: boolean) => {
+		const at = selected();
+		if (at) write(at.on, at.shown, selectedLines(at.selection), ask);
+	};
+	// New issue from selection: the selected lines, whole, quoted with where
+	// they are (docs/spec/04-connectors.md, Entry points).
+	const newIssue = () => {
+		const at = selected();
+		if (at === undefined || at.selection.isEmpty()) return;
+		const { model, path, source } = at.shown;
+		const { startLine, endLine } = selectedLines(at.selection);
+		panel.newIssue.open({
+			kind: "code",
+			path,
+			source,
+			startLine,
+			endLine,
+			language: model.getLanguageId(),
+			text: model
+				.getLinesContent()
+				.slice(startLine - 1, endLine)
+				.join("\n"),
+		});
 	};
 	// Registered only while there is a text to annotate.
 	const can = $derived(targets.some((target) => target.text() !== undefined));
@@ -143,6 +166,7 @@ export const createAnnotations = ({
 		const commands = [
 			panel.commands.register("editor.annotate", () => annotate(false)),
 			panel.commands.register("editor.ask", () => annotate(true)),
+			panel.commands.register("editor.newIssue", newIssue),
 		];
 		return () => {
 			for (const command of commands) command.dispose();

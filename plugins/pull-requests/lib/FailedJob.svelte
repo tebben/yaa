@@ -1,5 +1,6 @@
 <script lang="ts">
 import Bot from "@lucide/svelte/icons/bot";
+import CirclePlus from "@lucide/svelte/icons/circle-plus";
 import ExternalLink from "@lucide/svelte/icons/external-link";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import { formatDuration } from "@yaa/contracts/change-requests";
@@ -7,8 +8,8 @@ import type { CheckJob } from "@yaa/contracts/source-control";
 import { Button, Icon } from "@yaa/ui";
 import type { PullRequestPanel } from "./pull-request-panel.svelte.ts";
 
-// A failed job opened: how long it ran, the end of its log, and the button
-// that has the active chat's agent find the cause.
+// A failed job opened: how long it ran, the end of its log, the button that
+// has the active chat's agent find the cause, and New issue, which quotes it.
 let { pr, job }: { pr: PullRequestPanel; job: CheckJob } = $props();
 
 $effect(() => pr.loadLog(job));
@@ -40,6 +41,10 @@ const sentHere = $derived(pr.sent === job.id);
 		<Button variant="primary" disabled={pr.busy} onclick={() => pr.fix(job)}>
 			<Icon icon={Bot} class="size-3.5" />
 			Fix with agent
+		</Button>
+		<Button disabled={pr.busy} onclick={() => pr.newIssue(job)}>
+			<Icon icon={CirclePlus} class="size-3.5" />
+			New issue
 		</Button>
 		{#if job.url}
 			<Button onclick={() => window.open(job.url)}>

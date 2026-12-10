@@ -44,6 +44,12 @@
 				"panel": "terminal"
 			},
 			{
+				"id": "terminal.newIssue",
+				"title": "New issue from terminal selection",
+				"category": "Terminal",
+				"panel": "terminal"
+			},
+			{
 				"id": "terminal.clear",
 				"title": "Clear terminal",
 				"category": "Terminal",
@@ -222,6 +228,13 @@
 				"menu": "terminal.screen",
 				"command": "terminal.copy",
 				"title": "Copy",
+				"when": "terminal.selection",
+				"group": "copy"
+			},
+			{
+				"menu": "terminal.screen",
+				"command": "terminal.newIssue",
+				"title": "New issue from selection",
 				"when": "terminal.selection",
 				"group": "copy"
 			},

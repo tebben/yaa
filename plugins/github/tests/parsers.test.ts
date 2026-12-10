@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	classifyGhError,
+	ghFileUrl,
 	ghLabelArgs,
 	ghRepoArg,
 	ghReviewPayload,
@@ -173,6 +174,20 @@ describe("github parsers", () => {
 				remoteUrl: "",
 			}),
 		).toBe("ghe.corp/org/repo");
+		const repo = {
+			host: "github.com",
+			owner: "org",
+			name: "repo",
+			fullPath: "org/repo",
+			remoteUrl: "",
+		};
+		const at = { repo, commit: "abc123", path: "src/a b.ts" };
+		expect(ghFileUrl({ ...at, startLine: 4, endLine: 4 })).toBe(
+			"https://github.com/org/repo/blob/abc123/src/a%20b.ts#L4",
+		);
+		expect(ghFileUrl({ ...at, startLine: 4, endLine: 9 })).toBe(
+			"https://github.com/org/repo/blob/abc123/src/a%20b.ts#L4-L9",
+		);
 
 		const detail = parseGhIssueDetail({
 			number: 7,

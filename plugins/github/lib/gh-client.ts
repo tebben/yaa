@@ -14,6 +14,7 @@ import {
 } from "@yaa/plugin-api";
 import {
 	classifyGhError,
+	ghFileUrl,
 	ghLabelArgs,
 	ghRepoArg,
 	ghReviewPayload,
@@ -267,6 +268,7 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 			]);
 			return { merged: true };
 		},
+		"sc.fileUrl": async (params) => ({ url: ghFileUrl(params) }),
 		"sc.getJobLog": async ({ repo, jobId }) => {
 			if (/^\d+$/.test(jobId)) {
 				const log = await runGh([

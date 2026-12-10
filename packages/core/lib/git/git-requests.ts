@@ -32,6 +32,7 @@ export type GitRequestsOptions = {
 		| "stashFiles"
 		| "log"
 		| "details"
+		| "pushedCommit"
 	>;
 	generate: Pick<GeneratedText, "commitMessage" | "changeRequest">;
 	// A worktree's fetch or push started, printed or ended.
@@ -125,5 +126,8 @@ export const createGitRequests = ({
 			git.log(pathOf(worktree), scope, limit, defaultBranch(worktree)),
 		"git.details": ({ worktree, commit }) =>
 			git.details(pathOf(worktree), commit),
+		"git.pushedCommit": async ({ worktree, path, source }) => ({
+			at: await git.pushedCommit(pathOf(worktree), path, source),
+		}),
 	};
 };

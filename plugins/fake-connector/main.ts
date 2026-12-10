@@ -137,6 +137,7 @@ export const activate: PluginBackend["activate"] = ({
 			"sc.markReady": wrap(store["sc.markReady"]),
 			"sc.mergeRequest": wrap(store["sc.mergeRequest"]),
 			"sc.getJobLog": wrap(store["sc.getJobLog"]),
+			"sc.fileUrl": wrap(store["sc.fileUrl"]),
 			"sc.getReviewComments": wrap(store["sc.getReviewComments"]),
 			"sc.submitReview": wrap(store["sc.submitReview"]),
 			"sc.replyToThread": wrap(store["sc.replyToThread"]),

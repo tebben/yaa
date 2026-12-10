@@ -13,7 +13,7 @@ import {
 	type CheckoutContextOptions,
 	createCheckoutContext,
 	type NewIssueHost,
-	viewNewIssue,
+	projectNewIssue,
 } from "./view-context.ts";
 
 // Where a project panel's commands and list registrations sit, apart from any
@@ -106,7 +106,7 @@ export const createProjectPanelContext = ({
 		},
 		providers,
 		usage: createProjectUsage({ core, project: project.id, track }),
-		newIssue: viewNewIssue(newIssue, project.id, track),
+		newIssue: projectNewIssue(newIssue, project.id, track),
 		header: frame.header,
 		handleClose: (handler) => track({ dispose: frame.handleClose(handler) }),
 		pick,

@@ -1,5 +1,6 @@
 // What a view asks core about its worktree's git. Part of the core protocol.
 import * as z from "zod";
+import { annotationSource } from "./annotations.ts";
 import {
 	commitDetails,
 	commitFile,
@@ -133,6 +134,20 @@ export const gitRequests = {
 	"git.details": {
 		params: z.object({ ...inWorktree, commit: commitHash }),
 		result: commitDetails,
+	},
+	// The commit a file's lines can be linked at on the host: the one its
+	// `source` shows, when that text is the commit's and a remote branch has
+	// the commit, with that remote's name; null when there is none, such as for
+	// a changed or unpushed file (docs/spec/04-connectors.md, New issue).
+	"git.pushedCommit": {
+		params: z.object({
+			...inWorktree,
+			path: z.string(),
+			source: annotationSource,
+		}),
+		result: z.object({
+			at: z.object({ commit: commitHash, remote: z.string() }).nullable(),
+		}),
 	},
 };
 

@@ -2,6 +2,7 @@ export {
 	classifyGlabError,
 	glabBulkPublish,
 	glabDraftNote,
+	glabFileUrl,
 	glabRepoArg,
 	parseGlabAuthStatus,
 	parseGlabDiffRefs,

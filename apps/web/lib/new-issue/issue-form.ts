@@ -6,6 +6,7 @@ import type {
 	CreateFieldValues,
 } from "@yaa/contracts/issue-tracker";
 import type { RememberedFields } from "@yaa/contracts/new-issue";
+import type { NewIssueQuote } from "@yaa/plugin-api/ui";
 
 // What New issue holds (docs/spec/04-connectors.md, The form), and the rules
 // between its fields. Pure: the controller keeps the state.
@@ -50,6 +51,58 @@ export const linkRelated = (body: string, key: string) => {
 // The issue as markdown, for Copy issue.
 export const issueMarkdown = ({ title, body }: IssueText) =>
 	body.trim() === "" ? `# ${title.trim()}\n` : `# ${title.trim()}\n\n${body}`;
+
+// Where a code quote is on the host: not known yet, nowhere since its text is
+// not a commit a remote has, or a permalink.
+export type QuoteLink =
+	| { kind: "finding" }
+	| { kind: "none" }
+	| { kind: "found"; commit: string; remote: string; url: string };
+
+// A fence longer than any run of backticks in the text.
+const fenceFor = (text: string) =>
+	"`".repeat(
+		Math.max(3, ...[...text.matchAll(/`+/g)].map(([run]) => run.length + 1)),
+	);
+
+// A quote as markdown: a block quote that names where it is from on its first
+// line, then the text in a code block.
+export const quoteMarkdown = (quote: NewIssueQuote, link: QuoteLink) => {
+	const text = quote.text.replace(/\n+$/, "");
+	const fence = fenceFor(text);
+	let head: string;
+	let language: string;
+	if (quote.kind === "code") {
+		const lines =
+			quote.endLine > quote.startLine
+				? `${quote.startLine}-${quote.endLine}`
+				: `${quote.startLine}`;
+		const where = `\`${quote.path}:${lines}\``;
+		head =
+			link.kind === "found"
+				? `[${where}](${link.url}) · ${link.commit.slice(0, 7)}`
+				: link.kind === "none"
+					? `${where} · not pushed`
+					: where;
+		language = quote.language;
+	} else {
+		head =
+			quote.url === undefined ? quote.title : `[${quote.title}](${quote.url})`;
+		language = "text";
+	}
+	return [head, `${fence}${language}`, ...text.split("\n"), fence]
+		.map((line) => (line === "" ? ">" : `> ${line}`))
+		.join("\n");
+};
+
+// The body an issue is created with: what was written, then the quote.
+export const issueBody = (body: string, quote: string) =>
+	[body.trimEnd(), quote].filter((part) => part !== "").join("\n\n");
+
+// The quote as the form shows it: its first line's link as the link's text,
+// since the line under the quote says where it goes.
+export const quoteShown = (quote: string) =>
+	quote.replace(/^> \[(.*)\]\([^)\s]*\)/, "> $1");
 
 const offers = (field: CreateField, value: CreateFieldValue) => {
 	if (field.kind === "choice") {

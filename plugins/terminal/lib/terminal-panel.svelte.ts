@@ -170,6 +170,14 @@ export const createTerminalPanel = (panel: PanelContext) => {
 			const text = view(id).selection();
 			if (text !== "") panel.copy(text).catch(fail);
 		}),
+		// New issue from selection: the output quoted as a log
+		// (docs/spec/04-connectors.md, Entry points).
+		"terminal.newIssue": onSelected((id) => {
+			const text = view(id).selection();
+			if (text !== "") {
+				panel.newIssue.open({ kind: "log", title: "Terminal output", text });
+			}
+		}),
 		"terminal.clear": onSelected((id) => view(id).clear()),
 	};
 	for (const [command, run] of Object.entries(commands)) {

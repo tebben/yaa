@@ -17,6 +17,7 @@ import {
 	classifyGlabError,
 	glabBulkPublish,
 	glabDraftNote,
+	glabFileUrl,
 	glabRepoArg,
 	parseGlabAuthStatus,
 	parseGlabDiffRefs,
@@ -263,6 +264,7 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 			await runGlab(args, { host: repo.host });
 			return { merged: true };
 		},
+		"sc.fileUrl": async (params) => ({ url: glabFileUrl(params) }),
 		"sc.getJobLog": async ({ repo, jobId }) => {
 			const log = await runGlab(
 				[

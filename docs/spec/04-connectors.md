@@ -73,7 +73,7 @@ New issue creates an issue in the project's tracker, typed by the user, drafted 
 
 - **Palette:** New issue, from any worktree and from the overview. The project is the one you are in; the project chip changes it.
 - **Issue panels:** a `+` in the issues plugin's panels and Jira's: at the end of the overview panel's bar, and beside Work on it in the worktree's panel. The new issue's row is tinted for a few seconds once the panel reads it.
-- **From a selection:** New issue from selection, in the context menu and the palette, in the editor, a diff and the terminal. The form opens with the selection quoted under the typed line. Code is quoted with its path and lines and a permalink to the commit when the commit is on the remote; otherwise with "not pushed" and no link. Creating never waits on a link. Terminal output is quoted as a log block.
+- **From a selection:** New issue from selection, in the context menu and the palette, in the editor, a diff and the terminal. The form opens with the selection quoted under the typed line, as a markdown block quote that the issue's body ends with; the quote replaces one the unsent issue had and can be removed. Code is quoted with its path and lines and a permalink to the commit when the commit is on the remote; otherwise with "not pushed" and no link. A permalink needs the selected text to be the commit's: a changed or untracked file is not pushed. The source control connector writes the link for its host. Creating never waits on a link. Terminal output is quoted as a log block.
 - **Failed check:** a failed job's row in the pull request panel has New issue next to Fix with agent. Its log's end is quoted, cut as Fix with agent cuts it, with a link to the run.
 - **No tracker:** New issue shows as unavailable, with a link to the project's page in Settings. There is no local backlog.
 
@@ -90,7 +90,7 @@ New issue creates an issue in the project's tracker, typed by the user, drafted 
 
 ### Drafting with AI
 
-- Draft with AI (Ctrl G) turns the typed line, and any quote, into a title and a markdown body through a one-shot in core, with the project's issue model and prompt (`05-agents-chat.md`). Core adds below the prompt: the note, the quote, the repository's labels, the similar issues, the repository's issue templates where the project allows them, and the format of the reply.
+- Draft with AI (Ctrl G) turns the typed line, and any quote, into a title and a markdown body through a one-shot in core, with the project's issue model and prompt (`05-agents-chat.md`). Core adds below the prompt: the note, the quote (which the body keeps as it is, so the model refers to it rather than repeat it), the repository's labels, the similar issues, the repository's issue templates where the project allows them, and the format of the reply.
 - The labels come only from the repository's existing ones; core drops any other the model names.
 - While it drafts the form stays usable. Esc stops the draft, not the form. A field the user typed in is never overwritten; only empty ones are filled. Back to my note restores the original line.
 - Without a model, Draft with AI opens the model picker once; the pick is saved as `generate.issueModel`. Typing and creating need no model (`docs/decisions/0061-generated-text.md`).

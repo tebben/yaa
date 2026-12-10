@@ -245,6 +245,42 @@ describe("git service", () => {
 		});
 		await expect(local.defaultBranch("/r")).resolves.toBe("main");
 	});
+
+	it("links a file's lines at a commit only while the text is the commit's and a remote has it", async () => {
+		const gitWith =
+			({ tracked = true, changed = false, onRemote = true } = {}) =>
+			async (_dir: string, args: readonly string[]) => {
+				const [command] = args;
+				if (command === "rev-parse") return "abc123\n";
+				if (command === "ls-tree") return tracked ? "src/a.ts\n" : "";
+				if (command === "diff") return changed ? "src/a.ts\n" : "";
+				if (command === "branch") {
+					return onRemote ? "refs/remotes/origin/main\n" : "";
+				}
+				throw new Error(`unexpected git ${args.join(" ")}`);
+			};
+		const at = (
+			options: Parameters<typeof gitWith>[0],
+			source = "worktree" as const,
+		) =>
+			createGitService(gitWith(options)).pushedCommit("/r", "src/a.ts", source);
+		await expect(at({})).resolves.toEqual({
+			commit: "abc123",
+			remote: "origin",
+		});
+		await expect(at({ changed: true })).resolves.toBeNull();
+		await expect(at({ tracked: false })).resolves.toBeNull();
+		await expect(at({ onRemote: false })).resolves.toBeNull();
+		await expect(
+			createGitService(gitWith({ changed: true })).pushedCommit(
+				"/r",
+				"src/a.ts",
+				{
+					commit: "def456",
+				},
+			),
+		).resolves.toEqual({ commit: "def456", remote: "origin" });
+	});
 });
 
 describe("parseBranchChanges", () => {
