@@ -607,6 +607,20 @@ export const createWorkbench = (core: CoreConnection) => {
 	$effect.root(() => {
 		$effect(() => requests.sync(projects.projects));
 		$effect(() => navigation.record(currentLocation()));
+		// A worktree's grid, or a project overview's, which views its main
+		// checkout.
+		$effect(() => {
+			const overview = overviewOnScreen();
+			const checkouts = [
+				overlays.onScreen(),
+				overview === undefined
+					? undefined
+					: projects.selected?.worktrees[0]?.id,
+			];
+			plugins.showCheckouts(
+				new Set(checkouts.filter((id) => id !== undefined)),
+			);
+		});
 		$effect(() => {
 			const { keys, all } = commands.frameKeys();
 			takeFrameKeys(keys, all);

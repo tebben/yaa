@@ -22,6 +22,7 @@ import type {
 	PanelContext,
 	SessionNews,
 } from "@yaa/plugin-api/ui";
+import { coalesce, createStoredDraft } from "@yaa/ui";
 import { onDestroy, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import {
@@ -62,6 +63,9 @@ type Publishing = {
 	picked: SvelteSet<string>;
 	verdict: PublishVerdict;
 	body: string;
+	// The body as the panel last drafted it from the plan: the body follows
+	// the plan until the user changes it.
+	drafted: string;
 	plan: PublishPlan | undefined;
 	posting: boolean;
 	generating: boolean;
@@ -110,7 +114,6 @@ export const createReviewPanel = (panel: PanelContext) => {
 	let grouping = $state<Grouping>("axis");
 	let fileOrder = $state.raw<readonly string[]>([]);
 	let selected = $state<string>();
-	let reply = $state("");
 	let replyField: HTMLTextAreaElement | undefined;
 	let editing = $state<string>();
 	let editText = $state("");
@@ -131,6 +134,12 @@ export const createReviewPanel = (panel: PanelContext) => {
 		failures++;
 		message = { text: errorMessage(reason), problem: true };
 	};
+	// The reply to the selected annotation; each keeps its own over a reload.
+	const reply = createStoredDraft(
+		panel.storage,
+		() => (selected === undefined ? undefined : `reply:${selected}`),
+		fail,
+	);
 	const clearProblem = () => {
 		if (message?.problem) message = undefined;
 	};
@@ -148,10 +157,11 @@ export const createReviewPanel = (panel: PanelContext) => {
 		}
 	};
 
-	const readOrder = () =>
-		panel.git.branchChanges().then((changes) => {
-			fileOrder = changes.files.map(({ path }) => path);
-		}, fail);
+	// One at a time, so an older answer never lands after a newer one.
+	const readOrder = coalesce(async () => {
+		const changes = await panel.git.branchChanges();
+		fileOrder = changes.files.map(({ path }) => path);
+	}, fail);
 	// A command can run as the palette opens the panel, before either has
 	// answered.
 	const { promise: reviewRead, resolve: readReview } =
@@ -224,9 +234,15 @@ export const createReviewPanel = (panel: PanelContext) => {
 	void panel.agents.providers().then((found) => {
 		providers = found;
 	}, fail);
-	// Reviewers' comments come in as the panel opens.
+	// Reviewers' comments come in as the panel opens, and again once the
+	// request has new commits; other changes to the review leave them be.
+	const requestAt = $derived(
+		review?.request == null
+			? undefined
+			: `${review.request.number}@${review.request.headSha}`,
+	);
 	$effect(() => {
-		if (review?.request == null) return;
+		if (requestAt === undefined) return;
 		panel.review.syncComments().catch(fail);
 	});
 
@@ -304,7 +320,6 @@ export const createReviewPanel = (panel: PanelContext) => {
 	// Selecting one marks it read and shows it in the editor too.
 	const select = (one: Annotation, reveal = true) => {
 		if (selected !== one.id) {
-			reply = "";
 			editing = undefined;
 			deleting = undefined;
 		}
@@ -393,7 +408,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		);
 	const ask = async () => {
 		const one = current;
-		const text = reply.trim();
+		const text = reply.text.trim();
 		if (one === undefined || text === "") return;
 		await run(async () => {
 			if (one.author.kind === "reviewer") {
@@ -403,7 +418,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 			} else {
 				await panel.review.ask(one.id, text);
 			}
-			reply = "";
+			if (selected === one.id) reply.set("", true);
 		});
 	};
 	const dismiss = (one: Annotation) => {
@@ -414,7 +429,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		void run(() =>
 			panel.annotations.update(one.id, {
 				state: one.state === "dismissed" ? "open" : "dismissed",
-				...(reply.trim() === "" ? {} : { reason: reply.trim() }),
+				...(reply.text.trim() === "" ? {} : { reason: reply.text.trim() }),
 			}),
 		);
 	};
@@ -612,16 +627,21 @@ export const createReviewPanel = (panel: PanelContext) => {
 					one.state === "dismissed"),
 		),
 	);
+	// Counts the plans asked for, so only the latest one's answer shows.
+	let plans = 0;
 	const replan = () => {
 		const form = publishing;
 		if (form === undefined) return;
+		const asked = ++plans;
 		panel.review.plan([...form.picked]).then((plan) => {
-			if (publishing !== form) return;
+			if (publishing !== form || asked !== plans) return;
 			form.plan = plan;
 			const summaryOnly = plan.summary.flatMap(
 				({ id }) => all.find((one) => one.id === id) ?? [],
 			);
-			if (review != null) form.body = publishBody(review, summaryOnly);
+			if (review == null || form.body !== form.drafted) return;
+			form.body = publishBody(review, summaryOnly);
+			form.drafted = form.body;
 		}, fail);
 	};
 	const openPublishing = () => {
@@ -640,6 +660,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 			),
 			verdict: "comment",
 			body: "",
+			drafted: "",
 			plan: undefined,
 			posting: false,
 			generating: false,
@@ -900,10 +921,10 @@ export const createReviewPanel = (panel: PanelContext) => {
 			panel.annotations.select({ id: one.id, ask: false, reveal: true });
 		},
 		get reply() {
-			return reply;
+			return reply.text;
 		},
 		set reply(text: string) {
-			reply = text;
+			reply.set(text);
 		},
 		ask: () => void ask(),
 		fix: (one: Annotation) => void fix([one.id]),
@@ -1047,9 +1068,14 @@ export const createReviewPanel = (panel: PanelContext) => {
 			}
 		},
 		editDraft(one: Annotation) {
-			if (one.draft === undefined) return;
-			reply = one.draft.text;
-			void tick().then(() => replyField?.focus());
+			const draft = one.draft;
+			if (draft === undefined) return;
+			select(one, false);
+			// After the selection's own reply is read, so this one replaces it.
+			void tick().then(() => {
+				reply.set(draft.text);
+				replyField?.focus();
+			});
 		},
 		discardDraft: (one: Annotation) =>
 			void run(() => panel.review.clearDraft(one.id)),

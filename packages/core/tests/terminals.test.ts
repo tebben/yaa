@@ -54,9 +54,14 @@ const createFakePty = () => {
 };
 
 const caller = () => {
-	const closing: (() => void)[] = [];
+	const closing = new Set<() => void>();
 	const connection: Caller = {
-		onClose: (listener) => closing.push(listener),
+		onClose: (listener) => {
+			closing.add(listener);
+			return () => {
+				closing.delete(listener);
+			};
+		},
 	};
 	return {
 		connection,

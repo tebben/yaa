@@ -87,11 +87,22 @@ export const watchTree = async ({
 		}, SETTLE_MS);
 	};
 
+	// The ignored folders, asked of git at most once per report and only when
+	// a folder not watched yet has to be checked against them: a watched
+	// folder was checked already, until an ignore rule changes.
+	const ignoredOnce = () => {
+		let read: Promise<ReadonlySet<string>> | undefined;
+		return () => {
+			read ??= ignored().then((folders) => new Set(folders));
+			return read;
+		};
+	};
+
 	// Watches `folder` and the folders in it that are not watched yet, or all
 	// of them again when `deep`, and drops the ones that are gone or ignored.
 	const scan = async (
 		folder: string,
-		skip: ReadonlySet<string>,
+		skipped: () => Promise<ReadonlySet<string>>,
 		deep: boolean,
 	): Promise<void> => {
 		if (closed) return;
@@ -106,11 +117,14 @@ export const watchTree = async ({
 			}
 			const entries = await readdir(path, { withFileTypes: true });
 			const prefix = folder === "" ? "" : `${folder}/`;
+			const children = entries
+				.filter((entry) => entry.isDirectory() && entry.name !== ".git")
+				.map(({ name }) => `${prefix}${name}`);
+			const skip = children.some((child) => deep || !watchers.has(child))
+				? await skipped()
+				: new Set<string>();
 			const folders = new Set(
-				entries
-					.filter((entry) => entry.isDirectory() && entry.name !== ".git")
-					.map(({ name }) => `${prefix}${name}`)
-					.filter((child) => !skip.has(`${child}/`)),
+				children.filter((child) => !skip.has(`${child}/`)),
 			);
 			for (const watched of watchers.keys()) {
 				const isChild =
@@ -120,7 +134,7 @@ export const watchTree = async ({
 				if (isChild && !folders.has(watched)) drop(watched);
 			}
 			for (const child of folders) {
-				if (deep || !watchers.has(child)) await scan(child, skip, deep);
+				if (deep || !watchers.has(child)) await scan(child, skipped, deep);
 			}
 		} catch (error) {
 			if (!isSkipped(error)) throw error;
@@ -133,12 +147,10 @@ export const watchTree = async ({
 		const folders = deep ? [""] : [...dirty];
 		dirty = new Set();
 		rescan = false;
-		if (folders.length > 0) {
-			const skip = new Set(await ignored());
-			for (const folder of folders) {
-				// A folder dropped meanwhile is its parent's to look at.
-				if (watchers.has(folder)) await scan(folder, skip, deep);
-			}
+		const skipped = ignoredOnce();
+		for (const folder of folders) {
+			// A folder dropped meanwhile is its parent's to look at.
+			if (watchers.has(folder)) await scan(folder, skipped, deep);
 		}
 		if (!closed) onChange();
 	};
@@ -180,7 +192,7 @@ export const watchTree = async ({
 		for (const folder of ["refs", "logs/refs"]) {
 			watchGit(join(gitDirs.common, folder));
 		}
-		await scan("", new Set(await ignored()), false);
+		await scan("", ignoredOnce(), false);
 	} catch (error) {
 		close();
 		throw error;
