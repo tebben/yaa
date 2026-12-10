@@ -253,8 +253,17 @@ const events = z.discriminatedUnion("type", [
 		steered: z.boolean().optional(),
 		review: promptReview.optional(),
 	}),
-	z.object({ type: z.literal("message"), text: z.string() }),
-	z.object({ type: z.literal("thinking"), text: z.string() }),
+	// A run of chunks is stored as one, with when its last chunk came.
+	z.object({
+		type: z.literal("message"),
+		text: z.string(),
+		until: z.number().optional(),
+	}),
+	z.object({
+		type: z.literal("thinking"),
+		text: z.string(),
+		until: z.number().optional(),
+	}),
 	z.object({
 		type: z.literal("tool.start"),
 		...tool,

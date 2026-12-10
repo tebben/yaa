@@ -111,6 +111,15 @@ export const createTerminals = ({
 }: TerminalsOptions): Terminals => {
 	const store = createTerminalStore(db);
 	const running = new Map<string, Running>();
+	// What stops each terminal's attached view waiting for its connection to
+	// close, by terminal and view.
+	const views = new Map<string, () => void>();
+	const viewKey = (id: string, view: string) => `${id}/${view}`;
+	const detach = (id: string, view: string) => {
+		views.get(viewKey(id, view))?.();
+		views.delete(viewKey(id, view));
+		running.get(id)?.session.detach(view);
+	};
 	// The task terminals, which the database does not keep, oldest first.
 	const tasks = new Map<string, TerminalRecord>();
 	const recordOf = (id: string) => store.get(id) ?? tasks.get(id);
@@ -258,10 +267,14 @@ export const createTerminals = ({
 		async attach({ id, view }, size, caller) {
 			const terminal = running.get(id) ?? start(id, size);
 			const snapshot = terminal.session.attach(view, size);
-			caller.onClose(() => running.get(id)?.session.detach(view));
+			views.get(viewKey(id, view))?.();
+			views.set(
+				viewKey(id, view),
+				caller.onClose(() => detach(id, view)),
+			);
 			return snapshot;
 		},
-		detach: (id, view) => running.get(id)?.session.detach(view),
+		detach,
 		ack: (id, view, offset) => running.get(id)?.session.ack(view, offset),
 		write: (id, data) => running.get(id)?.session.write(data),
 		resize: (id, size) => running.get(id)?.session.resize(size),

@@ -43,10 +43,16 @@ export const createWorktreeRequests = ({
 	reveal,
 }: WorktreeRequestsOptions): WorktreeRequestHandlers => {
 	const pathOf = (id: string) => worktree(id).path;
-	const watchers = new Map<string, Set<Caller>>();
+	// Each worktree's watching callers, with what stops waiting for their
+	// connection to close.
+	const watchers = new Map<string, Map<Caller, () => void>>();
 	const release = (id: string, caller: Caller) => {
 		const holding = watchers.get(id);
-		if (holding?.delete(caller) !== true || holding.size > 0) return;
+		const forget = holding?.get(caller);
+		if (holding === undefined || forget === undefined) return;
+		forget();
+		holding.delete(caller);
+		if (holding.size > 0) return;
 		watchers.delete(id);
 		watches.unwatch(id);
 	};
@@ -86,11 +92,13 @@ export const createWorktreeRequests = ({
 			return {};
 		},
 		"files.watch": async ({ worktree: id }, caller) => {
-			const holding = watchers.get(id) ?? new Set();
+			const holding = watchers.get(id) ?? new Map<Caller, () => void>();
 			watchers.set(id, holding);
 			if (!holding.has(caller)) {
-				holding.add(caller);
-				caller.onClose(() => release(id, caller));
+				holding.set(
+					caller,
+					caller.onClose(() => release(id, caller)),
+				);
 			}
 			try {
 				await watches.watch(id);

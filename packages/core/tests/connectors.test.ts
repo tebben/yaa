@@ -300,8 +300,13 @@ describe("createConnectorCache", () => {
 		await vi.advanceTimersByTimeAsync(NORMAL_POLL_MS);
 		expect(calls).toBe(4);
 		cache.unwatch(second.subscriptionId);
+		expect(cache.snapshot("github", "owner/repo", "pr:12").status).toBe(
+			"ready",
+		);
 		await vi.advanceTimersByTimeAsync(NORMAL_POLL_MS * 2);
 		expect(calls).toBe(4);
+		// What nobody watches is forgotten once it has gone stale.
+		expect(cache.snapshot("github", "owner/repo", "pr:12").status).toBe("idle");
 	});
 
 	it("backs off on errors, shares rate-limit pauses across repository entries and cleans up on caller close", async () => {
@@ -341,7 +346,12 @@ describe("createConnectorCache", () => {
 				params: {},
 				priority: "active",
 			},
-			{ onClose: (listener) => onCloseListeners.push(listener) },
+			{
+				onClose: (listener) => {
+					onCloseListeners.push(listener);
+					return () => {};
+				},
+			},
 		);
 		await vi.advanceTimersByTimeAsync(0);
 		expect(fetch).toHaveBeenCalledTimes(1);
