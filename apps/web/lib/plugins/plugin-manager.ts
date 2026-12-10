@@ -1,7 +1,7 @@
 import type { FileProblem } from "@yaa/contracts/file-problem";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { LoadedPlugin, PluginsState } from "@yaa/contracts/plugins";
-import type { PluginUiError } from "./plugins.svelte.ts";
+import type { PluginUiError } from "./plugin-registry.svelte.ts";
 
 export type PluginStatus =
 	| { kind: "ok"; label: string }
