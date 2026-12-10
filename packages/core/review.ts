@@ -3,6 +3,7 @@ export {
 	placeAnnotation,
 	publishPlan,
 } from "./lib/review/publish-plan.ts";
+export { reviewSessionEvent } from "./lib/review/review-events.ts";
 export {
 	closedIssues,
 	reviewFacts,

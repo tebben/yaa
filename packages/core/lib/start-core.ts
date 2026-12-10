@@ -38,6 +38,7 @@ import { createDraftTrackers, issueTools } from "./new-issue/issue-tools.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
 import { createProjects } from "./projects/projects.ts";
 import { createWorktrees } from "./projects/worktrees.ts";
+import { reviewSessionEvent } from "./review/review-events.ts";
 import { createReviewHost } from "./review/review-host.ts";
 import { hasReviewSkill } from "./review/review-skill.ts";
 import { reviewTools } from "./review/review-tools.ts";
@@ -219,23 +220,9 @@ export const startCore = ({
 		// Sessions emit only after a client starts one, once `server` exists.
 		emit: (event) => {
 			server.emit("agent.event", event);
-			if (event.event.type === "queue")
-				reviews.queueChanged(event.worktree, event.sessionId);
-			if (event.event.type === "prompt" && event.event.review !== undefined) {
-				void reviews.promptStarted(event.sessionId, event.event.review);
-			}
-			if (event.event.type === "turn.end") {
+			reviewSessionEvent(reviews, event);
+			if (event.event.type === "turn.end")
 				void refreshConnectors(event.worktree);
-				reviews.turnEnded(
-					event.sessionId,
-					event.event.stopReason !== "cancelled",
-				);
-			} else if (
-				event.event.type === "error" ||
-				event.event.type === "interrupted"
-			) {
-				reviews.turnEnded(event.sessionId, false);
-			}
 		},
 		activated: (worktree, sessionId) =>
 			server.emit("agent.activated", { worktree, sessionId }),
