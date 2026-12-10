@@ -210,4 +210,30 @@ describe("publishing a review", () => {
 			body: "Thanks",
 		});
 	});
+
+	it("creates an issue the list and a search on its words then find", async () => {
+		const store = createScriptedStore();
+		const { issue } = await store["issues.create"]({
+			repo,
+			title: "Snap the measure tool to edges",
+			body: "## Problem\nOnly vertices.",
+			labels: ["ux", "not-a-label"],
+			assignee: "ann",
+			fields: {},
+		});
+		expect(issue).toMatchObject({
+			key: "DEMO-5",
+			state: "open",
+			labels: ["ux"],
+			assignee: "ann",
+		});
+		const { issues } = await store["issues.list"]({ repo, state: "open" });
+		expect(issues.map(({ key }) => key)).toContain("DEMO-5");
+		const found = await store["issues.search"]({
+			repo,
+			values: {},
+			query: "measure edges",
+		});
+		expect(found.issues[0]?.key).toBe("DEMO-5");
+	});
 });

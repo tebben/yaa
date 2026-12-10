@@ -19,6 +19,7 @@
 		"@yaa/contracts": "workspace:*",
 		"@yaa/plugin-api": "workspace:*",
 		"@yaa/ui": "workspace:*",
+		"marked": "^18.3.0",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {

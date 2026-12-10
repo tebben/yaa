@@ -1,4 +1,7 @@
-import type { GitIssuesProtocol } from "@yaa/contracts/issue-tracker";
+import {
+	createdIssueNumber,
+	type GitIssuesProtocol,
+} from "@yaa/contracts/issue-tracker";
 import type { Handlers } from "@yaa/contracts/server";
 import type {
 	RepoTarget,
@@ -28,6 +31,7 @@ import {
 	parseGlabReply,
 	parseGlabUsernames,
 	parseGlabVersion,
+	parseGlabVisibility,
 	recordedOutcome,
 	resolveGlabIssueId,
 } from "./parsers.ts";
@@ -357,16 +361,100 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 		},
 	};
 
+	const projectApi = (repo: RepoTarget, path: string) =>
+		runGlab(
+			[
+				"api",
+				"--hostname",
+				repo.host,
+				`projects/${encodedProject(repo)}${path}`,
+			],
+			{ host: repo.host },
+		);
+	const labelsOf = async (repo: RepoTarget) =>
+		parseGlabLabels(await projectApi(repo, "/labels?per_page=100"));
+	const usernamesOf = async (repo: RepoTarget) =>
+		parseGlabUsernames(await projectApi(repo, "/users?per_page=100"));
+	const target = (repo: RepoTarget | undefined) => {
+		if (repo === undefined) {
+			throw new ConnectorError(
+				"error",
+				"GitLab issues require a repository target",
+			);
+		}
+		return repo;
+	};
+
 	const issues: Handlers<GitIssuesProtocol> = {
 		"issues.resolveId": ({ input }) => ({ key: resolveGlabIssueId(input) }),
-		"issues.get": async ({ repo, key }) => {
-			if (repo === undefined) {
+		"issues.get": async ({ repo, key }) => ({
+			issue: await getIssue(target(repo), key),
+		}),
+		"issues.createFields": async ({ repo }) => {
+			const found = target(repo);
+			const [visibility, labels, usernames] = await Promise.all([
+				projectApi(found, "").then(parseGlabVisibility),
+				labelsOf(found),
+				usernamesOf(found),
+			]);
+			return {
+				visibility,
+				labels,
+				assignees: usernames.map((name) => ({ id: name, name })),
+				fields: [],
+			};
+		},
+		"issues.create": async ({ repo, title, body, labels, assignee }) => {
+			const found = target(repo);
+			const out = await runGlab(
+				[
+					"issue",
+					"create",
+					"-R",
+					glabRepoArg(found),
+					"--title",
+					title,
+					"--description-file",
+					"-",
+					...labels.flatMap((label) => ["--label", label]),
+					...(assignee === null ? [] : ["--assignee", assignee]),
+					"--yes",
+				],
+				{ input: body, host: found.host },
+			);
+			const iid = createdIssueNumber(out);
+			if (iid === undefined) {
 				throw new ConnectorError(
 					"error",
-					"GitLab issues require a repository target",
+					`GitLab created the issue but gave no link to it: ${out.trim()}`,
 				);
 			}
-			return { issue: await getIssue(repo, key) };
+			return { issue: await getIssue(found, iid) };
+		},
+		// glab lists the newest first and only open issues unless told.
+		"issues.search": async ({ repo, query }) => {
+			const found = target(repo);
+			return {
+				issues: parseGlabIssueList(
+					await runGlab(
+						[
+							"issue",
+							"list",
+							"-R",
+							glabRepoArg(found),
+							"--output",
+							"json",
+							"-P",
+							"10",
+							"--search",
+							query,
+							"--in",
+							"title,description",
+						],
+						{ host: found.host },
+					),
+				),
+			};
 		},
 		"issues.list": async ({ repo, state, query, label, assignee, author }) => {
 			const args = [
@@ -468,19 +556,7 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 			);
 			return { issue: await getIssue(repo, iid) };
 		},
-		"issues.labels": async ({ repo }) => ({
-			labels: parseGlabLabels(
-				await runGlab(
-					[
-						"api",
-						"--hostname",
-						repo.host,
-						`projects/${encodedProject(repo)}/labels?per_page=100`,
-					],
-					{ host: repo.host },
-				),
-			),
-		}),
+		"issues.labels": async ({ repo }) => ({ labels: await labelsOf(repo) }),
 		// The API replaces the whole set; a label name has no comma in GitLab.
 		"issues.setLabels": async ({ repo, key, labels }) => {
 			const iid = resolveGlabIssueId(key);
@@ -500,17 +576,7 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 			return { issue: await getIssue(repo, iid) };
 		},
 		"issues.assignees": async ({ repo }) => ({
-			users: parseGlabUsernames(
-				await runGlab(
-					[
-						"api",
-						"--hostname",
-						repo.host,
-						`projects/${encodedProject(repo)}/users?per_page=100`,
-					],
-					{ host: repo.host },
-				),
-			),
+			users: await usernamesOf(repo),
 		}),
 	};
 

@@ -1,4 +1,9 @@
-import type { IssueDetail, IssueSummary } from "@yaa/contracts/issue-tracker";
+import {
+	type IssueDetail,
+	type IssueSummary,
+	type IssueVisibility,
+	issueVisibility,
+} from "@yaa/contracts/issue-tracker";
 import type {
 	ChangeRequest,
 	ChangeRequestState,
@@ -503,6 +508,15 @@ export const parseGhLogins = (stdout: string): string[] =>
 		.split("\n")
 		.map((line) => line.trim())
 		.filter((line) => line !== "");
+
+// `gh repo view --json visibility`: PUBLIC, PRIVATE or INTERNAL.
+export const parseGhVisibility = (stdout: string): IssueVisibility =>
+	issueVisibility.parse(
+		z
+			.object({ visibility: z.string() })
+			.parse(JSON.parse(stdout))
+			.visibility.toLowerCase(),
+	);
 
 // The `gh issue edit` flags that turn the issue's labels into `wanted`; gh
 // only adds and removes, so it is told the difference.

@@ -12,6 +12,7 @@ import type {
 	SourceControlProtocol,
 } from "@yaa/contracts/source-control";
 import { ConnectorError } from "@yaa/plugin-api";
+import { matchesWords } from "./similar.ts";
 
 type StoredRequest = Omit<ChangeRequest, "checks"> & {
 	mode: "failing-search" | "passing-immediate" | "passing-progressive";
@@ -617,6 +618,48 @@ export const createScriptedStore = (
 			found.updatedAt = now();
 			return { issue: found };
 		},
+		// Public, so the demo shows the Public chip.
+		"issues.createFields": () => ({
+			visibility: "public",
+			labels: LABELS,
+			assignees: PEOPLE.map((login) => ({ id: login, name: login })),
+			fields: [],
+		}),
+		"issues.create": ({ title, body, labels, assignee }) => {
+			const number =
+				Math.max(
+					0,
+					...[...issues.keys()].map((key) => Number(key.replace(/^DEMO-/, ""))),
+				) + 1;
+			const current = now();
+			const created: IssueDetail = {
+				key: `DEMO-${number}`,
+				title,
+				description: body,
+				state: "open",
+				stateCategory: "todo",
+				assignee,
+				author: ACCOUNT,
+				labels: labels.filter((label) => LABELS.includes(label)),
+				url: `https://demo.local/demo/parser-playground/issues/${number}`,
+				comments: [],
+				createdAt: current,
+				updatedAt: current,
+			};
+			issues.set(created.key, created);
+			return { issue: toSummary(created) };
+		},
+		"issues.search": ({ query }) => ({
+			issues: [...issues.values()]
+				.filter(
+					(item) =>
+						item.state === "open" &&
+						matchesWords(query, item.title, item.description),
+				)
+				.sort((a, b) => b.createdAt - a.createdAt)
+				.slice(0, 10)
+				.map(toSummary),
+		}),
 		"issues.labels": () => ({ labels: LABELS }),
 		"issues.setLabels": ({ key, labels }) => {
 			const found = findIssue(key);

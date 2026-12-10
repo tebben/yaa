@@ -1,5 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { issueLabel, issueText } from "../issue-tracker.ts";
+import {
+	createdIssueNumber,
+	createField,
+	issueLabel,
+	issueText,
+	issueTrackerProtocol,
+} from "../issue-tracker.ts";
+
+describe("createdIssueNumber", () => {
+	it("reads the number from the link gh or glab prints last", () => {
+		expect(
+			createdIssueNumber(
+				"Creating issue in acme/app\n\nhttps://github.com/acme/app/issues/233\n",
+			),
+		).toBe("233");
+		expect(createdIssueNumber("https://gitlab.com/acme/app/-/issues/7\n")).toBe(
+			"7",
+		);
+		expect(createdIssueNumber("nothing here")).toBeUndefined();
+	});
+});
+
+describe("New issue requests", () => {
+	it("fills a field's defaults and refuses an empty title", () => {
+		expect(
+			createField.parse({
+				id: "priority",
+				name: "Priority",
+				required: false,
+				kind: "choice",
+			}),
+		).toMatchObject({ options: [], rereads: false, placement: "row" });
+		const create = issueTrackerProtocol.requests["issues.create"].params;
+		expect(create.safeParse({ title: "  ", body: "" }).success).toBe(false);
+		expect(create.parse({ title: " Snap to edges ", body: "" })).toMatchObject({
+			title: "Snap to edges",
+			labels: [],
+			assignee: null,
+			fields: {},
+		});
+	});
+});
 
 describe("issueLabel", () => {
 	it("puts a number after a hash and leaves a key", () => {
