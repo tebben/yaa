@@ -115,8 +115,6 @@ export type ReviewAgents = {
 	): Promise<void>;
 	queued(chat: string): QueuedPrompt[];
 	dequeue(chat: string, message: string): QueuedPrompt;
-	// Whether the chat's turn runs.
-	working(chat: string): boolean;
 	// The provider's name, which its findings are signed with.
 	name(provider: string): string;
 	// The chat's provider; undefined when the chat is gone.
@@ -175,6 +173,13 @@ const reviewRequest = ({
 	term,
 	fork,
 });
+
+// The agent of the review's chat or of its second opinion's, by the chat
+// whose agent calls a tool.
+const callerOf = (review: Review, chat: string) =>
+	review.secondOpinion?.chat === chat
+		? { second: review.secondOpinion, name: review.secondOpinion.agent }
+		: { second: undefined, name: review.agent };
 
 const isOwn = (found: HostRequest | null) =>
 	found === null ||
@@ -828,18 +833,11 @@ export const createReviews = ({
 				const review = found(id);
 				return { review, facts: await facts(review) };
 			},
-			async addFinding(id: string, input: FindingInput) {
+			async addFinding(id: string, chat: string, input: FindingInput) {
 				const review = found(id);
 				const anchor = await anchorFor(id, review, input);
-				const isSecond =
-					review.secondOpinion !== undefined &&
-					agents.working(review.secondOpinion.chat) &&
-					!agents.working(review.chat);
-				const caller =
-					isSecond && review.secondOpinion !== undefined
-						? review.secondOpinion.agent
-						: review.agent;
-				if (isSecond) {
+				const { second, name: caller } = callerOf(review, chat);
+				if (second !== undefined) {
 					const match = annotations
 						.current(id)
 						.find((one) => sameFinding(one, input.axis, anchor, caller));
@@ -896,7 +894,7 @@ export const createReviews = ({
 					},
 				);
 			},
-			async updateFinding(id: string, update: FindingUpdate) {
+			async updateFinding(id: string, chat: string, update: FindingUpdate) {
 				const review = found(id);
 				const one = annotation(id, update.id);
 				const own = one.author.kind === "agent" && one.finding !== undefined;
@@ -940,34 +938,36 @@ export const createReviews = ({
 									...current.replies,
 									{
 										id: randomUUID(),
-										author: { kind: "agent", name: review.agent },
+										author: {
+											kind: "agent",
+											name: callerOf(review, chat).name,
+										},
 										text: update.note,
 										at: now(),
 									},
 								],
 				}));
 			},
-			async reply(id: string, annotationId: string, text: string) {
+			async reply(
+				id: string,
+				chat: string,
+				annotationId: string,
+				text: string,
+			) {
 				const review = found(id);
 				const one = annotation(id, annotationId);
 				await annotations.reply(
 					id,
 					one.id,
-					{ kind: "agent", name: review.agent },
+					{ kind: "agent", name: callerOf(review, chat).name },
 					text,
 				);
 			},
-			setSummary(id: string, summary: ReviewSummary) {
+			setSummary(id: string, chat: string, summary: ReviewSummary) {
 				const review = found(id);
-				const isSecond =
-					review.secondOpinion !== undefined &&
-					agents.working(review.secondOpinion.chat) &&
-					!agents.working(review.chat);
-				if (isSecond && review.secondOpinion !== undefined) {
-					save({
-						...review,
-						secondOpinion: { ...review.secondOpinion, summary },
-					});
+				const { second } = callerOf(review, chat);
+				if (second !== undefined) {
+					save({ ...review, secondOpinion: { ...second, summary } });
 					return;
 				}
 				save({ ...review, summary });

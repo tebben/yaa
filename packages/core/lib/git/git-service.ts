@@ -38,6 +38,10 @@ export type GitService = WorktreeChanges &
 		// gc, branch delete, ref updates): queued under `repo`, the project's
 		// main checkout, which every worktree of the project passes.
 		shared(repo: string, args: readonly string[]): Promise<string>;
+		// Talks to a remote for core's own work, such as fetching a request's
+		// branch: queued with the repository's fetches and pushes, never
+		// behind them on its shared state.
+		remote(dir: string, args: readonly string[]): Promise<void>;
 		// The folder of the main checkout of the repository holding `dir`.
 		mainCheckout(dir: string): Promise<string>;
 		// The branch origin's HEAD points at; without one, the branch checked
@@ -164,6 +168,7 @@ export const createGitService = (
 		...changes,
 		...createHistory(repository, refs),
 		shared: (repo, args) => queue.run(repo, () => run(repo, args)),
+		remote: tasks.background,
 		mainCheckout,
 		currentBranch: (dir) => symbolicRef(dir, "HEAD"),
 		async defaultBranch(repo) {
