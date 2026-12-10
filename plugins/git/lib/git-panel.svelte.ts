@@ -52,7 +52,9 @@ export const createGitPanel = (panel: PanelContext) => {
 		() => "commitMessage",
 		failed,
 	);
-	let busy = $state(false);
+	// The actions waiting or running; the buttons wait while there are any.
+	let pending = $state(0);
+	const busy = $derived(pending > 0);
 	// A commit runs the hooks, which can take a while.
 	let committing = $state(false);
 	let generating = $state(false);
@@ -196,19 +198,24 @@ export const createGitPanel = (panel: PanelContext) => {
 	const watching = panel.files.watch(() => void refresh());
 	void refresh();
 
-	const run = async (task: () => Promise<void>) => {
-		if (busy) return;
-		busy = true;
-		problem = undefined;
-		try {
-			await task();
-			void readRepo();
-			await readChanges();
-		} catch (error) {
-			problem = errorMessage(error);
-		} finally {
-			busy = false;
-		}
+	// Actions run one after another, each with the changes read anew after
+	// it: one asked for while another runs, such as by its key, waits for it.
+	let queue = Promise.resolve();
+	const run = (task: () => Promise<void>) => {
+		pending += 1;
+		queue = queue.then(async () => {
+			problem = undefined;
+			try {
+				await task();
+				void readRepo();
+				await readChanges();
+			} catch (error) {
+				problem = errorMessage(error);
+			} finally {
+				pending -= 1;
+			}
+		});
+		return queue;
 	};
 	const sectionRange = (section: string) => {
 		const rows = rowFocus.rows();
