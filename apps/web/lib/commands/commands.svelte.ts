@@ -7,7 +7,7 @@ import type { Disposable } from "@yaa/contracts/protocol";
 import { coreSettings, type SettingsState } from "@yaa/contracts/settings";
 import type { CapturingWidget } from "@yaa/plugin-api/ui";
 import type { ContextMenuItem, IconSource } from "@yaa/ui";
-import type { CoreClient } from "../core-connection.ts";
+import type { CoreConnection } from "../core-connection.ts";
 import { capturedBy } from "./capture-keys.ts";
 
 type AppKeysSetting =
@@ -93,7 +93,7 @@ export type LeaderEntry =
 type Registered = Command & { holds(context: Context): boolean };
 
 type CommandsOptions = {
-	client: CoreClient;
+	core: CoreConnection;
 	// The context keys as they are now.
 	context(): Context;
 	// The layer open over the window, if one is.
@@ -142,7 +142,7 @@ const compile = (command: Command): Registered => {
 // core, which applies again on every save, then the default keys in the
 // order they were registered, the app's first.
 export const createCommands = ({
-	client,
+	core: { client, onRestart },
 	context,
 	topLayer,
 	typedInLayer,
@@ -173,9 +173,6 @@ export const createCommands = ({
 		}
 	};
 
-	client.request("keybindings.get", {}).then((state) => {
-		user = state.bindings;
-	});
 	client.subscribe("keybindings.changed", (state) => {
 		user = state.bindings;
 	});
@@ -203,8 +200,17 @@ export const createCommands = ({
 		editorNormalKeys = keys("keyboard.editorNormalKeys");
 		frameAppKeys = keys("keyboard.frameAppKeys");
 	};
-	client.request("settings.get", {}).then(takeSettings);
 	client.subscribe("settings.changed", takeSettings);
+	// Read at start and again from a restarted core, whose changes while it
+	// was down sent no events.
+	const read = () => {
+		client.request("keybindings.get", {}).then((state) => {
+			user = state.bindings;
+		});
+		client.request("settings.get", {}).then(takeSettings);
+	};
+	read();
+	onRestart(read);
 
 	// The context a key in a captured widget runs in, or undefined where the
 	// widget keeps it. Where the widget's keys are not text, the leader and

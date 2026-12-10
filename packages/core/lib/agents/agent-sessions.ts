@@ -138,21 +138,22 @@ export const createAgentSessions = ({
 	start: startProcess = startAgentProcess,
 }: AgentSessionsOptions) => {
 	const chats = new Map<string, Chat>();
-	// The worktree of every agent still wanted, those of sessions being opened
-	// included.
+	// The worktree of every agent still wanted and running, those of sessions
+	// being opened included.
 	const agents = new Map<AgentProcess, string>();
 	// How many panels show each chat to the user, window in front.
 	const viewers = new Map<string, number>();
 	const queues = new Map<string, ReturnType<typeof createPromptQueue>>();
+	// The worktrees in use when `keep` was last told; none before.
+	let inUseBefore: ReadonlySet<string> = new Set();
 
 	const deliver = (
 		id: string,
 		chat: Chat,
 		seq: number,
-		event: AgentEvent,
-		at: number,
+		event: AgentEvent & { at: number },
 	) => {
-		store.append(id, seq, event);
+		store.append(id, event);
 		const changed = chatEvent(
 			{ worktree: chat.worktree, chat: id },
 			chat.events,
@@ -165,7 +166,7 @@ export const createAgentSessions = ({
 			provider: chat.provider,
 			agentSession: chat.agentSession,
 			events: chat.events,
-			end: at,
+			end: event.at,
 		});
 		emit({
 			sessionId: id,
@@ -192,7 +193,7 @@ export const createAgentSessions = ({
 		if (event.type === "prompt" && !event.steered) queue?.started();
 		const seq = chat.events.length;
 		chat.events.push(event);
-		if (chats.get(id) === chat) deliver(id, chat, seq, event, at);
+		if (chats.get(id) === chat) deliver(id, chat, seq, event);
 		if (event.type === "turn.end")
 			void queue?.ended(event.stopReason !== "cancelled");
 		else if (event.type === "error" || event.type === "interrupted")
@@ -227,7 +228,7 @@ export const createAgentSessions = ({
 		// until now.
 		const heard = interrupted ? store.events(id) : [];
 		for (const event of over) {
-			store.append(id, store.count(id), { ...event, at: now() });
+			store.append(id, { ...event, at: now() });
 		}
 		const end = heard.at(-1)?.at;
 		if (end !== undefined) {
@@ -343,7 +344,10 @@ export const createAgentSessions = ({
 		});
 		agents.set(agent, worktree);
 		const access = tools ? openTools({ worktree, sessionId: id }) : undefined;
-		void agent.exited.then(() => access?.close());
+		void agent.exited.then(() => {
+			agents.delete(agent);
+			access?.close();
+		});
 		try {
 			const acp = await openAcpSession({
 				agent,
@@ -587,7 +591,7 @@ export const createAgentSessions = ({
 			store.add({ id, worktree, provider, agentSession: acp.id });
 			chats.set(id, chat);
 			for (const [seq, event] of chat.events.entries()) {
-				deliver(id, chat, seq, event, event.at ?? now());
+				deliver(id, chat, seq, { ...event, at: event.at ?? now() });
 			}
 			activate(id);
 			log
@@ -637,8 +641,14 @@ export const createAgentSessions = ({
 					chats.delete(id);
 					queues.delete(id);
 				}
-				disconnect(id, chat);
+				// A chat that was out of use before, and connected to nothing
+				// since, was ended then or when core started; ending it again
+				// would only read its history.
+				if (inUseBefore.has(chat.worktree) || chat.connection !== undefined) {
+					disconnect(id, chat);
+				}
 			}
+			inUseBefore = inUse;
 			for (const [agent, worktree] of agents) {
 				if (!inUse.has(worktree)) stop(agent);
 			}

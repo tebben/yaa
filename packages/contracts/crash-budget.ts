@@ -1,6 +1,5 @@
-// How many times the plugin host may crash within a window before the core
-// stops restarting it: a host that crashes on every start would otherwise
-// fork forever.
+// How many times a process may crash within a window before what restarts
+// it stops: one that crashes on every start would otherwise fork forever.
 export const CRASH_LIMIT = 3;
 export const CRASH_WINDOW_MS = 60_000;
 
