@@ -349,6 +349,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		clearError: (id) => worktrees.clearError(id),
 		markRead: (id) => worktrees.markRead(id),
+		enterDock: () => regions.enter("dock"),
 	});
 	const updates = createUpdates({
 		core,
