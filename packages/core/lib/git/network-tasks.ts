@@ -16,6 +16,8 @@ export const createNetworkTasks = (
 ) => {
 	const queue = createKeyedQueue();
 	const running = new Map<string, Running>();
+	// The background ones, which no view follows.
+	const unseen = new Set<AbortController>();
 
 	return {
 		current: (dir: string) => running.get(dir)?.task ?? null,
@@ -49,11 +51,25 @@ export const createNetworkTasks = (
 				report(null);
 			}
 		},
+		// One no view follows, such as a fetch that creating a worktree needs:
+		// beside the checkout's own, and ended only when core exits.
+		async background(dir: string, args: readonly string[]) {
+			const abort = new AbortController();
+			unseen.add(abort);
+			try {
+				await queue.run(await mainCheckout(dir), () =>
+					network(dir, args, { signal: abort.signal, onOutput() {} }),
+				);
+			} finally {
+				unseen.delete(abort);
+			}
+		},
 		cancel(dir: string) {
 			running.get(dir)?.abort.abort();
 		},
 		shutdown() {
 			for (const { abort } of running.values()) abort.abort();
+			for (const abort of unseen) abort.abort();
 		},
 	};
 };

@@ -62,6 +62,9 @@ type Publishing = {
 	picked: SvelteSet<string>;
 	verdict: PublishVerdict;
 	body: string;
+	// The body as the panel last drafted it from the plan: the body follows
+	// the plan until the user changes it.
+	drafted: string;
 	plan: PublishPlan | undefined;
 	posting: boolean;
 	generating: boolean;
@@ -618,16 +621,21 @@ export const createReviewPanel = (panel: PanelContext) => {
 					one.state === "dismissed"),
 		),
 	);
+	// Counts the plans asked for, so only the latest one's answer shows.
+	let plans = 0;
 	const replan = () => {
 		const form = publishing;
 		if (form === undefined) return;
+		const asked = ++plans;
 		panel.review.plan([...form.picked]).then((plan) => {
-			if (publishing !== form) return;
+			if (publishing !== form || asked !== plans) return;
 			form.plan = plan;
 			const summaryOnly = plan.summary.flatMap(
 				({ id }) => all.find((one) => one.id === id) ?? [],
 			);
-			if (review != null) form.body = publishBody(review, summaryOnly);
+			if (review == null || form.body !== form.drafted) return;
+			form.body = publishBody(review, summaryOnly);
+			form.drafted = form.body;
 		}, fail);
 	};
 	const openPublishing = () => {
@@ -646,6 +654,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 			),
 			verdict: "comment",
 			body: "",
+			drafted: "",
 			plan: undefined,
 			posting: false,
 			generating: false,
