@@ -1,4 +1,5 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { registerCommands } from "@yaa/ui";
 import { arrive, editField } from "@yaa/ui/focus";
 import {
 	focusShown,
@@ -291,7 +292,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 		},
 	});
 
-	const commands: Record<string, () => void> = {
+	registerCommands(panel.commands, {
 		// Opens a folder, then steps into it.
 		"files.expand": () => {
 			const row = rows[focused()];
@@ -328,24 +329,20 @@ export const createFilesPanel = (panel: PanelContext) => {
 		"files.rename": edits.rename,
 		"files.delete": edits.remove,
 		"files.toggleIgnored": files.toggleIgnored,
-	};
-	for (const [command, run] of Object.entries(commands)) {
-		panel.commands.register(command, run);
-	}
+	});
 	// Backs out of whatever is open: an edit, then the filter. Registered only
 	// while one is, so Escape is free otherwise.
-	const cancellable = $derived(
-		edits.edit !== undefined || filterOpened || query !== "",
+	registerCommands(
+		panel.commands,
+		{
+			"files.cancel": () => {
+				if (edits.cancel()) return;
+				closeFilter();
+				void focusPath(current);
+			},
+		},
+		() => edits.edit !== undefined || filterOpened || query !== "",
 	);
-	$effect(() => {
-		if (!cancellable) return;
-		const cancel = panel.commands.register("files.cancel", () => {
-			if (edits.cancel()) return;
-			closeFilter();
-			void focusPath(current);
-		});
-		return () => cancel.dispose();
-	});
 
 	return {
 		files,
