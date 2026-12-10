@@ -1,35 +1,14 @@
 import { YAA_SERVER } from "@yaa/contracts/agent-context";
 import type { Annotation, FindingAxis } from "@yaa/contracts/annotations";
 import { errorMessage } from "@yaa/contracts/errors";
-import {
-	gitIssuesProtocol,
-	type IssueSummary,
-	type IssueTrackerMatch,
-} from "@yaa/contracts/issue-tracker";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
-import type { Disposable } from "@yaa/contracts/protocol";
-import type {
-	PublishPlan,
-	PublishVerdict,
-	ReviewReference,
-	ReviewStart,
-	ReviewView,
-} from "@yaa/contracts/review";
-import { publishBody, reviewReport } from "@yaa/contracts/review-report";
+import type { ReviewView } from "@yaa/contracts/review";
+import { reviewReport } from "@yaa/contracts/review-report";
 import type { EditorTarget } from "@yaa/contracts/worktree-files";
-import type {
-	PanelAgents,
-	PanelContext,
-	SessionNews,
-} from "@yaa/plugin-api/ui";
+import type { PanelContext } from "@yaa/plugin-api/ui";
 import { coalesce, createStoredDraft, registerCommands } from "@yaa/ui";
 import { onDestroy, tick } from "svelte";
-import { SvelteSet } from "svelte/reactivity";
-import {
-	type ActiveChat,
-	activeChatOf,
-	type ModelChoice,
-} from "./active-chat.ts";
+import { createPublishing } from "./publishing.svelte.ts";
 import {
 	applySuggestion,
 	DEFAULT_FILTER,
@@ -42,63 +21,8 @@ import {
 	nextUnread,
 	shows,
 } from "./review-list.ts";
-
-// What the start card holds until Start review.
-type StartForm = {
-	facts: ReviewStart;
-	references: ReviewReference[];
-	// The references switched off.
-	off: SvelteSet<number>;
-	provider: string;
-	// The active chat's agent and its models; a review with that agent can
-	// pick one of them.
-	chat: ActiveChat | undefined;
-	model: string | undefined;
-	skill: boolean;
-	focus: string;
-	secondOpinion: boolean;
-};
-
-type Publishing = {
-	picked: SvelteSet<string>;
-	verdict: PublishVerdict;
-	body: string;
-	// The body as the panel last drafted it from the plan: the body follows
-	// the plan until the user changes it.
-	drafted: string;
-	plan: PublishPlan | undefined;
-	posting: boolean;
-	generating: boolean;
-};
-
-// Cached model lists per provider across start-card opens so picking an agent
-// shows its models without waiting for a new probe every time.
-const inspectedModels = new Map<string, ModelChoice | null>();
-
-// Reads the worktree's active chat once.
-const readActiveChat = (agents: PanelAgents): Promise<ActiveChat | undefined> =>
-	new Promise((resolve, reject) => {
-		let active: { id: string | undefined } | undefined;
-		let news: readonly SessionNews[] | undefined;
-		const watching: Disposable[] = [];
-		const settle = () => {
-			if (active === undefined || news === undefined) return;
-			resolve(activeChatOf(news, active.id));
-			queueMicrotask(() => {
-				for (const one of watching) one.dispose();
-			});
-		};
-		watching.push(
-			agents.watchActive((id) => {
-				active ??= { id };
-				settle();
-			}, reject),
-			agents.subscribe((first) => {
-				news ??= first;
-				settle();
-			}, reject),
-		);
-	});
+import { createStartCard } from "./start-card.svelte.ts";
+import { createTrackerIssues } from "./tracker-issues.svelte.ts";
 
 // The review panel: the worktree's review and its annotations, the start
 // card, and publishing (docs/spec/14-review.md). Call while the component
@@ -118,14 +42,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 	let editing = $state<string>();
 	let editText = $state("");
 	let deleting = $state<string>();
-	let start = $state<StartForm>();
 	let providers = $state.raw<readonly PluginProvider[]>([]);
-	let loadingModels = $state(false);
-	let modelRevision = $state(0);
-	let trackerMatch = $state.raw<IssueTrackerMatch | undefined | null>(null);
-	let trackerIssues = $state.raw<readonly IssueSummary[]>([]);
-	let loadingIssues = $state(false);
-	let publishing = $state<Publishing>();
 	let filterOpen = $state(false);
 	let moreOpen = $state(false);
 
@@ -156,6 +73,23 @@ export const createReviewPanel = (panel: PanelContext) => {
 			busy = false;
 		}
 	};
+	const card = createStartCard({
+		panel,
+		run,
+		review: () => review,
+		providers: () => providers,
+	});
+	const publishing = createPublishing({
+		panel,
+		run,
+		review: () => review,
+		all: () => all,
+		fail,
+		tell: (text, problem) => {
+			message = { text, problem };
+		},
+	});
+	const tracker = createTrackerIssues(panel);
 
 	// One at a time, so an older answer never lands after a newer one.
 	const readOrder = coalesce(async () => {
@@ -172,7 +106,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 	panel.review.watch((next) => {
 		const had = review;
 		review = next;
-		if (next !== null && had === null) start = undefined;
+		if (next !== null && had === null) card.close();
 		if (
 			had !== undefined &&
 			had?.summary === undefined &&
@@ -191,45 +125,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		readAnnotations();
 	}, fail);
 	const watching = panel.files.watch(() => void readOrder());
-	let issuesWatch: Disposable | undefined;
-	const trackerWatch = panel.connectors.watchIssueTracker(
-		panel.project.id,
-		(found) => {
-			trackerMatch = found;
-			issuesWatch?.dispose();
-			issuesWatch = undefined;
-			trackerIssues = [];
-			if (!found) {
-				loadingIssues = false;
-				return;
-			}
-			loadingIssues = true;
-			issuesWatch = panel.connectors.watch(
-				{
-					connector: found.connector,
-					repository: found.repo.fullPath,
-					resource: "issues/open",
-					protocol: gitIssuesProtocol,
-					method: "issues.list",
-					params: { repo: found.repo, state: "open" },
-					priority: "background",
-				},
-				(snapshot) => {
-					if (snapshot.data !== undefined) {
-						trackerIssues = snapshot.data.issues;
-						loadingIssues = false;
-					} else if (snapshot.status === "error") {
-						loadingIssues = false;
-					}
-				},
-			);
-		},
-	);
-	onDestroy(() => {
-		watching.dispose();
-		issuesWatch?.dispose();
-		trackerWatch.dispose();
-	});
+	onDestroy(() => watching.dispose());
 	void readOrder();
 	void panel.agents.providers().then((found) => {
 		providers = found;
@@ -382,8 +278,8 @@ export const createReviewPanel = (panel: PanelContext) => {
 			return jumpTo(next);
 		},
 		enabled: () =>
-			start === undefined &&
-			publishing === undefined &&
+			card.form === undefined &&
+			publishing.form === undefined &&
 			(document.activeElement?.hasAttribute("data-annotation") ?? false),
 	});
 
@@ -472,245 +368,6 @@ export const createReviewPanel = (panel: PanelContext) => {
 		});
 	};
 
-	const loadModelsFor = (provider: string) => {
-		if (provider === "") return;
-		if (start?.chat?.provider === provider && start.chat.model !== undefined) {
-			if (start.model === undefined) start.model = start.chat.model.value;
-			return;
-		}
-		if (inspectedModels.has(provider)) {
-			const cached = inspectedModels.get(provider);
-			if (start?.provider === provider && cached) {
-				start.model = cached.value;
-			}
-			return;
-		}
-		loadingModels = true;
-		void panel.agents
-			.inspect(provider)
-			.then((report) => {
-				const choice: ModelChoice | null =
-					report.state === "connected" &&
-					report.models.length > 0 &&
-					report.modelConfigId !== undefined
-						? {
-								configId: report.modelConfigId,
-								value: report.model ?? report.models[0]?.value ?? "",
-								choices: report.models,
-							}
-						: null;
-				inspectedModels.set(provider, choice);
-				modelRevision += 1;
-				if (start?.provider === provider && choice !== null) {
-					start.model = choice.value;
-				}
-			})
-			.catch(() => {
-				inspectedModels.set(provider, null);
-				modelRevision += 1;
-			})
-			.finally(() => {
-				if (start?.provider === provider) loadingModels = false;
-			});
-	};
-	const setStartProvider = (provider: string) => {
-		if (start === undefined) return;
-		start.provider = provider;
-		start.model = undefined;
-		loadModelsFor(provider);
-	};
-	// The start card, with what the app found.
-	const openStart = (secondOpinion = false) =>
-		run(async () => {
-			const [facts, statuses, chat] = await Promise.all([
-				panel.review.prepare(),
-				Promise.all(
-					providers.map(async ({ id, title }) => ({
-						id,
-						title,
-						status: await panel.agents.status(id),
-					})),
-				),
-				readActiveChat(panel.agents),
-			]);
-			// For a second opinion, prefer a ready agent different from the primary
-			// review's agent; otherwise the active chat's agent, else the first ready.
-			const active = secondOpinion
-				? (
-						statuses.find(
-							({ title, status }) =>
-								title !== review?.agent && status.state === "ready",
-						) ??
-						statuses.find(({ title }) => title !== review?.agent) ??
-						statuses[0]
-					)?.id
-				: (
-						statuses.find(({ id }) => id === chat?.provider) ??
-						statuses.find(({ status }) => status.state === "ready") ??
-						statuses.find(({ status }) => status.state !== "missing") ??
-						statuses[0]
-					)?.id;
-			const provider = active ?? "";
-			start = {
-				facts,
-				references: [...facts.references],
-				off: new SvelteSet(),
-				provider,
-				chat,
-				model: chat?.provider === provider ? chat.model?.value : undefined,
-				skill: facts.skill,
-				focus: "",
-				secondOpinion,
-			};
-			loadModelsFor(provider);
-		});
-	// The models for the start card's chosen agent: from the active chat if it
-	// matches, otherwise from the cached provider inspection.
-	const modelChoice = (form: StartForm) => {
-		void modelRevision;
-		if (
-			form.chat?.provider === form.provider &&
-			form.chat.model !== undefined
-		) {
-			return form.chat.model;
-		}
-		return inspectedModels.get(form.provider) ?? undefined;
-	};
-	const modelConfig = (form: StartForm) => {
-		const choice = modelChoice(form);
-		return choice === undefined || form.model === undefined
-			? undefined
-			: { id: choice.configId, value: form.model };
-	};
-	const beginReview = () => {
-		const form = start;
-		if (form === undefined || form.provider === "") return;
-		void run(async () => {
-			if (form.secondOpinion) {
-				await panel.review.secondOpinion({
-					provider: form.provider,
-					skill: form.skill,
-					config: modelConfig(form),
-				});
-			} else {
-				await panel.review.start({
-					provider: form.provider,
-					// Plain data: the request crosses to the plugin host.
-					references: $state
-						.snapshot(form.references)
-						.filter((_, index) => !form.off.has(index)),
-					focus: form.focus,
-					skill: form.skill,
-					config: modelConfig(form),
-				});
-			}
-			start = undefined;
-		});
-	};
-	const addReference = (reference: ReviewReference) => {
-		if (start !== undefined) {
-			start.references = [...start.references, reference];
-			return;
-		}
-		void run(() => panel.review.addReference(reference));
-	};
-
-	// Publishing opens in place at the foot: the open and dismissed-for-now
-	// ones, ticked where picked or suggested.
-	const publishable = $derived(
-		all.filter(
-			(one) =>
-				one.published === undefined &&
-				one.author.kind !== "reviewer" &&
-				(one.state === "open" ||
-					one.state === "sent" ||
-					one.state === "dismissed"),
-		),
-	);
-	// Counts the plans asked for, so only the latest one's answer shows.
-	let plans = 0;
-	const replan = () => {
-		const form = publishing;
-		if (form === undefined) return;
-		const asked = ++plans;
-		panel.review.plan([...form.picked]).then((plan) => {
-			if (publishing !== form || asked !== plans) return;
-			form.plan = plan;
-			const summaryOnly = plan.summary.flatMap(
-				({ id }) => all.find((one) => one.id === id) ?? [],
-			);
-			if (review == null || form.body !== form.drafted) return;
-			form.body = publishBody(review, summaryOnly);
-			form.drafted = form.body;
-		}, fail);
-	};
-	const openPublishing = () => {
-		if (review?.request == null) {
-			message = {
-				text: "This branch has no change request to publish to",
-				problem: true,
-			};
-			return;
-		}
-		publishing = {
-			picked: new SvelteSet(
-				publishable
-					.filter((one) => one.pick !== "no" && one.state !== "dismissed")
-					.map(({ id }) => id),
-			),
-			verdict: "comment",
-			body: "",
-			drafted: "",
-			plan: undefined,
-			posting: false,
-			generating: false,
-		};
-		replan();
-	};
-	const generateSummary = () => {
-		const form = publishing;
-		if (form === undefined || form.generating) return;
-		form.generating = true;
-		void run(async () => {
-			try {
-				form.body = await panel.review.generateSummary([...form.picked]);
-			} finally {
-				form.generating = false;
-			}
-		});
-	};
-	const pick = (id: string) => {
-		const form = publishing;
-		if (form === undefined) return;
-		if (!publishable.some((one) => one.id === id)) return;
-		if (!form.picked.delete(id)) form.picked.add(id);
-		replan();
-	};
-	const post = () => {
-		const form = publishing;
-		if (form === undefined || form.posting) return;
-		form.posting = true;
-		void run(async () => {
-			try {
-				const asked = review?.own ? "comment" : form.verdict;
-				const { verdict } = await panel.review.publish(
-					[...form.picked],
-					asked,
-					form.body,
-				);
-				publishing = undefined;
-				if (verdict !== asked) {
-					message = {
-						text: "Posted as a comment: the host did not record the request for changes. It needs a tier that has it and the right to approve.",
-						problem: false,
-					};
-				}
-			} finally {
-				form.posting = false;
-			}
-		});
-	};
-
 	const report = $derived(
 		review == null ? undefined : reviewReport(review, all),
 	);
@@ -772,7 +429,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		"review.resolve": withCurrent((one) => void resolve(one)),
 		"review.edit": withCurrent(edit),
 		"review.apply": withCurrent((one) => void apply(one)),
-		"review.publish": openPublishing,
+		"review.publish": publishing.open,
 		"review.rereview": rereview,
 		"review.group": toggleGrouping,
 		"review.filter": () => {
@@ -786,7 +443,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		// Start again is in the foot's menu.
 		"review.start": () => {
 			void loaded.then(() => {
-				if (review === null) void openStart();
+				if (review === null) void card.open(false);
 			});
 		},
 		"review.report": openReport,
@@ -795,10 +452,10 @@ export const createReviewPanel = (panel: PanelContext) => {
 	registerCommands(
 		panel.commands,
 		{
-			"review.pick": withCurrent((one) => pick(one.id)),
-			"review.generate": generateSummary,
+			"review.pick": withCurrent((one) => publishing.pick(one.id)),
+			"review.generate": publishing.generateSummary,
 		},
-		() => publishing !== undefined,
+		() => publishing.form !== undefined,
 	);
 	registerCommands(
 		panel.commands,
@@ -812,16 +469,16 @@ export const createReviewPanel = (panel: PanelContext) => {
 				if (editing !== undefined || deleting !== undefined) {
 					editing = undefined;
 					deleting = undefined;
-				} else if (publishing !== undefined) publishing = undefined;
-				else start = undefined;
+				} else if (publishing.form !== undefined) publishing.close();
+				else card.close();
 				void tick().then(() => focusRow(selected));
 			},
 		},
 		() =>
 			editing !== undefined ||
 			deleting !== undefined ||
-			publishing !== undefined ||
-			start !== undefined,
+			publishing.form !== undefined ||
+			card.form !== undefined,
 	);
 
 	return {
@@ -952,25 +609,24 @@ export const createReviewPanel = (panel: PanelContext) => {
 			deleting = undefined;
 		},
 		get start() {
-			return start;
+			return card.form;
 		},
-		// The models the start card offers, while its agent is the active
-		// chat's.
+		// The models the start card offers for its agent.
 		get models() {
-			return start === undefined ? undefined : modelChoice(start);
+			return card.models;
 		},
 		get loadingModels() {
-			return loadingModels;
+			return card.loadingModels;
 		},
-		setStartProvider,
+		setStartProvider: card.setProvider,
 		get trackerIssues() {
-			return trackerIssues;
+			return tracker.issues;
 		},
 		get loadingIssues() {
-			return loadingIssues;
+			return tracker.loading;
 		},
 		get hasIssueTracker() {
-			return trackerMatch != null;
+			return tracker.hasTracker;
 		},
 		get mustCount() {
 			return all.filter(
@@ -999,37 +655,31 @@ export const createReviewPanel = (panel: PanelContext) => {
 					name: YAA_SERVER,
 					enabled: true,
 				});
-				if (start !== undefined) {
-					start.facts = { ...start.facts, tools: "on" };
-				}
+				card.toolsOn();
 			});
 		},
 		openAgentSettings: () => panel.openSettings("agents"),
 		get providers() {
 			return providers;
 		},
-		openStart: () => void openStart(false),
-		openSecondOpinion: () => void openStart(true),
-		closeStart() {
-			start = undefined;
-		},
-		beginReview,
-		addReference,
+		openStart: () => void card.open(false),
+		openSecondOpinion: () => void card.open(true),
+		closeStart: card.close,
+		beginReview: card.begin,
+		addReference: card.addReference,
 		rereview,
 		rebase: () => void run(() => panel.review.rebase()),
 		get publishing() {
-			return publishing;
+			return publishing.form;
 		},
 		get publishable() {
-			return publishable;
+			return publishing.publishable;
 		},
-		openPublishing,
-		generateSummary,
-		closePublishing() {
-			publishing = undefined;
-		},
-		pick,
-		post,
+		openPublishing: publishing.open,
+		generateSummary: publishing.generateSummary,
+		closePublishing: publishing.close,
+		pick: publishing.pick,
+		post: publishing.post,
 		openReport,
 		copyReport,
 		openBranchFile(path: string) {
