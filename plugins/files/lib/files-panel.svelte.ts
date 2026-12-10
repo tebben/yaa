@@ -1,5 +1,5 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { registerCommands } from "@yaa/ui";
+import { createStoredValue, registerCommands } from "@yaa/ui";
 import { arrive, editField } from "@yaa/ui/focus";
 import {
 	focusShown,
@@ -42,26 +42,20 @@ export const createFilesPanel = (panel: PanelContext) => {
 		showFolderIcons = parsed["files.showFolderIcons"];
 		alwaysShowFilter = parsed["files.alwaysShowFilter"];
 	});
-	let expanded = $state.raw<ReadonlySet<string>>(new Set());
-	let expandedDirty = false;
-	const saveExpanded = (next: ReadonlySet<string>) => {
-		expanded = next;
-		expandedDirty = true;
-		void panel.storage
-			.set("expanded", next.size === 0 ? undefined : [...next])
-			.catch(() => undefined);
-	};
-	void panel.storage.get("expanded").then(
-		(stored) => {
-			if (
-				!expandedDirty &&
+	// The folders open in the tree.
+	const opened = createStoredValue<ReadonlySet<string>>(
+		panel.storage,
+		"expanded",
+		{
+			initial: new Set(),
+			parse: (stored) =>
 				Array.isArray(stored) &&
 				stored.every((entry): entry is string => typeof entry === "string")
-			) {
-				expanded = new Set(stored);
-			}
+					? new Set(stored)
+					: undefined,
+			format: (value) => (value.size === 0 ? undefined : [...value]),
+			failed: (error) => files.report(error),
 		},
-		() => undefined,
 	);
 	let query = $state("");
 	// The filter field shows from its command until it is cleared, or left
@@ -77,7 +71,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 		if (tree === undefined) return [];
 		return filtering
 			? filterFiles(tree, query, FILTER_LIMIT)
-			: visibleRows(tree, expanded);
+			: visibleRows(tree, opened.value);
 	});
 	const kept = $derived(rows.findIndex((row) => row.path === current));
 	const selected = $derived(rows[kept]);
@@ -179,10 +173,10 @@ export const createFilesPanel = (panel: PanelContext) => {
 
 	const setExpanded = (path: string, open: boolean) => {
 		const lazy = rows.some((row) => row.path === path && row.lazy);
-		const next = new Set(expanded);
+		const next = new Set(opened.value);
 		if (open) next.add(path);
 		else next.delete(path);
-		saveExpanded(next);
+		opened.value = next;
 		if (open && lazy) void files.load(path);
 	};
 
@@ -194,7 +188,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 	// Shows the row of a path that was just made or moved.
 	const reveal = async (path: string) => {
 		closeFilter();
-		saveExpanded(new Set([...expanded, ...ancestors(path)]));
+		opened.value = new Set([...opened.value, ...ancestors(path)]);
 		current = path;
 		await focusPath(path);
 	};
@@ -207,7 +201,7 @@ export const createFilesPanel = (panel: PanelContext) => {
 		list: () => list,
 		follow(path) {
 			current = path;
-			saveExpanded(new Set([...expanded, ...ancestors(path)]));
+			opened.value = new Set([...opened.value, ...ancestors(path)]);
 		},
 	});
 

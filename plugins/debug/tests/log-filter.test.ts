@@ -1,6 +1,6 @@
 import type { LogRecord } from "@yaa/contracts/log";
 import { describe, expect, it } from "vitest";
-import { initialFilter, matches } from "../log-filter.ts";
+import { initialFilter, matches, storedFilter } from "../log-filter.ts";
 
 const record = (fields: Partial<LogRecord>): LogRecord => ({
 	at: 0,
@@ -25,5 +25,20 @@ describe("log filter", () => {
 		expect(matches(record({ worktree: "w2" }), own, "w1")).toBe(false);
 		expect(matches(record({}), own, "w1")).toBe(false);
 		expect(matches(record({ worktree: "w2" }), initialFilter, "w1")).toBe(true);
+	});
+});
+
+describe("a stored filter", () => {
+	it("keeps the fields that are choices, and the first ones for the rest", () => {
+		expect(
+			storedFilter({ level: "error", source: "nonsense", worktree: "this" }),
+		).toEqual({ ...initialFilter, level: "error", worktree: "this" });
+	});
+
+	it("is none for what is not an object", () => {
+		expect(storedFilter(undefined)).toBeUndefined();
+		expect(storedFilter(null)).toBeUndefined();
+		expect(storedFilter(["error"])).toBeUndefined();
+		expect(storedFilter("error")).toBeUndefined();
 	});
 });

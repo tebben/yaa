@@ -30,6 +30,7 @@ Source: `docs/spec/03-plugins.md`. The plugin API lands in M1 and stays unstable
 - Always guard text input with `isTextEntry` / `isTextField` from `@yaa/ui/focus`, never `document.activeElement instanceof HTMLInputElement / HTMLTextAreaElement` (which breaks parked fields).
 - Never bind a non-leader single key (such as `g`) that is a strict prefix of an active non-leader chord (`g g`) in an overlapping context (`check:keys`).
 - Register a command that backs out of something, such as one on Escape, only while there is something to back out of. `registerCommands` from `@yaa/ui` registers a table of commands, and with a condition only while it holds.
+- A view's choice that a reload keeps, such as list or tree, is a `createStoredValue` from `@yaa/ui`, and typed text a `createStoredDraft`: both keep what the user chose over a late read and show a failed read or write as the view's problem.
 - A widget that takes the keyboard marks itself with `captureKeys` and lists what it gives up in a setting.
 
 ## Lifecycle and state

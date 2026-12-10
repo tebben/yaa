@@ -6,7 +6,12 @@ import type {
 	GitSection,
 } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { coalesce, createStoredDraft, registerCommands } from "@yaa/ui";
+import {
+	coalesce,
+	createStoredDraft,
+	createStoredValue,
+	registerCommands,
+} from "@yaa/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { onDestroy, tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
@@ -56,11 +61,11 @@ export const createGitPanel = (panel: PanelContext) => {
 	// A commit runs the hooks, which can take a while.
 	let committing = $state(false);
 	let generating = $state(false);
-	let tree = $state(false);
-	let treeDirty = false;
-	void panel.storage.get("tree").then((stored) => {
-		if (!treeDirty && typeof stored === "boolean") tree = stored;
-	}, unread);
+	const tree = createStoredValue(panel.storage, "tree", {
+		initial: false,
+		parse: (stored) => (typeof stored === "boolean" ? stored : undefined),
+		failed,
+	});
 	// The sections and folders that are folded, as `section` or `section/path`.
 	const closed = new SvelteSet<string>();
 	// What waits for an answer, and the row it was asked from.
@@ -300,7 +305,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		changeRows(
 			changes ?? [],
 			section,
-			tree,
+			tree.value,
 			(folder) => !closed.has(`${section}/${folder}`),
 		);
 	const sectionRows = $derived({
@@ -400,9 +405,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		});
 	};
 	const toggleTree = () => {
-		tree = !tree;
-		treeDirty = true;
-		panel.storage.set("tree", tree).catch(failed);
+		tree.value = !tree.value;
 	};
 
 	// A question about the focused file, typed in the palette, for the
@@ -595,7 +598,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			return busy;
 		},
 		get tree() {
-			return tree;
+			return tree.value;
 		},
 		rows: (section: GitSection) => sectionRows[section],
 		isOpen,

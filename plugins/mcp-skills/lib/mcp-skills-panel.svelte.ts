@@ -1,6 +1,7 @@
 import type { ContextKind, ContextLayer } from "@yaa/contracts/agent-context";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PanelContext, WorktreeAgentContext } from "@yaa/plugin-api/ui";
+import { createStoredValue } from "@yaa/ui";
 import {
 	LAYER_CHOICES,
 	type ListedProvider,
@@ -18,25 +19,16 @@ const LISTS: readonly { kind: ContextKind; title: string }[] = [
 export const createMcpSkillsPanel = (panel: PanelContext) => {
 	let context = $state.raw<WorktreeAgentContext>();
 	let providers = $state.raw<readonly ListedProvider[]>([]);
-	let layer = $state<ContextLayer>("worktree");
-	let layerDirty = false;
-	const setLayer = (next: ContextLayer) => {
-		layer = next;
-		layerDirty = true;
-		void panel.storage.set("layer", next).catch(() => undefined);
-	};
-	void panel.storage.get("layer").then(
-		(stored) => {
-			if (layerDirty) return;
-			const matched = LAYER_CHOICES.find(({ value }) => value === stored);
-			if (matched !== undefined) layer = matched.value;
-		},
-		() => undefined,
-	);
 	let failure = $state<string>();
 	const failed = (reason: unknown) => {
 		failure = errorMessage(reason);
 	};
+	const layer = createStoredValue<ContextLayer>(panel.storage, "layer", {
+		initial: "worktree",
+		parse: (stored) =>
+			LAYER_CHOICES.find(({ value }) => value === stored)?.value,
+		failed,
+	});
 
 	panel.agents.providers().then((listed) => {
 		providers = listed;
@@ -55,7 +47,7 @@ export const createMcpSkillsPanel = (panel: PanelContext) => {
 		return LISTS.map(({ kind, title }) => ({
 			kind,
 			title,
-			...toggleList(kind, listed, providers, toggles, layer),
+			...toggleList(kind, listed, providers, toggles, layer.value),
 		}));
 	};
 	const lists = $derived(context && listsOf(context));
@@ -64,7 +56,7 @@ export const createMcpSkillsPanel = (panel: PanelContext) => {
 		failure = undefined;
 		panel.agentContext
 			.set({
-				layer,
+				layer: layer.value,
 				kind,
 				...(name === undefined ? {} : { name }),
 				...(enabled === undefined ? {} : { enabled }),
@@ -87,12 +79,12 @@ export const createMcpSkillsPanel = (panel: PanelContext) => {
 				).map(({ value, label }) => ({
 					id: value,
 					label,
-					...(value === layer ? { detail: "current" } : {}),
+					...(value === layer.value ? { detail: "current" } : {}),
 				})),
 			empty: () => "No such choice",
 			accept(item) {
 				const chosen = LAYER_CHOICES.find(({ value }) => value === item.id);
-				if (chosen) setLayer(chosen.value);
+				if (chosen) layer.value = chosen.value;
 			},
 		}),
 	);
@@ -117,11 +109,11 @@ export const createMcpSkillsPanel = (panel: PanelContext) => {
 			);
 		},
 		get layer() {
-			return layer;
+			return layer.value;
 		},
 		showLayer(value: string) {
 			const chosen = LAYER_CHOICES.find((choice) => choice.value === value);
-			if (chosen) setLayer(chosen.value);
+			if (chosen) layer.value = chosen.value;
 		},
 		get failure() {
 			return failure;
