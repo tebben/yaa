@@ -34,15 +34,27 @@ export const worktree = z.object({
 	request: worktreeRequest.exactOptional(),
 });
 
+// Where yaa stands with an SSH host: `problem` is ssh's reason for a
+// connection that failed or was lost.
+export const sshConnection = z.object({
+	state: z.enum(["connecting", "connected", "disconnected"]),
+	problem: z.string().nullable(),
+});
+
 // A git repository added by folder (docs/spec/02-worktrees.md). `path` is
 // the main checkout's folder, where the default branch lives. `worktrees`
 // starts with the main checkout, then the ones yaa created, oldest first.
+// An SSH project has `ssh`: the host its folders are on, as ssh is given
+// it, and where the connection stands.
 export const project = z.object({
 	id: z.string(),
 	name: z.string(),
 	path: z.string(),
 	defaultBranch: z.string(),
 	worktrees: z.array(worktree),
+	ssh: z
+		.object({ host: z.string(), connection: sshConnection })
+		.exactOptional(),
 });
 
 // Adding fails, with a reason the user can act on, when the folder is not
@@ -107,6 +119,7 @@ export type Worktree = z.infer<typeof worktree>;
 export type WorktreeRequest = z.infer<typeof worktreeRequest>;
 export type Place = z.infer<typeof place>;
 export type Project = z.infer<typeof project>;
+export type SshConnection = z.infer<typeof sshConnection>;
 export type AddProjectResult = z.infer<typeof addProjectResult>;
 export type CreateWorktreeResult = z.infer<typeof createWorktreeResult>;
 export type BranchStatus = z.infer<typeof branchStatus>;

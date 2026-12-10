@@ -12,8 +12,8 @@ export type WorktreeWatches = {
 };
 
 type WatchesOptions = {
-	// Where the worktrees are.
-	machine: Pick<Machine, "watchTree">;
+	// The machine a worktree's folder is on.
+	machineAt(dir: string): Pick<Machine, "watchTree">;
 	pathOf(worktree: string): string;
 	git: {
 		gitDirs(dir: string): Promise<{ own: string; common: string }>;
@@ -23,7 +23,7 @@ type WatchesOptions = {
 };
 
 export const createWorktreeWatches = ({
-	machine,
+	machineAt,
 	pathOf,
 	git,
 	log,
@@ -33,7 +33,7 @@ export const createWorktreeWatches = ({
 
 	const start = async (worktree: string) => {
 		const root = pathOf(worktree);
-		return machine.watchTree({
+		return machineAt(root).watchTree({
 			root,
 			gitDirs: await git.gitDirs(root),
 			ignored: async () =>

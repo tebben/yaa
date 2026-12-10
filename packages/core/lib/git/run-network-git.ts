@@ -1,5 +1,4 @@
-import type { Machine } from "../machine/machine.ts";
-import { gitEnv } from "./run-git.ts";
+import { gitEnv, type MachineAt } from "./run-git.ts";
 
 export type NetworkRun = {
 	// Ends git and everything it started, such as ssh and hooks.
@@ -30,10 +29,12 @@ export const outputTail = (output: string) =>
 		.join("\n");
 
 export const runNetworkGitOn =
-	(machine: Machine): RunNetworkGit =>
+	(machineAt: MachineAt): RunNetworkGit =>
 	async (dir, args, { signal, onOutput }) => {
 		signal.throwIfAborted();
-		const git = machine.start("git", ["-C", dir, ...args], { env: gitEnv });
+		const git = machineAt(dir).start("git", ["-C", dir, ...args], {
+			env: gitEnv,
+		});
 		// Nothing is typed to git or its hooks.
 		git.stdin.end();
 		let output = "";

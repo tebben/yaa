@@ -8,7 +8,7 @@ export type RunOptions = {
 	cwd?: string;
 	env?: MachineEnv;
 	// Written to the program's standard input, which then ends.
-	input?: string;
+	input?: string | Uint8Array;
 	// The most output kept; a program that writes more is ended and the run
 	// rejects.
 	maxBuffer?: number;
@@ -138,8 +138,9 @@ export type Machine = {
 	// Starts a program in a pseudo-terminal; rejects by throwing when it
 	// cannot run.
 	pty: SpawnPty;
-	// The user's shell there.
+	// The user's shell and home folder there.
 	shell: string;
+	home: string;
 	// Reports changes to the files of a checkout that git does not ignore,
 	// and to what git says of them, until closed.
 	watchTree(options: TreeWatcherOptions): Promise<TreeWatcher>;

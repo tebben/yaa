@@ -69,8 +69,8 @@ type TerminalsOptions = {
 	db: DatabaseSync;
 	worktree(id: string): Worktree;
 	log: Logger;
-	// Where the worktrees are.
-	machine: Pick<Machine, "pty" | "shell" | "files">;
+	// The machine a worktree's folder is on.
+	machineAt(dir: string): Pick<Machine, "pty" | "shell" | "files">;
 	newId?: () => string;
 };
 
@@ -100,7 +100,7 @@ export const createTerminals = ({
 	db,
 	worktree,
 	log,
-	machine: { pty: spawn, shell, files },
+	machineAt,
 	newId = randomUUID,
 }: TerminalsOptions): Terminals => {
 	const store = createTerminalStore(db);
@@ -205,6 +205,7 @@ export const createTerminals = ({
 
 	const start = async (id: string, size: TerminalSize) => {
 		const { path, index } = worktree(recorded(id).worktree);
+		const { pty: spawn, shell, files } = machineAt(path);
 		// A directory removed since leaves the terminal in the worktree's folder.
 		const there = (await files.stat(recorded(id).cwd)) !== undefined;
 		// Closed meanwhile: nothing is started for it.
@@ -234,10 +235,13 @@ export const createTerminals = ({
 				...[...tasks.values()].filter((task) => task.worktree === id),
 			].map((record) => ({
 				...record,
-				title: running.get(record.id)?.title ?? basename(shell),
+				title:
+					running.get(record.id)?.title ??
+					basename(machineAt(worktree(record.worktree).path).shell),
 			})),
 		task(of, title) {
 			const { path, index } = worktree(of);
+			const { pty: spawn, shell } = machineAt(path);
 			const id = newId();
 			const taskPty = createTaskPty({
 				spawn,

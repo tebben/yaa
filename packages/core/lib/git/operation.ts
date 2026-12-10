@@ -17,10 +17,11 @@ export type OperationState = {
 // What git stopped in the middle of in a checkout, from what it left in the
 // checkout's git folder.
 export const readOperation = async (
-	{ run, machine: { files } }: Repository,
+	{ run, machineAt }: Repository,
 	dir: string,
 	gitDir: string,
 ): Promise<OperationState | undefined> => {
+	const { files } = machineAt(dir);
 	// The text of a file in the git folder, trimmed; undefined without one.
 	const readState = async (name: string) =>
 		(await files.read(join(gitDir, name)))?.toString().trim();

@@ -32,14 +32,14 @@ export type WorktreeChanges = {
 };
 
 export const createWorktreeChanges = ({
-	machine,
+	machineAt,
 	run,
 	indexes,
 	unborn,
 	exclusive,
 }: Repository): WorktreeChanges => {
-	const runGitBytes = runGitBytesOn(machine);
-	const { removePath } = createWorktreeFiles(machine.files);
+	const runGitBytes = runGitBytesOn(machineAt);
+	const { removePath } = createWorktreeFiles((root) => machineAt(root).files);
 	const changes = async (dir: string) =>
 		parseChanges(
 			await run(dir, [

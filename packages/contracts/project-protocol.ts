@@ -32,6 +32,23 @@ export const projectRequests = {
 		params: z.object({ path: z.string() }),
 		result: addProjectResult,
 	},
+	// The hosts the user's SSH configuration names, in its order.
+	"projects.sshHosts": {
+		params: z.object({}),
+		result: z.object({ hosts: z.array(z.string()) }),
+	},
+	// Adds the repository holding a folder of an SSH host, as ssh is given
+	// the host: a name from its configuration, or `user@host`. A leading ~
+	// is the home folder there. Fails with ssh's or git's reason.
+	"projects.addSsh": {
+		params: z.object({ host: z.string(), path: z.string() }),
+		result: addProjectResult,
+	},
+	// Connects to an SSH project's host again; the problem when it fails.
+	"projects.reconnect": {
+		params: z.object({ id: z.string() }),
+		result: z.object({ problem: z.string().exactOptional() }),
+	},
 	// Takes the project off the list; its folder stays as it is.
 	"projects.remove": {
 		params: z.object({ id: z.string() }),

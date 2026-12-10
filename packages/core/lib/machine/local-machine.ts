@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import { homedir } from "node:os";
 import { KILL_AFTER_MS, signalGroup } from "../process-group.ts";
 import { localFiles } from "./local-files.ts";
 import { spawnLocalPty } from "./local-pty.ts";
@@ -15,6 +16,7 @@ export const localMachine: Machine = {
 	files: localFiles,
 	pty: spawnLocalPty,
 	shell: process.env["SHELL"] || "/bin/sh",
+	home: homedir(),
 	watchTree: watchLocalTree,
 	run: (command, args, { cwd, env, input, maxBuffer } = {}) =>
 		new Promise((resolve, reject) => {

@@ -1,5 +1,8 @@
 import type { Machine, MachineEnv, RunResult } from "../machine/machine.ts";
 
+// The machine a checkout is on.
+export type MachineAt = (dir: string) => Machine;
+
 // Runs git in `dir` and gives its output. Git's own message, without the
 // "fatal: " prefix, becomes the error's message, so a caller can show it.
 export type RunGit = (
@@ -39,11 +42,11 @@ const output = (
 };
 
 export const runGitOn =
-	(machine: Machine): RunGit =>
+	(machineAt: MachineAt): RunGit =>
 	async (dir, args, input) =>
 		output(
 			args,
-			await machine.run("git", ["-C", dir, ...args], {
+			await machineAt(dir).run("git", ["-C", dir, ...args], {
 				env: gitEnv,
 				maxBuffer: 64 * 1024 * 1024,
 				...(input === undefined ? {} : { input }),
@@ -51,11 +54,11 @@ export const runGitOn =
 		).toString();
 
 export const runGitBytesOn =
-	(machine: Machine) =>
+	(machineAt: MachineAt) =>
 	async (dir: string, args: readonly string[]): Promise<Buffer> =>
 		output(
 			args,
-			await machine.run("git", ["-C", dir, ...args], {
+			await machineAt(dir).run("git", ["-C", dir, ...args], {
 				env: gitEnv,
 				maxBuffer: 11 * 1024 * 1024,
 			}),

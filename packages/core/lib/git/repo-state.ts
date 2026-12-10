@@ -8,10 +8,10 @@ import type { Repository } from "./repository.ts";
 export type CheckoutState = Omit<RepoState, "task">;
 
 export const createRepoState = (repository: Repository, refs: Refs) => {
-	const { run, machine } = repository;
+	const { run, machineAt } = repository;
 
-	const modified = async (path: string) => {
-		const found = await machine.files.stat(path);
+	const modified = async (dir: string, path: string) => {
+		const found = await machineAt(dir).files.stat(path);
 		return found === undefined ? null : Math.round(found.mtimeMs);
 	};
 
@@ -150,7 +150,8 @@ export const createRepoState = (repository: Repository, refs: Refs) => {
 				unborn || branch === defaultBranch
 					? null
 					: await base(dir, defaultBranch, publishRemote),
-			fetchedAt: fetchedFrom === undefined ? null : await modified(fetchedFrom),
+			fetchedAt:
+				fetchedFrom === undefined ? null : await modified(dir, fetchedFrom),
 		};
 	};
 };

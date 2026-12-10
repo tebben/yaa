@@ -14,8 +14,10 @@ export type CopyFiles = (copy: {
 // Copies each path, links as links. What the target has already stays: git
 // checked it out for the worktree's branch.
 export const copyFilesOn =
-	(files: MachineFiles): CopyFiles =>
+	(filesAt: (dir: string) => MachineFiles): CopyFiles =>
 	async ({ from, to, paths, signal, copied, kept }) => {
+		// A worktree is on its main checkout's machine.
+		const files = filesAt(to);
 		for (const path of paths) {
 			signal.throwIfAborted();
 			const target = join(to, path);

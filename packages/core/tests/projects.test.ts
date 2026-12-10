@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createGitService } from "../git.ts";
-import { localMachine } from "../machine.ts";
+import { createMachines, localMachine } from "../machine.ts";
 import { createProjects, createWorktrees } from "../projects.ts";
 import {
 	createPluginStore,
@@ -15,6 +15,11 @@ import {
 // default branch main, a local branch `feature` and origin's `main` and
 // `fix`; anything else is no repository. Shared and remote commands are
 // recorded in order, and one that names a folder in `failing` fails.
+const machines = createMachines({
+	local: localMachine,
+	listedHost: () => undefined,
+});
+
 // What stat says of a folder that is there.
 const FOLDER = { kind: "folder", size: 0, mtimeMs: 0 } as const;
 
@@ -78,7 +83,7 @@ const setup = ({
 	const newId = () => `id${++id}`;
 	const { git, shared } = fakeGit(failing);
 	const ran: string[] = [];
-	const projects = createProjects({ db, git, home: "/repo", newId });
+	const projects = createProjects({ db, git, home: "/repo", machines, newId });
 	const worktrees = createWorktrees({
 		db,
 		git,
@@ -98,8 +103,11 @@ const setup = ({
 				ran.push(`stop ${worktree}`);
 			},
 		},
-		home: "/home/me",
-		files: { stat: async (path) => (folders.has(path) ? FOLDER : undefined) },
+		machineAt: () => ({
+			home: "/home/me",
+			files: { stat: async (path) => (folders.has(path) ? FOLDER : undefined) },
+		}),
+		claim: () => () => {},
 		newId,
 	});
 	return { db, projects, worktrees, shared, folders, ran };
@@ -383,8 +391,13 @@ describe("worktrees", () => {
 				teardown: async () => ({}),
 				stop: async () => {},
 			},
-			home: "/home/me",
-			files: { stat: async (path) => (folders.has(path) ? FOLDER : undefined) },
+			machineAt: () => ({
+				home: "/home/me",
+				files: {
+					stat: async (path) => (folders.has(path) ? FOLDER : undefined),
+				},
+			}),
+			claim: () => () => {},
 			newId: () => "id-detached",
 		});
 		const created = await worktrees.createFromRef({
@@ -407,7 +420,7 @@ describe("worktrees", () => {
 	it("creates a detached review worktree with real git when another worktree already checks out the branch", async () => {
 		const root = mkdtempSync(join(tmpdir(), "yaa-worktree-detached-"));
 		try {
-			const git = createGitService({ machine: localMachine });
+			const git = createGitService({ machineAt: () => localMachine });
 			const origin = join(root, "origin.git");
 			const repo = join(root, "companion-parent");
 			const external = join(root, "external-wt");
@@ -451,7 +464,7 @@ describe("worktrees", () => {
 			const db = openDatabase(":memory:");
 			let n = 0;
 			const newId = () => `id${++n}`;
-			const projects = createProjects({ db, git, home: root, newId });
+			const projects = createProjects({ db, git, home: root, machines, newId });
 			const added = await projects.add(repo);
 			if ("problem" in added) throw new Error(added.problem);
 
@@ -466,8 +479,8 @@ describe("worktrees", () => {
 					teardown: async () => ({}),
 					stop: async () => {},
 				},
-				home: root,
-				files: localMachine.files,
+				machineAt: () => ({ home: root, files: localMachine.files }),
+				claim: () => () => {},
 				newId,
 			});
 

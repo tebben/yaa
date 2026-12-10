@@ -239,7 +239,11 @@ describe("excerptOf", () => {
 describe("createTextSearch", () => {
 	let root = "";
 	const log = createLogger(() => undefined, "core");
-	const search = createTextSearch({ machine: localMachine, rgPath, log });
+	const search = createTextSearch({
+		machineAt: () => localMachine,
+		rgPath: () => rgPath,
+		log,
+	});
 	const found = async (text: string, changes: Partial<TextQuery> = {}) => {
 		const result = await search.search(at(), root, query(text, changes));
 		if (result.kind !== "matches") throw new Error(result.kind);
@@ -297,8 +301,8 @@ describe("createTextSearch", () => {
 
 	it("stops at the limit", async () => {
 		const capped = createTextSearch({
-			machine: localMachine,
-			rgPath,
+			machineAt: () => localMachine,
+			rgPath: () => rgPath,
 			log,
 			limit: 2,
 		});
@@ -318,8 +322,8 @@ describe("createTextSearch", () => {
 
 	it("gives the listeners matches while it searches, the answer holding all", async () => {
 		const streaming = createTextSearch({
-			machine: localMachine,
-			rgPath,
+			machineAt: () => localMachine,
+			rgPath: () => rgPath,
 			log,
 			batchSize: 1,
 		});

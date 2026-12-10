@@ -21,7 +21,7 @@ const {
 	removePath,
 	renamePath,
 	writeText,
-} = createWorktreeFiles(localMachine.files);
+} = createWorktreeFiles(() => localMachine.files);
 
 let dir = "";
 let root = "";

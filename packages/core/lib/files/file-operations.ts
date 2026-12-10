@@ -46,8 +46,8 @@ export const textContent = (bytes: Uint8Array): FileContent => {
 };
 
 // Reading and changing the files of a worktree at `root`, by their path in
-// it, on the machine that holds it.
-export const createWorktreeFiles = (files: MachineFiles) => {
+// it, given the files of the machine that holds it.
+const worktreeFilesOn = (files: MachineFiles) => {
 	const exists = async (path: string) =>
 		(await files.lstat(path)) !== undefined;
 
@@ -186,6 +186,28 @@ export const createWorktreeFiles = (files: MachineFiles) => {
 			await files.remove(await inside(root, path));
 		},
 	};
+};
+
+// The same, for worktrees on any machine: `filesAt` tells the files of the
+// one a worktree's root is on.
+export const createWorktreeFiles = (
+	filesAt: (root: string) => MachineFiles,
+) => {
+	type On = ReturnType<typeof worktreeFilesOn>;
+	const on = (root: string) => worktreeFilesOn(filesAt(root));
+	const files: On = {
+		exists: (root, path) => on(root).exists(root, path),
+		readBytes: (root, path) => on(root).readBytes(root, path),
+		readText: (root, path) => on(root).readText(root, path),
+		writeText: (root, path, text, version) =>
+			on(root).writeText(root, path, text, version),
+		readFolder: (root, path) => on(root).readFolder(root, path),
+		createPath: (root, path) => on(root).createPath(root, path),
+		renamePath: (root, from, to) => on(root).renamePath(root, from, to),
+		revealedPath: (root, path) => on(root).revealedPath(root, path),
+		removePath: (root, path) => on(root).removePath(root, path),
+	};
+	return files;
 };
 
 export type WorktreeFiles = ReturnType<typeof createWorktreeFiles>;

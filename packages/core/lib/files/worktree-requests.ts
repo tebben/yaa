@@ -17,6 +17,9 @@ export type WorktreeRequestsOptions = {
 	// Has main show a path in the system's file manager: a folder opened, or
 	// an item shown in its folder.
 	reveal(path: string, open: boolean): void;
+	// Whether a worktree's folder is on another machine, where this one's
+	// file manager cannot show it.
+	remote(root: string): boolean;
 };
 
 export type WorktreeRequestHandlers = Pick<
@@ -34,6 +37,7 @@ export const createWorktreeRequests = ({
 	search,
 	store,
 	reveal,
+	remote,
 }: WorktreeRequestsOptions): WorktreeRequestHandlers => {
 	const pathOf = (id: string) => worktree(id).path;
 	// Each worktree's watching callers, with what stops waiting for their
@@ -79,6 +83,9 @@ export const createWorktreeRequests = ({
 			return {};
 		},
 		"files.reveal": async (params) => {
+			if (remote(pathOf(params.worktree))) {
+				throw new Error("The folder is on an SSH host");
+			}
 			reveal(
 				await files.revealedPath(pathOf(params.worktree), params.path),
 				params.path === "",

@@ -81,10 +81,12 @@ type WorktreesOptions = {
 	>;
 	settings(): Pick<CoreSettings, "worktree.directory">;
 	steps: Pick<StepsRunner, "setup" | "teardown" | "stop">;
-	// What a leading ~ in a path stands for.
-	home: string;
-	// The files of the machine the projects are on.
-	files: Pick<MachineFiles, "stat">;
+	// The machine a project's or worktree's folder is on: its files, and
+	// what a leading ~ in a path stands for there.
+	machineAt(dir: string): { home: string; files: Pick<MachineFiles, "stat"> };
+	// Says that a folder about to be made is on a project's machine, until
+	// the list holds it.
+	claim(dir: string, of: string): () => void;
 	newId?: () => string;
 	now?: () => number;
 };
@@ -105,14 +107,15 @@ export const createWorktrees = ({
 	git,
 	settings,
 	steps,
-	home,
-	files,
+	machineAt,
+	claim,
 	newId = randomUUID,
 	now = Date.now,
 }: WorktreesOptions): Worktrees => {
-	const exists = async (path: string) => (await files.stat(path)) !== undefined;
+	const exists = async (path: string) =>
+		(await machineAt(path).files.stat(path)) !== undefined;
 	const selectProject = db.prepare(
-		"SELECT id, path, name, default_branch FROM projects WHERE id = ?",
+		"SELECT id, path, name, default_branch, ssh_host FROM projects WHERE id = ?",
 	);
 	const selectWorktree = db.prepare(
 		`SELECT ${WORKTREE_COLUMNS} FROM worktrees WHERE id = ?`,
@@ -210,14 +213,18 @@ export const createWorktrees = ({
 		planned: { branch: string; options: string[]; start: string },
 		issue?: IssueRef,
 	): Promise<CreateWorktreeResult> => {
-		const directory = expandHome(settings()["worktree.directory"], home);
+		const directory = expandHome(
+			settings()["worktree.directory"],
+			machineAt(repo.path).home,
+		);
 		const path = join(
 			directory,
 			repo.name,
 			planned.branch.replaceAll("/", "-"),
 		);
-		if (await exists(path)) return { problem: `${path} exists already` };
+		const release = claim(path, repo.path);
 		try {
+			if (await exists(path)) return { problem: `${path} exists already` };
 			await git.shared(repo.path, [
 				"worktree",
 				"add",
@@ -226,6 +233,7 @@ export const createWorktrees = ({
 				planned.start,
 			]);
 		} catch (error) {
+			release();
 			return { problem: errorMessage(error) };
 		}
 		const added: Worktree = {
@@ -245,6 +253,7 @@ export const createWorktrees = ({
 			now(),
 			issue === undefined ? null : JSON.stringify(issue),
 		);
+		release();
 		changed();
 		// Setup may take long: the worktree is usable meanwhile, and the
 		// runner records how it went.

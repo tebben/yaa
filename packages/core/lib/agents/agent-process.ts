@@ -23,12 +23,12 @@ export type StartAgent = (agent: {
 	log: Logger;
 }) => AgentProcess;
 
-// Starts an agent in a folder of the machine and watches it: its stderr is
+// Starts an agent in a folder, on the machine it is on, and watches it: its stderr is
 // logged, and `exited` says how it ended, with what it said last.
 export const startAgentOn =
-	(machine: Pick<Machine, "start">): StartAgent =>
+	(machineAt: (dir: string) => Pick<Machine, "start">): StartAgent =>
 	({ launch: { command, args, env }, cwd, log }) => {
-		const child = machine.start(command, args, { cwd, env });
+		const child = machineAt(cwd).start(command, args, { cwd, env });
 		const tail: string[] = [];
 		createInterface({ input: child.stderr }).on("line", (line) => {
 			const text = stripVTControlCharacters(line);

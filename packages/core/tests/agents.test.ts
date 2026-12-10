@@ -594,7 +594,7 @@ describe("promptContent", () => {
 
 describe("startAgentOn", () => {
 	const run = (script: string) =>
-		startAgentOn(localMachine)({
+		startAgentOn(() => localMachine)({
 			launch: { command: "/bin/sh", args: ["-c", script], env: {} },
 			cwd: "/",
 			log,
@@ -608,7 +608,7 @@ describe("startAgentOn", () => {
 	});
 
 	it("says when the agent could not start", async () => {
-		const agent = startAgentOn(localMachine)({
+		const agent = startAgentOn(() => localMachine)({
 			launch: { command: "/nowhere/agent", args: [], env: {} },
 			cwd: "/",
 			log,
@@ -753,7 +753,7 @@ describe("createAgentSessions", () => {
 	) => {
 		const db = openDatabase(":memory:");
 		migrate(db, migrations);
-		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL);
 			INSERT INTO worktrees VALUES ('w', 'p', 'feature', '/r', 0, 0, NULL, 'ask', NULL, NULL);`);
 		const store = stored(createChatStore(db));
 		const coreEvents: StateEvent[] = [];

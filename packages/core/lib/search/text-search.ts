@@ -44,7 +44,7 @@ type FoundMatches = SearchAt & { matches: TextMatch[] };
 
 // Text search with the bundled ripgrep (docs/decisions/0045-bundled-ripgrep.md).
 export const createTextSearch = ({
-	machine,
+	machineAt,
 	rgPath,
 	log,
 	limit = LIMIT,
@@ -52,9 +52,9 @@ export const createTextSearch = ({
 	batchMs = BATCH_MS,
 	timeoutMs = TIMEOUT_MS,
 }: {
-	// Where the folders are, and ripgrep with them.
-	machine: Pick<Machine, "start">;
-	rgPath: string;
+	// The machine a folder is on, and ripgrep there.
+	machineAt(folder: string): Pick<Machine, "start">;
+	rgPath(folder: string): string;
 	log: Logger;
 	limit?: number;
 	batchSize?: number;
@@ -75,9 +75,13 @@ export const createTextSearch = ({
 		const key = `${at.plugin} ${at.worktree}`;
 		running.get(key)?.();
 		return new Promise((resolve, reject) => {
-			const child = machine.start(rgPath, ripgrepArguments(query), {
-				cwd: folder,
-			});
+			const child = machineAt(folder).start(
+				rgPath(folder),
+				ripgrepArguments(query),
+				{
+					cwd: folder,
+				},
+			);
 			child.stdin.end();
 			const output = createOutputReader(limit);
 			const batches = createBatcher<TextMatch>({

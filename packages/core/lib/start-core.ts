@@ -35,6 +35,7 @@ import { createGitService } from "./git/git-service.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
 import { localMachine } from "./machine/local-machine.ts";
+import { createMachines } from "./machine/machines.ts";
 import { createIssueDrafts } from "./new-issue/issue-drafts.ts";
 import { createDraftTrackers, issueTools } from "./new-issue/issue-tools.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
@@ -160,27 +161,34 @@ export const startCore = ({
 		resolve: resolveKeybindings,
 		log,
 	});
-	// Every project is on this machine.
-	const machine = localMachine;
-	const files = createWorktreeFiles(machine.files);
-	const git = createGitService({ machine });
+	// Each project's machine, told from the project list.
+	const machines = createMachines({
+		local: localMachine,
+		// Asked only once a folder is used, after `projects` exists.
+		listedHost: (dir) => projects.listedHost(dir),
+	});
+	process.on("exit", machines.shutdown);
+	const machineAt = machines.at;
+	const filesAt = (dir: string) => machineAt(dir).files;
+	const files = createWorktreeFiles(filesAt);
+	const git = createGitService({ machineAt });
 	const steps = createStepsRunner({
 		git,
 		// Used only once steps run, after `terminals` exists.
 		terminals: { task: (id, title) => terminals.task(id, title) },
 		events: states,
 		log,
-		read: readStepsOn(machine.files),
-		copy: copyFilesOn(machine.files),
+		read: readStepsOn(filesAt),
+		copy: copyFilesOn(filesAt),
 	});
 	const worktrees = createWorktrees({
 		db,
 		git,
-		files: machine.files,
+		machineAt,
+		claim: (dir, of) => machines.claim(dir, machines.hostAt(of)),
 		// Read only once a worktree is made, after `settings` exists.
 		settings: () => settings.current().values,
 		steps,
-		home: homedir(),
 	});
 	const usage = createUsageStore(db);
 	const prices = createPriceSource({
@@ -203,7 +211,13 @@ export const startCore = ({
 	});
 	const chatStore = createChatStore(db);
 	const agents = createAgentSessions({
-		start: startAgentOn(machine),
+		// Agents run on this machine only so far (docs/plan.md, SSH projects).
+		start(agent) {
+			if (machines.hostAt(agent.cwd) !== undefined) {
+				throw new Error("Agents do not run in SSH projects yet");
+			}
+			return startAgentOn(() => localMachine)(agent);
+		},
 		context: (worktree, provider) =>
 			agentContext.forSession(worktree, provider),
 		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
@@ -244,7 +258,7 @@ export const startCore = ({
 		log,
 		agentLog: createLogger(write, "agent"),
 		// The scratch folder is the app's own, on this machine.
-		start: startAgentOn(localMachine),
+		start: startAgentOn(() => localMachine),
 	});
 	const agentInspector = createAgentInspector({
 		status: (provider) => plugins.providerStatus(provider),
@@ -276,7 +290,7 @@ export const startCore = ({
 	process.on("exit", scratchAgents.shutdown);
 	process.on("exit", git.shutdown);
 	process.on("SIGTERM", () => process.exit(0));
-	const projects = createProjects({ db, git, home: homedir() });
+	const projects = createProjects({ db, git, home: homedir(), machines });
 	const allWorktrees = () =>
 		projects.list().flatMap((project) => project.worktrees);
 	const worktree = (id: string) => {
@@ -290,7 +304,7 @@ export const startCore = ({
 		return found;
 	};
 	const watches = createWorktreeWatches({
-		machine,
+		machineAt,
 		pathOf: (id) => worktree(id).path,
 		git,
 		log,
@@ -331,11 +345,15 @@ export const startCore = ({
 				.warn("re-anchoring annotations failed", errorData(error));
 		});
 	});
-	const terminals = createTerminals({ db, worktree, log, machine });
+	const terminals = createTerminals({ db, worktree, log, machineAt });
 	process.on("exit", terminals.shutdown);
 	const artifacts = createArtifacts({
 		// Main serves the same folder (apps/desktop/lib/artifact-protocol.ts).
-		store: createArtifactStore(join(dataDir, "artifacts"), machine.files),
+		store: createArtifactStore(
+			join(dataDir, "artifacts"),
+			// Agents write on this machine.
+			localMachine.files,
+		),
 		chat: (id) => {
 			const chat = agents.chat(id);
 			return { events: chat.events, root: worktree(chat.worktree).path };
@@ -652,7 +670,13 @@ export const startCore = ({
 		check: checkForUpdate,
 		install: installUpdate,
 	});
-	const search = createTextSearch({ machine, rgPath: ripgrepPath, log });
+	const search = createTextSearch({
+		machineAt,
+		// The bundled ripgrep is this machine's; a host brings its own.
+		rgPath: (folder) =>
+			machines.hostAt(folder) === undefined ? ripgrepPath : "rg",
+		log,
+	});
 	const server = createCoreServer({
 		artifacts,
 		updates,
@@ -692,6 +716,7 @@ export const startCore = ({
 			files,
 			watches,
 			reveal,
+			remote: (root) => machines.hostAt(root) !== undefined,
 			search,
 			store: createPluginStore(db),
 		}),

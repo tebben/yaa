@@ -3,7 +3,7 @@ import { createLogger } from "@yaa/contracts/log";
 import type { Caller } from "@yaa/contracts/server";
 import { TERMINAL_ACK_CHARS } from "@yaa/contracts/terminals";
 import { describe, expect, it } from "vitest";
-import { localMachine } from "../machine.ts";
+import { createMachines, localMachine } from "../machine.ts";
 import { createProjects } from "../projects.ts";
 import { openDatabase } from "../storage.ts";
 import {
@@ -75,6 +75,10 @@ const caller = () => {
 const setup = async () => {
 	const db = openDatabase(":memory:");
 	const projects = createProjects({
+		machines: createMachines({
+			local: localMachine,
+			listedHost: () => undefined,
+		}),
 		db,
 		git: {
 			mainCheckout: async (path) => path,
@@ -99,7 +103,11 @@ const setup = async () => {
 			db,
 			worktree: () => worktree,
 			log: createLogger(() => {}, "core"),
-			machine: { pty: spawn, shell: "/bin/sh", files: localMachine.files },
+			machineAt: () => ({
+				pty: spawn,
+				shell: "/bin/sh",
+				files: localMachine.files,
+			}),
 		});
 	const terminals = open();
 	const id = terminals.create(worktree.id);

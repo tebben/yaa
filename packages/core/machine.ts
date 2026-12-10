@@ -13,3 +13,17 @@ export type {
 	TreeWatcher,
 	TreeWatcherOptions,
 } from "./lib/machine/machine.ts";
+export { createMachines, type Machines } from "./lib/machine/machines.ts";
+export {
+	configHosts,
+	isHostName,
+	parseEntries,
+	parseStat,
+	programScript,
+	quote,
+	sshProblem,
+} from "./lib/machine/ssh-command.ts";
+export {
+	createSshMachine,
+	type SshMachine,
+} from "./lib/machine/ssh-machine.ts";

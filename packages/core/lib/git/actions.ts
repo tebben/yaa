@@ -42,7 +42,9 @@ export const createActions = ({
 	changes,
 }: ActionsOptions) => {
 	const { run, exclusive } = repository;
-	const { readText } = createWorktreeFiles(repository.machine.files);
+	const { readText } = createWorktreeFiles(
+		(root) => repository.machineAt(root).files,
+	);
 
 	const unmerged = async (dir: string) =>
 		(await changes(dir)).filter((change) => change.unstaged === "unmerged");
