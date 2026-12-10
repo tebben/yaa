@@ -9,6 +9,7 @@
 		"./app-key-groups": "./app-key-groups.ts",
 		"./default-keybindings": "./default-keybindings.ts",
 		"./key-chord": "./key-chord.ts",
+		"./escape-chord": "./escape-chord.ts",
 		"./fuzzy-match": "./fuzzy-match.ts"
 	},
 	"scripts": {

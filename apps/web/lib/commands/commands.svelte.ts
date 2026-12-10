@@ -1,3 +1,7 @@
+import {
+	createEscapeChord,
+	type EscapeChordSetting,
+} from "@yaa/commands/escape-chord";
 import { keyFromEvent, keyParts, normalizeKey } from "@yaa/commands/key-chord";
 import { createKeymap } from "@yaa/commands/keymap";
 import { type Context, parseWhen } from "@yaa/commands/when";
@@ -9,6 +13,7 @@ import type { CapturingWidget } from "@yaa/plugin-api/ui";
 import type { ContextMenuItem, IconSource } from "@yaa/ui";
 import type { CoreConnection } from "../core-connection.ts";
 import { capturedBy } from "./capture-keys.ts";
+import { eraseTyped } from "./erase-typed.ts";
 
 type AppKeysSetting =
 	| "keyboard.terminalAppKeys"
@@ -101,6 +106,9 @@ type CommandsOptions = {
 	// A key typed in a layer that takes every key, the leader menu or flash,
 	// that none of its commands takes, with the character it types.
 	typedInLayer(layer: KeyLayer, key: string, text: string): void;
+	// The command that stops editing a text field, which the escape chord
+	// runs where its keys can reach it.
+	leaveField: string;
 };
 
 // The layers that take every key, wherever focus is.
@@ -146,6 +154,7 @@ export const createCommands = ({
 	context,
 	topLayer,
 	typedInLayer,
+	leaveField,
 }: CommandsOptions) => {
 	// Read when a key is pressed or the palette opens, never by markup, so it
 	// need not be reactive.
@@ -189,6 +198,10 @@ export const createCommands = ({
 	// The keys a focused frame gives up, which main takes from it; the
 	// frame's keys are never text to the app, so the leader too.
 	let frameAppKeys = $state.raw<ReadonlySet<string>>(new Set());
+	// The keys that leave a text field like Escape, none while vim keys are
+	// off (`keyboard.vim`).
+	let escapeSetting: EscapeChordSetting = { chord: "none", timeout: 0 };
+	const escapeChord = createEscapeChord();
 	const takeSettings = ({ values }: SettingsState) => {
 		const keys = (setting: AppKeysSetting) =>
 			new Set(coreSettings[setting].parse(values[setting]).map(normalizeKey));
@@ -199,6 +212,14 @@ export const createCommands = ({
 		};
 		editorNormalKeys = keys("keyboard.editorNormalKeys");
 		frameAppKeys = keys("keyboard.frameAppKeys");
+		escapeSetting = {
+			chord: coreSettings["keyboard.vim"].parse(values["keyboard.vim"])
+				? coreSettings["keyboard.vimEscape"].parse(values["keyboard.vimEscape"])
+				: "none",
+			timeout: coreSettings["keyboard.vimEscapeTimeout"].parse(
+				values["keyboard.vimEscapeTimeout"],
+			),
+		};
 	};
 	client.subscribe("settings.changed", takeSettings);
 	// Read at start and again from a restarted core, whose changes while it
@@ -240,6 +261,21 @@ export const createCommands = ({
 			command.holds(now)
 			? command
 			: undefined;
+	};
+
+	// Whether the key completes the escape chord: its first key, typed in the
+	// field, is then taken back. `inField` says the key is about to type in a
+	// text field that can be left.
+	const escapes = (event: KeyboardEvent, key: string, inField: boolean) => {
+		const field = event.target;
+		if (!(field instanceof Element) || event.repeat || !inField) {
+			escapeChord.reset();
+			return false;
+		}
+		return (
+			escapeChord.typed(escapeSetting, key, field, event.timeStamp) &&
+			eraseTyped(field, escapeSetting.chord.charAt(0))
+		);
 	};
 
 	const CHORD_TIMEOUT_MS = 1000;
@@ -401,9 +437,22 @@ export const createCommands = ({
 				captured === undefined ? context() : capturedContext(captured, key);
 			if (now === undefined) {
 				cancelChord();
+				escapeChord.reset();
 				return;
 			}
 			const runCheck = runnable(now, top);
+			// Not in a layer such as the palette, where the field cannot be left.
+			const inField =
+				captured === undefined &&
+				pending === undefined &&
+				now["textField"] === true &&
+				runCheck(leaveField) !== undefined;
+			if (escapes(event, key, inField)) {
+				event.preventDefault();
+				event.stopPropagation();
+				run(leaveField);
+				return;
+			}
 			if (pending !== undefined) {
 				if (event.repeat) {
 					event.preventDefault();

@@ -68,8 +68,8 @@ export const createEditorView = (
 		if (view === undefined || status === undefined) return;
 		if (settings !== undefined) {
 			setEscapeChord(
-				settings["editor.vimEscape"],
-				settings["editor.vimEscapeTimeout"],
+				settings["keyboard.vimEscape"],
+				settings["keyboard.vimEscapeTimeout"],
 			);
 		}
 		status.hidden = !on;
@@ -105,7 +105,7 @@ export const createEditorView = (
 				element.replaceChildren(text, status);
 				const created = createEditor(text, settingsOptions(settings));
 				view = created;
-				useVim(settings["editor.vim"]);
+				useVim(settings["keyboard.vim"]);
 				return () => {
 					useVim(false);
 					view = undefined;
@@ -124,7 +124,7 @@ export const createEditorView = (
 			applyTheme();
 			view.updateOptions(settingsOptions(next));
 			remeasureFonts();
-			useVim(next["editor.vim"]);
+			useVim(next["keyboard.vim"]);
 		},
 		// Shows the file's model, or nothing.
 		display(path: string | undefined, model: editor.ITextModel | undefined) {

@@ -83,6 +83,17 @@ export const unpark = (element: Element | null) => {
 	element.removeAttribute(PARKED);
 };
 
+// Calls `listener` each time the field is parked or edited again, so what
+// belongs to typing, such as a list of suggestions, can go with it.
+export const watchParked = (
+	field: Element,
+	listener: (parked: boolean) => void,
+) => {
+	const observer = new MutationObserver(() => listener(isParked(field)));
+	observer.observe(field, { attributeFilter: [PARKED] });
+	return () => observer.disconnect();
+};
+
 const FRAME = "data-focus-frame";
 
 // Marks the element around a widget that types, such as a terminal's screen:

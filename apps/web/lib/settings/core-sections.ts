@@ -102,6 +102,14 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		description:
 			"Keys are bound in keybindings.json, next to settings.json in the app's config folder.",
 		groups: [
+			{
+				title: "Vim",
+				keys: [
+					"keyboard.vim",
+					"keyboard.vimEscape",
+					"keyboard.vimEscapeTimeout",
+				],
+			},
 			{ title: "Leader menu", keys: ["keyboard.leader"] },
 			{
 				title: "Editor",

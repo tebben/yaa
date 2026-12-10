@@ -7,6 +7,7 @@ import { reviewReport } from "@yaa/contracts/review-report";
 import type { EditorTarget } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { coalesce, createStoredDraft, registerCommands } from "@yaa/ui";
+import { editField, park } from "@yaa/ui/focus";
 import { onDestroy, tick } from "svelte";
 import { createPublishing } from "./publishing.svelte.ts";
 import {
@@ -39,6 +40,10 @@ export const createReviewPanel = (panel: PanelContext) => {
 	let fileOrder = $state.raw<readonly string[]>([]);
 	let selected = $state<string>();
 	let replyField: HTMLTextAreaElement | undefined;
+	let vim = false;
+	panel.settings.watch((values) => {
+		vim = values["keyboard.vim"] === true;
+	});
 	let editing = $state<string>();
 	let editText = $state("");
 	let deleting = $state<string>();
@@ -235,7 +240,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		// The panel shows what is selected, whatever filter it had.
 		if (!shows(one, filter)) filter = DEFAULT_FILTER;
 		select(one, false);
-		if (selection.ask) void tick().then(() => replyField?.focus());
+		if (selection.ask) void tick().then(editReply);
 	});
 
 	// The rows, which the list keys move between.
@@ -302,11 +307,17 @@ export const createReviewPanel = (panel: PanelContext) => {
 		run(() =>
 			review == null ? panel.annotations.send() : panel.review.fix(ids),
 		);
-	const ask = async () => {
+	const editReply = () => {
+		if (replyField !== undefined) editField(replyField);
+	};
+	// With the app's vim keys on, the reply is left parked once it is sent,
+	// so the keys after it act on the list.
+	const ask = () => {
 		const one = current;
 		const text = reply.text.trim();
 		if (one === undefined || text === "") return;
-		await run(async () => {
+		if (vim && replyField !== undefined) park(replyField);
+		void run(async () => {
 			if (one.author.kind === "reviewer") {
 				await panel.review.replyToHost(one.id, text);
 			} else if (review == null) {
@@ -424,7 +435,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 	registerCommands(panel.commands, {
 		"review.fix": withCurrent((one) => void fix([one.id])),
 		"review.sendAll": sendAll,
-		"review.ask": () => void tick().then(() => replyField?.focus()),
+		"review.ask": () => void tick().then(editReply),
 		"review.dismiss": withCurrent(dismiss),
 		"review.resolve": withCurrent((one) => void resolve(one)),
 		"review.edit": withCurrent(edit),
@@ -574,7 +585,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		set reply(text: string) {
 			reply.set(text);
 		},
-		ask: () => void ask(),
+		ask,
 		fix: (one: Annotation) => void fix([one.id]),
 		sendAll,
 		dismiss,

@@ -53,6 +53,16 @@ export const viewNameChoices = [
 
 export type ViewNames = (typeof viewNameChoices)[number]["value"];
 
+// The pairs of keys that can stand in for Escape, and none.
+export const vimEscapeChoices = [
+	{ value: "none", label: "None" },
+	{ value: "jk", label: "J K" },
+	{ value: "jj", label: "J J" },
+	{ value: "kj", label: "K J" },
+] as const;
+
+export type VimEscape = (typeof vimEscapeChoices)[number]["value"];
+
 // The settings core defines; plugin settings join these with the settings
 // contribution point. The worktree settings are app-wide until the project
 // layer arrives (M6, docs/spec/11-platform-services.md). The appearance
@@ -268,6 +278,33 @@ export const coreSettings = {
 		description:
 			"Opens the leader menu where keys are not text, written as in keybindings.json, such as space or ctrl+space.",
 		default: "space",
+	}),
+	// Vim keys for the whole app: modal editing in the code editor, and text
+	// fields that are parked after Enter submits them
+	// (docs/spec/01-ui-layout-theming.md, docs/spec/07-editor-files-terminal.md).
+	"keyboard.vim": booleanSetting({
+		title: "Vim keys",
+		description:
+			"Modal editing in the editor, with a status line under the text where :w saves. A text field stops taking text once Enter submits it, so keys act around it at once.",
+		default: true,
+	}),
+	"keyboard.vimEscape": choiceSetting({
+		title: "Escape chord",
+		description:
+			"Two keys typed in a row that leave insert mode in the editor and stop editing a text field, like Escape.",
+		default: "none",
+		options: vimEscapeChoices,
+		enabledBy: "keyboard.vim",
+	}),
+	"keyboard.vimEscapeTimeout": numberSetting({
+		title: "Chord timeout",
+		description: "How long the second key of the chord may take.",
+		default: 200,
+		min: 50,
+		max: 1000,
+		step: 50,
+		unit: "ms",
+		enabledBy: "keyboard.vim",
 	}),
 	// The keys a terminal gives up to the app while it has focus; every other
 	// key goes to its program (docs/spec/01-ui-layout-theming.md).

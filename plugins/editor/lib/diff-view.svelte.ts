@@ -79,12 +79,12 @@ export const createDiffView = (
 	const useVim = () => {
 		if (settings !== undefined) {
 			setEscapeChord(
-				settings["editor.vimEscape"],
-				settings["editor.vimEscapeTimeout"],
+				settings["keyboard.vimEscape"],
+				settings["keyboard.vimEscapeTimeout"],
 			);
 		}
 		for (const side of sides) {
-			if (settings?.["editor.vim"] === true) {
+			if (settings?.["keyboard.vim"] === true) {
 				side.vim ??= attachVim(side.editor, side.status, vimHost);
 			} else leaveVim(side);
 		}
