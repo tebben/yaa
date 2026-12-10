@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createGitService } from "../git.ts";
+import { localMachine } from "../machine.ts";
 import { createProjects, createWorktrees } from "../projects.ts";
 import {
 	createPluginStore,
@@ -403,7 +404,7 @@ describe("worktrees", () => {
 	it("creates a detached review worktree with real git when another worktree already checks out the branch", async () => {
 		const root = mkdtempSync(join(tmpdir(), "yaa-worktree-detached-"));
 		try {
-			const git = createGitService();
+			const git = createGitService({ machine: localMachine });
 			const origin = join(root, "origin.git");
 			const repo = join(root, "companion-parent");
 			const external = join(root, "external-wt");

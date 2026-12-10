@@ -6,14 +6,14 @@ import type {
 	GitSection,
 } from "@yaa/contracts/worktree-files";
 import {
+	createWorktreeFiles,
 	MAX_TEXT_BYTES,
-	removePath,
 	textContent,
 	worktreePathNames,
 } from "../files/file-operations.ts";
 import { parseChanges } from "./parse-changes.ts";
 import type { Repository } from "./repository.ts";
-import { runGitBytes } from "./run-git.ts";
+import { runGitBytesOn } from "./run-git.ts";
 
 // A checkout's uncommitted changes: reading them, staging and committing.
 export type WorktreeChanges = {
@@ -32,11 +32,14 @@ export type WorktreeChanges = {
 };
 
 export const createWorktreeChanges = ({
+	machine,
 	run,
 	indexes,
 	unborn,
 	exclusive,
 }: Repository): WorktreeChanges => {
+	const runGitBytes = runGitBytesOn(machine);
+	const { removePath } = createWorktreeFiles(machine.files);
 	const changes = async (dir: string) =>
 		parseChanges(
 			await run(dir, [

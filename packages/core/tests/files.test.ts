@@ -10,18 +10,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	createPath,
+	createWorktreeFiles,
 	fetchImage,
+	type TreeWatcher,
+	watchTree,
+} from "../files.ts";
+import { parseChanges, parseFiles } from "../git.ts";
+import { localMachine } from "../machine.ts";
+
+const {
+	createPath,
 	readBytes,
 	readFolder,
 	readText,
 	removePath,
 	renamePath,
-	type TreeWatcher,
-	watchTree,
 	writeText,
-} from "../files.ts";
-import { parseChanges, parseFiles } from "../git.ts";
+} = createWorktreeFiles(localMachine.files);
 
 let dir = "";
 let root = "";

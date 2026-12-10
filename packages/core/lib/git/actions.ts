@@ -5,7 +5,7 @@ import type {
 	GitRunResult,
 } from "@yaa/contracts/git";
 import type { GitChange } from "@yaa/contracts/worktree-files";
-import { readText } from "../files/file-operations.ts";
+import { createWorktreeFiles } from "../files/file-operations.ts";
 import type { NetworkTasks, TaskReport } from "./network-tasks.ts";
 import { readOperation } from "./operation.ts";
 import type { Refs } from "./refs.ts";
@@ -42,6 +42,7 @@ export const createActions = ({
 	changes,
 }: ActionsOptions) => {
 	const { run, exclusive } = repository;
+	const { readText } = createWorktreeFiles(repository.machine.files);
 
 	const unmerged = async (dir: string) =>
 		(await changes(dir)).filter((change) => change.unstaged === "unmerged");

@@ -4,6 +4,7 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createGitService } from "@yaa/core/git";
+import { localMachine } from "@yaa/core/machine";
 import { createProjects } from "@yaa/core/projects";
 import { createProjectConnectorStore, openDatabase } from "@yaa/core/storage";
 import type { Connection } from "../cdp.ts";
@@ -63,7 +64,7 @@ export const addRepo = async (dataDir: string, dir: string) => {
 	const db = openDatabase(join(dataDir, "yaa.db"));
 	const projects = createProjects({
 		db,
-		git: createGitService(),
+		git: createGitService({ machine: localMachine }),
 		home: homedir(),
 	});
 	const added = await projects.add(dir);

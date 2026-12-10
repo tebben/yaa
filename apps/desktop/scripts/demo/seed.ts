@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { coreEvent } from "@yaa/contracts/core-events";
 import { createGitService } from "@yaa/core/git";
+import { localMachine } from "@yaa/core/machine";
 import { createProjects, createWorktrees } from "@yaa/core/projects";
 import {
 	createEventLog,
@@ -33,7 +34,7 @@ const addToDatabase = async (
 	);
 	const db = openDatabase(join(dataDir, "yaa.db"));
 	try {
-		const git = createGitService();
+		const git = createGitService({ machine: localMachine });
 		const projects = createProjects({ db, git, home: homedir() });
 		const added = await projects.add(repository.project);
 		if ("problem" in added) throw new Error(added.problem);

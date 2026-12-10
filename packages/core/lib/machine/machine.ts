@@ -1,0 +1,92 @@
+import type { Readable, Writable } from "node:stream";
+
+// Variables set on top of the machine's own environment.
+export type MachineEnv = Readonly<Record<string, string>>;
+
+export type RunOptions = {
+	cwd?: string;
+	env?: MachineEnv;
+	// Written to the program's standard input, which then ends.
+	input?: string;
+	// The most output kept; a program that writes more is ended and the run
+	// rejects.
+	maxBuffer?: number;
+};
+
+// How a program that ran to its end left: git and other programs say what
+// went wrong on stderr, with a code other than 0.
+export type RunResult = { code: number; stdout: Buffer; stderr: string };
+
+export type StartOptions = {
+	cwd?: string;
+	env?: MachineEnv;
+};
+
+// How a started program ended; `failed` when it could not start.
+export type ProcessEnd = {
+	code: number | null;
+	signal: string | null;
+	failed: string | undefined;
+};
+
+// A program that runs until it ends or is stopped, leading a process group
+// of its own, so stopping reaches everything it started.
+export type MachineProcess = {
+	stdin: Writable;
+	stdout: Readable;
+	stderr: Readable;
+	ended: Promise<ProcessEnd>;
+	// Asks the group to end, and kills it when it has not after a while.
+	stop(): void;
+	// Ends the group without waiting.
+	kill(): void;
+};
+
+export type FileKind = "file" | "folder" | "link" | "other";
+
+export type FileStat = { kind: FileKind; size: number; mtimeMs: number };
+
+// A machine's files, by absolute path. What is asked of a path that is not
+// there answers undefined; anything else that goes wrong rejects.
+export type MachineFiles = {
+	// What a path leads to, following links.
+	stat(path: string): Promise<FileStat | undefined>;
+	// What is at a path, a link as itself.
+	lstat(path: string): Promise<FileStat | undefined>;
+	// The path with every link in it followed.
+	realpath(path: string): Promise<string | undefined>;
+	read(path: string): Promise<Buffer | undefined>;
+	// Writes over the file, or makes it. `exclusive` rejects when something
+	// is at the path.
+	write(
+		path: string,
+		bytes: Uint8Array,
+		options?: { exclusive?: boolean },
+	): Promise<void>;
+	// Makes the folder and the ones above it that are missing.
+	makeFolder(path: string): Promise<void>;
+	list(path: string): Promise<{ name: string; kind: FileKind }[] | undefined>;
+	rename(from: string, to: string): Promise<void>;
+	// Removes a file, or a folder with all in it.
+	remove(path: string): Promise<void>;
+	// Copies a file, or a folder with all in it, links as links.
+	copy(from: string, to: string): Promise<void>;
+};
+
+// Where a project's worktrees live and everything in them runs
+// (docs/decisions/0119-ssh-projects.md): the few things core does to one.
+export type Machine = {
+	// Runs a program to its end. Rejects when it cannot start, is ended by a
+	// signal or writes more than `maxBuffer`.
+	run(
+		command: string,
+		args: readonly string[],
+		options?: RunOptions,
+	): Promise<RunResult>;
+	start(
+		command: string,
+		args: readonly string[],
+		options?: StartOptions,
+	): MachineProcess;
+	files: MachineFiles;
+};

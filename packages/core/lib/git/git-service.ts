@@ -11,6 +11,7 @@ import type {
 	IgnoredFiles,
 	LastChange,
 } from "@yaa/contracts/worktree-files";
+import type { Machine } from "../machine/machine.ts";
 import { createActions, type RunContext } from "./actions.ts";
 import { createHistory, type History } from "./history.ts";
 import { createNetworkTasks } from "./network-tasks.ts";
@@ -22,8 +23,8 @@ import { parseStatus } from "./parse-status.ts";
 import { createRefs, found } from "./refs.ts";
 import { createRepoState } from "./repo-state.ts";
 import { createRepository } from "./repository.ts";
-import { type RunGit, runGit } from "./run-git.ts";
-import { type RunNetworkGit, runNetworkGit } from "./run-network-git.ts";
+import { type RunGit, runGitOn } from "./run-git.ts";
+import { type RunNetworkGit, runNetworkGitOn } from "./run-network-git.ts";
 import { createStashes } from "./stashes.ts";
 import {
 	createWorktreeChanges,
@@ -121,11 +122,19 @@ export type GitService = WorktreeChanges &
 // send and rank as one types.
 const IGNORED_LIMIT = 100_000;
 
-export const createGitService = (
-	run: RunGit = runGit,
-	network: RunNetworkGit = runNetworkGit,
-): GitService => {
-	const repository = createRepository(run);
+export type GitServiceOptions = {
+	// Where the repositories are.
+	machine: Machine;
+	run?: RunGit;
+	network?: RunNetworkGit;
+};
+
+export const createGitService = ({
+	machine,
+	run = runGitOn(machine),
+	network = runNetworkGitOn(machine),
+}: GitServiceOptions): GitService => {
+	const repository = createRepository(machine, run);
 	const { queue, mainCheckout, unborn } = repository;
 	const refs = createRefs(repository);
 	const changes = createWorktreeChanges(repository);

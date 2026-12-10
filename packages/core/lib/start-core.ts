@@ -25,7 +25,7 @@ import { createConnectorsService } from "./connectors/connectors-service.ts";
 import { createMergeWatcher } from "./connectors/merge-watcher.ts";
 import { createRequestSync } from "./connectors/request-sync.ts";
 import { createCoreServer } from "./core-server.ts";
-import { readText } from "./files/file-operations.ts";
+import { createWorktreeFiles } from "./files/file-operations.ts";
 import { createWorktreeRequests } from "./files/worktree-requests.ts";
 import { createWorktreeWatches } from "./files/worktree-watches.ts";
 import { createGeneratedText } from "./generate/generated-text.ts";
@@ -33,6 +33,7 @@ import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
+import { localMachine } from "./machine/local-machine.ts";
 import { createIssueDrafts } from "./new-issue/issue-drafts.ts";
 import { createDraftTrackers, issueTools } from "./new-issue/issue-tools.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
@@ -156,7 +157,10 @@ export const startCore = ({
 		resolve: resolveKeybindings,
 		log,
 	});
-	const git = createGitService();
+	// Every project is on this machine.
+	const machine = localMachine;
+	const files = createWorktreeFiles(machine.files);
+	const git = createGitService({ machine });
 	const steps = createStepsRunner({
 		git,
 		// Used only once steps run, after `terminals` exists.
@@ -254,6 +258,7 @@ export const startCore = ({
 			permissionModes: (provider) => plugins.permissionModes(provider),
 		}),
 		git,
+		files,
 	});
 	// Setup and teardown commands do not outlive the core. Main stops it with
 	// SIGTERM, which would end it without the exit handlers.
@@ -285,7 +290,7 @@ export const startCore = ({
 		async read(id, source, path) {
 			const root = worktree(id).path;
 			const content = await (source === "worktree"
-				? readText(root, path)
+				? files.readText(root, path)
 				: git.read(root, source, path));
 			return content.kind === "text" ? content.text : undefined;
 		},
@@ -503,7 +508,7 @@ export const startCore = ({
 			commitOf: git.commitOf,
 			async read(dir, source, path) {
 				const content = await (source === "worktree"
-					? readText(dir, path)
+					? files.readText(dir, path)
 					: git.read(dir, source, path));
 				return content.kind === "text" ? content.text : undefined;
 			},
@@ -674,6 +679,7 @@ export const startCore = ({
 		search,
 		worktreeRequests: createWorktreeRequests({
 			worktree,
+			files,
 			watches,
 			reveal,
 			search,

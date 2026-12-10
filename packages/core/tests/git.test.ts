@@ -15,6 +15,7 @@ import {
 	parseStashes,
 	parseStatus,
 } from "../git.ts";
+import { localMachine } from "../machine.ts";
 
 describe("parseStatus", () => {
 	it("reads the branch, upstream, ahead and behind, and counts changed files", () => {
@@ -218,7 +219,7 @@ describe("git service", () => {
 
 	it("runs shared commands one at a time per repository, in order, past a failure", async () => {
 		const { log, run, end } = controlledGit();
-		const git = createGitService(run);
+		const git = createGitService({ machine: localMachine, run });
 		const first = git.shared("/a", ["fetch"]);
 		const second = git.shared("/a", ["gc"]);
 		const other = git.shared("/b", ["fetch"]);
@@ -243,7 +244,7 @@ describe("git service", () => {
 		const git = (...args: string[]) => execFileSync("git", args, { cwd: dir });
 		try {
 			git("init", "-q", "-b", "main");
-			const service = createGitService();
+			const service = createGitService({ machine: localMachine });
 			await expect(service.subjects(dir, 5)).resolves.toEqual([]);
 			git(
 				"-c",
@@ -264,17 +265,18 @@ describe("git service", () => {
 
 	it("runs a remote command beside a shared command that has not ended", async () => {
 		let endGc = () => {};
-		const git = createGitService(
-			(_dir, args) =>
+		const git = createGitService({
+			machine: localMachine,
+			run: (_dir, args) =>
 				args[0] === "worktree"
 					? Promise.resolve("worktree /a\n")
 					: new Promise((resolve) => {
 							endGc = () => resolve("");
 						}),
-			async (dir, args) => {
+			network: async (dir, args) => {
 				remote.push(`${dir} ${args.join(" ")}`);
 			},
-		);
+		});
 		const remote: string[] = [];
 		const gc = git.shared("/a", ["gc"]);
 		await git.remote("/a", ["push", "origin", "--delete", "old"]);
@@ -284,13 +286,18 @@ describe("git service", () => {
 	});
 
 	it("names the default branch from origin's HEAD, else the checked-out branch", async () => {
-		const withRemote = createGitService(async (_dir, args) =>
-			args.includes("refs/remotes/origin/HEAD") ? "origin/trunk\n" : "work\n",
-		);
+		const withRemote = createGitService({
+			machine: localMachine,
+			run: async (_dir, args) =>
+				args.includes("refs/remotes/origin/HEAD") ? "origin/trunk\n" : "work\n",
+		});
 		await expect(withRemote.defaultBranch("/r")).resolves.toBe("trunk");
-		const local = createGitService(async (_dir, args) => {
-			if (args.includes("refs/remotes/origin/HEAD")) throw new Error("none");
-			return "main\n";
+		const local = createGitService({
+			machine: localMachine,
+			run: async (_dir, args) => {
+				if (args.includes("refs/remotes/origin/HEAD")) throw new Error("none");
+				return "main\n";
+			},
 		});
 		await expect(local.defaultBranch("/r")).resolves.toBe("main");
 	});
@@ -312,7 +319,10 @@ describe("git service", () => {
 			options: Parameters<typeof gitWith>[0],
 			source = "worktree" as const,
 		) =>
-			createGitService(gitWith(options)).pushedCommit("/r", "src/a.ts", source);
+			createGitService({
+				machine: localMachine,
+				run: gitWith(options),
+			}).pushedCommit("/r", "src/a.ts", source);
 		await expect(at({})).resolves.toEqual({
 			commit: "abc123",
 			remote: "origin",
@@ -321,13 +331,12 @@ describe("git service", () => {
 		await expect(at({ tracked: false })).resolves.toBeNull();
 		await expect(at({ onRemote: false })).resolves.toBeNull();
 		await expect(
-			createGitService(gitWith({ changed: true })).pushedCommit(
-				"/r",
-				"src/a.ts",
-				{
-					commit: "def456",
-				},
-			),
+			createGitService({
+				machine: localMachine,
+				run: gitWith({ changed: true }),
+			}).pushedCommit("/r", "src/a.ts", {
+				commit: "def456",
+			}),
 		).resolves.toEqual({ commit: "def456", remote: "origin" });
 	});
 });

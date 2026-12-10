@@ -15,6 +15,7 @@
 		"./annotations": "./annotations.ts",
 		"./review": "./review.ts",
 		"./git": "./git.ts",
+		"./machine": "./machine.ts",
 		"./files": "./files.ts",
 		"./projects": "./projects.ts",
 		"./state": "./state.ts",

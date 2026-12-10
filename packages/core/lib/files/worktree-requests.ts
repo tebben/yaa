@@ -4,21 +4,13 @@ import type { Caller, Handlers } from "@yaa/contracts/server";
 import type { worktreeRequests } from "@yaa/contracts/worktree-protocol";
 import type { TextSearch } from "../search/text-search.ts";
 import type { PluginStore } from "../storage/plugin-store.ts";
-import {
-	createPath,
-	readBytes,
-	readFolder,
-	readText,
-	removePath,
-	renamePath,
-	revealedPath,
-	writeText,
-} from "./file-operations.ts";
+import type { WorktreeFiles } from "./file-operations.ts";
 import { fetchImage } from "./remote-image.ts";
 import type { WorktreeWatches } from "./worktree-watches.ts";
 
 export type WorktreeRequestsOptions = {
 	worktree(id: string): Pick<Worktree, "path">;
+	files: WorktreeFiles;
 	watches: WorktreeWatches;
 	search: TextSearch;
 	store: PluginStore;
@@ -37,6 +29,7 @@ export type WorktreeRequestHandlers = Pick<
 // asked for it is there.
 export const createWorktreeRequests = ({
 	worktree,
+	files,
 	watches,
 	search,
 	store,
@@ -59,34 +52,35 @@ export const createWorktreeRequests = ({
 
 	return {
 		"files.readDir": async (params) => ({
-			entries: await readFolder(pathOf(params.worktree), params.path),
+			entries: await files.readFolder(pathOf(params.worktree), params.path),
 		}),
-		"files.read": (params) => readText(pathOf(params.worktree), params.path),
+		"files.read": (params) =>
+			files.readText(pathOf(params.worktree), params.path),
 		"files.readBytes": (params) =>
-			readBytes(pathOf(params.worktree), params.path),
+			files.readBytes(pathOf(params.worktree), params.path),
 		"files.fetchImage": ({ url }) => fetchImage(url),
 		"files.write": (params) =>
-			writeText(
+			files.writeText(
 				pathOf(params.worktree),
 				params.path,
 				params.text,
 				params.version,
 			),
 		"files.create": async (params) => {
-			await createPath(pathOf(params.worktree), params.path);
+			await files.createPath(pathOf(params.worktree), params.path);
 			return {};
 		},
 		"files.rename": async (params) => {
-			await renamePath(pathOf(params.worktree), params.from, params.to);
+			await files.renamePath(pathOf(params.worktree), params.from, params.to);
 			return {};
 		},
 		"files.remove": async (params) => {
-			await removePath(pathOf(params.worktree), params.path);
+			await files.removePath(pathOf(params.worktree), params.path);
 			return {};
 		},
 		"files.reveal": async (params) => {
 			reveal(
-				await revealedPath(pathOf(params.worktree), params.path),
+				await files.revealedPath(pathOf(params.worktree), params.path),
 				params.path === "",
 			);
 			return {};

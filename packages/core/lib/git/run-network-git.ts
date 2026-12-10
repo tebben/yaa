@@ -1,5 +1,4 @@
-import { spawn } from "node:child_process";
-import { KILL_AFTER_MS, signalGroup } from "../process-group.ts";
+import type { Machine } from "../machine/machine.ts";
 import { gitEnv } from "./run-git.ts";
 
 export type NetworkRun = {
@@ -30,41 +29,26 @@ export const outputTail = (output: string) =>
 		.slice(-KEPT_LINES)
 		.join("\n");
 
-export const runNetworkGit: RunNetworkGit = (dir, args, { signal, onOutput }) =>
-	new Promise((resolve, reject) => {
+export const runNetworkGitOn =
+	(machine: Machine): RunNetworkGit =>
+	async (dir, args, { signal, onOutput }) => {
 		signal.throwIfAborted();
-		// A session of its own has no terminal to ask for a passphrase on, and
-		// a group that can be ended whole.
-		const child = spawn("git", ["-C", dir, ...args], {
-			env: gitEnv,
-			detached: true,
-			stdio: ["ignore", "pipe", "pipe"],
-		});
+		const git = machine.start("git", ["-C", dir, ...args], { env: gitEnv });
+		// Nothing is typed to git or its hooks.
+		git.stdin.end();
 		let output = "";
 		const take = (chunk: string) => {
 			output = `${output}${chunk}`.slice(-16_000);
 			onOutput(outputTail(output));
 		};
-		child.stdout.setEncoding("utf8").on("data", take);
-		child.stderr.setEncoding("utf8").on("data", take);
-		let kill: NodeJS.Timeout | undefined;
-		const abort = () => {
-			signalGroup(child.pid, "SIGTERM");
-			kill = setTimeout(() => signalGroup(child.pid, "SIGKILL"), KILL_AFTER_MS);
-		};
-		signal.addEventListener("abort", abort, { once: true });
-		const done = () => {
-			clearTimeout(kill);
-			signal.removeEventListener("abort", abort);
-		};
-		child.on("error", (error) => {
-			done();
-			reject(error);
-		});
-		child.on("close", (code) => {
-			done();
-			if (signal.aborted) reject(new Error("Cancelled"));
-			else if (code === 0) resolve();
-			else reject(new Error(outputTail(output) || `git ended with ${code}`));
-		});
-	});
+		git.stdout.setEncoding("utf8").on("data", take);
+		git.stderr.setEncoding("utf8").on("data", take);
+		signal.addEventListener("abort", git.stop, { once: true });
+		const { code, failed } = await git.ended;
+		signal.removeEventListener("abort", git.stop);
+		if (failed !== undefined) throw new Error(failed);
+		if (signal.aborted) throw new Error("Cancelled");
+		if (code !== 0) {
+			throw new Error(outputTail(output) || `git ended with ${code}`);
+		}
+	};
