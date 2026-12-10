@@ -3,6 +3,7 @@ import Activity from "./Activity.svelte";
 import ArtifactCard from "./ArtifactCard.svelte";
 import type { Block } from "./activity.ts";
 import { stoppedText } from "./chat-summary.ts";
+import IssueDraftCard from "./IssueDraftCard.svelte";
 import Markdown from "./Markdown.svelte";
 import Permission from "./Permission.svelte";
 import Prompt from "./Prompt.svelte";
@@ -63,6 +64,8 @@ let {
 			artifact={item.artifact}
 			onopen={() => view.openArtifact(item.artifact)}
 		/>
+	{:else if item.kind === "issueDraft"}
+		<IssueDraftCard {item} {view} />
 	{:else if item.kind === "stopped"}
 		<p class="note">{stoppedText(item.reason)}</p>
 	{:else if item.kind === "resumed"}

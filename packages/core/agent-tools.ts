@@ -22,3 +22,4 @@ export {
 	type ToolContext,
 	type ToolPart,
 } from "./lib/agent-tools/yaa-tools.ts";
+export { createIssueDrafts } from "./lib/new-issue/issue-drafts.ts";

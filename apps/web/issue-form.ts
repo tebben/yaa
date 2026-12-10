@@ -1,12 +1,16 @@
 // The rules between the New issue form's fields.
 export {
 	applyDraft,
+	blockedLine,
 	blockers,
 	failureOf,
 	fieldValues,
 	issueBody,
 	issueMarkdown,
 	linkRelated,
+	namedLabels,
+	namedPerson,
+	namedValues,
 	nextReread,
 	noteOf,
 	offeredValues,

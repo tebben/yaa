@@ -1,9 +1,10 @@
-import type { QuestionAnswer } from "@yaa/contracts/agent-events";
+import type { IssueDraft, QuestionAnswer } from "@yaa/contracts/agent-events";
 import type { Artifact } from "@yaa/contracts/artifacts";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { createWorktreeImages } from "@yaa/ui/images";
 import type { Attachment } from "svelte/attachments";
-import { SvelteMap } from "svelte/reactivity";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import type { Block } from "./activity.ts";
 import { worktreeFile } from "./file-reference.ts";
 import type { FieldValues } from "./question.ts";
@@ -33,6 +34,9 @@ export const createTranscriptView = ({
 	const answers = new SvelteMap<string, FieldValues>();
 	// The step each question is at.
 	const steps = new SvelteMap<string, number>();
+	// The issue drafts being created, and why the last create of each failed.
+	const creating = new SvelteSet<string>();
+	const draftFailures = new SvelteMap<string, string>();
 	type TranscriptScroller = {
 		readonly atStart: boolean;
 		readonly atEnd: boolean;
@@ -162,6 +166,31 @@ export const createTranscriptView = ({
 		},
 		answerQuestion(requestId: string, answer: QuestionAnswer) {
 			send((id) => panel.agents.answerQuestion(id, requestId, answer));
+		},
+		// Whether the draft is being created, and why its last create failed.
+		creatingDraft: (key: number) => creating.has(entry(key)),
+		draftFailure: (key: number) => draftFailures.get(entry(key)),
+		// Creates the draft as it is; a failure stays on its card.
+		createDraft(key: number, draft: IssueDraft, start: boolean) {
+			const sessionId = session()?.id;
+			const id = entry(key);
+			if (sessionId === undefined || creating.has(id)) return;
+			creating.add(id);
+			draftFailures.delete(id);
+			panel.newIssue
+				.create({ ...draft, sessionId }, start)
+				.catch((reason: unknown) => draftFailures.set(id, errorMessage(reason)))
+				.finally(() => creating.delete(id));
+		},
+		editDraft(draft: IssueDraft) {
+			const sessionId = session()?.id;
+			if (sessionId !== undefined) panel.newIssue.edit({ ...draft, sessionId });
+		},
+		discardDraft(draft: IssueDraft) {
+			send((sessionId) => panel.newIssue.discard({ ...draft, sessionId }));
+		},
+		copyText(text: string) {
+			panel.copy(text).catch(failed);
 		},
 		// The list on screen says how it scrolls.
 		scrolls(scroll: TranscriptScroller) {

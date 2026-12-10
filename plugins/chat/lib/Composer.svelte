@@ -2,7 +2,11 @@
 import type { ComponentProps } from "svelte";
 import ActivityLine from "./ActivityLine.svelte";
 import AttachmentChip from "./AttachmentChip.svelte";
-import { activityLabel } from "./agent-status.ts";
+import {
+	activityLabel,
+	draftsLabel,
+	promptPlaceholder,
+} from "./agent-status.ts";
 import ChatShelf from "./ChatShelf.svelte";
 import ComposerBar from "./ComposerBar.svelte";
 import type { ChatPanelController } from "./chat-panel.svelte.ts";
@@ -42,6 +46,7 @@ let {
 } = $props();
 
 const activity = $derived(activityLabel(transcript));
+const drafts = $derived(draftsLabel(transcript));
 </script>
 
 <form
@@ -63,6 +68,8 @@ const activity = $derived(activityLabel(transcript));
 		<div class="column">
 			{#if activity !== undefined}
 				<ActivityLine label={activity} />
+			{:else if drafts !== undefined}
+				<ActivityLine label={drafts} waiting />
 			{/if}
 			<ChatShelf {artifacts} files={edited} {onopen} {onkeep} {onreview} />
 			<QueueStrip
@@ -85,11 +92,7 @@ const activity = $derived(activityLabel(transcript));
 				{/if}
 				<textarea
 					rows="2"
-					placeholder={transcript.running
-						? transcript.steering
-							? "Queue a follow-up. Ctrl+Enter sends it into the turn."
-							: "Queue a follow-up for when the turn ends."
-						: "Message the agent. / for commands."}
+					placeholder={promptPlaceholder(transcript)}
 					aria-label="Prompt"
 					bind:value={() => composer.draft.text, composer.setText}
 					{@attach composer.input}

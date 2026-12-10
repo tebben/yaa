@@ -103,6 +103,15 @@ export const chatEvent = (
 				...source,
 				requestId: event.requestId,
 			};
+		case "issueDraft":
+			return {
+				type: "chat.draft.opened",
+				...source,
+				draftId: event.id,
+				title: short(`Issue draft: ${event.title}`),
+			};
+		case "issueDraft.resolved":
+			return { type: "chat.draft.resolved", ...source, draftId: event.id };
 		default:
 			return undefined;
 	}

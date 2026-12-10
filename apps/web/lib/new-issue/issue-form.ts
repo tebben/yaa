@@ -4,6 +4,7 @@ import type {
 	CreateField,
 	CreateFieldValue,
 	CreateFieldValues,
+	IssuePerson,
 } from "@yaa/contracts/issue-tracker";
 import type { RememberedFields } from "@yaa/contracts/new-issue";
 import type { NewIssueQuote } from "@yaa/plugin-api/ui";
@@ -229,6 +230,84 @@ export const failureOf = (error: unknown, now: number): CreateFailure => {
 			kind === "rate-limit" && wait !== undefined ? now + wait : undefined,
 	};
 };
+
+const same = (a: string, b: string) =>
+	a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0;
+
+// A value an agent named for a field, as the field takes it: an option by its
+// name or id, several split at commas, text, or a number.
+const namedValue = (
+	field: CreateField,
+	named: string,
+): CreateFieldValue | undefined => {
+	const option = (text: string) =>
+		field.options.find(
+			({ id, name }) => same(name, text.trim()) || id === text.trim(),
+		)?.id;
+	switch (field.kind) {
+		case "choice":
+			return option(named);
+		case "choices": {
+			const ids = named.split(",").map(option);
+			return ids.every((id): id is string => id !== undefined)
+				? ids
+				: undefined;
+		}
+		case "text":
+			return named;
+		case "number": {
+			const number = Number(named);
+			return named.trim() === "" || Number.isNaN(number) ? undefined : number;
+		}
+		case "unsupported":
+			return undefined;
+	}
+};
+
+// The values of the fields an agent's draft names, by field id; a field or
+// value the tracker does not offer is left out.
+export const namedValues = (
+	fields: readonly CreateField[],
+	named: Readonly<Record<string, string>>,
+): CreateFieldValues =>
+	Object.fromEntries(
+		Object.entries(named).flatMap(([name, text]) => {
+			const field = fields.find((one) => same(one.name, name));
+			const value = field && namedValue(field, text);
+			return field === undefined || value === undefined
+				? []
+				: [[field.id, value]];
+		}),
+	);
+
+// The labels of a draft that the repository has, as it writes them.
+export const namedLabels = (
+	offered: readonly string[],
+	named: readonly string[],
+): string[] =>
+	offered.filter((label) => named.some((name) => same(name, label)));
+
+// The id of the person a draft names by login or name, null for none.
+export const namedPerson = (
+	people: readonly IssuePerson[],
+	named: string | null,
+): string | null =>
+	named === null
+		? null
+		: (people.find(({ id, name }) => same(id, named) || same(name, named))
+				?.id ?? null);
+
+// What stops Create, as one line.
+export const blockedLine = ({
+	missing,
+	unsupported,
+}: ReturnType<typeof blockers>) =>
+	[
+		missing.length > 0 && `${missing.join(", ")} needed`,
+		unsupported.length > 0 && `${unsupported.join(", ")} not supported here`,
+	]
+		.filter((part) => part !== false)
+		.join("; ");
 
 // What the next issue starts from: the labels and assignee, and the values
 // of the fields the tracker marks remembered.

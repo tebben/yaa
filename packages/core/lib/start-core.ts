@@ -33,6 +33,8 @@ import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
+import { createIssueDrafts } from "./new-issue/issue-drafts.ts";
+import { createDraftTrackers, issueTools } from "./new-issue/issue-tools.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
 import { createProjects } from "./projects/projects.ts";
 import { createWorktrees } from "./projects/worktrees.ts";
@@ -576,6 +578,12 @@ export const startCore = ({
 			),
 		log,
 	});
+	const newIssues = createNewIssueStore(db);
+	const issueDrafts = createIssueDrafts({
+		events: (id) => agents.chat(id).events,
+		add: (id, event) => agents.add(id, event),
+		prompt: (id, text) => void agents.prompt(id, text, []),
+	});
 	const toolServer = createToolServer({
 		bridge: mcpBridge,
 		tools: createYaaTools([
@@ -588,6 +596,17 @@ export const startCore = ({
 			}),
 			reviewTools(reviews),
 			artifactTools(artifacts),
+			issueTools({
+				drafts: issueDrafts,
+				project: (id) => projectOf(id).project.id,
+				issuePrompt: (project) => generate.issuePrompt(project),
+				tracker: createDraftTrackers({
+					connectors,
+					connectorTitle: (id) => plugins.connectorDef(id)?.title ?? id,
+					remembered: (project) =>
+						newIssues.get(project).remembered?.fields ?? {},
+				}),
+			}),
 			worktreeToolsHandle.tools,
 		]),
 		log,
@@ -653,7 +672,8 @@ export const startCore = ({
 		annotations,
 		reviews,
 		generate,
-		newIssues: createNewIssueStore(db),
+		newIssues,
+		issueDrafts,
 		agentContext,
 		log,
 		rendererLog: createLogger(write, "renderer"),

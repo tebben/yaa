@@ -110,6 +110,10 @@ export const createGeneratedText = ({
 			if (choice === null) throw unpicked("change requests");
 			return unwrapReply(await complete(choice, reviewSummaryPrompt(report)));
 		},
+		// The project's issue prompt, else Generated text's.
+		issuePrompt: (project: string) =>
+			readIssueDrafting(projectConfig?.(project).config ?? {}).prompt ??
+			settings.parse(values())["generate.issuePrompt"],
 		// With the project's issue model and prompt, else Generated text's.
 		async issueDraft(project: string, input: Omit<IssueInput, "templates">) {
 			const drafting = readIssueDrafting(projectConfig?.(project).config ?? {});

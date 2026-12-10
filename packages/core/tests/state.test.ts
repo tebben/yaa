@@ -136,6 +136,29 @@ describe("reduceState", () => {
 		expect(after(steps, restart)).toBe("error");
 		expect(after(done, restart)).toBe("done");
 	});
+
+	it("needs attention while an issue draft waits, past its turn and a restart", () => {
+		const opened: CoreEvent = {
+			type: "chat.draft.opened",
+			...first,
+			draftId: "1",
+			title: "Issue draft: Snap to edges",
+		};
+		const resolved: CoreEvent = {
+			type: "chat.draft.resolved",
+			...first,
+			draftId: "1",
+		};
+		const restart: CoreEvent = { type: "core.started", pid: 1 };
+		expect(after(turn, opened, ended)).toBe("attention");
+		expect(after(turn, opened, ended, restart)).toBe("attention");
+		expect(after(turn, opened, ended, turn, ended)).toBe("attention");
+		expect(after(turn, opened, ended, resolved)).toBe("idle");
+		expect(detail(turn, opened, ended)?.reason).toEqual({
+			kind: "draft",
+			text: "Issue draft: Snap to edges",
+		});
+	});
 });
 
 describe("a reply nobody has seen", () => {
@@ -287,6 +310,39 @@ describe("chatEvent", () => {
 		];
 		expect(chatEvent(first, events, false)).toEqual(endedUnseen);
 		expect(chatEvent(first, events, true)).toEqual(ended);
+	});
+
+	it("opens and resolves an issue draft by its id", () => {
+		const shown: AgentEvent = {
+			type: "issueDraft",
+			id: "1",
+			title: "Snap to edges",
+			body: "",
+			labels: [],
+			assignee: null,
+			fields: {},
+			tracker: { name: "GitHub", repo: "acme/app", visibility: "public" },
+		};
+		expect(chatEvent(first, [shown], false)).toEqual({
+			type: "chat.draft.opened",
+			...first,
+			draftId: "1",
+			title: "Issue draft: Snap to edges",
+		});
+		expect(
+			chatEvent(
+				first,
+				[
+					shown,
+					{
+						type: "issueDraft.resolved",
+						id: "1",
+						outcome: { kind: "discarded" },
+					},
+				],
+				false,
+			),
+		).toEqual({ type: "chat.draft.resolved", ...first, draftId: "1" });
 	});
 
 	it("says what a permission request asks, from its tool call's title", () => {

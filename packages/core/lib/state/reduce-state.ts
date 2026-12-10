@@ -32,6 +32,9 @@ type Chat = {
 	// The permission requests and questions waiting for the user, oldest
 	// first.
 	requests: ReadonlyMap<string, Request>;
+	// The titles of the issue drafts waiting for the user, by id, oldest
+	// first. Unlike requests they outlast turns and restarts.
+	drafts: ReadonlyMap<string, string>;
 	// A turn ended with nobody looking, and the reply has not been seen since.
 	unread: boolean;
 	// The last turn's failure and the start of its reply.
@@ -78,6 +81,7 @@ const idleChat: Chat = {
 	working: false,
 	waiting: false,
 	requests: new Map(),
+	drafts: new Map(),
 	unread: false,
 	failure: "",
 	reply: "",
@@ -89,9 +93,10 @@ const chatState = ({
 	working,
 	waiting,
 	requests,
+	drafts,
 	unread,
 }: Chat): WorktreeState => {
-	if (requests.size > 0) return "attention";
+	if (requests.size > 0 || drafts.size > 0) return "attention";
 	if (turn !== "idle") return turn;
 	if (working || waiting) return "running";
 	return unread ? "unread" : "idle";
@@ -106,8 +111,11 @@ const reason = (
 const chatSource = (chat: Chat): Source => {
 	const state = chatState(chat);
 	const [request] = chat.requests.values();
+	const [draft] = chat.drafts.values();
 	const why = {
-		attention: request && reason(request.kind, request.text),
+		attention: request
+			? reason(request.kind, request.text)
+			: reason("draft", draft),
 		error: reason("error", chat.failure),
 		running: reason("tool", chat.tool?.title),
 		unread: reason("reply", chat.reply),
@@ -308,6 +316,17 @@ const reduceWorktree = (
 			return withRequests(sources, event.chat, at, (requests) =>
 				requests.delete(event.requestId),
 			);
+		case "chat.draft.opened":
+			return withChat(sources, event.chat, at, (chat) => ({
+				...chat,
+				drafts: new Map(chat.drafts).set(event.draftId, event.title),
+			}));
+		case "chat.draft.resolved":
+			return withChat(sources, event.chat, at, (chat) => {
+				const drafts = new Map(chat.drafts);
+				drafts.delete(event.draftId);
+				return { ...chat, drafts };
+			});
 		case "chat.tool":
 			return withChat(sources, event.chat, at, ({ tool, ...chat }) => {
 				if (event.title !== undefined) {
@@ -327,7 +346,8 @@ const reduceWorktree = (
 };
 
 // A core that starts has no turn or step under way: a turn cut off by the
-// last one's exit is over, and steps it did not see end have failed.
+// last one's exit is over, and steps it did not see end have failed. Issue
+// drafts still wait.
 const restarted = (sources: Sources, at: number): Sources => {
 	const { chats, steps } = sources;
 	const failed: Sources =
@@ -350,6 +370,7 @@ const restarted = (sources: Sources, at: number): Sources => {
 						chat,
 					)({
 						...idleChat,
+						drafts: chat.drafts,
 						since: chat.since,
 					}),
 					at,

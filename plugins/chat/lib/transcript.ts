@@ -1,4 +1,8 @@
-import type { AgentEvent, QuestionField } from "@yaa/contracts/agent-events";
+import type {
+	AgentEvent,
+	IssueDraft,
+	QuestionField,
+} from "@yaa/contracts/agent-events";
 import { optionLabel } from "./chat-summary.ts";
 import type { TurnStats } from "./turn-stats.ts";
 
@@ -65,6 +69,15 @@ export type TranscriptItem = {
 	  }
 	// A version of an artifact the agent published.
 	| { kind: "artifact"; artifact: Event<"artifact"> }
+	// An issue the agent drafted: its number among its turn's drafts and how
+	// many the turn has, and what became of it, undefined while it waits.
+	| {
+			kind: "issueDraft";
+			draft: IssueDraft;
+			number: number;
+			of: number;
+			outcome: Event<"issueDraft.resolved">["outcome"] | undefined;
+	  }
 	// The agent started again for the chat.
 	| { kind: "resumed" }
 	| { kind: "error"; message: string }
@@ -243,6 +256,32 @@ const statTurn = (
 	};
 };
 
+// The draft after the turn's others, each of which counts it.
+const addDraft = (
+	items: TranscriptItem[],
+	key: number,
+	at: number | undefined,
+	draft: Event<"issueDraft">,
+) => {
+	const start = items.findLastIndex((item) => item.kind === "prompt") + 1;
+	const of =
+		items.slice(start).filter((item) => item.kind === "issueDraft").length + 1;
+	for (let index = start; index < items.length; index++) {
+		const item = items[index];
+		if (item?.kind === "issueDraft") items[index] = { ...item, of };
+	}
+	items.push({
+		key,
+		at,
+		until: at,
+		kind: "issueDraft",
+		draft,
+		number: of,
+		of,
+		outcome: undefined,
+	});
+};
+
 // What the turn waited on goes unanswered.
 const interrupt = (draft: Draft) => {
 	endTurn(draft);
@@ -391,6 +430,19 @@ const apply = (draft: Draft, event: AgentEvent) => {
 		case "artifact":
 			items.push({ key, at, until: at, kind: "artifact", artifact: event });
 			break;
+		case "issueDraft":
+			addDraft(items, key, at, event);
+			break;
+		case "issueDraft.resolved": {
+			const index = items.findLastIndex(
+				(item) => item.kind === "issueDraft" && item.draft.id === event.id,
+			);
+			const item = items[index];
+			if (item?.kind === "issueDraft") {
+				items[index] = { ...item, outcome: event.outcome };
+			}
+			break;
+		}
 		case "title":
 			draft.title = event.title;
 			break;

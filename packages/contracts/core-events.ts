@@ -7,6 +7,7 @@ export const stepPhase = z.enum(["setup", "teardown"]);
 const stepRun = { worktree: z.string(), phase: stepPhase };
 const chat = { worktree: z.string(), chat: z.string() };
 const chatRequest = { ...chat, requestId: z.string() };
+const chatDraft = { ...chat, draftId: z.string() };
 // What a request asks, as the switcher shows it.
 export const requestKind = z.enum(["permission", "question"]);
 
@@ -64,6 +65,15 @@ export const coreEvent = z.discriminatedUnion("type", [
 		text: z.string(),
 	}),
 	z.object({ type: z.literal("chat.request.resolved"), ...chatRequest }),
+	// An issue draft's card waits for the user, until decided or replaced:
+	// unlike a request it outlasts its turn. `title` is the draft's, cut
+	// short.
+	z.object({
+		type: z.literal("chat.draft.opened"),
+		...chatDraft,
+		title: z.string(),
+	}),
+	z.object({ type: z.literal("chat.draft.resolved"), ...chatDraft }),
 	// The user marked the worktree done, or took the mark off, or its
 	// request merged; `reason` says which request, empty for the user's mark.
 	z.object({
