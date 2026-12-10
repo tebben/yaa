@@ -14,7 +14,13 @@ let {
 	git,
 	top = 0,
 	bottom = 0,
-}: { git: GitPanelController; top?: number; bottom?: number } = $props();
+	stacked = true,
+}: {
+	git: GitPanelController;
+	top?: number;
+	bottom?: number;
+	stacked?: boolean;
+} = $props();
 const files = $derived(git.conflicts.files);
 const open = $derived(git.isOpen("conflicts"));
 </script>
@@ -29,6 +35,7 @@ const open = $derived(git.isOpen("conflicts"));
 			{open}
 			{top}
 			{bottom}
+			{stacked}
 			ontoggle={() => git.toggleSection("conflicts")}
 		/>
 		{#if open}

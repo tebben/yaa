@@ -20,6 +20,7 @@ let {
 	actions,
 	top = 0,
 	bottom = 0,
+	stacked = true,
 }: {
 	git: GitPanelController;
 	section: GitSection;
@@ -27,6 +28,7 @@ let {
 	actions?: Snippet | undefined;
 	top?: number;
 	bottom?: number;
+	stacked?: boolean;
 } = $props();
 const open = $derived(git.isOpen(section));
 const count = $derived(git.count(section));
@@ -81,6 +83,7 @@ const rows = $derived(git.rows(section));
 		{open}
 		{top}
 		{bottom}
+		{stacked}
 		ontoggle={() => git.toggleSection(section)}
 		actions={buttons}
 	/>
