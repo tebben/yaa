@@ -234,6 +234,27 @@ describe("git service", () => {
 		]);
 	});
 
+	it("runs a remote command beside a shared command that has not ended", async () => {
+		let endGc = () => {};
+		const git = createGitService(
+			(_dir, args) =>
+				args[0] === "worktree"
+					? Promise.resolve("worktree /a\n")
+					: new Promise((resolve) => {
+							endGc = () => resolve("");
+						}),
+			async (dir, args) => {
+				remote.push(`${dir} ${args.join(" ")}`);
+			},
+		);
+		const remote: string[] = [];
+		const gc = git.shared("/a", ["gc"]);
+		await git.remote("/a", ["push", "origin", "--delete", "old"]);
+		expect(remote).toEqual(["/a push origin --delete old"]);
+		endGc();
+		await gc;
+	});
+
 	it("names the default branch from origin's HEAD, else the checked-out branch", async () => {
 		const withRemote = createGitService(async (_dir, args) =>
 			args.includes("refs/remotes/origin/HEAD") ? "origin/trunk\n" : "work\n",
