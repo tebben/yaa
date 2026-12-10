@@ -21,18 +21,7 @@ export const activate: PluginBackend["activate"] = ({
 	};
 
 	providers.register("claude", {
-		async detect() {
-			const path = await programs.find("claude");
-			if (path === undefined) return { installed: false, problem: MISSING };
-			const { code, stdout, stderr } = await programs.run(path, ["--version"]);
-			const version = parseVersion(stdout);
-			return code === 0 && version !== undefined
-				? { installed: true, version }
-				: {
-						installed: false,
-						problem: `\`${path} --version\` failed: ${stderr || stdout}`,
-					};
-		},
+		detect: () => programs.detect("claude", { parseVersion, missing: MISSING }),
 		async authStatus() {
 			// Signed out exits with 1 and still prints the status.
 			const { stdout } = await programs.run(await installed(), [
