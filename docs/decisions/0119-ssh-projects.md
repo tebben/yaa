@@ -1,6 +1,6 @@
 # 0119 SSH projects: an SSH transport in core, no remote worker
 
-Status: proposed, 2026-12-10, waiting for the user's agreement because it changes the architecture in `docs/spec/00-overview.md`. Spike for issue 267. The spike's scripts ran in a throwaway container and are not kept; what they did is described below.
+Status: decided, 2026-12-10. Spike for issue 267. The spike's scripts ran in a throwaway container and are not kept; what they did is described below.
 
 Context: a project is a local folder (`docs/spec/02-worktrees.md`). To add a git repository on a host reached over SSH, core needs git, files, terminals, agents and search to work on that host. Two ways: core keeps running everything itself and reaches the host through multiplexed SSH, or a yaa worker process runs on the host and core talks to it over one SSH channel.
 
@@ -30,18 +30,20 @@ Versions: OpenSSH 9.6p1 client and server, git 2.43.0, Node 22.23.5, Linux. The 
 
 ## Decision
 
-- **Where things run.** A project has a host: this machine, or an SSH host. Everything that works in a worktree runs on its project's host: git, file reads and writes, search, terminals, setup and teardown steps, and agents. Core, the database, plugins and the UI stay local. An SSH project's worktrees are created on its host.
-- **One seam in core.** Core gets a host interface with the few things it does to a machine: run a program and collect its output, start a long-lived program with stdio, start a PTY, read, write, list and remove files, and watch a tree. The local host is today's code behind it. Git, files, search, terminals, steps and agent processes take a host instead of calling `node:child_process` and `node:fs` themselves.
-- **SSH host through the system's `ssh`,** with one `ControlMaster` connection per host that yaa owns (its own `ControlPath`, `BatchMode=yes`). Not an SSH library: the user's configuration, agent, jump hosts and known hosts work as they do in their terminal. The host needs `git` and a POSIX shell, nothing installed by yaa. Processes start in their own group and are stopped by group, files are watched with the poll loop, and agent tools reach core through a reverse-forwarded socket, each as found above.
+- **Where things run.** A project has a machine: this one, or an SSH host. Everything that works in a worktree runs on its project's machine: git, file reads and writes, search, terminals, setup and teardown steps, and agents. Core, the database, plugins and the UI stay local. An SSH project's worktrees are created on its host.
+- **One seam in core.** Core gets a machine interface with the few things it does to one ("host" already names a code host in `docs/glossary.md`): run a program and collect its output, start a long-lived program with stdio, start a PTY, read, write, list and remove files, and watch a tree. The local machine is today's code behind it. Git, files, search, terminals, steps and agent processes take a machine instead of calling `node:child_process` and `node:fs` themselves.
+- **An SSH host through the system's `ssh`,** with one `ControlMaster` connection per host that yaa owns (its own `ControlPath`, `BatchMode=yes`). Not an SSH library: the user's configuration, agent, jump hosts and known hosts work as they do in their terminal. The host needs `git` and a POSIX shell, nothing installed by yaa. Processes start in their own group and are stopped by group, files are watched with the poll loop, and agent tools reach core through a reverse-forwarded socket, each as found above.
 - **Connection state** per SSH host is derived from the master: connecting, connected, or disconnected with ssh's reason. A lost connection ends that host's agents and terminals as a core restart does; reconnecting is one action.
-- **Agents** run on the host, so the agent program must be installed and signed in there. A provider's detection runs per host.
-- Rejected: a remote worker. It saves one round trip per command and gets file events and process control natively, but needs Node or a per-platform binary on every host, an install and update step, and a protocol kept compatible across versions. The measured gap (121 ms against 59 ms at a 50 ms round trip) does not pay for that. The host interface is the place a worker would plug in later if polling or latency proves too costly.
+- **Ports.** A server or container started in an SSH project listens on the host, so the local browser cannot reach it. A Forward port command forwards a local port to one on the host over the same connection (`ssh -O forward -L`, not tried in the spike; the reverse direction was), and lists and closes the forwards. Finding ports by itself is left out.
+- **Agents** run on the host, so the agent program must be installed and signed in there. A provider's detection runs per machine.
+- Rejected: a remote worker. It saves one round trip per command and gets file events and process control natively, but needs Node or a per-platform binary on every host, an install and update step, and a protocol kept compatible across versions. The measured gap (121 ms against 59 ms at a 50 ms round trip) does not pay for that. The machine interface is the place a worker would plug in later if polling or latency proves too costly.
 - Rejected: running the whole core on the host, as VS Code Remote does. State, plugins and the database would split across machines, and the UI would have to merge several cores.
 
 ## Consequences
 
-- `docs/spec/00-overview.md` gains hosts: core spawns agents and PTYs on a project's host, not always locally.
-- Agent provider plugins find, detect and query their program (`claude`, `copilot`, `agy`) and install the Claude adapter on the host the agent runs on, so `plugin-api`'s programs take a host, a breaking change to the plugin API.
+- `docs/spec/00-overview.md` gains machines: core spawns agents and PTYs on a project's machine, not always locally.
+- Agent provider plugins find, detect and query their program (`claude`, `copilot`, `agy`) and install the Claude adapter on the host the agent runs on, so `plugin-api`'s programs take a machine, a breaking change to the plugin API.
 - `gh` and `glab` stay local, with the local sign-in, whether or not the host has them: every call names its repository with `-R` and none runs in a worktree. A code host only the SSH host can reach is not covered.
 - Local-only actions, such as revealing in the file manager, are hidden for SSH projects.
-- Proposed build order, one pull request each: (1) the host interface with the local host, a refactor with no behaviour change; (2) the SSH host and its connection state, with adding, listing, reconnecting and removing an SSH project, and git; (3) files, search and watching; (4) terminals and steps; (5) agents and agent tools; (6) agent provider programs on the host.
+- The plugin API hands a plugin a worktree's folder as a bare path today. Before 1.0 it becomes something that names the machine too, so a plugin cannot read a local folder of the same path by mistake.
+- Build order: `docs/plan.md`, SSH projects.

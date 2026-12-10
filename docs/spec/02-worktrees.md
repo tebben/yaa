@@ -74,3 +74,15 @@ Each project has an overview page, opened by selecting the project in the left m
 - **Issues:** the chosen tracker's panel, from which a row starts a worktree (`04-connectors.md`).
 
 A new overview starts with Worktrees on the left and Usage above the Git graph on the right, and the issue tracker's panel joins it when one is chosen.
+
+## SSH projects
+
+Lands in: SSH projects (`docs/plan.md`).
+
+A project can live on a host reached over SSH instead of on this machine (`docs/decisions/0119-ssh-projects.md`). Everything that works in its worktrees runs on that host: git, file reads and writes, search, terminals, setup and teardown steps, and agents, so a terminal there is a shell on the host and an agent must be installed and signed in on the host. Its worktrees are created on the host, under `worktree.directory` read against the host's home folder. Core, the database, plugins and the connectors' `gh` and `glab` stay on this machine. The host needs `git` and a POSIX shell, and nothing of yaa's is installed there.
+
+- **Adding:** Add project over SSH, in the palette and in the left menu's add-project control beside the folder picker, is two palette steps: pick a host from `~/.ssh/config`, or type `user@host`; then type the folder on the host. The rules for a local folder apply. An unreachable host, a refused sign-in or a folder that is no repository is refused with ssh's or git's reason, and nothing is added.
+- **Connection:** yaa reaches a host through the system's `ssh` with one connection per host, so the user's SSH configuration, agent, jump hosts and known hosts apply. It never asks for a password or passphrase: a host that needs one is refused with the reason. Each host is connecting, connected, or disconnected with the reason. A lost connection ends the host's agents and terminals as a core restart does (`11-platform-services.md`), and its worktrees keep their last known state. Reconnect, in the palette and on the project's row, connects again; opening one of its worktrees tries too.
+- **In the tree:** an SSH project has the remote icon in place of the project's, its host and folder in the tooltip, and its connection state when it is not connected. Actions that need the folder on this machine, such as revealing in the file manager, are hidden.
+- **Removing** an SSH project works as for a local one and leaves the host's folders alone.
+- **Ports:** a server started in an SSH project listens on the host. Forward port, in the palette, asks for a port and forwards the same local port to it over the host's connection; Forwarded ports lists them, each with its close action. Forwards end with the connection and are not restored.

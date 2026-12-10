@@ -6,7 +6,7 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 9 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
-Next: M4 step 10 (exit check).
+Next: M4 step 10 (exit check). SSH projects are under way beside it: step 1.
 
 ## Before M0: repo foundation (done)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -125,6 +125,20 @@ Exit: review a pull request from the overview with an agent against its issue, g
 yaa's light theme, following the operating system and user themes, first-run doctor, project and worktree settings layers, the URL scheme handler, and the licence allow-list in CI. Flash jump (`docs/spec/01-ui-layout-theming.md`, `docs/decisions/0117-flash-jump.md`) is done, brought forward at the user's request.
 
 Exit: the AppImage starts on Wayland and X11 on a recent Ubuntu, and the doctor reports every missing tool.
+
+## SSH projects
+Projects on a host reached over SSH (`docs/spec/02-worktrees.md`, SSH projects; `docs/decisions/0119-ssh-projects.md`), brought forward at the user's request (issue 267) and built beside the milestones above.
+
+Build order, one pull request each:
+1. The machine interface in core with the local machine behind it: git, files, search, watching, terminals, steps and agent processes take a machine. A refactor with no behaviour change.
+2. The SSH host and its connection state; adding, listing, reconnecting and removing an SSH project; git on it.
+3. Files, search and watching on the host.
+4. Terminals and setup and teardown steps on the host.
+5. Forward port.
+6. Agents and agent tools on the host.
+7. Agent provider programs on the host, through `plugin-api`.
+
+Exit: a repository on an SSH host is added from the palette, shows its changes, opens a terminal and runs an agent turn there, and survives a dropped connection with a reason and a reconnect.
 
 ## Later
 Plugin API review, freeze as `1.0` and manifest version checks at `1.0.0` (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`); Pi and Hermes providers; the CLI-versus-native chat toggle, which depends on resume support confirmed in M0; the vim layer; search across transcripts, annotations and runs; VS Code theme import.
