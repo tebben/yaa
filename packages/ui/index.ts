@@ -48,6 +48,7 @@ export { default as StageLine } from "./lib/StageLine.svelte";
 export { default as Switch } from "./lib/Switch.svelte";
 export { type NumberRange, stepNumber } from "./lib/step-number.ts";
 export { createStoredDraft } from "./lib/stored-draft.svelte.ts";
+export { createStoredValue } from "./lib/stored-value.svelte.ts";
 export { default as TabClose } from "./lib/TabClose.svelte";
 export { default as TabStrip } from "./lib/TabStrip.svelte";
 export { default as TextArea } from "./lib/TextArea.svelte";

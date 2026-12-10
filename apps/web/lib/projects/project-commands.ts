@@ -1,3 +1,4 @@
+import type { MenuItem } from "@yaa/contracts/plugin-manifest";
 import type { Command } from "../commands/index.ts";
 import type { MenuTarget } from "./project-menu.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
@@ -18,6 +19,55 @@ type ProjectCommandsOptions = {
 	reveal(worktree: string): void;
 	copy(text: string): void;
 };
+
+// The context menus of a project and of a worktree in the left menu.
+export const projectMenus: readonly MenuItem[] = [
+	{
+		menu: "project",
+		command: "project.settings",
+		title: "Settings",
+		group: "open",
+	},
+	{
+		menu: "project",
+		command: "project.reveal",
+		title: "Open in file manager",
+		group: "open",
+	},
+	{
+		menu: "project",
+		command: "project.remove",
+		title: "Remove from the list",
+		group: "remove",
+		danger: true,
+	},
+	{ menu: "worktree", command: "worktree.open", title: "Open", group: "open" },
+	{
+		menu: "worktree",
+		command: "worktree.copyBranch",
+		title: "Copy branch name",
+		group: "open",
+	},
+	{
+		menu: "worktree",
+		command: "worktree.clearError",
+		title: "Dismiss error",
+		group: "state",
+	},
+	{
+		menu: "worktree",
+		command: "worktree.markRead",
+		title: "Mark replies read",
+		group: "state",
+	},
+	{
+		menu: "worktree",
+		command: "worktree.finish",
+		title: "Finish…",
+		group: "finish",
+		danger: true,
+	},
+];
 
 // The commands of the project list in the left menu and its worktrees.
 export const projectCommands = ({

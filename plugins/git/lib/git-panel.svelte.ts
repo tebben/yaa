@@ -6,7 +6,12 @@ import type {
 	GitSection,
 } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { coalesce, createStoredDraft, registerCommands } from "@yaa/ui";
+import {
+	coalesce,
+	createStoredDraft,
+	createStoredValue,
+	registerCommands,
+} from "@yaa/ui";
 import { isTextEntry } from "@yaa/ui/focus";
 import { onDestroy, tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
@@ -52,15 +57,17 @@ export const createGitPanel = (panel: PanelContext) => {
 		() => "commitMessage",
 		failed,
 	);
-	let busy = $state(false);
+	// The actions waiting or running; the buttons wait while there are any.
+	let pending = $state(0);
+	const busy = $derived(pending > 0);
 	// A commit runs the hooks, which can take a while.
 	let committing = $state(false);
 	let generating = $state(false);
-	let tree = $state(false);
-	let treeDirty = false;
-	void panel.storage.get("tree").then((stored) => {
-		if (!treeDirty && typeof stored === "boolean") tree = stored;
-	}, unread);
+	const tree = createStoredValue(panel.storage, "tree", {
+		initial: false,
+		parse: (stored) => (typeof stored === "boolean" ? stored : undefined),
+		failed,
+	});
 	// The sections and folders that are folded, as `section` or `section/path`.
 	const closed = new SvelteSet<string>();
 	// What waits for an answer, and the row it was asked from.
@@ -196,19 +203,24 @@ export const createGitPanel = (panel: PanelContext) => {
 	const watching = panel.files.watch(() => void refresh());
 	void refresh();
 
-	const run = async (task: () => Promise<void>) => {
-		if (busy) return;
-		busy = true;
-		problem = undefined;
-		try {
-			await task();
-			void readRepo();
-			await readChanges();
-		} catch (error) {
-			problem = errorMessage(error);
-		} finally {
-			busy = false;
-		}
+	// Actions run one after another, each with the changes read anew after
+	// it: one asked for while another runs, such as by its key, waits for it.
+	let queue = Promise.resolve();
+	const run = (task: () => Promise<void>) => {
+		pending += 1;
+		queue = queue.then(async () => {
+			problem = undefined;
+			try {
+				await task();
+				void readRepo();
+				await readChanges();
+			} catch (error) {
+				problem = errorMessage(error);
+			} finally {
+				pending -= 1;
+			}
+		});
+		return queue;
 	};
 	const sectionRange = (section: string) => {
 		const rows = rowFocus.rows();
@@ -300,7 +312,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		changeRows(
 			changes ?? [],
 			section,
-			tree,
+			tree.value,
 			(folder) => !closed.has(`${section}/${folder}`),
 		);
 	const sectionRows = $derived({
@@ -400,9 +412,7 @@ export const createGitPanel = (panel: PanelContext) => {
 		});
 	};
 	const toggleTree = () => {
-		tree = !tree;
-		treeDirty = true;
-		panel.storage.set("tree", tree).catch(failed);
+		tree.value = !tree.value;
 	};
 
 	// A question about the focused file, typed in the palette, for the
@@ -595,7 +605,7 @@ export const createGitPanel = (panel: PanelContext) => {
 			return busy;
 		},
 		get tree() {
-			return tree;
+			return tree.value;
 		},
 		rows: (section: GitSection) => sectionRows[section],
 		isOpen,

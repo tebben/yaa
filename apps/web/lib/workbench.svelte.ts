@@ -37,6 +37,7 @@ import {
 	createNavigation,
 	type NavigationLocation,
 	navigationCommands,
+	resolveLocation,
 } from "./navigation/index.ts";
 import { createNewIssue, newIssueCommands } from "./new-issue/index.ts";
 import { createOverlays } from "./overlays/index.ts";
@@ -44,6 +45,7 @@ import { createOverview, createProjectConnectors } from "./overview/index.ts";
 import { createPalette } from "./palette/index.ts";
 import {
 	createConnectorAccess,
+	createPluginRegistrations,
 	createPlugins,
 	overviewScope,
 	PluginsPanel,
@@ -54,6 +56,7 @@ import {
 	createProjects,
 	createWorktrees,
 	projectCommands,
+	projectMenus,
 } from "./projects/index.ts";
 import { createRequests } from "./requests/index.ts";
 import type { SectionItem } from "./sections/index.ts";
@@ -170,10 +173,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		report,
 		clear,
 		// Panels render and commands run only after `projects` exists.
-		worktree: (id) =>
-			projects.projects
-				.flatMap(({ worktrees }) => worktrees)
-				.find((worktree) => worktree.id === id),
+		worktree: (id) => projects.locate(id)?.worktree,
 		openWorktree: () => projects.worktree?.id,
 		// Docks and the palette come later; plugins reach for them only once a
 		// panel or command runs.
@@ -181,11 +181,8 @@ export const createWorkbench = (core: CoreConnection) => {
 		reveal: (worktree, kind, takeOver) =>
 			views.reveal(worktree, kind, takeOver),
 		goToPanel: (worktree, kind) => views.goTo(worktree, kind),
-		project: (id) => projects.projects.find((project) => project.id === id),
-		projectOf: (worktree) =>
-			projects.projects.find(({ worktrees }) =>
-				worktrees.some(({ id }) => id === worktree),
-			),
+		project: (id) => projects.project(id),
+		projectOf: (worktree) => projects.locate(worktree)?.project,
 		openSettings: (page) => {
 			settings.show(page);
 			openSection("settings");
@@ -203,17 +200,15 @@ export const createWorkbench = (core: CoreConnection) => {
 		watchProject: (projectId, listener) =>
 			projects.watchProject(projectId, listener),
 		openProjectWorktree(projectId, worktreeId, command) {
-			const found = projects.projects
-				.find(({ id }) => id === projectId)
-				?.worktrees.find(({ id }) => id === worktreeId);
-			if (found === undefined) return;
-			if (found.settled) {
-				worktrees.reopen(projectId, found.id, () =>
-					runIn(projectId, found.id, command),
+			const found = projects.locate(worktreeId);
+			if (found?.project.id !== projectId) return;
+			if (found.worktree.settled) {
+				worktrees.reopen(projectId, worktreeId, () =>
+					runIn(projectId, worktreeId, command),
 				);
 			} else {
-				projects.go({ project: projectId, worktree: found.id });
-				runIn(projectId, found.id, command);
+				projects.go({ project: projectId, worktree: worktreeId });
+				runIn(projectId, worktreeId, command);
 			}
 			openSection("projects");
 		},
@@ -235,12 +230,9 @@ export const createWorkbench = (core: CoreConnection) => {
 		projects: {
 			watch: (listener) => projects.watch(listener),
 			openWorktree(projectId, worktreeId) {
-				const project = projects.projects.find(({ id }) => id === projectId);
-				const found = project?.worktrees.find(
-					({ id, settled }) => id === worktreeId && !settled,
-				);
-				if (project === undefined || found === undefined) return;
-				projects.go({ project: project.id, worktree: found.id });
+				const found = projects.locate(worktreeId);
+				if (found?.project.id !== projectId || found.worktree.settled) return;
+				projects.go({ project: projectId, worktree: worktreeId });
 				openSection("projects");
 			},
 		},
@@ -287,7 +279,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	const projectConnectors = createProjectConnectors({
 		client,
 		connectors: plugins.connectors,
-		project: (id) => projects.projects.find((listed) => listed.id === id),
+		project: (id) => projects.project(id),
 		showPanel: (project, panel) => overview.goTo(project, panel),
 		report,
 	});
@@ -317,9 +309,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		projects: () => projects.projects,
 		projectConnectors,
 		openTerminal: (worktreeId, terminalId) => {
-			const project = projects.projects.find(({ worktrees }) =>
-				worktrees.some(({ id }) => id === worktreeId),
-			);
+			const project = projects.locate(worktreeId)?.project;
 			if (project === undefined) return;
 			void prepareWorktree(project.id, worktreeId).then(
 				() => plugins.showTerminal(worktreeId, terminalId),
@@ -506,51 +496,6 @@ export const createWorkbench = (core: CoreConnection) => {
 		}
 		return { kind: "section", section: sections.activeId };
 	};
-	const resolveLocation = (
-		entry: NavigationLocation,
-	): NavigationLocation | undefined => {
-		switch (entry.kind) {
-			case "overview":
-				return projects.projects.some(({ id }) => id === entry.project)
-					? entry
-					: undefined;
-			case "worktree": {
-				const project = projects.projects.find(
-					({ id }) => id === entry.project,
-				);
-				const worktree = project?.worktrees.find(
-					({ id, settled }) => id === entry.worktree && !settled,
-				);
-				if (worktree === undefined) return undefined;
-				const available = views.of(entry.worktree);
-				if (available.length === 0) return entry;
-				if (
-					entry.view !== undefined &&
-					available.some(({ id }) => id === entry.view)
-				) {
-					return entry;
-				}
-				const fallback = views.current(entry.worktree)?.id ?? available[0]?.id;
-				return {
-					kind: "worktree",
-					project: entry.project,
-					worktree: entry.worktree,
-					...(fallback === undefined ? {} : { view: fallback }),
-				};
-			}
-			case "settings":
-				return settings.pages.some(({ id }) => id === entry.page)
-					? entry
-					: undefined;
-			case "section":
-				if (entry.section === "projects") {
-					return projects.projects.length === 0 ? entry : undefined;
-				}
-				return sections.all.some(({ id }) => id === entry.section)
-					? entry
-					: undefined;
-		}
-	};
 	const applyLocation = (
 		target: NavigationLocation,
 		isCurrent: () => boolean,
@@ -599,7 +544,14 @@ export const createWorkbench = (core: CoreConnection) => {
 	};
 	const navigation = createNavigation({
 		current: currentLocation,
-		resolve: resolveLocation,
+		resolve: (entry) =>
+			resolveLocation(entry, {
+				projects: projects.projects,
+				views: views.of,
+				currentView: (worktree) => views.current(worktree)?.id,
+				settingsPages: settings.pages,
+				sections: sections.all,
+			}),
 		apply: applyLocation,
 	});
 
@@ -705,58 +657,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			copy: (text) => void copy(text),
 		}),
 		keybindings: [],
-		menus: [
-			{
-				menu: "project",
-				command: "project.settings",
-				title: "Settings",
-				group: "open",
-			},
-			{
-				menu: "project",
-				command: "project.reveal",
-				title: "Open in file manager",
-				group: "open",
-			},
-			{
-				menu: "project",
-				command: "project.remove",
-				title: "Remove from the list",
-				group: "remove",
-				danger: true,
-			},
-			{
-				menu: "worktree",
-				command: "worktree.open",
-				title: "Open",
-				group: "open",
-			},
-			{
-				menu: "worktree",
-				command: "worktree.copyBranch",
-				title: "Copy branch name",
-				group: "open",
-			},
-			{
-				menu: "worktree",
-				command: "worktree.clearError",
-				title: "Dismiss error",
-				group: "state",
-			},
-			{
-				menu: "worktree",
-				command: "worktree.markRead",
-				title: "Mark replies read",
-				group: "state",
-			},
-			{
-				menu: "worktree",
-				command: "worktree.finish",
-				title: "Finish…",
-				group: "finish",
-				danger: true,
-			},
-		],
+		menus: projectMenus,
 	});
 	commands.register({
 		commands: settingsCommands({
@@ -818,67 +719,41 @@ export const createWorkbench = (core: CoreConnection) => {
 		commands: panelCommands(appEntries, gridTarget),
 		keybindings: [],
 	});
-	// One disposable per loaded plugin, undone and replaced when a plugin hot
-	// reloads or is removed (docs/decisions/0049-plugin-reload-restarts-the-host.md).
-	const pluginRegistrations = new Map<
-		string,
-		{ signature: string; dispose(): void }
-	>();
+	const pluginRegistrations = createPluginRegistrations((plugin, error) =>
+		report(`Plugin ${plugin}: ${errorMessage(error)}`),
+	);
 	const syncPluginContributions = (manifests: readonly PluginManifest[]) => {
 		views.setKinds(worktreeKindsOf(manifests));
 		overview.setKinds(projectKindsOf(manifests));
 		sections.setPluginSections(plugins.sectionsOf(manifests));
-		const present = new Set(manifests.map(({ id }) => id));
-		for (const [id, entry] of [...pluginRegistrations]) {
-			if (present.has(id)) continue;
-			entry.dispose();
-			pluginRegistrations.delete(id);
-		}
-		// One plugin that clashes with another contributor loses its
-		// commands; the rest still register.
-		for (const manifest of manifests) {
-			const pluginPanels = plugins.panelEntries([manifest]);
-			const pluginSections = plugins.sectionsOf([manifest]);
-			const signature = JSON.stringify({
-				manifest,
-				revision: plugins.revisionOf(manifest.id),
-			});
-			const existing = pluginRegistrations.get(manifest.id);
-			if (existing?.signature === signature) continue;
-			existing?.dispose();
-			pluginRegistrations.delete(manifest.id);
-			try {
-				const own = commands.register(plugins.contributions(manifest));
-				try {
-					const panels = commands.register({
-						commands: panelCommands(pluginPanels, gridTarget),
-						keybindings: [],
-					});
-					try {
-						const sectionItems = commands.register({
-							commands: pluginSectionCommands(pluginSections, showSection),
+		pluginRegistrations.sync(
+			manifests.map((manifest) => ({
+				id: manifest.id,
+				signature: JSON.stringify({
+					manifest,
+					revision: plugins.revisionOf(manifest.id),
+				}),
+				steps: [
+					() => commands.register(plugins.contributions(manifest)),
+					() =>
+						commands.register({
+							commands: panelCommands(
+								plugins.panelEntries([manifest]),
+								gridTarget,
+							),
 							keybindings: [],
-						});
-						pluginRegistrations.set(manifest.id, {
-							signature,
-							dispose() {
-								sectionItems.dispose();
-								panels.dispose();
-								own.dispose();
-							},
-						});
-					} catch (error) {
-						panels.dispose();
-						throw error;
-					}
-				} catch (error) {
-					own.dispose();
-					throw error;
-				}
-			} catch (error) {
-				report(`Plugin ${manifest.id}: ${errorMessage(error)}`);
-			}
-		}
+						}),
+					() =>
+						commands.register({
+							commands: pluginSectionCommands(
+								plugins.sectionsOf([manifest]),
+								showSection,
+							),
+							keybindings: [],
+						}),
+				],
+			})),
+		);
 	};
 	plugins.onManifestsChanged(syncPluginContributions);
 	plugins.manifests.catch(unreachable);

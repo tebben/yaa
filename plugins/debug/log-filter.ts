@@ -60,6 +60,23 @@ export const worktreeChoices: readonly FilterChoice<"all" | "this">[] = [
 	{ value: "this", label: "This worktree" },
 ];
 
+// The filter the panel stored, each field that is not one of its choices
+// left as at first; undefined for what is not a stored filter.
+export const storedFilter = (stored: unknown): LogFilter | undefined => {
+	if (typeof stored !== "object" || stored === null || Array.isArray(stored)) {
+		return undefined;
+	}
+	const field = (name: string) =>
+		Object.entries(stored).find(([key]) => key === name)?.[1];
+	const choice = <T>(choices: readonly FilterChoice<T>[], name: string) =>
+		choices.find(({ value }) => value === field(name))?.value;
+	return {
+		level: choice(levelChoices, "level") ?? initialFilter.level,
+		source: choice(sourceChoices, "source") ?? initialFilter.source,
+		worktree: choice(worktreeChoices, "worktree") ?? initialFilter.worktree,
+	};
+};
+
 // The label of the value among the choices.
 export const labelOf = <T>(
 	choices: readonly FilterChoice<T>[],
