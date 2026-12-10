@@ -170,14 +170,14 @@ const options = $derived(
 			</div>
 		{:else if primary}
 			<div class="row">
-				<span class="draft">
+				<label class="draft">
 					<Switch
 						checked={pr.draft}
 						label="Draft"
 						onchange={(checked) => (pr.draft = checked)}
 					/>
 					<span>Draft</span>
-				</span>
+				</label>
 				<span class="grow">
 					<Button
 						variant="primary"

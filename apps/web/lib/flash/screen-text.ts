@@ -1,5 +1,10 @@
 import type { JumpRect } from "@yaa/plugin-api/ui";
-import { arrive, closestFocusable, editField } from "@yaa/ui/focus";
+import {
+	arrive,
+	closestFocusable,
+	editField,
+	focusTargetOf,
+} from "@yaa/ui/focus";
 import { measureField } from "./field-text.ts";
 import type { Searchable } from "./flash-labels.ts";
 import { JUMP_TEXT, readJumpText } from "./jump-text.ts";
@@ -130,7 +135,7 @@ const nodesText = (nodes: readonly Text[]): ScreenText => {
 		},
 		jump(start) {
 			const owner = at(start, false)[0].parentElement;
-			const target = owner && closestFocusable(owner);
+			const target = owner && focusTargetOf(owner);
 			if (target) arrive(target, { focusVisible: true, preventScroll: true });
 		},
 	};

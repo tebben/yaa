@@ -12,6 +12,7 @@ export {
 	createFocusMemory,
 	type FocusMemory,
 	focusableItems,
+	focusTargetOf,
 } from "./lib/focus/focus-memory.ts";
 export { focusStayed } from "./lib/focus/focus-stayed.ts";
 export {

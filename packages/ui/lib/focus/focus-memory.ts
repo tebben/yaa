@@ -28,6 +28,13 @@ export const closestFocusable = (element: Element): HTMLElement | null =>
 	element.closest<HTMLElement>(FOCUSABLE) ??
 	element.closest<HTMLElement>("[tabindex]");
 
+// Marks a row's primary item, or a wrapper whose first item is: where
+// vertical keys land on the row (docs/decisions/0112-generic-keyboard-navigation.md).
+export const NAV_PRIMARY = "[data-nav-primary], [data-row]";
+
+// A list row whose items keys step between.
+const ROW = ".yaa-row, [data-nav-row]";
+
 // The element if it is still in the container.
 const within = (container: HTMLElement, element: HTMLElement | undefined) =>
 	element?.isConnected === true && container.contains(element)
@@ -37,6 +44,48 @@ const within = (container: HTMLElement, element: HTMLElement | undefined) =>
 const available = (element: HTMLElement) =>
 	!element.matches(":disabled, [aria-disabled='true']") &&
 	element.checkVisibility({ visibilityProperty: true });
+
+const usable = (element: Element | null | undefined) =>
+	element instanceof HTMLElement && available(element) ? element : undefined;
+
+// The control an element names: a label's, or one that is labelled by it.
+const labelledControl = (element: Element) => {
+	if (element instanceof HTMLLabelElement) return usable(element.control);
+	if (element.id === "") return undefined;
+	return usable(
+		document.querySelector(`[aria-labelledby~="${CSS.escape(element.id)}"]`),
+	);
+};
+
+// The row's primary item, as vertical keys land on it, else its first.
+const rowPrimary = (row: Element) => {
+	const items = [...row.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+		available,
+	);
+	return (
+		items.find((item) => {
+			const marked = item.closest(NAV_PRIMARY);
+			return marked !== null && row.contains(marked);
+		}) ?? items[0]
+	);
+};
+
+// Where keyboard focus goes for text in the element, such as a flash jump's
+// match: the control the text is in, else the control it names, as a label
+// or a row's title does, else the nearest element that takes focus.
+export const focusTargetOf = (element: Element): HTMLElement | null => {
+	const control = element.closest(FOCUSABLE);
+	for (
+		let at: Element | null = element;
+		at !== null && at !== control;
+		at = at.parentElement
+	) {
+		const named =
+			labelledControl(at) ?? (at.matches(ROW) ? rowPrimary(at) : undefined);
+		if (named !== undefined) return named;
+	}
+	return closestFocusable(element);
+};
 
 const nextFrame = () =>
 	new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

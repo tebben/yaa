@@ -15,6 +15,7 @@ Source: `docs/spec/13-repo-conventions.md`. Follow the `svelte-core-bestpractice
 - Extract on the second use, to `ui` or the feature folder. No speculative generalisation.
 - A feature folder exposes itself through `index.ts`, which may export its components.
 - Never attach local navigation `keydown` handlers or check `document.activeElement instanceof HTMLInputElement / HTMLTextAreaElement`; use generic container navigation (`navPrimary`, `navScroll`, `navRow`, `navColumn`) and `isTextEntry`/`isTextField` from `@yaa/ui/focus`.
+- Text that names a control sits in the control, in its `<label>`, or in its list row (`.yaa-row` or `navRow`, with `navPrimary` on the control), so a flash jump to the text lands on the control.
 
 ## Size
 A `.svelte` file over about 150 lines, or a `<script>` over about 40, is a prompt to split. `lint:svelte-size` warns; it does not fail.

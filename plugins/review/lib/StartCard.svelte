@@ -59,16 +59,18 @@ const add = () => {
 		<ul class="references">
 			{#each form.references as reference, index (index)}
 				<li>
-					<Switch
-						checked={!form.off.has(index)}
-						label={`Check against ${referenceTitle(reference)}`}
-						onchange={(on) =>
-							on ? form.off.delete(index) : form.off.add(index)}
-					/>
-					<span class="reference">
-						{referenceTitle(reference) ||
-							(reference.kind === "issue" ? reference.key : "")}
-					</span>
+					<label>
+						<Switch
+							checked={!form.off.has(index)}
+							label={`Check against ${referenceTitle(reference)}`}
+							onchange={(on) =>
+								on ? form.off.delete(index) : form.off.add(index)}
+						/>
+						<span class="reference">
+							{referenceTitle(reference) ||
+								(reference.kind === "issue" ? reference.key : "")}
+						</span>
+					</label>
 				</li>
 			{/each}
 		</ul>
@@ -217,7 +219,7 @@ h3 {
 	gap: var(--spacing-1_5);
 }
 
-.references li {
+.references label {
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-2);
