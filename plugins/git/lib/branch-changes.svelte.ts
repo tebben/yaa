@@ -1,5 +1,6 @@
 import type { BranchChanges } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
+import { coalesce } from "@yaa/ui";
 
 // What the branch changed since its base, folded at first: read again with
 // the changes, and only while unfolded or counted
@@ -10,13 +11,10 @@ export const createBranchChanges = (
 ) => {
 	let changes = $state.raw<BranchChanges>();
 	let open = $state(false);
-	const read = async () => {
-		try {
-			changes = await panel.git.branchChanges();
-		} catch (error) {
-			fail(error);
-		}
-	};
+	// One read at a time, so an older answer never lands last.
+	const read = coalesce(async () => {
+		changes = await panel.git.branchChanges();
+	}, fail);
 	return {
 		read,
 		get base() {
