@@ -246,9 +246,12 @@ export const createFakeAgent = ({
 		sessionId: string,
 		step: TurnStep,
 		signal: AbortSignal,
-		prompt = "",
+		{
+			prompt = "",
+			scale = delayScale,
+		}: { prompt?: string; scale?: number } = {},
 	) => {
-		await wait(step.after * delayScale, signal);
+		await wait(step.after * scale, signal);
 		if ("tools" in step) {
 			const context: TurnContext = { prompt, cwd: placeOf(sessionId).cwd };
 			await callTools(client, sessionId, step.tools(context));
@@ -318,7 +321,10 @@ export const createFakeAgent = ({
 		let goesOn = false;
 		try {
 			for (const step of script.steps) {
-				await play(client, sessionId, step, turn.signal, text);
+				await play(client, sessionId, step, turn.signal, {
+					prompt: text,
+					scale: script.paced === true ? 1 : delayScale,
+				});
 			}
 			if (script.later !== undefined) {
 				goesOn = true;

@@ -3,7 +3,8 @@ import { YAA_SERVER } from "@yaa/contracts/agent-context";
 
 export type ToolContext = {
 	worktree: string;
-	sessionId?: string | undefined;
+	// The chat whose agent calls the tools.
+	sessionId: string;
 };
 
 // A group of tools on yaa's MCP server, with what the agent is told about

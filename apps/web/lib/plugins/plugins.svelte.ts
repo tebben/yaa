@@ -296,22 +296,22 @@ export const createPlugins = ({
 		for (const listener of manifestListeners) listener(list);
 	};
 
-	// First snapshot from core; resolves with the initial manifests.
-	const manifests: Promise<readonly PluginManifest[]> = client
-		.request("plugins.list", {})
-		.then((initial) => {
-			coreState = initial;
-			for (const { manifest, revision } of initial.plugins) {
-				activeManifests.set(manifest.id, manifest);
-				activeRevisions.set(manifest.id, revision);
-			}
-			rebuildOwnerMaps();
-			const list = currentManifests();
-			notifyManifests();
-			return list;
-		});
-	// Callers awaiting `manifests` handle failures; avoid unhandled rejections.
-	manifests.catch(() => undefined);
+	// The first snapshot core gives; resolves with the initial manifests.
+	const first = Promise.withResolvers<readonly PluginManifest[]>();
+	const manifests = first.promise;
+	let taken = false;
+	const take = (initial: PluginsState) => {
+		taken = true;
+		coreState = initial;
+		for (const { manifest, revision } of initial.plugins) {
+			activeManifests.set(manifest.id, manifest);
+			activeRevisions.set(manifest.id, revision);
+		}
+		rebuildOwnerMaps();
+		const list = currentManifests();
+		notifyManifests();
+		first.resolve(list);
+	};
 
 	const providers = () =>
 		manifests.then(() =>
@@ -385,10 +385,7 @@ export const createPlugins = ({
 	});
 
 	// Serializes hot-reload reconciliations so overlapping events never race.
-	let reconcileQueue: Promise<void> = manifests.then(
-		() => undefined,
-		() => undefined,
-	);
+	let reconcileQueue: Promise<void> = manifests.then(() => undefined);
 
 	const reconcile = async (next: PluginsState) => {
 		coreState = next;
@@ -471,13 +468,24 @@ export const createPlugins = ({
 		}
 	};
 
-	client.subscribe("plugins.changed", (next) => {
+	const changed = (next: PluginsState) => {
 		reconcileQueue = reconcileQueue
 			.then(() => reconcile(next))
 			.catch((error: unknown) =>
 				report(`Plugin reload failed: ${errorMessage(error)}`),
 			);
-	});
+	};
+	client.subscribe("plugins.changed", changed);
+	// Read at start and again from a restarted core, whose changes while it
+	// was down sent no events.
+	const read = () => {
+		client.request("plugins.list", {}).then(
+			(state) => (taken ? changed(state) : take(state)),
+			(error: unknown) => report(`Plugins unreadable: ${errorMessage(error)}`),
+		);
+	};
+	read();
+	core.onRestart(read);
 
 	const openDocument = (worktree: string, file: OpenDocument) => {
 		if (opener === undefined || dock(worktree) === undefined) {

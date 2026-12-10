@@ -1,4 +1,5 @@
 import type { KeyringStatus } from "@yaa/contracts/connectors";
+import { CRASH_LIMIT, recordCrash } from "@yaa/contracts/crash-budget";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { LogRecord } from "@yaa/contracts/log";
 import {
@@ -32,9 +33,10 @@ type StartOptions = {
 	start: Extract<ToCoreMessage, { kind: "start" }>;
 	// The environment the core runs in, and so everything it starts.
 	environment: Promise<NodeJS.ProcessEnv>;
-	// The core exited before it was ready. Forking it again would fail the
-	// same way, so this ends the restarts.
-	onStartupFailure(code: number): void;
+	// The core exited before it was ready, or crashed too often since. Forking
+	// it again would fail the same way, so this ends the restarts; `why` is a
+	// sentence on what happened.
+	onFailure(why: string): void;
 	// The core asked for a plugin host, or to stop the running one.
 	onStartPluginHost(id: number): void;
 	onStopPluginHost(): void;
@@ -61,7 +63,7 @@ export const startCoreProcess = ({
 	forkNode,
 	start,
 	environment,
-	onStartupFailure,
+	onFailure,
 	onStartPluginHost,
 	onStopPluginHost,
 	onPick,
@@ -77,6 +79,8 @@ export const startCoreProcess = ({
 	let child: UtilityProcess | undefined;
 	let ready = false;
 	let stopping = false;
+	// When the core exited after it was ready, within the crash window.
+	let crashes: number[] = [];
 	// Messages wait for the core to be ready; `start` goes first, on spawn.
 	let waiting: { message: ToCoreMessage; port?: MessagePortMain }[] = [];
 	const restartListeners = new Set<() => void>();
@@ -91,6 +95,11 @@ export const startCoreProcess = ({
 		const forked = forkNode(entry, "yaa-core", env);
 		child = forked;
 		forked.once("spawn", () => forked.postMessage(start));
+		// An answer to what this core asked: one for a core that has exited
+		// since must not reach the next, which numbers its asks from 0 again.
+		const answer = (reply: ToCoreMessage) => {
+			if (child === forked) send(reply);
+		};
 		forked.on("message", (raw) => {
 			const message = fromCoreMessage.parse(raw);
 			switch (message.kind) {
@@ -114,7 +123,7 @@ export const startCoreProcess = ({
 					return;
 				case "pick":
 					void onPick(message.target).then((paths) =>
-						send({ kind: "picked", id: message.id, paths }),
+						answer({ kind: "picked", id: message.id, paths }),
 					);
 					return;
 				case "copy":
@@ -126,14 +135,14 @@ export const startCoreProcess = ({
 				case "secret-status":
 					void onSecretStatus().then(
 						({ available, backend }) =>
-							send({
+							answer({
 								kind: "secret-status-result",
 								id: message.id,
 								available,
 								backend,
 							}),
 						() =>
-							send({
+							answer({
 								kind: "secret-status-result",
 								id: message.id,
 								available: false,
@@ -143,9 +152,9 @@ export const startCoreProcess = ({
 					return;
 				case "secret-encrypt":
 					void onSecretEncrypt(message.plain).then(
-						(value) => send({ kind: "secret-ok", id: message.id, value }),
+						(value) => answer({ kind: "secret-ok", id: message.id, value }),
 						(error: unknown) =>
-							send({
+							answer({
 								kind: "secret-error",
 								id: message.id,
 								error: errorMessage(error),
@@ -154,9 +163,9 @@ export const startCoreProcess = ({
 					return;
 				case "secret-decrypt":
 					void onSecretDecrypt(message.cipher).then(
-						(value) => send({ kind: "secret-ok", id: message.id, value }),
+						(value) => answer({ kind: "secret-ok", id: message.id, value }),
 						(error: unknown) =>
-							send({
+							answer({
 								kind: "secret-error",
 								id: message.id,
 								error: errorMessage(error),
@@ -169,7 +178,16 @@ export const startCoreProcess = ({
 			if (stopping) return;
 			if (!ready) {
 				stopping = true;
-				onStartupFailure(code);
+				onFailure(`The core process exited during startup (code ${code}).`);
+				return;
+			}
+			const crash = recordCrash(crashes, Date.now());
+			crashes = crash.crashes;
+			if (crash.exhausted) {
+				stopping = true;
+				onFailure(
+					`The core process stopped ${CRASH_LIMIT} times within a minute (last code ${code}).`,
+				);
 				return;
 			}
 			ready = false;

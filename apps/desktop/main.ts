@@ -168,12 +168,9 @@ app.whenReady().then(() => {
 		onSecretStatus: keyring.status,
 		onSecretEncrypt: keyring.encrypt,
 		onSecretDecrypt: keyring.decrypt,
-		onStartupFailure: (code) => {
+		onFailure: (why) => {
 			const log = join(app.getPath("logs"), "yaa.log");
-			dialog.showErrorBox(
-				"yaa could not start",
-				`The core process exited during startup (code ${code}). The reason is in ${log}.`,
-			);
+			dialog.showErrorBox("yaa stopped", `${why} The reason is in ${log}.`);
 			app.quit();
 		},
 	});

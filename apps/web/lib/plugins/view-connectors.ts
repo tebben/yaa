@@ -277,41 +277,64 @@ export const createConnectorAccess = ({
 		watchRequests(project, listener, priority = "active") {
 			let inner: (Disposable & { refresh(): Promise<void> }) | undefined;
 			let stopped = false;
-			access.sourceControlFor(project).then(
-				(match) => {
-					if (stopped) return;
-					if (match === undefined) {
-						listener({ match, snapshot: { status: "idle" } });
-						return;
-					}
-					inner = access.watch(
-						{
-							connector: match.connector,
-							repository: match.repo.fullPath,
-							resource: REQUESTS_RESOURCE,
-							protocol: sourceControlProtocol,
-							method: "sc.listRequests",
-							params: { repo: match.repo, state: "all" },
-							priority,
-						},
-						(snapshot) => listener({ match, snapshot }),
-					);
-				},
-				(reason: unknown) => {
-					if (stopped) return;
-					listener({
-						match: undefined,
-						snapshot: {
-							status: "error",
-							error: errorMessage(reason),
-							errorKind: "error",
-						},
-					});
+			// Counts the resolves, so only the latest one's answer counts.
+			let resolves = 0;
+			// Finds the project's source control again, as when its connector
+			// is chosen, and watches its requests there.
+			const resolve = () => {
+				const asked = ++resolves;
+				access.sourceControlFor(project).then(
+					(match) => {
+						if (stopped || asked !== resolves) return;
+						inner?.dispose();
+						inner = undefined;
+						if (match === undefined) {
+							listener({ match, snapshot: { status: "idle" } });
+							return;
+						}
+						inner = access.watch(
+							{
+								connector: match.connector,
+								repository: match.repo.fullPath,
+								resource: REQUESTS_RESOURCE,
+								protocol: sourceControlProtocol,
+								method: "sc.listRequests",
+								params: { repo: match.repo, state: "all" },
+								priority,
+							},
+							(snapshot) => listener({ match, snapshot }),
+						);
+					},
+					(reason: unknown) => {
+						if (stopped || asked !== resolves) return;
+						listener({
+							match: undefined,
+							snapshot: {
+								status: "error",
+								error: errorMessage(reason),
+								errorKind: "error",
+							},
+						});
+					},
+				);
+			};
+			resolve();
+			const changes = client.subscribe(
+				"connectors.projectConfigChanged",
+				(event) => {
+					if (event.project === project) resolve();
 				},
 			);
+			// A watch asks again by itself after a restart; a resolve that
+			// failed or found nothing is tried again.
+			const restart = onRestart(() => {
+				if (inner === undefined) resolve();
+			});
 			const { dispose } = track({
 				dispose() {
 					stopped = true;
+					changes.dispose();
+					restart.dispose();
 					inner?.dispose();
 				},
 			});

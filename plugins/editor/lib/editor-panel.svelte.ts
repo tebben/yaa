@@ -16,7 +16,7 @@ import { createImageZoom } from "./image-zoom.svelte.ts";
 import { createMerge } from "./merge.svelte.ts";
 import { createReadView } from "./read-view.svelte.ts";
 import { createReviewReport } from "./review-report.svelte.ts";
-import { draft, readStored, storedTabs, type TabsState } from "./stored.ts";
+import { draft, readStored, type TabsState, tabsState } from "./stored.ts";
 import {
 	activateTab,
 	closeOtherTabs,
@@ -135,8 +135,8 @@ export const createEditorPanel = (panel: PanelContext) => {
 		},
 	});
 
-	// Takes the tabs, lets go of the files no tab shows, loads the active one
-	// and stores the result.
+	// Takes the tabs, lets go of the files no tab shows and loads the active
+	// one if it changed.
 	const show = (next: TabsState) => {
 		for (const { target } of tabs.open) {
 			if (!usesFile(target)) continue;
@@ -150,7 +150,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 				read.forget(path);
 			}
 		}
+		const switched = next.active !== tabs.active;
 		tabs = next;
+		if (!switched) return;
 		const target = next.open.find(
 			(tab) => targetKey(tab.target) === next.active,
 		)?.target;
@@ -163,9 +165,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	let back = false;
 	const update = (next: TabsState) => {
 		if (!back) return;
-		const switched = next.active !== tabs.active;
-		if (switched) show(next);
-		else tabs = next;
+		show(next);
 		panel.storage.set("tabs", next).catch(fail);
 	};
 
@@ -177,7 +177,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 	});
 
 	const restored = Promise.all([
-		readStored(panel.storage, "tabs", storedTabs, NO_TABS),
+		readStored(panel.storage, "tabs", tabsState, NO_TABS),
 		readStored(panel.storage, "drafts", z.array(draft), []),
 	]).then(([kept, drafts]) => {
 		documents.restore(drafts);
