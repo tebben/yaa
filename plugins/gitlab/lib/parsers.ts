@@ -21,10 +21,14 @@ import {
 	type ConnectorAuthStatus,
 	ConnectorError,
 	type ConnectorHost,
+	hostsAuthStatus,
 } from "@yaa/plugin-api";
 import * as z from "zod";
 
-const LOGIN_HOW = "Sign in with `glab auth login` in a terminal.";
+const SIGN_IN = {
+	preferred: "gitlab.com",
+	how: "Sign in with `glab auth login` in a terminal.",
+};
 
 export const parseGlabVersion = (stdout: string): string | undefined => {
 	const match = /^glab\s+(?:version\s+)?v?([^\s(]+)/im.exec(stdout.trim());
@@ -71,23 +75,7 @@ export const parseGlabAuthStatus = (
 					problem: entry.error ?? entry.state,
 				};
 			});
-			const connected =
-				hosts.find((h) => h.host === "gitlab.com" && h.state === "connected") ??
-				hosts.find((h) => h.state === "connected");
-			if (connected !== undefined) {
-				return {
-					state: "connected",
-					...(connected.account === undefined
-						? {}
-						: { account: connected.account }),
-					hosts,
-				};
-			}
-			return {
-				state: "signed-out",
-				how: LOGIN_HOW,
-				...(hosts.length > 0 ? { hosts } : {}),
-			};
+			return hostsAuthStatus(hosts, SIGN_IN);
 		}
 	} catch {
 		// Fall back to text parsing if JSON output is unavailable.
@@ -100,15 +88,7 @@ export const parseGlabAuthStatus = (
 			hosts.push({ host: match[1], account: match[2], state: "connected" });
 		}
 	}
-	const first = hosts[0];
-	if (first !== undefined) {
-		return {
-			state: "connected",
-			...(first.account === undefined ? {} : { account: first.account }),
-			hosts,
-		};
-	}
-	return { state: "signed-out", how: LOGIN_HOW };
+	return hostsAuthStatus(hosts, SIGN_IN);
 };
 
 export const classifyGlabError = (

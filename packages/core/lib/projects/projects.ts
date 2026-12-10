@@ -23,6 +23,8 @@ export type Projects = {
 	list(): Project[];
 	// One listed worktree, read by itself.
 	worktree(id: string): Worktree | undefined;
+	// A listed worktree with its project.
+	locate(id: string): { project: Project; worktree: Worktree } | undefined;
 	add(path: string): Promise<AddProjectResult>;
 	remove(id: string): void;
 	onChange(listener: () => void): void;
@@ -93,6 +95,13 @@ export const createProjects = ({
 		worktree(id) {
 			const raw = selectWorktree.get(id);
 			return raw === undefined ? undefined : toWorktree(worktreeRow.parse(raw));
+		},
+		locate(id) {
+			for (const project of list()) {
+				const found = project.worktrees.find((one) => one.id === id);
+				if (found !== undefined) return { project, worktree: found };
+			}
+			return undefined;
 		},
 		async add(given) {
 			const path = expandHome(given.trim(), home);

@@ -11,9 +11,9 @@ import type { AgentReport } from "@yaa/contracts/providers";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import * as z from "zod";
 import type { SessionInfo, StartConfig } from "../agents/agent-sessions.ts";
+import type { AvailableProvider } from "../agents/match-model.ts";
 import { clean, resolveEffortOption } from "../agents/resolve-effort.ts";
 import {
-	type AvailableProvider,
 	type CallerAgent,
 	type DisconnectedProvider,
 	mentionsProvider,

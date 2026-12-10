@@ -8,6 +8,7 @@ import {
 	type ConnectorErrorKind,
 	type ConnectorHost,
 	type ConnectorReport,
+	hostsAuthStatus,
 	type KeyringStatus,
 } from "@yaa/contracts/connectors";
 import type { Logger } from "@yaa/contracts/log";
@@ -48,7 +49,7 @@ export type {
 	RequestUsage,
 	SwitchedOff,
 };
-export { ConnectorError };
+export { ConnectorError, hostsAuthStatus };
 
 export type CommandHandler = () => void | Promise<void>;
 
