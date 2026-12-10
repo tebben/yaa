@@ -53,7 +53,10 @@ const resolve = (
 			command.section === target.section;
 		if (sibling) return undefined;
 		if (command === undefined) {
-			const layered = id.startsWith("palette.") || id.startsWith("overlay.");
+			const layered =
+				id.startsWith("palette.") ||
+				id.startsWith("overlay.") ||
+				id.startsWith("switcher.");
 			return layer === undefined && !layered ? {} : undefined;
 		}
 		const { panel, overlay, section, reveal } = command;

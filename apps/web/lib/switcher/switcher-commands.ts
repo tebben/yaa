@@ -1,6 +1,10 @@
 import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
 import type { Command } from "../commands/index.ts";
-import { NUMBERED, type SwitcherController } from "./switcher.svelte.ts";
+import {
+	NUMBERED,
+	rowKey,
+	type SwitcherController,
+} from "./switcher.svelte.ts";
 
 // The open switcher's own keys.
 const inSwitcher = () => "switcher" as const;
@@ -17,26 +21,43 @@ export const switcherCommands = (switcher: SwitcherController): Command[] => [
 	},
 	{
 		id: "project.switch",
-		title: "Switch project",
+		title: "Open project overview",
 		category: "Project",
 		icon: ArrowLeftRight,
 		run: () => switcher.show("project"),
 	},
 	{ id: "switcher.back", layer: inSwitcher, run: switcher.back },
 	{ id: "switcher.run", layer: inSwitcher, run: switcher.runSelected },
+	{ id: "switcher.toggleMode", layer: inSwitcher, run: switcher.toggleMode },
+	{
+		id: "switcher.worktrees",
+		layer: inSwitcher,
+		run: () => switcher.toggle("worktree"),
+	},
+	{
+		id: "switcher.overviews",
+		layer: inSwitcher,
+		run: () => switcher.toggle("project"),
+	},
 	{
 		id: "switcher.filter",
 		layer: inSwitcher,
 		enabled: () => !switcher.filtering,
 		run: switcher.showFilter,
 	},
-	...Array.from(
-		{ length: NUMBERED },
-		(_, index): Command => ({
-			id: `switcher.open.${index + 1}`,
+	{
+		id: "switcher.dismiss",
+		layer: inSwitcher,
+		enabled: () => !switcher.filtering && switcher.canDismissSelected,
+		run: switcher.dismissSelected,
+	},
+	...Array.from({ length: NUMBERED }, (_, index): Command => {
+		const key = rowKey(index) ?? String(index + 1);
+		return {
+			id: `switcher.open.${key}`,
 			layer: inSwitcher,
 			enabled: () => !switcher.filtering,
 			run: () => switcher.openRow(index),
-		}),
-	),
+		};
+	}),
 ];

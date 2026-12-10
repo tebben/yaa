@@ -120,6 +120,17 @@ export const projectRequests = {
 		params: z.object({ id: z.string(), done: z.boolean() }),
 		result: z.object({}),
 	},
+	// Dismisses a worktree's error state, returning errored chats and failed
+	// steps to idle.
+	"worktrees.clearError": {
+		params: z.object({ id: z.string() }),
+		result: z.object({}),
+	},
+	// Marks a worktree's unread replies read without opening its chat.
+	"worktrees.markRead": {
+		params: z.object({ id: z.string() }),
+		result: z.object({}),
+	},
 };
 
 export const projectEvents = {

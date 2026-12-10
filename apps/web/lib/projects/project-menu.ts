@@ -1,3 +1,4 @@
+import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import type { ContextMenus } from "../menus/index.ts";
 
 // A project, or a worktree of it, in the project tree.
@@ -6,7 +7,10 @@ export type MenuTarget = { project: string; worktree?: string | undefined };
 // The context menus of the project tree (docs/spec/02-worktrees.md): one on a
 // project, one on a worktree. While one is open, the project and worktree
 // commands act on the row it opened on, not on the one open in the grid.
-export const createProjectMenu = (on: ContextMenus["on"]) => {
+export const createProjectMenu = (
+	on: ContextMenus["on"],
+	stateOf: (worktree: string) => WorktreeState,
+) => {
 	let target: MenuTarget | undefined;
 	const aimAt = (next: MenuTarget) => ({
 		open: () => {
@@ -33,6 +37,8 @@ export const createProjectMenu = (on: ContextMenus["on"]) => {
 					"project.selected": true,
 					"worktree.open": true,
 					"worktree.selected": !main,
+					"worktree.error": stateOf(worktree) === "error",
+					"worktree.unread": stateOf(worktree) === "unread",
 				}),
 			}),
 	};

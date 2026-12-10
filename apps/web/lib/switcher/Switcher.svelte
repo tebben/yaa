@@ -1,14 +1,26 @@
 <script lang="ts">
 import { Kbd } from "@yaa/ui";
+import SwitcherHeader from "./SwitcherHeader.svelte";
 import SwitchRow from "./SwitchRow.svelte";
-import { NUMBERED, type SwitcherController } from "./switcher.svelte.ts";
+import {
+	NUMBERED,
+	rowKey,
+	type SwitcherController,
+} from "./switcher.svelte.ts";
 
-// The open switcher over the window: one line per worktree or project, in
-// the groups' order, and the filter while `/` shows it.
+// The open switcher over the window: Worktrees or Project overviews, toggled
+// with Tab, with the active item pinned on top and `/` showing the filter.
 let { switcher }: { switcher: SwitcherController } = $props();
 
 const title = $derived(
-	switcher.mode === "project" ? "Switch project" : "Switch worktree",
+	switcher.mode === "project" ? "Open project overview" : "Switch worktree",
+);
+const placeholder = $derived(
+	switcher.mode === "project"
+		? "Project"
+		: switcher.singleProject
+			? "Branch"
+			: "Project or branch",
 );
 </script>
 
@@ -30,20 +42,20 @@ const title = $derived(
 			tabindex="-1"
 			{@attach switcher.frame}
 		>
-			<div class="flex items-baseline gap-2 border-b border-border px-4 py-2.5">
-				<span class="font-semibold text-text">{title}</span>
-				{#if switcher.from}
-					<span class="truncate text-sm text-text-muted"
-						>from {switcher.from}</span
-					>
-				{/if}
-			</div>
+			<SwitcherHeader
+				mode={switcher.mode}
+				from={switcher.from}
+				waiting={switcher.waiting}
+				onmode={switcher.setMode}
+			/>
 			{#if switcher.filtering}
-				<div class="flex items-center gap-2 border-b border-border px-4">
+				<div
+					class="flex items-center gap-2 border-b border-border bg-raised px-3.5"
+				>
 					<span class="font-mono text-accent">/</span>
 					<input
 						class="flex-1 bg-transparent py-2 text-text outline-none placeholder:text-text-muted"
-						placeholder="Project or branch"
+						{placeholder}
 						spellcheck="false"
 						aria-label="Filter"
 						bind:value={() => switcher.query, (text) => (switcher.query = text)}
@@ -61,15 +73,20 @@ const title = $derived(
 				{#each switcher.rows as matched, index (matched.row.id)}
 					<SwitchRow
 						{matched}
-						number={index < NUMBERED && matched.row.group !== "here"
-							? index + 1
-							: undefined}
+						keyCap={rowKey(index)}
 						dimNumber={switcher.filtering}
+						hideProject={switcher.mode === "worktree" && switcher.singleProject}
 						age={switcher.ageOf(matched.row)}
+						pinTag={switcher.pinTag(matched.row)}
+						dismissible={switcher.canDismiss(matched.row)}
 						selected={index === switcher.selected}
 						onhover={() => switcher.select(index)}
 						onopen={() => switcher.openRow(index)}
+						ondismiss={() => switcher.dismissRow(index)}
 					/>
+					{#if index === 0 && switcher.showDividerAfterFirst}
+						<hr class="mx-2.5 my-1 shrink-0 border-0 border-t border-border">
+					{/if}
 				{:else}
 					<p class="px-2.5 py-1.5 text-text-muted">
 						{switcher.filtering
@@ -79,7 +96,7 @@ const title = $derived(
 				{/each}
 			</div>
 			<div
-				class="flex items-center gap-3 border-t border-border px-4 py-2 text-sm text-text-muted"
+				class="flex flex-wrap items-center gap-3 border-t border-border px-3.5 py-2 text-xs text-text-muted"
 			>
 				{#if switcher.filtering}
 					<span class="flex items-center gap-1"
@@ -92,9 +109,13 @@ const title = $derived(
 						><Kbd keys={["Esc"]} /> clear filter</span
 					>
 				{:else}
-					<span class="flex items-center gap-1"
-						><Kbd keys={["1"]} />–<Kbd keys={["9"]} /> open</span
-					>
+					<span class="flex items-center gap-1">
+						<Kbd keys={["1"]} />–<Kbd keys={["9"]} />{#if switcher.rows
+							.length >= NUMBERED}
+							<Kbd keys={["0"]} />
+						{/if}
+						open
+					</span>
 					<span class="flex items-center gap-1"
 						><Kbd keys={["j"]} /><Kbd keys={["k"]} /> move</span
 					>
@@ -104,6 +125,11 @@ const title = $derived(
 					<span class="flex items-center gap-1"
 						><Kbd keys={["/"]} /> filter</span
 					>
+					{#if switcher.canDismissSelected}
+						<span class="flex items-center gap-1"
+							><Kbd keys={["d"]} /> dismiss</span
+						>
+					{/if}
 					<span class="flex items-center gap-1"
 						><Kbd keys={["Esc"]} /> close</span
 					>

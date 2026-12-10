@@ -222,6 +222,12 @@ export const createWorktrees = ({
 		setDone(id: string, done: boolean) {
 			client.request("worktrees.setDone", { id, done }).catch(fail);
 		},
+		clearError(id: string) {
+			client.request("worktrees.clearError", { id }).catch(fail);
+		},
+		markRead(id: string) {
+			client.request("worktrees.markRead", { id }).catch(fail);
+		},
 		pickPermissionMode({ id, permissionMode }: Worktree) {
 			palette.pick(
 				permissionModePick(permissionMode, defaultMode, (mode) => {

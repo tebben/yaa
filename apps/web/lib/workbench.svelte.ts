@@ -342,10 +342,13 @@ export const createWorkbench = (core: CoreConnection) => {
 	// Opening a row does what selecting it in the left menu does.
 	const switcher = createSwitcher({
 		projects,
+		section: () => sections.active,
 		go: (place) => {
 			projects.go(place);
 			openSection("projects");
 		},
+		clearError: (id) => worktrees.clearError(id),
+		markRead: (id) => worktrees.markRead(id),
 	});
 	const updates = createUpdates({
 		client,
@@ -412,6 +415,12 @@ export const createWorkbench = (core: CoreConnection) => {
 		"worktree.done":
 			projects.worktree !== undefined &&
 			projects.stateOf(projects.worktree.id) === "done",
+		"worktree.error":
+			projects.worktree !== undefined &&
+			projects.stateOf(projects.worktree.id) === "error",
+		"worktree.unread":
+			projects.worktree !== undefined &&
+			projects.stateOf(projects.worktree.id) === "unread",
 		"focus.region": regions.current(),
 		"focus.list": regions.list(),
 		"focus.highlight": regions.highlighted,
@@ -657,7 +666,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		],
 		keybindings: [],
 	});
-	const projectMenu = createProjectMenu(contextMenus.on);
+	const projectMenu = createProjectMenu(contextMenus.on, projects.stateOf);
 	const copy = (text: string) =>
 		client
 			.request("clipboard.write", { text })
@@ -712,6 +721,18 @@ export const createWorkbench = (core: CoreConnection) => {
 				command: "worktree.copyBranch",
 				title: "Copy branch name",
 				group: "open",
+			},
+			{
+				menu: "worktree",
+				command: "worktree.clearError",
+				title: "Dismiss error",
+				group: "state",
+			},
+			{
+				menu: "worktree",
+				command: "worktree.markRead",
+				title: "Mark replies read",
+				group: "state",
 			},
 			{
 				menu: "worktree",
@@ -932,7 +953,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			}
 			const overview = projects.view === "overview";
 			const command = overview ? "project.switch" : "worktree.switch";
-			const title = overview ? "Switch project" : "Switch worktree";
+			const title = overview ? "Open project overview" : "Switch worktree";
 			const [key] = commands.keysFor(command);
 			return {
 				title: key === undefined ? title : `${title} (${keyLabel(key)})`,
