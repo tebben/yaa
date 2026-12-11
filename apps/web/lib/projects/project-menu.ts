@@ -10,6 +10,8 @@ export type MenuTarget = { project: string; worktree?: string | undefined };
 export const createProjectMenu = (
 	on: ContextMenus["on"],
 	stateOf: (worktree: string) => WorktreeState,
+	// Whether a project is on an SSH host.
+	isSsh: (project: string) => boolean,
 ) => {
 	let target: MenuTarget | undefined;
 	const aimAt = (next: MenuTarget) => ({
@@ -28,13 +30,17 @@ export const createProjectMenu = (
 		project: (project: string) =>
 			on("project", {
 				...aimAt({ project }),
-				keys: () => ({ "project.selected": true }),
+				keys: () => ({
+					"project.selected": true,
+					"project.ssh": isSsh(project),
+				}),
 			}),
 		worktree: (project: string, worktree: string, main: boolean) =>
 			on("worktree", {
 				...aimAt({ project, worktree }),
 				keys: () => ({
 					"project.selected": true,
+					"project.ssh": isSsh(project),
 					"worktree.open": true,
 					"worktree.selected": !main,
 					"worktree.error": stateOf(worktree) === "error",

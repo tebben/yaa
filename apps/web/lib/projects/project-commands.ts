@@ -2,11 +2,13 @@ import type { MenuItem } from "@yaa/contracts/plugin-manifest";
 import type { Command } from "../commands/index.ts";
 import type { MenuTarget } from "./project-menu.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
+import type { SshProjectsController } from "./ssh-projects.ts";
 import type { WorktreesController } from "./worktrees.svelte.ts";
 
 type ProjectCommandsOptions = {
 	projects: ProjectsController;
 	worktrees: WorktreesController;
+	ssh: SshProjectsController;
 	// Shows the project's page in the settings screen.
 	openProjectSettings(project: string): void;
 	// Shows the left menu if it is hidden, resolving once it is on screen.
@@ -32,6 +34,15 @@ export const projectMenus: readonly MenuItem[] = [
 		menu: "project",
 		command: "project.reveal",
 		title: "Open in file manager",
+		// A folder on an SSH host is not on this machine.
+		when: "!project.ssh",
+		group: "open",
+	},
+	{
+		menu: "project",
+		command: "project.reconnect",
+		title: "Reconnect",
+		when: "project.ssh",
 		group: "open",
 	},
 	{
@@ -73,6 +84,7 @@ export const projectMenus: readonly MenuItem[] = [
 export const projectCommands = ({
 	projects,
 	worktrees,
+	ssh,
 	openProjectSettings,
 	showMenu,
 	highlight,
@@ -108,7 +120,7 @@ export const projectCommands = ({
 			id: "project.reveal",
 			title: "Open project folder in file manager",
 			category: "Project",
-			when: "project.selected",
+			when: "project.selected && !project.ssh",
 			run: () => {
 				const main = project()?.worktrees.find(({ index }) => index === 0);
 				if (main !== undefined) reveal(main.id);
@@ -119,6 +131,38 @@ export const projectCommands = ({
 			title: "Add project",
 			category: "Project",
 			run: projects.add,
+		},
+		{
+			id: "project.addSsh",
+			title: "Add project over SSH",
+			category: "Project",
+			run: ssh.add,
+		},
+		{
+			id: "project.reconnect",
+			title: "Reconnect SSH project",
+			category: "Project",
+			when: "project.ssh",
+			run: () => {
+				const id = project()?.id;
+				if (id !== undefined) ssh.reconnect(id);
+			},
+		},
+		{
+			id: "project.forwardPort",
+			title: "Forward port",
+			category: "Project",
+			when: "project.ssh",
+			run: () => {
+				const id = project()?.id;
+				if (id !== undefined) ssh.forward(id);
+			},
+		},
+		{
+			id: "project.forwardedPorts",
+			title: "Forwarded ports",
+			category: "Project",
+			run: ssh.showForwards,
 		},
 		{
 			id: "project.remove",

@@ -142,6 +142,7 @@ export const createCoreServer = ({
 				agentInspector,
 				plugins,
 				signIn: createSignIn({ login: plugins.login, terminals }),
+				host: (worktree) => projects.locate(worktree)?.project.ssh?.host,
 			}),
 			...createAnnotationRequests(annotations),
 			...createReviewRequests(reviews, generate),

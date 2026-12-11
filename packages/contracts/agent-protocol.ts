@@ -18,9 +18,13 @@ import { agentReport, providerStatus } from "./providers.ts";
 
 export const agentRequests = {
 	// Whether a chat can start with a provider a plugin contributes, checked
-	// anew on each call.
+	// anew on each call: on the machine the worktree is on, or on this one
+	// without a worktree.
 	"providers.status": {
-		params: z.object({ provider: z.string() }),
+		params: z.object({
+			provider: z.string(),
+			worktree: z.string().exactOptional(),
+		}),
 		result: providerStatus,
 	},
 	// Opens a session without a prompt to see whether the provider's agent

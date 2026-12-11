@@ -126,7 +126,7 @@ describe("event log", () => {
 describe("plugin store", () => {
 	it("keeps values apart by plugin and worktree, and drops them with the worktree", () => {
 		const db = openDatabase(":memory:");
-		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL);
 			INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask', NULL, NULL);`);
 		const store = createPluginStore(db);
 		const at = { plugin: "editor", worktree: "a", key: "tabs" };
@@ -145,7 +145,7 @@ describe("plugin store", () => {
 describe("view store", () => {
 	it("keeps a project's views and each worktree's active one, and drops them with what they belong to", () => {
 		const db = openDatabase(":memory:");
-		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL);
 			INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask', NULL, NULL);
 			INSERT INTO worktrees VALUES ('b', 'p', 'x', '/w/x', 1, 0, NULL, 'ask', NULL, NULL);`);
 		const store = createViewStore(db);
@@ -196,7 +196,7 @@ describe("migration 12, views", () => {
 describe("chat store", () => {
 	it("reads chats back oldest first and each one's events, and drops them with the worktree", () => {
 		const db = openDatabase(":memory:");
-		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL);
 			INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask', NULL, NULL);
 			INSERT INTO worktrees VALUES ('b', 'p', 'x', '/w/x', 1, 0, NULL, 'ask', NULL, NULL);`);
 		let clock = 0;
@@ -240,7 +240,7 @@ describe("chat store", () => {
 
 	it("stores a run of chunks of one kind as one event, after a restart too", () => {
 		const db = openDatabase(":memory:");
-		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL);
 			INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask', NULL, NULL);`);
 		const chat = {
 			id: "c",
@@ -270,7 +270,7 @@ describe("chat store", () => {
 describe("context store", () => {
 	it("keeps each layer apart and drops it with what it belongs to", () => {
 		const db = openDatabase(":memory:");
-		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL);
 			INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask', NULL, NULL);`);
 		const store = createContextStore(db);
 		const off = {
@@ -292,7 +292,7 @@ describe("context store", () => {
 describe("place store", () => {
 	it("keeps the last place saved, and when each worktree was opened", () => {
 		const db = openDatabase(":memory:");
-		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL);
 			INSERT INTO worktrees (id, project_id, branch, path, idx, created_at)
 				VALUES ('a', 'p', 'main', '/r', 0, 0), ('b', 'p', 'b', '/b', 1, 0);`);
 		let clock = 10;
@@ -449,7 +449,7 @@ describe("secret store", () => {
 describe("project connector store", () => {
 	it("persists per-project connector choices and cascades on project delete", () => {
 		const db = openDatabase(":memory:");
-		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0)");
+		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL)");
 		const store = createProjectConnectorStore(db);
 		expect(store.get("p")).toEqual({
 			sourceControl: null,
@@ -478,7 +478,7 @@ describe("project connector store", () => {
 describe("new issue store", () => {
 	it("keeps one unsent issue and the remembered fields per project, until the project goes", () => {
 		const db = openDatabase(":memory:");
-		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0)");
+		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL)");
 		const store = createNewIssueStore(db);
 		expect(store.get("p")).toEqual({ unsent: null, remembered: null });
 		store.keep("p", {
@@ -524,7 +524,7 @@ describe("new issue store", () => {
 describe("overview store", () => {
 	it("keeps a project's layout and drops it with the project", () => {
 		const db = openDatabase(":memory:");
-		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0)");
+		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL)");
 		const store = createOverviewStore(db);
 		expect(store.get("p")).toBeUndefined();
 		store.save("p", "first");
@@ -541,7 +541,7 @@ describe("overview store", () => {
 describe("plugin project store", () => {
 	it("keeps values apart by plugin and project, and drops them with the project", () => {
 		const db = openDatabase(":memory:");
-		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0)");
+		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL)");
 		const store = createPluginProjectStore(db);
 		const at = { plugin: "git", project: "p", key: "graphScope" };
 		store.set(at, "all");
@@ -583,7 +583,7 @@ describe("usage store, a project's usage", () => {
 
 	it("lists worktrees by their latest turn, the removed ones marked, within the range", () => {
 		const db = openDatabase(":memory:");
-		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+		db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL);
 			INSERT INTO worktrees VALUES ('a', 'p', 'main', '/r', 0, 0, NULL, 'ask', NULL, NULL);
 			INSERT INTO worktrees VALUES ('b', 'p', 'x', '/w/x', 1, 0, NULL, 'ask', NULL, NULL);`);
 		const store = createUsageStore(db);

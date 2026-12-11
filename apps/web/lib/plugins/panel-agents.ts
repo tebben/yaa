@@ -19,7 +19,8 @@ export const createPanelAgents = ({
 	track,
 }: PanelAgentsOptions): PanelAgents => ({
 	providers,
-	status: (provider) => client.request("providers.status", { provider }),
+	status: (provider) =>
+		client.request("providers.status", { provider, worktree }),
 	inspect: (provider) => client.request("providers.inspect", { provider }),
 	subscribe(listener, failed) {
 		// How many events of each session the panel has had; undefined until

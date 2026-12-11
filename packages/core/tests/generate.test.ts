@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createWorktreeFiles } from "../files.ts";
 import {
 	branchPrompt,
 	createGeneratedText,
@@ -17,6 +18,7 @@ import {
 	unwrapReply,
 } from "../generate.ts";
 import { createGitService } from "../git.ts";
+import { localMachine } from "../machine.ts";
 
 describe("fitPatches", () => {
 	it("keeps what fits", () => {
@@ -144,7 +146,8 @@ describe("createGeneratedText", () => {
 				return "message";
 			},
 			projectPath: () => dir,
-			git: createGitService(),
+			git: createGitService({ machineAt: () => localMachine }),
+			files: createWorktreeFiles(() => localMachine.files),
 		}).commitMessage(dir, hint);
 		return prompt;
 	};
@@ -192,7 +195,8 @@ describe("createGeneratedText", () => {
 				return "Title\n\nBody";
 			},
 			projectPath: () => dir,
-			git: createGitService(),
+			git: createGitService({ machineAt: () => localMachine }),
+			files: createWorktreeFiles(() => localMachine.files),
 		});
 		expect(await text.changeRequest(dir, "main", "")).toEqual({
 			title: "Title",
@@ -228,7 +232,8 @@ describe("createGeneratedText", () => {
 			}),
 			complete: async () => "feat/157-resize",
 			projectPath: () => dir,
-			git: createGitService(),
+			git: createGitService({ machineAt: () => localMachine }),
+			files: createWorktreeFiles(() => localMachine.files),
 		});
 		await expect(disabled.worktreeName("p1", issue)).rejects.toThrow(
 			"not enabled",
@@ -243,7 +248,8 @@ describe("createGeneratedText", () => {
 			}),
 			complete: async () => "name",
 			projectPath: () => dir,
-			git: createGitService(),
+			git: createGitService({ machineAt: () => localMachine }),
+			files: createWorktreeFiles(() => localMachine.files),
 		});
 		await expect(noModel.worktreeName("p1", issue)).rejects.toThrow(
 			"Pick a model",
@@ -267,7 +273,8 @@ describe("createGeneratedText", () => {
 				return "feat/157-resize";
 			},
 			projectPath: () => dir,
-			git: createGitService(),
+			git: createGitService({ machineAt: () => localMachine }),
+			files: createWorktreeFiles(() => localMachine.files),
 		});
 		await expect(withDefaults.worktreeName("p1", issue)).resolves.toBe(
 			"feat/157-resize",
@@ -296,7 +303,8 @@ describe("createGeneratedText", () => {
 				return "fix/157-drag";
 			},
 			projectPath: () => dir,
-			git: createGitService(),
+			git: createGitService({ machineAt: () => localMachine }),
+			files: createWorktreeFiles(() => localMachine.files),
 		});
 		await expect(withOverrides.worktreeName("p1", issue)).resolves.toBe(
 			"fix/157-drag",
@@ -331,7 +339,8 @@ describe("createGeneratedText", () => {
 					asked.prompt = prompt;
 					return "Fix the crash on resize\n\nIt crashes.\n\nLabels: Bug, docs";
 				},
-				git: createGitService(),
+				git: createGitService({ machineAt: () => localMachine }),
+				files: createWorktreeFiles(() => localMachine.files),
 			});
 			return { asked, draft: text.issueDraft("p1", input) };
 		};
@@ -370,7 +379,8 @@ describe("createGeneratedText", () => {
 				settings: () => ({}),
 				projectPath: () => dir,
 				complete: async () => "",
-				git: createGitService(),
+				git: createGitService({ machineAt: () => localMachine }),
+				files: createWorktreeFiles(() => localMachine.files),
 			});
 			await expect(text.issueDraft("p1", input)).rejects.toThrow(
 				"Pick a model for issues",
@@ -394,7 +404,12 @@ describe("readIssueTemplates", () => {
 		writeFileSync(join(dir, ".github/ISSUE_TEMPLATE/config.yml"), "x\n");
 		writeFileSync(join(dir, ".github/ISSUE_TEMPLATE/notes.txt"), "x\n");
 		writeFileSync(join(dir, ".gitlab/issue_templates/Default.md"), "GL\n");
-		await expect(readIssueTemplates(dir)).resolves.toEqual([
+		await expect(
+			readIssueTemplates(
+				createWorktreeFiles(() => localMachine.files),
+				dir,
+			),
+		).resolves.toEqual([
 			{ path: ".github/ISSUE_TEMPLATE/bug.md", text: "Bug\n" },
 			{ path: ".github/ISSUE_TEMPLATE/feature.yml", text: "name: F\n" },
 			{ path: ".gitlab/issue_templates/Default.md", text: "GL\n" },
@@ -402,7 +417,12 @@ describe("readIssueTemplates", () => {
 	});
 
 	it("gives none for a repository without templates", async () => {
-		await expect(readIssueTemplates(dir)).resolves.toEqual([]);
+		await expect(
+			readIssueTemplates(
+				createWorktreeFiles(() => localMachine.files),
+				dir,
+			),
+		).resolves.toEqual([]);
 	});
 });
 

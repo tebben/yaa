@@ -6,9 +6,28 @@ import {
 	pluginHostProtocol,
 } from "@yaa/contracts/plugin-host-protocol";
 import { createPortPair } from "@yaa/contracts/port-pair";
-import { createServer } from "@yaa/contracts/server";
+import { createServer, type Handlers } from "@yaa/contracts/server";
 import { startPluginHost } from "@yaa/plugin-host/start";
 import { describe, expect, it, vi } from "vitest";
+
+// A core no plugin is expected to ask anything.
+const silent: Handlers<typeof pluginCoreProtocol> = {
+	"secrets.status": () => ({ available: false, backend: "none" }),
+	"secrets.get": () => ({ value: null }),
+	"secrets.set": () => ({}),
+	"secrets.delete": () => ({}),
+	"storage.get": () => ({ value: null }),
+	"storage.set": () => ({}),
+	"connector.call": (): ConnectorCallResult => ({
+		ok: false,
+		kind: "error",
+		message: "unconfigured",
+	}),
+	"host.find": () => ({ path: null }),
+	"host.run": () => ({ code: 0, stdout: "", stderr: "" }),
+	"host.read": () => ({ base64: null }),
+	"host.readDir": () => ({ entries: [] }),
+};
 
 describe("plugin host", () => {
 	it("activates again after a failed activation, from a clean start", async () => {
@@ -17,23 +36,9 @@ describe("plugin host", () => {
 		const { host, core } = pluginHostChannels(coreEnd);
 		const client = createClient(pluginHostProtocol);
 		client.attach(host);
-		createServer(
-			pluginCoreProtocol,
-			{
-				"secrets.status": () => ({ available: false, backend: "none" }),
-				"secrets.get": () => ({ value: null }),
-				"secrets.set": () => ({}),
-				"secrets.delete": () => ({}),
-				"storage.get": () => ({ value: null }),
-				"storage.set": () => ({}),
-				"connector.call": (): ConnectorCallResult => ({
-					ok: false,
-					kind: "error",
-					message: "unconfigured",
-				}),
-			},
-			{ onError: vi.fn() },
-		).connect(core);
+		createServer(pluginCoreProtocol, silent, { onError: vi.fn() }).connect(
+			core,
+		);
 
 		const activate = () =>
 			client.request("plugin.activate", {
@@ -63,6 +68,7 @@ describe("plugin host", () => {
 		createServer(
 			pluginCoreProtocol,
 			{
+				...silent,
 				"secrets.status": () => ({
 					available: true,
 					backend: "gnome_libsecret",
@@ -147,5 +153,87 @@ describe("plugin host", () => {
 			how: "Enter token",
 		});
 		expect(secrets.get("conn:token")).toBeUndefined();
+	});
+
+	it("asks core for the programs and files of the SSH host a provider's agent runs on", async () => {
+		const [hostEnd, coreEnd] = createPortPair();
+		startPluginHost(hostEnd);
+		const { host, core } = pluginHostChannels(coreEnd);
+		const client = createClient(pluginHostProtocol);
+		client.attach(host);
+		const ran: unknown[] = [];
+		createServer(
+			pluginCoreProtocol,
+			{
+				...silent,
+				"host.find": ({ host: on, name }) => ({
+					path: on === "box" && name === "agent" ? "/opt/agent" : null,
+				}),
+				"host.run": (run) => {
+					ran.push(run);
+					return { code: 0, stdout: "1.2.3\n", stderr: "" };
+				},
+				"host.read": ({ path }) => ({
+					base64:
+						path === "~/.agent/account"
+							? Buffer.from("alice").toString("base64")
+							: null,
+				}),
+				"host.readDir": ({ path }) => ({
+					entries:
+						path === "~/.agent/skills"
+							? [{ name: "review", folder: true }]
+							: [],
+				}),
+			},
+			{ onError: vi.fn() },
+		).connect(core);
+		await client.request("plugin.activate", {
+			id: "there",
+			main: new URL("./fixtures/provider-plugin.ts", import.meta.url).pathname,
+			commands: [],
+			providers: ["there"],
+			connectors: [],
+		});
+
+		expect(
+			await client.request("provider.status", {
+				provider: "there",
+				host: "box",
+			}),
+		).toEqual({ state: "ready", version: "1.2.3", account: "alice" });
+		expect(ran).toEqual([
+			{ host: "box", path: "/opt/agent", args: ["--version"] },
+		]);
+		expect(
+			await client.request("provider.spawn", {
+				provider: "there",
+				cwd: "/repo",
+				off: { mcpServers: [], skills: [] },
+				host: "box",
+			}),
+		).toEqual({ run: "command", command: "/opt/agent" });
+		expect(
+			await client.request("provider.discover", {
+				provider: "there",
+				cwd: "/repo",
+				repository: "/repo",
+				host: "box",
+			}),
+		).toEqual({
+			mcpServers: [],
+			skills: [
+				{
+					name: "review",
+					level: "user",
+					source: "~/.agent/skills",
+					active: true,
+				},
+			],
+		});
+		// Without a host, the provider is asked about this machine.
+		expect(
+			await client.request("provider.status", { provider: "there" }),
+		).toEqual({ state: "missing", problem: "No agent" });
 	});
 });

@@ -292,4 +292,7 @@ export const migrations: Migrations = [
 		unsent TEXT,
 		remembered TEXT
 	) STRICT;`,
+	// 27: the SSH host a project's folders are on; none for one on this
+	// machine (docs/decisions/0119-ssh-projects.md).
+	"ALTER TABLE projects ADD COLUMN ssh_host TEXT;",
 ];

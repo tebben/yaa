@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { coreEvent } from "@yaa/contracts/core-events";
 import { createGitService } from "@yaa/core/git";
+import { createMachines, localMachine } from "@yaa/core/machine";
 import { createProjects, createWorktrees } from "@yaa/core/projects";
 import {
 	createEventLog,
@@ -33,8 +34,16 @@ const addToDatabase = async (
 	);
 	const db = openDatabase(join(dataDir, "yaa.db"));
 	try {
-		const git = createGitService();
-		const projects = createProjects({ db, git, home: homedir() });
+		const git = createGitService({ machineAt: () => localMachine });
+		const projects = createProjects({
+			db,
+			git,
+			home: homedir(),
+			machines: createMachines({
+				local: localMachine,
+				listedHost: () => undefined,
+			}),
+		});
 		const added = await projects.add(repository.project);
 		if ("problem" in added) throw new Error(added.problem);
 		createProjectConnectorStore(db).set(added.project.id, {
@@ -46,7 +55,8 @@ const addToDatabase = async (
 		const worktrees = createWorktrees({
 			db,
 			git,
-			home: homedir(),
+			machineAt: () => localMachine,
+			claim: () => () => {},
 			settings: () => ({
 				"worktree.directory": worktreeFolder,
 			}),

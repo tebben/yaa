@@ -11,7 +11,8 @@ export {
 } from "./lib/agents/agent-launch.ts";
 export {
 	type AgentProcess,
-	startAgentProcess,
+	type StartAgent,
+	startAgentOn,
 } from "./lib/agents/agent-process.ts";
 export {
 	createAgentSessions,

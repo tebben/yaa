@@ -19,7 +19,11 @@ import type { PluginBuild } from "@yaa/contracts/process-control";
 import type { SwitchedOff } from "@yaa/contracts/providers";
 import type { Caller, Handlers } from "@yaa/contracts/server";
 import { tokenReport } from "@yaa/contracts/usage-protocol";
-import { type AgentLaunch, nodeLaunch } from "../agents/agent-launch.ts";
+import {
+	type AgentLaunch,
+	type NodeLaunch,
+	nodeLaunch,
+} from "../agents/agent-launch.ts";
 import { loadWatcher } from "./load-watcher.ts";
 import { createPluginHostSupervisor } from "./plugin-host-supervisor.ts";
 import { readPluginFolder, readPluginFolders } from "./read-plugin-folders.ts";
@@ -76,6 +80,10 @@ type ManagedPlugin = {
 
 // How long a check waits for the window to load a UI it had loaded before.
 const UI_REPORT_MS = 3000;
+
+// The SSH host a provider request is about, left out for this machine.
+const hostParam = (host: string | undefined) =>
+	host === undefined ? {} : { host };
 
 // The plugin manager (docs/spec/03-plugins.md): reads the plugin folders at
 // start, activates backend modules in the host on demand, and watches the
@@ -559,9 +567,13 @@ export const createPluginManager = ({
 			await activate(plugin);
 			return host.client().request("plugin.call", { id, method, params });
 		},
-		async providerStatus(provider: string) {
+		// Whether a chat can start with the provider on this machine, or on
+		// the SSH host `on`.
+		async providerStatus(provider: string, on?: string) {
 			await providing(provider);
-			return host.client().request("provider.status", { provider });
+			return host
+				.client()
+				.request("provider.status", { provider, ...hostParam(on) });
 		},
 		connectorDef: (connector: string) =>
 			connectors
@@ -607,15 +619,18 @@ export const createPluginManager = ({
 				?.permissionModes;
 		},
 		// The MCP servers and skills the provider's agent would load in the
-		// folder.
+		// folder, which is on this machine or on the SSH host `on`.
 		async discover(
 			provider: string,
 			folders: { cwd: string; repository: string },
+			on?: string,
 		) {
 			await providing(provider);
-			return host
-				.client()
-				.request("provider.discover", { provider, ...folders });
+			return host.client().request("provider.discover", {
+				provider,
+				...folders,
+				...hostParam(on),
+			});
 		},
 		// What the requests of the provider's agent session, which ended after
 		// `after` and up to `until`, used according to the agent's own record;
@@ -623,6 +638,7 @@ export const createPluginManager = ({
 		async usageLog(
 			provider: string,
 			request: { session: string; after: number; until: number },
+			on?: string,
 		) {
 			const declared = providers
 				.get(provider)
@@ -631,21 +647,28 @@ export const createPluginManager = ({
 				return undefined;
 			}
 			await providing(provider);
-			return host
-				.client()
-				.request("provider.usageLog", { provider, ...request });
+			return host.client().request("provider.usageLog", {
+				provider,
+				...request,
+				...hostParam(on),
+			});
 		},
 		// The command that starts a provider's agent in the folder, with what
-		// yaa switches off.
+		// yaa switches off. `on` is the SSH host the folder is on, with how a
+		// script of this machine is run there; without it the agent runs here.
 		async launchAgent(
 			provider: string,
 			cwd: string,
 			off: SwitchedOff,
+			on?: { host: string; nodeLaunch: NodeLaunch },
 		): Promise<AgentLaunch> {
 			const owner = await providing(provider);
-			const spawn = await host
-				.client()
-				.request("provider.spawn", { provider, cwd, off });
+			const spawn = await host.client().request("provider.spawn", {
+				provider,
+				cwd,
+				off,
+				...hostParam(on?.host),
+			});
 			const { args = [], env = {}, sessionMeta } = spawn;
 			const meta = sessionMeta === undefined ? {} : { sessionMeta };
 			if (spawn.run === "command") {
@@ -654,8 +677,9 @@ export const createPluginManager = ({
 			if (owner.agent === undefined) {
 				throw new Error(`Plugin ${owner.id} declares no agent module`);
 			}
+			const run = on?.nodeLaunch ?? nodeLaunch;
 			return {
-				...nodeLaunch(join(folderOf(owner.id), owner.agent), args, env),
+				...(await run(join(folderOf(owner.id), owner.agent), args, env)),
 				...meta,
 			};
 		},

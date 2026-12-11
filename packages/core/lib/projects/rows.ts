@@ -10,6 +10,7 @@ export const projectRow = z.object({
 	path: z.string(),
 	name: z.string(),
 	default_branch: z.string(),
+	ssh_host: z.string().nullable(),
 });
 
 export type ProjectRow = z.infer<typeof projectRow>;

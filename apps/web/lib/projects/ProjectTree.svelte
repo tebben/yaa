@@ -3,6 +3,9 @@ import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import Folder from "@lucide/svelte/icons/folder";
 import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
+import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+import Server from "@lucide/svelte/icons/server";
+import ServerOff from "@lucide/svelte/icons/server-off";
 import X from "@lucide/svelte/icons/x";
 import type { RequestBadge } from "@yaa/contracts/change-requests";
 import type { Worktree } from "@yaa/contracts/projects";
@@ -12,6 +15,8 @@ import type { ProjectMenu } from "./project-menu.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
 import RowAction from "./RowAction.svelte";
 import SettledList from "./SettledList.svelte";
+import { projectPlace } from "./ssh-picks.ts";
+import type { SshProjectsController } from "./ssh-projects.ts";
 import WorktreeRow from "./WorktreeRow.svelte";
 import type { WorktreesController } from "./worktrees.svelte.ts";
 
@@ -21,12 +26,14 @@ import type { WorktreesController } from "./worktrees.svelte.ts";
 let {
 	projects,
 	worktrees: actions,
+	ssh,
 	menu,
 	badgeOf,
 	folderIcons,
 }: {
 	projects: ProjectsController;
 	worktrees: WorktreesController;
+	ssh: SshProjectsController;
 	menu: ProjectMenu;
 	// A worktree's change request, from its project and the worktree.
 	badgeOf(project: string, worktree: Worktree): RequestBadge | undefined;
@@ -48,6 +55,7 @@ const place = $derived(projects.place);
 			(item) => item.project === project.id,
 		)}
 		{@const created = worktrees.length - 1}
+		{@const connection = project.ssh?.connection.state}
 		<li>
 			<div
 				class={[
@@ -68,12 +76,17 @@ const place = $derived(projects.place);
 				<button
 					type="button"
 					class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-1 text-left font-medium text-text outline-none"
-					title={project.path}
+					title={projectPlace(project)}
 					aria-current={overview || undefined}
 					data-focus-entry={overview ? "" : undefined}
 					onclick={() => projects.go({ project: project.id })}
 				>
-					{#if folderIcons}
+					<!-- A project on an SSH host always shows where it is. -->
+					{#if connection === "disconnected"}
+						<Icon icon={ServerOff} class="size-3.5 shrink-0 text-state-error" />
+					{:else if connection !== undefined}
+						<Icon icon={Server} class="size-3.5 shrink-0 text-text-muted" />
+					{:else if folderIcons}
 						<Icon icon={Folder} class="size-3.5 shrink-0 text-text-muted" />
 					{/if}
 					<!-- Two fonts on one baseline, as in a worktree's row. -->
@@ -88,6 +101,13 @@ const place = $derived(projects.place);
 					</span>
 				</button>
 				<div class="hidden items-center group-hover:flex">
+					{#if connection === "disconnected"}
+						<RowAction
+							icon={RefreshCw}
+							label="Reconnect {project.name}"
+							onclick={() => ssh.reconnect(project.id)}
+						/>
+					{/if}
 					<RowAction
 						icon={GitBranchPlus}
 						label="New worktree in {project.name}"

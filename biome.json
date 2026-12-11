@@ -51,6 +51,34 @@
 	},
 	"overrides": [
 		{
+			"includes": [
+				"packages/core/lib/git/**",
+				"packages/core/lib/files/**",
+				"packages/core/lib/search/**",
+				"packages/core/lib/terminals/**",
+				"packages/core/lib/steps/**",
+				"packages/core/lib/projects/**",
+				"packages/core/lib/review/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"paths": {
+									"node:fs": "Reach a worktree's files, programs and terminals through its machine (packages/core/lib/machine, docs/decisions/0119-ssh-projects.md).",
+									"node:fs/promises": "Reach a worktree's files, programs and terminals through its machine (packages/core/lib/machine, docs/decisions/0119-ssh-projects.md).",
+									"node:child_process": "Reach a worktree's files, programs and terminals through its machine (packages/core/lib/machine, docs/decisions/0119-ssh-projects.md).",
+									"node-pty": "Reach a worktree's files, programs and terminals through its machine (packages/core/lib/machine, docs/decisions/0119-ssh-projects.md)."
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
 			"includes": ["packages/ui/**"],
 			"linter": {
 				"rules": {

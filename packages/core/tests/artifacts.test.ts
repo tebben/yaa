@@ -11,6 +11,7 @@ import { join } from "node:path";
 import type { AgentEvent } from "@yaa/contracts/agent-events";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createArtifactStore, createArtifacts } from "../artifacts.ts";
+import { localMachine } from "../machine.ts";
 
 let dir = "";
 let stored = "";
@@ -28,7 +29,7 @@ afterEach(() => rm(dir, { recursive: true, force: true }));
 
 const chatWith = (events: AgentEvent[]) =>
 	createArtifacts({
-		store: createArtifactStore(stored),
+		store: createArtifactStore(stored, localMachine.files),
 		chat: () => ({ events, root }),
 		add: (_id, event) => events.push(event),
 		folders: () =>

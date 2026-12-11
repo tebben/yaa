@@ -65,7 +65,7 @@ const setUp = (
 ) => {
 	const db = openDatabase(":memory:");
 	migrate(db, migrations);
-	db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0);
+	db.exec(`INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL);
 		INSERT INTO worktrees VALUES ('w', 'p', 'feature', '/r', 0, 0, NULL, 'ask', NULL, NULL);`);
 	const files = new Map<string, string>([
 		["worktree:a.ts", "one\ntwo\nthree\n"],

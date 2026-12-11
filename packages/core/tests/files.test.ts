@@ -9,19 +9,19 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
+import { createWorktreeFiles, fetchImage } from "../files.ts";
+import { parseChanges, parseFiles } from "../git.ts";
+import { localMachine, type TreeWatcher } from "../machine.ts";
+
+const {
 	createPath,
-	fetchImage,
 	readBytes,
 	readFolder,
 	readText,
 	removePath,
 	renamePath,
-	type TreeWatcher,
-	watchTree,
 	writeText,
-} from "../files.ts";
-import { parseChanges, parseFiles } from "../git.ts";
+} = createWorktreeFiles(() => localMachine.files);
 
 let dir = "";
 let root = "";
@@ -277,9 +277,9 @@ describe("watchTree", () => {
 			});
 		let watcher: TreeWatcher | undefined;
 		try {
-			watcher = await watchTree({
+			watcher = await localMachine.watchTree({
 				root,
-				gitDirs: { own: gitDir, common: gitDir },
+				gitDirs: async () => ({ own: gitDir, common: gitDir }),
 				ignored: async () => [],
 				onChange: () => seen(),
 				onError: (error) => {
@@ -314,9 +314,9 @@ describe("watchTree", () => {
 		let asked = 0;
 		let watcher: TreeWatcher | undefined;
 		try {
-			watcher = await watchTree({
+			watcher = await localMachine.watchTree({
 				root,
-				gitDirs: { own: gitDir, common: gitDir },
+				gitDirs: async () => ({ own: gitDir, common: gitDir }),
 				ignored: async () => {
 					asked += 1;
 					return ["build/"];
