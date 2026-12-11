@@ -7,7 +7,6 @@ import { editorJumpText } from "./editor-jump-text.svelte.ts";
 import type { EditorSettings } from "./editor-options.ts";
 import { type Mark, marks, setMarks } from "./marks.svelte.ts";
 import type { Merge } from "./merge.svelte.ts";
-import { scrollMarks } from "./scroll-marks.svelte.ts";
 import { createTextDoc } from "./text-doc.svelte.ts";
 
 export type PaneSide = ConflictSide | "base";
@@ -34,7 +33,7 @@ export const mergePane = (
 			state: codeState(
 				doc,
 				{ ...settings(), "keyboard.vim": false },
-				{ readOnly: true, extra: [marks, scrollMarks] },
+				{ readOnly: true, extra: marks },
 			),
 		});
 		const unread = jumpText(() => editorJumpText([view]))(element);

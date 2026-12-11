@@ -22,12 +22,7 @@ import type { DiffTexts } from "./diff-texts.svelte.ts";
 import { editorJumpText } from "./editor-jump-text.svelte.ts";
 import type { EditorSettings } from "./editor-options.ts";
 import type { GoTo } from "./file-view.svelte.ts";
-import {
-	diffChanges,
-	drawTicks,
-	scrollMarks,
-	tickOf,
-} from "./scroll-marks.svelte.ts";
+import { diffChanges, drawTicks, tickOf } from "./scroll-marks.svelte.ts";
 import type { VimHost } from "./vim.svelte.ts";
 
 // The diff on screen: the tab it is for, and its two texts.
@@ -40,6 +35,8 @@ type Drawn = {
 	unified: boolean;
 	original: EditorView | undefined;
 	modified: EditorView;
+	// Follows changed settings.
+	configure(settings: EditorSettings): void;
 	destroy(): void;
 };
 
@@ -51,11 +48,12 @@ const oldSide = EditorView.editorAttributes.of({ class: "yaa-diff-old" });
 const newSide = EditorView.editorAttributes.of({ class: "yaa-diff-new" });
 
 // The two sides scroll as one, so neither keeps lines at its own top or has
-// room under its last line.
+// room under its last line, and they share one strip of scroll marks.
 const sideSettings = (settings: EditorSettings): EditorSettings => ({
 	...settings,
 	"editor.stickyScroll": false,
 	"editor.scrollBeyondLastLine": false,
+	"editor.scrollMarks": false,
 });
 
 // The panel's diff: two texts side by side, the old one read-only, or as one
@@ -99,6 +97,7 @@ export const createDiffView = (
 	): Drawn => {
 		const strip = document.createElement("div");
 		strip.className = "yaa-scroll-marks";
+		strip.hidden = !look["editor.scrollMarks"];
 		let frame = 0;
 		const mark = (view: EditorView) => {
 			cancelAnimationFrame(frame);
@@ -163,6 +162,14 @@ export const createDiffView = (
 			unified: false,
 			original: merge.a,
 			modified: merge.b,
+			configure(next) {
+				strip.hidden = !next["editor.scrollMarks"];
+				for (const view of [merge.a, merge.b]) {
+					view.dispatch({
+						effects: settingsEffects(sideSettings(next), view.state),
+					});
+				}
+			},
 			destroy() {
 				cancelAnimationFrame(frame);
 				aligned?.destroy();
@@ -188,7 +195,6 @@ export const createDiffView = (
 						extra: [
 							newSide,
 							extra.modified(),
-							scrollMarks,
 							unifiedMergeView({
 								original: shown.original.text,
 								mergeControls: false,
@@ -208,6 +214,9 @@ export const createDiffView = (
 			unified: true,
 			original: undefined,
 			modified: view,
+			configure(next) {
+				view.dispatch({ effects: settingsEffects(next, view.state) });
+			},
 			destroy() {
 				following.dispose();
 				original.dispose();
@@ -283,12 +292,7 @@ export const createDiffView = (
 		configure(next: EditorSettings) {
 			settings = next;
 			useVimSettings(next);
-			const current = untrack(() => drawn);
-			if (current === undefined) return;
-			const look = current.unified ? next : sideSettings(next);
-			for (const view of [current.original, current.modified]) {
-				view?.dispatch({ effects: settingsEffects(look, view.state) });
-			}
+			untrack(() => drawn)?.configure(next);
 		},
 		display(texts: Shown | undefined) {
 			wanted = texts;

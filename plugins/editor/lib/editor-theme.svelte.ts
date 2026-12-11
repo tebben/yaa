@@ -106,7 +106,7 @@ export const editorTheme = EditorView.theme({
 	},
 	// The arrows show while the pointer is on the gutters, and where a fold is
 	// closed.
-	".cm-gutters:hover .cm-foldGutter .cm-gutterElement, .cm-foldGutter .cm-gutterElement:has(.yaa-folded)":
+	".cm-gutters:hover .cm-foldGutter .cm-gutterElement, &.yaa-fold-arrows .cm-foldGutter .cm-gutterElement, .cm-foldGutter .cm-gutterElement:has(.yaa-folded)":
 		{ color: "var(--color-text-muted)" },
 	".cm-foldGutter .cm-gutterElement:hover": { color: "var(--color-text)" },
 	".cm-foldPlaceholder": {

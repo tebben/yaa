@@ -6,19 +6,13 @@ import {
 	indentWithTab,
 } from "@codemirror/commands";
 import {
-	bracketMatching,
 	codeFolding,
-	foldGutter,
 	foldKeymap,
 	foldService,
 	indentOnInput,
 	indentService,
 } from "@codemirror/language";
-import {
-	highlightSelectionMatches,
-	search,
-	searchKeymap,
-} from "@codemirror/search";
+import { search, searchKeymap } from "@codemirror/search";
 import {
 	Annotation,
 	Compartment,
@@ -172,21 +166,10 @@ export const codeExtensions = (
 		crosshairCursor(),
 		indentOnInput(),
 		keepIndent,
-		bracketMatching(),
 		closeBrackets(),
-		// The line numbers come before the fold arrows.
 		look.of(settingsLook(settings)),
 		codeFolding(),
-		foldGutter({
-			markerDOM(open) {
-				const mark = document.createElement("span");
-				mark.textContent = open ? "⌄" : "›";
-				if (!open) mark.className = "yaa-folded";
-				return mark;
-			},
-		}),
 		foldByIndent,
-		highlightSelectionMatches(),
 		search({ top: true }),
 		menuKey,
 		keymap.of([

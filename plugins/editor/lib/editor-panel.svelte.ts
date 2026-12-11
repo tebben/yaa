@@ -20,6 +20,7 @@ import { createImageZoom } from "./image-zoom.svelte.ts";
 import { createMerge } from "./merge.svelte.ts";
 import { createReadView } from "./read-view.svelte.ts";
 import { createReviewReport } from "./review-report.svelte.ts";
+import { createSplitView } from "./split-view.svelte.ts";
 import { draft, readStored, type TabsState, tabsState } from "./stored.ts";
 import {
 	activateTab,
@@ -73,6 +74,19 @@ export const createEditorPanel = (panel: PanelContext) => {
 	});
 	const focusText = () => view.focus();
 	const diffs = createDiffTexts(panel, fail);
+	// What it takes from the panel is made below, and asked for later.
+	const split = createSplitView({
+		panel,
+		text: (path) => documents.get(path)?.text,
+		load: (path) => {
+			documents.open(path).catch(fail);
+		},
+		save: (path) => void save(path),
+		extra: () => annotations.extensionOf(splitText),
+		changed: (path) => {
+			panel.storage.set("split", path ?? null).catch(fail);
+		},
+	});
 	// The latest settings, which come before the panel renders.
 	let latest: EditorSettings | undefined;
 	panel.settings.watch((values) => {
@@ -81,6 +95,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		previewTabs = latest["editor.previewTabs"];
 		view.configure(latest);
 		diffView.configure(latest);
+		split.view.configure(latest);
 	});
 	const documents = createDocuments({
 		panel,
@@ -160,6 +175,8 @@ export const createEditorPanel = (panel: PanelContext) => {
 					(tab) => usesFile(tab.target) && tab.target.path === path,
 				)
 			) {
+				// The split shows a file of the tabs, so it goes with the last one.
+				if (split.path === path) split.close();
 				documents.discard(path);
 				view.forget(path);
 				read.forget(path);
@@ -194,10 +211,17 @@ export const createEditorPanel = (panel: PanelContext) => {
 	const restored = Promise.all([
 		readStored(panel.storage, "tabs", tabsState, NO_TABS),
 		readStored(panel.storage, "drafts", z.array(draft), []),
-	]).then(([kept, drafts]) => {
+		readStored(panel.storage, "split", z.string().nullable(), null),
+	]).then(([kept, drafts, beside]) => {
 		documents.restore(drafts);
 		show(previewTabs ? kept : keepAllTabs(kept));
 		back = true;
+		if (
+			beside !== null &&
+			kept.open.some((tab) => targetPath(tab.target) === beside)
+		) {
+			split.restore(beside);
+		}
 	});
 	restored.catch(fail);
 	const whenRestored = (task: () => void) => {
@@ -283,6 +307,15 @@ export const createEditorPanel = (panel: PanelContext) => {
 				: undefined;
 		},
 	};
+	const splitText: AnnotationTarget = {
+		view: () => split.view.view,
+		text: () => {
+			const doc = split.view.shown;
+			return doc !== undefined && split.path !== undefined
+				? { doc, path: split.path, source: "worktree", exact: true }
+				: undefined;
+		},
+	};
 	const newSide: AnnotationTarget = {
 		view: () => diffView.modified,
 		text: () => {
@@ -330,7 +363,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		fail,
 		// The new side before the old one, which the annotate command takes
 		// when neither side of a diff has focus.
-		targets: [fileText, newSide, oldSide],
+		targets: [fileText, newSide, oldSide, splitText],
 	});
 
 	const stopClosing = () => {
@@ -418,8 +451,11 @@ export const createEditorPanel = (panel: PanelContext) => {
 		}
 	};
 
+	// The side that is typed in saves its own file.
 	const saveActive = () => {
-		if (selectedTarget !== undefined && writable(selectedTarget)) {
+		if (split.focused && split.path !== undefined) {
+			void save(split.path);
+		} else if (selectedTarget !== undefined && writable(selectedTarget)) {
 			void save(selectedTarget.path);
 		}
 	};
@@ -501,6 +537,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 			panel.files.reveal(path).catch(fail);
 		}),
 		"editor.save": saveActive,
+		"editor.splitRight": withPath(split.open),
 		"editor.reopenTab": () => select(reopenTab(tabs)),
 		"editor.keepTab": () => {
 			const id = tabOf();
@@ -516,6 +553,20 @@ export const createEditorPanel = (panel: PanelContext) => {
 			"editor.previousTab": () => select(cycleTab(tabs, -1)),
 		},
 		() => tabs.open.length > 1,
+	);
+	registerCommands(
+		panel.commands,
+		{
+			"editor.closeSplit": () => {
+				split.close();
+				focusText();
+			},
+			"editor.focusOtherSide": () => {
+				if (split.focused) focusText();
+				else split.view.focus();
+			},
+		},
+		() => split.path !== undefined,
 	);
 	// Registered only while there is a tab, so without one its key closes the
 	// panel.
@@ -583,6 +634,33 @@ export const createEditorPanel = (panel: PanelContext) => {
 		openFile: (path: string) =>
 			select(openTab(tabs, { kind: "file", path }, true)),
 		annotations,
+		split: {
+			view: split.view,
+			get path() {
+				return split.path;
+			},
+			get hasText() {
+				return split.view.shown !== undefined;
+			},
+			get unsaved() {
+				return split.path !== undefined && documents.isDirty(split.path);
+			},
+			// Whether the file the tabs show can go beside them.
+			get offered() {
+				return (
+					selectedTarget !== undefined &&
+					targetPath(selectedTarget) !== undefined
+				);
+			},
+			// Puts the tabs' file beside them, or closes what is there.
+			toggle() {
+				const path =
+					selectedTarget === undefined ? undefined : targetPath(selectedTarget);
+				if (split.path !== undefined) split.close();
+				else if (path !== undefined) split.open(path);
+			},
+			close: split.close,
+		},
 		get wrapTabs() {
 			return wrapTabs;
 		},

@@ -7,7 +7,6 @@ import type { Attachment } from "svelte/attachments";
 import { codeState, settingsEffects } from "./code-editor.svelte.ts";
 import { type EditorSettings, editorSettings } from "./editor-options.ts";
 import { type Mark, marks, setMarks } from "./marks.svelte.ts";
-import { scrollMarks } from "./scroll-marks.svelte.ts";
 import { createTextDoc, type TextDoc } from "./text-doc.svelte.ts";
 
 const unreadable = {
@@ -41,7 +40,7 @@ const look = (settings: EditorSettings): EditorSettings => ({
 const state = (doc: TextDoc | undefined, settings: EditorSettings) =>
 	codeState(doc, look(settings), {
 		readOnly: true,
-		extra: [EditorView.editable.of(false), marks, scrollMarks],
+		extra: [EditorView.editable.of(false), marks],
 	});
 
 // A finder's read-only editor, showing what `shown` asks for. Its scroll

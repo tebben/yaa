@@ -1,4 +1,5 @@
-import { indentUnit } from "@codemirror/language";
+import { bracketMatching, foldGutter, indentUnit } from "@codemirror/language";
+import { highlightSelectionMatches } from "@codemirror/search";
 import {
 	EditorState,
 	type Extension,
@@ -22,6 +23,7 @@ import {
 import { codeFont } from "./code-font.svelte.ts";
 import type { EditorSettings } from "./editor-options.ts";
 import { type Indent, indentColumns } from "./indentation.ts";
+import { scrollMarks } from "./scroll-marks.svelte.ts";
 
 // A line height under 8 is a multiple of the font size, and 0 the editor's
 // own choice.
@@ -283,11 +285,23 @@ const lineHighlight = (
 	}
 };
 
+const foldArrows = foldGutter({
+	markerDOM(open) {
+		const mark = document.createElement("span");
+		mark.textContent = open ? "⌄" : "›";
+		if (!open) mark.className = "yaa-folded";
+		return mark;
+	},
+});
+
 // What the settings ask of a CodeMirror editor, but its indentation, which
 // each text has for itself (`indentation`).
 export const settingsLook = (settings: EditorSettings): Extension => {
 	const wrap = settings["editor.wordWrap"];
 	const blinking = settings["editor.cursorBlinking"];
+	const spacing = settings["editor.letterSpacing"];
+	const ruler = settings["editor.ruler"];
+	const folds = settings["editor.foldArrows"];
 	return [
 		EditorView.theme({
 			// The lines sticky scroll keeps are outside what scrolls.
@@ -298,13 +312,30 @@ export const settingsLook = (settings: EditorSettings): Extension => {
 				fontVariantLigatures: settings["editor.fontLigatures"]
 					? "normal"
 					: "none",
+				fontWeight: settings["editor.fontWeight"],
+				letterSpacing: `${spacing}px`,
 				scrollBehavior: settings["editor.smoothScrolling"] ? "smooth" : "auto",
 			},
-			// Wrapping at a column: the text is no wider than that many letters.
-			".cm-content":
-				wrap === "wordWrapColumn"
+			"&.yaa-cursor-line .cm-cursor": {
+				borderLeftWidth: `${settings["editor.cursorWidth"]}px`,
+			},
+			".cm-content": {
+				// Wrapping at a column: the text is no wider than that many letters.
+				...(wrap === "wordWrapColumn"
 					? { maxWidth: `${settings["editor.wordWrapColumn"] + 1}ch` }
-					: {},
+					: {}),
+				// The ruler: a line after that many letters, past the lines' own
+				// padding.
+				...(ruler > 0
+					? {
+							backgroundImage:
+								"linear-gradient(var(--color-border), var(--color-border))",
+							backgroundRepeat: "no-repeat",
+							backgroundSize: "1px 100%",
+							backgroundPosition: `calc(var(--spacing-1) + ${ruler} * (1ch + ${spacing}px)) 0`,
+						}
+					: {}),
+			},
 		}),
 		EditorView.editorAttributes.of({
 			class: [
@@ -312,6 +343,7 @@ export const settingsLook = (settings: EditorSettings): Extension => {
 				`yaa-blink-${blinking}`,
 				settings["editor.smoothCaret"] ? "yaa-smooth-caret" : "",
 				settings["editor.bracketPairColorization"] ? "yaa-bracket-colors" : "",
+				folds === "always" ? "yaa-fold-arrows" : "",
 			].join(" "),
 		}),
 		drawSelection({ cursorBlinkRate: blinking === "solid" ? 0 : 1200 }),
@@ -321,6 +353,11 @@ export const settingsLook = (settings: EditorSettings): Extension => {
 		settings["editor.scrollBeyondLastLine"] ? scrollPastEnd() : [],
 		settings["editor.indentGuides"] ? indentGuides : [],
 		whitespace(settings["editor.renderWhitespace"]),
+		settings["editor.matchBrackets"] ? bracketMatching() : [],
+		settings["editor.selectionMatches"] ? highlightSelectionMatches() : [],
+		settings["editor.scrollMarks"] ? scrollMarks : [],
+		// After the line numbers.
+		folds === "off" ? [] : foldArrows,
 	];
 };
 

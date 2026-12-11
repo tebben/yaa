@@ -9,7 +9,7 @@ import { createEditorPanel } from "./editor-panel.svelte.ts";
 import ImagePane from "./ImagePane.svelte";
 import MarkdownPane from "./MarkdownPane.svelte";
 import MergePane from "./MergePane.svelte";
-import PreviewRibbon from "./PreviewRibbon.svelte";
+import SplitPane from "./SplitPane.svelte";
 
 let { panel }: PanelProps = $props();
 // A panel keeps its context for as long as it is open.
@@ -37,56 +37,54 @@ const showsText = $derived(
 	<!-- The header moves into the panel's, so it needs a parent of its own. -->
 	<div>
 		<div class="header" {@attach context.header}>
-			<EditorTabs {editor} />
+			<EditorTabs {editor} keysFor={context.commands.keysFor} />
 		</div>
-		{#if editor.read.toggleable}
-			<PreviewRibbon
-				read={editor.read}
-				kind={editor.read.toggleable}
-				keysFor={context.commands.keysFor}
-			/>
-		{/if}
 	</div>
 	{#if editor.problem}
 		<p class="note problem">{editor.problem}</p>
 	{/if}
 	<EditorNotice {editor} />
-	{#if kind === "merge"}
-		<MergePane {editor} keysFor={context.commands.keysFor} />
-	{/if}
-	<div
-		class={["code", { hidden: !showsText, result: kind === "merge" }]}
-		{@attach editor.view.attach}
-		{@attach editor.menu.code}
-	></div>
-	{#if kind === "diff" || kind === "commit" || kind === "branch"}
-		<div
-			class="code"
-			{@attach editor.diffView.attach}
-			{@attach editor.menu.code}
-		></div>
-		{#if editor.diffProblem}
-			<p class="note">{editor.diffProblem}</p>
-		{/if}
-	{/if}
-	<MarkdownPane {editor} />
-	<ImagePane {editor} />
-	<ArtifactPane
-		artifact={editor.artifact}
-		fetch={editor.fetchImage}
-		zoom={editor.zoom}
-	/>
-	{#if editor.active === undefined}
-		<p class="note">
-			No file is open. Pick one in the files panel, or use Go to file.
-		</p>
-	{:else if kind === "report" &&
-		editor.report.loaded &&
-		editor.report.text === undefined}
-		<p class="note">No review for this worktree.</p>
-	{:else if reason && kind === "file" && editor.read.current !== "image"}
-		<p class="note">{unreadable[reason]}</p>
-	{/if}
+	<div class="sides">
+		<div class="main">
+			{#if kind === "merge"}
+				<MergePane {editor} keysFor={context.commands.keysFor} />
+			{/if}
+			<div
+				class={["code", { hidden: !showsText, result: kind === "merge" }]}
+				{@attach editor.view.attach}
+				{@attach editor.menu.code}
+			></div>
+			{#if kind === "diff" || kind === "commit" || kind === "branch"}
+				<div
+					class="code"
+					{@attach editor.diffView.attach}
+					{@attach editor.menu.code}
+				></div>
+				{#if editor.diffProblem}
+					<p class="note">{editor.diffProblem}</p>
+				{/if}
+			{/if}
+			<MarkdownPane {editor} />
+			<ImagePane {editor} />
+			<ArtifactPane
+				artifact={editor.artifact}
+				fetch={editor.fetchImage}
+				zoom={editor.zoom}
+			/>
+			{#if editor.active === undefined}
+				<p class="note">
+					No file is open. Pick one in the files panel, or use Go to file.
+				</p>
+			{:else if kind === "report" &&
+				editor.report.loaded &&
+				editor.report.text === undefined}
+				<p class="note">No review for this worktree.</p>
+			{:else if reason && kind === "file" && editor.read.current !== "image"}
+				<p class="note">{unreadable[reason]}</p>
+			{/if}
+		</div>
+		<SplitPane {editor} />
+	</div>
 	<AnnotationComposer annotations={editor.annotations} />
 </div>
 
@@ -97,12 +95,27 @@ const showsText = $derived(
 	flex-direction: column;
 	height: 100%;
 	min-height: 0;
-	/* The merge view drops its side panes when the panel is narrow. */
-	container-type: inline-size;
 }
 
 .header {
 	height: 100%;
+}
+
+/* The tabs' file, and the one beside it when the panel is split. */
+.sides {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	/* The merge view drops its side panes when its half is narrow. */
+	container-type: inline-size;
 }
 
 .code {

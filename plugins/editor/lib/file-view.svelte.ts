@@ -14,7 +14,6 @@ import {
 } from "./code-editor.svelte.ts";
 import { editorJumpText } from "./editor-jump-text.svelte.ts";
 import type { EditorSettings } from "./editor-options.ts";
-import { scrollMarks } from "./scroll-marks.svelte.ts";
 import type { TextDoc } from "./text-doc.svelte.ts";
 import type { VimHost } from "./vim.svelte.ts";
 
@@ -137,9 +136,7 @@ export const createFileView = (
 						effects: [...settingsEffects(current(), left.state), left.scroll],
 					});
 				} else {
-					on.setState(
-						codeState(doc, current(), { extra: [scrollMarks, extra()] }),
-					);
+					on.setState(codeState(doc, current(), { extra: extra() }));
 				}
 				following = follow(on, doc);
 				shownPath = path;

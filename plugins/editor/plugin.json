@@ -265,6 +265,24 @@
 			{
 				"id": "editor.search.ignored",
 				"overlay": "editor.search"
+			},
+			{
+				"id": "editor.splitRight",
+				"title": "Split editor: show this file beside the tabs",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.closeSplit",
+				"title": "Close the editor split",
+				"category": "Editor",
+				"panel": "editor"
+			},
+			{
+				"id": "editor.focusOtherSide",
+				"title": "Focus the other side of the editor split",
+				"category": "Editor",
+				"panel": "editor"
 			}
 		],
 		"keybindings": [
@@ -621,6 +639,13 @@
 			},
 			{
 				"menu": "editor.tab",
+				"command": "editor.splitRight",
+				"title": "Split right",
+				"when": "editor.tabFile",
+				"group": "keep"
+			},
+			{
+				"menu": "editor.tab",
 				"command": "editor.copyPath",
 				"title": "Copy path",
 				"when": "editor.tabFile",
@@ -700,6 +725,40 @@
 							"title": "Ligatures",
 							"description": "Join character pairs such as => into one glyph, where the font has them.",
 							"default": false
+						},
+						"editor.fontWeight": {
+							"type": "choice",
+							"title": "Font weight",
+							"description": "How heavy the letters are, where the font has that weight.",
+							"default": "400",
+							"options": [
+								{
+									"value": "300",
+									"label": "Light"
+								},
+								{
+									"value": "400",
+									"label": "Regular"
+								},
+								{
+									"value": "500",
+									"label": "Medium"
+								},
+								{
+									"value": "600",
+									"label": "Semibold"
+								}
+							]
+						},
+						"editor.letterSpacing": {
+							"type": "number",
+							"title": "Letter spacing",
+							"description": "Room added between letters.",
+							"default": 0,
+							"min": -1,
+							"max": 3,
+							"step": 0.1,
+							"unit": "px"
 						}
 					}
 				},
@@ -840,6 +899,53 @@
 							"type": "boolean",
 							"title": "Scroll past the last line",
 							"default": false
+						},
+						"editor.foldArrows": {
+							"type": "choice",
+							"title": "Fold arrows",
+							"description": "When the arrows that fold a block show beside the line numbers. A folded block's arrow always shows.",
+							"default": "hover",
+							"options": [
+								{
+									"value": "hover",
+									"label": "With the pointer over the gutter"
+								},
+								{
+									"value": "always",
+									"label": "Always"
+								},
+								{
+									"value": "off",
+									"label": "Never"
+								}
+							]
+						},
+						"editor.matchBrackets": {
+							"type": "boolean",
+							"title": "Mark matching brackets",
+							"description": "Marks the bracket that pairs with the one at the cursor.",
+							"default": true
+						},
+						"editor.selectionMatches": {
+							"type": "boolean",
+							"title": "Mark other occurrences",
+							"description": "Marks the other places the selected text occurs.",
+							"default": true
+						},
+						"editor.ruler": {
+							"type": "number",
+							"title": "Ruler",
+							"description": "A thin line after this many letters. 0 shows none.",
+							"default": 0,
+							"min": 0,
+							"max": 200,
+							"step": 10
+						},
+						"editor.scrollMarks": {
+							"type": "boolean",
+							"title": "Scroll marks",
+							"description": "Marks beside the scrollbar where search matches, annotations and a diff's changes are.",
+							"default": true
 						}
 					}
 				},
@@ -888,6 +994,16 @@
 									"label": "Underline"
 								}
 							]
+						},
+						"editor.cursorWidth": {
+							"type": "number",
+							"title": "Cursor width",
+							"description": "How wide the line cursor is.",
+							"default": 2,
+							"min": 1,
+							"max": 4,
+							"step": 1,
+							"unit": "px"
 						},
 						"editor.cursorBlinking": {
 							"type": "choice",
