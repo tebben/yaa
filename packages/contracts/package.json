@@ -40,6 +40,7 @@
 		"./errors": "./errors.ts",
 		"./port-pair": "./port-pair.ts",
 		"./agent-events": "./agent-events.ts",
+		"./prompt-parts": "./prompt-parts.ts",
 		"./agent-context": "./agent-context.ts",
 		"./projects": "./projects.ts",
 		"./views": "./views.ts",

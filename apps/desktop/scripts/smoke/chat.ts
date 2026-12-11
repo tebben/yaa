@@ -29,7 +29,9 @@ export const NEXT_ATTENTION: Key = {
 	modifiers: ALT,
 };
 
-export const CHAT = `(${DOCK}).querySelector('textarea[aria-label="Prompt"]')`;
+export const CHAT = `(${DOCK}).querySelector('[aria-label="Prompt"]')`;
+// The prompt's text: the editor's lines, an empty one holding a line break.
+export const CHAT_TEXT = `[...${CHAT}.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\\n")`;
 
 // Waits for a provider row in the new-chat picker to become ready and clicks it.
 export const startAgent = async (page: Connection, name: string) => {
@@ -47,7 +49,7 @@ export const playFakeTurn = async (page: Connection) => {
 	await press(page, { ...ENTER, modifiers: 8 });
 	await press(page, { ...ENTER, modifiers: 8 });
 	await press(page, ENTER);
-	await waitFor(page, `${CHAT}.value === "\\n\\n"`);
+	await waitFor(page, `${CHAT_TEXT} === "\\n\\n"`);
 	await type(page, "Make the greeting friendlier");
 	await press(page, ENTER);
 	await waitFor(page, `${FOOTER}.textContent.includes("Needs attention")`);
@@ -77,7 +79,7 @@ export const readMarkdownTurn = async (page: Connection, repo: string) => {
 	await type(page, "/mark");
 	await waitFor(page, `(${DOCK}).querySelector('[role="option"]')`);
 	await press(page, ENTER);
-	await waitFor(page, `${CHAT}.value === "/markdown "`);
+	await waitFor(page, `${CHAT_TEXT} === "/markdown "`);
 	// A quick return must not leave the command context in the other panel.
 	await evaluate(
 		page,
@@ -89,9 +91,9 @@ export const readMarkdownTurn = async (page: Connection, repo: string) => {
 	);
 	await press(page, { ...ENTER, modifiers: 8 });
 	await press(page, { ...ENTER, modifiers: 8 });
-	await waitFor(page, `${CHAT}.value === "/markdown \\n\\n"`);
+	await waitFor(page, `${CHAT_TEXT} === "/markdown \\n\\n"`);
 	await press(page, ENTER);
-	await waitFor(page, `${CHAT}.value === ""`);
+	await waitFor(page, `${CHAT_TEXT} === ""`);
 	await waitFor(page, `(${DOCK}).querySelector("pre code span[style]")`);
 	await waitFor(page, SETTLED);
 	await waitFor(

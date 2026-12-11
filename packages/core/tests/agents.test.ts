@@ -8,6 +8,7 @@ import {
 } from "@agentclientprotocol/sdk/unstable";
 import type { AgentEvent, SessionEvent } from "@yaa/contracts/agent-events";
 import { createLogger } from "@yaa/contracts/log";
+import { ATTACHMENT_MARK } from "@yaa/contracts/prompt-parts";
 import type { ProviderStatus } from "@yaa/contracts/providers";
 import { connectFakeAgent } from "@yaa/fake-agent";
 import { describe, expect, it } from "vitest";
@@ -557,6 +558,21 @@ describe("promptContent", () => {
 			{ type: "image", mimeType: "image/png", data: "AA==" },
 		]);
 		expect(sent).toEqual([file, { type: "image", name: "shot.png" }]);
+	});
+
+	it("puts each attachment where the text marks it", () => {
+		const { blocks } = promptContent(
+			`see ${ATTACHMENT_MARK} and ${ATTACHMENT_MARK}`,
+			[file, image],
+			{ images: true },
+		);
+		expect(blocks.map(({ type }) => type)).toEqual([
+			"text",
+			"resource_link",
+			"text",
+			"image",
+		]);
+		expect(blocks[2]).toEqual({ type: "text", text: " and " });
 	});
 
 	it("sends an issue as text and keeps no description of it", () => {

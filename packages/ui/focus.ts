@@ -34,6 +34,7 @@ export {
 	isSlider,
 	isTextEntry,
 	isTextField,
+	PARKABLE_CONTENT,
 	park,
 	unpark,
 	watchParked,

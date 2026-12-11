@@ -140,7 +140,8 @@ export const stopReason = z.enum([
 
 // What a prompt carries besides its text: a file on this machine, which the
 // agent reads itself, an image sent with the prompt, in base64, or an issue,
-// sent as text (docs/spec/04-connectors.md).
+// sent as text (docs/spec/04-connectors.md). The prompt's text marks where
+// each sits (`prompt-parts.ts`).
 export const promptAttachment = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("file"), path: z.string() }),
 	z.object({
