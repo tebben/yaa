@@ -18,6 +18,7 @@ import { nodeLaunch } from "./agents/agent-launch.ts";
 import { startAgentOn } from "./agents/agent-process.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
 import { createOneShot } from "./agents/one-shot.ts";
+import { createProviderStatuses } from "./agents/provider-statuses.ts";
 import { createScratchAgents } from "./agents/scratch-agents.ts";
 import { createAnnotations } from "./annotations/annotations.ts";
 import { createArtifactStore } from "./artifacts/artifact-store.ts";
@@ -319,8 +320,21 @@ export const startCore = ({
 		// The scratch folder is the app's own, on this machine.
 		start: startAgentOn(() => localMachine),
 	});
+	// Checks run once a client or startup asks, after `plugins` and `server`
+	// exist.
+	const providerStatuses = createProviderStatuses({
+		providers: () =>
+			plugins.plugins.flatMap((plugin) =>
+				plugin.contributes.providers.map(({ id }) => id),
+			),
+		check: (provider, host) => plugins.providerStatus(provider, host),
+		changed: (host) =>
+			server.emit("providers.changed", host === undefined ? {} : { host }),
+		log,
+	});
+	// Settings checks this machine's agent anew.
 	const agentInspector = createAgentInspector({
-		status: (provider) => plugins.providerStatus(provider),
+		status: (provider) => providerStatuses.check(provider, undefined),
 		login: (provider) => plugins.login(provider),
 		agents: scratchAgents,
 	});
@@ -493,9 +507,19 @@ export const startCore = ({
 				return { programs: programsOn(host), files: machines.ssh(host).files };
 			}),
 		},
-		onLost: () => server.emit("plugins.reset", {}),
+		onLost: () => {
+			server.emit("plugins.reset", {});
+			providerStatuses.refreshAll();
+		},
 	});
 	process.on("exit", plugins.shutdown);
+	plugins.onManifestsChanged(providerStatuses.refreshAll);
+	machines.onChange((host) =>
+		providerStatuses.hostChanged(
+			host,
+			machines.ssh(host).connection().state === "connected",
+		),
+	);
 	// An agent's turn may have pushed, opened or merged a request or written on
 	// an issue, which only polling would show; what the worktree's project
 	// shows from its connectors is read again at once.
@@ -759,6 +783,7 @@ export const startCore = ({
 		artifacts,
 		updates,
 		connectors,
+		providerStatuses,
 		agentInspector,
 		annotations,
 		reviews,
@@ -810,6 +835,8 @@ export const startCore = ({
 			pushed: (worktree) => void refreshConnectors(worktree),
 		}),
 	});
+	// The agents on this machine are known before a chat asks.
+	providerStatuses.refresh(undefined);
 	log.info("core started", { pid: process.pid, dataDir });
 
 	return {

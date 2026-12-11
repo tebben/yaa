@@ -56,7 +56,11 @@ import type {
 	RequestName,
 	ResultOut,
 } from "@yaa/contracts/protocol";
-import type { AgentReport, ProviderStatus } from "@yaa/contracts/providers";
+import type {
+	AgentReport,
+	ProviderStatus,
+	ProviderStatuses,
+} from "@yaa/contracts/providers";
 import type {
 	PublishPlan,
 	PublishVerdict,
@@ -332,8 +336,19 @@ export type PanelAgents = {
 	// its plugin asset URL.
 	providers(): Promise<readonly PluginProvider[]>;
 	// Whether a chat can start with the provider on the machine the worktree
-	// is on, checked anew on each call.
+	// is on, as core last checked; core checks a machine's agents when it
+	// starts using it, and again after a sign-in, a failed start or a plugin
+	// reload.
 	status(provider: string): Promise<ProviderStatus>;
+	// Checks the provider anew; `watchStatuses` listeners hear of it too.
+	check(provider: string): Promise<ProviderStatus>;
+	// Calls the listener with what core knows of every provider on the
+	// worktree's machine, without waiting for a check, and after each change.
+	// `failed` is called when it cannot be read.
+	watchStatuses(
+		listener: (statuses: ProviderStatuses) => void,
+		failed: (reason: unknown) => void,
+	): Disposable;
 	// Opens a probe session to check connection and list the provider's models.
 	inspect(provider: string): Promise<AgentReport>;
 	// Calls the listener first with every session, oldest first, and the

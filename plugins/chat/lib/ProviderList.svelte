@@ -1,15 +1,15 @@
 <script lang="ts">
+import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 import X from "@lucide/svelte/icons/x";
-import { Button, IconButton } from "@yaa/ui";
-import { onMount } from "svelte";
+import { Button, Icon, IconButton } from "@yaa/ui";
 import ProviderRow from "./ProviderRow.svelte";
 import type { ProviderPicker } from "./provider-picker.svelte.ts";
 import type { Providers } from "./providers.svelte.ts";
 
-// A menu-styled card of agent providers: arrow or J/K keys move through rows,
-// Enter or click starts a ready agent, signs in a signed-out one, or re-checks
-// a missing one.
+// A menu-styled card of the installed agents, as core last checked them:
+// arrow or J/K keys move through rows, Enter or click starts a ready agent or
+// signs in a signed-out one. Checking again keeps the rows as they are.
 let {
 	providers,
 	picker,
@@ -19,6 +19,7 @@ let {
 	hasChats,
 	onsignin,
 	onback,
+	onsettings,
 }: {
 	providers: Providers;
 	picker: ProviderPicker;
@@ -28,6 +29,7 @@ let {
 	hasChats: boolean;
 	onsignin: (provider: string) => void;
 	onback: () => void;
+	onsettings: () => void;
 } = $props();
 
 const refusedProvider = $derived(
@@ -35,8 +37,6 @@ const refusedProvider = $derived(
 		? undefined
 		: providers.listed.find(({ id }) => id === refused),
 );
-
-onMount(() => providers.checkAll());
 </script>
 
 <section class="card" aria-label="New chat">
@@ -47,6 +47,7 @@ onMount(() => providers.checkAll());
 				icon={RefreshCw}
 				label="Check agents again"
 				disabled={providers.anyChecking || starting !== undefined}
+				spinning={providers.anyChecking}
 				onclick={() => providers.checkAll()}
 			/>
 			{#if hasChats}
@@ -60,13 +61,13 @@ onMount(() => providers.checkAll());
 		</div>
 	</header>
 	<ul class="list" aria-label="Choose an agent" {@attach picker.attach}>
-		{#each providers.listed as provider, index (provider.id)}
+		{#each providers.installed as provider, index (provider.id)}
 			{@const isStarting = starting === provider.id}
 			<li>
 				<ProviderRow
 					{provider}
 					status={providers.status(provider.id)}
-					checking={providers.checking(provider.id)}
+					isDefault={providers.defaultAgent === provider.id}
 					starting={isStarting}
 					selected={index === picker.selected}
 					dim={starting !== undefined && !isStarting}
@@ -76,7 +77,16 @@ onMount(() => providers.checkAll());
 				/>
 			</li>
 		{:else}
-			<li class="empty">No agent provider is installed.</li>
+			{#if providers.loading}
+				<li class="note" role="status">
+					<Icon icon={LoaderCircle} spin />Checking agents…
+				</li>
+			{:else}
+				<li class="empty">
+					<p>No agent is installed.</p>
+					<Button onclick={onsettings}>Open agent settings</Button>
+				</li>
+			{/if}
 		{/each}
 	</ul>
 	{#if failure}
@@ -134,7 +144,24 @@ h2 {
 	padding: var(--spacing-1);
 }
 
+.note {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-2_5);
+	padding: var(--spacing-1_5) var(--spacing-2);
+	color: var(--color-text-muted);
+}
+
+.note :global(svg) {
+	width: var(--spacing-4);
+	height: var(--spacing-4);
+}
+
 .empty {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--spacing-2);
 	padding: var(--spacing-2);
 	color: var(--color-text-muted);
 }

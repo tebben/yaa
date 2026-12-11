@@ -187,12 +187,22 @@ export const createChatPanel = (panel: PanelContext) => {
 		}
 	};
 
-	const newChat = () => {
+	// Asks which agent the new chat is with, the picker showing how a start
+	// goes.
+	const newChatWith = () => {
 		const preferred = shown?.provider;
 		failure = undefined;
 		historyOpen = false;
 		asking = true;
 		picker.open(preferred);
+	};
+	// Starts with the project's default agent or the only one ready, without
+	// asking; else asks. Only ever on the user's request, so an empty worktree
+	// starts no agent by being opened.
+	const newChat = () => {
+		const agent = providers.direct;
+		newChatWith();
+		if (agent !== undefined) void start(agent);
 	};
 
 	const back = () => {
@@ -262,10 +272,13 @@ export const createChatPanel = (panel: PanelContext) => {
 
 	registerCommands(panel.commands, {
 		"chat.new": newChat,
+		"chat.newWith": newChatWith,
 		"chat.switch": () => {
 			historyOpen = true;
 		},
-		"chat.compose": () => composer.focus(),
+		// In a worktree without chats, writing starts one.
+		"chat.compose": () =>
+			sessions.read && sessions.all.length === 0 ? newChat() : composer.focus(),
 		"chat.slash": () => composer.slash(),
 		"chat.attach": () => void composer.pickFiles(),
 		"chat.restart": restart,
@@ -369,6 +382,7 @@ export const createChatPanel = (panel: PanelContext) => {
 		},
 		newChat,
 		back,
+		openAgentSettings: () => panel.openSettings("agents"),
 		stop() {
 			if (shown) panel.agents.cancel(shown.id).catch(failed);
 		},

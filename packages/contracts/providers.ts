@@ -161,6 +161,33 @@ export const providerStatus = z.discriminatedUnion("state", [
 	}),
 ]);
 
+// What core knows of a provider on one machine: its status as last checked,
+// left out until a check ends, and whether a check is running.
+export const providerCheck = z.object({
+	provider: z.string(),
+	status: providerStatus.optional(),
+	checking: z.boolean(),
+});
+
+// What core knows of each provider on a worktree's machine, in the order the
+// plugins contribute them, and the agent the worktree's project starts new
+// chats with, if it names one that is contributed.
+export const providerStatuses = z.object({
+	providers: z.array(providerCheck),
+	defaultAgent: z.string().optional(),
+});
+
+// Where a project's config names the agent its new chats start with.
+export const DEFAULT_AGENT_KEY = "agent.default";
+
+// The agent a project's config names for its new chats, if any.
+export const readDefaultAgent = (
+	config: Readonly<Record<string, unknown>>,
+): string | undefined => {
+	const value = config[DEFAULT_AGENT_KEY];
+	return typeof value === "string" && value !== "" ? value : undefined;
+};
+
 // An agent as the settings screen shows it: whether a session opens with it,
 // and the models it then offers.
 export const agentReport = z.discriminatedUnion("state", [
@@ -190,6 +217,8 @@ export type Detection = z.infer<typeof detection>;
 export type AuthStatus = z.infer<typeof authStatus>;
 export type AgentSpawn = z.infer<typeof agentSpawn>;
 export type ProviderStatus = z.infer<typeof providerStatus>;
+export type ProviderCheck = z.infer<typeof providerCheck>;
+export type ProviderStatuses = z.infer<typeof providerStatuses>;
 export type ContextLevel = z.infer<typeof contextLevel>;
 export type DiscoveredItem = z.infer<typeof discoveredItem>;
 export type Discovery = z.infer<typeof discovery>;

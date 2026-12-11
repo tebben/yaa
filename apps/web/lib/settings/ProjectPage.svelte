@@ -12,9 +12,11 @@ import type { ProjectConnectors } from "../overview/index.ts";
 import type { AgentsController } from "./agents.svelte.ts";
 import type { GeneratedDefault } from "./generated-defaults.ts";
 import ProjectBranchNaming from "./ProjectBranchNaming.svelte";
+import ProjectDefaultAgent from "./ProjectDefaultAgent.svelte";
 import ProjectIssueDrafting from "./ProjectIssueDrafting.svelte";
 
-// What one project chooses for itself: where its issues are, how its
+// What one project chooses for itself: the agent its new chats start with,
+// where its issues are, how its
 // pull or merge requests are merged and against which branch, whether
 // worktrees from issues auto-generate branch names, and how New issue drafts
 // (docs/spec/04-connectors.md).
@@ -69,6 +71,12 @@ const targets = $derived<Option[]>([
 {/snippet}
 
 {#if choices}
+	<ProjectDefaultAgent
+		{project}
+		{connectors}
+		{agents}
+		chosen={choices.defaultAgent}
+	/>
 	<section class="flex flex-col gap-2">
 		<h2 class="px-3 font-medium text-text">Issues</h2>
 		<div class="divide-y divide-border rounded-panel bg-menu">
