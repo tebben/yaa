@@ -1,5 +1,6 @@
 import {
 	type Extension,
+	Facet,
 	RangeSetBuilder,
 	StateEffect,
 } from "@codemirror/state";
@@ -23,12 +24,18 @@ import { kindColors, kinds, type TokenKind } from "@yaa/syntax/token-kind";
 // and an edit drops those from its first line on. Brackets outside strings and
 // comments are marked by how deep they nest, for colouring them in pairs.
 
+// A stretch of one line and the class that colours it.
+export interface Span {
+	from: number;
+	to: number;
+	className: string;
+}
+
+const markOf = (className: string) => Decoration.mark({ class: className });
+
 // Plain text takes the editor's own colour.
-const marks = new Map<TokenKind, Decoration>(
-	kinds
-		.filter((kind) => kind !== "text")
-		.map((kind) => [kind, Decoration.mark({ class: `yaa-tok-${kind}` })]),
-);
+const kindClass = (kind: TokenKind) =>
+	kind === "text" ? undefined : `yaa-tok-${kind}`;
 
 // Each kind's colour, from the app's tokens.
 const highlightTheme = EditorView.baseTheme(
@@ -42,8 +49,14 @@ const highlightTheme = EditorView.baseTheme(
 
 // How many colours bracket pairs cycle through.
 const BRACKET_COLORS = 3;
-const brackets = Array.from({ length: BRACKET_COLORS }, (_, index) =>
-	Decoration.mark({ class: `yaa-bracket-${index}` }),
+const bracketClass = (depth: number) => `yaa-bracket-${depth % BRACKET_COLORS}`;
+const marks = new Map(
+	[
+		...kinds.flatMap((kind) => kindClass(kind) ?? []),
+		...Array.from({ length: BRACKET_COLORS }, (_, depth) =>
+			bracketClass(depth),
+		),
+	].map((className) => [className, markOf(className)]),
 );
 const OPENING = "([{";
 const CLOSING = ")]}";
@@ -55,9 +68,21 @@ const read = StateEffect.define<null>();
 // its turn; the rest follows.
 const BUDGET_MS = 15;
 
-export const highlighting = (grammar: string): Extension => [
-	highlightTheme,
-	ViewPlugin.fromClass(
+interface Highlighter {
+	// A line's colours, once the lines above it are read.
+	spans(number: number): Span[] | undefined;
+}
+
+// The highlighting of an editor, for what draws lines outside the text.
+const highlighters = Facet.define<ViewPlugin<Highlighter>>();
+
+export const lineSpans = (view: EditorView, number: number): Span[] =>
+	view.state
+		.facet(highlighters)
+		.flatMap((plugin) => view.plugin(plugin)?.spans(number) ?? []);
+
+export const highlighting = (grammar: string): Extension => {
+	const plugin: ViewPlugin<Highlighter> = ViewPlugin.fromClass(
 		class {
 			decorations: DecorationSet = Decoration.none;
 			private tokenizer: LineTokenizer | undefined;
@@ -125,42 +150,66 @@ export const highlighting = (grammar: string): Extension => [
 						this.again();
 						break;
 					}
-					const line = doc.line(number);
-					const { tokens, end } = tokenizer.tokenize(
-						line.text,
-						this.ends[number - 2] ?? tokenizer.start,
-					);
-					this.ends[number - 1] = end;
-					let depth = this.depths[number - 2] ?? 0;
-					tokens.forEach(({ startIndex, kind }, index) => {
-						const mark = marks.get(kind);
-						const until = tokens[index + 1]?.startIndex ?? line.length;
-						const shown = number >= from;
-						if (shown && mark !== undefined && until > startIndex) {
-							builder.add(line.from + startIndex, line.from + until, mark);
+					for (const { from: start, to: end, className } of this.readLine(
+						number,
+					)) {
+						const mark = marks.get(className);
+						if (number >= from && mark !== undefined) {
+							const line = doc.line(number);
+							builder.add(line.from + start, line.from + end, mark);
 						}
-						if (kind === "string" || kind === "comment") return;
-						for (let at = startIndex; at < until; at += 1) {
-							const char = line.text[at] ?? "";
-							const opens = OPENING.includes(char);
-							if (!opens && !CLOSING.includes(char)) continue;
-							if (!opens) depth = Math.max(depth - 1, 0);
-							const bracket = brackets[depth % BRACKET_COLORS];
-							if (shown && bracket !== undefined) {
-								builder.add(line.from + at, line.from + at + 1, bracket);
-							}
-							if (opens) depth += 1;
-						}
-					});
-					this.depths[number - 1] = depth;
+					}
 				}
 				return builder.finish();
+			}
+
+			// Reads one line from where the line before it ended.
+			private readLine(number: number): Span[] {
+				const { tokenizer, view } = this;
+				if (tokenizer === undefined) return [];
+				const { text } = view.state.doc.line(number);
+				const { tokens, end } = tokenizer.tokenize(
+					text,
+					this.ends[number - 2] ?? tokenizer.start,
+				);
+				this.ends[number - 1] = end;
+				let depth = this.depths[number - 2] ?? 0;
+				const spans: Span[] = [];
+				tokens.forEach(({ startIndex, kind }, index) => {
+					const className = kindClass(kind);
+					const until = tokens[index + 1]?.startIndex ?? text.length;
+					if (className !== undefined && until > startIndex) {
+						spans.push({ from: startIndex, to: until, className });
+					}
+					if (kind === "string" || kind === "comment") return;
+					for (let at = startIndex; at < until; at += 1) {
+						const char = text[at] ?? "";
+						const opens = OPENING.includes(char);
+						if (!opens && !CLOSING.includes(char)) continue;
+						if (!opens) depth = Math.max(depth - 1, 0);
+						spans.push({
+							from: at,
+							to: at + 1,
+							className: bracketClass(depth),
+						});
+						if (opens) depth += 1;
+					}
+				});
+				this.depths[number - 1] = depth;
+				return spans;
+			}
+
+			spans(number: number) {
+				return number - 1 <= this.ends.length
+					? this.readLine(number)
+					: undefined;
 			}
 
 			destroy() {
 				this.gone = true;
 			}
 		},
-		{ decorations: (plugin) => plugin.decorations },
-	),
-];
+		{ decorations: (value) => value.decorations },
+	);
+	return [highlightTheme, plugin, highlighters.of(plugin)];
+};

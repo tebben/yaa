@@ -43,7 +43,7 @@ export const isTextField = (element: Element | null) =>
 	takesText(element) && !isParked(element);
 
 // Anything keys type into now: a field being edited, or an editor that takes
-// text through the EditContext API, such as Monaco.
+// text through the EditContext API, such as the code editor.
 export const isTextEntry = (element: Element | null) =>
 	isTextField(element) ||
 	(element instanceof HTMLElement &&

@@ -129,6 +129,51 @@ const indentGuides = ViewPlugin.fromClass(
 	{ decorations: (plugin) => plugin.decorations },
 );
 
+// The widest indentation a wrapped line keeps, so deep code still has room.
+const MAX_HANG = 40;
+
+const hang = (columns: number) =>
+	Decoration.line({
+		class: "yaa-hang",
+		attributes: { style: `--yaa-hang: ${columns}` },
+	});
+
+// The rest of a wrapped line starts under its first letter, not at the edge.
+const wrapIndent = ViewPlugin.fromClass(
+	class {
+		decorations: DecorationSet;
+
+		constructor(view: EditorView) {
+			this.decorations = this.build(view);
+		}
+
+		update(update: ViewUpdate) {
+			if (
+				update.docChanged ||
+				update.viewportChanged ||
+				update.startState.tabSize !== update.state.tabSize
+			) {
+				this.decorations = this.build(update.view);
+			}
+		}
+
+		build(view: EditorView) {
+			const { doc, tabSize } = view.state;
+			const builder = new RangeSetBuilder<Decoration>();
+			for (const { from, to } of view.visibleRanges) {
+				for (let pos = from; pos <= to; ) {
+					const line = doc.lineAt(pos);
+					const columns = Math.min(indentColumns(line.text, tabSize), MAX_HANG);
+					if (columns > 0) builder.add(line.from, line.from, hang(columns));
+					pos = line.to + 1;
+				}
+			}
+			return builder.finish();
+		}
+	},
+	{ decorations: (plugin) => plugin.decorations },
+);
+
 const space = Decoration.mark({ class: "cm-highlightSpace" });
 const tab = Decoration.mark({ class: "cm-highlightTab" });
 
@@ -270,7 +315,7 @@ export const settingsLook = (settings: EditorSettings): Extension => {
 			].join(" "),
 		}),
 		drawSelection({ cursorBlinkRate: blinking === "solid" ? 0 : 1200 }),
-		wrap === "off" ? [] : EditorView.lineWrapping,
+		wrap === "off" ? [] : [EditorView.lineWrapping, wrapIndent],
 		numbers(settings["editor.lineNumbers"]),
 		lineHighlight(settings["editor.renderLineHighlight"]),
 		settings["editor.scrollBeyondLastLine"] ? scrollPastEnd() : [],

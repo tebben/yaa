@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type Theme, themes } from "../themes.ts";
 import { tokenValues } from "../tokens.ts";
 
-// What Monaco takes, besides CSS.
+// What code that reads a colour outside CSS, such as the terminal, takes.
 const COLOUR = /^(?:#[0-9a-f]{6}|rgba\(\d+, \d+, \d+, [\d.]+\))$/;
 
 // The tokens a theme has to set: the file icons' are for light themes only,

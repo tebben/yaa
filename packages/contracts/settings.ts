@@ -362,7 +362,7 @@ export const coreSettings = {
 		],
 	}),
 	// The keys the code editor gives up to the app while it has focus; every
-	// other key goes to Monaco and its vim keys.
+	// other key goes to the editor and its vim keys.
 	"keyboard.editorAppKeys": listSetting({
 		title: "Keys the editor gives up",
 		description:

@@ -14,6 +14,11 @@
 	background-size: calc(var(--yaa-guides) * var(--yaa-indent)) 100%;
 }
 
+/* The guides start at the line's edge, not where its wrapped rest does. */
+.cm-line.yaa-guides.yaa-hang {
+	background-position-x: calc(var(--yaa-hang) * -1ch);
+}
+
 /* Bracket pairs take turns at three colours by how deep they nest. */
 .yaa-bracket-colors .yaa-bracket-0 {
 	color: var(--color-syntax-number);

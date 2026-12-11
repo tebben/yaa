@@ -2,7 +2,7 @@
 
 Status: decided, 2026-11-28.
 
-Context: plugins could only contribute panels. Text search is a window popup (`docs/plan.md` M3 step 8) drawn by the editor plugin, which owns Monaco. A separate search plugin would need another Monaco bundle or plugin services, which do not exist yet.
+Context: plugins could only contribute panels. Text search is a window popup (`docs/plan.md` M3 step 8) drawn by the editor plugin, which owns the code editor. A separate search plugin would need another editor bundle or plugin services, which do not exist yet.
 
 Decision:
 - A plugin contributes **overlays** as it does panels: a manifest entry, a component in its UI module and commands that name it. The app opens one at a time, draws the dimmed backdrop and frame, catches the component's errors and gives focus back on close.

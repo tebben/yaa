@@ -27,6 +27,11 @@ export const editorTheme = EditorView.theme({
 		caretColor: "var(--color-accent)",
 	},
 	".cm-line": { padding: "0 var(--spacing-3) 0 var(--spacing-1)" },
+	// A wrapped line keeps its indentation (`wrapIndent`).
+	".cm-line.yaa-hang": {
+		paddingLeft: "calc(var(--spacing-1) + var(--yaa-hang) * 1ch)",
+		textIndent: "calc(var(--yaa-hang) * -1ch)",
+	},
 	".cm-gutters": {
 		border: "none",
 		background: "var(--color-surface)",
@@ -113,7 +118,7 @@ export const editorTheme = EditorView.theme({
 		color: "var(--color-text-muted)",
 	},
 	".cm-highlightSpace": {
-		backgroundImage: `radial-gradient(circle at 50% 55%, ${soft("text-muted", 60)} 18%, transparent 20%)`,
+		backgroundImage: `radial-gradient(circle at 50% 55%, ${soft("text-muted", 50)} 1px, transparent 1.5px)`,
 	},
 	".cm-highlightTab": {
 		backgroundImage: `linear-gradient(90deg, transparent 15%, ${soft("text-muted", 55)} 15%, ${soft("text-muted", 55)} 85%, transparent 85%)`,

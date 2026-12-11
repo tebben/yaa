@@ -6,7 +6,7 @@ Context: annotations (M3 step 7) are drawn in the editor and in diffs, listed in
 
 Decision:
 - Core stores annotations per worktree and re-anchors them with pure functions. Plugins read and change them through the plugin API.
-- The editor plugin draws them, since it owns Monaco.
+- The editor plugin draws them, since it owns the code editor.
 - Which chat of a worktree is active is state core holds, so any view can send to it.
 
 Rejected: an annotations plugin, which first needs an editor extension point and plugin services, both only for built-in code today.
