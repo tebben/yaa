@@ -18,7 +18,7 @@ import {
 	SHAFT_X,
 } from "./field.ts";
 import type { Game } from "./game.svelte.ts";
-import type { Effect } from "./sound.svelte.ts";
+import { type Effect, moveSound } from "./sound.svelte.ts";
 import {
 	type Boost,
 	type Builder,
@@ -192,14 +192,8 @@ export class Tower implements Game {
 		yap.setWorld(this.world());
 		for (const event of yap.update(dt, input)) {
 			if (event.kind === "wallJump") this.wallJumps++;
-			if (
-				event.kind === "jump" ||
-				event.kind === "airJump" ||
-				event.kind === "wallJump" ||
-				event.kind === "dash"
-			) {
-				sound(event.kind);
-			}
+			const effect = moveSound(event);
+			if (effect !== undefined) sound(effect);
 		}
 		if (this.state === "ready") {
 			if (m.grounded) return;

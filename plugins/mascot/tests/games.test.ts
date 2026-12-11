@@ -4,12 +4,18 @@ import {
 	ago,
 	BOARD_SIZE,
 	board,
+	bottomOf,
 	build,
 	builder,
+	dig,
+	digger,
 	type Entry,
 	GROUND,
 	type Ledge,
+	type Rock,
 	readBoards,
+	START_Y,
+	type Thing,
 	TUNE,
 } from "../engine.ts";
 
@@ -72,6 +78,58 @@ describe("the wall-jump tower", () => {
 			some.reduce((sum, ledge) => sum + ledge.x2 - ledge.x1, 0) / some.length;
 		expect(ice(high)).toBeGreaterThan(ice(low));
 		expect(width(high)).toBeLessThan(width(low));
+	});
+});
+
+describe("Drip's cave", () => {
+	const cave = (seed: number, depth: number) => dig(digger(seed), depth);
+	// The rows' depths: every row has a crystal floor or rock.
+	const rows = (things: readonly Thing[]) =>
+		[
+			...new Set(
+				things.flatMap((t) =>
+					t.kind === "crystal" || t.kind === "rock" ? [t.y] : [],
+				),
+			),
+		].sort((a, b) => a - b);
+
+	it("is dug the same from the same seed, and on, not again, as Yap falls", () => {
+		expect(cave(7, 3000)).toEqual(cave(7, 3000));
+		expect(cave(7, 3000)).not.toEqual(cave(8, 3000));
+		const d = digger(7);
+		expect([...dig(d, 1500), ...dig(d, 3000)]).toEqual(cave(7, 3000));
+	});
+
+	it("leaves every gate a gap wide enough to fall through", () => {
+		const things = cave(3, 20000);
+		const rocks = things.filter((t): t is Rock => t.kind === "rock");
+		for (const y of new Set(rocks.map((rock) => rock.y))) {
+			const row = rocks
+				.filter((rock) => rock.y === y)
+				.sort((a, b) => a.x1 - b.x1);
+			if (row.length < 2) continue;
+			const [left, right] = row;
+			expect((right?.x1 ?? 0) - (left?.x2 ?? 0)).toBeGreaterThanOrEqual(32);
+		}
+	});
+
+	it("has a crystal floor at least every fourth row", () => {
+		const things = cave(5, 20000);
+		const crystals = new Set(
+			things.filter((t) => t.kind === "crystal").map((t) => t.y),
+		);
+		let since = 0;
+		for (const y of rows(things)) {
+			since = crystals.has(y) ? 0 : since + 1;
+			expect(since).toBeLessThanOrEqual(3);
+		}
+	});
+
+	it("starts gentle: no spikes or thorns near the top", () => {
+		const early = cave(11, 600).filter((t) => bottomOf(t) < 560);
+		expect(early.some((t) => t.kind === "thorns")).toBe(false);
+		expect(early.some((t) => t.kind === "rock" && t.spikes)).toBe(false);
+		expect(START_Y).toBeLessThan(Math.min(...early.map(bottomOf)));
 	});
 });
 

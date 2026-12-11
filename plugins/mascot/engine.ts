@@ -14,6 +14,14 @@ export {
 export { eyePlaces } from "./lib/eyes.ts";
 export { FORMS } from "./lib/forms.ts";
 export {
+	bottomOf,
+	dig,
+	digger,
+	type Rock,
+	START_Y,
+	type Thing,
+} from "./lib/games/drip-map.ts";
+export {
 	addRun,
 	ago,
 	BOARD_SIZE,

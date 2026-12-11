@@ -3,7 +3,7 @@
 // game, the form to play it as, and its all-time top ten.
 import type { FormId } from "../forms.ts";
 import { INK } from "./art.ts";
-import { FORM_NAMES, FORM_ORDER, type GameInfo } from "./catalog.svelte.ts";
+import { FORM_NAMES, type GameInfo } from "./catalog.svelte.ts";
 import { drawText, LINE, measure, wrap } from "./font.svelte.ts";
 import { panel } from "./panel.svelte.ts";
 import { ago, BOARD_SIZE, type Entry } from "./scores.ts";
@@ -160,7 +160,7 @@ export const drawMenu = (c: CanvasRenderingContext2D, view: MenuView) => {
 	}
 	drawText(c, "PLAY AS", 178, 156, INK.text);
 	let fx = 226;
-	for (const form of FORM_ORDER) {
+	for (const form of game.forms) {
 		const label = FORM_NAMES[form].toUpperCase();
 		const on = form === view.form;
 		panel(

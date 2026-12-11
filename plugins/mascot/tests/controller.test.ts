@@ -165,6 +165,17 @@ describe("the controller", () => {
 		expect(tapped.y).toBe(world.floor);
 	});
 
+	it("cannot drop through a solid platform", () => {
+		const rock: World = {
+			...world,
+			platforms: [{ x1: 100, x2: 160, y: 170, solid: true }],
+		};
+		const m = mover(130, 170);
+		for (let frame = 0; frame < 60; frame++)
+			step(m, { ...NO_INPUT, dropPressed: frame === 0 }, rock, STEP);
+		expect([m.y, m.grounded]).toEqual([170, true]);
+	});
+
 	it("stops exactly at the window's side", () => {
 		const m = mover(250, world.floor);
 		const { events } = run(m, 120, () => ({ x: 1 }));
