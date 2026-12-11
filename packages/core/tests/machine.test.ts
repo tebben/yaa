@@ -106,11 +106,51 @@ describe("createHostPrograms", () => {
 		return {
 			home,
 			programs: createHostPrograms(
-				{ ...localMachine, host: "box", home, shell: "/bin/sh" },
+				{
+					...localMachine,
+					host: "box",
+					home,
+					shell: "/bin/sh",
+					connect: async () => {},
+				},
 				(path) => localMachine.files.read(path),
 			),
 		};
 	};
+
+	it("reads the PATH once, from the host's shell as an interactive login one", async () => {
+		const home = await mkdtemp(join(tmpdir(), "yaa-host-"));
+		homes.push(home);
+		// A shell that adds to PATH only as an interactive one, as ~/.zshrc does.
+		const shell = join(home, "shell");
+		const calls = join(home, "calls");
+		await writeFile(
+			shell,
+			`#!/bin/sh\necho "$1" >> ${calls}\n[ "$1" = -ilc ] && PATH="/from-rc:$PATH"\nexec /bin/sh -c "$2"\n`,
+			{ mode: 0o755 },
+		);
+		// The host says its shell only once connected.
+		const machine = {
+			...localMachine,
+			host: "box",
+			home,
+			shell: "/bin/sh",
+			connect: async () => {
+				machine.shell = shell;
+			},
+		};
+		const programs = createHostPrograms(machine, (path) =>
+			localMachine.files.read(path),
+		);
+		const [first, second] = await Promise.all([
+			programs.path(),
+			programs.path(),
+		]);
+		expect(first).toMatch(/^\/from-rc:/);
+		expect(second).toBe(first);
+		expect(await programs.path()).toBe(first);
+		expect(await readFile(calls, "utf8")).toBe("-ilc\n");
+	});
 
 	it("finds and runs a program with the PATH of the login shell", async () => {
 		const { programs } = await host();
