@@ -4,7 +4,7 @@ import type { AgentEvent } from "@yaa/contracts/agent-events";
 import type { Logger } from "@yaa/contracts/log";
 import { type AcpSession, openAcpSession } from "./acp-session.ts";
 import type { AgentLaunch } from "./agent-launch.ts";
-import { type AgentProcess, startAgentProcess } from "./agent-process.ts";
+import type { AgentProcess, StartAgent } from "./agent-process.ts";
 import { UNLISTED } from "./session-context.ts";
 
 export type ScratchAgentsOptions = {
@@ -17,7 +17,7 @@ export type ScratchAgentsOptions = {
 	dir: string;
 	log: Logger;
 	agentLog: Logger;
-	start?: typeof startAgentProcess;
+	start: StartAgent;
 };
 
 type Use = {
@@ -36,7 +36,7 @@ export const createScratchAgents = ({
 	dir,
 	log,
 	agentLog,
-	start = startAgentProcess,
+	start,
 }: ScratchAgentsOptions) => {
 	const running = new Set<AgentProcess>();
 

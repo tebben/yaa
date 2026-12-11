@@ -50,7 +50,11 @@ export const pluginHostProtocol = defineProtocol({
 		// Detects a provider's agent and reads its sign-in state, anew on each
 		// call.
 		"provider.status": {
-			params: z.object({ provider: z.string() }),
+			params: z.object({
+				provider: z.string(),
+				// The SSH host the agent runs on; this machine without it.
+				host: z.string().exactOptional(),
+			}),
 			result: providerStatus,
 		},
 		// How to start the provider's agent for a session in the folder, with
@@ -60,6 +64,8 @@ export const pluginHostProtocol = defineProtocol({
 				provider: z.string(),
 				cwd: z.string(),
 				off: switchedOff,
+				// The SSH host the agent runs on; this machine without it.
+				host: z.string().exactOptional(),
 			}),
 			result: agentSpawn,
 		},
@@ -70,6 +76,8 @@ export const pluginHostProtocol = defineProtocol({
 				provider: z.string(),
 				cwd: z.string(),
 				repository: z.string(),
+				// The SSH host the agent runs on; this machine without it.
+				host: z.string().exactOptional(),
 			}),
 			result: discovery,
 		},
@@ -81,6 +89,8 @@ export const pluginHostProtocol = defineProtocol({
 				session: z.string(),
 				after: z.number(),
 				until: z.number(),
+				// The SSH host the agent runs on; this machine without it.
+				host: z.string().exactOptional(),
 			}),
 			result: requestUsages,
 		},
@@ -171,6 +181,41 @@ export const pluginCoreProtocol = defineProtocol({
 				params: z.unknown(),
 			}),
 			result: connectorCallResult,
+		},
+		// What a plugin asks of the SSH host of a listed project, where a
+		// provider's agent runs (docs/decisions/0119-ssh-projects.md): the path
+		// of a program on its PATH, a program run to its end, a file's bytes in
+		// base64 and a folder's entries; null and none for what is not there. A
+		// leading ~ in a path is the home folder there.
+		"host.find": {
+			params: z.object({ host: z.string(), name: z.string() }),
+			result: z.object({ path: z.string().nullable() }),
+		},
+		"host.run": {
+			params: z.object({
+				host: z.string(),
+				path: z.string(),
+				args: z.array(z.string()),
+				cwd: z.string().exactOptional(),
+				env: z.record(z.string(), z.string()).exactOptional(),
+				input: z.string().exactOptional(),
+				timeoutMs: z.number().exactOptional(),
+			}),
+			result: z.object({
+				code: z.number(),
+				stdout: z.string(),
+				stderr: z.string(),
+			}),
+		},
+		"host.read": {
+			params: z.object({ host: z.string(), path: z.string() }),
+			result: z.object({ base64: z.string().nullable() }),
+		},
+		"host.readDir": {
+			params: z.object({ host: z.string(), path: z.string() }),
+			result: z.object({
+				entries: z.array(z.object({ name: z.string(), folder: z.boolean() })),
+			}),
 		},
 	},
 	events: {},

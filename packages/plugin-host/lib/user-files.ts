@@ -1,8 +1,17 @@
-import { readdir, readFile, stat } from "node:fs/promises";
-import { homedir } from "node:os";
+import {
+	mkdtemp,
+	readdir,
+	readFile,
+	rm,
+	stat,
+	writeFile,
+} from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { PluginContext } from "@yaa/plugin-api";
+import type { DirEntry, PluginContext } from "@yaa/plugin-api";
+
+type UserFiles = PluginContext["userFiles"];
 
 const resolved = (path: string) => {
 	const full =
@@ -18,9 +27,18 @@ const missing = (error: unknown) =>
 	"code" in error &&
 	(error.code === "ENOENT" || error.code === "ENOTDIR");
 
+const rows = (file: string, sql: string) => {
+	const db = new DatabaseSync(file, { readOnly: true });
+	try {
+		return db.prepare(sql).all();
+	} finally {
+		db.close();
+	}
+};
+
 // A plugin's read-only way to files outside the worktrees, such as an
 // agent's own configuration or its database.
-export const createUserFilesApi = (): PluginContext["userFiles"] => ({
+export const createUserFilesApi = (): UserFiles => ({
 	async read(path) {
 		try {
 			return await readFile(resolved(path), "utf8");
@@ -38,13 +56,7 @@ export const createUserFilesApi = (): PluginContext["userFiles"] => ({
 				throw error;
 			},
 		);
-		if (!found) return undefined;
-		const db = new DatabaseSync(file, { readOnly: true });
-		try {
-			return db.prepare(sql).all();
-		} finally {
-			db.close();
-		}
+		return found ? rows(file, sql) : undefined;
 	},
 	async readDir(path) {
 		try {
@@ -67,4 +79,33 @@ export const createUserFilesApi = (): PluginContext["userFiles"] => ({
 			throw error;
 		}
 	},
+});
+
+// The same for the files of another machine, from how a file's bytes and a
+// folder's entries are fetched from it. An SQLite file is copied here to be
+// queried, without the journal beside it: what the agent has not yet written
+// into the file itself is not seen.
+export const userFilesOf = (remote: {
+	bytes(path: string): Promise<Uint8Array | undefined>;
+	entries(path: string): Promise<DirEntry[]>;
+}): UserFiles => ({
+	async read(path) {
+		const bytes = await remote.bytes(path);
+		return bytes === undefined
+			? undefined
+			: Buffer.from(bytes).toString("utf8");
+	},
+	async query(path, sql) {
+		const bytes = await remote.bytes(path);
+		if (bytes === undefined) return undefined;
+		const folder = await mkdtemp(join(tmpdir(), "yaa-query-"));
+		try {
+			const file = join(folder, "copy.db");
+			await writeFile(file, bytes);
+			return rows(file, sql);
+		} finally {
+			await rm(folder, { recursive: true, force: true });
+		}
+	},
+	readDir: (path) => remote.entries(path),
 });

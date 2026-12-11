@@ -1,7 +1,7 @@
 // The Antigravity CLI provider (docs/spec/05-agents-chat.md): the user's own
 // `agy` CLI, which speaks ACP itself with `agy acp`. Sign-in is the CLI's own;
 // yaa stores no credentials.
-import type { PluginBackend } from "@yaa/plugin-api";
+import type { PluginBackend, ProviderMachine } from "@yaa/plugin-api";
 import { discover } from "./lib/discover.ts";
 import { parseVersion } from "./lib/parse-cli.ts";
 import { generations, parseUsageLog, steps } from "./lib/usage-log.ts";
@@ -12,30 +12,27 @@ const SESSION_ID = /^[\w-]+$/;
 const MISSING =
 	"Antigravity CLI was not found. Install it and make sure `agy` is on the PATH yaa starts with.";
 
-export const activate: PluginBackend["activate"] = ({
-	providers,
-	programs,
-	userFiles,
-}) => {
-	const installed = async () => {
+export const activate: PluginBackend["activate"] = ({ providers }) => {
+	const installed = async ({ programs }: ProviderMachine) => {
 		const path = await programs.find("agy");
 		if (path === undefined) throw new Error(MISSING);
 		return path;
 	};
 
 	providers.register("antigravity", {
-		detect: () => programs.detect("agy", { parseVersion, missing: MISSING }),
+		detect: ({ machine }) =>
+			machine.programs.detect("agy", { parseVersion, missing: MISSING }),
 		// The CLI has no fast command that reports its sign-in. Signed out, it
 		// refuses the session with ACP's auth_required, which core turns into
 		// how to sign in.
 		async authStatus() {
 			return { state: "unknown" };
 		},
-		discover: (session) => discover(userFiles, session),
+		discover: (session) => discover(session.machine.userFiles, session),
 		// What each request of the conversation used, which the CLI keeps in a
 		// database of its own (docs/decisions/0107-provider-reads-its-own-usage.md).
 		// A conversation with no database has no requests.
-		async usageLog({ session, after, until }) {
+		async usageLog({ session, after, until, machine: { userFiles } }) {
 			if (!SESSION_ID.test(session)) {
 				throw new Error(`${session} is not an Antigravity session id`);
 			}
@@ -60,10 +57,10 @@ export const activate: PluginBackend["activate"] = ({
 				until,
 			);
 		},
-		async spawn() {
+		async spawn({ machine }) {
 			return {
 				run: "command",
-				command: await installed(),
+				command: await installed(machine),
 				args: ["acp"],
 			};
 		},

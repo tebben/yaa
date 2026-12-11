@@ -22,8 +22,8 @@ import { parseStatus } from "./parse-status.ts";
 import { createRefs, found } from "./refs.ts";
 import { createRepoState } from "./repo-state.ts";
 import { createRepository } from "./repository.ts";
-import { type RunGit, runGit } from "./run-git.ts";
-import { type RunNetworkGit, runNetworkGit } from "./run-network-git.ts";
+import { type MachineAt, type RunGit, runGitOn } from "./run-git.ts";
+import { type RunNetworkGit, runNetworkGitOn } from "./run-network-git.ts";
 import { createStashes } from "./stashes.ts";
 import {
 	createWorktreeChanges,
@@ -121,11 +121,19 @@ export type GitService = WorktreeChanges &
 // send and rank as one types.
 const IGNORED_LIMIT = 100_000;
 
-export const createGitService = (
-	run: RunGit = runGit,
-	network: RunNetworkGit = runNetworkGit,
-): GitService => {
-	const repository = createRepository(run);
+export type GitServiceOptions = {
+	// Where each repository is.
+	machineAt: MachineAt;
+	run?: RunGit;
+	network?: RunNetworkGit;
+};
+
+export const createGitService = ({
+	machineAt,
+	run = runGitOn(machineAt),
+	network = runNetworkGitOn(machineAt),
+}: GitServiceOptions): GitService => {
+	const repository = createRepository(machineAt, run);
 	const { queue, mainCheckout, unborn } = repository;
 	const refs = createRefs(repository);
 	const changes = createWorktreeChanges(repository);

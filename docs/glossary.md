@@ -39,6 +39,8 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **Contribution point:** a registry a plugin adds to, such as panels, commands or chat renderers.
 - **Workflow:** a named definition of steps started by a trigger. A **run** is one execution of it.
 - **Trigger:** what starts a run: manual, event or sensor. A **sensor** polls a connector and emits events.
+- **Machine:** where a project's worktrees live and everything in them runs: this machine, or an SSH host.
+- **SSH project:** a project on an SSH host, reached through the system's `ssh`.
 - **Step mode:** `auto` runs without stopping; `review` waits for approval.
 - **Setup steps:** per-project files to copy and commands to run when a worktree is created.
 - **Teardown steps:** per-project commands to run before a worktree's folder is removed.

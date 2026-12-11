@@ -1,44 +1,22 @@
 import { accessSync, constants, readlinkSync } from "node:fs";
 import { basename } from "node:path";
-import type { TerminalSize } from "@yaa/contracts/terminals";
 import { spawn } from "node-pty";
 import { signalGroup } from "../process-group.ts";
-
-// A program running in a pseudo-terminal.
-export type Pty = {
-	write(data: string): void;
-	resize(size: TerminalSize): void;
-	// A paused program blocks once the pseudo-terminal's buffer is full.
-	pause(): void;
-	resume(): void;
-	kill(): void;
-	// Signals the program and what it started that stayed in its group.
-	signal(name: NodeJS.Signals): void;
-	onData(listener: (data: string) => void): void;
-	onExit(listener: (exit: Exit) => void): void;
-	// The program in the foreground.
-	title(): string;
-	// The shell's working directory, where the system tells it.
-	cwd(): string | undefined;
-};
-
-// How a program ended: its exit code, or the number of the signal that ended
-// it.
-export type Exit = { code: number; signal: number | undefined };
+import type { SpawnPty } from "./machine.ts";
 
 // What node-pty's resize says of a pseudo-terminal that is closed.
 const CLOSED = /\b(ENOTTY|EBADF)\b/;
 
-export type SpawnPty = (
-	options: TerminalSize & {
-		shell: string;
-		args?: string[];
-		cwd: string;
-		env: NodeJS.ProcessEnv;
-	},
-) => Pty;
+// What a program in a terminal starts from: the app's environment without
+// what Electron and yaa set for the app itself.
+const ownEnv = () =>
+	Object.fromEntries(
+		Object.entries(process.env).filter(
+			([name]) => !/^(ELECTRON|YAA)_/.test(name),
+		),
+	);
 
-export const spawnPty: SpawnPty = ({
+export const spawnLocalPty: SpawnPty = ({
 	shell,
 	args = [],
 	cwd,
@@ -51,7 +29,7 @@ export const spawnPty: SpawnPty = ({
 	const child = spawn(shell, args, {
 		name: "xterm-256color",
 		cwd,
-		env,
+		env: { ...ownEnv(), ...env },
 		cols,
 		rows,
 	});

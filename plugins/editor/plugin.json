@@ -90,6 +90,7 @@
 				"id": "editor.reveal",
 				"title": "Reveal the open file in the file manager",
 				"category": "Editor",
+				"when": "!project.ssh",
 				"panel": "editor"
 			},
 			{

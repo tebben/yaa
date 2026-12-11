@@ -3,9 +3,8 @@ import { readIssueDrafting } from "@yaa/contracts/new-issue";
 import { coreSettings, type ModelChoice } from "@yaa/contracts/settings";
 import { readBranchNaming } from "@yaa/contracts/worktree-name";
 import * as z from "zod";
-import { readText } from "../files/file-operations.ts";
 import type { GitService } from "../git/git-service.ts";
-import { readIssueTemplates } from "./issue-templates.ts";
+import { readIssueTemplates, type TemplateFiles } from "./issue-templates.ts";
 import {
 	type BranchIssue,
 	branchPrompt,
@@ -41,6 +40,8 @@ type Options = {
 	projectPath(project: string): string;
 	complete(choice: ModelChoice, prompt: string): Promise<string>;
 	git: Pick<GitService, "changes" | "diff" | "subjects" | "branchWork">;
+	// The files of the worktrees git works in.
+	files: TemplateFiles;
 };
 
 const unpicked = (task: string) =>
@@ -54,10 +55,11 @@ export const createGeneratedText = ({
 	projectPath,
 	complete,
 	git,
+	files,
 }: Options) => {
 	// An untracked file has no patch of git's, so its text stands for one.
 	const untracked = async (dir: string, path: string) => {
-		const file = await readText(dir, path);
+		const file = await files.readText(dir, path);
 		const content = file.kind === "text" ? file.text : `[${file.kind}]`;
 		return `new file ${path}\n${content}\n`;
 	};
@@ -125,7 +127,7 @@ export const createGeneratedText = ({
 				);
 			}
 			const templates = drafting.templates
-				? await readIssueTemplates(projectPath(project))
+				? await readIssueTemplates(files, projectPath(project))
 				: [];
 			const prompt = issuePrompt(
 				drafting.prompt ?? read["generate.issuePrompt"],
