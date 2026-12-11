@@ -137,6 +137,8 @@
 .yaa-annotation-zone {
 	/* Holds the card's margins, so the zone is as high as the room it takes. */
 	display: flow-root;
+	/* As wide as the lines are; the card never makes them wider. */
+	contain: inline-size;
 	padding: 0 var(--spacing-3) 0 var(--spacing-1);
 	white-space: normal;
 	cursor: default;

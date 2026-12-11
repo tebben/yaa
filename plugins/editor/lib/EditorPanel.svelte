@@ -1,91 +1,97 @@
 <script lang="ts">
 import type { PanelProps } from "@yaa/plugin-api/ui";
+import { ResizeHandle } from "@yaa/ui";
 import { untrack } from "svelte";
-import AnnotationComposer from "./AnnotationComposer.svelte";
-import ArtifactPane from "./ArtifactPane.svelte";
-import EditorNotice from "./EditorNotice.svelte";
+import EditorGroup from "./EditorGroup.svelte";
 import EditorTabs from "./EditorTabs.svelte";
-import { createEditorPanel } from "./editor-panel.svelte.ts";
-import ImagePane from "./ImagePane.svelte";
-import MarkdownPane from "./MarkdownPane.svelte";
-import MergePane from "./MergePane.svelte";
-import SplitPane from "./SplitPane.svelte";
+import {
+	createEditorGroups,
+	GROUP_MIN_PX,
+	type GroupKey,
+} from "./editor-groups.svelte.ts";
+import type { EditorPanelController } from "./editor-panel.svelte.ts";
 
 let { panel }: PanelProps = $props();
 // A panel keeps its context for as long as it is open.
 const context = untrack(() => panel);
-const editor = createEditorPanel(context);
+const groups = createEditorGroups(context);
+const id = $props.id();
 
-const unreadable = {
-	binary: "This file is not UTF-8 text.",
-	tooLarge: "This file is too large to open.",
-	missing: "This file no longer exists.",
-} as const;
-const reason = $derived(editor.active?.document?.unreadable);
-const hasText = $derived(editor.active?.document?.text !== undefined);
-const kind = $derived(editor.active?.target.kind);
-// The file's text shows when it is edited, and when its conflicts are
-// settled in it.
-const showsText = $derived(
-	hasText &&
-		((kind === "file" && !editor.read.current) ||
-			(kind === "merge" && editor.merge.mergeable)),
+// Each group's controller, once the group is made, for its tabs up here.
+let editors = $state.raw<Partial<Record<GroupKey, EditorPanelController>>>({});
+const shown = $derived<readonly GroupKey[]>(
+	groups.split ? ["first", "second"] : ["first"],
 );
+let width = $state(0);
+// The first group's width while the panel is split: as dragged, or half.
+const first = $derived(
+	Math.max(
+		GROUP_MIN_PX,
+		Math.min(groups.width ?? width / 2, width - GROUP_MIN_PX),
+	),
+);
+const basis = (key: GroupKey) =>
+	groups.split && key === "first" ? `${first}px` : undefined;
 </script>
 
-<div class="editor" {@attach editor.announce}>
+<div class="editor" bind:clientWidth={width}>
 	<!-- The header moves into the panel's, so it needs a parent of its own. -->
 	<div>
 		<div class="header" {@attach context.header}>
-			<EditorTabs {editor} keysFor={context.commands.keysFor} />
-		</div>
-	</div>
-	{#if editor.problem}
-		<p class="note problem">{editor.problem}</p>
-	{/if}
-	<EditorNotice {editor} />
-	<div class="sides">
-		<div class="main">
-			{#if kind === "merge"}
-				<MergePane {editor} keysFor={context.commands.keysFor} />
-			{/if}
-			<div
-				class={["code", { hidden: !showsText, result: kind === "merge" }]}
-				{@attach editor.view.attach}
-				{@attach editor.menu.code}
-			></div>
-			{#if kind === "diff" || kind === "commit" || kind === "branch"}
+			{#each shown as key (key)}
+				{@const editor = editors[key]}
 				<div
-					class="code"
-					{@attach editor.diffView.attach}
-					{@attach editor.menu.code}
-				></div>
-				{#if editor.diffProblem}
-					<p class="note">{editor.diffProblem}</p>
-				{/if}
-			{/if}
-			<MarkdownPane {editor} />
-			<ImagePane {editor} />
-			<ArtifactPane
-				artifact={editor.artifact}
-				fetch={editor.fetchImage}
-				zoom={editor.zoom}
-			/>
-			{#if editor.active === undefined}
-				<p class="note">
-					No file is open. Pick one in the files panel, or use Go to file.
-				</p>
-			{:else if kind === "report" &&
-				editor.report.loaded &&
-				editor.report.text === undefined}
-				<p class="note">No review for this worktree.</p>
-			{:else if reason && kind === "file" && editor.read.current !== "image"}
-				<p class="note">{unreadable[reason]}</p>
-			{/if}
+					class={["strip", { sized: basis(key) !== undefined }]}
+					style:flex-basis={basis(key)}
+					data-current={groups.split && groups.current === key}
+					onpointerdowncapture={() => groups.focus(key)}
+				>
+					{#if editor}
+						<EditorTabs
+							{editor}
+							{groups}
+							group={key}
+							keysFor={context.commands.keysFor}
+						/>
+					{/if}
+				</div>
+			{/each}
 		</div>
-		<SplitPane {editor} />
 	</div>
-	<AnnotationComposer annotations={editor.annotations} />
+	{#if groups.problem}
+		<p class="problem">{groups.problem}</p>
+	{/if}
+	<div class="groups">
+		{#each shown as key (key)}
+			<div
+				id={`${id}-${key}`}
+				class={["side", { sized: basis(key) !== undefined }]}
+				style:flex-basis={basis(key)}
+			>
+				<EditorGroup
+					{groups}
+					group={key}
+					keysFor={context.commands.keysFor}
+					onready={(editor) => {
+						editors = { ...editors, [key]: editor };
+					}}
+				/>
+				{#if groups.split && key === "first"}
+					<ResizeHandle
+						label="Width of the left editor group"
+						controls={`${id}-first`}
+						value={first}
+						defaultValue={width / 2}
+						min={GROUP_MIN_PX}
+						max={Math.max(GROUP_MIN_PX, width - GROUP_MIN_PX)}
+						step={16}
+						onchange={groups.resize}
+						oncommit={groups.resized}
+					/>
+				{/if}
+			</div>
+		{/each}
+	</div>
 </div>
 
 <style>
@@ -98,48 +104,47 @@ const showsText = $derived(
 }
 
 .header {
+	display: flex;
 	height: 100%;
 }
 
-/* The tabs' file, and the one beside it when the panel is split. */
-.sides {
+/* Each group's tabs sit over the group. */
+.strip,
+.side {
+	position: relative;
 	display: flex;
-	flex: 1;
-	min-height: 0;
-}
-
-.main {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
+	flex: 1 1 0;
 	min-width: 0;
-	min-height: 0;
-	/* The merge view drops its side panes when its half is narrow. */
-	container-type: inline-size;
 }
 
-.code {
+.strip.sized,
+.side.sized {
+	flex: 0 0 auto;
+}
+
+.strip > :global(*) {
+	flex: 1;
+	min-width: 0;
+}
+
+.strip + .strip,
+.side + .side {
+	border-left: 1px solid var(--color-border);
+}
+
+/* While the panel is split, the group commands go to has its tabs marked. */
+.strip[data-current="false"] {
+	opacity: 0.7;
+}
+
+.groups {
 	display: flex;
 	flex: 1;
-	flex-direction: column;
 	min-height: 0;
-}
-
-/* The merged text gets more room than the sides above it. */
-.code.result {
-	flex: 3;
-}
-
-.hidden {
-	display: none;
-}
-
-.note {
-	padding: var(--spacing-2) var(--spacing-3);
-	color: var(--color-text-muted);
 }
 
 .problem {
+	padding: var(--spacing-2) var(--spacing-3);
 	color: var(--color-state-error);
 }
 </style>

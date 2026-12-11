@@ -5,11 +5,12 @@ Status: decided, 2026-12-11. Asked for by the user with the CodeMirror editor (`
 Context: the editor panel showed one file at a time. Comparing two files, or reading one while writing another, meant switching tabs.
 
 Decision:
-- **One more editor beside the tabs' one.** It shows the file of an open tab and stays while the tabs change. The tabs own the files, so closing the last tab of the split's file closes the split, and the question about unsaved text stays with the tab.
-- **Text only.** The split is a second view of the file's text, with highlighting, vim keys and annotations. Read views, images and diffs show on the tabs' side, so a Markdown file can be read on the left and written on the right.
-- **Equal halves,** with no handle to resize them yet.
-- The actions for the tabs' file (read view, table of contents, split) sit at the end of the tab strip. The Markdown ribbon, a row of its own under the header, is gone, and `Ribbon` left `@yaa/ui`.
+- **Two groups of tabs in one panel.** Each group is the whole of what the panel was: tabs, the file on screen, read views, diffs, the merge view and annotations (`editor-panel.svelte.ts`). The panel makes one or two of them (`editor-groups.svelte.ts`) and draws each group's tabs in the header over its half.
+- **The groups share the files' texts.** A file open in both is one text with one unsaved state, and it is let go of when no group shows it. Unsaved text is restored once, before either group shows a file.
+- **Commands go to the group that last had focus.** Each group sees the panel through a context of its own: its commands are registered with the panel once and run in that group, its storage keys have a prefix, and files other panels open go to it. A context menu makes its group the one with focus.
+- **Closing the split moves the second group's tabs to the first,** so no file with unsaved text is let go of without the question a tab asks. A group whose last tab closes also closes the split.
+- The actions for a group's file (read view, table of contents, split) sit at the end of its tab strip. The Markdown ribbon, a row of its own under the header, is gone, and `Ribbon` left `@yaa/ui`.
 
-Rejected: two tab groups, each with its own tabs, read views and diffs. The panel's controller is built around one file on screen, and making every view of it a pair is a larger change than the use needs now; the split can grow into it. Also rejected: opening the editor panel twice in the dock, which would give two sets of tabs to keep apart for every command that opens a file.
+Rejected: one extra editor beside the tabs that shows the text of one of their files, built first. It had no tabs of its own, no read view or diff, a header that did not line up with the tabs, and no way to resize, and the user turned it down. Also rejected: opening the editor panel twice in the dock, which leaves every panel that opens a file to choose between two editors.
 
-Consequences: commands that act on "the file on screen" mean the tabs' file, except saving, which follows focus. The split commands have no default keys.
+Consequences: at most two groups, side by side. The split commands have no default keys. A command registered by only one group runs there even when the other has focus.
