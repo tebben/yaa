@@ -22,20 +22,65 @@ export const ZOOMIES = 2.8;
 
 // How busy Yap is on its own: the share of plans that rest, and for how
 // long, that walk, and that are zoomies. The rest of the plans jump onto a
-// panel or drop off one.
+// panel or drop off one. Besides plans: how often, each second, Yap starts an
+// idle animation while it rests and does its special move while it moves,
+// and after how many seconds of rest it naps.
 export type Activity = {
 	rest: number;
 	restFor: readonly [number, number];
 	walk: number;
 	zoom: number;
+	fidget: number;
+	special: number;
+	sleepAfter: number;
 };
 
 export const ACTIVITIES = {
-	couch: { rest: 0.72, restFor: [4, 9], walk: 0.2, zoom: 0.03 },
-	chill: { rest: 0.5, restFor: [2.5, 6], walk: 0.3, zoom: 0.04 },
-	curious: { rest: 0.35, restFor: [1.5, 4], walk: 0.3, zoom: 0.1 },
-	hyper: { rest: 0.25, restFor: [1, 2.4], walk: 0.25, zoom: 0.25 },
-	gremlin: { rest: 0.1, restFor: [0.4, 1.2], walk: 0.2, zoom: 0.4 },
+	couch: {
+		rest: 0.72,
+		restFor: [4, 9],
+		walk: 0.2,
+		zoom: 0.03,
+		fidget: 0.08,
+		special: 0,
+		sleepAfter: 10,
+	},
+	chill: {
+		rest: 0.5,
+		restFor: [2.5, 6],
+		walk: 0.3,
+		zoom: 0.04,
+		fidget: 0.15,
+		special: 0.01,
+		sleepAfter: 25,
+	},
+	curious: {
+		rest: 0.35,
+		restFor: [1.5, 4],
+		walk: 0.3,
+		zoom: 0.1,
+		fidget: 0.25,
+		special: 0.03,
+		sleepAfter: 60,
+	},
+	hyper: {
+		rest: 0.25,
+		restFor: [1, 2.4],
+		walk: 0.25,
+		zoom: 0.25,
+		fidget: 0.3,
+		special: 0.06,
+		sleepAfter: Number.POSITIVE_INFINITY,
+	},
+	gremlin: {
+		rest: 0.1,
+		restFor: [0.4, 1.2],
+		walk: 0.2,
+		zoom: 0.4,
+		fidget: 0.5,
+		special: 0.25,
+		sleepAfter: Number.POSITIVE_INFINITY,
+	},
 } as const satisfies Record<string, Activity>;
 
 export const resting = (seconds: number): Plan => ({

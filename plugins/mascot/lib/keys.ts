@@ -1,9 +1,10 @@
 // The keys that play Yap, by the key's place on the keyboard, so they work
-// on any layout: WASD or the arrows move and aim, W, Up and Space jump, and
-// Shift, X or J dash.
+// on any layout: WASD or the arrows move and aim, W, Up and Space jump,
+// Shift, X or J dash, S or Down drops and slams, and E or L does the form's
+// special move.
 import type { Direction, Input } from "./controller.ts";
 
-type Action = "left" | "right" | "up" | "down" | "jump" | "dash";
+type Action = "left" | "right" | "up" | "down" | "jump" | "dash" | "special";
 
 const ACTIONS: Readonly<Record<string, readonly Action[]>> = {
 	KeyA: ["left"],
@@ -20,6 +21,8 @@ const ACTIONS: Readonly<Record<string, readonly Action[]>> = {
 	ShiftRight: ["dash"],
 	KeyX: ["dash"],
 	KeyJ: ["dash"],
+	KeyE: ["special"],
+	KeyL: ["special"],
 };
 
 // The keys held now and the actions pressed since the last step.
@@ -55,6 +58,7 @@ export const take = (p: Pad): Input => {
 		jumpHeld: holding(p, "jump"),
 		dashPressed: p.pressed.has("dash"),
 		dropPressed: p.pressed.has("down"),
+		specialPressed: p.pressed.has("special"),
 	};
 	p.pressed.clear();
 	return input;

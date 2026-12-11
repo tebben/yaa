@@ -6,7 +6,7 @@ import { createMascot } from "./mascot.svelte.ts";
 import Speech from "./Speech.svelte";
 
 // Yap over the window: its light, its pixels and bloom, what takes the
-// pointer and keys, what it says, and its games. A scene's context is fixed
+// pointer and keys, its hearts while played, what it says, and its games. A scene's context is fixed
 // while it is open.
 let { scene }: SceneProps = $props();
 
@@ -49,6 +49,9 @@ $effect(() => mascot.dispose);
 	onkeyup={mascot.keyUp}
 	onfocusout={mascot.focusOut}
 ></button>
+{#if mascot.controlled}
+	<canvas class="hud" {@attach mascot.hud}></canvas>
+{/if}
 {#if mascot.bubble && mascot.bubble.text !== ""}
 	<Speech bubble={mascot.bubble} speech={mascot.speech} />
 {/if}
@@ -87,6 +90,14 @@ $effect(() => mascot.dispose);
 
 .light {
 	mix-blend-mode: screen;
+}
+
+.hud {
+	position: fixed;
+	top: var(--spacing-3);
+	left: var(--spacing-3);
+	image-rendering: pixelated;
+	pointer-events: none;
 }
 
 .handle {

@@ -31,10 +31,14 @@ export type Draw = {
 };
 
 // What the parts drawn over the body move with: how far a held weapon
-// swings after a transformation, and how far tiny arms turn about their
-// shoulders.
+// swings after a transformation, whether the axe is out of the hand, how far
+// the jaw is open, how high the arm is raised, and how far tiny arms turn
+// about their shoulders.
 export type Pose = {
 	swing: number;
+	axeOut: boolean;
+	mouth: number;
+	raise: number;
 	flail: number;
 };
 
@@ -156,6 +160,68 @@ const tinyArm = (
 		draw.poly("bone", box(x + 3, y + 0.5, x + 3.6, y + 1), shoulder);
 	});
 
+// The dino's grin: the line of the mouth with two teeth below it.
+const grin = (draw: Draw) => {
+	draw.poly(
+		"void",
+		[
+			[9, -16.2],
+			[15.4, -16],
+			[15.4, -15.4],
+			[9.4, -15.6],
+		],
+		[12, -15],
+	);
+	for (const x of [11.2, 13.2]) {
+		draw.poly(
+			"bone",
+			[
+				[x, -15.6],
+				[x + 0.5, -14.5],
+				[x + 1, -15.6],
+			],
+			[12, -15],
+		);
+	}
+};
+
+// The dino's roar: the jaw drops `open` of the way and shows the teeth.
+const roar = (draw: Draw, open: number) => {
+	draw.poly(
+		"void",
+		[
+			[9.2, -16.2],
+			[15.4, -16.2],
+			[15.4, -15.6 + 3.4 * open],
+			[9.8, -14.6],
+		],
+		[12, -15],
+	);
+	draw.rotated([9.2, -15.6], open * 0.55, () => {
+		draw.poly(
+			"goo",
+			[
+				[9, -15.8],
+				[15, -15.8],
+				[14.6, -13.8],
+				[9.6, -13.4],
+			],
+			[12, -15],
+		);
+		for (const x of [11.2, 13.2]) {
+			draw.poly(
+				"bone",
+				[
+					[x, -15.8],
+					[x + 0.5, -16.8],
+					[x + 1, -15.8],
+				],
+				[12, -15],
+			);
+		}
+	});
+};
+
 // A small T-rex: upright, a raised tail, a big head with a toothy grin and
 // tiny arms that flail.
 const dino: Form = {
@@ -230,29 +296,9 @@ const dino: Form = {
 			],
 			[3, -6],
 		);
-		// A nostril, then a grin: the line of the mouth with two teeth below.
 		draw.poly("void", box(13.9, -18.4, 14.5, -17.8), [14, -17]);
-		draw.poly(
-			"void",
-			[
-				[9, -16.2],
-				[15.4, -16],
-				[15.4, -15.4],
-				[9.4, -15.6],
-			],
-			[12, -15],
-		);
-		for (const x of [11.2, 13.2]) {
-			draw.poly(
-				"bone",
-				[
-					[x, -15.6],
-					[x + 0.5, -14.5],
-					[x + 1, -15.6],
-				],
-				[12, -15],
-			);
-		}
+		if (pose.mouth > 0) roar(draw, pose.mouth);
+		else grin(draw);
 		tinyArm(draw, [5.3, -10.6], pose.flail * 0.8 - 0.2, "limb");
 		tinyArm(draw, [6.2, -10], pose.flail, "goo");
 	},
@@ -260,24 +306,46 @@ const dino: Form = {
 
 const HELMET: Point = [0.5, -14];
 
-// The viking's axe in its hand: a bearded head on a long haft.
-const AXE: readonly { material: Material; points: readonly Point[] }[] = [
-	{ material: "wood", points: capsule([7.6, -3.6], [9.4, -17.2], 0.65) },
-	{ material: "bronze", points: box(7.8, -7.2, 9.1, -5.8) },
-	{
-		material: "metal",
-		points: [
-			[9.2, -18.2],
-			[11.8, -19.4],
-			[13.8, -18],
-			[14.3, -15],
-			[13.4, -11.8],
-			[11.8, -12.4],
-			[11.3, -14.6],
-			[9.4, -14.8],
-		],
-	},
+// The viking's axe, as it sits in the hand: a bearded head on a long haft.
+export const AXE: readonly { material: Material; points: readonly Point[] }[] =
+	[
+		{ material: "wood", points: capsule([7.6, -3.6], [9.4, -17.2], 0.65) },
+		{ material: "bronze", points: box(7.8, -7.2, 9.1, -5.8) },
+		{
+			material: "metal",
+			points: [
+				[9.2, -18.2],
+				[11.8, -19.4],
+				[13.8, -18],
+				[14.3, -15],
+				[13.4, -11.8],
+				[11.8, -12.4],
+				[11.3, -14.6],
+				[9.4, -14.8],
+			],
+		},
+	];
+
+// Where the thrown axe turns about, and its edge, which glows in flight.
+export const AXE_CENTRE: Point = [11.2, -14.6];
+export const AXE_EDGE: readonly [Point, Point] = [
+	[13.8, -17.8],
+	[13.7, -12.4],
 ];
+
+// The axe moved `at` from the hand and turned by `angle` about the grip.
+export const axe = (draw: Draw, at: Point, angle: number) => {
+	const grip: Point = [7.6 + at[0], -6.6 + at[1]];
+	draw.rotated(grip, angle, () => {
+		for (const { material, points } of AXE) {
+			draw.poly(
+				material,
+				points.map(([x, y]): Point => [x + at[0], y + at[1]]),
+				[8.4, -6],
+			);
+		}
+	});
+};
 
 // A horn sweeping out and up from the helmet's side at `base`.
 const horn = (draw: Draw, base: number, side: 1 | -1) =>
@@ -383,10 +451,8 @@ const viking: Form = {
 		);
 		cap(draw, "beard", [4.2, -3.6], [4.3, -2.2], 0.7, [2.6, -4]);
 		ell(draw, "bronzeHi", [4.3, -1.6], 0.8, 0.7, [2.6, -4]);
-		draw.rotated([5.6, -6.8], pose.swing * -1.6, () => {
-			for (const { material, points } of AXE) {
-				draw.poly(material, points, [8.4, -6]);
-			}
+		draw.rotated([5.6, -6.8], pose.swing * -1.6 - pose.raise * 1.3, () => {
+			if (!pose.axeOut) axe(draw, [0, 0], 0);
 			cap(draw, "limb", [5.6, -6.8], [8, -6.8], 0.95, [7.4, -6.4]);
 		});
 	},

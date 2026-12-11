@@ -32,6 +32,12 @@ const run = (
 	return { events, top };
 };
 
+// What happened, without the soft landings of standing still.
+const kinds = (events: readonly MoveEvent[]) =>
+	events
+		.filter((event) => event.kind !== "land" || event.speed >= 60)
+		.map((event) => event.kind);
+
 describe("the controller", () => {
 	it("keeps a Yap standing still on whole pixels, without landing again", () => {
 		const m = mover(40, world.floor);
@@ -115,6 +121,48 @@ describe("the controller", () => {
 		expect(m.grounded).toBe(true);
 		run(m, 60, (f) => ({ dropPressed: f === 0 }));
 		expect(m.y).toBe(world.floor);
+	});
+
+	it("slams: hangs a moment, falls straight down fast and takes no jumps", () => {
+		const m = mover(40, world.floor);
+		run(m, 20, (f) => ({ jumpPressed: f === 0, jumpHeld: true, x: 1 }));
+		const at = { x: m.x, y: m.y };
+		const hang = run(m, 4, (f) => ({ dropPressed: f === 0, x: 1 }));
+		expect(hang.events).toEqual([{ kind: "slam" }]);
+		expect({ x: m.x, y: m.y }).toEqual(at);
+		// Falling as fast as a slam does, the floor is a few frames away.
+		const frames = Math.ceil((world.floor - at.y) / (TUNE.slamSpeed * STEP));
+		const fall = run(m, frames + 1, () => ({ jumpPressed: true, x: 1 }));
+		expect(kinds(fall.events)).toEqual(["slamLand"]);
+		expect([m.x, m.y, m.slam]).toEqual([at.x, world.floor, "none"]);
+	});
+
+	it("lands a slam on a panel's top, and a dash cancels one", () => {
+		const m = mover(130, 120);
+		m.grounded = false;
+		const { events } = run(m, 30, (f) => ({ dropPressed: f === 0 }));
+		expect(kinds(events)).toEqual(["slam", "slamLand"]);
+		expect(m.y).toBe(170);
+		const air = mover(40, 120);
+		air.grounded = false;
+		const dashed = run(air, 3, (f) => ({
+			dropPressed: f === 0,
+			dashPressed: f === 2,
+			x: 1,
+		}));
+		expect(dashed.events.map((e) => e.kind)).toEqual(["slam", "dash"]);
+		expect(air.slam).toBe("none");
+	});
+
+	it("slams through a panel when down stays held, and only drops when not", () => {
+		const held = mover(130, 170);
+		const slammed = run(held, 30, (f) => ({ dropPressed: f === 0, y: 1 }));
+		expect(kinds(slammed.events)).toEqual(["slam", "slamLand"]);
+		expect(held.y).toBe(world.floor);
+		const tapped = mover(130, 170);
+		const dropped = run(tapped, 60, (f) => ({ dropPressed: f === 0 }));
+		expect(dropped.events.some((e) => e.kind === "slam")).toBe(false);
+		expect(tapped.y).toBe(world.floor);
 	});
 
 	it("stops exactly at the window's side", () => {
