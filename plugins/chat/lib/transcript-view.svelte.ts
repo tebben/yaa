@@ -1,4 +1,8 @@
 import type { IssueDraft, QuestionAnswer } from "@yaa/contracts/agent-events";
+import {
+	type Annotation,
+	matchesAnnotationId,
+} from "@yaa/contracts/annotations";
 import type { Artifact } from "@yaa/contracts/artifacts";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PanelContext } from "@yaa/plugin-api/ui";
@@ -86,6 +90,13 @@ export const createTranscriptView = ({
 		if (id !== undefined) action(id).catch(failed);
 	};
 	const root = panel.worktree.path;
+	// The worktree's findings, which a review's turns name.
+	let annotations = $state.raw<readonly Annotation[]>([]);
+	panel.annotations.watch((next) => {
+		annotations = next;
+	}, failed);
+	const finding = (id: string) =>
+		annotations.find((one) => matchesAnnotationId(one, id));
 
 	const review = async (path: string) => {
 		const changes = await panel.git.changes();
@@ -97,6 +108,20 @@ export const createTranscriptView = ({
 
 	return {
 		root,
+		// A finding as a review's turn names it: `#3` and its title.
+		findingTitle(id: string) {
+			const one = finding(id);
+			if (one === undefined) return undefined;
+			const title = one.title ?? one.text.split("\n")[0];
+			return one.number === undefined ? title : `#${one.number} ${title}`;
+		},
+		// Shows a finding in the review panel, and its lines in the editor.
+		openFinding(id: string) {
+			const one = finding(id);
+			if (one === undefined) return;
+			panel.annotations.select({ id: one.id, reveal: true });
+			panel.showPanel("review");
+		},
 		// The worktree's images the transcript shows.
 		images: createWorktreeImages(panel.files, failed),
 		// Opens a file of the worktree in the editor; a relative path or one

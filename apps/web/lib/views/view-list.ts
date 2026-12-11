@@ -48,7 +48,7 @@ export const presets: readonly Preset[] = [
 				],
 			},
 			column(480, "editor"),
-			column(290, "review"),
+			column(360, "review"),
 		],
 	},
 	{

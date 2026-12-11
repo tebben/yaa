@@ -82,20 +82,22 @@ export const createAnnotations = ({
 	const run = (task: Promise<unknown>) => {
 		task.catch(fail);
 	};
-	// The card's buttons; a question's thread is the review panel's.
+	const compose = (one: Annotation, to: "ask" | "fix") => {
+		panel.annotations.select({ id: one.id, compose: to, reveal: false });
+		panel.showPanel("review");
+	};
+	// The card's buttons. A question's thread is the review panel's, and so
+	// is the note that says how a review's finding is to be fixed.
 	const actions: CardActions = {
-		fix: (one) =>
-			run(
-				review === null ? panel.annotations.send() : panel.review.fix([one.id]),
-			),
-		ask: (one) => {
-			panel.annotations.select({ id: one.id, ask: true, reveal: false });
-			panel.showPanel("review");
+		fix: (one) => {
+			if (review === null) run(panel.annotations.send());
+			else compose(one, "fix");
 		},
+		ask: (one) => compose(one, "ask"),
 		dismiss: (one) =>
 			run(panel.annotations.update(one.id, { state: "dismissed" })),
 		open: (one) => {
-			panel.annotations.select({ id: one.id, ask: false, reveal: false });
+			panel.annotations.select({ id: one.id, reveal: false });
 			panel.showPanel("review");
 		},
 	};

@@ -515,7 +515,8 @@ export type PanelAnnotations = {
 	// active chat. The new annotation's id.
 	ask(draft: AnnotationDraft): Promise<string>;
 	// The annotation the worktree's views have selected: the review panel
-	// and the editor follow each other. `ask` opens its reply field.
+	// and the editor follow each other. `compose` opens its note field, to
+	// ask about it or to say how to fix it.
 	select(selection: AnnotationSelection): void;
 	watchSelected(
 		listener: (selection: AnnotationSelection | undefined) => void,
@@ -524,7 +525,7 @@ export type PanelAnnotations = {
 
 export type AnnotationSelection = {
 	id: string;
-	ask: boolean;
+	compose?: "ask" | "fix";
 	// Shows it in the editor too, opening its diff.
 	reveal: boolean;
 };
@@ -553,7 +554,13 @@ export type PanelReview = {
 	// while its turn runs, as Fix and Re-review do.
 	// Without text the annotation is the question.
 	ask(id: string, text?: string): Promise<void>;
-	fix(ids: readonly string[]): Promise<void>;
+	// Sends findings to the review's agent to fix, with how the user wants
+	// them fixed; a verification turn follows.
+	fix(ids: readonly string[], note?: string): Promise<void>;
+	// Has the agent check again findings a fix left sent.
+	verify(ids: readonly string[]): Promise<void>;
+	// What changed since the last reviewed commit, or the whole branch again
+	// when nothing did.
 	rereview(): Promise<void>;
 	cancelQueued(id: string): Promise<void>;
 	rebase(): Promise<void>;

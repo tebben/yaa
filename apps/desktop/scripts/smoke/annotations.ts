@@ -94,7 +94,7 @@ export const useAnnotations = async (page: Connection, repo: string) => {
 
 	await press(page, OPEN_PALETTE);
 	await waitFor(page, PALETTE);
-	await type(page, "Send the open findings and notes to fix");
+	await type(page, "Fix all open findings and notes");
 	await press(page, ENTER);
 	await waitFor(
 		page,
@@ -106,7 +106,7 @@ export const useAnnotations = async (page: Connection, repo: string) => {
 	);
 	await waitFor(
 		page,
-		`[...${REVIEW}.querySelectorAll(".status")].filter((status) => status.textContent === "sent").length === 2`,
+		`[...${REVIEW}.querySelectorAll(".status")].filter((status) => status.textContent === "Sent").length === 2`,
 	);
 	await click(page, "Allow");
 	await click(page, "Skip all");

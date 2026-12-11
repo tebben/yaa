@@ -171,10 +171,14 @@ const sentAttachment = z.discriminatedUnion("type", [
 	}),
 ]);
 
+// A prompt that is an action of a worktree's review
+// (docs/spec/14-review.md): what it does, the annotations it is about, and
+// what the user typed for it, such as a question or how to fix a finding.
 export const promptReview = z.object({
 	worktree: z.string(),
 	ids: z.array(z.string()),
 	action: z.enum(["start", "ask", "fix", "rereview", "verify", "draftReplies"]),
+	note: z.string().optional(),
 });
 
 export const queuedPrompt = z.object({

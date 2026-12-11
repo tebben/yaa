@@ -1,5 +1,7 @@
 // A review: started on a branch with the fake agent, whose turn writes
-// findings and a summary with the review tools, then sent to be fixed.
+// findings and a summary with the review tools, then sent to be fixed. The
+// fake agent's verification leaves the spec finding open the first time,
+// so the panel's way out of a fix that was not confirmed is used too.
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -43,6 +45,10 @@ const run = async (page: Connection, command: string) => {
 // A row button in the visible review panel whose text includes `title`.
 const reviewRow = (title: string) =>
 	`[...${REVIEW}.querySelectorAll("button[data-annotation]")].find((button) => button.textContent.includes(${JSON.stringify(title)}))`;
+
+// An item of the review panel's open menu.
+const menuItem = (name: string) =>
+	`[...document.querySelectorAll('[role^="menuitem"]')].find((item) => item.textContent.includes(${JSON.stringify(name)}))`;
 
 const pickFakeAgentAndStart = async (page: Connection) => {
 	await waitFor(page, `${REVIEW}?.textContent.includes("Check against")`);
@@ -133,7 +139,12 @@ export const useReview = async (page: Connection, dataDir: string) => {
 		`${REVIEW}.textContent.includes(${JSON.stringify(SPEC)})`,
 	);
 
-	await clickElement(page, reviewButton("Send 2 to fix"));
+	await clickElement(
+		page,
+		`${REVIEW}.querySelector('[aria-label="More review actions"]')`,
+	);
+	await clickElement(page, menuItem("Fix all open findings"));
+	await clickElement(page, reviewButton("Fix 2 findings"));
 	await waitFor(
 		page,
 		`${REVIEW}.textContent.includes("Queued: Fix 2 findings")`,
@@ -148,8 +159,10 @@ export const useReview = async (page: Connection, dataDir: string) => {
 	await click(page, "Skip all");
 	await waitFor(
 		page,
-		`!${REVIEW}.textContent.includes(${JSON.stringify(SPEC)}) && !${REVIEW}.textContent.includes(${JSON.stringify(STANDARDS)})`,
+		`${REVIEW}.textContent.includes("1 fix was not confirmed")`,
 	);
+	await clickElement(page, reviewButton("Verify again"));
+	await waitFor(page, `${REVIEW}.textContent.includes("All findings handled")`);
 	await waitFor(page, SETTLED);
 	await waitFor(
 		page,
@@ -204,7 +217,7 @@ export const useReview = async (page: Connection, dataDir: string) => {
 
 	// Ask about the second finding and wait for the agent's reply in its thread.
 	await clickElement(page, reviewRow(STANDARDS));
-	const askField = `${REVIEW}.querySelector('textarea[aria-label="Ask the agent"]')`;
+	const askField = `${REVIEW}.querySelector('textarea[aria-label="Note for the agent"]')`;
 	await clickElement(page, askField);
 	await type(page, "Why?");
 	await press(page, ENTER);

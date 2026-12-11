@@ -44,6 +44,18 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 		if (!reviews.has(worktree)) return;
 		const { tools } = reviews;
 		const done = (what: string) => text(what);
+		// A refused call goes back to the agent as the tool's error, and to
+		// the log, since a finding that stays as it was is hard to see.
+		const logged =
+			<Input, Result>(tool: string, run: (input: Input) => Promise<Result>) =>
+			async (input: Input) => {
+				try {
+					return await run(input);
+				} catch (error) {
+					reviews.toolFailed(worktree, tool, error);
+					throw error;
+				}
+			};
 
 		server.registerTool(
 			"review_context",
@@ -94,10 +106,10 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 						),
 				}),
 			},
-			async (input) => {
+			logged("review_add_finding", async (input) => {
 				const added = await tools.addFinding(worktree, chat, input);
 				return done(`Added finding ${annotationRef(added)}.`);
-			},
+			}),
 		);
 
 		server.registerTool(
@@ -120,10 +132,10 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 					note: z.string().min(1).optional(),
 				}),
 			},
-			async (update) => {
+			logged("review_update_finding", async (update) => {
 				await tools.updateFinding(worktree, chat, update);
 				return done(`Updated ${update.id}.`);
-			},
+			}),
 		);
 
 		server.registerTool(
@@ -136,10 +148,10 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 					text: z.string().min(1),
 				}),
 			},
-			async ({ id, text: reply }) => {
+			logged("review_reply", async ({ id, text: reply }) => {
 				await tools.reply(worktree, chat, id, reply);
 				return done(`Replied on ${id}.`);
-			},
+			}),
 		);
 
 		server.registerTool(
@@ -207,10 +219,10 @@ export const reviewTools = (reviews: Reviews): ToolPart => ({
 					text: z.string().min(1),
 				}),
 			},
-			async ({ id, kind, text: draftText }) => {
+			logged("review_draft_reply", async ({ id, kind, text: draftText }) => {
 				await tools.draftReply(worktree, id, kind, draftText);
 				return done(`Drafted ${kind} on ${id}.`);
-			},
+			}),
 		);
 	},
 });

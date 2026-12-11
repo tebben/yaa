@@ -1,26 +1,36 @@
 import { YAA_SERVER } from "@yaa/contracts/agent-context";
-import type { Annotation, FindingAxis } from "@yaa/contracts/annotations";
+import type { Annotation } from "@yaa/contracts/annotations";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
 import type { ReviewView } from "@yaa/contracts/review";
 import { reviewReport } from "@yaa/contracts/review-report";
 import type { EditorTarget } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { coalesce, createStoredDraft, registerCommands } from "@yaa/ui";
+import {
+	coalesce,
+	createStoredDraft,
+	createStoredValue,
+	registerCommands,
+} from "@yaa/ui";
 import { editField, park } from "@yaa/ui/focus";
 import { onDestroy, tick } from "svelte";
+import { chooseFilter, filterItems } from "./filter-menu.ts";
+import { footItems } from "./foot-menu.ts";
 import { createPublishing } from "./publishing.svelte.ts";
 import {
+	agentStatus,
 	applySuggestion,
-	DEFAULT_FILTER,
-	type Grouping,
-	groupAnnotations,
-	type ListAuthor,
+	fileGroups,
+	filtered,
+	GROUP_KEYS,
+	type GroupKey,
 	type ListFilter,
-	type ListState,
-	listState,
+	type ListMode,
+	NO_FILTER,
+	nextStep,
 	nextUnread,
 	shows,
+	stateGroups,
 } from "./review-list.ts";
 import { createStartCard } from "./start-card.svelte.ts";
 import { createTrackerIssues } from "./tracker-issues.svelte.ts";
@@ -35,9 +45,14 @@ export const createReviewPanel = (panel: PanelContext) => {
 	// A line under the list: what went wrong, or what the host did instead.
 	let message = $state<{ text: string; problem: boolean }>();
 	let busy = $state(false);
-	let filter = $state.raw<ListFilter>(DEFAULT_FILTER);
-	let grouping = $state<Grouping>("axis");
+	let filter = $state.raw<ListFilter>(NO_FILTER);
 	let fileOrder = $state.raw<readonly string[]>([]);
+	// What Enter in the selected one's note does: asks, or sends it to fix.
+	let intent = $state<"ask" | "fix">("ask");
+	// Fix all open findings, asked for at the foot before anything is sent.
+	let fixingAll = $state<{ note: string }>();
+	// Whether this panel started the review that comes in next.
+	let starting = false;
 	let selected = $state<string>();
 	let replyField: HTMLTextAreaElement | undefined;
 	let vim = false;
@@ -78,9 +93,29 @@ export const createReviewPanel = (panel: PanelContext) => {
 			busy = false;
 		}
 	};
+	// Choices of the view that a reload keeps.
+	const mode = createStoredValue<ListMode>(panel.storage, "mode", {
+		initial: "findings",
+		parse: (stored) =>
+			stored === "findings" || stored === "files" ? stored : undefined,
+		failed: fail,
+	});
+	const folded = createStoredValue<readonly GroupKey[]>(
+		panel.storage,
+		"folded",
+		{
+			initial: ["dismissed", "published"],
+			parse: (stored) =>
+				Array.isArray(stored)
+					? GROUP_KEYS.filter((key) => stored.includes(key))
+					: undefined,
+			failed: fail,
+		},
+	);
 	const card = createStartCard({
 		panel,
 		run,
+		fail,
 		review: () => review,
 		providers: () => providers,
 	});
@@ -111,7 +146,15 @@ export const createReviewPanel = (panel: PanelContext) => {
 	panel.review.watch((next) => {
 		const had = review;
 		review = next;
-		if (next !== null && had === null) card.close();
+		if (next !== null && had === null) {
+			card.close();
+			// Started from here, its chat is the one the worktree's chat panel
+			// shows, so the review can be followed and talked to there.
+			if (starting) panel.agents.activate(next.chat).catch(fail);
+			starting = false;
+		}
+		// A worktree with nothing to list opens on what starts a review.
+		if (next === null && had === undefined) void openEmpty();
 		if (
 			had !== undefined &&
 			had?.summary === undefined &&
@@ -149,8 +192,19 @@ export const createReviewPanel = (panel: PanelContext) => {
 
 	const all = $derived(annotations ?? []);
 	const visible = $derived(all.filter((one) => shows(one, filter)));
-	const groups = $derived(groupAnnotations(visible, grouping, fileOrder));
-	const ordered = $derived(groups.flatMap(({ items }) => items));
+	const groups = $derived(stateGroups(visible));
+	const files = $derived(
+		fileGroups(visible, review?.readingOrder ?? [], fileOrder),
+	);
+	// The rows in sight, in the list's order.
+	const ordered = $derived(
+		mode.value === "files"
+			? files.flatMap(({ items }) => items)
+			: groups.flatMap(({ key, items }) =>
+					folded.value.includes(key) ? [] : items,
+				),
+	);
+	const next = $derived(review == null ? undefined : nextStep(all, review));
 	const current = $derived(all.find((one) => one.id === selected));
 	const reviewChat = $derived(review?.chat);
 	$effect(() => {
@@ -179,6 +233,14 @@ export const createReviewPanel = (panel: PanelContext) => {
 				one.author.kind !== "reviewer",
 		),
 	);
+	// With annotations and no review the panel lists them; with neither it
+	// is the start card.
+	const openEmpty = async () => {
+		await annotationsRead;
+		if (review === null && all.length === 0 && card.form === undefined) {
+			card.open(false);
+		}
+	};
 	const openReviewerThreads = $derived(
 		all.filter((one) => one.state === "open" && one.author.kind === "reviewer"),
 	);
@@ -223,6 +285,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		if (selected !== one.id) {
 			editing = undefined;
 			deleting = undefined;
+			intent = "ask";
 		}
 		selected = one.id;
 		if (one.unread) {
@@ -230,18 +293,26 @@ export const createReviewPanel = (panel: PanelContext) => {
 		}
 		if (reveal) {
 			show(one, false);
-			panel.annotations.select({ id: one.id, ask: false, reveal: true });
+			panel.annotations.select({ id: one.id, reveal: true });
 		}
 	};
 	panel.annotations.watchSelected((selection) => {
 		if (selection === undefined) return;
 		const one = all.find(({ id }) => id === selection.id);
 		if (one === undefined) return;
-		// The panel shows what is selected, whatever filter it had.
-		if (!shows(one, filter)) filter = DEFAULT_FILTER;
+		// The panel shows what is selected, whatever filter or fold it had.
+		if (!shows(one, filter)) filter = NO_FILTER;
+		reveal(one);
 		select(one, false);
-		if (selection.ask) void tick().then(editReply);
+		if (selection.compose !== undefined) compose(selection.compose);
 	});
+
+	const reveal = (one: Annotation) => {
+		const key = groups.find(({ items }) => items.includes(one))?.key;
+		if (key !== undefined && folded.value.includes(key)) {
+			folded.value = folded.value.filter((other) => other !== key);
+		}
+	};
 
 	// The rows, which the list keys move between.
 	let list: HTMLElement | undefined;
@@ -294,6 +365,8 @@ export const createReviewPanel = (panel: PanelContext) => {
 			open: () => select(one, false),
 			keys: () => ({
 				"review.yours": one.author.kind === "you",
+				"review.open": one.state === "open",
+				"review.sent": one.state === "sent",
 				"review.resolved": one.state === "resolved",
 				"review.dismissed": one.state === "dismissed",
 				"review.suggestion":
@@ -303,12 +376,31 @@ export const createReviewPanel = (panel: PanelContext) => {
 	const withCurrent = (act: (one: Annotation) => void) => () => {
 		if (current !== undefined) act(current);
 	};
-	const fix = (ids: readonly string[]) =>
+	const fix = (ids: readonly string[], note?: string) =>
 		run(() =>
-			review == null ? panel.annotations.send() : panel.review.fix(ids),
+			review == null ? panel.annotations.send() : panel.review.fix(ids, note),
 		);
 	const editReply = () => {
 		if (replyField !== undefined) editField(replyField);
+	};
+	// Puts the keys in the selected one's note, to ask or to say how to fix.
+	const compose = (to: "ask" | "fix") => {
+		intent = to;
+		void tick().then(editReply);
+	};
+	// Sends the selected one to fix, with the note as how; without a review
+	// its annotations go to the active chat as they are.
+	const fixCurrent = () => {
+		const one = current;
+		if (one?.state !== "open") return;
+		const note = reply.text.trim();
+		if (vim && replyField !== undefined) park(replyField);
+		void run(async () => {
+			if (review == null) await panel.annotations.send();
+			else await panel.review.fix([one.id], note === "" ? undefined : note);
+			if (selected === one.id) reply.set("", true);
+			intent = "ask";
+		});
 	};
 	// With the app's vim keys on, the reply is left parked once it is sent,
 	// so the keys after it act on the list.
@@ -333,12 +425,19 @@ export const createReviewPanel = (panel: PanelContext) => {
 			deleting = one.id;
 			return;
 		}
-		void run(() =>
-			panel.annotations.update(one.id, {
-				state: one.state === "dismissed" ? "open" : "dismissed",
-				...(reply.text.trim() === "" ? {} : { reason: reply.text.trim() }),
-			}),
-		);
+		// The note, when there is one, is why.
+		const reason = reply.text.trim();
+		void run(async () => {
+			if (one.state === "dismissed") {
+				await panel.annotations.update(one.id, { state: "open" });
+				return;
+			}
+			await panel.annotations.update(one.id, {
+				state: "dismissed",
+				...(reason === "" ? {} : { reason }),
+			});
+			if (reason !== "" && selected === one.id) reply.set("", true);
+		});
 	};
 	const resolve = (one: Annotation) =>
 		run(() =>
@@ -388,12 +487,6 @@ export const createReviewPanel = (panel: PanelContext) => {
 		}
 	};
 
-	const toggled = <T>(set: ReadonlySet<T>, value: T) => {
-		const next = new Set(set);
-		if (!next.delete(value)) next.add(value);
-		return next;
-	};
-
 	const stepNew = (by: 1 | -1) => {
 		const next = nextUnread(ordered, selected, by);
 		if (next !== undefined) {
@@ -411,12 +504,26 @@ export const createReviewPanel = (panel: PanelContext) => {
 		if (next !== undefined) select(next);
 	};
 
+	// Asks at the foot first: nothing goes to the agent by one key.
 	const sendAll = () =>
 		void loaded.then(() => {
-			if (openFindings.length > 0) {
-				void fix(openFindings.map(({ id }) => id));
-			}
+			if (review == null) void fix([]);
+			else if (openFindings.length > 0) fixingAll = { note: "" };
 		});
+	const confirmFixAll = () => {
+		const asked = fixingAll;
+		if (asked === undefined || openFindings.length === 0) return;
+		const note = asked.note.trim();
+		fixingAll = undefined;
+		void fix(
+			openFindings.map(({ id }) => id),
+			note === "" ? undefined : note,
+		);
+	};
+	const moveBack = (one: Annotation) =>
+		run(() => panel.annotations.update(one.id, { state: "open" }));
+	const verify = (ids: readonly string[]) =>
+		run(() => panel.review.verify(ids));
 	const rereview = () => void run(() => panel.review.rereview());
 	const openReport = () => {
 		if (review != null) {
@@ -428,21 +535,34 @@ export const createReviewPanel = (panel: PanelContext) => {
 		}
 	};
 
-	const toggleGrouping = () => {
-		grouping = grouping === "axis" ? "file" : "axis";
+	const toggleMode = () => {
+		mode.value = mode.value === "findings" ? "files" : "findings";
+	};
+	// The review's chat, in view.
+	const openChat = () => {
+		if (review == null) return;
+		panel.agents.activate(review.chat).catch(fail);
+		panel.showPanel("chat");
 	};
 
 	registerCommands(panel.commands, {
-		"review.fix": withCurrent((one) => void fix([one.id])),
+		"review.fix": withCurrent((one) => {
+			if (one.state !== "open") return;
+			if (review == null) fixCurrent();
+			else compose("fix");
+		}),
+		"review.moveBack": withCurrent((one) => {
+			if (one.state === "sent") void moveBack(one);
+		}),
 		"review.sendAll": sendAll,
-		"review.ask": () => void tick().then(editReply),
+		"review.ask": () => compose("ask"),
 		"review.dismiss": withCurrent(dismiss),
 		"review.resolve": withCurrent((one) => void resolve(one)),
 		"review.edit": withCurrent(edit),
 		"review.apply": withCurrent((one) => void apply(one)),
 		"review.publish": publishing.open,
 		"review.rereview": rereview,
-		"review.group": toggleGrouping,
+		"review.group": toggleMode,
 		"review.filter": () => {
 			filterOpen = true;
 		},
@@ -454,7 +574,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		// Start again is in the foot's menu.
 		"review.start": () => {
 			void loaded.then(() => {
-				if (review === null) void card.open(false);
+				if (review === null) card.open(false);
 			});
 		},
 		"review.report": openReport,
@@ -480,7 +600,8 @@ export const createReviewPanel = (panel: PanelContext) => {
 				if (editing !== undefined || deleting !== undefined) {
 					editing = undefined;
 					deleting = undefined;
-				} else if (publishing.form !== undefined) publishing.close();
+				} else if (fixingAll !== undefined) fixingAll = undefined;
+				else if (publishing.form !== undefined) publishing.close();
 				else card.close();
 				void tick().then(() => focusRow(selected));
 			},
@@ -488,8 +609,9 @@ export const createReviewPanel = (panel: PanelContext) => {
 		() =>
 			editing !== undefined ||
 			deleting !== undefined ||
+			fixingAll !== undefined ||
 			publishing.form !== undefined ||
-			card.form !== undefined,
+			(card.form !== undefined && (review != null || all.length > 0)),
 	);
 
 	return {
@@ -502,6 +624,48 @@ export const createReviewPanel = (panel: PanelContext) => {
 		},
 		get groups() {
 			return groups;
+		},
+		get files() {
+			return files;
+		},
+		get mode() {
+			return mode.value;
+		},
+		setMode(next: ListMode) {
+			mode.value = next;
+		},
+		isFolded: (key: GroupKey) => folded.value.includes(key),
+		toggleFold(key: GroupKey) {
+			folded.value = folded.value.includes(key)
+				? folded.value.filter((other) => other !== key)
+				: [...folded.value, key];
+		},
+		get filtered() {
+			return filtered(filter);
+		},
+		// Where the agent is with it: queued, fixing, verifying, not confirmed.
+		statusOf: (one: Annotation) => agentStatus(one, review ?? null),
+		// What the review needs next, in words.
+		get next() {
+			return next;
+		},
+		get intent() {
+			return intent;
+		},
+		get fixingAll() {
+			return fixingAll;
+		},
+		set fixingAll(asked: { note: string } | undefined) {
+			fixingAll = asked;
+		},
+		confirmFixAll,
+		get openTitles() {
+			return openFindings.map((one) => one.title ?? one.text.split("\n")[0]);
+		},
+		moveBack: (one: Annotation) => void moveBack(one),
+		verify: (ids: readonly string[]) => void verify(ids),
+		get changedFiles() {
+			return fileOrder.length;
 		},
 		get count() {
 			return all.length;
@@ -519,23 +683,15 @@ export const createReviewPanel = (panel: PanelContext) => {
 		get busy() {
 			return busy;
 		},
-		get filter() {
-			return filter;
+		get filterItems() {
+			return filterItems(filter, {
+				axis: (axis) => all.filter((one) => one.finding?.axis === axis).length,
+				author: (author) =>
+					all.filter((one) => one.author.kind === author).length,
+			});
 		},
-		countState: (state: ListState) =>
-			all.filter((one) => listState(one) === state).length,
-		countAxis: (axis: FindingAxis) =>
-			all.filter((one) => one.finding?.axis === axis).length,
-		countAuthor: (author: ListAuthor) =>
-			all.filter((one) => one.author.kind === author).length,
-		toggleState(state: ListState) {
-			filter = { ...filter, states: toggled(filter.states, state) };
-		},
-		toggleAxis(axis: FindingAxis) {
-			filter = { ...filter, axes: toggled(filter.axes, axis) };
-		},
-		toggleAuthor(author: ListAuthor) {
-			filter = { ...filter, authors: toggled(filter.authors, author) };
+		chooseFilter(value: string) {
+			filter = chooseFilter(filter, value);
 		},
 		get filterOpen() {
 			return filterOpen;
@@ -543,23 +699,24 @@ export const createReviewPanel = (panel: PanelContext) => {
 		set filterOpen(open: boolean) {
 			filterOpen = open;
 		},
+		get footItems() {
+			return review == null
+				? []
+				: footItems(review, {
+						findings: openFindings.length,
+						reviewerThreads: openReviewerThreads.length,
+					});
+		},
 		get moreOpen() {
 			return moreOpen;
 		},
 		set moreOpen(open: boolean) {
 			moreOpen = open;
 		},
-		get grouping() {
-			return grouping;
-		},
-		toggleGrouping,
+
 		get openFindings() {
 			return openFindings.length;
 		},
-		get openReviewerThreads() {
-			return openReviewerThreads.length;
-		},
-		isQueued: (id: string) => review?.queued.includes(id) ?? false,
 		keysFor: panel.commands.keysFor,
 		attachList(element: HTMLElement) {
 			list = element;
@@ -577,7 +734,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		open: (one: Annotation, enter: boolean) => {
 			select(one, false);
 			show(one, enter);
-			panel.annotations.select({ id: one.id, ask: false, reveal: true });
+			panel.annotations.select({ id: one.id, reveal: true });
 		},
 		get reply() {
 			return reply.text;
@@ -586,7 +743,9 @@ export const createReviewPanel = (panel: PanelContext) => {
 			reply.set(text);
 		},
 		ask,
-		fix: (one: Annotation) => void fix([one.id]),
+		// Enter in the note: what the intent says.
+		send: () => (intent === "fix" ? fixCurrent() : ask()),
+		fix: fixCurrent,
 		sendAll,
 		dismiss,
 		resolve: (one: Annotation) => void resolve(one),
@@ -639,23 +798,6 @@ export const createReviewPanel = (panel: PanelContext) => {
 		get hasIssueTracker() {
 			return tracker.hasTracker;
 		},
-		get mustCount() {
-			return all.filter(
-				(one) =>
-					one.finding?.weight === "must" &&
-					(one.state === "open" || one.state === "sent"),
-			).length;
-		},
-		get couldCount() {
-			return all.filter(
-				(one) =>
-					one.finding?.weight === "could" &&
-					(one.state === "open" || one.state === "sent"),
-			).length;
-		},
-		get resolvedCount() {
-			return all.filter((one) => one.state === "resolved").length;
-		},
 		// Switches the `yaa` server on for the worktree, so the agent gets the
 		// review tools.
 		switchToolsOn() {
@@ -673,10 +815,17 @@ export const createReviewPanel = (panel: PanelContext) => {
 		get providers() {
 			return providers;
 		},
-		openStart: () => void card.open(false),
-		openSecondOpinion: () => void card.open(true),
+		openStart: () => card.open(false),
+		openSecondOpinion: () => card.open(true),
+		// Whether the card can be left: not while it is all the panel has.
+		get startClosable() {
+			return review != null || all.length > 0;
+		},
 		closeStart: card.close,
-		beginReview: card.begin,
+		beginReview() {
+			starting = card.form?.secondOpinion === false;
+			card.begin();
+		},
 		addReference: card.addReference,
 		rereview,
 		rebase: () => void run(() => panel.review.rebase()),
@@ -694,9 +843,11 @@ export const createReviewPanel = (panel: PanelContext) => {
 		openReport,
 		copyReport,
 		openBranchFile(path: string) {
-			if (review == null) return;
 			panel.openDocument({
-				target: { kind: "branch", path, base: review.base.commit },
+				target:
+					review == null
+						? { kind: "file", path }
+						: { kind: "branch", path, base: review.base.commit },
 				keep: false,
 				focus: true,
 			});
@@ -731,11 +882,7 @@ export const createReviewPanel = (panel: PanelContext) => {
 		},
 		discardDraft: (one: Annotation) =>
 			void run(() => panel.review.clearDraft(one.id)),
-		openChat: () => {
-			if (review == null) return;
-			panel.agents.activate(review.chat).catch(fail);
-			panel.showPanel("chat");
-		},
+		openChat,
 	};
 };
 

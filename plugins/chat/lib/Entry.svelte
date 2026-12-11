@@ -9,6 +9,7 @@ import Permission from "./Permission.svelte";
 import Prompt from "./Prompt.svelte";
 import QuestionCard from "./QuestionCard.svelte";
 import ResponseStats from "./ResponseStats.svelte";
+import ReviewPrompt from "./ReviewPrompt.svelte";
 import ToolRow from "./ToolRow.svelte";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
 
@@ -24,7 +25,14 @@ let {
 	<Activity {block} active={streaming} {view} />
 {:else}
 	{@const item = block.item}
-	{#if item.kind === "prompt"}
+	{#if item.kind === "prompt" && item.review}
+		<ReviewPrompt
+			itemKey={item.key}
+			text={item.text}
+			review={item.review}
+			{view}
+		/>
+	{:else if item.kind === "prompt"}
 		<Prompt
 			itemKey={item.key}
 			text={item.text}

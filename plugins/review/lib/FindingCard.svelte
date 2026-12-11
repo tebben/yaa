@@ -1,74 +1,38 @@
 <script lang="ts">
-import Ellipsis from "@lucide/svelte/icons/ellipsis";
 import { type Annotation, authorName } from "@yaa/contracts/annotations";
-import { axisTitle, placeLabel } from "@yaa/contracts/review-report";
-import { Button, Markdown, Menu, TextArea } from "@yaa/ui";
+import { Button, Markdown, TextArea } from "@yaa/ui";
+import CardActions from "./CardActions.svelte";
 import DraftBox from "./DraftBox.svelte";
 import FindingEvidence from "./FindingEvidence.svelte";
 import type { ReviewPanelController } from "./review-panel.svelte.ts";
 
-// A selected row unfolded: who and where, the body, the lines or the
-// suggested change, the thread, the reply field and what can be done.
+// A selected row unfolded: who wrote it, the body, the lines or the
+// suggested change, the thread, and under them the note and what can be done.
 let {
 	panel,
 	annotation,
 }: { panel: ReviewPanelController; annotation: Annotation } = $props();
-let menu = $state(false);
-const own = $derived(annotation.author.kind === "you");
-const reviewer = $derived(annotation.author.kind === "reviewer");
-const open = $derived(annotation.state === "open");
 const lines = $derived(
 	annotation.anchor.scope === "lines" ? annotation.anchor.snippet.lines : [],
 );
-const items = $derived([
-	{
-		value: "resolve",
-		label: annotation.state === "resolved" ? "Reopen" : "Resolve",
-	},
-	{
-		value: "pick",
-		label: annotation.pick === "yes" ? "Unpick" : "Pick to publish",
-	},
-	...(own
-		? [
-				{ value: "edit", label: "Edit" },
-				{ value: "delete", label: "Delete" },
-			]
-		: []),
-	{ value: "copy", label: "Copy" },
-]);
-const choose = (value: string) => {
-	menu = false;
-	if (value === "resolve") panel.resolve(annotation);
-	else if (value === "pick") panel.togglePick(annotation);
-	else if (value === "edit") panel.edit(annotation);
-	else if (value === "delete") panel.dismiss(annotation);
-	else if (value === "copy") panel.copy(annotation);
-};
+const agreed = $derived(annotation.finding?.agreedBy ?? []);
 </script>
 
-<div class="card">
+<!-- The card opens under its row, which may be at the list's edge. -->
+<div
+	class="card"
+	{@attach (card) => card.parentElement?.scrollIntoView({ block: "nearest" })}
+>
 	<p class="meta">
+		{#if annotation.number !== undefined}
+			<span class="mono">#{annotation.number}</span> ·
+		{/if}
 		{authorName(annotation.author)}
-		{#if annotation.finding}
-			· {axisTitle[annotation.finding.axis]}
-			{#if annotation.finding.agreedBy &&
-				annotation.finding.agreedBy.length > 0}
-				·
-				<span class="added">
-					agreed by {annotation.finding.agreedBy.join(", ")}
-				</span>
-			{/if}
+		{#if agreed.length > 0}
+			· <span class="added">agreed by {agreed.join(", ")}</span>
 		{/if}
-		· <span class="mono">{placeLabel(annotation)}</span>
 		{#if annotation.stale}
-			· <span class="stale">changed since</span>
-		{/if}
-		{#if panel.isQueued(annotation.id)}
-			· <span class="queued">queued</span>
-		{/if}
-		{#if annotation.state === "sent"}
-			· sent to fix
+			· <span class="stale">its lines changed since</span>
 		{/if}
 		{#if annotation.pick === "suggested"}
 			· suggested to publish
@@ -129,49 +93,7 @@ const choose = (value: string) => {
 			</Button>
 		</div>
 	{:else}
-		<TextArea
-			aria-label={reviewer ? "Reply on the host" : "Ask the agent"}
-			placeholder={reviewer
-				? "Reply on the host"
-				: "Ask the agent, or say why you dismiss it"}
-			bind:value={panel.reply}
-			onkeydown={(event) => {
-				if (event.key === "Enter" && !event.shiftKey) {
-					event.preventDefault();
-					panel.ask();
-				}
-			}}
-			{@attach panel.attachReply}
-		/>
-		<div class="buttons">
-			{#if open}
-				<Button onclick={() => panel.fix(annotation)}>Fix</Button>
-			{/if}
-			{#if open && reviewer && !annotation.draft}
-				<Button onclick={() => panel.draftReplies([annotation.id])}>
-					Draft reply
-				</Button>
-			{/if}
-			{#if open && annotation.finding?.suggestion !== undefined}
-				<Button onclick={() => panel.apply(annotation)}>Apply</Button>
-			{/if}
-			{#if !own && (open || annotation.state === "dismissed")}
-				<Button onclick={() => panel.dismiss(annotation)}>
-					{annotation.state === "dismissed" ? "Undismiss" : "Dismiss"}
-				</Button>
-			{/if}
-			<Menu
-				icon={Ellipsis}
-				label="More"
-				{items}
-				value=""
-				open={menu}
-				onopenchange={(next) => (menu = next)}
-				onselect={choose}
-				side="bottom"
-				align="end"
-			/>
-		</div>
+		<CardActions {panel} {annotation} />
 	{/if}
 </div>
 
@@ -196,10 +118,6 @@ const choose = (value: string) => {
 
 .stale {
 	color: var(--color-state-error);
-}
-
-.queued {
-	color: var(--color-state-running);
 }
 
 .body {

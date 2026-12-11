@@ -196,14 +196,15 @@ export const annotationRef = (
 	one: Pick<Annotation, "id" | "number">,
 ): string => (one.number === undefined ? one.id : `#${one.number}`);
 
-// Matches either an annotation's exact UUID or its sequential number (`#1` or `1`).
+// Matches either an annotation's exact UUID or its sequential number, as an
+// agent may write it: `#1`, `1` or `[#1]`.
 export const matchesAnnotationId = (
 	one: Pick<Annotation, "id" | "number">,
 	query: string,
 ): boolean => {
 	if (one.id === query) return true;
 	if (one.number === undefined) return false;
-	const match = /^#?(\d+)$/.exec(query.trim());
+	const match = /^\[?#?(\d+)\]?$/.exec(query.trim());
 	return match !== null && Number(match[1]) === one.number;
 };
 

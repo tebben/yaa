@@ -10,7 +10,8 @@ import type {
 	PanelContext,
 	SessionNews,
 } from "@yaa/plugin-api/ui";
-import { SvelteSet } from "svelte/reactivity";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
+import * as z from "zod";
 import {
 	type ActiveChat,
 	activeChatOf,
@@ -19,23 +20,30 @@ import {
 
 // What the start card holds until Start review.
 type StartForm = {
-	facts: ReviewStart;
+	// What the app found; undefined until core has answered.
+	facts: ReviewStart | undefined;
 	references: ReviewReference[];
 	// The references switched off.
 	off: SvelteSet<number>;
 	provider: string;
+	// Whether the user picked the agent, which nothing found later changes.
+	picked: boolean;
 	// The active chat's agent and its models; a review with that agent can
 	// pick one of them.
 	chat: ActiveChat | undefined;
 	model: string | undefined;
-	skill: boolean;
+	// Undefined until the user chose: then as the facts say.
+	skill: boolean | undefined;
 	focus: string;
 	secondOpinion: boolean;
 };
 
-// Cached model lists per provider across start-card opens so picking an agent
-// shows its models without waiting for a new probe every time.
-const inspectedModels = new Map<string, ModelChoice | null>();
+// An agent's models as the panel keeps them between its openings.
+const storedChoice = z.object({
+	configId: z.string(),
+	value: z.string(),
+	choices: z.array(z.object({ value: z.string(), label: z.string() })),
+});
 
 // Reads the worktree's active chat once.
 const readActiveChat = (agents: PanelAgents): Promise<ActiveChat | undefined> =>
@@ -63,40 +71,44 @@ const readActiveChat = (agents: PanelAgents): Promise<ActiveChat | undefined> =>
 	});
 
 // The card that starts a review or a second opinion: what the app found,
-// the references, the agent and its model (docs/spec/14-review.md).
+// the references, the agent and its model (docs/spec/14-review.md). It shows
+// at once and fills in as core answers; an agent's models come from what
+// the panel stored of them last, read again behind it.
 export const createStartCard = ({
 	panel,
 	run,
+	fail,
 	review,
 	providers,
 }: {
 	panel: PanelContext;
 	// Runs an action as the panel's busy one, showing what fails.
 	run(task: () => Promise<unknown>): Promise<void>;
+	fail(reason: unknown): void;
 	review(): ReviewView | null | undefined;
 	providers(): readonly PluginProvider[];
 }) => {
 	let form = $state<StartForm>();
-	let loadingModels = $state(false);
-	let modelRevision = $state(0);
+	// The models each agent offered when last asked; null for none.
+	const models = new SvelteMap<string, ModelChoice | null>();
+	const asked = new Set<string>();
 
+	const offer = (provider: string, choice: ModelChoice | null) => {
+		models.set(provider, choice);
+		if (form?.provider === provider && form.model === undefined) {
+			form.model = choice?.value;
+		}
+	};
 	const loadModelsFor = (provider: string) => {
-		if (provider === "") return;
-		if (form?.chat?.provider === provider && form.chat.model !== undefined) {
-			if (form.model === undefined) form.model = form.chat.model.value;
-			return;
-		}
-		if (inspectedModels.has(provider)) {
-			const cached = inspectedModels.get(provider);
-			if (form?.provider === provider && cached) {
-				form.model = cached.value;
-			}
-			return;
-		}
-		loadingModels = true;
-		void panel.agents
-			.inspect(provider)
-			.then((report) => {
+		if (provider === "" || asked.has(provider)) return;
+		asked.add(provider);
+		const key = `models:${provider}`;
+		void panel.storage.get(key).then((stored) => {
+			const kept = storedChoice.safeParse(stored);
+			if (kept.success && !models.has(provider)) offer(provider, kept.data);
+		}, fail);
+		void panel.agents.inspect(provider).then(
+			(report) => {
 				const choice: ModelChoice | null =
 					report.state === "connected" &&
 					report.models.length > 0 &&
@@ -107,37 +119,60 @@ export const createStartCard = ({
 								choices: report.models,
 							}
 						: null;
-				inspectedModels.set(provider, choice);
-				modelRevision += 1;
-				if (form?.provider === provider && choice !== null) {
-					form.model = choice.value;
-				}
-			})
-			.catch(() => {
-				inspectedModels.set(provider, null);
-				modelRevision += 1;
-			})
-			.finally(() => {
-				if (form?.provider === provider) loadingModels = false;
-			});
+				offer(provider, choice);
+				if (choice !== null) panel.storage.set(key, choice).catch(fail);
+			},
+			// An agent that cannot be asked offers no model here; the review
+			// chat's own picker has it once it runs.
+			() => offer(provider, null),
+		);
 	};
-	// The models for the card's chosen agent: from the active chat if it
-	// matches, otherwise from the cached provider inspection.
-	const modelChoice = (shown: StartForm) => {
-		void modelRevision;
-		if (
-			shown.chat?.provider === shown.provider &&
-			shown.chat.model !== undefined
-		) {
-			return shown.chat.model;
-		}
-		return inspectedModels.get(shown.provider) ?? undefined;
-	};
+	// The models for the card's chosen agent: the active chat's when it is
+	// that agent's, else what the agent offered.
+	const modelChoice = (shown: StartForm) =>
+		shown.chat?.provider === shown.provider && shown.chat.model !== undefined
+			? shown.chat.model
+			: (models.get(shown.provider) ?? undefined);
 	const modelConfig = (shown: StartForm) => {
 		const choice = modelChoice(shown);
 		return choice === undefined || shown.model === undefined
 			? undefined
 			: { id: choice.configId, value: shown.model };
+	};
+	const choose = (shown: StartForm, provider: string) => {
+		shown.provider = provider;
+		shown.model =
+			shown.chat?.provider === provider
+				? shown.chat.model?.value
+				: models.get(provider)?.value;
+		loadModelsFor(provider);
+	};
+
+	// The agent the card starts on: for a second opinion one that is not the
+	// review's; else the active chat's, the first that is ready, the first
+	// that is there.
+	const preferred = async (
+		secondOpinion: boolean,
+		chat: ActiveChat | undefined,
+	) => {
+		const statuses = await Promise.all(
+			providers().map(async ({ id, title }) => ({
+				id,
+				title,
+				status: await panel.agents.status(id),
+			})),
+		);
+		const primary = review()?.agent;
+		const others = statuses.filter(({ title }) => title !== primary);
+		const found = secondOpinion
+			? (others.find(({ status }) => status.state === "ready") ??
+				others[0] ??
+				statuses[0])
+			: (statuses.find(({ id }) => id === chat?.provider) ??
+				statuses.find(({ status }) => status.state === "ready") ??
+				statuses.find(({ status }) => status.state !== "missing") ??
+				statuses[0]);
+		return found?.id;
 	};
 
 	return {
@@ -149,72 +184,63 @@ export const createStartCard = ({
 			return form === undefined ? undefined : modelChoice(form);
 		},
 		get loadingModels() {
-			return loadingModels;
+			return (
+				form !== undefined &&
+				form.provider !== "" &&
+				modelChoice(form) === undefined &&
+				!models.has(form.provider)
+			);
 		},
 		setProvider(provider: string) {
 			if (form === undefined) return;
-			form.provider = provider;
-			form.model = undefined;
-			loadModelsFor(provider);
+			form.picked = true;
+			choose(form, provider);
 		},
-		// Opens the card with what the app found.
-		open: (secondOpinion: boolean) =>
-			run(async () => {
-				const [facts, statuses, chat] = await Promise.all([
-					panel.review.prepare(),
-					Promise.all(
-						providers().map(async ({ id, title }) => ({
-							id,
-							title,
-							status: await panel.agents.status(id),
-						})),
-					),
-					readActiveChat(panel.agents),
-				]);
-				const primary = review()?.agent;
-				// For a second opinion, prefer a ready agent different from the
-				// primary review's agent; otherwise the active chat's agent, else
-				// the first ready.
-				const active = secondOpinion
-					? (
-							statuses.find(
-								({ title, status }) =>
-									title !== primary && status.state === "ready",
-							) ??
-							statuses.find(({ title }) => title !== primary) ??
-							statuses[0]
-						)?.id
-					: (
-							statuses.find(({ id }) => id === chat?.provider) ??
-							statuses.find(({ status }) => status.state === "ready") ??
-							statuses.find(({ status }) => status.state !== "missing") ??
-							statuses[0]
-						)?.id;
-				const provider = active ?? "";
-				form = {
-					facts,
-					references: [...facts.references],
-					off: new SvelteSet(),
-					provider,
-					chat,
-					model: chat?.provider === provider ? chat.model?.value : undefined,
-					skill: facts.skill,
-					focus: "",
-					secondOpinion,
-				};
-				loadModelsFor(provider);
-			}),
+		// Opens the card at once; what the app found fills it in.
+		open(secondOpinion: boolean) {
+			form = {
+				facts: undefined,
+				references: [],
+				off: new SvelteSet(),
+				provider: "",
+				picked: false,
+				chat: undefined,
+				model: undefined,
+				skill: undefined,
+				focus: "",
+				secondOpinion,
+			};
+			const shown = form;
+			const first = providers()[0]?.id;
+			if (first !== undefined) choose(shown, first);
+			panel.review.prepare().then((facts) => {
+				// Before the ones the user added while it was read.
+				shown.references = [...facts.references, ...shown.references];
+				shown.off = new SvelteSet(
+					[...shown.off].map((index) => index + facts.references.length),
+				);
+				shown.facts = facts;
+			}, fail);
+			readActiveChat(panel.agents)
+				.then(async (chat) => {
+					shown.chat = chat;
+					const provider = await preferred(secondOpinion, chat);
+					if (provider !== undefined && !shown.picked) choose(shown, provider);
+				})
+				.catch(fail);
+		},
 		close() {
 			form = undefined;
 		},
 		begin() {
 			const shown = form;
 			if (shown === undefined || shown.provider === "") return;
+			const skill = shown.skill ?? shown.facts?.skill ?? false;
 			void run(async () => {
 				if (shown.secondOpinion) {
 					await panel.review.secondOpinion({
 						provider: shown.provider,
-						skill: shown.skill,
+						skill,
 						config: modelConfig(shown),
 					});
 				} else {
@@ -225,11 +251,11 @@ export const createStartCard = ({
 							.snapshot(shown.references)
 							.filter((_, index) => !shown.off.has(index)),
 						focus: shown.focus,
-						skill: shown.skill,
+						skill,
 						config: modelConfig(shown),
 					});
 				}
-				form = undefined;
+				if (form === shown) form = undefined;
 			});
 		},
 		// A reference for the card while it is open, else for the review.
@@ -242,7 +268,9 @@ export const createStartCard = ({
 		},
 		// The agent got the review tools.
 		toolsOn() {
-			if (form !== undefined) form.facts = { ...form.facts, tools: "on" };
+			if (form?.facts !== undefined) {
+				form.facts = { ...form.facts, tools: "on" };
+			}
 		},
 	};
 };

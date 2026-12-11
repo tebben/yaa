@@ -28,6 +28,12 @@ export {
 } from "./lib/chat-summary.ts";
 export { type EditedFile, editedFiles } from "./lib/edited-files.ts";
 export {
+	PROMPT_FINDINGS,
+	type ReviewCall,
+	reviewCall,
+	reviewPromptTitle,
+} from "./lib/review-chat.ts";
+export {
 	appendEvents,
 	type ConfigOption,
 	EMPTY_TRANSCRIPT,

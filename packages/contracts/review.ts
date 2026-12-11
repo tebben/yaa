@@ -3,6 +3,7 @@
 // docs/decisions/0092-reviews-with-an-agent.md). Part of the core protocol.
 import * as z from "zod";
 import { yaaServerState } from "./agent-context.ts";
+import { promptReview } from "./agent-events.ts";
 import { reviewOutcome } from "./source-control.ts";
 import { branchBase, commitHash } from "./worktree-files.ts";
 
@@ -71,6 +72,8 @@ export const review = z.object({
 	// The review's one chat, and its agent's name.
 	chat: z.string(),
 	agent: z.string(),
+	// Reviewed with the worktree's `code-review` skill, not the instructions.
+	skill: z.boolean().optional(),
 	focus: z.string().optional(),
 	summary: reviewSummary.optional(),
 	readingOrder: z.array(readingOrderEntry).optional(),
@@ -96,6 +99,8 @@ export const reviewView = review.extend({
 	// Messages waiting, Re-review included.
 	waiting: z.number().int().nonnegative(),
 	actions: z.array(z.object({ id: z.string(), label: z.string() })),
+	// The review action whose turn runs in the review's chat now.
+	active: promptReview.pick({ action: true, ids: true }).nullable(),
 });
 
 // What the start card offers.
@@ -137,6 +142,7 @@ export const publishPlan = z.object({
 const inWorktree = { worktree: z.string() };
 const done = z.object({});
 const ids = z.array(z.string()).min(1);
+const note = z.string().trim().min(1).optional();
 
 export const reviewRequests = {
 	"review.get": {
@@ -178,7 +184,16 @@ export const reviewRequests = {
 		}),
 		result: done,
 	},
-	"review.fix": { params: z.object({ ...inWorktree, ids }), result: done },
+	// Sends findings to the review's agent to fix, with how the user wants
+	// them fixed; a verification turn follows the fix.
+	"review.fix": {
+		params: z.object({ ...inWorktree, ids, note }),
+		result: done,
+	},
+	// Has the agent check findings it was sent to fix again.
+	"review.verify": { params: z.object({ ...inWorktree, ids }), result: done },
+	// Checks what changed since the last reviewed commit, or the whole branch
+	// again when nothing did.
 	"review.rereview": { params: z.object(inWorktree), result: done },
 	"review.cancelQueued": {
 		params: z.object({ ...inWorktree, id: z.string() }),

@@ -49,8 +49,22 @@ const add = () => {
 			panel.beginReview();
 		}}
 	>
+		<header>
+			<h2>{form.secondOpinion ? "Second opinion" : "Review this branch"}</h2>
+			<p class="note">
+				{#if form.secondOpinion}
+					Another agent reviews the same branch on its own. What both find is
+					marked as agreed.
+				{:else}
+					An agent reads the branch against what it was meant to do and writes
+					findings here. It changes no files.
+				{/if}
+			</p>
+		</header>
 		<h3>Check against</h3>
-		{#if form.references.length === 0}
+		{#if !form.facts}
+			<p class="note">Looking for what the branch was meant to do…</p>
+		{:else if form.references.length === 0}
 			<p class="note">
 				Nothing found: the agent will look for a spec in the commits and the
 				repository.
@@ -120,7 +134,9 @@ const add = () => {
 		{/if}
 
 		<h3>Base</h3>
-		{#if form.facts.base}
+		{#if !form.facts}
+			<p class="note">Reading the branch…</p>
+		{:else if form.facts.base}
 			<p class="mono">
 				{form.facts.base.target} at {form.facts.base.commit.slice(0, 7)} ·
 				{form.facts.files} files · +{form.facts.added} −{form.facts.removed}
@@ -131,13 +147,6 @@ const add = () => {
 			</p>
 		{/if}
 
-		{#if form.secondOpinion}
-			<h3>Second opinion</h3>
-			<p class="note">
-				Reviews the same branch independently; findings both agents raise are
-				marked as agreed.
-			</p>
-		{/if}
 		<h3>Agent</h3>
 		<Select
 			label="Agent"
@@ -158,11 +167,13 @@ const add = () => {
 		{:else if panel.loadingModels}
 			<p class="note">Loading models…</p>
 		{/if}
-		<ToolsLine {panel} tools={form.facts.tools} />
-		{#if form.facts.skill}
+		{#if form.facts}
+			<ToolsLine {panel} tools={form.facts.tools} />
+		{/if}
+		{#if form.facts?.skill}
 			<Segmented
 				label="Instructions"
-				value={form.skill ? "skill" : "builtin"}
+				value={(form.skill ?? true) ? "skill" : "builtin"}
 				options={[
 					{ value: "builtin", label: "Built-in" },
 					{ value: "skill", label: "code-review skill" },
@@ -177,20 +188,20 @@ const add = () => {
 				bind:value={form.focus}
 			/>
 		{/if}
-		{#if form.facts.bypass && form.facts.request?.fork}
+		{#if form.facts?.bypass && form.facts.request?.fork}
 			<p class="note problem">
 				This request is from a fork and the worktree bypasses permission
 				prompts: its text reaches the agent.
 			</p>
 		{/if}
 		<div class="buttons">
-			<Button onclick={panel.closeStart}>Cancel</Button>
+			{#if panel.startClosable}
+				<Button onclick={panel.closeStart}>Cancel</Button>
+			{/if}
 			<Button
 				type="submit"
 				variant="primary"
-				disabled={panel.busy ||
-					form.facts.base === null ||
-					form.provider === ""}
+				disabled={panel.busy || !form.facts?.base || form.provider === ""}
 			>
 				{form.secondOpinion ? "Start second opinion" : "Start review"}
 			</Button>
@@ -201,16 +212,31 @@ const add = () => {
 <style>
 .start {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
 	gap: var(--spacing-2);
-	padding: var(--spacing-3);
+	min-height: 0;
+	padding: var(--spacing-4) var(--spacing-3);
 	overflow: auto;
 }
 
+header {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-1);
+}
+
+h2 {
+	color: var(--color-text);
+	font-size: var(--text-base);
+	font-weight: var(--font-weight-medium);
+}
+
 h3 {
-	margin-top: var(--spacing-1);
+	margin-top: var(--spacing-3);
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
+	font-weight: var(--font-weight-medium);
 }
 
 .references {

@@ -65,6 +65,14 @@ export const reviewFacts = (
 	].join("\n\n");
 };
 
+const SKILL_INSTRUCTIONS =
+	"Review this branch thoroughly with your code-review skill. Do not hold back or cap findings: report every must and could finding (including whole-file or whole-change concerns by omitting startLine or path) with the yaa review_add_finding tool, the reading order with review_set_reading_order, and the summary with review_set_summary. Do not change files.";
+
+// What the review's chat is for once the review turn is over: the
+// instructions above it ask for a short reply to that turn alone.
+const AFTERWARDS =
+	"After this turn the chat goes on as a conversation about the review. Answer the user's questions in full, in the chat. When they ask you to check something else, say a finding is wrong or ask for another look, change the review with the review tools: add, update, resolve or withdraw findings and set the summary again, then say in the chat what changed.";
+
 // The message Start review sends.
 export const startMessage = (
 	instructions: string,
@@ -72,10 +80,9 @@ export const startMessage = (
 	facts: ReviewFacts,
 ): string =>
 	[
-		skill
-			? "Review this branch thoroughly with your code-review skill. Do not hold back or cap findings: report every must and could finding (including whole-file or whole-change concerns by omitting startLine or path) with the yaa review_add_finding tool, the reading order with review_set_reading_order, and the summary with review_set_summary. Do not change files."
-			: instructions.trim(),
+		skill ? SKILL_INSTRUCTIONS : instructions.trim(),
 		reviewFacts(facts),
+		AFTERWARDS,
 	].join("\n\n");
 
 // The message an independent second-opinion agent receives: omits the primary
@@ -87,10 +94,9 @@ export const secondOpinionMessage = (
 ): string =>
 	[
 		"You are giving an independent second opinion on this branch. Review it on your own without relying on any prior review.",
-		skill
-			? "Review this branch thoroughly with your code-review skill. Do not hold back or cap findings: report every must and could finding (including whole-file or whole-change concerns by omitting startLine or path) with the yaa review_add_finding tool, the reading order with review_set_reading_order, and the summary with review_set_summary. Do not change files."
-			: instructions.trim(),
+		skill ? SKILL_INSTRUCTIONS : instructions.trim(),
 		reviewFacts(facts, { hideFindings: true }),
+		AFTERWARDS,
 	].join("\n\n");
 
 // A question in an annotation's thread; without one, the annotation is the
@@ -102,15 +108,23 @@ export const askMessage = (one: Annotation, question?: string): string =>
 		...(question === undefined ? [] : [`Question: ${question}`]),
 	].join("\n\n");
 
-export const fixMessage = (annotations: readonly Annotation[]): string =>
+// Fix sends this; a verification turn follows the fix
+// (docs/spec/14-review.md, Fixing a finding).
+export const fixMessage = (
+	annotations: readonly Annotation[],
+	note?: string,
+): string =>
 	[
-		"Fix these review findings in the code. Do not mark them resolved yet — a verification pass will re-check them right after this turn. If you cannot fix one, say why in review_reply.",
+		"Fix these review findings in the code. Do not mark them resolved yet: a verification turn checks them right after this one. If you cannot fix one, say why with review_reply on its id.",
+		...(note === undefined ? [] : [`How the user wants them fixed:\n${note}`]),
 		listed(annotations),
 	].join("\n\n");
 
+// Every finding gets an answer: one that nothing can be run for is resolved
+// with how it was checked, so none is left as sent without a word.
 export const verifyFixMessage = (annotations: readonly Annotation[]): string =>
 	[
-		"Verify just these fixed findings. Check each one against the current code and run the relevant test or check. Mark a finding resolved with review_update_finding and attach proof in evidence ({ command, output, passed: true }) only when verified; if a fix is incomplete or still fails, say why in review_reply. Do not change files.",
+		"Verify just these findings, which you were sent to fix. Check each against the code as it is now, and run the test or check that covers it where there is one. Then do one of two things for every finding, leaving none out: resolve it with review_update_finding (state resolved), with the command and its output in evidence ({ command, output, passed: true }) when you ran one, or how you checked in note when there is nothing to run; or, when the fix is missing or not whole, leave it as it is and say what is missing with review_reply. Do not change files.",
 		listed(annotations),
 	].join("\n\n");
 
@@ -135,16 +149,8 @@ const touchedBy = (one: Annotation, changed: ReadonlySet<string>): boolean => {
 
 export const rereviewMessage = (
 	annotations: readonly Annotation[],
-	since?: RereviewSince,
+	since: RereviewSince,
 ): string => {
-	if (since === undefined) {
-		return [
-			"Review the branch again. Check every open finding against the current code: resolve what is fixed with review_update_finding, and add what is new with review_add_finding. Update the summary with review_set_summary. Do not change files.",
-			annotations.length === 0
-				? "There are no open findings."
-				: listed(annotations),
-		].join("\n\n");
-	}
 	const changed = new Set(since.changedFiles);
 	const toCheck = annotations.filter((one) => touchedBy(one, changed));
 	const untouched = annotations.length - toCheck.length;

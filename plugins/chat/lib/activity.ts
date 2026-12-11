@@ -1,4 +1,5 @@
 import { changeLines } from "./change-lines.ts";
+import { type ReviewCall, reviewCall } from "./review-chat.ts";
 import type { TranscriptItem } from "./transcript.ts";
 
 type Tool = Extract<TranscriptItem, { kind: "tool" }>;
@@ -40,9 +41,11 @@ export const blocks = (items: readonly TranscriptItem[]): Block[] => {
 };
 
 // What a tool call is, as far as the agent says: a skill it loaded, a call
-// to an MCP server's tool, a search, a command, a fetch or a read.
+// to one of the review tools or to another MCP server's tool, a search, a
+// command, a fetch or a read.
 export type ToolFace =
 	| { type: "skill"; name: string }
+	| { type: "review"; call: ReviewCall }
 	| { type: "mcp"; server: string; tool: string }
 	| { type: "search"; query: string | undefined }
 	| { type: "execute"; command: string }
@@ -56,6 +59,9 @@ const text = (value: string | number | boolean | undefined) =>
 export const toolFace = ({ name, input, tool, title }: Tool): ToolFace => {
 	const skill = text(input["skill"]);
 	if (skill !== undefined) return { type: "skill", name: skill };
+	// An agent that names no tool has it in the title.
+	const review = reviewCall(name ?? title, input);
+	if (review !== undefined) return { type: "review", call: review };
 	if (name?.startsWith("mcp__")) {
 		const [, server = "", ...rest] = name.split("__");
 		return { type: "mcp", server, tool: rest.join("__") };
@@ -77,7 +83,15 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 
 // What a group did, in a line: "thought · 2 searches · 3 files · 1 command".
 export const summarize = (items: readonly ActivityItem[]): string => {
-	const counts = { search: 0, read: 0, execute: 0, mcp: 0, skill: 0, other: 0 };
+	const counts = {
+		search: 0,
+		read: 0,
+		execute: 0,
+		review: 0,
+		mcp: 0,
+		skill: 0,
+		other: 0,
+	};
 	let thought = false;
 	for (const item of items) {
 		if (item.kind === "thinking") {
@@ -93,6 +107,7 @@ export const summarize = (items: readonly ActivityItem[]): string => {
 		...(counts.search > 0 ? [plural(counts.search, "search", "searches")] : []),
 		...(counts.read > 0 ? [plural(counts.read, "file")] : []),
 		...(counts.execute > 0 ? [plural(counts.execute, "command")] : []),
+		...(counts.review > 0 ? [plural(counts.review, "review step")] : []),
 		...(counts.mcp > 0 ? [plural(counts.mcp, "MCP call")] : []),
 		...(counts.skill > 0 ? [plural(counts.skill, "skill")] : []),
 		...(counts.other > 0 ? [plural(counts.other, "other call")] : []),
