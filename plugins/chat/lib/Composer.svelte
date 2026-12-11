@@ -11,6 +11,7 @@ import ChatShelf from "./ChatShelf.svelte";
 import ComposerBar from "./ComposerBar.svelte";
 import type { ChatPanelController } from "./chat-panel.svelte.ts";
 import type { Composer } from "./composer.svelte.ts";
+import LimitStrip from "./LimitStrip.svelte";
 import QueueStrip from "./QueueStrip.svelte";
 import Suggestions from "./Suggestions.svelte";
 import type { Transcript } from "./transcript.ts";
@@ -22,6 +23,7 @@ let {
 	transcript,
 	edited,
 	artifacts,
+	limits,
 	onreview,
 	onopen,
 	onkeep,
@@ -35,6 +37,7 @@ let {
 	transcript: Transcript;
 	edited: ChatPanelController["edited"];
 	artifacts: ChatPanelController["artifacts"];
+	limits: ChatPanelController["limits"];
 	onreview: ChatPanelController["review"];
 	onopen: ComponentProps<typeof ChatShelf>["onopen"];
 	onkeep: ComponentProps<typeof ChatShelf>["onkeep"];
@@ -79,6 +82,9 @@ const drafts = $derived(draftsLabel(transcript));
 				onrecall={composer.recall}
 				onremove={composer.unqueue}
 			/>
+			{#if limits.notice}
+				<LimitStrip notice={limits.notice} onhide={limits.hide} />
+			{/if}
 			<div class="box">
 				{#if composer.draft.attachments.length > 0}
 					<div class="attachments">

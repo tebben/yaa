@@ -42,6 +42,8 @@ import { createTerminalRequests } from "./terminals/terminal-requests.ts";
 import type { Terminals } from "./terminals/terminals.ts";
 import type { Updates } from "./updates/updates.ts";
 import type { PriceSource } from "./usage/price-source.ts";
+import { createQuotaRequests } from "./usage/quota-requests.ts";
+import type { Quotas } from "./usage/quotas.ts";
 import { createUsageRequests } from "./usage/usage-requests.ts";
 
 export type CoreServerOptions = {
@@ -55,6 +57,7 @@ export type CoreServerOptions = {
 	pluginProjectStore: PluginProjectStore;
 	usage: UsageStore;
 	prices: PriceSource;
+	quotas: Quotas;
 	place: PlaceStore;
 	menu: MenuStore;
 	pluginAppStore: PluginAppStore;
@@ -96,6 +99,7 @@ export const createCoreServer = ({
 	pluginProjectStore,
 	usage,
 	prices,
+	quotas,
 	place,
 	menu,
 	pluginAppStore,
@@ -149,6 +153,20 @@ export const createCoreServer = ({
 			...worktreeRequests,
 			...gitRequests,
 			...createUsageRequests(usage, prices),
+			...createQuotaRequests({
+				quotas,
+				host: (worktree) => projects.locate(worktree)?.project.ssh?.host,
+				chat(worktree) {
+					const active = agents.active(worktree);
+					const info =
+						active === undefined ? undefined : agents.sessionInfo(active);
+					if (info === undefined) return undefined;
+					const { provider, modelLabel } = info;
+					return modelLabel === undefined
+						? { provider }
+						: { provider, model: modelLabel };
+				},
+			}),
 			...createConnectorRequests(connectors),
 			...createNewIssueRequests(newIssues, generate),
 			"logs.recent": () => recentLogs.list(),

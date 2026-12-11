@@ -1,6 +1,6 @@
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
 import type { Disposable } from "@yaa/contracts/protocol";
-import type { PanelAgents } from "@yaa/plugin-api/ui";
+import type { PanelAgents, SubscriptionLimits } from "@yaa/plugin-api/ui";
 import type { CoreClient } from "../core-connection.ts";
 
 type PanelAgentsOptions = {
@@ -9,6 +9,7 @@ type PanelAgentsOptions = {
 	providers(): Promise<readonly PluginProvider[]>;
 	// Disposes what the panel leaves registered when it closes.
 	track(disposable: Disposable): Disposable;
+	quota: SubscriptionLimits;
 };
 
 // One panel's access to its worktree's agent sessions.
@@ -17,8 +18,10 @@ export const createPanelAgents = ({
 	worktree,
 	providers,
 	track,
+	quota,
 }: PanelAgentsOptions): PanelAgents => ({
 	providers,
+	quota,
 	status: (provider) =>
 		client.request("providers.status", { provider, worktree }),
 	inspect: (provider) => client.request("providers.inspect", { provider }),

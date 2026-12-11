@@ -67,6 +67,7 @@ const keyOf = (command: string) => panel.commands.keysFor(command)[0];
 			transcript={chat.shown.transcript}
 			edited={chat.edited}
 			artifacts={chat.artifacts}
+			limits={chat.limits}
 			onreview={chat.review}
 			onopen={(artifact) => chat.view.openArtifact(artifact)}
 			onkeep={chat.view.keepArtifact}

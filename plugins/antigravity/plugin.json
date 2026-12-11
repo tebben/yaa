@@ -9,7 +9,14 @@
 				"title": "Antigravity",
 				"icon": "icon.svg",
 				"login": "agy acp --login",
-				"capabilities": ["resume", "effort", "usage", "usage-log", "discovery"],
+				"capabilities": [
+					"resume",
+					"effort",
+					"usage",
+					"usage-log",
+					"quota",
+					"discovery"
+				],
 				"permissionModes": {
 					"option": "mode",
 					"values": {

@@ -4,6 +4,7 @@
 import type { PluginBackend, ProviderMachine } from "@yaa/plugin-api";
 import { discover } from "./lib/discover.ts";
 import { parseVersion } from "./lib/parse-cli.ts";
+import { parseQuota } from "./lib/quota.ts";
 import { generations, parseUsageLog, steps } from "./lib/usage-log.ts";
 
 // What an ACP session id looks like; it names the conversation's database.
@@ -29,6 +30,14 @@ export const activate: PluginBackend["activate"] = ({ providers }) => {
 			return { state: "unknown" };
 		},
 		discover: (session) => discover(session.machine.userFiles, session),
+		async quota({ machine: { programs } }) {
+			const path = await programs.find("agy");
+			if (path === undefined) return null;
+			const { stdout } = await programs.run(path, ["usage", "--json"], {
+				timeoutMs: 20_000,
+			});
+			return parseQuota(stdout);
+		},
 		// What each request of the conversation used, which the CLI keeps in a
 		// database of its own (docs/decisions/0107-provider-reads-its-own-usage.md).
 		// A conversation with no database has no requests.
