@@ -12,6 +12,7 @@ export const editorSettings = z.object({
 	"editor.fontLigatures": z.boolean(),
 	"editor.wrapTabs": z.boolean(),
 	"editor.previewTabs": z.boolean(),
+	"editor.engine": z.enum(["monaco", "codemirror"]),
 	"editor.wordWrap": z.enum(["off", "on", "wordWrapColumn"]),
 	"editor.wordWrapColumn": z.number(),
 	"editor.lineNumbers": z.enum(["on", "relative", "off"]),
