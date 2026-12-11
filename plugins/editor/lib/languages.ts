@@ -158,10 +158,6 @@ const tokensProvider = async (
 	};
 };
 
-// The grammar that highlights a Monaco language, if one does.
-export const grammarOf = (language: string): string | undefined =>
-	known[language] ?? added.find(({ id }) => id === language)?.id;
-
 // Run after Monaco's own languages are registered, whose highlighting these
 // replace. A grammar loads when a file first needs it.
 export const registerLanguages = () => {

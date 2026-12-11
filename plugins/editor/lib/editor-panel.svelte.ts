@@ -7,7 +7,6 @@ import { onDestroy, tick, untrack } from "svelte";
 import * as z from "zod";
 import { createAnnotations } from "./annotations.svelte.ts";
 import { createArtifactView } from "./artifact-view.svelte.ts";
-import { createCodeMirrorViews } from "./codemirror-views.svelte.ts";
 import { createDiffModels, editsFile, isDiff } from "./diff-models.svelte.ts";
 import { createDiffView } from "./diff-view.svelte.ts";
 import { createDocuments } from "./documents.svelte.ts";
@@ -61,14 +60,6 @@ export const createEditorPanel = (panel: PanelContext) => {
 	};
 	const view = createEditorView(vimHost, panel);
 	const diffView = createDiffView(vimHost, panel);
-	// CodeMirror's editors show files and diffs in place of Monaco's while
-	// the setting says so (docs/decisions/0120-codemirror-prototype.md).
-	const codeMirror = createCodeMirrorViews(vimHost, panel);
-	let engine = $state<EditorSettings["editor.engine"]>("monaco");
-	const focusText = () => {
-		if (engine === "codemirror") codeMirror.focus();
-		else view.focus();
-	};
 	const diffs = createDiffModels(panel, fail);
 	// The latest settings, which come before the panel renders.
 	let latest: EditorSettings | undefined;
@@ -76,10 +67,8 @@ export const createEditorPanel = (panel: PanelContext) => {
 		latest = editorSettings.parse(values);
 		wrapTabs = latest["editor.wrapTabs"];
 		previewTabs = latest["editor.previewTabs"];
-		engine = latest["editor.engine"];
 		view.configure(latest);
 		diffView.configure(latest);
-		codeMirror.configure(latest);
 	});
 	const documents = createDocuments({
 		panel,
@@ -132,7 +121,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 			selectedTarget?.kind === "file" ? selectedTarget.path : undefined,
 		report: () => selectedTarget?.kind === "report",
 		model: () => active?.model,
-		focusEditor: focusText,
+		focusEditor: () => view.focus(),
 		fail,
 	});
 
@@ -231,9 +220,6 @@ export const createEditorPanel = (panel: PanelContext) => {
 				? selectedTarget
 				: undefined;
 		view.display(text?.path, text && active?.model);
-		// The merge view stays Monaco's.
-		const file = text?.kind === "file" ? text : undefined;
-		codeMirror.display(file?.path, file && active?.model);
 	});
 	// A diff that edits a file not on disk, because it never was or went while
 	// open, edits an empty one, so saving makes the file again.
@@ -253,7 +239,6 @@ export const createEditorPanel = (panel: PanelContext) => {
 		);
 	});
 	$effect(() => diffView.display(diffs.models));
-	$effect(() => codeMirror.displayDiff(diffs.models));
 	$effect(() =>
 		panel.showsFile(
 			selectedTarget === undefined ? undefined : targetPath(selectedTarget),
@@ -334,10 +319,8 @@ export const createEditorPanel = (panel: PanelContext) => {
 	};
 
 	const goTo = (path: string, to?: Parameters<typeof view.goTo>[1]) => {
-		if (read.shows(path)) {
-			if (to?.focus !== false) read.focus(path);
-		} else if (engine === "codemirror") codeMirror.goTo(path, to);
-		else view.goTo(path, to);
+		if (!read.shows(path)) view.goTo(path, to);
+		else if (to?.focus !== false) read.focus(path);
 	};
 
 	const close = (id: string) => {
@@ -375,7 +358,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		// editor's otherwise.
 		cancel ??= panel.commands.register("editor.cancel", () => {
 			stopClosing();
-			focusText();
+			view.focus();
 		});
 	};
 
@@ -398,10 +381,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		else if (target?.kind === "merge") view.goTo(target.path, to);
 		else if (target?.kind === "report") {
 			if (to?.focus !== false) read.focusReport();
-		} else if (isDiff(target)) {
-			if (engine === "codemirror") codeMirror.goToDiff(targetKey(target), to);
-			else diffView.goTo(targetKey(target), to);
-		}
+		} else if (isDiff(target)) diffView.goTo(targetKey(target), to);
 	};
 
 	const save = async (path: string, overwrite = false): Promise<boolean> => {
@@ -567,10 +547,6 @@ export const createEditorPanel = (panel: PanelContext) => {
 		menu: { code: menu.code, markdown: menu.markdown },
 		view,
 		diffView,
-		codeMirror,
-		get engine() {
-			return engine;
-		},
 		merge,
 		worktree: panel.worktree.id,
 		// For editors the panel's views make themselves to tell flash jump the
@@ -694,7 +670,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		discardAndClose: close,
 		keepOpen() {
 			stopClosing();
-			focusText();
+			view.focus();
 		},
 	};
 };

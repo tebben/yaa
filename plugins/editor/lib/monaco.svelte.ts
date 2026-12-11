@@ -4,10 +4,10 @@
 import "monaco-editor/features/register.all";
 import "monaco-editor/languages/definitions/register.all";
 import "monaco-editor/languages/features/json/register";
+import { fontStack } from "@yaa/ui";
 import { editor, KeyCode, Range, Uri } from "monaco-editor/editor";
 import startEditorWorker from "monaco-editor/editor/editor.worker?worker";
 import startJsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
-import { codeFont } from "./code-font.svelte.ts";
 import { type EditorSettings, editorOptions } from "./editor-options.ts";
 import { registerLanguages } from "./languages.ts";
 import { scrollbarOptions } from "./scrollbar.svelte.ts";
@@ -73,7 +73,15 @@ export const applyTheme = () => {
 // Monaco's options from the editor's settings, with the app's code font where
 // the settings name none.
 export const settingsOptions = (settings: EditorSettings) =>
-	editorOptions(settings, codeFont(settings));
+	editorOptions(
+		settings,
+		fontStack(
+			settings["editor.fontFamily"],
+			getComputedStyle(document.documentElement)
+				.getPropertyValue("--font-mono")
+				.trim(),
+		),
+	);
 
 // Measured before the font arrived, every column would be off.
 export const remeasureFonts = () =>
