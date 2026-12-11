@@ -5,6 +5,10 @@ import type { Mood } from "./eyes.ts";
 import type { Material } from "./forms.ts";
 import { mix, type Rgb } from "./math.ts";
 
+// A colour for a canvas's fill.
+export const cssColour = (colour: Rgb) =>
+	`rgb(${colour[0]}, ${colour[1]}, ${colour[2]})`;
+
 const rgb = (hex: string): Rgb => [
 	Number.parseInt(hex.slice(1, 3), 16),
 	Number.parseInt(hex.slice(3, 5), 16),

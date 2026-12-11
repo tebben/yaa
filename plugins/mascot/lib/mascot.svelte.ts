@@ -1,12 +1,15 @@
 // Yap on screen: runs the game at a fixed 60 steps a second, keeps the
 // world in step with the panels, draws, and takes the pointer and the keys.
 // A click on Yap, or its command, hands Yap to the player until Escape or
-// until focus leaves it; a drag picks Yap up and a release throws it. G
-// while playing, or the games command, opens Yap's games over the window.
+// until focus leaves it, and its hearts and special show in the corner
+// meanwhile; a drag picks Yap up and a release throws it. While playing, 1,
+// 2 and 3 change the form, and G, or the games command, opens Yap's games
+// over the window.
 import type { SceneContext, SceneSurfaces } from "@yaa/plugin-api/ui";
 import type { Attachment } from "svelte/attachments";
 import { NO_INPUT } from "./controller.ts";
 import type { FormId } from "./forms.ts";
+import { drawHud } from "./hud.svelte.ts";
 import { keyDown, keyUp, pad, plays, take } from "./keys.ts";
 import { LINES, TRANSFORMED } from "./lines.ts";
 import { clamp, mix, type Rgb } from "./math.ts";
@@ -43,12 +46,20 @@ const FORM_COMMANDS: Readonly<Record<string, FormId>> = {
 	"mascot.viking": "viking",
 };
 
+// The keys that change the form while playing.
+const FORM_KEYS: Readonly<Record<string, FormId>> = {
+	Digit1: "drop",
+	Digit2: "viking",
+	Digit3: "dino",
+};
+
 export const createMascot = (scene: SceneContext) => {
 	let yap: Yap | undefined;
 	let renderer: Renderer | undefined;
 	let sprite: HTMLCanvasElement | undefined;
 	let light: HTMLCanvasElement | undefined;
 	let handleElement: HTMLElement | undefined;
+	let hudElement: HTMLCanvasElement | undefined;
 	let bubbleElement: HTMLElement | undefined;
 	let surfaces: SceneSurfaces | undefined;
 	let settings: MascotSettings | undefined;
@@ -75,6 +86,12 @@ export const createMascot = (scene: SceneContext) => {
 	let afterGames: HTMLElement | "yap" | undefined;
 
 	const greet = () => yap?.say(LINES.hello);
+
+	const turn = (form: FormId) => {
+		if (yap === undefined || yap.form === form) return;
+		yap.transform(form);
+		yap.say([TRANSFORMED[form]]);
+	};
 
 	const fit = () => {
 		if (surfaces === undefined || settings === undefined) return;
@@ -198,11 +215,19 @@ export const createMascot = (scene: SceneContext) => {
 		}
 		glow = mix(glow, tones[current.mood], 1 - Math.exp(-6 * STEP));
 		// Whole channels, so a settled glow repeats exactly and nothing redraws.
-		renderer.draw(current, [
+		const shown: Rgb = [
 			Math.round(glow[0]),
 			Math.round(glow[1]),
 			Math.round(glow[2]),
-		]);
+		];
+		renderer.draw(current, shown);
+		if (hudElement !== undefined && sprite !== undefined && light !== undefined)
+			drawHud(
+				hudElement,
+				{ sprite, light, unit, scale: size.scale },
+				current,
+				shown,
+			);
 		show(current);
 	};
 
@@ -296,11 +321,7 @@ export const createMascot = (scene: SceneContext) => {
 		scene.commands.register("mascot.control", takeControl),
 		scene.commands.register("mascot.games", openGames),
 		...Object.entries(FORM_COMMANDS).map(([command, form]) =>
-			scene.commands.register(command, () => {
-				if (yap === undefined || yap.form === form) return;
-				yap.transform(form);
-				yap.say([TRANSFORMED[form]]);
-			}),
+			scene.commands.register(command, () => turn(form)),
 		),
 	];
 	window.addEventListener("pointermove", watchPointer);
@@ -342,6 +363,13 @@ export const createMascot = (scene: SceneContext) => {
 				handleElement = undefined;
 			};
 		}) satisfies Attachment<HTMLElement>,
+		// The corner's portrait, hearts and special, while the player has Yap.
+		hud: ((element) => {
+			hudElement = element;
+			return () => {
+				hudElement = undefined;
+			};
+		}) satisfies Attachment<HTMLCanvasElement>,
 		// The speech bubble's element, measured to keep it inside the window.
 		speech: ((element) => {
 			bubbleElement = element;
@@ -387,6 +415,12 @@ export const createMascot = (scene: SceneContext) => {
 			if (controlled && event.code === "KeyG") {
 				event.preventDefault();
 				openGames();
+				return;
+			}
+			const form = FORM_KEYS[event.code];
+			if (controlled && form !== undefined) {
+				event.preventDefault();
+				turn(form);
 				return;
 			}
 			if (!controlled || !plays(event.code)) return;

@@ -1,6 +1,7 @@
 // Yap: the controller moves it, and everything else here is how it looks
 // doing so: squash and stretch, the goo, the face, a transformation's flow,
-// being picked up and thrown, and splatting. Units are art pixels.
+// being picked up and thrown, splatting, slams, its idle animations and
+// special moves, and its hearts. Units are art pixels.
 import {
 	ACTIVITIES,
 	type Activity,
@@ -16,11 +17,16 @@ import {
 	type MoveEvent,
 	type Mover,
 	mover,
+	NO_INPUT,
 	step,
 } from "./controller.ts";
 import { type EyeLook, eyePlaces, eyeRows, type Mood } from "./eyes.ts";
 import {
+	AXE,
+	AXE_CENTRE,
+	AXE_EDGE,
 	type Draw,
+	axe as drawAxe,
 	FORMS,
 	type FormId,
 	HOME_FORM,
@@ -39,6 +45,29 @@ import {
 	type Random,
 	TAU,
 } from "./math.ts";
+import {
+	ACT_LENGTH,
+	type Act,
+	type ActKind,
+	CHARGE_TIME,
+	COOLDOWN,
+	CURL_LENGTH,
+	CURL_ROOT,
+	CURL_TIP,
+	FAINT_TIME,
+	FIDGETS,
+	GHOST_LIFE,
+	type Ghost,
+	LASH_TIME,
+	lashAngle,
+	MAX_HEARTS,
+	RING_LIFE,
+	type Ring,
+	SWAY_SNAP,
+	swayAngle,
+	type ThrownAxe,
+	WIND_UP,
+} from "./moves.ts";
 import { advance, drops, dust, type Particle } from "./particles.ts";
 import type { Polygon, Sprite } from "./raster.ts";
 import { capsule, ellipse } from "./shapes.ts";
@@ -81,6 +110,24 @@ type Held = {
 
 export type Bubble = { text: string; from: number; until: number };
 
+// The thrown axe in the world, spinning about its middle, its edge aglow.
+const thrown = (a: ThrownAxe): Polygon[] => {
+	const c = Math.cos(a.angle * a.dir);
+	const s = Math.sin(a.angle * a.dir);
+	const place = ([x, y]: Point): Point => {
+		const dx = (x - AXE_CENTRE[0]) * a.dir;
+		const dy = y - AXE_CENTRE[1];
+		return [a.x + dx * c - dy * s, a.y + dx * s + dy * c];
+	};
+	return [
+		...AXE.map(({ material, points }) => ({
+			material,
+			points: points.map(place),
+		})),
+		{ material: "band", points: capsule(...AXE_EDGE, 0.55).map(place) },
+	];
+};
+
 export class Yap {
 	world: World;
 	readonly random: Random;
@@ -100,6 +147,20 @@ export class Yap {
 	pointer: Point | undefined;
 	outline: readonly Point[] = FORMS[HOME_FORM].outline;
 	readonly skin: Skin = skin(FORMS[HOME_FORM].outline);
+	hearts = MAX_HEARTS;
+	// Seconds left lying fainted.
+	fainted = 0;
+	rings: Ring[] = [];
+	trail: Ghost[] = [];
+	private act: Act | undefined;
+	private thrownAxe: ThrownAxe | undefined;
+	// Seconds before the special move can go again.
+	private cooldown = 0;
+	private lash = 0;
+	private cracked = false;
+	private windUp = 0;
+	private charge = 0;
+	private stillFor = 0;
 	private plan: Plan = resting(1);
 	private morph: Morph | undefined;
 	private held: Held | undefined;
@@ -148,16 +209,113 @@ export class Yap {
 			link.y -= dy;
 			link.py -= dy;
 		}
+		for (const mark of [...this.rings, ...this.trail]) mark.y -= dy;
+		if (this.thrownAxe !== undefined) this.thrownAxe.y -= dy;
 	}
 
 	// Takes the player's input, or gives control back to Yap.
 	setControlled(controlled: boolean) {
 		this.controlled = controlled;
 		this.plan = resting(1.2);
+		this.wake();
+	}
+
+	// Starts an idle animation, one of the form's if none is named.
+	private fidget(kind?: ActKind) {
+		const m = this.mover;
+		if (this.state !== "normal" || !m.grounded || this.fainted > 0) return;
+		if (this.morph !== undefined || this.charge > 0) return;
+		const chosen = kind ?? oneOf(this.random, FIDGETS[this.form]);
+		if (chosen !== "sleep" && !FIDGETS[this.form].includes(chosen)) return;
+		if (chosen === "toss" && this.thrownAxe !== undefined) return;
+		this.act = { kind: chosen, t: 0, miss: this.random() < 0.25 };
+		m.vx = 0;
+		if (chosen === "roar") {
+			this.feel("angry", 1.5);
+			this.say(LINES.roar);
+		} else if (chosen === "shake") {
+			this.feel("happy", 1.2);
+		} else if (chosen === "sleep") {
+			this.say(LINES.sleep);
+		}
+	}
+
+	private wake() {
+		if (this.act?.kind !== "sleep") return;
+		this.act = undefined;
+		this.stillFor = 0;
+		this.say(LINES.woke);
+	}
+
+	// The form's special move: the drop's curl whips, the viking throws its
+	// axe, the dino charges.
+	private special() {
+		if (this.state !== "normal" || this.fainted > 0 || this.cooldown > 0)
+			return;
+		if (this.morph !== undefined) return;
+		const m = this.mover;
+		if (
+			this.form === "viking" &&
+			(this.thrownAxe !== undefined || this.windUp > 0)
+		)
+			return;
+		if (this.form === "dino" && !m.grounded) return;
+		this.wake();
+		this.act = undefined;
+		this.cooldown = COOLDOWN[this.form];
+		switch (this.form) {
+			case "drop":
+				this.lash = LASH_TIME;
+				this.cracked = false;
+				break;
+			case "viking":
+				this.windUp = WIND_UP;
+				this.stretch(0.12);
+				break;
+			case "dino":
+				this.charge = CHARGE_TIME;
+				this.feel("angry", 1);
+				this.shake = Math.max(this.shake, 2);
+				this.stretch(-0.2);
+				break;
+		}
+	}
+
+	// Whether Yap is napping.
+	asleep() {
+		return this.act?.kind === "sleep";
+	}
+
+	// Whether the special move can go now.
+	ready() {
+		return (
+			this.cooldown <= 0 &&
+			this.fainted <= 0 &&
+			this.thrownAxe === undefined &&
+			this.windUp <= 0
+		);
+	}
+
+	// Loses a heart; with none left Yap faints and comes back as the drop.
+	private hurt() {
+		if (this.fainted > 0) return;
+		this.hearts = Math.max(0, this.hearts - 1);
+		this.shake = Math.max(this.shake, 3);
+		if (this.hearts > 0) return;
+		this.fainted = FAINT_TIME;
+		this.act = undefined;
+		this.charge = 0;
+		this.feel("dizzy", FAINT_TIME);
+		this.say(LINES.fainted);
 	}
 
 	transform(form: FormId) {
 		if (this.morph !== undefined || form === this.form) return;
+		this.act = undefined;
+		this.thrownAxe = undefined;
+		this.windUp = 0;
+		this.lash = 0;
+		this.charge = 0;
 		const to = FORMS[form].outline;
 		this.morph = { from: this.outline, to, t: 0, was: this.form };
 		this.form = form;
@@ -178,6 +336,9 @@ export class Yap {
 	}
 
 	pick(x: number, y: number, time: number) {
+		this.wake();
+		this.act = undefined;
+		this.charge = 0;
 		this.state = "held";
 		this.stuck = undefined;
 		this.held = {
@@ -236,6 +397,7 @@ export class Yap {
 		this.shake *= Math.exp(-10 * dt);
 		this.swing *= Math.exp(-7 * dt);
 		if (Math.abs(this.swing) < 0.02) this.swing = 0;
+		this.updateMoves(dt);
 		let events: readonly MoveEvent[] = [];
 		if (this.state === "held") this.updateHeld(dt);
 		else if (this.state === "thrown") this.updateThrown(dt);
@@ -269,6 +431,25 @@ export class Yap {
 			this.plan = thought.plan;
 			input = thought.input;
 			pace *= thought.pace;
+			this.decide(dt);
+		}
+		const moving =
+			input.x !== 0 ||
+			input.jumpPressed ||
+			input.dashPressed ||
+			input.dropPressed;
+		if (this.act?.kind === "sleep" && moving) this.wake();
+		if (this.controlled && moving) this.act = undefined;
+		if (input.specialPressed) this.special();
+		// Fainted, or in the middle of an idle animation, Yap stays put; a
+		// charge runs on at twice the pace and takes no jumps.
+		if (this.fainted > 0 || this.act !== undefined) input = NO_INPUT;
+		if (this.charge > 0) {
+			this.charge -= dt;
+			input = { ...input, x: m.facing, jumpPressed: false, dashPressed: false };
+			pace *= 2.5;
+			if (m.grounded && this.random() < dt * 30)
+				this.particles.push(...dust(this.random, m.x - m.facing * 4, m.y, 1));
 		}
 		const events = step(m, input, this.world, dt, pace);
 		for (const event of events) {
@@ -290,9 +471,20 @@ export class Yap {
 				case "land":
 					this.land(event.speed);
 					break;
+				case "slam":
+					this.act = undefined;
+					this.stretch(0.2);
+					if (this.form === "drop" && this.random() < 0.3)
+						this.say(LINES.splash);
+					break;
+				case "slamLand":
+					this.slamLand();
+					break;
 				case "wall":
-					// Zoomies into a wall: bonk. The player's Yap just stops.
-					if (!this.controlled && event.speed > 200) {
+					// Zoomies or a charge into a wall: bonk. The player's Yap
+					// running into it just stops.
+					if ((!this.controlled || this.charge > 0) && event.speed > 200) {
+						this.charge = 0;
 						this.wallSplat(event.side, event.speed);
 						this.feel("dizzy", 1.4);
 						this.say(LINES.bonk);
@@ -327,7 +519,363 @@ export class Yap {
 		if (m.grounded && Math.abs(m.vx) > 60 && this.random() < dt * 6) {
 			this.particles.push(...dust(this.random, m.x, m.y, 1));
 		}
+		if (m.slam === "fall") this.slamFalling(dt);
+		else if (m.slam === "hang" && this.form === "dino")
+			this.rot += m.facing * 6 * dt;
 		return events;
+	}
+
+	// What Yap starts on its own besides moving: an idle animation while it
+	// rests, a nap after resting long, and now and then its special move.
+	private decide(dt: number) {
+		const m = this.mover;
+		const still = this.plan.kind === "idle" && m.grounded && m.vx === 0;
+		this.stillFor = still ? this.stillFor + dt : 0;
+		if (this.act !== undefined) return;
+		if (!still) {
+			if (m.grounded && this.random() < dt * this.activity.special)
+				this.special();
+			return;
+		}
+		if (this.stillFor > this.activity.sleepAfter) this.fidget("sleep");
+		else if (this.random() < dt * this.activity.fidget) this.fidget();
+	}
+
+	// Falling in a slam, each form its own way: the drop stretches into a
+	// long teardrop and trails goo, the viking points its axe down, the dino
+	// spins like a drill.
+	private slamFalling(dt: number) {
+		switch (this.form) {
+			case "drop":
+				this.stretch(-0.4);
+				if (this.random() < dt * 30) {
+					const [x, y] = this.place([between(this.random, -3, 3), -16]);
+					this.particles.push(
+						...drops(this.random, x, y, 1, { x: [-15, 15], y: [-60, -20] }),
+					);
+				}
+				break;
+			case "viking":
+				this.stretch(-0.15);
+				break;
+			case "dino":
+				this.rot += this.mover.facing * 26 * dt;
+				break;
+		}
+	}
+
+	// A slam hits: two shockwaves along the surface, a shake and dust both
+	// ways. Each form lands its own way.
+	private slamLand() {
+		const m = this.mover;
+		this.rot = 0;
+		this.spin = 0;
+		this.shake = Math.max(this.shake, 4);
+		this.ring(m.x, m.y, 0, true, true);
+		this.ring(m.x, m.y, -0.1, true, true);
+		this.particles.push(...dust(this.random, m.x - 6, m.y, 8));
+		this.particles.push(...dust(this.random, m.x + 6, m.y, 8));
+		switch (this.form) {
+			case "drop":
+				// A splash: flat for a moment, goo thrown out low to both sides.
+				this.stretch(0.55);
+				this.particles.push(
+					...drops(this.random, m.x, m.y - 2, 9, {
+						x: [-140, -40],
+						y: [-90, -20],
+					}),
+					...drops(this.random, m.x, m.y - 2, 9, {
+						x: [40, 140],
+						y: [-90, -20],
+					}),
+				);
+				break;
+			case "viking": {
+				// The axe strikes the ground: a flash where it hits.
+				this.stretch(0.3);
+				this.swing = 0.9;
+				const [x, y] = this.place([10, -1]);
+				this.ring(x, y, 0.25, false, false);
+				this.particles.push(...dust(this.random, x, y + 1, 6));
+				break;
+			}
+			case "dino":
+				this.stretch(0.4);
+				this.feel("dizzy", 0.8);
+				break;
+		}
+	}
+
+	private ring(
+		x: number,
+		y: number,
+		age: number,
+		full: boolean,
+		flat: boolean,
+	) {
+		this.rings.push({ x, y, age, full, flat });
+	}
+
+	// What runs whatever state Yap is in: the special's timers, the marks it
+	// leaves, a faint, an idle animation and the thrown axe.
+	private updateMoves(dt: number) {
+		this.cooldown = Math.max(0, this.cooldown - dt);
+		this.updateLash(dt);
+		this.updateWindUp(dt);
+		for (const ghost of this.trail) ghost.age += dt;
+		this.trail = this.trail.filter((ghost) => ghost.age < GHOST_LIFE);
+		for (const ring of this.rings) ring.age += dt;
+		this.rings = this.rings.filter((ring) => ring.age < RING_LIFE);
+		if (this.fainted > 0) {
+			this.fainted -= dt;
+			this.squash = 0.32;
+			this.squashSpeed = 0;
+			if (this.fainted <= 0) {
+				this.fainted = 0;
+				this.hearts = MAX_HEARTS;
+				this.squash = 0;
+				this.feel("happy", 1.5);
+				this.transform(HOME_FORM);
+				this.say(LINES.reformed);
+			}
+		}
+		const act = this.act;
+		if (act !== undefined) {
+			act.t += dt;
+			this.actStep(act, dt);
+			if (act.t >= ACT_LENGTH[act.kind]) this.act = undefined;
+		}
+		this.updateAxe(dt);
+	}
+
+	// The whip: the tip leaves a glowing trail, and where the lash snaps
+	// straight it cracks.
+	private updateLash(dt: number) {
+		if (this.lash <= 0) return;
+		this.lash = Math.max(0, this.lash - dt);
+		const elapsed = LASH_TIME - this.lash;
+		const [x, y] = this.place(this.bend(CURL_TIP));
+		if (elapsed > 0.12 && elapsed < 0.42) this.trail.push({ x, y, age: 0 });
+		if (!this.cracked && elapsed > 0.27) {
+			this.cracked = true;
+			this.shake = Math.max(this.shake, 2.5);
+			this.ring(x, y, 0.15, false, false);
+			this.particles.push(
+				...drops(this.random, x, y, 6, {
+					x: this.mover.facing > 0 ? [20, 120] : [-120, -20],
+					y: [-70, 10],
+				}),
+			);
+		}
+	}
+
+	// The viking pulls back, leans into it, and lets go: a heavy, fast spin.
+	private updateWindUp(dt: number) {
+		if (this.windUp <= 0) return;
+		const m = this.mover;
+		this.windUp -= dt;
+		this.rot = -0.14 * m.facing * (1 - Math.max(0, this.windUp) / WIND_UP);
+		if (this.windUp > 0) return;
+		this.windUp = 0;
+		this.rot = 0;
+		const [x, y] = this.place([11, -10]);
+		this.thrownAxe = {
+			x,
+			y,
+			vx: m.facing * 380,
+			vy: 0,
+			dir: m.facing,
+			angle: 0,
+			phase: "fly",
+			missed: false,
+			t: 0,
+			travelled: 0,
+		};
+		this.swing = -1;
+		this.stretch(-0.22);
+		this.shake = Math.max(this.shake, 3);
+		m.vx -= m.facing * 60;
+		this.particles.push(...dust(this.random, m.x - m.facing * 3, m.y, 6));
+		this.feel("angry", 0.5);
+	}
+
+	// The axe lands in the hand: a flash where it lands and a flourish.
+	private catchAxe(x: number, y: number) {
+		this.thrownAxe = undefined;
+		this.swing = 0.8;
+		this.stretch(0.15);
+		this.ring(x, y, 0.3, true, false);
+		this.feel("happy", 0.8);
+		if (this.random() < 0.4) this.say(LINES.caught);
+	}
+
+	// A bonk on the helmet, from an axe that came down wrong.
+	private bonked(lines: readonly string[]) {
+		this.feel("dizzy", 1.4);
+		this.shake = 3;
+		this.stretch(0.25);
+		this.say(lines);
+	}
+
+	private actStep(act: Act, dt: number) {
+		const before = act.t - dt;
+		const passed = (at: number) => before < at && act.t >= at;
+		switch (act.kind) {
+			case "sway":
+				if (passed(SWAY_SNAP)) {
+					const [x, y] = this.place(this.bend(CURL_TIP));
+					this.ring(x, y, 0, true, false);
+					this.ring(x, y, -0.12, true, false);
+					this.shake = Math.max(this.shake, 2.5);
+					this.feel("happy", 1);
+					const m = this.mover;
+					this.particles.push(...dust(this.random, m.x - 8, m.y, 5));
+					this.particles.push(...dust(this.random, m.x + 8, m.y, 5));
+				}
+				break;
+			case "shake":
+				if (this.random() < dt * 14) {
+					const [x, y] = this.place(this.bend(CURL_TIP));
+					this.particles.push(
+						...drops(this.random, x, y, 1, { x: [-70, 70], y: [-80, -20] }),
+					);
+				}
+				break;
+			case "chase": {
+				const m = this.mover;
+				const turns = Math.floor(act.t / 0.22);
+				if (turns !== Math.floor(before / 0.22)) {
+					m.facing = m.facing > 0 ? -1 : 1;
+					this.particles.push(...dust(this.random, m.x, m.y, 2));
+					if (turns % 2 === 0 && m.grounded) {
+						m.vy = -95;
+						m.grounded = false;
+					}
+				}
+				m.vx = m.facing * 45;
+				if (passed(ACT_LENGTH.chase - 0.05)) {
+					m.vx = 0;
+					this.feel("dizzy", 1.6);
+					this.say(LINES.chased);
+				}
+				break;
+			}
+			case "roar":
+				if (act.t > 0.2 && act.t < 1.1) this.shake = Math.max(this.shake, 1.2);
+				for (const at of [0.25, 0.5, 0.75, 1]) {
+					if (!passed(at)) continue;
+					const [x, y] = this.place([15, -15.4]);
+					this.ring(x, y, 0, false, false);
+				}
+				break;
+			case "toss":
+				if (!passed(1.3)) break;
+				if (act.miss) this.bonked(LINES.headCatch);
+				else this.catchAxe(...this.place([9, -7]));
+				break;
+			case "sleep":
+				break;
+		}
+	}
+
+	private updateAxe(dt: number) {
+		const a = this.thrownAxe;
+		if (a === undefined) return;
+		a.t += dt;
+		switch (a.phase) {
+			case "fly":
+				a.x += a.vx * dt;
+				a.travelled += Math.abs(a.vx * dt);
+				a.angle += 22 * dt;
+				this.trail.push({ x: a.x, y: a.y, age: 0 });
+				if (a.x < 3 || a.x > this.world.width - 3 || a.travelled > 150) {
+					a.x = clamp(a.x, 3, this.world.width - 3);
+					a.phase = "stuck";
+					a.t = 0;
+					this.shake = Math.max(this.shake, 2);
+					this.ring(a.x, a.y, 0.2, false, false);
+					this.particles.push(...dust(this.random, a.x, a.y + 4, 8));
+				}
+				break;
+			case "stuck":
+				if (a.t > 0.5) {
+					a.phase = "back";
+					a.t = 0;
+				}
+				break;
+			case "back": {
+				const [hx, hy] = this.place([10, -10]);
+				const dx = hx - a.x;
+				const dy = hy - a.y;
+				const distance = Math.hypot(dx, dy);
+				const speed = 300 * dt;
+				a.angle -= 16 * dt;
+				if (distance >= speed + 2) {
+					a.x += (dx / distance) * speed;
+					a.y += (dy / distance) * speed;
+				} else if (!a.missed && this.random() < 0.3) {
+					// A miss: it clangs off the helmet and drops.
+					a.missed = true;
+					a.phase = "fall";
+					a.vy = -120;
+					a.vx = -a.dir * 60;
+					this.bonked(LINES.missed);
+				} else {
+					this.catchAxe(hx, hy);
+				}
+				break;
+			}
+			case "fall": {
+				const top = Math.round(a.y);
+				a.vy += 900 * dt;
+				a.x += a.vx * dt;
+				a.y += a.vy * dt;
+				a.angle += 12 * dt;
+				const floor = surfaceBelow(this.world, a.x, top) - 3;
+				if (a.y >= floor) {
+					a.y = floor;
+					a.phase = "lying";
+					a.t = 0;
+					this.particles.push(...dust(this.random, a.x, floor + 3, 4));
+				}
+				break;
+			}
+			case "lying":
+				if (a.t > 0.9) {
+					a.phase = "back";
+					a.t = 0;
+				}
+				break;
+		}
+	}
+
+	// Bends the drop's curl, as its sway, shake and whip do: each point turns
+	// about the curl's root by more the further up it is, a moment after the
+	// points below, so the motion runs up the curl like a wave.
+	private bend(point: Point): Point {
+		if (this.form !== "drop" || this.morph !== undefined) return point;
+		const h = clamp((CURL_ROOT[1] - point[1]) / CURL_LENGTH, 0, 1);
+		if (h <= 0) return point;
+		const act = this.act;
+		let angle = 0;
+		let stretch = 1;
+		if (act?.kind === "sway") {
+			angle = swayAngle(act.t - h * 0.12) * h ** 1.2;
+		} else if (act?.kind === "shake") {
+			const fade = Math.min(1, (ACT_LENGTH.shake - act.t) / 0.4);
+			angle = 0.55 * fade * Math.sin(32 * (act.t - h * 0.04)) * h;
+		}
+		if (this.lash > 0) {
+			const tau = LASH_TIME - this.lash - h * 0.07;
+			angle += lashAngle(tau) * h ** 1.1;
+			stretch += 1.1 * h * Math.sin(Math.PI * clamp((tau - 0.1) / 0.34, 0, 1));
+		}
+		if (angle === 0 && stretch === 1) return point;
+		const dx = (point[0] - CURL_ROOT[0]) * stretch;
+		const dy = (point[1] - CURL_ROOT[1]) * stretch;
+		const c = Math.cos(angle);
+		const s = Math.sin(angle);
+		return [CURL_ROOT[0] + dx * c - dy * s, CURL_ROOT[1] + dx * s + dy * c];
 	}
 
 	// The art pixel column of the window's side.
@@ -424,6 +972,7 @@ export class Yap {
 			this.splat(speed);
 			this.feel("dizzy", 1.6);
 			this.say(LINES.landedHard);
+			this.hurt();
 		}
 	}
 
@@ -441,6 +990,7 @@ export class Yap {
 		this.spin = 0;
 		this.stretch(-0.34);
 		this.shake = Math.min(6, speed / 70);
+		this.hurt();
 		const wall = this.side(side);
 		const [, y] = this.place([0, -8]);
 		for (let i = 0; i < 7; i++) {
@@ -474,6 +1024,8 @@ export class Yap {
 		m.vy = 0;
 		m.facing = stuck.side > 0 ? -1 : 1;
 		this.stuck = undefined;
+		// Fainted, Yap has said so already.
+		if (this.fainted > 0) return;
 		this.feel("dizzy", 1.4);
 		this.say(LINES.splat);
 	}
@@ -589,9 +1141,13 @@ export class Yap {
 		}
 	}
 
-	// How the dino's tiny arms turn: flailing as it runs, up in the air, and
-	// a twitch now and then when it stands.
+	// How the dino's tiny arms turn: flailing as it runs, roars, charges or
+	// chases its tail, up in the air, and a twitch now and then when it
+	// stands.
 	private flail(): number {
+		const act = this.act?.kind;
+		if (act === "roar" || act === "chase" || this.charge > 0)
+			return -0.6 + Math.sin(this.t * 24) * 0.7;
 		if (this.running()) return Math.sin(this.phase * 2) * 0.8;
 		if (!this.mover.grounded) return -0.9;
 		return (
@@ -612,6 +1168,11 @@ export class Yap {
 				this.squash = 0;
 				this.squashSpeed = 0;
 			}
+		}
+		// Asleep, Yap breathes.
+		if (this.act?.kind === "sleep") {
+			this.squash = Math.sin(this.t * 1.8) * 0.03;
+			this.squashSpeed = 0;
 		}
 		this.blinkIn -= dt;
 		if (this.blinkIn < 0) {
@@ -692,19 +1253,22 @@ export class Yap {
 				polygons.push({
 					material,
 					points: points.map((point) =>
-						this.place(turn ? turn(point) : point, offset),
+						this.place(this.bend(turn ? turn(point) : point), offset),
 					),
 				});
 			},
+			// Turns nest: a part turned inside another turns with it.
 			rotated: (pivot, angle, inside) => {
 				const c = Math.cos(angle);
 				const s = Math.sin(angle);
-				turn = ([x, y]) => [
+				const outer = turn;
+				const own = ([x, y]: Point): Point => [
 					pivot[0] + (x - pivot[0]) * c - (y - pivot[1]) * s,
 					pivot[1] + (x - pivot[0]) * s + (y - pivot[1]) * c,
 				];
+				turn = outer === undefined ? own : (point) => outer(own(point));
 				inside();
-				turn = undefined;
+				turn = outer;
 			},
 		};
 		const part = (
@@ -743,7 +1307,7 @@ export class Yap {
 		polygons.push({
 			material: "goo",
 			points: this.outline.map((point, i) => {
-				const [x, y] = this.place(point);
+				const [x, y] = this.place(this.bend(point));
 				const [ox, oy] = item(this.skin.offsets, i);
 				return [x + ox, y + oy];
 			}),
@@ -785,14 +1349,48 @@ export class Yap {
 			part("band", ellipse(scarf.knot, 1.2, 1.1), scarf.knot);
 		}
 		if (front !== undefined) arm(front, true);
-		form.extra?.(draw, { swing: this.swing, flail: this.flail() });
+		const act = this.act;
+		const tossing = act?.kind === "toss" && act.t > 0.2 && act.t < 1.3;
+		form.extra?.(draw, {
+			swing: this.swing,
+			axeOut: tossing || this.thrownAxe !== undefined,
+			mouth:
+				act?.kind === "roar"
+					? Math.sin(clamp(act.t / 1.3, 0, 1) * Math.PI) ** 0.5
+					: this.charge > 0
+						? 0.35
+						: 0,
+			raise: this.raise(),
+			flail: this.flail(),
+		});
+		if (tossing) {
+			// Up and back down into the hand, spinning; a miss lands on the head.
+			const q = (act.t - 0.2) / 1.1;
+			const across = act.miss ? -q * 9 : 0;
+			drawAxe(draw, [across - 0.4, -120 * q * (1 - q) - 2.1], -q * TAU * 3);
+		}
+		if (this.thrownAxe !== undefined) polygons.push(...thrown(this.thrownAxe));
 		this.eyes(sprites, form.face.eyes);
 		return { polygons, sprites };
 	}
 
+	// How high the viking raises its axe arm: overhead in a slam, back for a
+	// throw, up for a toss.
+	private raise(): number {
+		if (this.form !== "viking") return 0;
+		const act = this.act;
+		if (this.mover.slam !== "none") return -2.1;
+		if (this.windUp > 0) return 1.1 * ease(1 - this.windUp / WIND_UP);
+		if (act?.kind !== "toss") return 0;
+		if (act.t < 0.2) return act.t / 0.2;
+		if (act.t < 1.3) return 1;
+		return Math.max(0, 1 - (act.t - 1.3) / 0.3);
+	}
+
 	private eyes(sprites: Sprite[], places: readonly Point[]) {
+		const asleep = this.act?.kind === "sleep";
 		const look: EyeLook =
-			this.blink > 0 && this.mood !== "dizzy" ? "blink" : this.mood;
+			asleep || (this.blink > 0 && this.mood !== "dizzy") ? "blink" : this.mood;
 		const facing = this.mover.facing;
 		const lx = Math.round(this.look[0] * 0.8);
 		const ly = Math.round(this.look[1] * 0.8);

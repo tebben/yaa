@@ -6,8 +6,9 @@ Yap is yaa's mascot: a goo drop whose curl tip glows, drawn in pixel art over th
 ### Showing and playing
 - `leader y y` or Show Yap in the palette shows Yap and has it say hello; `leader y h` or Hide Yap closes the scene.
 - `leader y c`, Play as Yap, or a click on Yap gives Yap to the player: Yap's element takes focus and the keyboard (`01-ui-layout-theming.md`, Passthrough). Escape gives Yap back and returns focus to where it was; focus leaving Yap gives it back too.
-- Played, A and D or the arrows run; W, Up, Space or K jump; Shift, X or J dash; S or Down drops through a panel. Keys are read by their place on the keyboard, so any layout works.
-- A drag picks Yap up and the release throws it at the pointer's speed, capped. A hard landing or a throw into the window's side splats goo that drips and fades, and makes Yap dizzy for a moment.
+- Played, A and D or the arrows run; W, Up, Space or K jump; Shift, X or J dash; S or Down drops through a panel, or slams in the air; E or L does the form's special move; 1, 2 and 3 turn Yap into the drop, the viking and the dino. Keys are read by their place on the keyboard, so any layout works.
+- While Yap is played, its portrait, cut live from the window, its five hearts, its form and its special move, lit when ready, show in the window's top left corner, framed in the mood's tone.
+- A drag picks Yap up and the release throws it at the pointer's speed, capped. A hard landing or a throw into the window's side splats goo that drips and fades, makes Yap dizzy for a moment and costs a heart. With no hearts left Yap faints for 2.6 seconds and comes back as the drop with all five.
 - `leader y d`, `leader y v` and `leader y b` turn Yap into a dino, a viking, and back into the drop. The body flows from one outline to the next with a pop.
 - `leader y g`, Yap's games in the palette, or G while playing Yap opens Yap's games (below).
 
@@ -15,14 +16,20 @@ Yap is yaa's mascot: a goo drop whose curl tip glows, drawn in pixel art over th
 The plugin's page in the settings screen:
 - Size: Small, Normal, Large or Huge, 3, 4, 5 or 6 CSS pixels to an art pixel.
 - Glow: 0 to 150% of the designed brightness of the bloom and the pool of light.
-- Activity, how busy Yap keeps itself on its own: Couch potato, Chill (the default), Curious, Hyper or Gremlin. A busier Yap rests less and for shorter, and gets the zoomies more often; a couch potato still gets them now and then.
+- Activity, how busy Yap keeps itself on its own: Couch potato, Chill (the default), Curious, Hyper or Gremlin. A busier Yap rests less and for shorter, gets the zoomies more often and plays more idle animations; a couch potato still gets them now and then, and naps soonest.
 
 ### Movement
 - Yap moves in whole art pixels (the Size setting's CSS pixels, rounded to whole device pixels), at a fixed 60 steps a second, so control is exact: it stops exactly at the window's sides and on surfaces.
 - It stands on the floor, the footer's top, and on the tops of the panel groups on screen, which it jumps through from below.
 - Running accelerates to a top speed; a jump has coyote time and a buffer of 0.1 seconds each, grows higher while held (variable jump height) and hangs briefly at its apex. One more jump is allowed in the air, and one dash, in any of eight directions or the way Yap faces; both come back on landing.
 - In the air against the window's side, holding towards it slides Yap down slowly, and a jump pushes off it, up and away, and gives the dash back. For 0.12 seconds after, the keys cannot pull Yap back, but then they can: jumping off a wall and steering back to it climbs it, a little higher the longer jump is held.
-- On its own Yap stands about, walks, jumps onto panels in reach, drops off them and sometimes gets the zoomies, as often as the Activity setting says, pressing the same input the player does. Zoomies into the window's side bonk.
+- Down in the air, or held while dropping through a panel, slams: Yap hangs for 0.08 seconds, then falls straight down at 480 pixels a second, taking no jumps, until it lands. A dash cancels it. Yap's own drops do not slam.
+- On its own Yap stands about, walks, jumps onto panels in reach, drops off them and sometimes gets the zoomies, as often as the Activity setting says, pressing the same input the player does. Zoomies, or a charge, into the window's side bonk.
+
+### Moves
+- A slam lands with two flat shockwaves along the surface, thick and nearly white at first, a shake and dust both ways. Each form falls and lands its own way: the drop stretches into a teardrop trailing goo and splashes; the viking raises its axe overhead and strikes sparks; the dino spins like a drill and lands dizzy.
+- Special moves, with a short cooldown: the drop lashes its curl like a whip, its tip trailing light, and it cracks; the viking winds up and throws its axe, which spins out with a glowing edge, sticks where it hits or after 150 pixels, and flies back to the hand, now and then bonking the helmet and dropping first; the dino charges ahead at 2.5 times its pace for 0.85 seconds, jaw open.
+- Resting on its own, Yap now and then plays an idle animation of its form: the drop sways its curl and snaps it with a shockwave, or shakes off drops; the viking tosses its axe up and catches it, or catches it with its head; the dino roars, with rings of sound, or chases its tail. After long enough still it naps, breathing, with Zs rising, until it moves or is played. How often, and how soon it naps, follows the Activity setting; Hyper and Gremlin never nap, and they use their special moves on their own.
 
 ### Look
 - The body is rasterised from the form's outline without anti-aliasing and shaded by rule: light from above, an ink outline, dither low on the body. Eyes are pixel sprites per mood, at least a pixel apart, and follow the pointer nearby.

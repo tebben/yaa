@@ -48,4 +48,14 @@ describe("the keys that play Yap", () => {
 		keyDown(p, "KeyD");
 		expect(take(p).x).toBe(0);
 	});
+
+	it("press the special move with E or L, once", () => {
+		const p = pad();
+		keyDown(p, "KeyE");
+		expect(take(p).specialPressed).toBe(true);
+		expect(take(p).specialPressed).toBe(false);
+		keyUp(p, "KeyE");
+		keyDown(p, "KeyL");
+		expect(take(p).specialPressed).toBe(true);
+	});
 });

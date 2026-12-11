@@ -1,9 +1,11 @@
 // Turns Yap's picture into pixels: fills its materials, shades them by rule
 // (light from above, an ink line around hard parts, dither low on the goo),
-// lets the glowing parts light the body, and adds the particles. Writes an
-// RGBA image and a second one of what glows, for the bloom.
+// lets the glowing parts light the body, and adds the particles and the light
+// its moves leave. Writes an RGBA image and a second one of what glows, for
+// the bloom.
 import type { Material } from "./forms.ts";
-import { item, mix, type Rgb, WHITE } from "./math.ts";
+import { item, mix, type Rgb, TAU, WHITE } from "./math.ts";
+import { GHOST_LIFE, RING_LIFE, shockwave } from "./moves.ts";
 import {
 	DUST,
 	EYE,
@@ -132,6 +134,71 @@ const paintParticles = (c: Canvas, box: PixelBox, yap: Yap, glow: Rgb) => {
 		put(c, box, x, y, mix(STAR, glow, 0.2), 255, 1);
 };
 
+// A Z rising from a napping Yap.
+const Z = ["###", "..#", ".#.", "#..", "###"];
+
+// The light Yap's moves leave: shockwaves and the arcs of a roar or a
+// crack, glowing afterimages, and the Zs of a nap.
+const paintMarks = (c: Canvas, box: PixelBox, yap: Yap, glow: Rgb) => {
+	const dot = (x: number, y: number, colour: Rgb, alpha: number) =>
+		put(c, box, Math.round(x), Math.round(y), colour, 255 * alpha, alpha);
+	for (const ring of yap.rings) {
+		if (ring.age < 0) continue;
+		if (ring.full) {
+			const { radius, alpha } = shockwave(ring.age);
+			// Young, a shockwave is two pixels thick and nearly white.
+			const colour = mix(glow, WHITE, Math.max(0, 0.5 - ring.age * 2));
+			const thick = ring.age < 0.2 ? 2 : 1;
+			// A slam's runs along the surface: flat, and only its upper half.
+			const squash = ring.flat ? 0.22 : 0.85;
+			for (let k = 0; k < thick; k++) {
+				const r = radius - k;
+				for (let a = 0; a < TAU; a += 0.5 / r) {
+					if (ring.flat && Math.sin(a) > 0) continue;
+					dot(
+						ring.x + Math.cos(a) * r,
+						ring.y + Math.sin(a) * r * squash,
+						colour,
+						alpha,
+					);
+				}
+			}
+			continue;
+		}
+		const r = 2 + ring.age * 26;
+		const dir = yap.mover.facing;
+		for (let a = -0.9; a <= 0.9; a += 0.6 / r) {
+			dot(
+				ring.x + Math.cos(a) * r * dir,
+				ring.y + Math.sin(a) * r,
+				glow,
+				1 - ring.age / RING_LIFE,
+			);
+		}
+	}
+	for (const ghost of yap.trail) {
+		const alpha = 0.85 * (1 - ghost.age / GHOST_LIFE);
+		for (const [dx, dy] of [
+			[-1, -1],
+			[0, -1],
+			[-1, 0],
+			[0, 0],
+		] as const)
+			dot(ghost.x + dx, ghost.y + dy, glow, alpha);
+	}
+	if (!yap.asleep()) return;
+	const [x, y] = yap.place([3, -22]);
+	for (let k = 0; k < 3; k++) {
+		const q = (yap.t * 0.45 + k / 3) % 1;
+		const alpha = Math.sin(q * Math.PI);
+		for (const [row, line] of Z.entries()) {
+			for (const [i, cell] of [...line].entries()) {
+				if (cell === "#") dot(x + q * 8 + i, y - q * 14 + row, glow, alpha);
+			}
+		}
+	}
+};
+
 // Paints Yap glowing in `glow`; the box of the pixels it painted.
 export const paint = (c: Canvas, yap: Yap, glow: Rgb): PixelBox => {
 	const box = emptyBox();
@@ -141,6 +208,7 @@ export const paint = (c: Canvas, yap: Yap, glow: Rgb): PixelBox => {
 	stamp(sprites, c, body);
 	if (body.right >= body.left) paintBody(c, box, body, yap, glow);
 	paintParticles(c, box, yap, glow);
+	paintMarks(c, box, yap, glow);
 	return box;
 };
 
