@@ -211,16 +211,17 @@ export const startCore = ({
 	});
 	const chatStore = createChatStore(db);
 	const agents = createAgentSessions({
-		// Agents run on this machine only so far (docs/plan.md, SSH projects).
-		start(agent) {
-			if (machines.hostAt(agent.cwd) !== undefined) {
-				throw new Error("Agents do not run in SSH projects yet");
-			}
-			return startAgentOn(() => localMachine)(agent);
-		},
+		start: startAgentOn(() => localMachine),
 		context: (worktree, provider) =>
 			agentContext.forSession(worktree, provider),
-		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
+		// Agents run on this machine only so far (docs/plan.md, SSH projects):
+		// a chat in an SSH project fails to start with the reason.
+		launch(provider, cwd, off) {
+			if (machines.hostAt(cwd) !== undefined) {
+				throw new Error("Agents do not run in SSH projects yet");
+			}
+			return plugins.launchAgent(provider, cwd, off);
+		},
 		openTools: (context) => toolServer.open(context),
 		permissionModes: (provider) => plugins.permissionModes(provider),
 		worktree: (id) => worktree(id),

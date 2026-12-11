@@ -279,7 +279,7 @@ describe("watchTree", () => {
 		try {
 			watcher = await localMachine.watchTree({
 				root,
-				gitDirs: { own: gitDir, common: gitDir },
+				gitDirs: async () => ({ own: gitDir, common: gitDir }),
 				ignored: async () => [],
 				onChange: () => seen(),
 				onError: (error) => {
@@ -316,7 +316,7 @@ describe("watchTree", () => {
 		try {
 			watcher = await localMachine.watchTree({
 				root,
-				gitDirs: { own: gitDir, common: gitDir },
+				gitDirs: async () => ({ own: gitDir, common: gitDir }),
 				ignored: async () => {
 					asked += 1;
 					return ["build/"];

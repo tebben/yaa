@@ -34,6 +34,8 @@ export const worktree = z.object({
 	request: worktreeRequest.exactOptional(),
 });
 
+const port = z.int().min(1).max(65535);
+
 // Where yaa stands with an SSH host: `problem` is ssh's reason for a
 // connection that failed or was lost.
 export const sshConnection = z.object({
@@ -45,7 +47,8 @@ export const sshConnection = z.object({
 // the main checkout's folder, where the default branch lives. `worktrees`
 // starts with the main checkout, then the ones yaa created, oldest first.
 // An SSH project has `ssh`: the host its folders are on, as ssh is given
-// it, and where the connection stands.
+// it, where the connection stands, and the host's ports that are forwarded
+// to the same ports of this machine.
 export const project = z.object({
 	id: z.string(),
 	name: z.string(),
@@ -53,7 +56,11 @@ export const project = z.object({
 	defaultBranch: z.string(),
 	worktrees: z.array(worktree),
 	ssh: z
-		.object({ host: z.string(), connection: sshConnection })
+		.object({
+			host: z.string(),
+			connection: sshConnection,
+			forwards: z.array(port),
+		})
 		.exactOptional(),
 });
 

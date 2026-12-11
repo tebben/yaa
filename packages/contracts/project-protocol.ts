@@ -49,6 +49,17 @@ export const projectRequests = {
 		params: z.object({ id: z.string() }),
 		result: z.object({ problem: z.string().exactOptional() }),
 	},
+	// Forwards a port of this machine to the same port of an SSH project's
+	// host, until it is closed or the connection ends; the problem when it
+	// cannot, such as a port in use here.
+	"projects.forwardPort": {
+		params: z.object({ id: z.string(), port: z.int().min(1).max(65535) }),
+		result: z.object({ problem: z.string().exactOptional() }),
+	},
+	"projects.closeForward": {
+		params: z.object({ id: z.string(), port: z.int() }),
+		result: z.object({}),
+	},
 	// Takes the project off the list; its folder stays as it is.
 	"projects.remove": {
 		params: z.object({ id: z.string() }),

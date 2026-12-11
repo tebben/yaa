@@ -54,6 +54,7 @@ import {
 	createIssueLookup,
 	createProjectMenu,
 	createProjects,
+	createSshProjects,
 	createWorktrees,
 	projectCommands,
 	projectMenus,
@@ -401,6 +402,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	const context = (): Context => ({
 		"panel.kind": dock()?.activeKind,
 		"project.selected": projects.selected !== undefined,
+		"project.ssh": projects.selected?.ssh !== undefined,
 		"worktree.open": projects.worktree !== undefined,
 		"worktree.selected": (projects.worktree?.index ?? 0) > 0,
 		"worktree.done":
@@ -464,6 +466,13 @@ export const createWorkbench = (core: CoreConnection) => {
 				(reason: unknown) => report(errorMessage(reason)),
 			);
 		},
+		report,
+		clear,
+	});
+	const sshProjects = createSshProjects({
+		client,
+		projects,
+		palette,
 		report,
 		clear,
 	});
@@ -634,7 +643,11 @@ export const createWorkbench = (core: CoreConnection) => {
 		],
 		keybindings: [],
 	});
-	const projectMenu = createProjectMenu(contextMenus.on, projects.stateOf);
+	const projectMenu = createProjectMenu(
+		contextMenus.on,
+		projects.stateOf,
+		(id) => projects.project(id)?.ssh !== undefined,
+	);
 	const copy = (text: string) =>
 		client
 			.request("clipboard.write", { text })
@@ -643,6 +656,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		commands: projectCommands({
 			projects,
 			worktrees,
+			ssh: sshProjects,
 			openProjectSettings,
 			showMenu: () => {
 				sections.show("projects");
@@ -812,6 +826,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		projects,
 		projectMenu,
+		sshProjects,
 		contextMenus,
 		worktrees,
 		projectConnectors,

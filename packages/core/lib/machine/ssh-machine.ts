@@ -28,6 +28,13 @@ export type SshMachine = Machine & {
 	connect(): Promise<void>;
 	// Ends the connection and everything running over it.
 	close(): void;
+	// The host's ports forwarded to the same ports of this machine, in
+	// order. A forward ends with the connection.
+	forwards(): number[];
+	// Rejects with ssh's reason, such as a port in use here.
+	forward(port: number): Promise<void>;
+	closeForward(port: number): Promise<void>;
+	// The connection or the forwards changed.
 	onChange(listener: () => void): void;
 };
 
@@ -100,15 +107,22 @@ export const createSshMachine = ({
 	];
 
 	let state: SshConnection = { state: "disconnected", problem: null };
+	const forwarded = new Set<number>();
 	let master: MachineProcess | undefined;
 	let connecting: Promise<void> | undefined;
 	let shell = "/bin/sh";
 	let home = "/";
 	const listeners = new Set<() => void>();
-	const set = (next: SshConnection) => {
-		state = next;
+	const changed = () => {
 		for (const listener of listeners) listener();
 	};
+	const set = (next: SshConnection) => {
+		state = next;
+		// Forwards are the connection's.
+		if (next.state !== "connected") forwarded.clear();
+		changed();
+	};
+	const forwardOf = (port: number) => `127.0.0.1:${port}:localhost:${port}`;
 
 	const stands = async () =>
 		(await local.run(ssh, [...options, "-O", "check", "--", host])).code === 0;
@@ -360,6 +374,42 @@ export const createSshMachine = ({
 			ending?.kill();
 			set({ state: "disconnected", problem: null });
 		},
+		forwards: () => [...forwarded].sort((a, b) => a - b),
+		async forward(port) {
+			await ready();
+			if (forwarded.has(port)) return;
+			const asked = await local.run(ssh, [
+				...options,
+				"-O",
+				"forward",
+				"-L",
+				forwardOf(port),
+				"--",
+				host,
+			]);
+			// The reason goes to the connection's own output: mostly the port
+			// is taken here.
+			if (asked.code !== 0) {
+				throw new Error(
+					`Port ${port} cannot be forwarded; it may be in use on this machine`,
+				);
+			}
+			forwarded.add(port);
+			changed();
+		},
+		async closeForward(port) {
+			if (!forwarded.delete(port)) return;
+			changed();
+			await local.run(ssh, [
+				...options,
+				"-O",
+				"cancel",
+				"-L",
+				forwardOf(port),
+				"--",
+				host,
+			]);
+		},
 		onChange(listener) {
 			listeners.add(listener);
 		},
@@ -398,32 +448,54 @@ export const createSshMachine = ({
 			};
 		},
 		async watchTree({ root, gitDirs, onChange, onError }) {
-			await ready();
 			let closed = false;
-			let first = true;
-			const watching = start("sh", [
-				"-c",
-				WATCH,
-				"sh",
-				root,
-				gitDirs.own,
-				gitDirs.common,
-			]);
-			watching.stdin.end();
-			watching.stdout.on("data", () => {
-				// The first line is what was there to begin with.
-				if (first) first = false;
-				else if (!closed) onChange();
-			});
-			void watching.ended.then(({ failed, code }) => {
+			let watching: MachineProcess | undefined;
+			let running = false;
+			// Whether changes may have gone unseen: the host was not connected.
+			let missed = state.state !== "connected";
+			const watch = async () => {
+				const dirs = await gitDirs();
+				if (closed) return;
+				let first = true;
+				watching = start("sh", [
+					"-c",
+					WATCH,
+					"sh",
+					root,
+					dirs.own,
+					dirs.common,
+				]);
+				watching.stdin.end();
+				watching.stdout.on("data", () => {
+					if (closed) return;
+					// The first line is what was there to begin with.
+					if (!first) onChange();
+					else if (missed) onChange();
+					first = false;
+					missed = false;
+				});
+				const { failed, code } = await watching.ended;
 				if (!closed) {
-					onError(new Error(failed ?? `Watching ended with code ${code}`));
+					throw new Error(failed ?? `Watching ended with code ${code}`);
 				}
-			});
+			};
+			// Watches while the host is connected, from each connection on.
+			const begin = () => {
+				if (closed || running || state.state !== "connected") return;
+				running = true;
+				watch().catch((error: unknown) => {
+					running = false;
+					missed = true;
+					if (!closed) onError(error);
+				});
+			};
+			listeners.add(begin);
+			begin();
 			return {
 				close() {
 					closed = true;
-					watching.stop();
+					listeners.delete(begin);
+					watching?.stop();
 				},
 			};
 		},

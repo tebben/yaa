@@ -34,6 +34,10 @@ export type Projects = {
 	addSsh(host: string, path: string): Promise<AddProjectResult>;
 	// Connects to an SSH project's host again; the problem when it fails.
 	reconnect(id: string): Promise<{ problem?: string }>;
+	// Forwards a port of this machine to the same port of an SSH project's
+	// host; the problem when it cannot.
+	forwardPort(id: string, port: number): Promise<{ problem?: string }>;
+	closeForward(id: string, port: number): Promise<void>;
 	// The SSH host of a listed project's or worktree's folder.
 	listedHost(dir: string): string | undefined;
 	remove(id: string): void;
@@ -89,7 +93,13 @@ export const createProjects = ({
 	const sshOf = (host: string | null) =>
 		host === null
 			? {}
-			: { ssh: { host, connection: machines.ssh(host).connection() } };
+			: {
+					ssh: {
+						host,
+						connection: machines.ssh(host).connection(),
+						forwards: machines.ssh(host).forwards(),
+					},
+				};
 
 	const list = (): Project[] => {
 		const worktrees = selectWorktrees
@@ -115,6 +125,9 @@ export const createProjects = ({
 	};
 	// A host's connection shows on its projects.
 	machines.onChange(changed);
+
+	const hostOf = (id: string) =>
+		list().find((project) => project.id === id)?.ssh?.host;
 
 	// Adds the repository holding `path`, on the SSH host or on this machine.
 	const addAt = async (
@@ -212,6 +225,22 @@ export const createProjects = ({
 					problem: "Give the full path on the host, or one that starts with ~",
 				};
 			}
+			// Typed, not picked, so it may name nothing: git's own words for
+			// that say little.
+			let kind: string | undefined;
+			try {
+				kind = (await machine.files.stat(path))?.kind;
+			} catch (error) {
+				return { problem: `${host}: ${errorMessage(error)}` };
+			}
+			if (kind !== "folder") {
+				return {
+					problem:
+						kind === undefined
+							? `There is no ${path} on ${host}`
+							: `${path} on ${host} is not a folder`,
+				};
+			}
 			const release = machines.claim(path, host);
 			try {
 				return await addAt(path, host);
@@ -219,8 +248,22 @@ export const createProjects = ({
 				release();
 			}
 		},
+		async forwardPort(id, port) {
+			const host = hostOf(id);
+			if (host === undefined) return { problem: "Not an SSH project" };
+			try {
+				await machines.ssh(host).forward(port);
+				return {};
+			} catch (error) {
+				return { problem: errorMessage(error) };
+			}
+		},
+		async closeForward(id, port) {
+			const host = hostOf(id);
+			if (host !== undefined) await machines.ssh(host).closeForward(port);
+		},
 		async reconnect(id) {
-			const host = list().find((project) => project.id === id)?.ssh?.host;
+			const host = hostOf(id);
 			if (host === undefined) return {};
 			try {
 				await machines.ssh(host).connect();

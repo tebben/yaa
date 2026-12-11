@@ -6,7 +6,7 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 9 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
-Next: M4 step 10 (exit check). SSH projects are under way beside it: step 1 is done, step 2 is next.
+Next: M4 step 10 (exit check). SSH projects are under way beside it: steps 1 to 5 are done, step 6 is next.
 
 ## Before M0: repo foundation (done)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -37,7 +37,7 @@ Exit: one decision file per spike, and the specs updated where a spike changed t
 ## M1: skeleton
 Electron shell with a hardened renderer, core process, typed protocol with runtime validation, SQLite with migrations and the event log, log files, app-level settings and keybinding files, dock grid, panels with focus, keybindings with focus contexts, command palette, tokens and theming, plugin host with the first contribution points, and the fake ACP agent.
 
-Build order, one pull request each:
+Build order:
 1. Typed protocol in `contracts` (client and server over a port-like interface, Zod-validated both ways), the core as a `utilityProcess`, Electron main and preload (hardened window, replaced menu, port per page load, core restart), and a Svelte page that shows a reply from the core. `pnpm run dev` runs it.
 2. Storage and logs: `node:sqlite` with numbered migrations, the event log, log files with levels and rotation.
 3. App-level settings and keybinding files with schemas, read and watched by core.

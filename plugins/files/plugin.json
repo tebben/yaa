@@ -57,6 +57,7 @@
 				"id": "files.reveal",
 				"title": "Reveal the selected file in the file manager",
 				"category": "Files",
+				"when": "!project.ssh",
 				"panel": "files"
 			},
 			{

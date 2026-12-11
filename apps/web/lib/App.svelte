@@ -116,11 +116,13 @@ const sectionShortcut = (section: SectionItem) =>
 							<ProjectMenu
 								{projects}
 								{worktrees}
+								ssh={workbench.sshProjects}
 								menu={workbench.projectMenu}
 								badgeOf={requests.badgeOf}
 								folderIcons={settings.projectIcons}
 								shortcuts={{
 									add: shortcut("project.add"),
+									addSsh: shortcut("project.addSsh"),
 									newWorktree: shortcut("worktree.new"),
 									search: shortcut("menu.search"),
 								}}

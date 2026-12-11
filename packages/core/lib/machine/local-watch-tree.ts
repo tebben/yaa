@@ -38,7 +38,7 @@ const isSkipped = (error: unknown) =>
 // root with `/`, "" being the root itself.
 export const watchLocalTree: Machine["watchTree"] = async ({
 	root,
-	gitDirs,
+	gitDirs: readGitDirs,
 	ignored,
 	onChange,
 	onError,
@@ -169,6 +169,7 @@ export const watchLocalTree: Machine["watchTree"] = async ({
 		}
 	};
 	try {
+		const gitDirs = await readGitDirs();
 		watchGit(gitDirs.own, (name) => CHECKOUT_FILES.has(name));
 		// `config` holds branch upstream tracking, updated by `push --set-upstream`.
 		watchGit(

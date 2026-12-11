@@ -79,8 +79,9 @@ export type TreeWatcher = { close(): void };
 export type TreeWatcherOptions = {
 	root: string;
 	// The folder of the checkout's index and HEAD, and the one of the refs it
-	// shares with the repository's other checkouts.
-	gitDirs: { own: string; common: string };
+	// shares with the repository's other checkouts. Asked each time watching
+	// starts, which on an SSH host is after every connection.
+	gitDirs(): Promise<{ own: string; common: string }>;
 	// The ignored folders, relative to the root, each ending with `/`.
 	ignored(): Promise<readonly string[]>;
 	// Files or git's view of them changed since the last call.
@@ -142,6 +143,8 @@ export type Machine = {
 	shell: string;
 	home: string;
 	// Reports changes to the files of a checkout that git does not ignore,
-	// and to what git says of them, until closed.
+	// and to what git says of them, until closed. On an SSH host that is not
+	// connected it watches from the next connection on, and reports a change
+	// then, as anything may have changed meanwhile.
 	watchTree(options: TreeWatcherOptions): Promise<TreeWatcher>;
 };

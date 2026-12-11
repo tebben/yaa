@@ -35,7 +35,7 @@ export const createWorktreeWatches = ({
 		const root = pathOf(worktree);
 		return machineAt(root).watchTree({
 			root,
-			gitDirs: await git.gitDirs(root),
+			gitDirs: () => git.gitDirs(root),
 			ignored: async () =>
 				(await git.ignored(root)).filter((path) => path.endsWith("/")),
 			onChange: () => {

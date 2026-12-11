@@ -46,5 +46,6 @@ Versions: OpenSSH 9.6p1 client and server, git 2.43.0, Node 22.23.5, Linux. The 
 - `gh` and `glab` stay local, with the local sign-in, whether or not the host has them: every call names its repository with `-R` and none runs in a worktree. A code host only the SSH host can reach is not covered.
 - Core's worktree code (git, files, search, terminals, steps, projects, review) may not import Node's file and process modules or `node-pty`; a lint rule in `biome.json` refuses them, so new code cannot go around the machine.
 - Local-only actions, such as revealing in the file manager, are hidden for SSH projects.
+- Core's services take a folder and ask which machine it is on; the answer comes from the project list (a project's or worktree's path), and from a claim while a folder is being added. So services keep their signatures, and one folder path can be listed once across machines. Rejected: passing the machine through every call, which touches every request for a clash of paths that is rare.
 - The plugin API hands a plugin a worktree's folder as a bare path today. Before 1.0 it becomes something that names the machine too, so a plugin cannot read a local folder of the same path by mistake.
 - Build order: `docs/plan.md`, SSH projects.
