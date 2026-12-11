@@ -35,11 +35,11 @@ export const stateLabels: Record<WorktreeState, string> = {
 export const statusLabel = (row: WorktreeOverviewRow): string =>
 	row.state !== undefined
 		? stateLabels[row.state]
-		: row.kind === "settled"
-			? "Settled"
+		: row.kind === "archived"
+			? "Archived"
 			: "Removed";
 
-export type WorktreeRowKind = "open" | "settled" | "removed";
+export type WorktreeRowKind = "open" | "archived" | "removed";
 
 export type WorktreeOverviewRow = {
 	id: string;
@@ -104,8 +104,8 @@ export const groupByModel = (
 		.sort(heaviestFirst);
 };
 
-// Every worktree of the project — open, settled and removed with usage in the
-// range — ordered open first, then the settled and removed together, with
+// Every worktree of the project — open, archived and removed with usage in the
+// range — ordered open first, then the archived and removed together, with
 // newest activity first inside each of the two.
 export const worktreeRows = (
 	project: Project,
@@ -118,7 +118,7 @@ export const worktreeRows = (
 	const listedIds = new Set(project.worktrees.map(({ id }) => id));
 	const listed = project.worktrees.map((worktree, order) => {
 		const found = usageByWorktree.get(worktree.id);
-		const kind: WorktreeRowKind = worktree.settled ? "settled" : "open";
+		const kind: WorktreeRowKind = worktree.archived ? "archived" : "open";
 		return {
 			order,
 			row: {
@@ -127,7 +127,7 @@ export const worktreeRows = (
 				issue: worktree.issue?.key,
 				main: worktree.index === 0,
 				kind,
-				state: worktree.settled ? undefined : (states[worktree.id] ?? "idle"),
+				state: worktree.archived ? undefined : (states[worktree.id] ?? "idle"),
 				lastEnded: found?.lastEnded,
 				usage: found && totalUsage(found.groups.map(figuresOf)),
 				entry: found,

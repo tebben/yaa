@@ -83,7 +83,7 @@ describe("task terminals", () => {
 		});
 	});
 
-	it("keeps a settled worktree's task terminals and drops a removed one's", async () => {
+	it("keeps an archived worktree's task terminals and drops a removed one's", async () => {
 		const { terminals, worktree } = await setup();
 		terminals.task(worktree, "teardown");
 		terminals.keep({ listed: new Set([worktree]), inUse: new Set() });
@@ -135,7 +135,7 @@ describe("task terminals", () => {
 		expect(terminals.list(worktree)).toEqual([]);
 	});
 
-	it("persists a handed-over terminal and stops it when the worktree settles", async () => {
+	it("persists a handed-over terminal and stops it when the worktree is archived", async () => {
 		const { terminals, open, worktree } = await setup();
 		const task = terminals.task(worktree, "setup");
 		let output = "";

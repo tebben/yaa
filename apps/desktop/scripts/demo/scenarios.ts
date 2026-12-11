@@ -10,9 +10,9 @@ import { pixel } from "./repository.ts";
 export type Scenario = {
 	// The branch, and the worktree's name.
 	name: string;
-	// Put away, under the left menu's Settled row.
-	settled?: boolean;
-	// Finished after recording usage, kept in removed_worktrees for the overview.
+	// Put away, under the left menu's Archived row.
+	archived?: boolean;
+	// Deleted after recording usage, kept in removed_worktrees for the overview.
 	removed?: boolean;
 	// The fake connector's issue the worktree was started from.
 	issue?: IssueRef;
@@ -100,7 +100,7 @@ const conflicts: Scenario = {
 
 const experiment: Scenario = {
 	name: "experiment",
-	settled: true,
+	archived: true,
 	async prepare(dir) {
 		await writeFile(join(dir, "experiment.md"), "# An old experiment\n");
 		commit(dir, "chore: try something", 6);

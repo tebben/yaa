@@ -16,8 +16,8 @@ import TreeGutter from "./TreeGutter.svelte";
 // A worktree in the project tree: its node, its branch, the key of the issue
 // it was started from, and how long it has been in its state. Its branch is
 // in full text colour while it waits on you. The main checkout is marked as
-// the default branch and cannot be finished. A worktree under way, being
-// created or finished, cannot be selected.
+// the default branch and cannot be archived or deleted. A worktree under
+// way, being created, archived or deleted, cannot be selected.
 let {
 	branch,
 	menu,
@@ -30,7 +30,7 @@ let {
 	badge,
 	issue,
 	onselect,
-	onfinish,
+	onarchive,
 }: {
 	branch: string;
 	// Its context menu; a worktree being made has none.
@@ -47,7 +47,7 @@ let {
 	// The issue the worktree was started from, if it was.
 	issue?: IssueRef | undefined;
 	onselect?: () => void;
-	onfinish?: (() => void) | undefined;
+	onarchive?: (() => void) | undefined;
 } = $props();
 </script>
 
@@ -97,7 +97,7 @@ let {
 						class={[
 							"tabular-nums",
 							stateBadges[state].text,
-							onfinish && !busy && "group-hover:hidden",
+							onarchive && !busy && "group-hover:hidden",
 						]}
 						title={stateHint(state)}
 						>{age}</span
@@ -109,15 +109,15 @@ let {
 	{#if badge && !main}
 		<!-- A flex box, so the badge is not set on a line of text. -->
 		<span
-			class={["flex shrink-0", onfinish && !busy && "group-hover:hidden"]}
+			class={["flex shrink-0", onarchive && !busy && "group-hover:hidden"]}
 			title="#{badge.number}, {requestLabel(badge)}"
 		>
 			<RequestBadge {badge} />
 		</span>
 	{/if}
-	{#if onfinish && !busy}
+	{#if onarchive && !busy}
 		<div class="hidden group-hover:flex">
-			<RowAction icon={Archive} label="Finish {branch}" onclick={onfinish} />
+			<RowAction icon={Archive} label="Archive {branch}" onclick={onarchive} />
 		</div>
 	{/if}
 </li>

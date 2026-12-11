@@ -4,26 +4,33 @@ import ArchiveRestore from "@lucide/svelte/icons/archive-restore";
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import Trash2 from "@lucide/svelte/icons/trash-2";
+import {
+	type RequestBadge as RequestBadgeInfo,
+	requestLabel,
+} from "@yaa/contracts/change-requests";
 import type { Worktree } from "@yaa/contracts/projects";
-import { Icon } from "@yaa/ui";
+import { Icon, RequestBadge } from "@yaa/ui";
 import RowAction from "./RowAction.svelte";
 
-// A project's settled worktrees, below its worktrees and folded away at
-// first (docs/spec/02-worktrees.md). Selecting one reopens it.
+// A project's archived worktrees, below its worktrees and folded away at
+// first (docs/spec/02-worktrees.md), each with its change request, which is
+// what you go by when cleaning up. Selecting one restores it.
 let {
-	settled,
+	archived,
 	shown,
-	isFinishing,
+	isBusy,
+	badgeOf,
 	ontoggle,
-	onreopen,
-	onremove,
+	onrestore,
+	ondelete,
 }: {
-	settled: readonly Worktree[];
+	archived: readonly Worktree[];
 	shown: boolean;
-	isFinishing: (id: string) => boolean;
+	isBusy: (id: string) => boolean;
+	badgeOf: (worktree: Worktree) => RequestBadgeInfo | undefined;
 	ontoggle: () => void;
-	onreopen: (worktree: string) => void;
-	onremove: (worktree: string) => void;
+	onrestore: (worktree: string) => void;
+	ondelete: (worktree: string) => void;
 } = $props();
 </script>
 
@@ -39,38 +46,47 @@ let {
 		</span>
 		<Icon icon={Archive} class="size-3.5 shrink-0" />
 		<span class="flex items-baseline gap-1.5">
-			<span>Settled</span>
+			<span>Archived</span>
 			<span class="font-mono text-xs leading-none tabular-nums"
-				>{settled.length}</span
+				>{archived.length}</span
 			>
 		</span>
 	</button>
 </li>
 {#if shown}
-	{#each settled as worktree (worktree.id)}
-		{@const busy = isFinishing(worktree.id)}
+	{#each archived as worktree (worktree.id)}
+		{@const busy = isBusy(worktree.id)}
+		{@const badge = badgeOf(worktree)}
 		<li class="yaa-row group flex h-control items-center gap-1.5 pr-2.5">
 			<button
 				type="button"
 				class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left font-mono text-sm text-text-muted outline-none disabled:cursor-default"
-				title="{worktree.path}, settled: select to reopen"
+				title="{worktree.path}, archived: select to restore"
 				disabled={busy}
-				onclick={() => onreopen(worktree.id)}
+				onclick={() => onrestore(worktree.id)}
 			>
 				<span class="w-graph shrink-0"></span>
 				<span class="truncate">{worktree.branch}</span>
 			</button>
+			{#if badge}
+				<span
+					class={["flex shrink-0", !busy && "group-hover:hidden"]}
+					title="#{badge.number}, {requestLabel(badge)}"
+				>
+					<RequestBadge {badge} />
+				</span>
+			{/if}
 			{#if !busy}
 				<div class="hidden group-hover:flex">
 					<RowAction
 						icon={ArchiveRestore}
-						label="Reopen {worktree.branch}"
-						onclick={() => onreopen(worktree.id)}
+						label="Restore {worktree.branch}"
+						onclick={() => onrestore(worktree.id)}
 					/>
 					<RowAction
 						icon={Trash2}
-						label="Remove {worktree.branch}"
-						onclick={() => onremove(worktree.id)}
+						label="Delete {worktree.branch}"
+						onclick={() => ondelete(worktree.id)}
 					/>
 				</div>
 			{/if}

@@ -82,8 +82,8 @@ export const migrations: Migrations = [
 		key TEXT PRIMARY KEY,
 		value TEXT NOT NULL
 	) STRICT;`,
-	// 8: when a worktree was settled: put away with its folder, branch and
-	// chats kept (docs/spec/02-worktrees.md); null while it is in use.
+	// 8: when a worktree was put away with its folder, branch and chats kept
+	// (docs/spec/02-worktrees.md); null while it is in use.
 	"ALTER TABLE worktrees ADD COLUMN settled_at INTEGER;",
 	// 9: how far a worktree's agents go without asking
 	// (docs/spec/11-platform-services.md).
@@ -295,4 +295,7 @@ export const migrations: Migrations = [
 	// 27: the SSH host a project's folders are on; none for one on this
 	// machine (docs/decisions/0119-ssh-projects.md).
 	"ALTER TABLE projects ADD COLUMN ssh_host TEXT;",
+	// 28: settled worktrees are archived ones
+	// (docs/decisions/0037-settled-worktrees.md).
+	"ALTER TABLE worktrees RENAME COLUMN settled_at TO archived_at;",
 ];

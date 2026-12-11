@@ -23,7 +23,12 @@ const machines = createMachines({
 // What stat says of a folder that is there.
 const FOLDER = { kind: "folder", size: 0, mtimeMs: 0 } as const;
 
-const fakeGit = (failing: readonly string[] = []) => {
+// `missing` are revisions that name no commit, such as a remote branch the
+// host deleted.
+const fakeGit = (
+	failing: readonly string[] = [],
+	missing: readonly string[] = [],
+) => {
 	const shared: string[] = [];
 	const record = async (repo: string, args: readonly string[]) => {
 		const line = [repo, ...args].join(" ");
@@ -55,7 +60,8 @@ const fakeGit = (failing: readonly string[] = []) => {
 				remote: ["origin/fix", "origin/main"],
 			}),
 			unpushed: async () => 2,
-			commitOf: async () => "tip",
+			commitOf: async (_dir: string, revision: string) =>
+				missing.includes(revision) ? undefined : "tip",
 			upstream: async (_repo: string, branch: string) =>
 				branch === "feature"
 					? { remote: "origin", branch: "feature" }
@@ -75,13 +81,14 @@ const settings = () => ({
 const setup = ({
 	db = openDatabase(":memory:"),
 	failing = [] as readonly string[],
+	missing = [] as readonly string[],
 	// The folders that exist; a test adds one after creating its worktree.
 	folders = new Set<string>(),
 	teardownProblem = undefined as string | undefined,
 } = {}) => {
 	let id = 0;
 	const newId = () => `id${++id}`;
-	const { git, shared } = fakeGit(failing);
+	const { git, shared } = fakeGit(failing, missing);
 	const ran: string[] = [];
 	const projects = createProjects({ db, git, home: "/repo", machines, newId });
 	const worktrees = createWorktrees({
@@ -118,7 +125,7 @@ const main = {
 	branch: "main",
 	path: "/repo",
 	index: 0,
-	settled: false,
+	archived: false,
 };
 
 describe("projects", () => {
@@ -228,14 +235,14 @@ describe("worktrees", () => {
 				branch: "feat/482-fix-tile-cache",
 				path: "/home/me/wt/repo/feat-482-fix-tile-cache",
 				index: 1,
-				settled: false,
+				archived: false,
 			},
 		});
 		expect(shared).toEqual([
 			"/repo worktree add --no-track -b feat/482-fix-tile-cache /home/me/wt/repo/feat-482-fix-tile-cache origin/main",
 		]);
 		await worktrees.create({ project: "id1", branch: "wt-2", base: "main" });
-		await worktrees.finish("id3", "remove", false);
+		await worktrees.delete("id3", false);
 		await worktrees.create({ project: "id1", branch: "wt-3", base: "main" });
 		expect(
 			projects.list()[0]?.worktrees.map(({ branch, index }) => [branch, index]),
@@ -511,22 +518,28 @@ describe("worktrees", () => {
 			expect(state.branch).toBeNull();
 
 			await expect(
-				worktrees.finish(created.worktree.id, "remove", false),
+				worktrees.remove(created.worktree.id, false),
 			).resolves.toEqual({});
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
 	});
 
-	it("tells what finishing would lose, and never finishes the main checkout", async () => {
-		const { worktrees, folders } = await withProject();
+	it("tells what deleting would lose, and never archives or deletes the main checkout", async () => {
+		const { db, worktrees, folders } = await withProject();
 		await worktrees.create({ project: "id1", branch: "", base: "feature" });
 		await worktrees.create({ project: "id1", branch: "", base: "origin/fix" });
 		folders.add("/home/me/wt/repo/feature");
-		await expect(worktrees.finishCheck("id3")).resolves.toEqual({
+		const addChat = db.prepare(
+			"INSERT INTO chats (id, worktree_id, provider, agent_session, created_at) VALUES (?, 'id3', 'claude', 's', 0)",
+		);
+		addChat.run("c1");
+		addChat.run("c2");
+		await expect(worktrees.deleteCheck("id3")).resolves.toEqual({
 			folder: true,
 			changes: 3,
 			unpushed: 2,
+			chats: 2,
 			remoteBranch: "origin/feature",
 			merged: null,
 		});
@@ -538,7 +551,7 @@ describe("worktrees", () => {
 			url: "",
 			headSha: "tip",
 		});
-		await expect(worktrees.finishCheck("id3")).resolves.toMatchObject({
+		await expect(worktrees.deleteCheck("id3")).resolves.toMatchObject({
 			unpushed: 0,
 			merged: 7,
 		});
@@ -548,37 +561,84 @@ describe("worktrees", () => {
 			url: "",
 			headSha: "older",
 		});
-		await expect(worktrees.finishCheck("id3")).resolves.toMatchObject({
+		await expect(worktrees.deleteCheck("id3")).resolves.toMatchObject({
 			unpushed: 2,
 			merged: null,
 		});
-		await expect(worktrees.finishCheck("id4")).resolves.toMatchObject({
+		await expect(worktrees.deleteCheck("id4")).resolves.toMatchObject({
 			folder: false,
 			changes: 0,
+			chats: 0,
 			remoteBranch: null,
 		});
-		await expect(worktrees.finishCheck("id2")).rejects.toThrow("main checkout");
-		await expect(worktrees.finish("id2", "settle", false)).rejects.toThrow(
+		await expect(worktrees.deleteCheck("id2")).rejects.toThrow("main checkout");
+		await expect(worktrees.archive("id2")).rejects.toThrow("main checkout");
+		await expect(worktrees.delete("id2", false)).rejects.toThrow(
 			"main checkout",
 		);
 	});
 
-	it("removes the folder, then deletes the branch here and on the remote", async () => {
+	it("deletes the branch on the remote only once its request is merged and the remote still has it", async () => {
+		const merged = {
+			number: 7,
+			state: "merged",
+			url: "",
+			headSha: "tip",
+		} as const;
 		const { projects, worktrees, shared, folders } = await withProject();
 		await worktrees.create({ project: "id1", branch: "", base: "feature" });
-		await worktrees.create({ project: "id1", branch: "", base: "origin/fix" });
 		folders.add("/home/me/wt/repo/feature");
+		worktrees.setRequest("id3", merged);
 		shared.length = 0;
-		await expect(
-			worktrees.finish("id3", "deleteRemote", true),
-		).resolves.toEqual({});
-		await expect(worktrees.finish("id4", "remove", false)).resolves.toEqual({});
+		await expect(worktrees.delete("id3", false)).resolves.toEqual({});
 		expect(shared).toEqual([
-			"/repo worktree remove --force /home/me/wt/repo/feature",
+			"/repo worktree remove /home/me/wt/repo/feature",
+			// A squash merge leaves the commits off the default branch.
 			"/repo branch -D feature",
 			"/repo push origin --delete feature",
-			"/repo worktree prune",
 		]);
+		expect(projects.list()[0]?.worktrees).toEqual([main]);
+
+		const open = await withProject();
+		await open.worktrees.create({
+			project: "id1",
+			branch: "",
+			base: "feature",
+		});
+		open.worktrees.setRequest("id3", { ...merged, state: "open" });
+		open.shared.length = 0;
+		await expect(open.worktrees.delete("id3", true)).resolves.toEqual({});
+		expect(open.shared).toEqual([
+			"/repo worktree prune",
+			"/repo branch -D feature",
+		]);
+
+		const gone = await withProject({
+			missing: ["refs/remotes/origin/feature"],
+		});
+		await gone.worktrees.create({
+			project: "id1",
+			branch: "",
+			base: "feature",
+		});
+		gone.worktrees.setRequest("id3", merged);
+		await expect(gone.worktrees.deleteCheck("id3")).resolves.toMatchObject({
+			remoteBranch: null,
+		});
+		gone.shared.length = 0;
+		await expect(gone.worktrees.delete("id3", false)).resolves.toEqual({});
+		expect(gone.shared).toEqual([
+			"/repo worktree prune",
+			"/repo branch -D feature",
+		]);
+	});
+
+	it("removes a worktree's folder and keeps its branch", async () => {
+		const { projects, worktrees, shared } = await withProject();
+		await worktrees.create({ project: "id1", branch: "", base: "feature" });
+		shared.length = 0;
+		await expect(worktrees.remove("id3", false)).resolves.toEqual({});
+		expect(shared).toEqual(["/repo worktree prune"]);
 		expect(projects.list()[0]?.worktrees).toEqual([main]);
 	});
 
@@ -590,9 +650,9 @@ describe("worktrees", () => {
 			base: "main",
 		});
 		removeFails.folders.add("/home/me/wt/repo/wt-1");
-		await expect(
-			removeFails.worktrees.finish("id3", "remove", false),
-		).resolves.toEqual({ problem: "cannot worktree" });
+		await expect(removeFails.worktrees.delete("id3", false)).resolves.toEqual({
+			problem: "cannot worktree",
+		});
 		expect(removeFails.projects.list()[0]?.worktrees).toHaveLength(2);
 
 		const branchFails = await withProject({ failing: ["-d"] });
@@ -601,12 +661,27 @@ describe("worktrees", () => {
 			branch: "wt-1",
 			base: "main",
 		});
-		await expect(
-			branchFails.worktrees.finish("id3", "deleteBranch", false),
-		).resolves.toEqual({
-			problem: "The worktree is removed, but: cannot branch",
+		await expect(branchFails.worktrees.delete("id3", false)).resolves.toEqual({
+			problem: "The worktree is deleted, but not its branch: cannot branch",
 		});
 		expect(branchFails.projects.list()[0]?.worktrees).toEqual([main]);
+
+		const pushFails = await withProject({ failing: ["push"] });
+		await pushFails.worktrees.create({
+			project: "id1",
+			branch: "",
+			base: "feature",
+		});
+		pushFails.worktrees.setRequest("id3", {
+			number: 7,
+			state: "merged",
+			url: "",
+			headSha: "tip",
+		});
+		await expect(pushFails.worktrees.delete("id3", false)).resolves.toEqual({
+			problem:
+				"The worktree is deleted, but its branch on origin is kept: cannot push",
+		});
 	});
 
 	it("takes a worktree out of use before removing its folder, and back when that fails", async () => {
@@ -618,7 +693,7 @@ describe("worktrees", () => {
 			worktrees.onChange(() =>
 				shared.push(`changed, leaving [${[...worktrees.leaving()]}]`),
 			);
-			await worktrees.finish("id3", "remove", false);
+			await worktrees.remove("id3", false);
 			expect(shared).toEqual([
 				"changed, leaving [id3]",
 				"/repo worktree remove /home/me/wt/repo/wt-1",
@@ -632,8 +707,8 @@ describe("worktrees", () => {
 		await worktrees.create({ project: "id1", branch: "wt-1", base: "main" });
 		await worktrees.create({ project: "id1", branch: "wt-2", base: "main" });
 		folders.add("/home/me/wt/repo/wt-1");
-		await worktrees.finish("id3", "remove", false);
-		await worktrees.finish("id4", "remove", false);
+		await worktrees.delete("id3", false);
+		await worktrees.delete("id4", false);
 		expect(ran).toEqual([
 			"setup id3 1 /home/me/wt/repo/wt-1 from /repo",
 			"setup id4 2 /home/me/wt/repo/wt-2 from /repo",
@@ -643,22 +718,20 @@ describe("worktrees", () => {
 		]);
 	});
 
-	it("keeps a worktree whose teardown fails, but still closes it", async () => {
+	it("keeps a worktree whose teardown fails, but still archives it", async () => {
 		const { projects, worktrees, folders, shared } = await withProject({
 			teardownProblem: "make down: exit code 2",
 		});
 		await worktrees.create({ project: "id1", branch: "wt-1", base: "main" });
 		folders.add("/home/me/wt/repo/wt-1");
 		shared.length = 0;
-		await expect(
-			worktrees.finish("id3", "deleteBranch", true),
-		).resolves.toEqual({
+		await expect(worktrees.delete("id3", true)).resolves.toEqual({
 			problem: expect.stringContaining("make down: exit code 2"),
 		});
 		expect(shared).toEqual([]);
 		expect(projects.list()[0]?.worktrees).toHaveLength(2);
-		await expect(worktrees.finish("id3", "settle", false)).resolves.toEqual({});
-		expect(projects.list()[0]?.worktrees[1]).toMatchObject({ settled: true });
+		await worktrees.archive("id3");
+		expect(projects.list()[0]?.worktrees[1]).toMatchObject({ archived: true });
 	});
 
 	it("keeps a removed worktree's usage, filed under the branch it had", async () => {
@@ -695,7 +768,7 @@ describe("worktrees", () => {
 		});
 		// Work that reported no tokens still counts its time.
 		usage.add({ ...turn, tokens: undefined });
-		await worktrees.finish(id, "deleteBranch", false);
+		await worktrees.delete(id, false);
 		const kept = [
 			{
 				provider: "claude",
@@ -726,22 +799,23 @@ describe("worktrees", () => {
 		});
 	});
 
-	it("settles a worktree, keeping it and its index, and reopens it while its folder is there", async () => {
-		const { projects, worktrees, shared, folders } = await withProject();
+	it("archives a worktree, keeping it and its index, and restores it while its folder is there", async () => {
+		const { projects, worktrees, shared, folders, ran } = await withProject();
 		await worktrees.create({ project: "id1", branch: "wt-1", base: "main" });
 		folders.add("/home/me/wt/repo/wt-1");
 		shared.length = 0;
-		await expect(worktrees.finish("id3", "settle", false)).resolves.toEqual({});
+		await worktrees.archive("id3");
 		expect(shared).toEqual([]);
+		expect(ran).toContain("stop id3");
 		expect(projects.list()[0]?.worktrees[1]).toMatchObject({
 			index: 1,
-			settled: true,
+			archived: true,
 		});
-		expect(await worktrees.reopen("id3")).toEqual({});
-		expect(projects.list()[0]?.worktrees[1]).toMatchObject({ settled: false });
-		await worktrees.finish("id3", "settle", false);
+		expect(await worktrees.restore("id3")).toEqual({});
+		expect(projects.list()[0]?.worktrees[1]).toMatchObject({ archived: false });
+		await worktrees.archive("id3");
 		folders.delete("/home/me/wt/repo/wt-1");
-		expect(await worktrees.reopen("id3")).toEqual({
+		expect(await worktrees.restore("id3")).toEqual({
 			problem: expect.stringContaining("is gone"),
 		});
 	});

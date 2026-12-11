@@ -30,14 +30,17 @@ export const isWaiting = (state: WorktreeState) =>
 // What waits on you among the worktrees, and the most urgent state of those,
 // for the rail, the footer and a folded project.
 export const waiting = (
-	worktrees: readonly Pick<Worktree, "id" | "settled">[],
+	worktrees: readonly Pick<Worktree, "id" | "archived">[],
 	states: SwitchSource["states"],
 	// The worktree you are in, which does not count.
 	current: string | undefined,
 ): { count: number; state?: WorktreeState } => {
-	const found = worktrees.flatMap(({ id, settled }) => {
+	const found = worktrees.flatMap(({ id, archived }) => {
 		const state = states[id];
-		return !settled && id !== current && state !== undefined && isWaiting(state)
+		return !archived &&
+			id !== current &&
+			state !== undefined &&
+			isWaiting(state)
 			? [state]
 			: [];
 	});
@@ -141,7 +144,7 @@ export const worktreeRows = (
 	source.projects
 		.flatMap((project) =>
 			project.worktrees.flatMap((worktree): SwitchRow[] => {
-				if (worktree.settled) return [];
+				if (worktree.archived) return [];
 				const state = source.states[worktree.id] ?? "idle";
 				const natural = groupOf(state);
 				const group = worktree.id === active ? "active" : natural;

@@ -7,12 +7,12 @@ import {
 	stepWorktree,
 } from "../project-tree.ts";
 
-const worktree = (id: string, index: number, settled = false): Worktree => ({
+const worktree = (id: string, index: number, archived = false): Worktree => ({
 	id,
 	branch: `branch-${id}`,
 	path: `/w/${id}`,
 	index,
-	settled,
+	archived,
 });
 
 const projects: Project[] = [
@@ -60,21 +60,21 @@ describe("searching the tree", () => {
 	});
 });
 
-describe("settled worktrees in the tree", () => {
+describe("archived worktrees in the tree", () => {
 	it("stand apart from the graph, and searching finds them", () => {
 		expect(filterTree("", projects)).toEqual([
 			{
 				project: projects[0],
 				worktrees: [worktree("main", 0), worktree("new", 2)],
-				settled: [worktree("old", 1, true)],
+				archived: [worktree("old", 1, true)],
 			},
 		]);
-		expect(filterTree("branch-old", projects)[0]?.settled).toEqual([
+		expect(filterTree("branch-old", projects)[0]?.archived).toEqual([
 			worktree("old", 1, true),
 		]);
 	});
 
-	it("are skipped when moving through the tree, and not reopened as a place", () => {
+	it("are skipped when moving through the tree, and not restored as a place", () => {
 		const at = { project: "p", worktree: "main" };
 		expect(stepWorktree(projects, at, 1)).toEqual({
 			project: "p",

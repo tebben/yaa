@@ -54,7 +54,7 @@ describe("footAction", () => {
 		);
 	});
 
-	it("finishes a merged worktree, saying what that removes", () => {
+	it("offers to archive or delete a merged worktree, saying what deleting removes", () => {
 		const finish = action(state, 0, { number: 7, state: "merged" });
 		expect(finish.kind).toBe("finish");
 		expect(finish.hint).toContain("Merged in #7");

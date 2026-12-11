@@ -83,7 +83,7 @@ export const createStage = ({ panel, state, changes }: StageOptions) => {
 		// The request's steps happen in its panel, which they bring into view.
 		compose: () => panel.commands.run("pull-requests.request.compose"),
 		merge: () => panel.commands.run("pull-requests.request.merge"),
-		finish: () => panel.finishWorktree(),
+		finish: () => panel.archiveOrDeleteWorktree(),
 	};
 };
 

@@ -87,11 +87,11 @@ export const footAction = ({
 		case "finish":
 			return {
 				kind: "finish",
-				label: "Finish worktree",
+				label: "Archive or delete worktree",
 				hint:
 					stage.request === null
 						? undefined
-						: `Merged in #${stage.request.number}. Finishing removes the folder, the branch and its upstream.`,
+						: `Merged in #${stage.request.number}. Deleting removes the worktree, its branch and the branch on the remote.`,
 			};
 	}
 };

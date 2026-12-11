@@ -10,9 +10,12 @@ import { createProjectConnectorStore, openDatabase } from "@yaa/core/storage";
 import type { Connection } from "../cdp.ts";
 import { poll } from "./app.ts";
 import {
+	ARCHIVE,
 	clickElement,
+	DELETE,
 	ENTER,
 	ESCAPE,
+	endDialog,
 	NEW_WORKTREE,
 	OPEN_PALETTE,
 	PALETTE,
@@ -153,9 +156,9 @@ export const createWorktree = async (page: Connection, branch: string) => {
 	await waitFor(page, `${HEADER}.textContent.includes("${branch}")`);
 };
 
-// A new worktree is set up, then finished, which removes its folder and
-// branch and opens the main checkout again.
-export const createAndFinishWorktree = async (
+// A new worktree is set up, archived and restored, then deleted, which
+// removes its folder and branch and opens the main checkout again.
+export const createArchiveAndDeleteWorktree = async (
 	page: Connection,
 	dataDir: string,
 ) => {
@@ -173,28 +176,28 @@ export const createAndFinishWorktree = async (
 		`(${DOCK})?.querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]').length >= 1 && [...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].every((tab) => tab.textContent.trim() !== "setup")`,
 	);
 	await runInTerminal(page, "pwd", join(dataDir, "setup-pwd"), `${folder}\n`);
-	const finish = async () => {
+	// The dialog knows what deleting would lose once its Delete card is ready.
+	const ask = async () => {
 		await press(page, OPEN_PALETTE);
 		await waitFor(page, PALETTE);
-		await type(page, "Finish worktree");
+		await type(page, "Archive or delete worktree");
 		await press(page, ENTER);
 		await waitFor(
 			page,
-			`document.querySelector('[role="dialog"][aria-label="Finish 1-smoke"]')`,
+			`${endDialog("1-smoke")}?.textContent.includes("Can't be undone")`,
 		);
 	};
-	// Settled, it folds away under the project, which shows its overview, and
-	// reopens from the palette.
-	await finish();
-	await type(page, "Settle");
-	await press(page, ENTER);
+	// Archived, it folds away under the project, which shows its overview, and
+	// is restored from the palette.
+	await ask();
+	await press(page, ARCHIVE);
 	await waitFor(
 		page,
-		`${HEADER}.textContent.includes("Overview") && ${MENU}.textContent.includes("Settled") && !${MENU}.textContent.includes("1-smoke")`,
+		`${HEADER}.textContent.includes("Overview") && ${MENU}.textContent.includes("Archived") && !${MENU}.textContent.includes("1-smoke")`,
 	);
 	await press(page, OPEN_PALETTE);
 	await waitFor(page, PALETTE);
-	await type(page, "Reopen settled worktree");
+	await type(page, "Restore archived worktree");
 	await press(page, ENTER);
 	await waitFor(
 		page,
@@ -202,8 +205,8 @@ export const createAndFinishWorktree = async (
 	);
 	await press(page, ENTER);
 	await waitFor(page, `${HEADER}.textContent.includes("1-smoke")`);
-	await finish();
-	await press(page, ENTER);
+	await ask();
+	await press(page, DELETE);
 	await waitFor(
 		page,
 		`${HEADER}.textContent.includes("Overview") && !${MENU}.textContent.includes("1-smoke")`,
@@ -213,7 +216,7 @@ export const createAndFinishWorktree = async (
 	await access(join(dataDir, "teardown"));
 	await access(folder).then(
 		() => {
-			throw new Error(`${folder} is still there after finishing`);
+			throw new Error(`${folder} is still there after deleting`);
 		},
 		() => undefined,
 	);

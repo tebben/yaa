@@ -357,7 +357,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		if (request.state === "merged") {
 			return {
 				kind: "finish",
-				label: "Finish worktree",
+				label: "Archive or delete worktree",
 				blocked: undefined,
 			} as const;
 		}
@@ -447,7 +447,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		if (action === undefined || action.blocked !== undefined) return;
 		if (action.kind === "create") void create();
 		else if (action.kind === "ready") void markReady();
-		else if (action.kind === "finish") panel.finishWorktree();
+		else if (action.kind === "finish") panel.archiveOrDeleteWorktree();
 		else if (confirming) void merge();
 		else confirming = true;
 	};
