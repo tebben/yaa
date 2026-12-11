@@ -11,6 +11,7 @@ import {
 import ImagePane from "./ImagePane.svelte";
 import MarkdownPane from "./MarkdownPane.svelte";
 import MergePane from "./MergePane.svelte";
+import ReadRail from "./ReadRail.svelte";
 
 // One group of the editor panel: the file its tabs show. Its tabs are drawn
 // by the panel, in the header, so it hands its controller up.
@@ -56,6 +57,9 @@ const showsText = $derived(
 	onfocusin={() => groups.focus(key)}
 	onpointerdowncapture={() => groups.focus(key)}
 >
+	{#if editor.read.toggleable}
+		<ReadRail read={editor.read} kind={editor.read.toggleable} {keysFor} />
+	{/if}
 	{#if editor.problem}
 		<p class="note problem">{editor.problem}</p>
 	{/if}

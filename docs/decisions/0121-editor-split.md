@@ -9,7 +9,7 @@ Decision:
 - **The groups share the files' texts.** A file open in both is one text with one unsaved state, and it is let go of when no group shows it. Unsaved text is restored once, before either group shows a file.
 - **Commands go to the group that last had focus.** Each group sees the panel through a context of its own: its commands are registered with the panel once and run in that group, its storage keys have a prefix, and files other panels open go to it. A context menu makes its group the one with focus.
 - **Closing the split moves the second group's tabs to the first,** so no file with unsaved text is let go of without the question a tab asks. A group whose last tab closes also closes the split.
-- The actions for a group's file (read view, table of contents, split) sit at the end of its tab strip. The Markdown ribbon, a row of its own under the header, is gone, and `Ribbon` left `@yaa/ui`.
+- Split right, and on the second group Close the split, sit at the end of a group's tab strip. What belongs to the file on screen stays with the file: a Markdown file's choice between editing and reading is a rail over it, not in the tab strip, which the user turned down.
 
 Rejected: one extra editor beside the tabs that shows the text of one of their files, built first. It had no tabs of its own, no read view or diff, a header that did not line up with the tabs, and no way to resize, and the user turned it down. Also rejected: opening the editor panel twice in the dock, which leaves every panel that opens a file to choose between two editors.
 
