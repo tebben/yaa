@@ -206,7 +206,7 @@ export const createSettings = ({
 				values === undefined
 					? setting.parse(undefined)
 					: setting.parse(values["appearance.title"]);
-			return title.trim() || "yaa";
+			return title.trim() || "yaa!";
 		},
 		// Whether the left menu shows a folder icon before each project.
 		get projectIcons(): boolean {

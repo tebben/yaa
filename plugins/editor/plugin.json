@@ -776,7 +776,7 @@
 							"type": "boolean",
 							"title": "Wrap tabs",
 							"description": "Show open files in as many rows as they need, instead of one row that scrolls.",
-							"default": false
+							"default": true
 						}
 					}
 				},

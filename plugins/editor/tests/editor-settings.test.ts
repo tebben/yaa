@@ -31,11 +31,14 @@ describe("editor settings", () => {
 		}
 	});
 
-	it("wraps long lines at the panel edge by default", () => {
+	it("wraps long lines at the panel edge and wraps tabs by default", () => {
 		const { contributes } = pluginManifest.parse(manifest);
-		const wrap = (contributes.settings?.groups ?? [])
-			.flatMap(({ settings }) => Object.entries(settings))
-			.find(([key]) => key === "editor.wordWrap")?.[1];
-		expect(wrap?.default).toBe("on");
+		const all = (contributes.settings?.groups ?? []).flatMap(({ settings }) =>
+			Object.entries(settings),
+		);
+		const wordWrap = all.find(([key]) => key === "editor.wordWrap")?.[1];
+		const wrapTabs = all.find(([key]) => key === "editor.wrapTabs")?.[1];
+		expect(wordWrap?.default).toBe("on");
+		expect(wrapTabs?.default).toBe(true);
 	});
 });

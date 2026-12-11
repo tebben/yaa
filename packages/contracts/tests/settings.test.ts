@@ -53,9 +53,9 @@ describe("setting specs", () => {
 		}
 	});
 
-	it("defaults the left menu title to yaa and accepts an empty value", () => {
+	it("defaults the left menu title to yaa! and accepts an empty value", () => {
 		const title = coreSettings["appearance.title"];
-		expect(title.parse(undefined)).toBe("yaa");
+		expect(title.parse(undefined)).toBe("yaa!");
 		expect(title.parse("")).toBe("");
 	});
 });
