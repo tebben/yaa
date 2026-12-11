@@ -44,12 +44,14 @@ const empty = $derived(picks.value === "");
 	{:else if picks.options.length === 0}
 		<span class="text-sm text-text-muted">No agent is connected</span>
 	{/if}
-	<Select
-		value={picks.value}
-		options={picks.options}
-		placeholder={empty ? (placeholder ?? "Pick a model") : undefined}
-		{label}
-		disabled={disabled || picks.options.length === 0}
-		onchange={(picked) => onchange(picks.choose(picked) ?? null)}
-	/>
+	<div class="w-field">
+		<Select
+			value={picks.value}
+			options={picks.options}
+			placeholder={empty ? (placeholder ?? "Pick a model") : undefined}
+			{label}
+			disabled={disabled || picks.options.length === 0}
+			onchange={(picked) => onchange(picks.choose(picked) ?? null)}
+		/>
+	</div>
 </div>

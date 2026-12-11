@@ -73,13 +73,15 @@ const targets = $derived<Option[]>([
 		<h2 class="px-3 font-medium text-text">Issues</h2>
 		<div class="divide-y divide-border rounded-panel bg-menu">
 			{#snippet trackerControl()}
-				<Select
-					label="Issue tracker"
-					value={choices.tracker ?? ""}
-					options={trackers}
-					onchange={(value) =>
-						connectors.setTracker(project, value === "" ? null : value)}
-				/>
+				<div class="w-field">
+					<Select
+						label="Issue tracker"
+						value={choices.tracker ?? ""}
+						options={trackers}
+						onchange={(value) =>
+							connectors.setTracker(project, value === "" ? null : value)}
+					/>
+				</div>
 			{/snippet}
 			{@render row(
 				"Issue tracker",
@@ -120,24 +122,28 @@ const targets = $derived<Option[]>([
 		<h2 class="px-3 font-medium text-text">Requests</h2>
 		<div class="divide-y divide-border rounded-panel bg-menu">
 			{#snippet method()}
-				<Select
-					label="Merge method"
-					value={choices.method}
-					options={methods}
-					onchange={(value) => {
-						const chosen = mergeMethod.safeParse(value);
-						if (chosen.success) connectors.setMethod(project, chosen.data);
-					}}
-				/>
+				<div class="w-field">
+					<Select
+						label="Merge method"
+						value={choices.method}
+						options={methods}
+						onchange={(value) => {
+							const chosen = mergeMethod.safeParse(value);
+							if (chosen.success) connectors.setMethod(project, chosen.data);
+						}}
+					/>
+				</div>
 			{/snippet}
 			{#snippet target()}
-				<Select
-					label="Target branch"
-					value={choices.target ?? ""}
-					options={targets}
-					onchange={(value) =>
-						connectors.setTarget(project, value === "" ? undefined : value)}
-				/>
+				<div class="w-field">
+					<Select
+						label="Target branch"
+						value={choices.target ?? ""}
+						options={targets}
+						onchange={(value) =>
+							connectors.setTarget(project, value === "" ? undefined : value)}
+					/>
+				</div>
 			{/snippet}
 			{@render row(
 				"Merge method",
