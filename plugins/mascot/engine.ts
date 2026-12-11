@@ -1,4 +1,6 @@
-// Yap's engine without the page: how it moves, its goo and its face.
+// Yap's engine without the page: how it moves and decides, its goo and its
+// face.
+export { ACTIVITIES, type Plan, resting, think } from "./lib/brain.ts";
 export {
 	HALF_WIDTH,
 	type Input,

@@ -8,20 +8,33 @@ import { NO_INPUT } from "./controller.ts";
 import type { FormId } from "./forms.ts";
 import { keyDown, keyUp, pad, plays, take } from "./keys.ts";
 import { LINES, TRANSFORMED } from "./lines.ts";
-import { mix, type Rgb } from "./math.ts";
+import { clamp, mix, type Rgb } from "./math.ts";
 import { MOOD_TONES } from "./palette.ts";
 import { createRenderer, type Renderer } from "./renderer.svelte.ts";
+import { type MascotSettings, readSettings } from "./settings.ts";
 import { readTones, type Tones } from "./tones.svelte.ts";
 import { worldOf } from "./world.ts";
 import { Yap } from "./yap.ts";
 
-// CSS pixels to an art pixel, before rounding to whole device pixels.
-const PIXEL = 4;
 const STEP = 1 / 60;
 // A press that moves less than this, in CSS pixels, is a click.
 const DRAG_START = 4;
+// How close the speech bubble comes to the window's edges, and how close its
+// tail to the bubble's corners, in CSS pixels.
+const BUBBLE_MARGIN = 8;
+const TAIL_MARGIN = 10;
 
 export type Box = { left: number; top: number; width: number; height: number };
+
+export type SpeechBubble = {
+	text: string;
+	left: number;
+	top: number;
+	// Below Yap, where there is no room above it.
+	below: boolean;
+	// Where along the bubble its tail points up or down at Yap.
+	tail: number;
+};
 
 const FORM_COMMANDS: Readonly<Record<string, FormId>> = {
 	"mascot.drop": "drop",
@@ -35,8 +48,10 @@ export const createMascot = (scene: SceneContext) => {
 	let sprite: HTMLCanvasElement | undefined;
 	let light: HTMLCanvasElement | undefined;
 	let handleElement: HTMLElement | undefined;
+	let bubbleElement: HTMLElement | undefined;
 	let surfaces: SceneSurfaces | undefined;
-	let unit = PIXEL;
+	let settings: MascotSettings | undefined;
+	let unit = 1;
 	let size = { width: 0, height: 0, scale: 0 };
 	let tones: Tones | undefined;
 	let glow: Rgb = [0, 0, 0];
@@ -49,17 +64,18 @@ export const createMascot = (scene: SceneContext) => {
 	let press: { x: number; y: number; dragging: boolean } | undefined;
 
 	let handle = $state<Box>({ left: 0, top: 0, width: 0, height: 0 });
-	let bubble = $state<{ text: string; left: number; top: number }>();
-	let pool = $state<{ x: number; y: number; tone: string }>();
+	let bubble = $state<SpeechBubble>();
+	let pool = $state<{ x: number; y: number; tone: string; glow: number }>();
 	let shake = $state("");
 	let controlled = $state(false);
 
 	const greet = () => yap?.say(LINES.hello);
 
 	const fit = () => {
-		if (surfaces === undefined) return;
+		if (surfaces === undefined || settings === undefined) return;
 		const ratio = window.devicePixelRatio || 1;
-		const scale = Math.max(1, Math.round(PIXEL * ratio));
+		// CSS pixels to an art pixel, rounded to whole device pixels.
+		const scale = Math.max(1, Math.round(settings.pixel * ratio));
 		unit = scale / ratio;
 		const width = window.innerWidth;
 		const height = window.innerHeight;
@@ -77,6 +93,33 @@ export const createMascot = (scene: SceneContext) => {
 		} else {
 			yap.setWorld(world);
 		}
+		yap.activity = settings.activity;
+	};
+
+	// Where the bubble goes: over Yap, or under it where there is no room,
+	// and inside the window, with its tail at Yap. It is measured as last
+	// drawn, so a line that grows as it is typed settles a frame later.
+	const placeBubble = (current: Yap, text: string): SpeechBubble => {
+		const [hx, hy] = current.place([0, -24]);
+		const anchor = hx * unit;
+		const width = bubbleElement?.offsetWidth ?? 0;
+		const height = bubbleElement?.offsetHeight ?? 0;
+		const left = Math.round(
+			clamp(
+				anchor - width / 2,
+				BUBBLE_MARGIN,
+				window.innerWidth - BUBBLE_MARGIN - width,
+			),
+		);
+		const above = hy * unit - height;
+		const below = above < BUBBLE_MARGIN;
+		const top = Math.round(
+			below ? current.mover.y * unit + BUBBLE_MARGIN : above,
+		);
+		const tail = Math.round(
+			clamp(anchor - left, TAIL_MARGIN, width - TAIL_MARGIN),
+		);
+		return { text, left, top, below, tail };
 	};
 
 	// What the page shows of Yap besides its pixels, updated only on change.
@@ -98,8 +141,14 @@ export const createMascot = (scene: SceneContext) => {
 		}
 		const [mx, my] = current.middle();
 		const tone = `var(${MOOD_TONES[current.mood]})`;
-		if (pool?.x !== mx * unit || pool.y !== my * unit || pool.tone !== tone) {
-			pool = { x: mx * unit, y: my * unit, tone };
+		const glow = settings?.glow ?? 1;
+		if (
+			pool?.x !== mx * unit ||
+			pool.y !== my * unit ||
+			pool.tone !== tone ||
+			pool.glow !== glow
+		) {
+			pool = { x: mx * unit, y: my * unit, tone, glow };
 		}
 		const said = current.bubble;
 		if (said === undefined) {
@@ -109,15 +158,15 @@ export const createMascot = (scene: SceneContext) => {
 				0,
 				Math.max(0, Math.floor((current.t - said.from - 0.1) * 40)),
 			);
-			const [hx, hy] = current.place([0, -24]);
-			const left = Math.round(hx * unit);
-			const top = Math.round(hy * unit);
+			const next = placeBubble(current, typed);
 			if (
-				bubble?.text !== typed ||
-				bubble.left !== left ||
-				bubble.top !== top
+				bubble?.text !== next.text ||
+				bubble.left !== next.left ||
+				bubble.top !== next.top ||
+				bubble.below !== next.below ||
+				bubble.tail !== next.tail
 			) {
-				bubble = { text: typed, left, top };
+				bubble = next;
 			}
 		}
 		const amount = current.shake > 0.3 ? current.shake * 0.5 : 0;
@@ -156,6 +205,7 @@ export const createMascot = (scene: SceneContext) => {
 		if (sprite === undefined || light === undefined || renderer !== undefined)
 			return;
 		renderer = createRenderer(sprite, light);
+		renderer.setBrightness(settings?.glow ?? 1);
 		size = { width: 0, height: 0, scale: 0 };
 		fit();
 		frame = requestAnimationFrame(tick);
@@ -168,7 +218,7 @@ export const createMascot = (scene: SceneContext) => {
 			returnFocus = active instanceof HTMLElement ? active : undefined;
 			controlled = true;
 			yap.setControlled(true);
-			yap.say(LINES.control, 2.6);
+			yap.say(LINES.control);
 		}
 		handleElement.focus();
 	};
@@ -179,7 +229,7 @@ export const createMascot = (scene: SceneContext) => {
 		keys.held.clear();
 		keys.pressed.clear();
 		yap?.setControlled(false);
-		yap?.say(LINES.release, 1.6);
+		yap?.say(LINES.release);
 		const target = returnFocus;
 		returnFocus = undefined;
 		if (!refocus) return;
@@ -207,8 +257,13 @@ export const createMascot = (scene: SceneContext) => {
 			surfaces = next;
 			fit();
 		}),
-		// A theme change shows in the variables once the page has restyled.
-		scene.settings.watch(() => requestAnimationFrame(readTheme)),
+		scene.settings.watch((values) => {
+			settings = readSettings(values);
+			renderer?.setBrightness(settings.glow);
+			fit();
+			// A theme change shows in the variables once the page has restyled.
+			requestAnimationFrame(readTheme);
+		}),
 		scene.commands.register("mascot.show", greet),
 		scene.commands.register("mascot.hide", () => scene.close()),
 		scene.commands.register("mascot.control", takeControl),
@@ -216,7 +271,7 @@ export const createMascot = (scene: SceneContext) => {
 			scene.commands.register(command, () => {
 				if (yap === undefined || yap.form === form) return;
 				yap.transform(form);
-				yap.say([TRANSFORMED[form]], 1.6);
+				yap.say([TRANSFORMED[form]]);
 			}),
 		),
 	];
@@ -253,6 +308,13 @@ export const createMascot = (scene: SceneContext) => {
 			handleElement = element;
 			return () => {
 				handleElement = undefined;
+			};
+		}) satisfies Attachment<HTMLElement>,
+		// The speech bubble's element, measured to keep it inside the window.
+		speech: ((element) => {
+			bubbleElement = element;
+			return () => {
+				bubbleElement = undefined;
 			};
 		}) satisfies Attachment<HTMLElement>,
 		pointerDown(event: PointerEvent) {

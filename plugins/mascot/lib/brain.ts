@@ -20,6 +20,24 @@ export type Plan =
 
 export const ZOOMIES = 2.8;
 
+// How busy Yap is on its own: the share of plans that rest, and for how
+// long, that walk, and that are zoomies. The rest of the plans jump onto a
+// panel or drop off one.
+export type Activity = {
+	rest: number;
+	restFor: readonly [number, number];
+	walk: number;
+	zoom: number;
+};
+
+export const ACTIVITIES = {
+	couch: { rest: 0.72, restFor: [4, 9], walk: 0.2, zoom: 0.03 },
+	chill: { rest: 0.5, restFor: [2.5, 6], walk: 0.3, zoom: 0.04 },
+	curious: { rest: 0.35, restFor: [1.5, 4], walk: 0.3, zoom: 0.1 },
+	hyper: { rest: 0.25, restFor: [1, 2.4], walk: 0.25, zoom: 0.25 },
+	gremlin: { rest: 0.1, restFor: [0.4, 1.2], walk: 0.2, zoom: 0.4 },
+} as const satisfies Record<string, Activity>;
+
 export const resting = (seconds: number): Plan => ({
 	kind: "idle",
 	left: seconds,
@@ -35,11 +53,17 @@ const walkSomewhere = (random: Random, world: World): Plan => ({
 	left: 3,
 });
 
-const next = (m: Mover, world: World, random: Random): Plan => {
+const next = (
+	m: Mover,
+	world: World,
+	random: Random,
+	activity: Activity,
+): Plan => {
 	const roll = random();
-	if (roll < 0.25) return resting(between(random, 1, 2.4));
-	if (roll < 0.5) return walkSomewhere(random, world);
-	if (roll < 0.75) {
+	if (roll < activity.rest)
+		return resting(between(random, ...activity.restFor));
+	if (roll < activity.rest + activity.walk) return walkSomewhere(random, world);
+	if (roll < 1 - activity.zoom) {
 		const reachable = world.platforms.filter(
 			(platform) =>
 				platform.y < m.y - 3 &&
@@ -74,11 +98,13 @@ export const think = (
 	m: Mover,
 	world: World,
 	random: Random,
+	activity: Activity,
 	now: number,
 	dt: number,
 ): { plan: Plan; input: Input; pace: number } => {
 	let current = { ...plan, left: plan.left - dt };
-	if (current.left <= 0 && m.grounded) current = next(m, world, random);
+	if (current.left <= 0 && m.grounded)
+		current = next(m, world, random, activity);
 	const input: { -readonly [K in keyof Input]: Input[K] } = { ...NO_INPUT };
 	let pace = 1;
 	switch (current.kind) {

@@ -19,6 +19,7 @@ $effect(() => mascot.dispose);
 		style:left="{mascot.pool.x}px"
 		style:top="{mascot.pool.y}px"
 		style:--tone={mascot.pool.tone}
+		style:--glow={mascot.pool.glow}
 	></div>
 {/if}
 <div class="stage" style:transform={mascot.shake}>
@@ -48,9 +49,11 @@ $effect(() => mascot.dispose);
 ></button>
 {#if mascot.bubble && mascot.bubble.text !== ""}
 	<p
-		class="bubble"
+		class={["bubble", { below: mascot.bubble.below }]}
 		style:left="{mascot.bubble.left}px"
 		style:top="{mascot.bubble.top}px"
+		style:--tail="{mascot.bubble.tail}px"
+		{@attach mascot.speech}
 	>
 		{mascot.bubble.text}
 	</p>
@@ -65,8 +68,8 @@ $effect(() => mascot.dispose);
 	border-radius: 50%;
 	background: radial-gradient(
 		closest-side,
-		color-mix(in srgb, var(--tone) 14%, transparent),
-		color-mix(in srgb, var(--tone) 5%, transparent) 40%,
+		color-mix(in srgb, var(--tone) calc(14% * var(--glow)), transparent),
+		color-mix(in srgb, var(--tone) calc(5% * var(--glow)), transparent) 40%,
 		transparent
 	);
 	mix-blend-mode: screen;
@@ -109,8 +112,7 @@ $effect(() => mascot.dispose);
 
 .bubble {
 	position: fixed;
-	max-width: calc(var(--spacing-4) * 16);
-	translate: -50% -100%;
+	max-width: calc(var(--spacing-4) * 14);
 	margin: 0;
 	padding: var(--spacing-1) var(--spacing-2);
 	border: var(--spacing-0_5) solid var(--color-tone-blue);
@@ -121,5 +123,25 @@ $effect(() => mascot.dispose);
 	font-weight: var(--font-weight-medium);
 	white-space: pre-wrap;
 	pointer-events: none;
+}
+
+/* The tail: a square turned on its corner, half over the border. */
+.bubble::after {
+	content: "";
+	position: absolute;
+	left: calc(var(--tail) - var(--spacing-1));
+	bottom: calc(var(--spacing-1) * -1 - var(--spacing-0_5));
+	width: var(--spacing-2);
+	height: var(--spacing-2);
+	border-right: var(--spacing-0_5) solid var(--color-tone-blue);
+	border-bottom: var(--spacing-0_5) solid var(--color-tone-blue);
+	background: var(--color-chrome);
+	rotate: 45deg;
+}
+
+.bubble.below::after {
+	top: calc(var(--spacing-1) * -1 - var(--spacing-0_5));
+	bottom: auto;
+	rotate: 225deg;
 }
 </style>

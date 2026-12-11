@@ -45,6 +45,53 @@
 				"scene": "mascot"
 			}
 		],
+		"settings": {
+			"title": "Yap",
+			"description": "How Yap looks and how busy it keeps itself.",
+			"icon": "icon.svg",
+			"groups": [
+				{
+					"title": "Yap",
+					"settings": {
+						"mascot.size": {
+							"type": "choice",
+							"title": "Size",
+							"description": "How big Yap's pixels are.",
+							"default": "4",
+							"options": [
+								{ "value": "3", "label": "Small" },
+								{ "value": "4", "label": "Normal" },
+								{ "value": "5", "label": "Large" },
+								{ "value": "6", "label": "Huge" }
+							]
+						},
+						"mascot.glow": {
+							"type": "number",
+							"title": "Glow",
+							"description": "How bright the light around Yap's tip, eyes and scarf is.",
+							"default": 100,
+							"min": 0,
+							"max": 150,
+							"step": 10,
+							"unit": "%"
+						},
+						"mascot.activity": {
+							"type": "choice",
+							"title": "Activity",
+							"description": "How busy Yap keeps itself when you are not playing with it.",
+							"default": "chill",
+							"options": [
+								{ "value": "couch", "label": "Couch potato" },
+								{ "value": "chill", "label": "Chill" },
+								{ "value": "curious", "label": "Curious" },
+								{ "value": "hyper", "label": "Hyper" },
+								{ "value": "gremlin", "label": "Gremlin" }
+							]
+						}
+					}
+				}
+			]
+		},
 		"keyGroups": [
 			{ "key": "leader y", "title": "Yap", "icon": "icon.svg", "tone": "cyan" }
 		],
