@@ -1,17 +1,13 @@
+import { EditorView } from "@codemirror/view";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { FileContent } from "@yaa/contracts/worktree-files";
 import type { OverlayContext } from "@yaa/plugin-api/ui";
-import type { editor, IRange } from "monaco-editor/editor";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import { codeState, settingsEffects } from "./code-editor.svelte.ts";
 import { type EditorSettings, editorSettings } from "./editor-options.ts";
-import {
-	applyTheme,
-	createEditor,
-	createModel,
-	remeasureFonts,
-	settingsOptions,
-} from "./monaco.svelte.ts";
+import { type Mark, marks, setMarks } from "./marks.svelte.ts";
+import { createTextDoc, type TextDoc } from "./text-doc.svelte.ts";
 
 const unreadable = {
 	binary: "This file is not UTF-8 text.",
@@ -24,23 +20,28 @@ export type Previewed = {
 	path: string;
 	// The file is read anew when this changes.
 	version: unknown;
-	marks: readonly editor.IModelDeltaDecoration[];
-	// The place to centre; the file's start when left out.
-	reveal?: IRange;
+	marks: readonly Mark[];
+	// The line to centre; the file's start when left out.
+	reveal?: number;
 };
 
 // The file the preview has: its text, or why there is none.
-type Loaded = { path: string; model?: editor.ITextModel; problem?: string };
+type Loaded = { path: string; doc?: TextDoc; problem?: string };
 
-const options = (settings: EditorSettings) => ({
-	...settingsOptions(settings),
-	lineNumbers: "on" as const,
-	minimap: { enabled: false },
-	wordWrap: "off" as const,
-	readOnly: true,
-	domReadOnly: true,
-	contextmenu: false,
+// A preview always numbers its lines and wraps none, and takes no keys.
+const look = (settings: EditorSettings): EditorSettings => ({
+	...settings,
+	"editor.lineNumbers": "on",
+	"editor.wordWrap": "off",
+	"editor.stickyScroll": false,
+	"keyboard.vim": false,
 });
+
+const state = (doc: TextDoc | undefined, settings: EditorSettings) =>
+	codeState(doc, look(settings), {
+		readOnly: true,
+		extra: [EditorView.editable.of(false), marks],
+	});
 
 // A finder's read-only editor, showing what `shown` asks for. Its scroll
 // commands are `<command>.scrollDown` and `<command>.scrollUp`. Call while
@@ -49,9 +50,7 @@ export const createFilePreview = (
 	overlay: OverlayContext,
 	{ command, shown }: { command: string; shown(): Previewed | undefined },
 ) => {
-	const worktree = overlay.worktree.id;
-	let view = $state.raw<editor.IStandaloneCodeEditor>();
-	let marks: editor.IEditorDecorationsCollection | undefined;
+	let view = $state.raw<EditorView>();
 	let loaded = $state.raw<Loaded>();
 	let settings: EditorSettings | undefined;
 	// The latest file asked for; the answers for earlier ones are stale.
@@ -61,17 +60,14 @@ export const createFilePreview = (
 
 	overlay.settings.watch((values) => {
 		settings = editorSettings.parse(values);
-		if (view === undefined) return;
-		applyTheme();
-		view.updateOptions(options(settings));
-		remeasureFonts();
+		view?.dispatch({ effects: settingsEffects(look(settings), view.state) });
 	});
 
 	const show = (next: Loaded | undefined) => {
-		const previous = loaded?.model;
-		view?.setModel(next?.model ?? null);
+		if (view !== undefined && settings !== undefined) {
+			view.setState(state(next?.doc, settings));
+		}
 		loaded = next;
-		previous?.dispose();
 	};
 
 	const load = (file: string) => {
@@ -81,10 +77,7 @@ export const createFilePreview = (
 			if (asked !== latest) return;
 			show(
 				content.kind === "text"
-					? {
-							path: file,
-							model: createModel(worktree, file, content.text),
-						}
+					? { path: file, doc: createTextDoc(file, content.text) }
 					: { path: file, problem: unreadable[content.kind] },
 			);
 		};
@@ -110,24 +103,31 @@ export const createFilePreview = (
 		});
 	});
 
+	const centre = (on: EditorView, line: number) => {
+		const { doc } = on.state;
+		on.dispatch({
+			effects: EditorView.scrollIntoView(
+				doc.line(Math.min(Math.max(line, 1), doc.lines)).from,
+				{ y: "center" },
+			),
+		});
+	};
+
 	$effect(() => {
 		const next = wanted;
-		const model = loaded?.model;
-		if (view === undefined || marks === undefined) return;
+		const on = view;
 		// Another file is still on its way.
-		if (!next || !model || loaded?.path !== next.path) {
-			marks.clear();
-			return;
-		}
-		marks.set([...next.marks]);
-		if (next.reveal) view.revealRangeInCenter(next.reveal);
+		if (on === undefined || !next || loaded?.doc === undefined) return;
+		if (loaded.path !== next.path) return;
+		setMarks(on, next.marks);
+		if (next.reveal !== undefined) centre(on, next.reveal);
 	});
 
 	// Half a page down or up.
 	const scroll = (step: 1 | -1) => {
 		if (view === undefined) return;
-		const half = view.getLayoutInfo().height / 2;
-		view.setScrollTop(view.getScrollTop() + step * half);
+		const { scrollDOM } = view;
+		scrollDOM.scrollTop += (step * scrollDOM.clientHeight) / 2;
 	};
 	overlay.commands.register(`${command}.scrollDown`, () => scroll(1));
 	overlay.commands.register(`${command}.scrollUp`, () => scroll(-1));
@@ -138,31 +138,33 @@ export const createFilePreview = (
 				if (settings === undefined) {
 					throw new Error("The preview renders before its settings");
 				}
-				const created = createEditor(element, options(settings));
-				marks = created.createDecorationsCollection();
+				const created = new EditorView({
+					parent: element,
+					state: state(undefined, settings),
+				});
 				view = created;
 				// If the preview opens hidden on a narrow window and is later widened,
 				// centre the selected match once the editor gets height.
-				let hadHeight = created.getLayoutInfo().height > 0;
-				const layout = created.onDidLayoutChange((info) => {
-					const visible = info.height > 0;
+				let hadHeight = element.clientHeight > 0;
+				const resized = new ResizeObserver(() => {
+					const visible = element.clientHeight > 0;
 					if (
 						visible &&
 						!hadHeight &&
-						wanted?.reveal &&
+						wanted?.reveal !== undefined &&
 						loaded?.path === wanted.path
 					) {
-						created.revealRangeInCenter(wanted.reveal);
+						centre(created, wanted.reveal);
 					}
 					hadHeight = visible;
 				});
+				resized.observe(element);
 				return () => {
-					layout.dispose();
+					resized.disconnect();
 					latest += 1;
-					show(undefined);
 					view = undefined;
-					marks = undefined;
-					created.dispose();
+					loaded = undefined;
+					created.destroy();
 				};
 			})) satisfies Attachment<HTMLElement>,
 		// Nothing is asked for.

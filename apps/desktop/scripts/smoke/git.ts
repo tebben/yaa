@@ -46,12 +46,12 @@ export const useGit = async (page: Connection, repo: string) => {
 	);
 	await waitFor(
 		page,
-		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .view-lines")].some((line) => /git\\s+smoke/.test(line.textContent))`,
+		`[...(${DOCK}).querySelectorAll(".yaa-diff .cm-content")].some((line) => /git\\s+smoke/.test(line.textContent))`,
 	);
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`document.activeElement?.closest(".monaco-diff-editor .modified")`,
+		`document.activeElement?.closest(".yaa-diff .yaa-diff-new")`,
 	);
 	await press(page, VIM_INSERT);
 	await type(page, "edited ");
@@ -138,12 +138,12 @@ export const useGit = async (page: Connection, repo: string) => {
 	await clickElement(page, deletedRow);
 	await waitFor(
 		page,
-		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .original .view-lines")].some((line) => /original\\s+text/.test(line.textContent))`,
+		`[...(${DOCK}).querySelectorAll(".yaa-diff .cm-content")].some((line) => /original\\s+text/.test(line.textContent))`,
 	);
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`document.activeElement?.closest(".monaco-diff-editor .modified")`,
+		`document.activeElement?.closest(".yaa-diff .yaa-diff-new")`,
 	);
 	await press(page, VIM_INSERT);
 	await type(page, "restored");
@@ -158,12 +158,12 @@ export const useGit = async (page: Connection, repo: string) => {
 	await clickElement(page, closingRow);
 	await waitFor(
 		page,
-		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => /close\\s+smoke/.test(line.textContent))`,
+		`[...(${DOCK}).querySelectorAll(".yaa-diff .yaa-diff-new .cm-content")].some((line) => /close\\s+smoke/.test(line.textContent))`,
 	);
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`document.activeElement?.closest(".monaco-diff-editor .modified")`,
+		`document.activeElement?.closest(".yaa-diff .yaa-diff-new")`,
 	);
 	await clickElement(
 		page,
@@ -171,7 +171,7 @@ export const useGit = async (page: Connection, repo: string) => {
 	);
 	await waitFor(
 		page,
-		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => line.textContent.includes("restored"))`,
+		`[...(${DOCK}).querySelectorAll(".yaa-diff .yaa-diff-new .cm-content")].some((line) => line.textContent.includes("restored"))`,
 	);
 	await rm(join(repo, "close-smoke.txt"));
 };

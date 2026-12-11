@@ -9,5 +9,5 @@ allowBuilds:
   esbuild: true
   node-pty: true
 patchedDependencies:
+  "@replit/codemirror-vim-core@0.1.0": patches/@replit__codemirror-vim-core@0.1.0.patch
   dockview-core@8.9.1: patches/dockview-core@8.9.1.patch
-  monaco-vim@0.4.4: patches/monaco-vim@0.4.4.patch

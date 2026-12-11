@@ -1,10 +1,8 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { EditorTarget, FileContent } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import type { editor } from "monaco-editor/editor";
-import { tick } from "svelte";
-import { createModel, updateText } from "./monaco.svelte.ts";
 import { targetKey } from "./tabs.ts";
+import { createTextDoc, type TextDoc } from "./text-doc.svelte.ts";
 
 export type DiffTarget = Extract<
 	EditorTarget,
@@ -20,16 +18,15 @@ export const isDiff = (
 export const editsFile = (target: DiffTarget) =>
 	target.kind === "branch" ||
 	(target.kind === "diff" && target.section === "unstaged");
-type DiffModels = {
+export type DiffTexts = {
 	// The tab's key, and what it compares.
 	key: string;
 	target: DiffTarget;
 	// The old side's path, which differs after a rename.
 	originalPath: string;
-	original: editor.ITextModel;
-	modified: editor.ITextModel;
+	original: TextDoc;
+	modified: TextDoc;
 	readOnly: boolean;
-	owned: editor.ITextModel[];
 };
 
 const text = (content: FileContent) =>
@@ -39,21 +36,17 @@ const text = (content: FileContent) =>
 			? ""
 			: undefined;
 
-export const createDiffModels = (
+// The two texts of the diff on screen. The new side of one that edits a file
+// is the file's own text.
+export const createDiffTexts = (
 	panel: PanelContext,
 	fail: (reason: unknown) => void,
 ) => {
-	const worktree = panel.worktree.id;
-	let current = $state.raw<DiffModels>();
+	let current = $state.raw<DiffTexts>();
 	let problem = $state<string>();
 	let generation = 0;
-	const release = (models: DiffModels | undefined) => {
-		if (models !== undefined) for (const model of models.owned) model.dispose();
-	};
-	const replace = (models: DiffModels | undefined) => {
-		const previous = current;
-		current = models;
-		void tick().then(() => release(previous));
+	const replace = (texts: DiffTexts | undefined) => {
+		current = texts;
 	};
 	// The two texts a diff compares; without `after` the new side is the
 	// worktree's file.
@@ -91,7 +84,7 @@ export const createDiffModels = (
 		return { originalPath, before, after };
 	};
 	return {
-		get models() {
+		get texts() {
 			return current;
 		},
 		get problem() {
@@ -99,7 +92,7 @@ export const createDiffModels = (
 		},
 		async load(
 			target: DiffTarget | undefined,
-			modified: editor.ITextModel | undefined,
+			modified: TextDoc | undefined,
 			unreadable: "binary" | "tooLarge" | "missing" | undefined,
 		) {
 			const revision = ++generation;
@@ -146,28 +139,23 @@ export const createDiffModels = (
 				}
 				const file = unstaged ? modified : undefined;
 				problem = undefined;
-				// The same comparison keeps its models, which take the new texts:
+				// The same comparison keeps its texts, which take the new ones:
 				// others would take the diff back to its top.
 				if (
 					current?.key === targetKey(target) &&
 					current.originalPath === originalPath &&
 					(file === undefined ? current.readOnly : current.modified === file)
 				) {
-					updateText(current.original, originalText);
-					if (file === undefined) updateText(current.modified, modifiedText);
+					current.original.set(originalText);
+					if (file === undefined) current.modified.set(modifiedText);
 					return;
 				}
-				const original = createModel(worktree, target.path, originalText);
-				const owned = [original];
-				const right = file ?? createModel(worktree, target.path, modifiedText);
-				if (right !== file) owned.push(right);
 				replace({
 					key: targetKey(target),
 					target,
 					originalPath,
-					original,
-					modified: right,
-					owned,
+					original: createTextDoc(originalPath, originalText),
+					modified: file ?? createTextDoc(target.path, modifiedText),
 					readOnly: file === undefined,
 				});
 			} catch (error) {

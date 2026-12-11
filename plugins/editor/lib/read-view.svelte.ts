@@ -5,12 +5,11 @@ import {
 	svgUrl,
 	type WorktreeImage,
 } from "@yaa/ui/images";
-import type { editor } from "monaco-editor/editor";
 import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { SvelteSet } from "svelte/reactivity";
-import { liveText } from "./model-text.svelte.ts";
 import { previewKind } from "./tabs.ts";
+import { liveText, type TextDoc } from "./text-doc.svelte.ts";
 
 type ReadViewOptions = {
 	panel: PanelContext;
@@ -18,7 +17,8 @@ type ReadViewOptions = {
 	path(): string | undefined;
 	// True while the virtual review report tab is on screen.
 	report(): boolean;
-	model(): editor.ITextModel | undefined;
+	// The file's text as the editor holds it.
+	text(): TextDoc | undefined;
 	focusEditor(): void;
 	fail(reason: unknown): void;
 };
@@ -32,7 +32,7 @@ export const createReadView = ({
 	panel,
 	path,
 	report,
-	model,
+	text,
 	focusEditor,
 	fail,
 }: ReadViewOptions) => {
@@ -77,24 +77,24 @@ export const createReadView = ({
 		const file = path();
 		if (file === undefined || !shows(file)) return undefined;
 		if (previewKind(file) === "image") return "image";
-		if (model() === undefined) return undefined;
+		if (text() === undefined) return undefined;
 		return previewKind(file) === "markdown" ? "markdown" : "image";
 	});
 	// What the file can switch between: its text and this.
 	const toggleable = $derived.by(() => {
 		const file = path();
-		if (file === undefined || model() === undefined) return undefined;
+		if (file === undefined || text() === undefined) return undefined;
 		const kind = previewKind(file);
 		return kind === "image" ? undefined : kind;
 	});
 	// An SVG's image is drawn from its text, unsaved edits and all.
 	const drawing = $derived.by(() => {
 		const file = path();
-		const text = model();
+		const doc = text();
 		return file !== undefined &&
 			previewKind(file) === "svg" &&
-			text !== undefined
-			? liveText(text)
+			doc !== undefined
+			? liveText(doc)
 			: undefined;
 	});
 	// An image with no text is read from the disk.

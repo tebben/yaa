@@ -1,20 +1,39 @@
-// The annotations of one Monaco editor: each shows under its lines, and the
-// gutter adds one.
+// The annotations of one of the panel's editors: each shows under its lines,
+// and the gutter adds one.
+import {
+	type Extension,
+	type Range,
+	RangeSet,
+	StateEffect,
+	StateField,
+	type Text,
+} from "@codemirror/state";
+import {
+	Decoration,
+	type DecorationSet,
+	EditorView,
+	GutterMarker,
+	gutter,
+	WidgetType,
+} from "@codemirror/view";
 import { type Annotation, authorName } from "@yaa/contracts/annotations";
-import { editor } from "monaco-editor/editor";
 import {
 	type AnnotatedText,
 	type Placed,
 	placeAnnotations,
-	selectedLines,
 } from "./annotation-places.ts";
-import "./annotations.css";
+import { selectionLines } from "./code-editor.svelte.ts";
+import { BLOCK_KEY, type SideBlock, sideBlocks } from "./diff-align.svelte.ts";
+import { scrollMarkSource } from "./scroll-marks.svelte.ts";
+import type { TextDoc } from "./text-doc.svelte.ts";
 
 // How long typing has to pause before annotations are placed again.
 const PLACE_DELAY_MS = 200;
 
-// A text with annotations, and the model that holds it.
-export type AnnotatedModel = AnnotatedText & { model: editor.ITextModel };
+// A text with annotations, as the editor holds it.
+export type AnnotatedDoc = AnnotatedText & { doc: TextDoc };
+
+type Lines = { startLine: number; endLine: number };
 
 // What a card's buttons do with its annotation.
 export type CardActions = {
@@ -52,7 +71,7 @@ const kindOf = (annotation: Annotation) => {
 
 // A compact card under the lines: what and who, the suggested change, the
 // latest reply, and what can be done (docs/spec/14-review.md).
-const widget = ({ annotation, stale }: Placed, actions: CardActions) => {
+const card = ({ annotation, stale }: Placed, actions: CardActions) => {
 	const box = element("div", "yaa-annotation");
 	const head = element("div", "head");
 	const kind = kindOf(annotation);
@@ -95,9 +114,9 @@ const widget = ({ annotation, stale }: Placed, actions: CardActions) => {
 		);
 		box.append(reply);
 	}
-	const buttons = element("div", "actions");
+	const buttons = element("div", "actions yaa-actions");
 	const button = (label: string, run: () => void) => {
-		const made = element("button", "", label);
+		const made = element("button", "yaa-action", label);
 		made.type = "button";
 		made.addEventListener("mousedown", (event) => event.preventDefault());
 		made.addEventListener("click", run);
@@ -120,169 +139,245 @@ const widget = ({ annotation, stale }: Placed, actions: CardActions) => {
 	return box;
 };
 
+class Card extends WidgetType {
+	readonly placed: Placed;
+	readonly actions: CardActions;
+
+	constructor(placed: Placed, actions: CardActions) {
+		super();
+		this.placed = placed;
+		this.actions = actions;
+	}
+
+	override eq(other: Card) {
+		return (
+			other.placed.annotation === this.placed.annotation &&
+			other.placed.stale === this.placed.stale
+		);
+	}
+
+	override toDOM() {
+		const zone = element("div", "yaa-annotation-zone");
+		zone.setAttribute(BLOCK_KEY, this.placed.annotation.id);
+		zone.append(card(this.placed, this.actions));
+		return zone;
+	}
+
+	// A press on the card is the card's, not the text's.
+	override ignoreEvent() {
+		return true;
+	}
+}
+
+class Dot extends GutterMarker {
+	override toDOM() {
+		return element("span", "yaa-annotation-dot");
+	}
+}
+const dot = new Dot();
+
+// Every other line has a place in the gutter too, where a press adds one.
+class Blank extends GutterMarker {
+	override toDOM() {
+		return element("span", "");
+	}
+}
+const blank = new Blank();
+const annotated = Decoration.line({ class: "yaa-annotated" });
+
+// What an editor's state has of annotations: whether its text takes any, and
+// those placed in it, which follow the text as it changes.
+type Drawn = {
+	active: boolean;
+	decorations: DecorationSet;
+	dots: RangeSet<GutterMarker>;
+};
+const NONE: Drawn = {
+	active: false,
+	decorations: Decoration.none,
+	dots: RangeSet.empty,
+};
+
+const drawing = (
+	doc: Text,
+	placed: readonly Placed[],
+	actions: CardActions,
+): Drawn => {
+	const decorations: Range<Decoration>[] = [];
+	const dots: Range<GutterMarker>[] = [];
+	for (const one of placed) {
+		for (let number = one.startLine; number <= one.endLine; number += 1) {
+			const { from } = doc.line(number);
+			decorations.push(annotated.range(from));
+			dots.push(dot.range(from));
+		}
+		decorations.push(
+			Decoration.widget({
+				widget: new Card(one, actions),
+				block: true,
+				side: 1,
+			}).range(doc.line(one.endLine).to),
+		);
+	}
+	return {
+		active: true,
+		decorations: Decoration.set(decorations, true),
+		dots: RangeSet.of(dots, true),
+	};
+};
+
 // `annotate` is asked for lines by a press in the gutter: the selected ones
-// when it is on one of them.
+// when it is on one of them. The layer's `extension` goes in the states of
+// the editor it is shown in.
 export const createAnnotationLayer = (
-	target: editor.ICodeEditor,
-	annotate: (lines: { startLine: number; endLine: number }) => void,
+	annotate: (view: EditorView, lines: Lines) => void,
 	actions: CardActions,
 ) => {
-	let shown: AnnotatedModel | undefined;
+	let view: EditorView | undefined;
+	let shown: AnnotatedDoc | undefined;
 	let annotations: readonly Annotation[] = [];
 	// Where each was last placed in the shown text.
 	let places = new Map<string, number>();
-	let zones: string[] = [];
-	let observers: ResizeObserver[] = [];
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	const marks = target.createDecorationsCollection();
-	const pointed = target.createDecorationsCollection();
+
+	// The annotations placed in the text; undefined when it takes none.
+	const place = StateEffect.define<readonly Placed[] | undefined>();
+	const field = StateField.define<Drawn>({
+		create: () => NONE,
+		update(drawn, transaction) {
+			for (const effect of transaction.effects) {
+				if (!effect.is(place)) continue;
+				return effect.value === undefined
+					? NONE
+					: drawing(transaction.state.doc, effect.value, actions);
+			}
+			return transaction.docChanged
+				? {
+						active: drawn.active,
+						decorations: drawn.decorations.map(transaction.changes),
+						dots: drawn.dots.map(transaction.changes),
+					}
+				: drawn;
+		},
+		provide: (self) => [
+			EditorView.decorations.from(self, (drawn) => drawn.decorations),
+			EditorView.editorAttributes.from(self, (drawn) => ({
+				class: drawn.active ? "yaa-annotatable" : "",
+			})),
+		],
+	});
 
 	// The text the editor shows now, if it is the one to annotate.
 	const current = () =>
-		shown !== undefined && target.getModel() === shown.model
-			? shown
-			: undefined;
+		view !== undefined && shown !== undefined ? { view, shown } : undefined;
 
 	const draw = () => {
 		clearTimeout(timer);
-		for (const observer of observers) observer.disconnect();
-		observers = [];
-		const text = current();
-		const placed = text
-			? placeAnnotations(
-					annotations,
-					text,
-					text.model.getLinesContent(),
-					places,
-				)
-			: [];
+		if (view === undefined) return;
+		const placed =
+			shown === undefined
+				? undefined
+				: placeAnnotations(annotations, shown, view.state.doc.toJSON(), places);
 		places = new Map(
-			placed.map(({ annotation, startLine }) => [annotation.id, startLine]),
+			(placed ?? []).map(({ annotation, startLine }) => [
+				annotation.id,
+				startLine,
+			]),
 		);
-		marks.set(
-			placed.map(({ startLine, endLine }) => ({
-				range: {
-					startLineNumber: startLine,
-					startColumn: 1,
-					endLineNumber: endLine,
-					endColumn: 1,
-				},
-				options: {
-					isWholeLine: true,
-					className: "yaa-annotated",
-					glyphMarginClassName: "yaa-annotation-mark",
-				},
-			})),
-		);
-		target.changeViewZones((accessor) => {
-			for (const zone of zones) accessor.removeZone(zone);
-			zones = placed.map((one) => {
-				const node = document.createElement("div");
-				node.className = "yaa-annotation-zone";
-				const box = widget(one, actions);
-				box.style.maxWidth = `${target.getLayoutInfo().contentWidth}px`;
-				node.append(box);
-				const zone: editor.IViewZone = {
-					afterLineNumber: one.endLine,
-					heightInLines: 2,
-					domNode: node,
-				};
-				const id = accessor.addZone(zone);
-				// The text wraps to the editor's width, which sets the height.
-				const observer = new ResizeObserver(() => {
-					// Monaco takes a zone out of sight off the page.
-					if (box.offsetHeight === 0) return;
-					const style = getComputedStyle(box);
-					zone.heightInPx =
-						box.offsetHeight +
-						Number.parseFloat(style.marginTop) +
-						Number.parseFloat(style.marginBottom);
-					target.changeViewZones((changed) => changed.layoutZone(id));
-				});
-				observer.observe(box);
-				observers.push(observer);
-				return id;
-			});
-		});
+		view.dispatch({ effects: place.of(placed) });
 	};
 
-	const subscriptions = [
-		target.onDidChangeModel(() => {
-			places = new Map();
-			pointed.clear();
-			draw();
+	const extension: Extension = [
+		field,
+		gutter({
+			class: "yaa-annotation-gutter",
+			markers: (on) => on.state.field(field).dots,
+			lineMarker: (_on, _line, others) => (others.length > 0 ? null : blank),
+			initialSpacer: () => dot,
+			domEventHandlers: {
+				mousedown(on, line, event) {
+					if (!(event instanceof MouseEvent) || event.button !== 0)
+						return false;
+					if (!on.state.field(field).active) return false;
+					event.preventDefault();
+					const number = on.state.doc.lineAt(line.from).number;
+					const selected = selectionLines(on.state);
+					annotate(
+						on,
+						!selected.empty &&
+							number >= selected.startLine &&
+							number <= selected.endLine
+							? selected
+							: { startLine: number, endLine: number },
+					);
+					return true;
+				},
+			},
 		}),
-		target.onDidChangeModelContent(() => {
+		EditorView.updateListener.of((update) => {
+			if (!update.docChanged || update.view !== view) return;
 			clearTimeout(timer);
 			timer = setTimeout(draw, PLACE_DELAY_MS);
 		}),
-		target.onDidLayoutChange(draw),
-		target.onMouseMove(({ target: at }) => {
-			const line = at.position?.lineNumber;
-			pointed.set(
-				current() === undefined || line === undefined
-					? []
-					: [
-							{
-								range: {
-									startLineNumber: line,
-									startColumn: 1,
-									endLineNumber: line,
-									endColumn: 1,
-								},
-								options: { glyphMarginClassName: "yaa-annotation-add" },
-							},
-						],
-			);
-		}),
-		target.onMouseLeave(() => pointed.clear()),
-		target.onMouseDown(({ event, target: at }) => {
-			const line = at.position?.lineNumber;
-			if (
-				!event.leftButton ||
-				at.type !== editor.MouseTargetType.GUTTER_GLYPH_MARGIN ||
-				line === undefined ||
-				current() === undefined
+		// In a diff, the other side makes room for the cards.
+		sideBlocks.of((state) => {
+			const cards: SideBlock[] = [];
+			for (
+				const drawn = state.field(field).decorations.iter();
+				drawn.value !== null;
+				drawn.next()
 			) {
-				return;
+				const { widget } = drawn.value.spec;
+				if (widget instanceof Card) {
+					cards.push({ pos: drawn.from, key: widget.placed.annotation.id });
+				}
 			}
-			event.preventDefault();
-			const selection = target.getSelection();
-			const selected =
-				selection && !selection.isEmpty()
-					? selectedLines(selection)
-					: undefined;
-			annotate(
-				selected !== undefined &&
-					line >= selected.startLine &&
-					line <= selected.endLine
-					? selected
-					: { startLine: line, endLine: line },
-			);
+			return cards;
+		}),
+		scrollMarkSource.of((state) => {
+			const marks = [];
+			for (
+				const dots = state.field(field).dots.iter();
+				dots.value !== null;
+				dots.next()
+			) {
+				marks.push({ from: dots.from, className: "annotation" });
+			}
+			return marks;
 		}),
 	];
 
 	return {
+		extension,
 		// Scrolls to the annotation and puts the cursor on its first line;
 		// false when this editor does not show it.
 		reveal(id: string): boolean {
 			const line = places.get(id);
-			if (line === undefined || current() === undefined) return false;
-			target.revealLineInCenterIfOutsideViewport(line);
-			target.setPosition({ lineNumber: line, column: 1 });
+			const on = current();
+			if (line === undefined || on === undefined) return false;
+			const { from } = on.view.state.doc.line(
+				Math.min(line, on.view.state.doc.lines),
+			);
+			on.view.dispatch({
+				selection: { anchor: from },
+				effects: EditorView.scrollIntoView(from, { y: "center" }),
+			});
 			return true;
 		},
-		show(text: AnnotatedModel | undefined, next: readonly Annotation[]) {
-			if (text?.model !== shown?.model) places = new Map();
+		// Takes the editor, the text it shows if that is to be annotated, and
+		// the worktree's annotations.
+		show(
+			on: EditorView | undefined,
+			text: AnnotatedDoc | undefined,
+			next: readonly Annotation[],
+		) {
+			if (on !== view || text?.doc !== shown?.doc) places = new Map();
+			view = on;
 			shown = text;
 			annotations = next;
 			draw();
 		},
-		dispose() {
-			for (const subscription of subscriptions) subscription.dispose();
-			shown = undefined;
-			pointed.clear();
-			draw();
-		},
 	};
 };
+
+export type AnnotationLayer = ReturnType<typeof createAnnotationLayer>;

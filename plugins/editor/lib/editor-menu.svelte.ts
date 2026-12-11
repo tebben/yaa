@@ -1,6 +1,7 @@
+import { EditorView } from "@codemirror/view";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { editor } from "monaco-editor/editor";
 import type { Attachment } from "svelte/attachments";
+import { docOf } from "./code-editor.svelte.ts";
 import { codeFence } from "./code-fence.ts";
 
 type EditorMenuOptions = {
@@ -11,7 +12,7 @@ type EditorMenuOptions = {
 };
 
 type Target =
-	| { kind: "code"; on: editor.ICodeEditor }
+	| { kind: "code"; on: EditorView }
 	| { kind: "markdown"; element: HTMLElement };
 
 // The editor's context menus: on a code editor, `editor.code`; on the
@@ -27,12 +28,9 @@ export const createEditorMenu = ({
 		panel.copy(text).catch(fail);
 	};
 	// The code selected in the editor, empty when nothing is.
-	const selectedCode = (on: editor.ICodeEditor) => {
-		const selection = on.getSelection();
-		const model = on.getModel();
-		return selection === null || model === null || selection.isEmpty()
-			? ""
-			: model.getValueInRange(selection);
+	const selectedCode = ({ state }: EditorView) => {
+		const { from, to } = state.selection.main;
+		return state.sliceDoc(from, to);
 	};
 	// The text selected in the read view.
 	const selectedText = (element: HTMLElement) => {
@@ -56,11 +54,11 @@ export const createEditorMenu = ({
 		// that holds it.
 		code: panel.contextMenu("editor.code", {
 			open: (event) => {
-				const on = event.target instanceof Node ? event.target : null;
-				const code = editor
-					.getEditors()
-					.find((one) => one.getContainerDomNode().contains(on));
-				target = code === undefined ? undefined : { kind: "code", on: code };
+				const code =
+					event.target instanceof HTMLElement
+						? EditorView.findFromDOM(event.target)
+						: null;
+				target = code === null ? undefined : { kind: "code", on: code };
 			},
 			close: () => {
 				target = undefined;
@@ -94,7 +92,7 @@ export const createEditorMenu = ({
 			"editor.copyMarkdown": () => {
 				if (target?.kind === "code") {
 					const code = selectedCode(target.on);
-					const language = target.on.getModel()?.getLanguageId();
+					const language = docOf(target.on)?.language?.id;
 					if (code !== "") copy(codeFence(code, language ?? "plaintext"));
 				} else if (target?.kind === "markdown") {
 					const text = markdown();

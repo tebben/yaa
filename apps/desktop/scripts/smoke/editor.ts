@@ -30,7 +30,7 @@ export const editorTab = (path: string) =>
 	`(${DOCK}).querySelector('[role="tab"][title="${path}"]')`;
 
 export const editorShows = (text: string) =>
-	`(${DOCK}).querySelector(".monaco-editor .view-lines")?.textContent.includes(${JSON.stringify(text)})`;
+	`(${DOCK}).querySelector(".cm-editor .cm-content")?.textContent.includes(${JSON.stringify(text)})`;
 
 export const VIM_INSERT: Key = {
 	key: "i",
@@ -45,7 +45,7 @@ export const VIM_COMMAND: Key = {
 	modifiers: 8,
 	text: ":",
 };
-export const VIM_PROMPT = `document.activeElement?.closest(".vim")`;
+export const VIM_PROMPT = `document.activeElement?.closest(".cm-vim-panel")`;
 
 // Quick open: types `query` and opens the first match, once it is `file`.
 export const quickOpen = async (
@@ -77,11 +77,11 @@ export const useEditor = async (page: Connection, repo: string) => {
 	await waitFor(page, editorShows("first"));
 	await waitFor(page, `document.activeElement === ${fileRow("first.ts")}`);
 	await press(page, ENTER);
-	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);
+	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 	await press(page, SLASH);
 	await waitFor(page, VIM_PROMPT);
 	await press(page, ESCAPE);
-	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);
+	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 	await press(page, VIM_INSERT);
 	await type(page, "typed");
 	await press(page, ESCAPE);
@@ -108,5 +108,5 @@ export const useEditor = async (page: Connection, repo: string) => {
 	await press(page, ENTER);
 	await waitFor(page, `document.activeElement === ${fileRow("second.ts")}`);
 	await press(page, ENTER);
-	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);
+	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 };

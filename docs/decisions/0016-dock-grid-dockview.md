@@ -30,7 +30,7 @@ A custom grid would need a split tree, tabs, drop zones with an overlay, sashes,
 - **Looks:** dockview reads about 100 `--dv-*` CSS variables. One theme class maps our tokens onto them, and `gap: 0` gives flat panels with 1 px hairlines. The groups cover the grid with no gaps. dockview sets `dv-active-group` on the active group, which carries the 1 px accent line.
 - **Size:** `dockview-core` minified ESM is 403 KB, 94 KB gzipped, and is not tree-shaken much. The spike bundle with Svelte was 404 KB, 103 KB gzipped.
 - **Stylesheet:** the `dockview-core` package has shipped no CSS file since at least 8.8.3, and its ESM build injects none. The stylesheet (161 KB, 13 KB gzipped, including about 18 built-in themes) is only in the React `dockview` package at `dist/styles/dockview.css`. `dockview` depends only on `dockview-core` and declares no React peer dependency.
-- **Not verified:** Electron, Wayland and HiDPI; floating groups and popout windows (left off); heavy panels such as Monaco and the terminal inside a group; dragging between windows.
+- **Not verified:** Electron, Wayland and HiDPI; floating groups and popout windows (left off); heavy panels such as the code editor and the terminal inside a group; dragging between windows.
 
 ## Decision
 
@@ -38,7 +38,7 @@ A custom grid would need a split tree, tabs, drop zones with an overlay, sashes,
 - Panels from core and plugins render inside the app's tree: `createComponent` registers a slot, and a panel host renders the slot's component in a boundary and moves its root into dockview's element. Group headers use our own Svelte tab via `defaultTabComponent`; the panel menu goes in the tab or in `createRightHeaderActionComponent`.
 - Styling is one theme class that maps tokens to `--dv-*` variables, with `gap: 0`. The base stylesheet comes from the `dockview` package pinned to the same version as `dockview-core`, imported as CSS only.
 - Options: `disableFloatingGroups: true`, no popouts, `keyboardNavigation` off. Focus, move, split and close are app commands built on `adjacentGroupInDirection`, `moveTo` and `close`, so keybindings stay with our dispatcher.
-- Panels that hold expensive state, such as the terminal, Monaco and chat, use the `always` renderer so a hidden tab keeps its DOM. Others may use `onlyWhenVisible`.
+- Panels that hold expensive state, such as the terminal, the code editor and chat, use the `always` renderer so a hidden tab keeps its DOM. Others may use `onlyWhenVisible`.
 - Layouts are stored with `toJSON` and restored with `fromJSON`, using `reuseExistingPanels` on a worktree switch.
 
 ## Consequences for M1

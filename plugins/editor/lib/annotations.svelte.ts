@@ -1,24 +1,26 @@
 // The editor panel's annotations: drawn in its editors, and the one being
 // written. New issue from selection quotes the same selected lines.
+
+import type { Extension } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
 import { snippetAt } from "@yaa/contracts/annotation-anchor";
 import type { Annotation, LinesAnchor } from "@yaa/contracts/annotations";
 import type { ReviewView } from "@yaa/contracts/review";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { registerCommands } from "@yaa/ui";
 import { focusStayed } from "@yaa/ui/focus";
-import type { editor } from "monaco-editor/editor";
 import { tick } from "svelte";
 import {
-	type AnnotatedModel,
+	type AnnotatedDoc,
 	type CardActions,
 	createAnnotationLayer,
 } from "./annotation-layer.svelte.ts";
-import { selectedLines } from "./annotation-places.ts";
+import { selectionLines } from "./code-editor.svelte.ts";
 
 // One of the panel's editors, and the text it shows that can be annotated.
 export type AnnotationTarget = {
-	editor(): editor.ICodeEditor | undefined;
-	text(): AnnotatedModel | undefined;
+	view(): EditorView | undefined;
+	text(): AnnotatedDoc | undefined;
 };
 
 type AnnotationsOptions = {
@@ -34,7 +36,7 @@ type Writing = {
 	// A question goes to the review's agent at once.
 	ask: boolean;
 	// Takes focus back once the annotation is written.
-	editor: editor.ICodeEditor;
+	view: EditorView;
 };
 
 // Call while the component sets up.
@@ -57,13 +59,13 @@ export const createAnnotations = ({
 	}, fail);
 
 	const write = (
-		on: editor.ICodeEditor,
-		{ model, path, source }: AnnotatedModel,
+		on: EditorView,
+		{ doc, path, source }: AnnotatedDoc,
 		{ startLine, endLine }: { startLine: number; endLine: number },
 		ask = false,
 	) => {
 		writing = {
-			editor: on,
+			view: on,
 			ask,
 			anchor: {
 				scope: "lines",
@@ -71,7 +73,7 @@ export const createAnnotations = ({
 				source,
 				startLine,
 				endLine,
-				snippet: snippetAt(model.getLinesContent(), startLine, endLine),
+				snippet: snippetAt(doc.lines(), startLine, endLine),
 			},
 		};
 		void tick().then(() => field?.focus());
@@ -97,65 +99,48 @@ export const createAnnotations = ({
 			panel.showPanel("review");
 		},
 	};
-	const layers: (ReturnType<typeof createAnnotationLayer> | undefined)[] = [];
-
-	for (const [index, target] of targets.entries()) {
-		let layer = $state.raw<ReturnType<typeof createAnnotationLayer>>();
-		$effect(() => {
-			const on = target.editor();
-			if (on === undefined) return;
-			const made = createAnnotationLayer(
-				on,
-				(lines) => {
-					const shown = target.text();
-					if (shown !== undefined) write(on, shown, lines);
-				},
-				actions,
-			);
-			layer = made;
-			layers[index] = made;
-			return () => {
-				layer = undefined;
-				layers[index] = undefined;
-				made.dispose();
-			};
-		});
-		$effect(() => layer?.show(target.text(), annotations));
-	}
+	// One for each target, whose editors have its extension.
+	const layers = targets.map((target) => {
+		const layer = createAnnotationLayer((on, lines) => {
+			const shown = target.text();
+			if (shown !== undefined) write(on, shown, lines);
+		}, actions);
+		$effect(() => layer.show(target.view(), target.text(), annotations));
+		return layer;
+	});
 
 	const annotatable = () =>
 		targets.flatMap((target) => {
-			const on = target.editor();
+			const on = target.view();
 			const shown = target.text();
 			return on && shown ? [{ on, shown }] : [];
 		});
 	// The editor with focus, else the first with a text, and its selection.
 	const selected = () => {
 		const found = annotatable();
-		const target = found.find(({ on }) => on.hasTextFocus()) ?? found[0];
-		const selection = target?.on.getSelection();
-		return target && selection ? { ...target, selection } : undefined;
+		const target = found.find(({ on }) => on.hasFocus) ?? found[0];
+		return target && { ...target, lines: selectionLines(target.on.state) };
 	};
 	const annotate = (ask: boolean) => {
 		const at = selected();
-		if (at) write(at.on, at.shown, selectedLines(at.selection), ask);
+		if (at) write(at.on, at.shown, at.lines, ask);
 	};
 	// New issue from selection: the selected lines, whole, quoted with where
 	// they are (docs/spec/04-connectors.md, Entry points).
 	const newIssue = () => {
 		const at = selected();
-		if (at === undefined || at.selection.isEmpty()) return;
-		const { model, path, source } = at.shown;
-		const { startLine, endLine } = selectedLines(at.selection);
+		if (at === undefined || at.lines.empty) return;
+		const { doc, path, source } = at.shown;
+		const { startLine, endLine } = at.lines;
 		panel.newIssue.open({
 			kind: "code",
 			path,
 			source,
 			startLine,
 			endLine,
-			language: model.getLanguageId(),
-			text: model
-				.getLinesContent()
+			language: doc.language?.id ?? "plaintext",
+			text: doc
+				.lines()
 				.slice(startLine - 1, endLine)
 				.join("\n"),
 		});
@@ -176,7 +161,7 @@ export const createAnnotations = ({
 		if (selection === undefined || !selection.reveal) return;
 		let tries = 0;
 		const reveal = () => {
-			if (layers.some((layer) => layer?.reveal(selection.id))) return;
+			if (layers.some((layer) => layer.reveal(selection.id))) return;
 			tries += 1;
 			if (tries < 20) setTimeout(reveal, 50);
 		};
@@ -185,7 +170,7 @@ export const createAnnotations = ({
 
 	// Ends the writing; the editor it was for, to take focus back.
 	const finish = () => {
-		const back = writing?.editor;
+		const back = writing?.view;
 		writing = undefined;
 		text = "";
 		return back;
@@ -219,6 +204,12 @@ export const createAnnotations = ({
 	);
 
 	return {
+		// What the editor of one of the targets has.
+		extensionOf(target: AnnotationTarget): Extension {
+			const layer = layers[targets.indexOf(target)];
+			if (layer === undefined) throw new Error("Not an annotation target");
+			return layer.extension;
+		},
 		// What is being annotated, if something is.
 		get writing() {
 			return writing;

@@ -10,7 +10,7 @@ features on. Break it as you like: `pnpm run dev --fresh` makes it again.
 | Path | For trying |
 | --- | --- |
 | `src/App.svelte`, `src/lib/Counter.svelte` | Svelte highlighting and the editor |
-| `src/lib/long.ts` | scrolling, sticky scroll, the minimap |
+| `src/lib/long.ts` | scrolling, sticky scroll, scroll marks, the split |
 | `server/`, `config.toml`, `data/` | other languages |
 | `docs/guide.md` | the Markdown read view and its outline |
 | `assets/pixel.png` | a binary file |

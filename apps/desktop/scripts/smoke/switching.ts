@@ -127,19 +127,19 @@ export const openWorktreeTabsAndTerminals = async (
 	await clickElement(page, diffRow);
 	await waitFor(
 		page,
-		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => /stream\\s+diff/.test(line.textContent))`,
+		`[...(${DOCK}).querySelectorAll(".yaa-diff .yaa-diff-new .cm-content")].some((line) => /stream\\s+diff/.test(line.textContent))`,
 	);
 	// A second activation of the open diff tab keeps it so quick open does not replace it.
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`document.activeElement?.closest(".monaco-diff-editor .modified") && !${editorTab("git-smoke.txt")}?.closest(".italic")`,
+		`document.activeElement?.closest(".yaa-diff .yaa-diff-new") && !${editorTab("git-smoke.txt")}?.closest(".italic")`,
 	);
 
 	await quickOpen(page, "stream-one", "stream-one.ts");
 	await waitFor(
 		page,
-		`${editorTab("stream-one.ts")} && ${editorShows("streamOne")} && document.activeElement?.closest(".monaco-editor")`,
+		`${editorTab("stream-one.ts")} && ${editorShows("streamOne")} && document.activeElement?.closest(".cm-editor")`,
 	);
 	await press(page, keyOf("space"));
 	await press(page, keyOf("b"));

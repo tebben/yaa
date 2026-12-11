@@ -21,7 +21,6 @@ import {
 import { VERSION } from "svelte/compiler";
 import { sharedModulesPlugin } from "./shared-modules-plugin.ts";
 import { createSveltePlugin } from "./svelte-plugin.ts";
-import { workerPlugin } from "./worker-plugin.ts";
 
 // The sources the build reads, at the plugin folder's root.
 export const BACKEND_SOURCE = "main.ts";
@@ -106,7 +105,7 @@ export const uiBuildOptions = (
 	minify: true,
 	// A plugin's styles may name fonts, which go into its CSS file.
 	loader: { ".ttf": "dataurl" },
-	plugins: [sharedModulesPlugin, createSveltePlugin(), workerPlugin],
+	plugins: [sharedModulesPlugin, createSveltePlugin()],
 	logLevel: "silent",
 });
 

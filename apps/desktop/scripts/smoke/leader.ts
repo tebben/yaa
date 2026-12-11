@@ -46,7 +46,7 @@ export const useLeaderMenu = async (page: Connection) => {
 
 // In vim's normal mode Space opens the menu, unless a command is half typed.
 export const useLeaderInEditor = async (page: Connection) => {
-	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);
+	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 	await keys(page, "space");
 	await waitFor(page, rowNamed("+git"));
 	await keys(page, "escape");

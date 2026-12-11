@@ -744,7 +744,7 @@ export type NewIssueQuote =
 			readonly source: AnnotationSource;
 			readonly startLine: number;
 			readonly endLine: number;
-			// Monaco's language id, for the code block.
+			// The language's id, for the code block.
 			readonly language: string;
 			readonly text: string;
 	  }

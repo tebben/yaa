@@ -1,3 +1,5 @@
+import type { Extension } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import {
 	type ConflictBlock,
 	conflictText,
@@ -7,10 +9,14 @@ import {
 import type { GitRun, RepoState } from "@yaa/contracts/git";
 import type { FileContent, GitChange } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { type editor, languages, Range } from "monaco-editor/editor";
 import { untrack } from "svelte";
-import { blockAt, type Take, takeLines } from "./merge-edit.ts";
-import "./merge.css";
+import { blockAt, type Take } from "./merge-edit.ts";
+import {
+	conflictMarks,
+	showConflicts,
+	takeConflict,
+} from "./merge-marks.svelte.ts";
+import { liveText, type TextDoc } from "./text-doc.svelte.ts";
 
 // A conflicted file as git has it: the sides' texts, which a side without a
 // version of the file or one that cannot be shown leaves out.
@@ -26,9 +32,11 @@ type MergeOptions = {
 	panel: PanelContext;
 	// The conflicted file on screen.
 	path: () => string | undefined;
-	// The file's text as the editor holds it, and the editor showing it.
-	model: () => editor.ITextModel | undefined;
-	view: () => editor.IStandaloneCodeEditor | undefined;
+	// The file's text as the editor holds it, the editor for files, and the
+	// text that one shows.
+	text: () => TextDoc | undefined;
+	view: () => EditorView | undefined;
+	shown: () => TextDoc | undefined;
 	save: (path: string) => Promise<boolean>;
 	fail: (reason: unknown) => void;
 };
@@ -41,13 +49,13 @@ const textOf = (content: FileContent) =>
 export const createMerge = ({
 	panel,
 	path,
-	model,
+	text,
 	view,
+	shown,
 	save,
 	fail,
 }: MergeOptions) => {
 	let file = $state.raw<Conflicted>();
-	let blocks = $state.raw<ConflictBlock[]>([]);
 	// The conflict the cursor is at or before.
 	let at = $state(0);
 	let base = $state(false);
@@ -60,8 +68,6 @@ export const createMerge = ({
 	// The checkout's state as last read, for what the agent is told. Beside
 	// `file`, which a fetch must not change.
 	let state: RepoState | undefined;
-	// Each editor's command behind the buttons over its conflicts.
-	const commands = new WeakMap<editor.IStandaloneCodeEditor, string | null>();
 
 	const load = async () => {
 		const wanted = untrack(path);
@@ -102,125 +108,73 @@ export const createMerge = ({
 		untrack(() => void load());
 	});
 
-	const lines = () => model()?.getLinesContent() ?? [];
+	// The conflicted file's text while the merge view has it on screen, read
+	// anew as it changes.
+	const live = $derived.by(() => {
+		const doc = text();
+		return path() !== undefined && file?.path === path() && doc !== undefined
+			? liveText(doc)
+			: undefined;
+	});
+	const lines = $derived(live?.().split("\n") ?? []);
+	const blocks = $derived<ConflictBlock[]>(parseConflicts(lines));
 
-	// Replaces a conflict with what was taken, as an edit that can be undone.
+	// The editor while it shows the conflicted file's text.
+	const editing = () => {
+		const on = view();
+		return on !== undefined && live !== undefined && shown() === text()
+			? on
+			: undefined;
+	};
+
 	const take = (index: number, which: Take) => {
-		const text = model();
-		const block = blocks[index];
-		if (text === undefined || block === undefined) return;
-		const taken = takeLines(lines(), block, which);
-		const last = block.end === text.getLineCount();
-		const end = last
-			? { line: block.end, column: text.getLineMaxColumn(block.end) }
-			: { line: block.end + 1, column: 1 };
-		const eol = text.getEOL();
-		view()?.pushUndoStop();
-		text.pushEditOperations(
-			[],
-			[
-				{
-					range: new Range(block.start, 1, end.line, end.column),
-					text: taken.join(eol) + (last || taken.length === 0 ? "" : eol),
-				},
-			],
-			() => null,
-		);
-		view()?.pushUndoStop();
+		const on = editing();
+		if (on !== undefined) takeConflict(on, index, which);
 	};
 
 	const reveal = (index: number) => {
 		const block = blocks[index];
-		if (block === undefined) return;
+		const on = editing();
+		if (block === undefined || on === undefined) return;
 		at = index;
-		view()?.setPosition({ lineNumber: block.start, column: 1 });
-		view()?.revealLineInCenter(block.start);
-		view()?.focus();
+		const { from } = on.state.doc.line(block.start);
+		on.dispatch({
+			selection: { anchor: from },
+			effects: EditorView.scrollIntoView(from, { y: "center" }),
+		});
+		on.focus();
 	};
 
 	// The buttons over each conflict, and its colours, while the merge view
-	// shows the model.
+	// shows the text.
 	$effect(() => {
-		const target = view();
-		const text = model();
-		const shown = file;
-		if (
-			path() === undefined ||
-			target === undefined ||
-			text === undefined ||
-			shown === undefined ||
-			shown.path !== path()
-		) {
-			blocks = [];
-			return;
-		}
-		const { current, incoming } = shown.sides;
-		let command = commands.get(target);
-		if (command === undefined) {
-			command = target.addCommand(0, (_accessor, index: number, which: Take) =>
-				take(index, which),
-			);
-			commands.set(target, command);
-		}
-		const marks = target.createDecorationsCollection();
-		const whole = (from: number, to: number, className: string) =>
-			from > to
-				? []
-				: [
-						{
-							range: new Range(from, 1, to, 1),
-							options: { isWholeLine: true, className },
-						},
-					];
-		const parse = () => {
-			blocks = parseConflicts(text.getLinesContent());
-			marks.set(
-				blocks.flatMap(({ start, base, middle, end }) => [
-					...whole(start, (base ?? middle) - 1, "yaa-conflict-current"),
-					...(base === undefined
-						? []
-						: whole(base, middle - 1, "yaa-conflict-base")),
-					...whole(middle + 1, end, "yaa-conflict-incoming"),
-				]),
-			);
-		};
-		untrack(parse);
-		const changed = text.onDidChangeContent(parse);
-		const moved = target.onDidChangeCursorPosition(({ position }) => {
-			at = Math.max(blockAt(blocks, position.lineNumber), 0);
+		const on = view();
+		// Read, so this runs again when the editor shows another text.
+		shown();
+		if (on === undefined) return;
+		const sides = editing() === undefined ? undefined : file?.sides;
+		on.dispatch({
+			effects: showConflicts.of(
+				sides && { current: sides.current, incoming: sides.incoming },
+			),
 		});
-		const lenses = languages.registerCodeLensProvider("*", {
-			provideCodeLenses: (asked) => ({
-				lenses:
-					asked !== text || command === null
-						? []
-						: parseConflicts(asked.getLinesContent()).flatMap((block, index) =>
-								(
-									[
-										["current", `Take ${current}`],
-										["incoming", `Take ${incoming}`],
-										["both", `Both, ${current} first`],
-										["bothIncomingFirst", `Both, ${incoming} first`],
-									] as const
-								).map(([which, title]) => ({
-									range: new Range(block.start, 1, block.start, 1),
-									command: {
-										id: command,
-										title,
-										arguments: [index, which],
-									},
-								})),
-							),
-				dispose() {},
-			}),
-		});
-		return () => {
-			lenses.dispose();
-			changed.dispose();
-			moved.dispose();
-			marks.clear();
-		};
 	});
+
+	// What the editor for files has for the merge view.
+	const extension: Extension = [
+		conflictMarks,
+		EditorView.updateListener.of((update) => {
+			if (!update.selectionSet || update.view !== untrack(editing)) return;
+			const { doc, selection } = update.state;
+			at = Math.max(
+				blockAt(
+					untrack(() => blocks),
+					doc.lineAt(selection.main.head).number,
+				),
+				0,
+			);
+		}),
+	];
 
 	const run = async (action: GitRun) => {
 		busy = true;
@@ -237,6 +191,7 @@ export const createMerge = ({
 	const index = () => Math.min(at, Math.max(blocks.length - 1, 0));
 
 	return {
+		extension,
 		get file() {
 			return file !== undefined && file.path === path() ? file : undefined;
 		},
@@ -250,7 +205,7 @@ export const createMerge = ({
 			return blocks;
 		},
 		// The file's lines, which the side panes find their conflicts by.
-		lines,
+		lines: () => lines,
 		// Whether there is a text to settle conflicts in: both sides have one.
 		get mergeable() {
 			return (

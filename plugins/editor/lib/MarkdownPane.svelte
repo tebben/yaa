@@ -26,7 +26,7 @@ let { editor }: { editor: EditorPanelController } = $props();
 		/>
 	</div>
 {:else if editor.read.current === "markdown" &&
-	editor.active?.document?.model &&
+	editor.active?.document?.text &&
 	editor.active.path !== undefined}
 	{#key editor.active.path}
 		<div
@@ -37,7 +37,7 @@ let { editor }: { editor: EditorPanelController } = $props();
 			{@attach editor.read.attach}
 		>
 			<MarkdownPreview
-				model={editor.active.document.model}
+				doc={editor.active.document.text}
 				path={editor.active.path}
 				toc={editor.read.toc}
 				read={editor.readImage}

@@ -27,7 +27,7 @@ const tsconfig = {
 	include: [
 		"plugin/**/*.ts",
 		"plugin/**/*.svelte",
-		// What `?worker` and CSS imports are.
+		// What CSS imports are.
 		"node_modules/@yaa/plugin-api/build-modules.d.ts",
 	],
 };

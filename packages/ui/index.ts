@@ -39,7 +39,6 @@ export { default as RailButton } from "./lib/RailButton.svelte";
 export { default as RequestBadge } from "./lib/RequestBadge.svelte";
 export { default as RequestIcon } from "./lib/RequestIcon.svelte";
 export { default as ResizeHandle } from "./lib/ResizeHandle.svelte";
-export { default as Ribbon } from "./lib/Ribbon.svelte";
 export { registerCommands } from "./lib/register-commands.svelte.ts";
 export { clampSize, resizeKey } from "./lib/resize.ts";
 export { default as Segmented } from "./lib/Segmented.svelte";

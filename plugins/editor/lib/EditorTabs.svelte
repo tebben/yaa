@@ -1,8 +1,21 @@
 <script lang="ts">
 import { FileIcon, TabStrip } from "@yaa/ui";
+import EditorActions from "./EditorActions.svelte";
+import type { EditorGroups, GroupKey } from "./editor-groups.svelte.ts";
 import type { EditorPanelController } from "./editor-panel.svelte.ts";
 
-let { editor }: { editor: EditorPanelController } = $props();
+// One group's tabs, and what can be done with the file they show.
+let {
+	editor,
+	groups,
+	group,
+	keysFor,
+}: {
+	editor: EditorPanelController;
+	groups: EditorGroups;
+	group: GroupKey;
+	keysFor: (command: string) => readonly string[];
+} = $props();
 </script>
 
 <TabStrip
@@ -17,5 +30,8 @@ let { editor }: { editor: EditorPanelController } = $props();
 >
 	{#snippet icon(tab)}
 		<FileIcon path={tab.icon} />
+	{/snippet}
+	{#snippet after()}
+		<EditorActions {editor} {groups} {group} {keysFor} />
 	{/snippet}
 </TabStrip>

@@ -39,7 +39,7 @@ export const useMarkdownPreview = async (page: Connection, repo: string) => {
 	await waitFor(page, editorShows("Heading"));
 	await clickElement(page, fileRow("preview.md"));
 	await press(page, ENTER);
-	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);
+	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 	await press(page, VIM_INSERT);
 	await type(page, "# Unsaved\n\n");
 	await press(page, ESCAPE);
@@ -85,7 +85,7 @@ export const useMarkdownPreview = async (page: Connection, repo: string) => {
 		`document.activeElement?.matches(".preview [data-nav-scroll]")`,
 	);
 	await press(page, toggle);
-	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);
+	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 	await waitFor(page, editorShows("Unsaved"));
 	await page.send("Emulation.clearDeviceMetricsOverride");
 };
