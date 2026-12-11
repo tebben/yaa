@@ -1,10 +1,11 @@
 // The preload passes messages between the page and main: the page's port to
 // the core (docs/decisions/0018-core-transport-messageport.md) and the keys
-// of a focused frame (docs/spec/01-ui-layout-theming.md, Pages in frames).
+// and style of frames (docs/spec/01-ui-layout-theming.md, Pages in frames).
 import {
 	type CorePortMessage,
 	connectCoreMessage,
 	frameKeysMessage,
+	frameStyleMessage,
 	ipcChannels,
 	scrollFrameMessage,
 } from "@yaa/contracts/window-messages";
@@ -24,7 +25,12 @@ window.addEventListener("message", (event) => {
 		return;
 	}
 	const scroll = scrollFrameMessage.safeParse(event.data);
-	if (scroll.success) ipcRenderer.send(ipcChannels.scrollFrame, scroll.data);
+	if (scroll.success) {
+		ipcRenderer.send(ipcChannels.scrollFrame, scroll.data);
+		return;
+	}
+	const style = frameStyleMessage.safeParse(event.data);
+	if (style.success) ipcRenderer.send(ipcChannels.frameStyle, style.data);
 });
 
 ipcRenderer.on(ipcChannels.corePort, (event) => {
