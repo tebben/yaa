@@ -4,6 +4,7 @@
 import type { PluginBackend, ProviderMachine } from "@yaa/plugin-api";
 import { discover } from "./lib/discover.ts";
 import { parseAuthStatus, parseVersion } from "./lib/parse-cli.ts";
+import { parseQuota, QUOTA_ARGS, QUOTA_REQUEST } from "./lib/quota.ts";
 import { sessionMeta } from "./lib/session-meta.ts";
 
 const MISSING =
@@ -29,6 +30,22 @@ export const activate: PluginBackend["activate"] = ({ providers }) => {
 			return parseAuthStatus(stdout);
 		},
 		discover: (session) => discover(session.machine.userFiles, session),
+		// Asks the CLI itself, which spends no tokens on it and with an API key
+		// says it has no subscription.
+		async quota({ machine: { programs } }) {
+			const path = await programs.find("claude");
+			if (path === undefined) return null;
+			const { code, stdout, stderr } = await programs.run(path, QUOTA_ARGS, {
+				input: QUOTA_REQUEST,
+				timeoutMs: 20_000,
+			});
+			if (code !== 0) {
+				throw new Error(
+					stderr.trim() || `Claude Code ended with exit code ${code}`,
+				);
+			}
+			return parseQuota(stdout);
+		},
 		async spawn({ off, machine }) {
 			return {
 				run: "module",

@@ -21,7 +21,12 @@ import {
 	resultSchema,
 	safeParse,
 } from "@yaa/contracts/protocol";
-import { detection, discovery, requestUsages } from "@yaa/contracts/providers";
+import {
+	detection,
+	discovery,
+	quota,
+	requestUsages,
+} from "@yaa/contracts/providers";
 import { createServer, type Handlers } from "@yaa/contracts/server";
 import type {
 	AgentProvider,
@@ -216,6 +221,13 @@ export const startPluginHost = (port: Port) => {
 				return requestUsages.parse(
 					await usageLog({ session, after, until, machine: machineOf(host) }),
 				);
+			},
+			"provider.quota": async ({ provider: id, host }) => {
+				const read = provider(id).quota;
+				if (read === undefined) {
+					throw new Error(`Provider ${id} reads no subscription limits`);
+				}
+				return quota.nullable().parse(await read({ machine: machineOf(host) }));
 			},
 			"connector.status": ({ connector: id }) =>
 				connectorStatusOf(connector(id)),

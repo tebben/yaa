@@ -27,6 +27,8 @@ import type {
 	Detection,
 	DiscoveredItem,
 	Discovery,
+	Quota,
+	QuotaWindow,
 	RequestUsage,
 	SwitchedOff,
 } from "@yaa/contracts/providers";
@@ -46,6 +48,8 @@ export type {
 	Discovery,
 	Disposable,
 	KeyringStatus,
+	Quota,
+	QuotaWindow,
 	RequestUsage,
 	SwitchedOff,
 };
@@ -105,6 +109,11 @@ export type AgentProvider = {
 		until: number;
 		machine: ProviderMachine;
 	}): Promise<RequestUsage[]>;
+	// For a provider with `quota`: how much of the limits of the agent's
+	// subscription is used, read anew; null when the agent is not installed or
+	// not on a subscription, such as with an API key. It throws when it cannot
+	// tell (docs/spec/08-usage-cost.md).
+	quota?(on: { machine: ProviderMachine }): Promise<Quota | null>;
 };
 
 // A signed-in access provider for a source-control host or issue tracker

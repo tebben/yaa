@@ -5,6 +5,7 @@ const CAPABILITIES: Record<ProviderCapability, string> = {
 	effort: "Thinking effort",
 	usage: "Usage",
 	"usage-log": "Usage per model",
+	quota: "Subscription limits",
 	discovery: "MCP and skill list",
 	"mcp-toggling": "Switch MCP servers off",
 	"skill-toggling": "Switch skills off",

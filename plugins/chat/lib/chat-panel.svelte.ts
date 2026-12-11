@@ -19,6 +19,7 @@ import {
 } from "./chat-summary.ts";
 import { createComposer } from "./composer.svelte.ts";
 import { editedFiles } from "./edited-files.ts";
+import { createLimitStrip } from "./limit-strip.svelte.ts";
 import { createProviderPicker } from "./provider-picker.svelte.ts";
 import { createProviders } from "./providers.svelte.ts";
 import { createSessions, type Session } from "./sessions.svelte.ts";
@@ -71,6 +72,14 @@ export const createChatPanel = (panel: PanelContext) => {
 		succeeded: () => {
 			failure = undefined;
 		},
+	});
+	const limits = createLimitStrip(panel.agents.quota, () => {
+		if (shown === undefined) return undefined;
+		const model = configOption(shown.transcript, "model");
+		return {
+			provider: shown.provider,
+			model: model && optionLabel(model),
+		};
 	});
 	// Whether thinking shows unfolded, in every chat.
 	let expandThinking = $state(false);
@@ -301,6 +310,8 @@ export const createChatPanel = (panel: PanelContext) => {
 		get artifacts() {
 			return artifacts;
 		},
+		// The subscription limit the chat is close to.
+		limits,
 		// The agent the chat is with, and its official icon (fallback Bot).
 		get agent() {
 			return shown && providers.title(shown.provider);

@@ -1,8 +1,7 @@
 import type { Place } from "@yaa/contracts/projects";
-import { age } from "@yaa/ui";
+import { age, createClock } from "@yaa/ui";
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
-import { createClock } from "../clock.svelte.ts";
 import type { ProjectsController } from "../projects/index.ts";
 import {
 	canDismissRow,

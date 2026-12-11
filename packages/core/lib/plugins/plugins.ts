@@ -632,6 +632,16 @@ export const createPluginManager = ({
 				...hostParam(on),
 			});
 		},
+		// How much of the subscription limits of the provider's agent, on this
+		// machine or on the SSH host `on`, is used; null when the agent is not
+		// installed or not on a subscription. Only for a provider that declares
+		// `quota`.
+		async quota(provider: string, on?: string) {
+			await providing(provider);
+			return host
+				.client()
+				.request("provider.quota", { provider, ...hostParam(on) });
+		},
 		// What the requests of the provider's agent session, which ended after
 		// `after` and up to `until`, used according to the agent's own record;
 		// undefined when the provider declares no `usage-log`.

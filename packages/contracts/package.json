@@ -55,6 +55,7 @@
 		"./updates": "./updates.ts",
 		"./usage-protocol": "./usage-protocol.ts",
 		"./model-name": "./model-name.ts",
+		"./quota-windows": "./quota-windows.ts",
 		"./connectors": "./connectors.ts",
 		"./source-control": "./source-control.ts",
 		"./issue-tracker": "./issue-tracker.ts",

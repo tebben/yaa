@@ -8,6 +8,8 @@ import { reportedTokens } from "./agent-events.ts";
 // `discovery`: it lists the MCP servers and skills its agent loads;
 // `usage-log`: it reads what each request of a session used from the agent's
 // own record (docs/decisions/0107-provider-reads-its-own-usage.md);
+// `quota`: it reads how much of its subscription's limits is used
+// (docs/spec/08-usage-cost.md);
 // `mcp-toggling` and `skill-toggling`: its agent leaves out the ones yaa
 // switches off (docs/spec/09-mcp-skills.md).
 export const providerCapability = z.enum([
@@ -15,6 +17,7 @@ export const providerCapability = z.enum([
 	"effort",
 	"usage",
 	"usage-log",
+	"quota",
 	"discovery",
 	"mcp-toggling",
 	"skill-toggling",
@@ -72,6 +75,52 @@ export const requestUsage = z.strictObject({
 });
 
 export const requestUsages = z.array(requestUsage);
+
+// One limit of a subscription: how much of it is used over a time window
+// that starts over (docs/spec/08-usage-cost.md).
+export const quotaWindow = z.strictObject({
+	// What it limits, as people read it: "5-hour", "Weekly", "Fable weekly".
+	name: z.string().min(1),
+	// The group of models it belongs to, for an agent that limits each group
+	// on its own.
+	group: z.string().min(1).optional(),
+	// How much of it is used, from 0 to 1.
+	used: z.number().min(0).max(1),
+	// When it starts over, in epoch milliseconds; left out while nothing is
+	// used of it.
+	resetsAt: z.number().optional(),
+	// The models it limits, each as the agent labels it among its model
+	// choices or as the start of such a label before a space ("Fable" for
+	// "Fable 5.2"); left out when it limits them all.
+	models: z.array(z.string().min(1)).optional(),
+});
+
+// What a provider reads of its agent's subscription limits.
+export const quota = z.strictObject({
+	// The plan, as people read it: "Max 5×".
+	plan: z.string().min(1).optional(),
+	windows: z.array(quotaWindow),
+	// How much of the money it may spend past its limits is spent, from 0 to
+	// 1, for a subscription that has it switched on.
+	extra: z.number().min(0).max(1).optional(),
+});
+
+// What a provider read, or why it could not; core leaves out the providers
+// whose agent is not on a subscription.
+export const providerQuota = z.discriminatedUnion("state", [
+	z.strictObject({
+		state: z.literal("read"),
+		provider: z.string(),
+		quota,
+		// When it was read, in epoch milliseconds.
+		at: z.number(),
+	}),
+	z.strictObject({
+		state: z.literal("failed"),
+		provider: z.string(),
+		problem: z.string(),
+	}),
+]);
 
 // What yaa switches off for one session, by name.
 export const switchedOff = z.strictObject({
@@ -145,4 +194,7 @@ export type ContextLevel = z.infer<typeof contextLevel>;
 export type DiscoveredItem = z.infer<typeof discoveredItem>;
 export type Discovery = z.infer<typeof discovery>;
 export type RequestUsage = z.infer<typeof requestUsage>;
+export type QuotaWindow = z.infer<typeof quotaWindow>;
+export type Quota = z.infer<typeof quota>;
+export type ProviderQuota = z.infer<typeof providerQuota>;
 export type SwitchedOff = z.infer<typeof switchedOff>;

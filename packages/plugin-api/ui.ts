@@ -77,6 +77,7 @@ import type {
 import type {
 	ProjectWorktreeUsage,
 	UsageGroup,
+	WorktreeQuota,
 } from "@yaa/contracts/usage-protocol";
 import type {
 	BranchChanges,
@@ -398,6 +399,9 @@ export type PanelAgents = {
 	// Publishes a file the chat's agent wrote outside the worktree as an
 	// artifact of the chat; rejects for a path it did not write.
 	keepArtifact(sessionId: string, path: string): Promise<void>;
+	// How much of their subscriptions the agents on the worktree's machine
+	// have used.
+	readonly quota: SubscriptionLimits;
 };
 
 // What a panel shows a terminal on.
@@ -979,6 +983,19 @@ export type WorktreeUsage = {
 	): Disposable;
 };
 
+// The subscription limits of the agents on the view's worktree's machine,
+// and the worktree's active chat (docs/spec/08-usage-cost.md).
+export type SubscriptionLimits = {
+	// Calls `listener` with them as last read, and again after each change.
+	// `failed` is called when they cannot be read.
+	watch(
+		listener: (quota: WorktreeQuota) => void,
+		failed: (reason: unknown) => void,
+	): Disposable;
+	// Reads every agent's limits anew; the watchers get them.
+	refresh(): Promise<void>;
+};
+
 // What one footer item gets: it is drawn in the footer while its worktree is
 // the open one, and everything it registered is disposed with it. The footer
 // sizes and aligns its SVG icons: it lays out as a flex row and sets neither
@@ -993,6 +1010,7 @@ export type FooterItemContext = {
 	// them.
 	providers: PanelAgents["providers"];
 	readonly usage: WorktreeUsage;
+	readonly quota: SubscriptionLimits;
 	readonly connectors: ViewConnectors;
 };
 

@@ -83,6 +83,7 @@ import { createViewStore } from "./storage/view-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
 import { createUpdates } from "./updates/updates.ts";
 import { createPriceSource } from "./usage/price-source.ts";
+import { createQuotas } from "./usage/quotas.ts";
 import { createUsageRecorder } from "./usage/usage-recorder.ts";
 
 export type CoreOptions = {
@@ -231,6 +232,18 @@ export const startCore = ({
 			server.emit("usage.changed", { worktree, project }),
 		log,
 	});
+	// Limits are read only once a client asks, after `plugins` and `server`
+	// exist.
+	const quotas = createQuotas({
+		providers: () =>
+			plugins.plugins
+				.flatMap((plugin) => plugin.contributes.providers)
+				.filter(({ capabilities }) => capabilities.includes("quota"))
+				.map(({ id }) => id),
+		read: (provider, host) => plugins.quota(provider, host),
+		changed: () => server.emit("usage.quotaChanged", {}),
+		log,
+	});
 	const chatStore = createChatStore(db);
 	const agents = createAgentSessions({
 		start: startAgentOn(machineAt),
@@ -281,11 +294,22 @@ export const startCore = ({
 		emit: (event) => {
 			server.emit("agent.event", event);
 			reviewSessionEvent(reviews, event);
-			if (event.event.type === "turn.end")
+			if (event.event.type === "turn.end") {
 				void refreshConnectors(event.worktree);
+				quotas.turnEnded(
+					event.provider,
+					projects.locate(event.worktree)?.project.ssh?.host,
+				);
+			}
+			// The model a chat is on picks the limits that apply to it.
+			if (event.event.type === "config") {
+				server.emit("usage.quotaChanged", {});
+			}
 		},
-		activated: (worktree, sessionId) =>
-			server.emit("agent.activated", { worktree, sessionId }),
+		activated: (worktree, sessionId) => {
+			server.emit("agent.activated", { worktree, sessionId });
+			server.emit("usage.quotaChanged", {});
+		},
 	});
 	const scratchAgents = createScratchAgents({
 		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
@@ -752,6 +776,7 @@ export const startCore = ({
 		pluginProjectStore: createPluginProjectStore(db),
 		usage,
 		prices,
+		quotas,
 		place: createPlaceStore(db),
 		menu: createMenuStore(db),
 		pluginAppStore,

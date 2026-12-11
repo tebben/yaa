@@ -2,6 +2,7 @@
 // core protocol.
 import * as z from "zod";
 import { worktreeRequest } from "./projects.ts";
+import { providerQuota } from "./providers.ts";
 
 const count = z.number().int().nonnegative();
 
@@ -61,7 +62,23 @@ export const projectWorktreeUsage = z.object({
 	groups: z.array(usageGroup),
 });
 
+// The subscription limits of the agents on a worktree's machine, and the
+// chat they apply to (docs/spec/08-usage-cost.md).
+export const worktreeQuota = z.object({
+	// The SSH host the worktree is on; null on this machine.
+	host: z.string().nullable(),
+	// Each provider whose agent is on a subscription there, in the order the
+	// plugins contribute them.
+	providers: z.array(providerQuota),
+	// The worktree's active chat: its provider and the label of its model,
+	// left out until the agent names it. Null while the worktree has no chat.
+	chat: z
+		.object({ provider: z.string(), model: z.string().exactOptional() })
+		.nullable(),
+});
+
 export type TokenReport = z.infer<typeof tokenReport>;
+export type WorktreeQuota = z.infer<typeof worktreeQuota>;
 export type UsageTokens = z.infer<typeof usageTokens>;
 export type UsageGroup = z.infer<typeof usageGroup>;
 export type ProjectWorktreeUsage = z.infer<typeof projectWorktreeUsage>;
@@ -83,10 +100,24 @@ export const usageRequests = {
 		}),
 		result: z.object({ worktrees: z.array(projectWorktreeUsage) }),
 	},
+	// The subscription limits on the worktree's machine, as last read; read
+	// first when there are none, and with `refresh` anew, both before it
+	// answers. Ones read over a minute ago, or whose window started over
+	// since, are read again after it answers; `usage.quotaChanged` says when.
+	"usage.quota": {
+		params: z.object({
+			worktree: z.string(),
+			refresh: z.boolean().exactOptional(),
+		}),
+		result: worktreeQuota,
+	},
 };
 
 export const usageEvents = {
 	"usage.changed": z.object({ worktree: z.string(), project: z.string() }),
 	// New model prices arrived, so every cost read before is out of date.
 	"usage.pricesChanged": z.object({}),
+	// Limits were read, or a worktree's active chat or its model changed:
+	// what `usage.quota` answers may differ.
+	"usage.quotaChanged": z.object({}),
 };

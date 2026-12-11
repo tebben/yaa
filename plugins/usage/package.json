@@ -6,6 +6,7 @@
 	"exports": {
 		"./ui": "./ui.ts",
 		"./figures": "./figures.ts",
+		"./limits": "./limits.ts",
 		"./overview": "./overview.ts",
 		"./plugin.json": "./plugin.json"
 	},

@@ -1,10 +1,12 @@
 // The ui primitives. Apps and plugins use these, never Bits UI directly.
 export { default as BrandMark } from "./lib/BrandMark.svelte";
 export { default as Button } from "./lib/Button.svelte";
+export { default as CardButton } from "./lib/CardButton.svelte";
 export { default as CheckIcon } from "./lib/CheckIcon.svelte";
 export { default as ColorField } from "./lib/ColorField.svelte";
 export { default as CommentBox } from "./lib/CommentBox.svelte";
 export { default as ContextMenu } from "./lib/ContextMenu.svelte";
+export { createClock } from "./lib/clock.svelte.ts";
 export { coalesce } from "./lib/coalesce.ts";
 export type { ContextMenuItem } from "./lib/context-menu-item.ts";
 export { default as Fact } from "./lib/Fact.svelte";

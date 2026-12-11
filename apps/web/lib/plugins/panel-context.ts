@@ -16,6 +16,7 @@ import { createPanelLogs } from "./panel-logs.ts";
 import { createPanelReview } from "./panel-review.ts";
 import type { SelectedAnnotations } from "./selected-annotations.ts";
 import type { ShownFiles } from "./shown-files.ts";
+import { createSubscriptionLimits } from "./subscription-limits.ts";
 import { createViewContext, type ViewContextOptions } from "./view-context.ts";
 
 type PanelContextOptions = Omit<ViewContextOptions, "view"> & {
@@ -72,6 +73,7 @@ export const createPanelContext = ({
 			worktree: worktree.id,
 			providers,
 			track,
+			quota: createSubscriptionLimits({ core, worktree: worktree.id, track }),
 		}),
 		agentContext: createPanelAgentContext({
 			core,
