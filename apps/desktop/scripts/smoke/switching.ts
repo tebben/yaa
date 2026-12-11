@@ -5,7 +5,7 @@ import { z } from "zod";
 import { type Connection, evaluate } from "../cdp.ts";
 import { keyOf } from "../key.ts";
 import { frameGapsDuring, keyToPaintMs } from "../measure.ts";
-import { ALT, CHAT, SETTLED, startAgent } from "./chat.ts";
+import { ALT, CHAT, CHAT_TEXT, SETTLED, startAgent } from "./chat.ts";
 import { editorShows, editorTab, quickOpen } from "./editor.ts";
 import {
 	clickElement,
@@ -91,7 +91,7 @@ export const streamInWorktree = async (page: Connection): Promise<number[]> => {
 	await type(page, "/str");
 	await waitFor(page, `(${DOCK}).querySelector('[role="option"]')`);
 	await press(page, ENTER);
-	await waitFor(page, `${CHAT}.value === "/stream "`);
+	await waitFor(page, `${CHAT_TEXT} === "/stream "`);
 	const gaps = await atDesktopSize(page, () =>
 		frameGapsDuring(
 			page,
@@ -217,7 +217,7 @@ export const resumeChat = async (page: Connection) => {
 	await type(page, "/mark");
 	await waitFor(page, `(${DOCK}).querySelector('[role="option"]')`);
 	await press(page, ENTER);
-	await waitFor(page, `${CHAT}.value === "/markdown "`);
+	await waitFor(page, `${CHAT_TEXT} === "/markdown "`);
 	await press(page, ENTER);
 	await waitFor(page, `(${DOCK}).textContent.includes("Agent started again")`);
 	await waitFor(page, `(${DOCK}).querySelector("pre code span[style]")`);

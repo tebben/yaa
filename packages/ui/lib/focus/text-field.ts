@@ -50,36 +50,51 @@ export const isTextEntry = (element: Element | null) =>
 		"editContext" in element &&
 		Boolean(element.editContext));
 
+// The attribute that makes editable content a field that can be parked, as
+// a text area is, such as the chat's prompt. A code editor is not one.
+export const PARKABLE_CONTENT = "data-parkable";
+
+const blockInput = (event: Event) => event.preventDefault();
+
 // Stops editing a field while focus stays on it: a parked field takes no
 // typed text, so keys such as J and K act around it. A click on it, or
 // focus leaving it, ends that; `unpark` does by key. Editable content that
-// is not an input or a text area cannot be parked and stays as it is.
+// is parkable refuses input while parked, and an editor behind it that
+// changes its text by key watches for that (`watchParked`); other editable
+// content stays as it is.
 export const park = (element: Element | null) => {
-	const field =
-		element instanceof HTMLInputElement ||
-		element instanceof HTMLTextAreaElement
-			? element
-			: undefined;
-	// A read-only field of its own is not ours to change.
-	if (field === undefined || !takesText(field) || field.readOnly) return;
-	field.readOnly = true;
-	field.setAttribute(PARKED, "");
-	const end = () => unpark(field);
-	field.addEventListener("blur", end, { once: true });
-	field.addEventListener("pointerdown", end, { once: true });
-};
-
-export const unpark = (element: Element | null) => {
 	if (
-		!isParked(element) ||
-		!(
-			element instanceof HTMLInputElement ||
-			element instanceof HTMLTextAreaElement
-		)
+		!(element instanceof HTMLElement) ||
+		!takesText(element) ||
+		isParked(element)
 	) {
 		return;
 	}
-	element.readOnly = false;
+	if (element.isContentEditable && !element.hasAttribute(PARKABLE_CONTENT)) {
+		return;
+	}
+	if (
+		element instanceof HTMLInputElement ||
+		element instanceof HTMLTextAreaElement
+	) {
+		// A read-only field of its own is not ours to change.
+		if (element.readOnly) return;
+		element.readOnly = true;
+	} else element.addEventListener("beforeinput", blockInput);
+	element.setAttribute(PARKED, "");
+	const end = () => unpark(element);
+	element.addEventListener("blur", end, { once: true });
+	element.addEventListener("pointerdown", end, { once: true });
+};
+
+export const unpark = (element: Element | null) => {
+	if (!isParked(element) || !(element instanceof HTMLElement)) return;
+	if (
+		element instanceof HTMLInputElement ||
+		element instanceof HTMLTextAreaElement
+	) {
+		element.readOnly = false;
+	} else element.removeEventListener("beforeinput", blockInput);
 	element.removeAttribute(PARKED);
 };
 

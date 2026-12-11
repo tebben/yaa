@@ -1,55 +1,28 @@
-import {
-	type PromptAttachment,
-	promptAttachment,
-} from "@yaa/contracts/agent-events";
+import type { EditorState, TransactionSpec } from "@codemirror/state";
+import type { ViewUpdate } from "@codemirror/view";
+import type { PromptAttachment } from "@yaa/contracts/agent-events";
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { registerCommands } from "@yaa/ui";
-import { editField, park, watchParked } from "@yaa/ui/focus";
-import { onDestroy } from "svelte";
-import { SvelteMap } from "svelte/reactivity";
+import { editField, park } from "@yaa/ui/focus";
+import { untrack } from "svelte";
+import { createDrafts, EMPTY_DRAFT } from "./drafts.svelte.ts";
+import {
+	type Draft,
+	draftOf,
+	insertAttachments,
+	insertDraft,
+	markedDraft,
+	mentionAt,
+	promptChips,
+	promptState,
+} from "./prompt-chips.ts";
+import { createPromptView } from "./prompt-view.svelte.ts";
 import type { Session } from "./sessions.svelte.ts";
 import {
 	ISSUE_MENTION,
-	mentionQuery,
-	mentionsIssue,
-	suggestCommands,
-	suggestFiles,
-	withoutMention,
+	promptSuggestions,
+	type Suggestion,
 } from "./suggestions.ts";
-
-// One line of the list that opens over the prompt: a command, a file or the
-// worktree's issue.
-export type Suggestion = { name: string; label: string; description: string };
-
-export type Draft = { text: string; attachments: PromptAttachment[] };
-
-const EMPTY: Draft = { text: "", attachments: [] };
-const SAVE_DELAY_MS = 200;
-
-// Drafts are stored as two records by chat: their texts, written as they are
-// typed, and their attachments, written only when those change.
-const entriesOf = (value: unknown): [string, unknown][] =>
-	typeof value === "object" && value !== null && !Array.isArray(value)
-		? Object.entries(value)
-		: [];
-
-const parseDrafts = (texts: unknown, attachments: unknown) => {
-	const drafts = new Map<string, Draft>();
-	for (const [id, text] of entriesOf(texts)) {
-		if (typeof text === "string") drafts.set(id, { text, attachments: [] });
-	}
-	for (const [id, list] of entriesOf(attachments)) {
-		if (!Array.isArray(list)) continue;
-		const parsed: PromptAttachment[] = [];
-		for (const item of list) {
-			const one = promptAttachment.safeParse(item);
-			if (one.success) parsed.push(one.data);
-		}
-		if (parsed.length === 0) continue;
-		drafts.set(id, { text: drafts.get(id)?.text ?? "", attachments: parsed });
-	}
-	return drafts;
-};
 
 // An image pasted into the prompt, as the prompt carries it.
 const readImage = (file: File) =>
@@ -78,73 +51,67 @@ type ComposerOptions = {
 };
 
 // The prompt being written: a draft per chat, so each keeps its own, with
-// the slash commands suggested for it and its keys. Call while the component
-// sets up.
+// its attachments as chips in the text, the slash commands and mentions
+// suggested for it, and its keys. Call while the component sets up.
 export const createComposer = ({
 	panel,
 	session,
 	failed,
 	succeeded,
 }: ComposerOptions) => {
-	const drafts = new SvelteMap<string, Draft>();
-	let saveTimer: ReturnType<typeof setTimeout> | undefined;
-	// The attachments last stored, by chat. Typing keeps a draft's
-	// attachments the same array, so only a change to them stores their
-	// images again.
-	let storedAttachments = new Map<string, readonly PromptAttachment[]>();
-	const saveDraftsNow = () => {
-		clearTimeout(saveTimer);
-		saveTimer = undefined;
-		const texts: Record<string, string> = {};
-		const attachments = new Map<string, readonly PromptAttachment[]>();
-		for (const [id, value] of drafts) {
-			if (value.text !== "") texts[id] = value.text;
-			if (value.attachments.length > 0) attachments.set(id, value.attachments);
-		}
-		panel.storage
-			.set("drafts", Object.keys(texts).length === 0 ? undefined : texts)
-			.catch(failed);
-		const same =
-			attachments.size === storedAttachments.size &&
-			[...attachments].every(
-				([id, value]) => storedAttachments.get(id) === value,
-			);
-		if (same) return;
-		storedAttachments = attachments;
-		panel.storage
-			.set(
-				"draftAttachments",
-				attachments.size === 0 ? undefined : Object.fromEntries(attachments),
-			)
-			.catch(failed);
+	let editor: ReturnType<typeof createPromptView> | undefined;
+	// The prompt of each chat not on screen as the editor left it, with its
+	// undo history, while the editor lives.
+	const states = new Map<string, EditorState>();
+	// The chat whose prompt the editor shows, and the prompt as it is now.
+	let shownId: string | undefined;
+	let shown = $state.raw<EditorState>();
+
+	// Shows the chat's stored draft afresh, with nothing to undo.
+	const refresh = (id: string) => {
+		states.delete(id);
+		if (editor === undefined || shownId !== id) return;
+		const state = editor.stateFor(drafts.get(id));
+		editor.show(state);
+		shown = state;
 	};
-	const scheduleSaveDrafts = () => {
-		clearTimeout(saveTimer);
-		saveTimer = setTimeout(saveDraftsNow, SAVE_DELAY_MS);
+	const drafts = createDrafts(panel, failed, refresh);
+
+	const showChat = (id: string | undefined) => {
+		if (editor === undefined || id === shownId) return;
+		if (shownId !== undefined) states.set(shownId, editor.view.state);
+		shownId = id;
+		const state =
+			(id === undefined ? undefined : states.get(id)) ??
+			editor.stateFor(id === undefined ? EMPTY_DRAFT : drafts.get(id));
+		editor.show(state);
+		shown = state;
 	};
-	void Promise.all([
-		panel.storage.get("drafts"),
-		panel.storage.get("draftAttachments"),
-	]).then(([texts, attachments]) => {
-		const restored = parseDrafts(texts, attachments);
-		storedAttachments = new Map(
-			[...restored].map(([id, { attachments }]) => [id, attachments]),
-		);
-		for (const [id, draft] of restored) {
-			if (!drafts.has(id)) drafts.set(id, draft);
-		}
-	}, failed);
-	onDestroy(() => {
-		if (saveTimer !== undefined) saveDraftsNow();
+	$effect(() => {
+		const id = session()?.id;
+		// Only the chat shown is followed, not the drafts it reads.
+		untrack(() => showChat(id));
 	});
-	let input: HTMLTextAreaElement | undefined;
+
+	// Changes the chat's prompt as `spec` says, in the editor where it shows;
+	// otherwise its draft, with the cursor at its end.
+	const edit = (id: string, spec: (state: EditorState) => TransactionSpec) => {
+		if (editor !== undefined && shownId === id) {
+			editor.view.dispatch(spec(editor.view.state));
+			return;
+		}
+		states.delete(id);
+		const state = promptState(drafts.get(id), promptChips);
+		drafts.set(id, draftOf(state.update(spec(state)).state));
+	};
+
 	// With the app's vim keys on, Enter leaves the prompt parked once it has
 	// sent, so the keys after it act on the chat.
 	let vim = false;
 	panel.settings.watch((values) => {
 		vim = values["keyboard.vim"] === true;
 	});
-	// The next input to mount takes focus.
+	// The next editor to mount takes focus.
 	let wanted = false;
 	let focused = $state(false);
 	// Whether the prompt is parked: the suggestions show only while it is
@@ -154,7 +121,7 @@ export const createComposer = ({
 	let dismissed = $state<string>();
 	let selected = $state(0);
 
-	const draft = $derived(drafts.get(session()?.id ?? "") ?? EMPTY);
+	const draft = $derived(drafts.get(session()?.id ?? ""));
 	const hasDraft = $derived(
 		draft.text.trim() !== "" || draft.attachments.length > 0,
 	);
@@ -162,71 +129,61 @@ export const createComposer = ({
 	// The files of the worktree, read each time a mention is started.
 	let files = $state.raw<readonly string[]>([]);
 	let mentioning = false;
-	const mention = $derived(mentionQuery(draft.text));
+	const mention = $derived(shown === undefined ? undefined : mentionAt(shown));
 	// The issue the worktree was started from, which `@issue` attaches.
 	const issue = $derived(panel.worktree.issue);
 	const suggestions = $derived<readonly Suggestion[]>(
 		parked || draft.text === dismissed
 			? []
-			: mention !== undefined
-				? [
-						...(issue !== undefined && mentionsIssue(mention)
-							? [
-									{
-										name: ISSUE_MENTION,
-										label: "@issue",
-										description: `${issue.key} ${issue.title}`,
-									},
-								]
-							: []),
-						...suggestFiles(mention, files).map((path) => {
-							const at = path.lastIndexOf("/");
-							return {
-								name: path,
-								label: path.slice(at + 1),
-								description: at < 0 ? "" : path.slice(0, at),
-							};
-						}),
-					]
-				: suggestCommands(draft.text, session()?.transcript.commands ?? []).map(
-						({ name, description }) => ({
-							name,
-							label: `/${name}`,
-							description,
-						}),
-					),
+			: promptSuggestions({
+					text: draft.text,
+					mention: mention?.query,
+					files,
+					issue,
+					commands: session()?.transcript.commands ?? [],
+				}),
 	);
 	// The list can shrink under the selection.
 	const current = $derived(Math.min(selected, suggestions.length - 1));
 
-	const write = (id: string, change: Partial<Draft>) => {
-		drafts.set(id, { ...(drafts.get(id) ?? EMPTY), ...change });
-		scheduleSaveDrafts();
-	};
-	const setText = (text: string) => {
-		const id = session()?.id;
-		if (id === undefined) return;
+	const changed = (update: ViewUpdate) => {
+		if (update.focusChanged) focused = update.view.hasFocus;
+		if (!update.docChanged && !update.selectionSet) return;
+		shown = update.state;
+		if (!update.docChanged || shownId === undefined) return;
 		selected = 0;
-		const starting = mentionQuery(text) !== undefined;
+		drafts.set(shownId, draftOf(update.state));
+		const starting = mentionAt(update.state) !== undefined;
 		if (starting && !mentioning) {
 			panel.git.files().then((found) => {
 				files = found.files;
 			}, failed);
 		}
 		mentioning = starting;
-		write(id, { text });
 	};
-	const attach = (attachments: readonly PromptAttachment[]) => {
-		const id = session()?.id;
-		if (id === undefined || attachments.length === 0) return;
-		write(id, {
-			attachments: [...(drafts.get(id) ?? EMPTY).attachments, ...attachments],
-		});
+
+	// The whole prompt as `text`, with the cursor at its end.
+	const replaceText = (id: string, text: string) =>
+		edit(id, (state) => ({
+			changes: { from: 0, to: state.doc.length, insert: text },
+			selection: { anchor: text.length },
+			userEvent: "input",
+		}));
+	const attach = (id: string, attachments: readonly PromptAttachment[]) => {
+		if (attachments.length > 0) {
+			edit(id, (state) => insertAttachments(state, attachments));
+		}
 	};
 
 	const focus = () => {
-		if (input === undefined) wanted = true;
-		else editField(input);
+		if (editor === undefined) wanted = true;
+		else editField(editor.view.contentDOM);
+	};
+
+	// Puts a draft that could not be sent back into its chat's prompt.
+	const restore = (id: string, sent: Draft) => {
+		drafts.set(id, sent);
+		refresh(id);
 	};
 
 	const post = (id: string, sent: Draft) => {
@@ -234,50 +191,54 @@ export const createComposer = ({
 			.prompt(id, sent.text, sent.attachments)
 			.then(succeeded)
 			.catch((reason: unknown) => {
-				write(id, sent);
+				restore(id, sent);
 				failed(reason);
 			});
+	};
+
+	// Takes the draft out of the chat's prompt, to send it.
+	const takeDraft = (id: string) => {
+		const sent = drafts.get(id);
+		drafts.take(id);
+		refresh(id);
+		return sent;
 	};
 
 	// Sends the draft, or while a turn runs queues it, to go out when the turn
 	// ends. False when there was nothing to send.
 	const send = () => {
-		const shown = session();
-		if (shown === undefined || !hasDraft) return false;
-		const sent = draft;
-		drafts.delete(shown.id);
-		saveDraftsNow();
-		post(shown.id, sent);
+		const shownSession = session();
+		if (shownSession === undefined || !hasDraft) return false;
+		post(shownSession.id, takeDraft(shownSession.id));
 		return true;
 	};
 	const sendByKey = () => {
-		if (send() && vim && input !== undefined) park(input);
+		if (send() && vim && editor !== undefined) park(editor.view.contentDOM);
 	};
 
 	// Sends a message into the turn that is running: the queued one at `index`,
 	// or without one the draft or, with none written, the first of the queue.
 	const steer = (index?: number) => {
-		const shown = session();
-		if (shown === undefined || !shown.transcript.steering) return;
-		const queue = shown.transcript.queued;
+		const shownSession = session();
+		if (shownSession === undefined || !shownSession.transcript.steering) {
+			return;
+		}
+		const { id } = shownSession;
+		const queue = shownSession.transcript.queued;
 		const at = index ?? (hasDraft ? undefined : 0);
-		const sent = at === undefined ? draft : queue[at];
-		if (sent === undefined) return;
-		if (at === undefined) {
-			drafts.delete(shown.id);
-			saveDraftsNow();
-		} else {
+		if (at !== undefined) {
 			const message = queue[at];
 			if (message !== undefined) {
-				panel.agents.steerQueued(shown.id, message.id).then(succeeded, failed);
+				panel.agents.steerQueued(id, message.id).then(succeeded, failed);
 			}
 			return;
 		}
+		const sent = takeDraft(id);
 		panel.agents
-			.steer(shown.id, sent.text, sent.attachments)
+			.steer(id, sent.text, sent.attachments)
 			.then(succeeded)
 			.catch((reason: unknown) => {
-				write(shown.id, sent);
+				restore(id, sent);
 				failed(reason);
 			});
 	};
@@ -285,48 +246,72 @@ export const createComposer = ({
 	// A queued message goes back into the prompt to be changed, in front of
 	// what is written.
 	const recall = (index: number) => {
-		const shown = session();
-		const recalled = shown?.transcript.queued[index];
-		if (shown === undefined || recalled === undefined) return;
-		panel.agents.dequeue(shown.id, recalled.id).then((removed) => {
-			const written = drafts.get(shown.id) ?? EMPTY;
-			write(shown.id, {
-				text: [removed.text, written.text]
-					.filter((part) => part !== "")
-					.join("\n"),
-				attachments: [...removed.attachments, ...written.attachments],
-			});
+		const shownSession = session();
+		const recalled = shownSession?.transcript.queued[index];
+		if (shownSession === undefined || recalled === undefined) return;
+		const { id } = shownSession;
+		panel.agents.dequeue(id, recalled.id).then((removed) => {
+			const { text, attachments } = markedDraft(removed);
+			edit(id, (state) => ({
+				...insertDraft(
+					{ text: state.doc.length === 0 ? text : `${text}\n`, attachments },
+					0,
+				),
+				userEvent: "input",
+			}));
 			succeeded();
 			focus();
 		}, failed);
 	};
 
-	// The issue as the tracker has it now, attached to the draft.
-	const attachIssue = (key: string) => {
+	// The issue as the tracker has it now, in place of its mention. Its
+	// suggestion goes meanwhile, so it is not taken twice.
+	const attachIssue = (id: string, key: string) => {
+		dismissed = draft.text;
 		panel.connectors
 			.issue(panel.project.id, key)
 			.then(
 				({ title, description, url }) =>
-					attach([{ type: "issue", key, title, description, url }]),
+					edit(id, (state) =>
+						insertAttachments(
+							state,
+							[{ type: "issue", key, title, description, url }],
+							mentionAt(state),
+						),
+					),
 				failed,
 			);
 	};
 
 	// Takes the suggestion: a command goes into the prompt, and a file or the
-	// issue the user mentioned becomes an attachment, with the mention taken
-	// out.
+	// issue the user mentioned goes in place of the mention, as a chip.
 	const accept = (name = suggestions[current]?.name) => {
-		if (name === undefined) return;
-		if (mention === undefined) setText(`/${name} `);
-		else {
-			setText(withoutMention(draft.text));
-			if (name === ISSUE_MENTION) {
-				if (issue !== undefined) attachIssue(issue.key);
-			} else {
-				attach([{ type: "file", path: `${panel.worktree.path}/${name}` }]);
-			}
+		const id = session()?.id;
+		if (name === undefined || id === undefined) return;
+		if (mention === undefined) replaceText(id, `/${name} `);
+		else if (name === ISSUE_MENTION) {
+			if (issue !== undefined) attachIssue(id, issue.key);
+		} else {
+			const path = `${panel.worktree.path}/${name}`;
+			edit(id, (state) =>
+				insertAttachments(state, [{ type: "file", path }], mentionAt(state)),
+			);
 		}
 		focus();
+	};
+
+	// Takes the images of a paste; false when it held none, so the paste goes
+	// on as text.
+	const pasteFiles = (pasted: FileList): boolean => {
+		const images = [...pasted].filter(({ type }) => type.startsWith("image/"));
+		const id = session()?.id;
+		if (images.length === 0 || id === undefined) return false;
+		if (session()?.transcript.images !== true) {
+			failed("This agent takes no images");
+			return true;
+		}
+		Promise.all(images.map(readImage)).then((read) => attach(id, read), failed);
+		return true;
 	};
 
 	// The list keys move through the suggestions while they show.
@@ -372,10 +357,12 @@ export const createComposer = ({
 		steer,
 		recall,
 		unqueue(index: number) {
-			const shown = session();
-			const message = shown?.transcript.queued[index];
-			if (shown && message) {
-				panel.agents.dequeue(shown.id, message.id).then(succeeded, failed);
+			const shownSession = session();
+			const message = shownSession?.transcript.queued[index];
+			if (shownSession && message) {
+				panel.agents
+					.dequeue(shownSession.id, message.id)
+					.then(succeeded, failed);
 			}
 		},
 		get suggestions() {
@@ -384,62 +371,59 @@ export const createComposer = ({
 		get selected() {
 			return current;
 		},
-		setText,
 		send,
 		accept,
 		focus,
 		// Starts a slash command, unless something else is being written.
 		slash() {
-			if (draft.text === "") {
+			const id = session()?.id;
+			if (id !== undefined && draft.text === "") {
 				dismissed = undefined;
-				setText("/");
+				replaceText(id, "/");
 			}
 			focus();
 		},
-		input(node: HTMLTextAreaElement) {
-			input = node;
-			if (wanted) node.focus();
-			wanted = false;
-			const unwatch = watchParked(node, (now) => {
-				parked = now;
+		// The prompt's editor, in the element it is attached to. It lives as
+		// long as the element: what it reads as it starts is not followed.
+		input(node: HTMLElement) {
+			const created = untrack(() => {
+				const view = createPromptView(node, {
+					label: "Prompt",
+					pasteFiles,
+					changed,
+					parkedChange(now) {
+						parked = now;
+					},
+				});
+				editor = view;
+				showChat(session()?.id);
+				if (wanted) editField(view.view.contentDOM);
+				wanted = false;
+				return view;
 			});
 			return () => {
-				unwatch();
-				input = undefined;
+				created.destroy();
+				editor = undefined;
+				states.clear();
+				shownId = undefined;
+				shown = undefined;
 				focused = false;
 				parked = false;
 			};
 		},
-		focused(has: boolean) {
-			focused = has;
-		},
 		async pickFiles() {
+			const id = session()?.id;
+			if (id === undefined) return;
 			try {
 				const paths = await panel.pickFiles();
-				attach(paths.map((path) => ({ type: "file", path })));
+				attach(
+					id,
+					paths.map((path) => ({ type: "file", path })),
+				);
 				focus();
 			} catch (reason) {
 				failed(reason);
 			}
-		},
-		// Takes the images of a paste; false when it held none, so the paste
-		// goes on as text.
-		paste(files: Iterable<File>): boolean {
-			const images = [...files].filter(({ type }) => type.startsWith("image/"));
-			if (images.length === 0) return false;
-			if (session()?.transcript.images !== true) {
-				failed("This agent takes no images");
-				return true;
-			}
-			Promise.all(images.map(readImage)).then(attach, failed);
-			return true;
-		},
-		remove(index: number) {
-			const id = session()?.id;
-			if (id === undefined) return;
-			write(id, {
-				attachments: draft.attachments.filter((_, at) => at !== index),
-			});
 		},
 	};
 };

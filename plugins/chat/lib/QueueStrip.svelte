@@ -4,6 +4,7 @@ import Pencil from "@lucide/svelte/icons/pencil";
 import X from "@lucide/svelte/icons/x";
 import type { QueuedPrompt } from "@yaa/contracts/agent-events";
 import { Icon, IconButton } from "@yaa/ui";
+import { plainPrompt } from "./plain-prompt.ts";
 
 // The messages written while a turn runs, which go out when it ends, above
 // the prompt. Each can go into the running turn now, where the agent takes
@@ -25,7 +26,9 @@ let {
 
 const firstLine = (message: QueuedPrompt) =>
 	message.label ??
-	message.text.split("\n").find((line) => line.trim() !== "") ??
+	plainPrompt(message.text, message.attachments)
+		.split("\n")
+		.find((line) => line.trim() !== "") ??
 	`${message.attachments.length} attached`;
 </script>
 

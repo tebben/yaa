@@ -1,4 +1,5 @@
 <script lang="ts">
+import { promptParts } from "@yaa/contracts/prompt-parts";
 import type { Attachment } from "svelte/attachments";
 import AttachmentChip from "./AttachmentChip.svelte";
 import type { TranscriptItem } from "./transcript.ts";
@@ -22,9 +23,11 @@ let {
 
 const expanded = $derived(view.isOpen(itemKey, false));
 let overflows = $state(false);
+// The text with each attachment where it was written.
+const parts = $derived(promptParts(text, attachments));
 
 const measureBody: Attachment<HTMLElement> = (node) => {
-	void text;
+	void parts;
 	const paragraph = node.firstElementChild;
 	if (!(paragraph instanceof HTMLElement)) {
 		overflows = false;
@@ -44,25 +47,27 @@ const measureBody: Attachment<HTMLElement> = (node) => {
 </script>
 
 <div class="prompt">
-	{#if attachments.length > 0}
-		<div class="attachments">
-			{#each attachments as attachment, index (index)}
-				<AttachmentChip
-					{attachment}
-					onopen={attachment.type === "file" &&
-					attachment.path.startsWith(`${view.root}/`)
-						? () => view.openFile(attachment.path)
-						: undefined}
-				/>
-			{/each}
-		</div>
-	{/if}
-	{#if text !== ""}
+	{#if parts.length > 0}
 		<div
 			class={["body", { clamped: !expanded, overflows }]}
 			{@attach measureBody}
 		>
-			<p>{text}</p>
+			<p>
+				{#each parts as part, index (index)}
+					{#if part.type === "text"}
+						{part.text}
+					{:else}
+						{@const attachment = part.attachment}
+						<AttachmentChip
+							{attachment}
+							onopen={attachment.type === "file" &&
+							attachment.path.startsWith(`${view.root}/`)
+								? () => view.openFile(attachment.path)
+								: undefined}
+						/>
+					{/if}
+				{/each}
+			</p>
 		</div>
 		{#if overflows || expanded}
 			<button
@@ -99,10 +104,10 @@ const measureBody: Attachment<HTMLElement> = (node) => {
 	line-height: var(--leading-prose);
 }
 
-.attachments {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--spacing-1);
+/* A chip sits in the line like a word. */
+p :global(.chip) {
+	padding-block: 0;
+	vertical-align: top;
 }
 
 .body {

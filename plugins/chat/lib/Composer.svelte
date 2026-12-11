@@ -1,7 +1,6 @@
 <script lang="ts">
 import type { ComponentProps } from "svelte";
 import ActivityLine from "./ActivityLine.svelte";
-import AttachmentChip from "./AttachmentChip.svelte";
 import {
 	activityLabel,
 	draftsLabel,
@@ -16,8 +15,8 @@ import QueueStrip from "./QueueStrip.svelte";
 import Suggestions from "./Suggestions.svelte";
 import type { Transcript } from "./transcript.ts";
 
-// Where a prompt is written: its attachments, the text, the options it runs
-// with, and send, which is stop while a turn runs.
+// Where a prompt is written: the text with its attachments in it, the options
+// it runs with, and send, which is stop while a turn runs.
 let {
 	composer,
 	transcript,
@@ -86,30 +85,14 @@ const drafts = $derived(draftsLabel(transcript));
 				<LimitStrip notice={limits.notice} onhide={limits.hide} />
 			{/if}
 			<div class="box">
-				{#if composer.draft.attachments.length > 0}
-					<div class="attachments">
-						{#each composer.draft.attachments as attachment, index (index)}
-							<AttachmentChip
-								{attachment}
-								onremove={() => composer.remove(index)}
-							/>
-						{/each}
-					</div>
-				{/if}
-				<textarea
-					rows="2"
-					placeholder={promptPlaceholder(transcript)}
-					aria-label="Prompt"
-					bind:value={() => composer.draft.text, composer.setText}
-					{@attach composer.input}
-					onfocus={() => composer.focused(true)}
-					onblur={() => composer.focused(false)}
-					onpaste={(event) => {
-						if (composer.paste(event.clipboardData?.files ?? [])) {
-							event.preventDefault();
-						}
-					}}
-				></textarea>
+				<div class="input">
+					{#if composer.draft.text === ""}
+						<span class="placeholder" aria-hidden="true">
+							{promptPlaceholder(transcript)}
+						</span>
+					{/if}
+					<div {@attach composer.input}></div>
+				</div>
 				<ComposerBar
 					{composer}
 					{transcript}
@@ -171,25 +154,19 @@ form {
 	border-color: var(--color-focus);
 }
 
-.attachments {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--spacing-1);
-	padding-inline: var(--spacing-1_5);
+/* The editor draws the prompt; the placeholder lies under its first line. */
+.input {
+	position: relative;
 }
 
-textarea {
-	min-height: calc(var(--leading-tight) * 2);
-	padding-inline: var(--spacing-1_5);
-	field-sizing: content;
-	max-height: calc(var(--spacing-row) * 8);
-	resize: none;
-	background: transparent;
-	color: var(--color-text);
-	outline: none;
-}
-
-textarea::placeholder {
+.placeholder {
+	position: absolute;
+	inset-inline: var(--spacing-1_5);
+	overflow: hidden;
 	color: var(--color-text-muted);
+	line-height: var(--leading-tight);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	pointer-events: none;
 }
 </style>

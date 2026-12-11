@@ -1,3 +1,4 @@
+import { plainPrompt } from "./plain-prompt.ts";
 import type { ConfigOption, Transcript, TranscriptItem } from "./transcript.ts";
 
 // Whether the item waits for the user: a request the agent waits on, or an
@@ -18,7 +19,10 @@ export const openDrafts = (items: readonly TranscriptItem[]): number =>
 export const chatTitle = ({ title, items }: Transcript): string => {
 	if (title !== undefined) return title;
 	const first = items.find((item) => item.kind === "prompt");
-	const line = first?.text.trim().split("\n")[0];
+	const line =
+		first === undefined
+			? undefined
+			: plainPrompt(first.text, first.attachments).trim().split("\n")[0];
 	return line ? line : "New chat";
 };
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Suggestion } from "./composer.svelte.ts";
+import type { Suggestion } from "./suggestions.ts";
 
 // The slash commands and skills that match what is typed, over the composer.
 // Keys move and accept; the list takes no focus, so typing goes on.

@@ -5,7 +5,6 @@ import {
 	mentionsIssue,
 	suggestCommands,
 	suggestFiles,
-	withoutMention,
 } from "../composing.ts";
 
 describe("issue mention", () => {
@@ -45,10 +44,9 @@ describe("file mentions", () => {
 		expect(mentionQuery("@done and more")).toBeUndefined();
 	});
 
-	it("takes the mention out of the draft", () => {
-		expect(withoutMention("look at @comp")).toBe("look at ");
-		expect(withoutMention("@comp")).toBe("");
-		expect(withoutMention("no mention")).toBe("no mention");
+	it("starts after an attachment and stops at one", () => {
+		expect(mentionQuery("\uFFFC@comp")).toBe("comp");
+		expect(mentionQuery("@comp\uFFFC")).toBeUndefined();
 	});
 
 	it("lists the files that match, best first, and at most fifty", () => {
