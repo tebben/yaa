@@ -1,132 +1,224 @@
 // What the review panel lists: which annotations show, in which groups and
-// order, and what its filter says (docs/spec/14-review.md).
+// order, and what the agent is doing with each (docs/spec/14-review.md).
 import {
 	type Annotation,
 	annotationPath,
 	type FindingAxis,
 } from "@yaa/contracts/annotations";
-import { AXES, axisTitle, byWeight } from "@yaa/contracts/review-report";
+import type { ReadingOrderEntry, ReviewView } from "@yaa/contracts/review";
+import { AXES } from "@yaa/contracts/review-report";
 
-export type ListState = "open" | "dismissed" | "resolved" | "published";
-export type ListAuthor = "you" | "agent" | "reviewer";
-export type Grouping = "axis" | "file";
+export type ListAuthor = Annotation["author"]["kind"];
+// The list as findings by what is left to do, or as the changed files in
+// the order to read them.
+export type ListMode = "findings" | "files";
 
+// Empty for every axis, or every author.
 export type ListFilter = {
-	states: ReadonlySet<ListState>;
-	// Empty for every axis, or every author.
 	axes: ReadonlySet<FindingAxis>;
 	authors: ReadonlySet<ListAuthor>;
 };
 
-export const DEFAULT_FILTER: ListFilter = {
-	states: new Set(["open"]),
-	axes: new Set(),
-	authors: new Set(),
+export const NO_FILTER: ListFilter = { axes: new Set(), authors: new Set() };
+
+export const shows = (one: Annotation, { axes, authors }: ListFilter) =>
+	(axes.size === 0 ||
+		(one.finding !== undefined && axes.has(one.finding.axis))) &&
+	(authors.size === 0 || authors.has(one.author.kind));
+
+export const filtered = ({ axes, authors }: ListFilter) =>
+	axes.size > 0 || authors.size > 0;
+
+// Where a finding is with the review's agent, beyond its stored state:
+// waiting for the chat's turn, in the turn that fixes or verifies it, or
+// sent to fix with no turn left that would resolve it. Without a review an
+// annotation sent to the active chat is just that, sent.
+export type AgentStatus =
+	| "queued"
+	| "fixing"
+	| "verifying"
+	| "unconfirmed"
+	| "sent";
+
+export const agentStatus = (
+	one: Annotation,
+	review: Pick<ReviewView, "queued" | "active"> | null,
+): AgentStatus | undefined => {
+	if (review === null) return one.state === "sent" ? "sent" : undefined;
+	const running = review.active?.ids.includes(one.id)
+		? review.active.action
+		: undefined;
+	if (running === "fix") return "fixing";
+	if (running === "verify") return "verifying";
+	if (review.queued.includes(one.id)) return "queued";
+	return one.state === "sent" ? "unconfirmed" : undefined;
 };
 
-export const listState = (one: Annotation): ListState => {
-	if (one.published !== undefined && one.author.kind !== "reviewer") {
-		return "published";
-	}
-	switch (one.state) {
-		case "open":
-		case "sent":
-			return "open";
-		case "dismissed":
-			return "dismissed";
-		case "resolved":
-			return "resolved";
-	}
+// Sent to the host as part of a published review. A reviewer's thread has
+// a link to the host too, and is not this.
+export const isPublished = (one: Annotation) =>
+	one.published !== undefined && one.author.kind !== "reviewer";
+
+export type GroupKey =
+	| "open"
+	| "reviewers"
+	| "resolved"
+	| "dismissed"
+	| "published";
+export const GROUP_KEYS: readonly GroupKey[] = [
+	"open",
+	"reviewers",
+	"resolved",
+	"dismissed",
+	"published",
+];
+export type StateGroup = { key: GroupKey; title: string; items: Annotation[] };
+
+// Findings first, Must before Could, then by axis as the method reports
+// them, then as written.
+const rank = ({ finding }: Annotation) =>
+	finding === undefined
+		? 2 * AXES.length
+		: (finding.weight === "must" ? 0 : AXES.length) +
+			AXES.indexOf(finding.axis);
+const byImportance = (a: Annotation, b: Annotation) =>
+	rank(a) - rank(b) || a.at - b.at;
+
+// By what is left to do: open, with the reviewers' threads apart since a
+// reply there goes to the host, then resolved and dismissed, then what was
+// published to the host, which is the host's from then on. Reviewers and
+// Published show only while they have any; the others always, so their
+// counts do.
+export const stateGroups = (all: readonly Annotation[]): StateGroup[] => {
+	const published = all.filter(isPublished);
+	const annotations = all.filter((one) => !isPublished(one));
+	const open = annotations.filter(
+		(one) => one.state === "open" || one.state === "sent",
+	);
+	const of = (key: GroupKey, title: string, items: Annotation[]) => ({
+		key,
+		title,
+		items: items.toSorted(byImportance),
+	});
+	const reviewers = open.filter((one) => one.author.kind === "reviewer");
+	return [
+		of(
+			"open",
+			"Open",
+			open.filter((one) => one.author.kind !== "reviewer"),
+		),
+		...(reviewers.length === 0
+			? []
+			: [of("reviewers", "Reviewers", reviewers)]),
+		of(
+			"resolved",
+			"Resolved",
+			annotations.filter((one) => one.state === "resolved"),
+		),
+		of(
+			"dismissed",
+			"Dismissed",
+			annotations.filter((one) => one.state === "dismissed"),
+		),
+		...(published.length === 0
+			? []
+			: [of("published", "Published", published)]),
+	];
 };
 
-export const shows = (one: Annotation, filter: ListFilter): boolean =>
-	filter.states.has(listState(one)) &&
-	(filter.axes.size === 0 ||
-		(one.finding !== undefined && filter.axes.has(one.finding.axis))) &&
-	(filter.authors.size === 0 || filter.authors.has(one.author.kind));
-
-const STATE_TITLES: Record<ListState, string> = {
-	open: "Open",
-	dismissed: "Dismissed",
-	resolved: "Resolved",
-	published: "Published",
-};
-const AUTHOR_TITLES: Record<ListAuthor, string> = {
-	you: "you",
-	agent: "the agent",
-	reviewer: "reviewers",
+// A changed file as the list heads it: where it comes in the reading order,
+// and what the agent said of it when it set one.
+export type FileGroup = {
+	key: string;
+	// Undefined for what is on the whole change.
+	path: string | undefined;
+	entry: ReadingOrderEntry | undefined;
+	items: Annotation[];
 };
 
-// What the filter button says shows, such as "Open · everyone".
-export const filterLabel = ({ states, axes, authors }: ListFilter): string => {
-	const which = [...states].map((state) => STATE_TITLES[state]).join(", ");
-	const axesText = [...axes].map((axis) => axisTitle[axis]).join(", ");
-	const who =
-		authors.size === 0
-			? "everyone"
-			: [...authors].map((author) => AUTHOR_TITLES[author]).join(", ");
-	return [which || "Nothing", axesText, who].filter(Boolean).join(" · ");
-};
-
-export type Group = { key: string; title: string; items: Annotation[] };
-
-const NOTES = "Questions and notes";
-const REVIEWERS = "Reviewers";
-
-// By axis, as the method reports, Must first; or by file in the diff's
-// order, by line. What is no finding goes last, the reviewers' apart.
-export const groupAnnotations = (
+// The changed files in the order to read them: the whole change's findings,
+// the agent's reading order, riskiest first, then the files it left out in
+// the diff's order, then annotated files the branch did not change. Each
+// with its annotations by line, done ones included.
+export const fileGroups = (
 	annotations: readonly Annotation[],
-	by: Grouping,
-	fileOrder: readonly string[],
-): Group[] => {
-	if (by === "axis") {
-		const groups: Group[] = AXES.map((axis) => ({
-			key: axis,
-			title: axisTitle[axis],
-			items: annotations
-				.filter((one) => one.finding?.axis === axis)
-				.toSorted(byWeight),
-		}));
-		groups.push(
-			{
-				key: "notes",
-				title: NOTES,
-				items: annotations.filter(
-					(one) => one.finding === undefined && one.author.kind !== "reviewer",
-				),
-			},
-			{
-				key: "reviewers",
-				title: REVIEWERS,
-				items: annotations.filter(
-					(one) => one.finding === undefined && one.author.kind === "reviewer",
-				),
-			},
-		);
-		return groups.filter((group) => group.items.length > 0);
-	}
-	const order = (path: string | undefined) => {
-		if (path === undefined) return -1;
-		const at = fileOrder.indexOf(path);
-		return at === -1 ? fileOrder.length : at;
-	};
+	readingOrder: readonly ReadingOrderEntry[],
+	changed: readonly string[],
+): FileGroup[] => {
 	const line = ({ anchor }: Annotation) =>
 		anchor.scope === "lines" ? anchor.startLine : 0;
+	const on = (path: string | undefined) =>
+		annotations
+			.filter((one) => annotationPath(one) === path)
+			.toSorted((a, b) => line(a) - line(b));
+	const entries = new Map(readingOrder.map((entry) => [entry.path, entry]));
 	const paths = [
-		...new Set(annotations.map((one) => annotationPath(one) ?? "")),
-	].sort(
-		(a, b) =>
-			order(a === "" ? undefined : a) - order(b === "" ? undefined : b) ||
-			a.localeCompare(b),
-	);
-	return paths.map((path) => ({
-		key: path === "" ? "change" : path,
-		title: path === "" ? "Whole change" : path,
-		items: annotations
-			.filter((one) => (annotationPath(one) ?? "") === path)
-			.toSorted((a, b) => line(a) - line(b)),
-	}));
+		...new Set([
+			...entries.keys(),
+			...changed,
+			...annotations.flatMap((one) => annotationPath(one) ?? []),
+		]),
+	];
+	const whole = on(undefined);
+	return [
+		...(whole.length === 0
+			? []
+			: [{ key: "change", path: undefined, entry: undefined, items: whole }]),
+		...paths.map((path) => ({
+			key: path,
+			path,
+			entry: entries.get(path),
+			items: on(path),
+		})),
+	];
+};
+
+// What the foot says the review needs next, when no button says it
+// (docs/spec/14-review.md, The review panel).
+export const nextStep = (
+	annotations: readonly Annotation[],
+	review: Pick<ReviewView, "queued" | "active" | "agent" | "summary">,
+): { text: string; working: boolean; unconfirmed: string[] } => {
+	const count = (total: number, one: string, many = `${one}s`) =>
+		`${total} ${total === 1 ? one : many}`;
+	const unconfirmed = annotations
+		.filter((one) => agentStatus(one, review) === "unconfirmed")
+		.map((one) => one.id);
+	const { active, agent } = review;
+	if (active !== null) {
+		const about = active.ids.length;
+		const doing = {
+			start: "is reviewing",
+			rereview: "is reviewing again",
+			fix: `is fixing ${count(about, "finding")}`,
+			verify: `is verifying ${count(about, "fix", "fixes")}`,
+			ask: "is answering",
+			draftReplies: "is drafting replies",
+		}[active.action];
+		return { text: `${agent} ${doing}`, working: true, unconfirmed };
+	}
+	if (unconfirmed.length > 0) {
+		return {
+			text: `${count(unconfirmed.length, "fix was", "fixes were")} not confirmed`,
+			working: false,
+			unconfirmed,
+		};
+	}
+	const open = annotations.filter(
+		(one) =>
+			one.state === "open" &&
+			one.published === undefined &&
+			one.author.kind !== "reviewer",
+	).length;
+	const text =
+		open > 0
+			? `${count(open, "finding")} to go through`
+			: review.summary === undefined
+				? "No findings yet"
+				: annotations.length === 0
+					? "No findings"
+					: "All findings handled";
+	return { text, working: false, unconfirmed };
 };
 
 // The next unread one after `from` in the list's order, wrapping;

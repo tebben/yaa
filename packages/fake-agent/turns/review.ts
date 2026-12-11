@@ -34,10 +34,26 @@ const changedFiles = ({ prompt, cwd }: TurnContext) => {
 		.filter((path) => path !== "");
 };
 
+const SPEC_TITLE = "The reference's last point is not done";
+
 // Findings on what the branch changed: the first line of its first file,
-// the whole second file and the whole change, one on each axis.
+// the whole second file and the whole change, one on each axis, with the
+// order to read the files in. A review that already has findings, as when
+// it is run again with nothing changed, adds none.
 const findings = (context: TurnContext): ToolCall[] => {
-	const [first, second] = changedFiles(context);
+	if (context.prompt.includes("do not report these again")) {
+		return [
+			{
+				name: "review_set_summary",
+				args: {
+					verdict: "needsDiscussion",
+					text: "Read it all again: nothing new, and what was found still stands.",
+				},
+			},
+		];
+	}
+	const files = changedFiles(context);
+	const [first, second] = files;
 	const firstLine =
 		first === undefined
 			? undefined
@@ -48,7 +64,7 @@ const findings = (context: TurnContext): ToolCall[] => {
 			args: {
 				axis: "spec",
 				weight: "must",
-				title: "The reference's last point is not done",
+				title: SPEC_TITLE,
 				body: "> Each change says what it is for.\n\nThe branch does not say it anywhere yet.",
 			},
 		},
@@ -81,6 +97,23 @@ const findings = (context: TurnContext): ToolCall[] => {
 							title: "Nothing tests this file",
 							body: `No test covers the change to ${second}.`,
 							path: second,
+						},
+					},
+				]),
+		...(files.length === 0
+			? []
+			: [
+					{
+						name: "review_set_reading_order",
+						args: {
+							files: files.toReversed().map((path, index) => ({
+								path,
+								risk: (["high", "medium", "low"] as const)[Math.min(index, 2)],
+								summary:
+									index === 0
+										? "Where the behaviour changes; read this first."
+										: "Follows from the first file.",
+							})),
 						},
 					},
 				]),
@@ -177,29 +210,51 @@ export const reviewFixTurn: TurnScript = {
 	stop: { reason: "end_turn" },
 };
 
-// Verifying fixed findings: re-checks just those findings and marks them
-// resolved with passing evidence.
+// The findings a verification already left open once, by id.
+const doubted = new Set<string>();
+
+// Verifying fixed findings: resolves each with passing evidence, but the
+// spec finding only the second time it is asked, as an agent that finds a
+// fix not whole does.
 export const reviewVerifyTurn: TurnScript = {
 	name: "review-verify",
 	description: "Verify fixed review findings",
-	matches: (prompt) => prompt.startsWith("Verify just these fixed findings"),
+	matches: (prompt) => prompt.startsWith("Verify just these findings"),
 	steps: [
 		{
 			after: 200,
 			tools: ({ prompt }) =>
-				listedIds(prompt).map((id) => ({
-					name: "review_update_finding",
-					args: {
-						id,
-						state: "resolved",
-						note: "Verified after fix.",
-						evidence: {
-							command: "pnpm test",
-							output: "All checks passed.",
-							passed: true,
-						},
-					},
-				})),
+				prompt
+					.split("\n\n")
+					.flatMap((block) => {
+						const [id] = listedIds(block);
+						return id === undefined ? [] : [{ id, block }];
+					})
+					.map(({ id, block }) => {
+						if (block.includes(SPEC_TITLE) && !doubted.has(id)) {
+							doubted.add(id);
+							return {
+								name: "review_reply",
+								args: {
+									id,
+									text: "Not whole yet: the branch still does not say what the change is for.",
+								},
+							};
+						}
+						return {
+							name: "review_update_finding",
+							args: {
+								id,
+								state: "resolved",
+								note: "Verified after fix.",
+								evidence: {
+									command: "pnpm test",
+									output: "All checks passed.",
+									passed: true,
+								},
+							},
+						};
+					}),
 		},
 		say(100, "Verified the fixes."),
 	],

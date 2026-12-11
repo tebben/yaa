@@ -26,6 +26,9 @@ export type TranscriptItem = {
 			attachments: Event<"prompt">["attachments"];
 			// Sent into a turn that was running.
 			steered: boolean;
+			// The review action core sent it for, which the chat shows in place
+			// of the message the agent reads.
+			review: Event<"prompt">["review"];
 	  }
 	| {
 			kind: "message" | "thinking";
@@ -361,6 +364,7 @@ const apply = (draft: Draft, event: AgentEvent) => {
 				text: event.text,
 				attachments: event.attachments,
 				steered: event.steered === true,
+				review: event.review,
 			});
 			// A message sent into a turn starts nothing.
 			if (!draft.running) {

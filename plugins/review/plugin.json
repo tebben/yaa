@@ -16,13 +16,19 @@
 		"commands": [
 			{
 				"id": "review.fix",
-				"title": "Send the selected finding to fix",
+				"title": "Fix the selected finding, with a note on how",
+				"category": "Review",
+				"panel": "review"
+			},
+			{
+				"id": "review.moveBack",
+				"title": "Move the selected finding back to open",
 				"category": "Review",
 				"panel": "review"
 			},
 			{
 				"id": "review.sendAll",
-				"title": "Send the open findings and notes to fix",
+				"title": "Fix all open findings and notes…",
 				"category": "Review",
 				"panel": "review",
 				"reveal": true
@@ -77,7 +83,7 @@
 			},
 			{
 				"id": "review.group",
-				"title": "Group findings by axis or by file",
+				"title": "List findings, or the files to read",
 				"category": "Review",
 				"panel": "review"
 			},
@@ -254,14 +260,22 @@
 			{
 				"menu": "review.annotation",
 				"command": "review.fix",
-				"title": "Fix",
+				"title": "Fix…",
+				"when": "review.open",
+				"group": "act"
+			},
+			{
+				"menu": "review.annotation",
+				"command": "review.moveBack",
+				"title": "Move back to open",
+				"when": "review.sent",
 				"group": "act"
 			},
 			{
 				"menu": "review.annotation",
 				"command": "review.apply",
 				"title": "Apply suggested change",
-				"when": "review.suggestion",
+				"when": "review.suggestion && review.open",
 				"group": "act"
 			},
 			{
@@ -281,7 +295,7 @@
 				"menu": "review.annotation",
 				"command": "review.resolve",
 				"title": "Resolve",
-				"when": "!review.resolved",
+				"when": "review.open",
 				"group": "edit"
 			},
 			{
@@ -295,7 +309,7 @@
 				"menu": "review.annotation",
 				"command": "review.dismiss",
 				"title": "Dismiss",
-				"when": "!review.yours && !review.dismissed",
+				"when": "!review.yours && review.open",
 				"group": "edit"
 			},
 			{

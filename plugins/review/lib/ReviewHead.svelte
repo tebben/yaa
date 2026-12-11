@@ -2,15 +2,15 @@
 import FileText from "@lucide/svelte/icons/file-text";
 import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
 import MessageSquare from "@lucide/svelte/icons/message-square";
-import X from "@lucide/svelte/icons/x";
 import { referenceTitle, verdictTitle } from "@yaa/contracts/review-report";
 import { Icon, IconButton } from "@yaa/ui";
 import type { ReviewPanelController } from "./review-panel.svelte.ts";
 
-// What the review is of and against, whose change it is, the base, and
-// compact status/count badges (the full summary lives in the editor report).
+// What the review is of and whose, the verdict with the start of the
+// summary, and what it was checked against. The whole summary is the report.
 let { panel }: { panel: ReviewPanelController } = $props();
 const review = $derived(panel.review);
+const files = $derived(panel.changedFiles);
 </script>
 
 {#if review}
@@ -22,12 +22,13 @@ const review = $derived(panel.review);
 					#{review.request.number} {review.request.title}
 				</span>
 			{:else}
-				<span class="title">This branch</span>
+				<span class="title">Review of this branch</span>
 			{/if}
 			<IconButton
 				size="row"
 				icon={FileText}
-				label="Open review report"
+				label="Open the review's report"
+				shortcut={panel.keysFor("review.report")}
 				onclick={panel.openReport}
 			/>
 			<IconButton
@@ -37,17 +38,17 @@ const review = $derived(panel.review);
 				onclick={panel.openChat}
 			/>
 		</div>
-		<div class="line facts">
-			<span>
-				{review.own
-					? "Your branch"
-					: `${review.request?.author ?? "Someone"}'s ${review.request?.term ?? "request"}`}
-			</span>
-			<span class="mono">
-				{review.base.target}@{review.base.commit.slice(0, 7)} → HEAD
-			</span>
-		</div>
-		<div class="line badges">
+		<p
+			class="facts"
+			title={`${review.base.target} at ${review.base.commit.slice(0, 7)}`}
+		>
+			{review.own
+				? "Your branch"
+				: `${review.request?.author ?? "Someone"}'s ${review.request?.term ?? "request"}`}
+			· {files} {files === 1 ? "file" : "files"} against {review.base.target}
+			· by {review.agent}
+		</p>
+		<div class="line verdicts">
 			{#if review.summary}
 				<span class={["pill", review.summary.verdict]}>
 					{verdictTitle[review.summary.verdict]}
@@ -55,41 +56,30 @@ const review = $derived(panel.review);
 			{:else}
 				<span class="pill running">Reviewing…</span>
 			{/if}
-			{#if panel.mustCount > 0}
-				<span class="pill must">{panel.mustCount} must</span>
-			{/if}
-			{#if panel.couldCount > 0}
-				<span class="pill">{panel.couldCount} could</span>
-			{/if}
-			{#if panel.resolvedCount > 0}
-				<span class="pill resolved">{panel.resolvedCount} resolved</span>
-			{/if}
 			{#if review.secondOpinion}
-				<span class="pill">
-					2nd: {review.secondOpinion.agent}
-					{#if review.secondOpinion.summary}
-						· {verdictTitle[review.secondOpinion.summary.verdict]}
-					{/if}
+				<span
+					class={["pill", review.secondOpinion.summary?.verdict ?? "running"]}
+				>
+					{review.secondOpinion.agent}:
+					{review.secondOpinion.summary
+						? verdictTitle[review.secondOpinion.summary.verdict]
+						: "reviewing…"}
 				</span>
 			{/if}
-			{#if review.waiting > 0}
-				<span class="pill running">{review.waiting} queued</span>
-			{/if}
 		</div>
-		{#each review.actions as action (action.id)}
-			<div class="line facts">
-				<span>Queued: {action.label}</span>
-				<IconButton
-					icon={X}
-					size="row"
-					label={`Cancel ${action.label}`}
-					onclick={() => panel.cancelQueued(action.id)}
-				/>
-			</div>
-		{/each}
-		<p class="reference">
+		{#if review.summary}
+			<button
+				type="button"
+				class="summary"
+				title="Open the review's report"
+				onclick={panel.openReport}
+			>
+				{review.summary.text}
+			</button>
+		{/if}
+		<p class="facts">
 			{#if review.references.length > 0}
-				Against {review.references.map(referenceTitle).join(", ")}
+				Checked against {review.references.map(referenceTitle).join(", ")}
 			{:else if review.summary?.found}
 				Spec: {review.summary.found}, found by the agent
 			{:else}
@@ -103,7 +93,7 @@ const review = $derived(panel.review);
 .head {
 	display: flex;
 	flex-direction: column;
-	gap: var(--spacing-1);
+	gap: var(--spacing-1_5);
 	padding: var(--spacing-3);
 	border-bottom: 1px solid var(--color-border);
 }
@@ -126,19 +116,14 @@ const review = $derived(panel.review);
 }
 
 .facts {
-	flex-wrap: wrap;
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
 }
 
-.mono {
-	font-family: var(--font-mono);
-}
-
-.badges {
+.verdicts {
 	flex-wrap: wrap;
 	gap: var(--spacing-1_5);
-	margin-top: var(--spacing-0_5);
 	font-size: var(--text-xs);
 }
 
@@ -150,13 +135,11 @@ const review = $derived(panel.review);
 	color: var(--color-text-soft);
 }
 
-.pill.needsChanges,
-.pill.must {
+.pill.needsChanges {
 	color: var(--color-state-error);
 }
 
-.pill.looksGood,
-.pill.resolved {
+.pill.looksGood {
 	color: var(--color-state-done);
 }
 
@@ -168,8 +151,27 @@ const review = $derived(panel.review);
 	color: var(--color-state-running);
 }
 
-.reference {
-	color: var(--color-text-muted);
-	font-size: var(--text-xs);
+.summary {
+	display: -webkit-box;
+	overflow: hidden;
+	border-radius: var(--radius-control);
+	color: var(--color-text-soft);
+	font-size: var(--text-sm);
+	line-height: var(--leading-base);
+	text-align: left;
+	outline-color: var(--color-focus);
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+.summary:hover,
+.summary:focus-visible {
+	color: var(--color-text);
+}
+
+.summary:focus-visible {
+	outline-style: solid;
+	outline-width: 1px;
 }
 </style>

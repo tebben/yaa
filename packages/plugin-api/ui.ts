@@ -515,7 +515,8 @@ export type PanelAnnotations = {
 	// active chat. The new annotation's id.
 	ask(draft: AnnotationDraft): Promise<string>;
 	// The annotation the worktree's views have selected: the review panel
-	// and the editor follow each other. `ask` opens its reply field.
+	// and the editor follow each other. `compose` opens its note field, to
+	// ask about it or to say how to fix it.
 	select(selection: AnnotationSelection): void;
 	watchSelected(
 		listener: (selection: AnnotationSelection | undefined) => void,
@@ -524,7 +525,7 @@ export type PanelAnnotations = {
 
 export type AnnotationSelection = {
 	id: string;
-	ask: boolean;
+	compose?: "ask" | "fix";
 	// Shows it in the editor too, opening its diff.
 	reveal: boolean;
 };

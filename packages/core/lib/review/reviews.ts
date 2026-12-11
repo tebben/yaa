@@ -467,6 +467,8 @@ export const createReviews = ({
 				askMessage(one, question),
 				[annotationId],
 				"Ask about finding",
+				"ask",
+				question,
 			);
 		},
 

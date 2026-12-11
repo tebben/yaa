@@ -4,8 +4,8 @@ import ToolTitle from "./ToolTitle.svelte";
 import type { TranscriptItem } from "./transcript.ts";
 import type { TranscriptView } from "./transcript-view.svelte.ts";
 
-// What a tool call is, as far as the agent says: a skill by its name, an MCP
-// tool beside its server, a search by its query, a command; anything else by
+// What a tool call is, as far as the agent says: a skill by its name, a
+// review tool by what it did to which finding, an MCP tool beside its server, a search by its query, a command; anything else by
 // the agent's own title, with the file it works on as a link.
 let {
 	item,
@@ -22,6 +22,17 @@ const face = $derived(toolFace(item));
 
 {#if face.type === "skill"}
 	Skill <strong>{face.name}</strong>
+{:else if face.type === "review"}
+	{@const { verb, subject, finding } = face.call}
+	<span class="tag">review</span>
+	{verb}
+	{#if finding !== undefined}
+		<button type="button" onclick={() => view.openFinding(finding)}>
+			{view.findingTitle(finding) ?? subject}
+		</button>
+	{:else if subject !== undefined}
+		<strong>{subject}</strong>
+	{/if}
 {:else if face.type === "mcp"}
 	<span class="tag">{face.server}</span>
 	{face.tool}
@@ -43,6 +54,16 @@ const face = $derived(toolFace(item));
 strong {
 	color: var(--color-text);
 	font-weight: var(--font-weight-medium);
+}
+
+button {
+	color: var(--color-text);
+	font-weight: var(--font-weight-medium);
+	outline-color: var(--color-focus);
+}
+
+button:hover {
+	text-decoration: underline;
 }
 
 code {
