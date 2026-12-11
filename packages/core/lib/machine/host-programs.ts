@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { basename, extname } from "node:path";
-import type { Machine, MachineEnv } from "./machine.ts";
+import type { MachineEnv } from "./machine.ts";
+import type { SshMachine } from "./ssh-machine.ts";
 
 // How long a program a plugin runs on a host gets, when it does not say.
 const TIMEOUT_MS = 10_000;
@@ -8,9 +9,10 @@ const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
 // What the PATH is printed after: a profile may print lines of its own.
 const MARK = "yaa-path:";
 
-type Host = Pick<Machine, "run" | "start" | "files" | "shell" | "home"> & {
-	host: string;
-};
+type Host = Pick<
+	SshMachine,
+	"run" | "start" | "files" | "shell" | "home" | "host" | "connect"
+>;
 
 export type HostRunOptions = {
 	cwd?: string | undefined;
@@ -24,7 +26,7 @@ export type HostRunOptions = {
 // user's login shell, as a terminal there has it, since ssh gives a command
 // a shorter one that mostly lacks what the user installed.
 export type HostPrograms = {
-	// The PATH of the user's login shell there.
+	// The PATH of the user's interactive login shell there, asked once.
 	path(): Promise<string>;
 	// The path of a program on that PATH, or undefined when there is none.
 	find(name: string): Promise<string | undefined>;
@@ -52,42 +54,12 @@ export const createHostPrograms = (
 	// A file of this machine.
 	read: (path: string) => Promise<Buffer | undefined>,
 ): HostPrograms => {
-	let loginPath: Promise<string> | undefined;
-	const path = () => {
-		const asked = machine
-			.run(machine.shell, ["-lc", `printf '\\n${MARK}%s\\n' "$PATH"`])
-			.then(({ stdout }) => {
-				const line = stdout
-					.toString()
-					.split("\n")
-					.findLast((text) => text.startsWith(MARK));
-				if (line === undefined) {
-					throw new Error(`${machine.host} did not say its PATH`);
-				}
-				return line.slice(MARK.length);
-			});
-		loginPath ??= asked;
-		// Asked again after a failure, such as a connection that is gone.
-		asked.catch(() => {
-			if (loginPath === asked) loginPath = undefined;
-		});
-		return loginPath;
-	};
-
-	const find = async (name: string) => {
-		const { code, stdout } = await machine.run(
-			"sh",
-			["-c", 'command -v -- "$1"', "sh", name],
-			{ env: { PATH: await path() } },
-		);
-		const found = stdout.toString().trim();
-		return code === 0 && found.startsWith("/") ? found : undefined;
-	};
-
-	const run: HostPrograms["run"] = async (program, args, options = {}) => {
+	// Runs a program to its end, with the variables given on top of the
+	// host's own.
+	const execute: HostPrograms["run"] = async (program, args, options = {}) => {
 		const child = machine.start(program, args, {
 			...(options.cwd === undefined ? {} : { cwd: options.cwd }),
-			env: { PATH: await path(), ...options.env },
+			...(options.env === undefined ? {} : { env: options.env }),
 		});
 		let size = 0;
 		let problem: string | undefined;
@@ -119,6 +91,50 @@ export const createHostPrograms = (
 			stderr: Buffer.concat(err).toString(),
 		};
 	};
+
+	// Runs the user's shell as a login and interactive one, which reads every
+	// startup file that may add to PATH, as a terminal there does. The shell
+	// is the host's only once connected.
+	const askPath = async () => {
+		await machine.connect();
+		const { stdout } = await execute(
+			machine.shell,
+			["-ilc", `printf '\\n${MARK}%s\\n' "$PATH"`],
+			{},
+		);
+		const line = stdout.split("\n").findLast((text) => text.startsWith(MARK));
+		if (line === undefined) {
+			throw new Error(`${machine.host} did not say its PATH`);
+		}
+		return line.slice(MARK.length);
+	};
+	let loginPath: Promise<string> | undefined;
+	const path = () => {
+		if (loginPath !== undefined) return loginPath;
+		const asked = askPath();
+		loginPath = asked;
+		// Asked again after a failure, such as a connection that is gone.
+		asked.catch(() => {
+			if (loginPath === asked) loginPath = undefined;
+		});
+		return asked;
+	};
+
+	const find = async (name: string) => {
+		const { code, stdout } = await machine.run(
+			"sh",
+			["-c", 'command -v -- "$1"', "sh", name],
+			{ env: { PATH: await path() } },
+		);
+		const found = stdout.toString().trim();
+		return code === 0 && found.startsWith("/") ? found : undefined;
+	};
+
+	const run: HostPrograms["run"] = async (program, args, options = {}) =>
+		execute(program, args, {
+			...options,
+			env: { PATH: await path(), ...options.env },
+		});
 
 	// A copy per content, so each version of yaa finds its own.
 	const placed = async (script: string) => {
