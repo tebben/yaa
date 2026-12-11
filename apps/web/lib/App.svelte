@@ -15,6 +15,7 @@ import {
 	setPluginPanels,
 } from "./plugins/index.ts";
 import { ArchiveOrDelete, ProjectMenu } from "./projects/index.ts";
+import { SceneHost } from "./scenes/index.ts";
 import type { SectionItem } from "./sections/index.ts";
 import { SettingsMenu, SettingsScreen } from "./settings/index.ts";
 import {
@@ -233,6 +234,7 @@ const sectionShortcut = (section: SectionItem) =>
 			</Footer>
 		</div>
 		<div class="hidden" aria-hidden="true" bind:this={sectionPark}></div>
+		<SceneHost scenes={workbench.scenes} />
 		<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
 		<OverlayHost {overlays} />
 		<Switcher switcher={workbench.switcher} />

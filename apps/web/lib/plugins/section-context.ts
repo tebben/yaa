@@ -18,6 +18,7 @@ import {
 	createTracking,
 } from "./plugin-backend.ts";
 import type { SectionSlots } from "./plugin-sections.ts";
+import { createPluginStorage } from "./plugin-storage.ts";
 import { createViewConnectors } from "./view-connectors.ts";
 
 export const SECTION_SCOPE = "__section__";
@@ -113,22 +114,7 @@ export const createSectionContext = ({
 			track(lists.register(SECTION_SCOPE, sectionId, navigation)),
 		pick,
 		settings: createPluginSettings(settings, plugin, track),
-		storage: {
-			async get(key) {
-				const { value } = await client.request("plugins.storageGet", {
-					plugin,
-					key,
-				});
-				return value === null ? undefined : JSON.parse(value);
-			},
-			async set(key, value) {
-				await client.request("plugins.storageSet", {
-					plugin,
-					key,
-					value: value === undefined ? null : JSON.stringify(value),
-				});
-			},
-		},
+		storage: createPluginStorage(client, plugin),
 		projects: {
 			watch: (listener) => track(projects.watch(listener)),
 			openWorktree: projects.openWorktree,

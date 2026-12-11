@@ -109,7 +109,7 @@ export type PluginBackendClient<P extends ProtocolDefinition> = Pick<
 };
 
 // A widget that takes the keyboard for itself.
-export type CapturingWidget = "terminal" | "editor";
+export type CapturingWidget = "terminal" | "editor" | "game";
 
 // A box on screen, in the window's CSS pixels.
 export type JumpRect = {
@@ -930,6 +930,33 @@ export type OverlayContext = ViewContext & {
 
 export type OverlayProps = { overlay: OverlayContext };
 
+// What stands on screen for a scene to walk on, in the window's CSS pixels:
+// the panels of the grid, and the floor, the top of the footer.
+export type SceneSurfaces = {
+	readonly panels: readonly JumpRect[];
+	readonly floor: number;
+};
+
+// What one scene gets (docs/decisions/0123-yap-and-scenes.md). It is mounted
+// when its command reveals it and destroyed when closed, and stays open
+// across worktrees and sections. Clicks pass through it except on elements
+// that set `pointer-events: auto`.
+export type SceneContext = Pick<
+	PluginViewContext,
+	"backend" | "commands" | "settings"
+> & {
+	readonly storage: PluginStorage;
+	// Calls `listener` with the surfaces at once and after each change, such
+	// as a resize or a panel moved.
+	watchSurfaces(listener: (surfaces: SceneSurfaces) => void): Disposable;
+	// Marks an element as a game that takes the keyboard while focused: only
+	// the `keyboard.gameAppKeys` setting's keys reach commands.
+	readonly captureKeys: Attachment<HTMLElement>;
+	close(): void;
+};
+
+export type SceneProps = { scene: SceneContext };
+
 // JSON values the plugin keeps app-wide, outside any worktree.
 export type PluginStorage = {
 	get(key: string): Promise<unknown>;
@@ -1029,4 +1056,6 @@ export type PluginUi = {
 	sections?: Record<string, Component<SectionProps>>;
 	// The same for footer items, keyed by item id.
 	footerItems?: Record<string, Component<FooterItemProps>>;
+	// The same for scenes, keyed by scene id.
+	scenes?: Record<string, Component<SceneProps>>;
 };

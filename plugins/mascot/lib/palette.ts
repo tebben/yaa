@@ -1,0 +1,67 @@
+// Yap's art palette, which is the plugin's own as an image's would be
+// (docs/decisions/0123-yap-and-scenes.md), and the theme tone each mood
+// glows in.
+import type { Mood } from "./eyes.ts";
+import type { Material } from "./forms.ts";
+import { mix, type Rgb } from "./math.ts";
+
+const rgb = (hex: string): Rgb => [
+	Number.parseInt(hex.slice(1, 3), 16),
+	Number.parseInt(hex.slice(3, 5), 16),
+	Number.parseInt(hex.slice(5, 7), 16),
+];
+
+// The outline around Yap and between hard materials.
+export const INK = rgb("#05060b");
+export const EYE = rgb("#eefcff");
+
+// The Drop's body from dark to light, dimmed a little so the glow stands out.
+const BODY = ["#0f2a3a", "#184460", "#24688e", "#48a0c8"].map((hex) => {
+	const colour = rgb(hex);
+	return mix(
+		[colour[0] * 0.35, colour[1] * 0.35, colour[2] * 0.35],
+		colour,
+		0.45,
+	);
+});
+
+const shade = (index: number): Rgb => BODY[index] ?? INK;
+
+// Dark, middle and light, for the materials that do not glow.
+export const SHADES: Readonly<
+	Record<
+		Exclude<Material, "eye" | "eyeHi" | "band" | "tip">,
+		readonly [Rgb, Rgb, Rgb]
+	>
+> = {
+	goo: [shade(0), shade(1), shade(2)],
+	limb: [mix(shade(0), INK, 0.4), shade(0), shade(1)],
+	rim: [shade(1), shade(2), shade(3)],
+	shine: [shade(3), shade(3), mix(shade(3), [255, 255, 255], 0.25)],
+	void: [rgb("#020306"), rgb("#030409"), rgb("#06070e")],
+	metal: [rgb("#414b63"), rgb("#8892ac"), rgb("#dbe2ef")],
+	bronze: [rgb("#5e3b1c"), rgb("#a8743a"), rgb("#e9bb6c")],
+	bronzeHi: [rgb("#a8743a"), rgb("#e9bb6c"), rgb("#fff1c8")],
+	bone: [rgb("#77654a"), rgb("#cbb992"), rgb("#f5ebd2")],
+	beard: [rgb("#5a2a12"), rgb("#a45626"), rgb("#e48f4c")],
+	beardHi: [rgb("#a45626"), rgb("#e48f4c"), rgb("#ffc18a")],
+	wood: [rgb("#2f1d0e"), rgb("#5a391f"), rgb("#8a5c35")],
+};
+
+// Splats and drops, in the body's colours.
+export const GOO_DARK = shade(0);
+export const GOO_MIDDLE = shade(1);
+export const GOO_LIGHT = shade(2);
+export const DUST = rgb("#6e788c");
+
+// The theme's CSS variable each mood glows in.
+export const MOOD_TONES: Readonly<Record<Mood, string>> = {
+	idle: "--color-tone-blue",
+	happy: "--color-tone-green",
+	angry: "--color-tone-red",
+	sad: "--color-tone-neutral",
+	working: "--color-tone-orange",
+	dizzy: "--color-tone-purple",
+};
+
+export const STAR = rgb("#ffd76a");

@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import {
+	HALF_WIDTH,
+	type Input,
+	type MoveEvent,
+	mover,
+	NO_INPUT,
+	step,
+	TUNE,
+	type World,
+} from "../engine.ts";
+
+const STEP = 1 / 60;
+
+const world: World = {
+	width: 300,
+	floor: 200,
+	platforms: [{ x1: 100, x2: 160, y: 170 }],
+};
+
+const run = (
+	m: ReturnType<typeof mover>,
+	frames: number,
+	input: (frame: number) => Partial<Input> = () => ({}),
+) => {
+	const events: MoveEvent[] = [];
+	let top = m.y;
+	for (let frame = 0; frame < frames; frame++) {
+		events.push(...step(m, { ...NO_INPUT, ...input(frame) }, world, STEP));
+		top = Math.min(top, m.y);
+	}
+	return { events, top };
+};
+
+describe("the controller", () => {
+	it("keeps a Yap standing still on whole pixels, without landing again", () => {
+		const m = mover(40, world.floor);
+		const { events } = run(m, 240);
+		expect([m.x, m.y, m.rx, m.ry]).toEqual([40, 200, 0, 0]);
+		expect(events.filter((e) => e.kind === "land" && e.speed >= 60)).toEqual(
+			[],
+		);
+	});
+
+	it("jumps higher the longer jump is held", () => {
+		const held = run(mover(40, world.floor), 90, (f) => ({
+			jumpPressed: f === 0,
+			jumpHeld: true,
+		}));
+		const tapped = run(mover(40, world.floor), 90, (f) => ({
+			jumpPressed: f === 0,
+			jumpHeld: f === 0,
+		}));
+		const reach =
+			TUNE.jumpSpeed * TUNE.varJump + TUNE.jumpSpeed ** 2 / (2 * TUNE.gravity);
+		expect(world.floor - held.top).toBeGreaterThan(reach - 6);
+		expect(world.floor - held.top).toBeLessThan(reach + 6);
+		expect(tapped.top).toBeGreaterThan(held.top);
+	});
+
+	it("jumps once more in the air, and again only after landing", () => {
+		const m = mover(40, world.floor);
+		const press = new Set([0, 20, 30]);
+		const { events } = run(m, 120, (f) => ({
+			jumpPressed: press.has(f),
+			jumpHeld: press.has(f),
+		}));
+		expect(events.filter((e) => e.kind === "jump")).toHaveLength(1);
+		expect(events.filter((e) => e.kind === "airJump")).toHaveLength(1);
+		expect(m.grounded).toBe(true);
+		expect(m.airJumps).toBe(1);
+	});
+
+	it("dashes the way Yap faces, and once in the air until it lands", () => {
+		const m = mover(40, world.floor);
+		const { events } = run(m, 30, (f) => ({ dashPressed: f === 0 }));
+		const dash = events.find((e) => e.kind === "dash");
+		expect(dash).toEqual({ kind: "dash", x: 1, y: 0 });
+		expect(m.x - 40).toBeGreaterThan(TUNE.dashSpeed * TUNE.dashTime * 0.8);
+		const air = mover(40, world.floor);
+		const airborne = run(air, 21, (f) => ({
+			jumpPressed: f === 0,
+			jumpHeld: true,
+			dashPressed: f === 8 || f === 20,
+		}));
+		expect(air.grounded).toBe(false);
+		expect(airborne.events.filter((e) => e.kind === "dash")).toHaveLength(1);
+		const landed = run(air, 90, (f) => ({ dashPressed: f === 89 }));
+		expect(landed.events.filter((e) => e.kind === "dash")).toHaveLength(1);
+	});
+
+	it("dashes in eight directions at the same speed", () => {
+		const m = mover(40, world.floor);
+		const events = step(
+			m,
+			{ ...NO_INPUT, x: 1, y: -1, dashPressed: true },
+			world,
+			STEP,
+		);
+		const [dash] = events;
+		expect(dash?.kind).toBe("dash");
+		expect(m.vx).toBeCloseTo(-m.vy);
+		expect(Math.hypot(m.vx, m.vy)).toBeCloseTo(TUNE.dashSpeed);
+	});
+
+	it("jumps up through a panel and lands on its top", () => {
+		const m = mover(130, world.floor);
+		run(m, 120, (f) => ({ jumpPressed: f === 0, jumpHeld: true }));
+		expect([m.y, m.grounded]).toEqual([170, true]);
+	});
+
+	it("drops through a panel to the floor", () => {
+		const m = mover(130, 170);
+		run(m, 2);
+		expect(m.grounded).toBe(true);
+		run(m, 60, (f) => ({ dropPressed: f === 0 }));
+		expect(m.y).toBe(world.floor);
+	});
+
+	it("stops exactly at the window's side", () => {
+		const m = mover(250, world.floor);
+		const { events } = run(m, 120, () => ({ x: 1 }));
+		expect(m.x).toBe(world.width - HALF_WIDTH);
+		expect(events.some((e) => e.kind === "wall")).toBe(true);
+	});
+});

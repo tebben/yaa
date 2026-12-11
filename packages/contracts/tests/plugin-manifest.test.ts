@@ -42,6 +42,7 @@ describe("plugin manifest schema", () => {
 				overlays: [],
 				sections: [],
 				footerItems: [],
+				scenes: [],
 				providers: [],
 				connectors: [],
 			},
@@ -85,7 +86,7 @@ describe("plugin manifest schema", () => {
 		).toEqual([]);
 	});
 
-	it("lets only a panel's, overlay's or section's command reveal it", () => {
+	it("lets only a view's command reveal it", () => {
 		const reveal = (command: object) => ({
 			...hello,
 			contributes: {
@@ -96,7 +97,7 @@ describe("plugin manifest schema", () => {
 		});
 		expect(messages(reveal({ panel: "hello", reveal: true }))).toEqual([]);
 		expect(messages(reveal({ reveal: true }))).toEqual([
-			"Only a panel's, overlay's or section's command can reveal it",
+			"Only a panel's, overlay's, section's or scene's command can reveal it",
 		]);
 	});
 
@@ -161,7 +162,40 @@ describe("plugin manifest schema", () => {
 		]);
 		expect(
 			messages(command({ overlay: "hello.search", panel: "hello" })),
-		).toEqual(["A command runs in one of a panel, an overlay or a section"]);
+		).toEqual([
+			"A command runs in one of a panel, an overlay, a section or a scene",
+		]);
+	});
+
+	it("accepts a scene with commands that run in it", () => {
+		const yap = (
+			fields: object,
+			scenes: object[] = [{ id: "hello.yap", title: "Yap" }],
+		) => ({
+			...hello,
+			main: undefined,
+			contributes: {
+				scenes,
+				commands: [{ id: "hello.show", title: "Show", ...fields }],
+			},
+		});
+		expect(messages(yap({ scene: "hello.yap", reveal: true }))).toEqual([]);
+		expect(messages(yap({ scene: "hello.gone" }))).toEqual([
+			"Expected a scene this plugin contributes",
+		]);
+		expect(
+			messages(yap({ scene: "hello.yap" }, [{ id: "yap", title: "Yap" }])),
+		).toEqual([
+			"Expected hello or hello.<name>",
+			"Expected a scene this plugin contributes",
+		]);
+		expect(
+			messages({
+				...yap({ scene: "hello.yap" }),
+				ui: undefined,
+				styles: undefined,
+			}),
+		).toEqual(["Scenes need a UI module"]);
 	});
 
 	it("accepts a section with commands that run in it", () => {
@@ -246,7 +280,9 @@ describe("plugin manifest schema", () => {
 					],
 				},
 			}),
-		).toEqual(["A command runs in one of a panel, an overlay or a section"]);
+		).toEqual([
+			"A command runs in one of a panel, an overlay, a section or a scene",
+		]);
 	});
 
 	it("rejects ids, versions and fields it does not know", () => {

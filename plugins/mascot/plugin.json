@@ -1,0 +1,60 @@
+{
+	"id": "mascot",
+	"version": "0.1.0",
+	"ui": "dist/ui.js",
+	"styles": "dist/ui.css",
+	"contributes": {
+		"scenes": [{ "id": "mascot", "title": "Yap" }],
+		"commands": [
+			{
+				"id": "mascot.show",
+				"title": "Show Yap",
+				"category": "Yap",
+				"scene": "mascot",
+				"reveal": true
+			},
+			{
+				"id": "mascot.hide",
+				"title": "Hide Yap",
+				"category": "Yap",
+				"scene": "mascot"
+			},
+			{
+				"id": "mascot.control",
+				"title": "Play as Yap",
+				"category": "Yap",
+				"scene": "mascot",
+				"reveal": true
+			},
+			{
+				"id": "mascot.drop",
+				"title": "Turn Yap back into a drop",
+				"category": "Yap",
+				"scene": "mascot"
+			},
+			{
+				"id": "mascot.dino",
+				"title": "Turn Yap into a dino",
+				"category": "Yap",
+				"scene": "mascot"
+			},
+			{
+				"id": "mascot.viking",
+				"title": "Turn Yap into a viking",
+				"category": "Yap",
+				"scene": "mascot"
+			}
+		],
+		"keyGroups": [
+			{ "key": "leader y", "title": "Yap", "icon": "icon.svg", "tone": "cyan" }
+		],
+		"keybindings": [
+			{ "key": "leader y y", "command": "mascot.show" },
+			{ "key": "leader y h", "command": "mascot.hide" },
+			{ "key": "leader y c", "command": "mascot.control" },
+			{ "key": "leader y b", "command": "mascot.drop" },
+			{ "key": "leader y d", "command": "mascot.dino" },
+			{ "key": "leader y v", "command": "mascot.viking" }
+		]
+	}
+}

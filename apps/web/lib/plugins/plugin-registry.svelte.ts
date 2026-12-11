@@ -36,6 +36,7 @@ const CONTRIBUTED = {
 	overlay: "overlay",
 	section: "section",
 	footerItem: "footer item",
+	scene: "scene",
 } as const;
 export type Contributed = keyof typeof CONTRIBUTED;
 
@@ -103,6 +104,7 @@ export const createPluginRegistry = ({
 		overlay: new Map(),
 		section: new Map(),
 		footerItem: new Map(),
+		scene: new Map(),
 	};
 	// The panel kind that opens files: the first a plugin declares.
 	let opener: string | undefined;
@@ -138,6 +140,7 @@ export const createPluginRegistry = ({
 			for (const { id } of contributes.footerItems) {
 				owners.footerItem.set(id, plugin);
 			}
+			for (const { id } of contributes.scenes) owners.scene.set(id, plugin);
 		}
 		const items = current().flatMap(
 			({ contributes }) => contributes.footerItems,

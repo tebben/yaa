@@ -71,8 +71,11 @@ const pluginCommand = z.strictObject({
 	// A command of one of the plugin's sections, in place of `panel` and
 	// `overlay`: it runs in that section's UI, while that section is active.
 	section: z.string().exactOptional(),
-	// Opens the panel, overlay or section first when it is not open, so the
-	// command can run from elsewhere.
+	// A command of one of the plugin's scenes, in place of the others: it runs
+	// in that scene's UI, while the scene is open.
+	scene: z.string().exactOptional(),
+	// Opens the panel, overlay, section or scene first when it is not open, so
+	// the command can run from elsewhere.
 	reveal: z.boolean().exactOptional(),
 });
 
@@ -143,6 +146,13 @@ const pluginPanel = z.strictObject({
 // A view over the whole window, such as a search popup, opened by a command
 // of its own.
 const pluginOverlay = z.strictObject({
+	id: z.string(),
+	title: z.string().min(1),
+});
+
+// A view over the whole window that lets clicks through, such as a mascot,
+// opened by a command of its own (docs/decisions/0123-yap-and-scenes.md).
+const pluginScene = z.strictObject({
 	id: z.string(),
 	title: z.string().min(1),
 });
@@ -261,6 +271,7 @@ const contributions = z.strictObject({
 	overlays: z.array(pluginOverlay).default([]),
 	sections: z.array(pluginSection).default([]),
 	footerItems: z.array(pluginFooterItem).default([]),
+	scenes: z.array(pluginScene).default([]),
 	providers: z.array(pluginProvider).default([]),
 	connectors: z.array(pluginConnector).default([]),
 	settings: pluginSettings.exactOptional(),
@@ -268,6 +279,19 @@ const contributions = z.strictObject({
 
 const ownId = (plugin: string, id: string) =>
 	id === plugin || id.startsWith(`${plugin}.`);
+
+// Whether a command runs in the backend, in the plugin host, rather than in
+// one of the plugin's views.
+export const runsInBackend = ({
+	panel,
+	overlay,
+	section,
+	scene,
+}: z.infer<typeof pluginCommand>): boolean =>
+	panel === undefined &&
+	overlay === undefined &&
+	section === undefined &&
+	scene === undefined;
 
 export const pluginManifest = z
 	.strictObject({
@@ -301,6 +325,7 @@ export const pluginManifest = z
 			overlays,
 			sections,
 			footerItems,
+			scenes,
 			providers,
 			connectors,
 		} = manifest.contributes;
@@ -362,6 +387,15 @@ export const pluginManifest = z
 				issue(path, `Footer item ${id} is listed twice`);
 			}
 			footerItemIds.add(id);
+		});
+		const sceneIds = new Set<string>();
+		scenes.forEach(({ id }, index) => {
+			const path = ["contributes", "scenes", index, "id"];
+			if (!ownId(manifest.id, id)) {
+				issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
+			}
+			if (sceneIds.has(id)) issue(path, `Scene ${id} is listed twice`);
+			sceneIds.add(id);
 		});
 		const providerIds = new Set<string>();
 		providers.forEach(({ id }, index) => {
@@ -452,18 +486,16 @@ export const pluginManifest = z
 				}
 			}
 		});
-		// A command that runs in a panel, an overlay or a section aside from the
-		// backend.
-		const backend = ({ panel, overlay, section }: PluginCommand) =>
-			panel === undefined && overlay === undefined && section === undefined;
 		keybindings.forEach(({ command, global }, index) => {
 			if (
 				global !== undefined &&
-				commands.some((listed) => listed.id === command && backend(listed))
+				commands.some(
+					(listed) => listed.id === command && runsInBackend(listed),
+				)
 			) {
 				issue(
 					["contributes", "keybindings", index, "global"],
-					"Only a panel's, overlay's or section's command has keys bound to it",
+					"Only a panel's, overlay's, section's or scene's command has keys bound to it",
 				);
 			}
 			if (!commandIds.has(command)) {
@@ -482,26 +514,28 @@ export const pluginManifest = z
 			}
 		});
 		commands.forEach((command, index) => {
-			const { panel, overlay, section, title, reveal } = command;
+			const { panel, overlay, section, scene, title, reveal } = command;
 			const path = (field: string) => ["contributes", "commands", index, field];
-			if (backend(command)) {
+			if (runsInBackend(command)) {
 				if (reveal !== undefined) {
 					issue(
 						path("reveal"),
-						"Only a panel's, overlay's or section's command can reveal it",
+						"Only a panel's, overlay's, section's or scene's command can reveal it",
 					);
 				}
 				if (title === undefined) {
 					issue(path("title"), "A backend command needs a title");
 				}
 			}
-			if (
-				[panel, overlay, section].filter((value) => value !== undefined)
-					.length > 1
-			) {
+			const views = { panel, overlay, section, scene };
+			const named = Object.entries(views).filter(
+				([, value]) => value !== undefined,
+			);
+			const second = named[1];
+			if (second !== undefined) {
 				issue(
-					path(overlay !== undefined ? "overlay" : "section"),
-					"A command runs in one of a panel, an overlay or a section",
+					path(second[0]),
+					"A command runs in one of a panel, an overlay, a section or a scene",
 				);
 			}
 			if (panel !== undefined && !panelIds.has(panel)) {
@@ -517,8 +551,11 @@ export const pluginManifest = z
 			if (section !== undefined && !sectionIds.has(section)) {
 				issue(path("section"), "Expected a section this plugin contributes");
 			}
+			if (scene !== undefined && !sceneIds.has(scene)) {
+				issue(path("scene"), "Expected a scene this plugin contributes");
+			}
 		});
-		if (commands.some(backend) && manifest.main === undefined) {
+		if (commands.some(runsInBackend) && manifest.main === undefined) {
 			issue(["main"], "Commands need a backend module");
 		}
 		if (providers.length > 0 && manifest.main === undefined) {
@@ -542,6 +579,9 @@ export const pluginManifest = z
 		if (footerItems.length > 0 && manifest.ui === undefined) {
 			issue(["ui"], "Footer items need a UI module");
 		}
+		if (scenes.length > 0 && manifest.ui === undefined) {
+			issue(["ui"], "Scenes need a UI module");
+		}
 		if (manifest.styles !== undefined && manifest.ui === undefined) {
 			issue(["styles"], "Styles belong to a UI module");
 		}
@@ -554,6 +594,7 @@ export type MenuItem = z.infer<typeof menuItem>;
 export type PluginPanel = z.infer<typeof pluginPanel>;
 export type PanelScope = z.infer<typeof panelScope>;
 export type PluginOverlay = z.infer<typeof pluginOverlay>;
+export type PluginScene = z.infer<typeof pluginScene>;
 export type PluginSection = z.infer<typeof pluginSection>;
 export type SectionPlacement = z.infer<typeof sectionPlacement>;
 export type PluginProvider = z.infer<typeof pluginProvider>;
