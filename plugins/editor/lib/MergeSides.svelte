@@ -8,12 +8,10 @@ import { mergePane, type PaneSide } from "./merge-pane.svelte.ts";
 // them, when asked for, what both started from.
 let {
 	merge,
-	worktree,
 	settings,
 	jumpText,
 }: {
 	merge: Merge;
-	worktree: string;
 	settings: () => EditorSettings;
 	jumpText: PanelContext["jumpText"];
 } = $props();
@@ -37,7 +35,7 @@ const panes = $derived<PaneSide[]>(
 					{#key texts[side]}
 						<div
 							class="code"
-							{@attach mergePane(merge, side, { worktree, settings, jumpText })}
+							{@attach mergePane(merge, side, { settings, jumpText })}
 						></div>
 					{/key}
 				{/if}

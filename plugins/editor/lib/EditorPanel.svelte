@@ -22,11 +22,10 @@ const unreadable = {
 	missing: "This file no longer exists.",
 } as const;
 const reason = $derived(editor.active?.document?.unreadable);
-const hasText = $derived(editor.active?.document?.model !== undefined);
+const hasText = $derived(editor.active?.document?.text !== undefined);
 const kind = $derived(editor.active?.target.kind);
 // The file's text shows when it is edited, and when its conflicts are
 // settled in it.
-const codeMirror = $derived(editor.engine === "codemirror");
 const showsText = $derived(
 	hasText &&
 		((kind === "file" && !editor.read.current) ||
@@ -55,32 +54,17 @@ const showsText = $derived(
 	{#if kind === "merge"}
 		<MergePane {editor} keysFor={context.commands.keysFor} />
 	{/if}
-	{#if codeMirror && editor.codeMirror.problem}
-		<p class="note problem">{editor.codeMirror.problem}</p>
-	{/if}
-	<!-- Settling conflicts stays with Monaco, whichever engine is chosen. -->
-	{#if !codeMirror || kind === "merge"}
+	<div
+		class={["code", { hidden: !showsText, result: kind === "merge" }]}
+		{@attach editor.view.attach}
+		{@attach editor.menu.code}
+	></div>
+	{#if kind === "diff" || kind === "commit" || kind === "branch"}
 		<div
-			class={["code", { hidden: !showsText, result: kind === "merge" }]}
-			{@attach editor.view.attach}
+			class="code"
+			{@attach editor.diffView.attach}
 			{@attach editor.menu.code}
 		></div>
-	{:else}
-		<div
-			class={["code", { hidden: !showsText }]}
-			{@attach editor.codeMirror.attachFile}
-		></div>
-	{/if}
-	{#if kind === "diff" || kind === "commit" || kind === "branch"}
-		{#if codeMirror}
-			<div class="code diff" {@attach editor.codeMirror.attachDiff}></div>
-		{:else}
-			<div
-				class="code"
-				{@attach editor.diffView.attach}
-				{@attach editor.menu.code}
-			></div>
-		{/if}
 		{#if editor.diffProblem}
 			<p class="note">{editor.diffProblem}</p>
 		{/if}
@@ -131,56 +115,6 @@ const showsText = $derived(
 /* The merged text gets more room than the sides above it. */
 .code.result {
 	flex: 3;
-}
-
-.code :global(.text) {
-	flex: 1;
-	min-height: 0;
-}
-
-/* Monaco puts the cursor line's number at the gutter's left edge; it lines
-   up with the relative numbers instead, set apart by its brighter colour. */
-.code :global(.line-numbers .relative-current-line-number) {
-	text-align: right;
-}
-
-/* CodeMirror's merge view scrolls its two sides as one. */
-.code.diff :global(.cm-mergeView) {
-	flex: 1;
-	min-height: 0;
-	overflow: auto;
-}
-
-.code :global(.vim) {
-	padding: var(--spacing-1) var(--spacing-3);
-	border-top: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
-	background: var(--color-panel-header);
-	color: var(--color-text-muted);
-	font-family: var(--font-mono);
-	font-size: var(--text-xs);
-	line-height: var(--leading-tight);
-}
-
-.code :global(.vim > span:first-child:not(:empty)) {
-	display: inline-block;
-	margin-right: var(--spacing-2);
-	padding: 0 var(--spacing-1_5);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-chip);
-	background: var(--color-raised);
-	color: var(--color-text-soft);
-	font-size: var(--text-2xs);
-	font-weight: var(--font-weight-medium);
-	letter-spacing: 0.03em;
-	line-height: 1.5;
-}
-
-.code :global(.vim input) {
-	border: none;
-	outline: none;
-	background: transparent;
-	color: var(--color-text);
-	font: inherit;
 }
 
 .hidden {

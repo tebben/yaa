@@ -1,29 +1,28 @@
+import type { Text } from "@codemirror/state";
 import type { FileContent } from "@yaa/contracts/worktree-files";
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import type { editor } from "monaco-editor/editor";
-import { tick } from "svelte";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { diskChange } from "./disk.ts";
-import { createModel, updateText } from "./monaco.svelte.ts";
 import type { Draft } from "./stored.ts";
+import { createTextDoc, type TextDoc } from "./text-doc.svelte.ts";
 
 // How long typing has to pause before unsaved text is stored.
 const DRAFT_DELAY_MS = 300;
 
-// One open file. Without a model there is no text to show, and `unreadable`
+// One open file. Without a text there is nothing to show, and `unreadable`
 // says why.
 export type Document = {
-	model: editor.ITextModel | undefined;
+	text: TextDoc | undefined;
 	unreadable: "binary" | "tooLarge" | "missing" | undefined;
 	// Where the disk stands against the text: `changed` under unsaved text,
 	// or `deleted`.
 	disk: "same" | "changed" | "deleted" | "new";
 };
 
-// What the controller knows of a model beside what it shows: the version on
-// disk its text was made from, and the model's version id when it matched,
-// -1 when it never did.
-type Source = { version: string | null; saved: number };
+// What the controller knows of a text beside what it shows: the version on
+// disk it was made from, and the text when it matched, undefined when it
+// never did. Undoing back to that text leaves nothing unsaved.
+type Source = { version: string | null; saved: Text | undefined };
 
 type DocumentsOptions = {
 	panel: PanelContext;
@@ -35,14 +34,11 @@ type DocumentsOptions = {
 // The files the editor holds: their text, what is unsaved, and keeping them
 // in step with the disk.
 export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
-	const worktree = panel.worktree.id;
 	const documents = new SvelteMap<string, Document>();
 	const dirty = new SvelteSet<string>();
 	const sources = new Map<string, Source>();
-	// Unsaved text of files without a model: as restored, until they load.
+	// Unsaved text of files without a text: as restored, until they load.
 	const drafts = new Map<string, Draft>();
-	// Set while the controller itself changes a model's text.
-	let applying = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	// One thing touches the disk at a time, so a read cannot see a write of
@@ -54,16 +50,14 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		return result;
 	};
 
-	const textOf = (model: editor.ITextModel) => model.getValue(undefined, true);
-
 	const unsaved = (): Draft[] => [
 		...drafts.values(),
 		...[...dirty].flatMap((path) => {
-			const model = documents.get(path)?.model;
+			const text = documents.get(path)?.text;
 			const source = sources.get(path);
-			return model === undefined || source === undefined
+			return text === undefined || source === undefined
 				? []
-				: [{ path, text: textOf(model), version: source.version }];
+				: [{ path, text: text.value(), version: source.version }];
 		}),
 	];
 
@@ -95,7 +89,7 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		if (document === undefined) return;
 		const next = { ...document, ...change };
 		if (
-			next.model !== document.model ||
+			next.text !== document.text ||
 			next.unreadable !== document.unreadable ||
 			next.disk !== document.disk
 		) {
@@ -103,65 +97,56 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		}
 	};
 
-	// A model of the text; `version` and `matches` say whether it is what the
+	// The file's text; `version` and `matches` say whether it is what the
 	// disk has.
 	const hold = (
 		path: string,
-		text: string,
+		value: string,
 		version: string | null,
 		matches: boolean,
 	) => {
-		const model = createModel(worktree, path, text);
-		const source = {
+		const text = createTextDoc(path, value);
+		const source: Source = {
 			version,
-			saved: matches ? model.getAlternativeVersionId() : -1,
+			saved: matches ? text.text : undefined,
 		};
 		sources.set(path, source);
-		model.onDidChangeContent(() => {
-			if (applying) return;
-			setDirty(path, model.getAlternativeVersionId() !== source.saved);
+		text.onChange((_changes, origin) => {
+			// The controller's own changes, which have no origin, are the disk's.
+			if (origin === undefined) return;
+			setDirty(path, source.saved?.eq(text.text) !== true);
 			edited(path);
 		});
-		documents.set(path, { model, unreadable: undefined, disk: "same" });
+		documents.set(path, { text, unreadable: undefined, disk: "same" });
 	};
 
-	// Makes `text` the model's, as an edit that can be undone, and what matches
+	// Makes `value` the text, as an edit that can be undone, and what matches
 	// the disk at `version`.
 	const replace = (
 		path: string,
-		model: editor.ITextModel,
+		text: TextDoc,
 		source: Source,
-		text: string,
+		value: string,
 		version: string | null,
 	) => {
-		applying = true;
-		try {
-			updateText(model, text);
-		} finally {
-			applying = false;
-		}
+		text.set(value);
 		source.version = version;
-		source.saved = model.getAlternativeVersionId();
+		source.saved = text.text;
 		setDirty(path, false);
 	};
 
-	// Takes the disk's text into the model.
+	// Takes the disk's text.
 	const reload = (
 		path: string,
-		model: editor.ITextModel,
+		text: TextDoc,
 		source: Source,
 		disk: Extract<FileContent, { kind: "text" }>,
 	) => {
-		replace(path, model, source, disk.text, disk.version);
+		replace(path, text, source, disk.text, disk.version);
 		set(path, { disk: "same" });
 	};
 
 	const read = (path: string) => panel.files.read(path);
-
-	// Reactive consumers detach from the old document before its text goes.
-	const release = (model: editor.ITextModel | undefined) => {
-		if (model !== undefined) void tick().then(() => model.dispose());
-	};
 
 	// Brings one file in step with the disk: loads it if it has no text yet.
 	const refresh = async (path: string) => {
@@ -170,9 +155,9 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		const disk = await read(path);
 		// Closed while this was reading.
 		if (documents.get(path) === undefined) return;
-		const { model } = documents.get(path) ?? document;
+		const { text } = documents.get(path) ?? document;
 		const source = sources.get(path);
-		if (model === undefined || source === undefined) {
+		if (text === undefined || source === undefined) {
 			const draft = drafts.get(path);
 			if (draft !== undefined) {
 				drafts.delete(path);
@@ -192,15 +177,14 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 			disk,
 		);
 		if (change === "reload" && disk.kind === "text") {
-			reload(path, model, source, disk);
+			reload(path, text, source, disk);
 		} else if (change === "unreadable" && disk.kind !== "text") {
 			sources.delete(path);
 			documents.set(path, {
-				model: undefined,
+				text: undefined,
 				unreadable: disk.kind,
 				disk: "same",
 			});
-			release(model);
 		} else if (change === "conflict") set(path, { disk: "changed" });
 		else if (change === "deleted") set(path, { disk: "deleted" });
 		else set(path, { disk: source.version === null ? "new" : "same" });
@@ -209,15 +193,15 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 	const write = async (path: string, overwrite: boolean) => {
 		const document = documents.get(path);
 		const source = sources.get(path);
-		const model = document?.model;
-		if (model === undefined || source === undefined) return false;
+		const text = document?.text;
+		if (text === undefined || source === undefined) return false;
 		const deleted = document?.disk === "deleted" || document?.disk === "new";
 		if (!dirty.has(path) && !deleted && !overwrite) return true;
 		// Typing during the write leaves the file unsaved.
-		const saving = model.getAlternativeVersionId();
-		const text = textOf(model);
+		const saving = text.text;
+		const value = text.value();
 		const send = (version: string | null) =>
-			panel.files.write(path, text, version);
+			panel.files.write(path, value, version);
 		let result = await send(deleted ? null : source.version);
 		if (result.kind === "changed" && overwrite) {
 			result = await send(result.version);
@@ -229,17 +213,15 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		source.version = result.version;
 		source.saved = saving;
 		set(path, { disk: "same" });
-		setDirty(path, model.getAlternativeVersionId() !== saving);
+		setDirty(path, !saving.eq(text.text));
 		return true;
 	};
 
 	const discard = (path: string) => {
-		const model = documents.get(path)?.model;
 		documents.delete(path);
 		sources.delete(path);
 		drafts.delete(path);
 		setDirty(path, false);
-		release(model);
 	};
 
 	return {
@@ -261,7 +243,7 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		open(path: string): Promise<void> {
 			if (!documents.has(path)) {
 				documents.set(path, {
-					model: undefined,
+					text: undefined,
 					unreadable: undefined,
 					disk: "same",
 				});
@@ -278,10 +260,10 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 			} else if (
 				document?.disk === "deleted" &&
 				!dirty.has(path) &&
-				document.model !== undefined &&
+				document.text !== undefined &&
 				source !== undefined
 			) {
-				replace(path, document.model, source, "", null);
+				replace(path, document.text, source, "", null);
 			} else return;
 			set(path, { disk: "new" });
 		},
@@ -304,11 +286,10 @@ export const createDocuments = ({ panel, edited, fail }: DocumentsOptions) => {
 		},
 		// Forgets the file, unsaved text and all.
 		discard,
-		// Stores what is waiting and lets the models go.
+		// Stores what is waiting and lets the texts go.
 		dispose() {
 			flush();
-			for (const { model } of documents.values()) release(model);
-			// A read still under way finds its file gone and makes no model.
+			// A read still under way finds its file gone and makes no text.
 			documents.clear();
 		},
 	};

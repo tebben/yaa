@@ -1,7 +1,7 @@
 import * as z from "zod";
 
-// What monaco-vim's adapter keeps of the keys typed so far. It has no API or
-// type for this, so this reads its state
+// What vim's adapter keeps of the keys typed so far. @replit/codemirror-vim
+// has no API or type for this, so this reads its state
 // (docs/decisions/0031-editor-vim-keys.md).
 const vimAdapter = z.object({
 	state: z.object({

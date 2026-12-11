@@ -1,174 +1,280 @@
-import type { OpenDocument, PanelContext } from "@yaa/plugin-api/ui";
-import { editor } from "monaco-editor/editor";
-import type { VimAdapterInstance } from "monaco-vim";
+import {
+	MergeView,
+	originalDocChangeEffect,
+	unifiedMergeView,
+} from "@codemirror/merge";
+import { EditorState, type Extension } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import type { PanelContext } from "@yaa/plugin-api/ui";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import {
+	codeExtensions,
+	follow,
+	goTo,
+	host,
+	settingsEffects,
+	takesText,
+	useVimSettings,
+} from "./code-editor.svelte.ts";
+import { alignSides, sideGaps } from "./diff-align.svelte.ts";
+import type { DiffTexts } from "./diff-texts.svelte.ts";
 import { editorJumpText } from "./editor-jump-text.svelte.ts";
 import type { EditorSettings } from "./editor-options.ts";
+import type { GoTo } from "./file-view.svelte.ts";
 import {
-	applyTheme,
-	menuOnShiftF10,
-	remeasureFonts,
-	settingsOptions,
-} from "./monaco.svelte.ts";
-import { diffScrollbarOptions } from "./scrollbar.svelte.ts";
-import {
-	attachVim,
-	editorTakesText,
-	setEscapeChord,
-	type VimHost,
-} from "./vim.svelte.ts";
+	diffChanges,
+	drawTicks,
+	scrollMarks,
+	tickOf,
+} from "./scroll-marks.svelte.ts";
+import type { VimHost } from "./vim.svelte.ts";
 
 // The diff on screen: the tab it is for, and its two texts.
-type Shown = {
-	key: string;
-	original: editor.ITextModel;
-	modified: editor.ITextModel;
-	readOnly: boolean;
+type Shown = Pick<DiffTexts, "key" | "original" | "modified" | "readOnly">;
+
+// The editors a diff is drawn with: one for each side, or one for both when
+// there is no room for two.
+type Drawn = {
+	shown: Shown;
+	unified: boolean;
+	original: EditorView | undefined;
+	modified: EditorView;
+	destroy(): void;
 };
 
-type Side = {
-	editor: editor.IStandaloneCodeEditor;
-	status: HTMLElement;
-	vim?: VimAdapterInstance | undefined;
-};
+// Under this width a diff shows its two sides as one text.
+const UNIFIED_BELOW_PX = 720;
 
-type GoTo = { at?: OpenDocument["at"]; focus?: boolean | undefined };
+// Names for the sides' editors, whichever way the diff is drawn.
+const oldSide = EditorView.editorAttributes.of({ class: "yaa-diff-old" });
+const newSide = EditorView.editorAttributes.of({ class: "yaa-diff-new" });
 
+// The two sides scroll as one, so neither keeps lines at its own top or has
+// room under its last line.
+const sideSettings = (settings: EditorSettings): EditorSettings => ({
+	...settings,
+	"editor.stickyScroll": false,
+	"editor.scrollBeyondLastLine": false,
+});
+
+// The panel's diff: two texts side by side, the old one read-only, or as one
+// text when the panel is narrow. `extra` is what each side's editor has
+// beside what every editor has.
 export const createDiffView = (
 	vimHost: VimHost,
 	{ captureKeys, jumpText }: Pick<PanelContext, "captureKeys" | "jumpText">,
+	extra: { original(): Extension; modified(): Extension },
 ) => {
-	let view = $state.raw<editor.IStandaloneDiffEditor>();
+	let element: HTMLElement | undefined;
+	let drawn = $state.raw<Drawn>();
 	let settings: EditorSettings | undefined;
-	// Each side's editor with its own vim keys and status line, of which the
-	// one for the side last focused shows.
-	let sides: Side[] = [];
-	let focused: Side | undefined;
 	let wanted: Shown | undefined;
+	let narrow = false;
 	// Where to go in a diff once it shows.
 	let going: (GoTo & { key: string }) | undefined;
+
+	const views = () =>
+		drawn === undefined
+			? []
+			: [drawn.original, drawn.modified].filter((view) => view !== undefined);
+
 	const arrive = () => {
-		if (going === undefined || going.key !== wanted?.key || !view?.getModel()) {
-			return;
-		}
+		if (going === undefined || drawn === undefined) return;
+		if (going.key !== drawn.shown.key) return;
 		const { at, focus = true } = going;
 		going = undefined;
 		const side =
-			at?.side === "old" ? view.getOriginalEditor() : view.getModifiedEditor();
-		if (at !== undefined) {
-			const { line, column = 1, length = 0 } = at;
-			const range = {
-				startLineNumber: line,
-				startColumn: column,
-				endLineNumber: line,
-				endColumn: column + length,
-			};
-			side.setSelection(range);
-			view.layout();
-			side.revealRangeInCenter(range);
-		}
+			at?.side === "old" && drawn.original !== undefined
+				? drawn.original
+				: drawn.modified;
+		if (at !== undefined) goTo(side, at);
 		if (focus) side.focus();
 	};
-	const showStatus = () => {
-		for (const side of sides) {
-			side.status.hidden = side.vim === undefined || side !== focused;
-		}
-	};
-	// Vim moves through a read-only side too, where it changes nothing.
-	const useVim = () => {
-		if (settings !== undefined) {
-			setEscapeChord(
-				settings["keyboard.vimEscape"],
-				settings["keyboard.vimEscapeTimeout"],
+
+	const sideBySide = (
+		parent: HTMLElement,
+		shown: Shown,
+		look: EditorSettings,
+	): Drawn => {
+		const strip = document.createElement("div");
+		strip.className = "yaa-scroll-marks";
+		let frame = 0;
+		const mark = (view: EditorView) => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(() =>
+				drawTicks(
+					strip,
+					diffChanges(view.state).map((change) => tickOf(view, change)),
+				),
 			);
-		}
-		for (const side of sides) {
-			if (settings?.["keyboard.vim"] === true) {
-				side.vim ??= attachVim(side.editor, side.status, vimHost);
-			} else leaveVim(side);
-		}
-		showStatus();
-	};
-	const leaveVim = (side: Side) => {
-		side.vim?.dispose();
-		side.vim = undefined;
-	};
-	const configure = (next: EditorSettings) => {
-		applyTheme();
-		view?.updateOptions({
-			...settingsOptions(next),
-			readOnly: wanted?.readOnly ?? true,
-		});
-		useVim();
-		remeasureFonts();
-	};
-	return {
-		// The diff's two editors, once it is on the page.
-		get original(): editor.ICodeEditor | undefined {
-			return view?.getOriginalEditor();
-		},
-		get modified(): editor.ICodeEditor | undefined {
-			return view?.getModifiedEditor();
-		},
-		attach: ((element: HTMLElement) =>
-			untrack(() => {
-				if (settings === undefined)
-					throw new Error("The editor renders before its settings");
-				const text = document.createElement("div");
-				text.className = "text";
-				const statuses = [0, 1].map(() => {
-					const status = document.createElement("div");
-					status.className = "vim";
-					return status;
-				});
-				// Monaco and the vim status lines take the keys typed in them.
-				const released = captureKeys("editor", () => {
-					const side = sides.find((one) => one.editor.hasTextFocus());
-					return editorTakesText(side?.editor, side?.vim);
-				})(element);
-				const unread = jumpText(() =>
-					editorJumpText(sides.map((side) => side.editor)),
-				)(element);
-				element.replaceChildren(text, ...statuses);
-				const created = editor.createDiffEditor(text, {
-					...diffScrollbarOptions(),
-					automaticLayout: true,
+		};
+		// Both sides are told of once they are made.
+		let aligned: ReturnType<typeof alignSides> | undefined;
+		const level = [
+			sideGaps,
+			EditorView.updateListener.of((update) => {
+				if (
+					update.docChanged ||
+					update.geometryChanged ||
+					update.transactions.some(({ effects }) => effects.length > 0)
+				) {
+					aligned?.schedule();
+				}
+			}),
+		];
+		const merge = new MergeView({
+			parent,
+			a: {
+				doc: shown.original.text,
+				extensions: codeExtensions(shown.original, sideSettings(look), {
 					readOnly: true,
-					// Where annotations are marked and added.
-					glyphMargin: true,
-					// The panel's own context menu shows in place of Monaco's.
-					contextmenu: false,
+					extra: [oldSide, extra.original(), level],
+				}),
+			},
+			b: {
+				doc: shown.modified.text,
+				extensions: codeExtensions(shown.modified, sideSettings(look), {
+					readOnly: shown.readOnly,
+					extra: [
+						newSide,
+						extra.modified(),
+						level,
+						EditorView.updateListener.of((update) => {
+							if (update.docChanged || update.geometryChanged) {
+								mark(update.view);
+							}
+						}),
+					],
+				}),
+			},
+			gutter: true,
+		});
+		parent.append(strip);
+		mark(merge.b);
+		aligned = alignSides(merge.a, merge.b);
+		aligned.schedule();
+		const following = [
+			follow(host(merge.a, vimHost), shown.original),
+			follow(host(merge.b, vimHost), shown.modified),
+		];
+		return {
+			shown,
+			unified: false,
+			original: merge.a,
+			modified: merge.b,
+			destroy() {
+				cancelAnimationFrame(frame);
+				aligned?.destroy();
+				for (const one of following) one.dispose();
+				merge.destroy();
+				strip.remove();
+			},
+		};
+	};
+
+	const unified = (
+		parent: HTMLElement,
+		shown: Shown,
+		look: EditorSettings,
+	): Drawn => {
+		const view = host(
+			new EditorView({
+				parent,
+				state: EditorState.create({
+					doc: shown.modified.text,
+					extensions: codeExtensions(shown.modified, look, {
+						readOnly: shown.readOnly,
+						extra: [
+							newSide,
+							extra.modified(),
+							scrollMarks,
+							unifiedMergeView({
+								original: shown.original.text,
+								mergeControls: false,
+							}),
+						],
+					}),
+				}),
+			}),
+			vimHost,
+		);
+		const following = follow(view, shown.modified);
+		const original = shown.original.onChange((changes) =>
+			view.dispatch({ effects: originalDocChangeEffect(view.state, changes) }),
+		);
+		return {
+			shown,
+			unified: true,
+			original: undefined,
+			modified: view,
+			destroy() {
+				following.dispose();
+				original.dispose();
+				view.destroy();
+			},
+		};
+	};
+
+	// Draws the diff wanted, unless it is the one drawn.
+	const draw = () => {
+		const parent = element;
+		if (parent === undefined || settings === undefined) return;
+		const current = untrack(() => drawn);
+		if (
+			current !== undefined &&
+			wanted !== undefined &&
+			current.unified === narrow &&
+			current.shown.key === wanted.key &&
+			current.shown.original === wanted.original &&
+			current.shown.modified === wanted.modified &&
+			current.shown.readOnly === wanted.readOnly
+		) {
+			arrive();
+			return;
+		}
+		current?.destroy();
+		drawn =
+			wanted === undefined
+				? undefined
+				: (narrow ? unified : sideBySide)(parent, wanted, settings);
+		arrive();
+	};
+
+	return {
+		// The diff's editors, once it is on the page. A diff drawn as one text
+		// has no editor for its old side.
+		get original(): EditorView | undefined {
+			return drawn?.original;
+		},
+		get modified(): EditorView | undefined {
+			return drawn?.modified;
+		},
+		attach: ((node: HTMLElement) =>
+			untrack(() => {
+				element = node;
+				node.classList.add("yaa-diff");
+				narrow = node.clientWidth < UNIFIED_BELOW_PX;
+				// The editors and vim's status lines take the keys typed in them.
+				const released = captureKeys("editor", () =>
+					takesText(views().find((view) => view.hasFocus)),
+				)(node);
+				const unread = jumpText(() => editorJumpText(views()))(node);
+				const resized = new ResizeObserver(() => {
+					// Hidden, it has no width to go by.
+					if (node.clientWidth === 0) return;
+					const next = node.clientWidth < UNIFIED_BELOW_PX;
+					if (next === narrow) return;
+					narrow = next;
+					draw();
 				});
-				view = created;
-				menuOnShiftF10(created.getOriginalEditor());
-				menuOnShiftF10(created.getModifiedEditor());
-				sides = [created.getOriginalEditor(), created.getModifiedEditor()].map(
-					(side, index) => {
-						const status = statuses[index];
-						if (status === undefined) throw new Error("A side has no status");
-						return { editor: side, status };
-					},
-				);
-				focused = sides[1];
-				for (const side of sides) {
-					side.editor.onDidFocusEditorText(() => {
-						focused = side;
-						showStatus();
-					});
-				}
-				configure(settings);
-				if (wanted !== undefined) {
-					created.setModel(wanted);
-					created.updateOptions({ readOnly: wanted.readOnly });
-				}
-				arrive();
+				resized.observe(node);
+				draw();
 				return () => {
-					sides.forEach(leaveVim);
-					sides = [];
-					focused = undefined;
-					created.dispose();
-					view = undefined;
+					resized.disconnect();
+					untrack(() => drawn)?.destroy();
+					drawn = undefined;
+					element = undefined;
 					going = undefined;
 					if (typeof released === "function") released();
 					if (typeof unread === "function") unread();
@@ -176,17 +282,17 @@ export const createDiffView = (
 			})) satisfies Attachment<HTMLElement>,
 		configure(next: EditorSettings) {
 			settings = next;
-			if (view !== undefined) configure(next);
+			useVimSettings(next);
+			const current = untrack(() => drawn);
+			if (current === undefined) return;
+			const look = current.unified ? next : sideSettings(next);
+			for (const view of [current.original, current.modified]) {
+				view?.dispatch({ effects: settingsEffects(look, view.state) });
+			}
 		},
-		display(models: typeof wanted) {
-			// Another diff starts vim afresh, so none opens in a mode that types.
-			if (models?.key !== wanted?.key) sides.forEach(leaveVim);
-			wanted = models;
-			if (view === undefined) return;
-			view.setModel(models ?? null);
-			view.updateOptions({ readOnly: models?.readOnly ?? true });
-			useVim();
-			arrive();
+		display(texts: Shown | undefined) {
+			wanted = texts;
+			draw();
 		},
 		// Goes to the diff of the tab `key`, to the place in it if one is
 		// given, and focuses it unless told not to; now or once it shows.

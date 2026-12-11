@@ -41,10 +41,7 @@ export const useAnnotations = async (page: Connection, repo: string) => {
 	const file = join(repo, "src", "greeting.ts");
 	const line = "export const hi = 3;\n";
 	await waitFor(page, editorShows("hi"));
-	await clickElement(
-		page,
-		`(${DOCK}).querySelector(".monaco-editor .view-line")`,
-	);
+	await clickElement(page, `(${DOCK}).querySelector(".cm-editor .cm-line")`);
 	await press(page, {
 		key: "A",
 		code: "KeyA",
@@ -74,12 +71,12 @@ export const useAnnotations = async (page: Connection, repo: string) => {
 	await clickElement(page, diffRow);
 	await waitFor(
 		page,
-		`[...(${DOCK}).querySelectorAll(".monaco-diff-editor .modified .view-lines")].some((line) => line.textContent.includes("restored"))`,
+		`[...(${DOCK}).querySelectorAll(".yaa-diff .yaa-diff-new .cm-content")].some((line) => line.textContent.includes("restored"))`,
 	);
 	await press(page, ENTER);
 	await waitFor(
 		page,
-		`document.activeElement?.closest(".monaco-diff-editor .modified")`,
+		`document.activeElement?.closest(".yaa-diff .yaa-diff-new")`,
 	);
 	await press(page, {
 		key: "A",
@@ -92,7 +89,7 @@ export const useAnnotations = async (page: Connection, repo: string) => {
 	await press(page, { ...ENTER, modifiers: CTRL });
 	await waitFor(
 		page,
-		`(${DOCK}).querySelector(".monaco-diff-editor .yaa-annotation")?.textContent.includes("Keep the original text")`,
+		`(${DOCK}).querySelector(".yaa-diff .yaa-annotation")?.textContent.includes("Keep the original text")`,
 	);
 
 	await press(page, OPEN_PALETTE);

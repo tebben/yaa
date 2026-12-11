@@ -25,7 +25,7 @@ const view = (name: string) =>
 const shows = (name: string) =>
 	`${view(name)}?.getAttribute("aria-current") === "true"`;
 // The editor's text, wherever its panel is.
-const EDITOR = `(${DOCK}).querySelector('.monaco-editor')`;
+const EDITOR = `(${DOCK}).querySelector('.cm-editor')`;
 const heading = (text: string) =>
 	`[...document.querySelectorAll("h2")].some((h) => h.offsetParent !== null && h.textContent.trim() === "${text}")`;
 

@@ -5,8 +5,8 @@ const artifacts = `${artifactScheme}:`;
 // The renderer's CSP. Scripts only from the app itself and its plugin
 // folders, which also serve plugin styles and icons. Inline styles are
 // allowed because Svelte transitions, dockview's sashes and Vite's dev CSS
-// set them; scripts are the part that matters. Plugins start workers from
-// blob URLs of their own code, and their CSS may carry fonts as data URLs.
+// set them; scripts are the part that matters. A plugin's CSS may carry fonts
+// as data URLs.
 // Artifacts show as images, videos and frames, and their text is read. In
 // dev mode, connect-src also allows the Vite dev server's HMR socket, and
 // nothing else.
@@ -24,7 +24,6 @@ export const contentSecurityPolicy = (devServerUrl: string | undefined) => {
 		`media-src ${artifacts}`,
 		`frame-src ${artifacts}`,
 		"font-src 'self' data:",
-		"worker-src blob:",
 		`connect-src ${connect.join(" ")}`,
 		"object-src 'none'",
 		"base-uri 'none'",

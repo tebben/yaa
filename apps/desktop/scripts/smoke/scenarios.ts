@@ -171,7 +171,7 @@ const switching: Scenario = {
 		await quickOpen(page, "greeting", "greeting.ts");
 		await waitFor(
 			page,
-			`${editorShows("hi")} && document.activeElement?.closest(".monaco-editor")`,
+			`${editorShows("hi")} && document.activeElement?.closest(".cm-editor")`,
 		);
 		// Kept, not a preview, so a restart opens it again.
 		await press(page, keyOf("space"));

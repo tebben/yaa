@@ -2,9 +2,9 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { TextMatch, TextSearchResult } from "@yaa/contracts/text-search";
 import type { OverlayContext } from "@yaa/plugin-api/ui";
 import { registerCommands } from "@yaa/ui";
-import type { editor } from "monaco-editor/editor";
 import { onDestroy, tick } from "svelte";
 import type { Previewed } from "./file-preview.svelte.ts";
+import type { Mark } from "./marks.svelte.ts";
 import { indexOfPlace, type MatchPlace } from "./search-rows.ts";
 import { readStored, type SearchToggles, searchMemory } from "./stored.ts";
 
@@ -34,35 +34,18 @@ const searchPreview = (
 	search: number,
 ): Previewed | undefined => {
 	if (selected === undefined) return undefined;
-	const { path, line, column, length } = selected;
+	const { path, line } = selected;
 	const marks = matches
 		.filter((match) => match.path === path)
 		.flatMap((match) => {
 			const current = match.line === line;
-			const marked: editor.IModelDeltaDecoration[] = match.ranges.map(
-				({ start, end }) => ({
-					range: {
-						startLineNumber: match.line,
-						startColumn: start + 1,
-						endLineNumber: match.line,
-						endColumn: end + 1,
-					},
-					options: {
-						inlineClassName: current ? "search-match selected" : "search-match",
-					},
-				}),
-			);
-			if (current) {
-				marked.push({
-					range: {
-						startLineNumber: line,
-						startColumn: 1,
-						endLineNumber: line,
-						endColumn: 1,
-					},
-					options: { isWholeLine: true, className: "search-line" },
-				});
-			}
+			const marked: Mark[] = match.ranges.map(({ start, end }) => ({
+				line: match.line,
+				start,
+				end,
+				className: current ? "search-match selected" : "search-match",
+			}));
+			if (current) marked.push({ line, className: "search-line" });
 			return marked;
 		});
 	return {
@@ -70,12 +53,7 @@ const searchPreview = (
 		// A new search reads the file anew; its batches and answer do not.
 		version: search,
 		marks,
-		reveal: {
-			startLineNumber: line,
-			startColumn: column,
-			endLineNumber: line,
-			endColumn: column + length,
-		},
+		reveal: line,
 	};
 };
 

@@ -82,10 +82,10 @@ export const useNavigation = async (page: Connection) => {
 	await press(page, keyOf("ctrl+i"));
 	await waitFor(page, onMain);
 
-	// Ctrl+O and Ctrl+I pass through Monaco by default.
-	const editor = `(${DOCK}).querySelector(".monaco-editor")`;
+	// Ctrl+O and Ctrl+I pass through the editor by default.
+	const editor = `(${DOCK}).querySelector(".cm-editor")`;
 	await clickElement(page, editor);
-	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);
+	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 	await press(page, keyOf("ctrl+o"));
 	await waitFor(page, settingsPage("Keyboard"));
 	await press(page, keyOf("ctrl+i"));

@@ -21,7 +21,7 @@ yaa is a local, keyboard-centric desktop IDE for running coding agents in parall
 
 ![A worktree in yaa with its files and git changes, a staged diff, a terminal and a chat in which the agent has changed a file and asks a question](docs/screenshot.png)
 
-*One worktree in yaa: projects and worktrees on the left, files and git changes beside a staged Monaco diff in vim normal mode, an integrated terminal below, and a chat mid-turn with a plan, file edit, permission approval and question stepper.*
+*One worktree in yaa: projects and worktrees on the left, files and git changes beside a staged diff in vim normal mode, an integrated terminal below, and a chat mid-turn with a plan, file edit, permission approval and question stepper.*
 
 ## Parallel worktrees and agents
 
@@ -36,7 +36,7 @@ Each task lives in its own git worktree with its own branch, chats, editor tabs,
 
 Agent CLIs handle the conversation well, but you still need an editor, git tools and a review loop to inspect and change the code yourself. yaa keeps all of that in the same window.
 
-- **Editor, files, search and terminal.** Edit files in Monaco with vim keys on by default, or turn them off in settings. The editor also renders Markdown with Mermaid diagrams and lets you zoom and pan images. Beside it sit a git-aware file tree, ripgrep text search with a live preview, and persistent xterm.js terminals backed by `node-pty`.
+- **Editor, files, search and terminal.** Edit files in a CodeMirror 6 editor with vim keys on by default, or turn them off in settings. The editor also renders Markdown with Mermaid diagrams and lets you zoom and pan images. Beside it sit a git-aware file tree, ripgrep text search with a live preview, and persistent xterm.js terminals backed by `node-pty`.
 - **Git and conflict resolution.** Stage, unstage and discard files or folders, edit the worktree side of unstaged diffs, inspect branch diffs against the merge-base, manage stashes, browse the commit graph and generate commit messages with a model. When a merge or rebase stops on conflicts, open the three-way merge view or send the conflicted files to the agent to resolve.
 - **Agent-assisted code review.** Add inline annotations on any diff or file and send them to the active chat. You can also run a structured review of your own branch or someone else's pull request against its issue, spec and repository rules. The agent writes findings across Spec, Standards and Correctness with reproducible evidence, then fixes and verifies them on request. You can run a second opinion on another agent or model, bring in reviewer comments from the host, and publish only the comments you select to GitHub or GitLab.
 - **Sandboxed artifacts.** When an agent creates an HTML mockup, report, chart, slide deck, Mermaid diagram, SVG or PDF, it publishes the file through yaa's MCP server instead of printing a path in `/tmp`. Core stores a versioned copy, shows a card in the chat and opens it in an editor tab where newer versions replace older ones. HTML pages run offline in a sandboxed iframe on their own origin with no network access.

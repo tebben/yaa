@@ -1,14 +1,13 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import { imageUrl, svgUrl } from "@yaa/ui/images";
 import DOMPurify from "dompurify";
-import type { editor } from "monaco-editor/editor";
 import type { Attachment } from "svelte/attachments";
 import {
 	type MarkdownDocument,
 	parseMarkdown,
 	resolveMarkdownPath,
 } from "./markdown.ts";
-import { liveText } from "./model-text.svelte.ts";
+import { liveText, type TextDoc } from "./text-doc.svelte.ts";
 
 type ImageData = { data: string; mime: string };
 type Options = {
@@ -20,9 +19,7 @@ type Options = {
 	open(path: string): void;
 };
 
-export const createMarkdownSource = (
-	source: () => editor.ITextModel | string,
-) => {
+export const createMarkdownSource = (source: () => TextDoc | string) => {
 	const value = $derived.by(() => {
 		const current = source();
 		return typeof current === "string" ? () => current : liveText(current);

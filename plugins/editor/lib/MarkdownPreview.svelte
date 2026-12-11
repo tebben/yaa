@@ -1,17 +1,17 @@
 <script lang="ts">
 import { Button } from "@yaa/ui";
 import { navScroll } from "@yaa/ui/focus";
-import type { editor } from "monaco-editor/editor";
 import MarkdownOutline from "./MarkdownOutline.svelte";
 import "./markdown-text.css";
 import {
 	attachMarkdown,
 	createMarkdownSource,
 } from "./markdown-preview.svelte.ts";
+import type { TextDoc } from "./text-doc.svelte.ts";
 
 type ImageData = { data: string; mime: string };
 let {
-	model,
+	doc,
 	text,
 	path,
 	toc,
@@ -19,7 +19,7 @@ let {
 	fetch,
 	open,
 }: {
-	model?: editor.ITextModel;
+	doc?: TextDoc;
 	text?: string;
 	path: string;
 	toc: boolean;
@@ -30,7 +30,7 @@ let {
 
 let remote = $state(false);
 let content = $state<HTMLElement>();
-const source = createMarkdownSource(() => model ?? text ?? "");
+const source = createMarkdownSource(() => doc ?? text ?? "");
 const document = $derived(source.document);
 const remoteImages = $derived(
 	document.images.some((image) => /^https:\/\//i.test(image.href)),

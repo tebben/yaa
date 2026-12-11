@@ -5,15 +5,17 @@ import type { PanelContext } from "@yaa/plugin-api/ui";
 import { registerCommands } from "@yaa/ui";
 import { onDestroy, tick, untrack } from "svelte";
 import * as z from "zod";
-import { createAnnotations } from "./annotations.svelte.ts";
+import {
+	type AnnotationTarget,
+	createAnnotations,
+} from "./annotations.svelte.ts";
 import { createArtifactView } from "./artifact-view.svelte.ts";
-import { createCodeMirrorViews } from "./codemirror-views.svelte.ts";
-import { createDiffModels, editsFile, isDiff } from "./diff-models.svelte.ts";
+import { createDiffTexts, editsFile, isDiff } from "./diff-texts.svelte.ts";
 import { createDiffView } from "./diff-view.svelte.ts";
 import { createDocuments } from "./documents.svelte.ts";
 import { createEditorMenu } from "./editor-menu.svelte.ts";
 import { type EditorSettings, editorSettings } from "./editor-options.ts";
-import { createEditorView } from "./editor-view.svelte.ts";
+import { createFileView, type GoTo } from "./file-view.svelte.ts";
 import { createImageZoom } from "./image-zoom.svelte.ts";
 import { createMerge } from "./merge.svelte.ts";
 import { createReadView } from "./read-view.svelte.ts";
@@ -59,27 +61,26 @@ export const createEditorPanel = (panel: PanelContext) => {
 		save: () => saveActive(),
 		run: (command: string) => panel.commands.run(command),
 	};
-	const view = createEditorView(vimHost, panel);
-	const diffView = createDiffView(vimHost, panel);
-	// CodeMirror's editors show files and diffs in place of Monaco's while
-	// the setting says so (docs/decisions/0120-codemirror-prototype.md).
-	const codeMirror = createCodeMirrorViews(vimHost, panel);
-	let engine = $state<EditorSettings["editor.engine"]>("monaco");
-	const focusText = () => {
-		if (engine === "codemirror") codeMirror.focus();
-		else view.focus();
-	};
-	const diffs = createDiffModels(panel, fail);
+	// The editors take what the annotations and the merge view add to them,
+	// which are made below.
+	const view = createFileView(vimHost, panel, () => [
+		annotations.extensionOf(fileText),
+		merge.extension,
+	]);
+	const diffView = createDiffView(vimHost, panel, {
+		modified: () => annotations.extensionOf(newSide),
+		original: () => annotations.extensionOf(oldSide),
+	});
+	const focusText = () => view.focus();
+	const diffs = createDiffTexts(panel, fail);
 	// The latest settings, which come before the panel renders.
 	let latest: EditorSettings | undefined;
 	panel.settings.watch((values) => {
 		latest = editorSettings.parse(values);
 		wrapTabs = latest["editor.wrapTabs"];
 		previewTabs = latest["editor.previewTabs"];
-		engine = latest["editor.engine"];
 		view.configure(latest);
 		diffView.configure(latest);
-		codeMirror.configure(latest);
 	});
 	const documents = createDocuments({
 		panel,
@@ -113,8 +114,9 @@ export const createEditorPanel = (panel: PanelContext) => {
 		panel,
 		path: () =>
 			selectedTarget?.kind === "merge" ? selectedTarget.path : undefined,
-		model: () => active?.model,
-		view: () => view.editor,
+		text: () => active?.text,
+		view: () => view.view,
+		shown: () => view.shown,
 		save: (path) => save(path),
 		fail,
 	});
@@ -124,14 +126,14 @@ export const createEditorPanel = (panel: PanelContext) => {
 			active?.disk === "deleted" &&
 			!documents.isDirty(selectedTarget.path)
 			? undefined
-			: active?.model,
+			: active?.text,
 	);
 	const read = createReadView({
 		panel,
 		path: () =>
 			selectedTarget?.kind === "file" ? selectedTarget.path : undefined,
 		report: () => selectedTarget?.kind === "report",
-		model: () => active?.model,
+		text: () => active?.text,
 		focusEditor: focusText,
 		fail,
 	});
@@ -159,6 +161,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 				)
 			) {
 				documents.discard(path);
+				view.forget(path);
 				read.forget(path);
 			}
 		}
@@ -230,10 +233,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 			selectedTarget?.kind === "file" || selectedTarget?.kind === "merge"
 				? selectedTarget
 				: undefined;
-		view.display(text?.path, text && active?.model);
-		// The merge view stays Monaco's.
-		const file = text?.kind === "file" ? text : undefined;
-		codeMirror.display(file?.path, file && active?.model);
+		view.display(text?.path, text && active?.text);
 	});
 	// A diff that edits a file not on disk, because it never was or went while
 	// open, edits an empty one, so saving makes the file again.
@@ -245,15 +245,18 @@ export const createEditorPanel = (panel: PanelContext) => {
 	});
 	$effect(() => {
 		const target = selectedTarget;
-		const model = diffModified;
+		const modified = diffModified;
 		const unreadable = active?.unreadable;
 		untrack(
 			() =>
-				void diffs.load(isDiff(target) ? target : undefined, model, unreadable),
+				void diffs.load(
+					isDiff(target) ? target : undefined,
+					modified,
+					unreadable,
+				),
 		);
 	});
-	$effect(() => diffView.display(diffs.models));
-	$effect(() => codeMirror.displayDiff(diffs.models));
+	$effect(() => diffView.display(diffs.texts));
 	$effect(() =>
 		panel.showsFile(
 			selectedTarget === undefined ? undefined : targetPath(selectedTarget),
@@ -262,69 +265,72 @@ export const createEditorPanel = (panel: PanelContext) => {
 	onDestroy(documents.dispose);
 	onDestroy(diffs.dispose);
 
+	// The texts of the panel that take annotations, each with its editor.
+	const fileText: AnnotationTarget = {
+		view: () => view.view,
+		text: () => {
+			const doc = view.shown;
+			return selectedTarget?.kind === "file" &&
+				!read.current &&
+				doc !== undefined &&
+				doc === active?.text
+				? {
+						doc,
+						path: selectedTarget.path,
+						source: "worktree",
+						exact: true,
+					}
+				: undefined;
+		},
+	};
+	const newSide: AnnotationTarget = {
+		view: () => diffView.modified,
+		text: () => {
+			const shown = diffs.texts;
+			// Not on a commit's diff, whose texts annotations do not name.
+			return (selectedTarget?.kind === "diff" ||
+				selectedTarget?.kind === "branch") &&
+				shown
+				? {
+						doc: shown.modified,
+						path: selectedTarget.path,
+						source: "worktree",
+						exact: editsFile(selectedTarget),
+					}
+				: undefined;
+		},
+	};
+	const oldSide: AnnotationTarget = {
+		view: () => diffView.original,
+		text: () => {
+			const shown = diffs.texts;
+			if (shown === undefined) return undefined;
+			switch (selectedTarget?.kind) {
+				case "diff":
+					return {
+						doc: shown.original,
+						path: shown.originalPath,
+						source: selectedTarget.section === "staged" ? "head" : "index",
+						exact: true,
+					};
+				case "branch":
+					return {
+						doc: shown.original,
+						path: shown.originalPath,
+						source: { commit: selectedTarget.base },
+						exact: true,
+					};
+				default:
+					return undefined;
+			}
+		},
+	};
 	const annotations = createAnnotations({
 		panel,
 		fail,
-		targets: [
-			// The new side first, which the annotate command takes when neither
-			// side of a diff has focus.
-			{
-				editor: () => view.editor,
-				text: () => {
-					const model = active?.model;
-					return selectedTarget?.kind === "file" && !read.current && model
-						? {
-								model,
-								path: selectedTarget.path,
-								source: "worktree",
-								exact: true,
-							}
-						: undefined;
-				},
-			},
-			{
-				editor: () => diffView.modified,
-				text: () => {
-					const shown = diffs.models;
-					// Not on a commit's diff, whose texts annotations do not name.
-					return (selectedTarget?.kind === "diff" ||
-						selectedTarget?.kind === "branch") &&
-						shown
-						? {
-								model: shown.modified,
-								path: selectedTarget.path,
-								source: "worktree",
-								exact: editsFile(selectedTarget),
-							}
-						: undefined;
-				},
-			},
-			{
-				editor: () => diffView.original,
-				text: () => {
-					const shown = diffs.models;
-					if (shown === undefined) return undefined;
-					switch (selectedTarget?.kind) {
-						case "diff":
-							return {
-								model: shown.original,
-								path: shown.originalPath,
-								source: selectedTarget.section === "staged" ? "head" : "index",
-								exact: true,
-							};
-						case "branch":
-							return {
-								model: shown.original,
-								path: shown.originalPath,
-								source: { commit: selectedTarget.base },
-								exact: true,
-							};
-						default:
-							return undefined;
-					}
-				},
-			},
-		],
+		// The new side before the old one, which the annotate command takes
+		// when neither side of a diff has focus.
+		targets: [fileText, newSide, oldSide],
 	});
 
 	const stopClosing = () => {
@@ -333,11 +339,10 @@ export const createEditorPanel = (panel: PanelContext) => {
 		cancel = undefined;
 	};
 
-	const goTo = (path: string, to?: Parameters<typeof view.goTo>[1]) => {
+	const goTo = (path: string, to?: GoTo) => {
 		if (read.shows(path)) {
 			if (to?.focus !== false) read.focus(path);
-		} else if (engine === "codemirror") codeMirror.goTo(path, to);
-		else view.goTo(path, to);
+		} else view.goTo(path, to);
 	};
 
 	const close = (id: string) => {
@@ -379,7 +384,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		});
 	};
 
-	const select = (next: TabsState, to?: Parameters<typeof view.goTo>[1]) => {
+	const select = (next: TabsState, to?: GoTo) => {
 		stopClosing();
 		const target = next.open.find(
 			(tab) => targetKey(tab.target) === next.active,
@@ -398,10 +403,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		else if (target?.kind === "merge") view.goTo(target.path, to);
 		else if (target?.kind === "report") {
 			if (to?.focus !== false) read.focusReport();
-		} else if (isDiff(target)) {
-			if (engine === "codemirror") codeMirror.goToDiff(targetKey(target), to);
-			else diffView.goTo(targetKey(target), to);
-		}
+		} else if (isDiff(target)) diffView.goTo(targetKey(target), to);
 	};
 
 	const save = async (path: string, overwrite = false): Promise<boolean> => {
@@ -442,7 +444,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		markdown: () =>
 			selectedTarget?.kind === "report"
 				? report.text
-				: active?.model?.getValue(),
+				: active?.text?.text.toString(),
 		fail,
 	});
 	// The tab a context menu is open on, which the tab commands act on in place
@@ -567,12 +569,7 @@ export const createEditorPanel = (panel: PanelContext) => {
 		menu: { code: menu.code, markdown: menu.markdown },
 		view,
 		diffView,
-		codeMirror,
-		get engine() {
-			return engine;
-		},
 		merge,
-		worktree: panel.worktree.id,
 		// For editors the panel's views make themselves to tell flash jump the
 		// text they show.
 		jumpText: panel.jumpText,

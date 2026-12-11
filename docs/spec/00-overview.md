@@ -14,7 +14,7 @@ A keyboard-first desktop IDE where every unit of work is a git worktree with its
 
 ### Non-goals for v1
 
-- Not a VS Code replacement: no debugger, no VS Code extension compatibility, no language features beyond what Monaco provides.
+- Not a VS Code replacement: no debugger, no VS Code extension compatibility, no language features beyond highlighting.
 - No hosted service: everything runs locally.
 - No custom agent: the app drives existing agents, GitHub Copilot CLI and Claude Code first, then Pi and Hermes.
 

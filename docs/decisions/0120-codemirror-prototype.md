@@ -1,8 +1,8 @@
-# 0120 CodeMirror 6: a prototype behind an editor setting
+# 0120 CodeMirror 6: the spike before replacing Monaco
 
-Status: spike done, 2026-12-11. Replacing Monaco is not decided: the prototype is for daily use first (issue 270).
+Status: spike done, 2026-12-11. It led to the replacement, decided in `0030-editor-codemirror.md`; the prototype and its `editor.engine` setting are gone, and this file keeps what the spike found (issue 270).
 
-Context: the editor is Monaco (`0030-editor-monaco.md`). yaa uses none of its language services but JSON's, and pays for the rest: the largest UI bundle in the app, workers started from blob URLs, its own scrollbars, a patched `monaco-vim` whose state is read without an API (`0031-editor-vim-keys.md`), and friction for keys and for annotations inside the text. The question: can CodeMirror 6 do what the editor needs, and what would it save?
+Context: the editor was Monaco. yaa uses none of its language services but JSON's, and pays for the rest: the largest UI bundle in the app, workers started from blob URLs, its own scrollbars, a patched `monaco-vim` whose state is read without an API (`0031-editor-vim-keys.md`), and friction for keys and for annotations inside the text. The question: can CodeMirror 6 do what the editor needs, and what would it save?
 
 Versions: `@codemirror/state` 6.7.6, `@codemirror/view` 6.44.2, `@codemirror/commands` 6.11.2, `@codemirror/language` 6.13.1, `@codemirror/search` 6.7.3, `@codemirror/merge` 6.13.0, `@replit/codemirror-vim` 6.4.0; Monaco 0.58.0 and `monaco-vim` 0.4.4 beside them. Electron under `xvfb` in a Linux VM, so times are for comparing, not absolute.
 
@@ -45,7 +45,7 @@ Load and evaluation of a chunk from a URL the page had not seen, in the running 
 
 So the first visit to a worktree after a launch, which the smoke test has at 250 to 330 ms against a 100 ms target, would lose more than 100 ms of script evaluation. Not measured: the time to create an editor and draw the first file, and typing latency in long files.
 
-## Gaps of the prototype
+## Gaps of the prototype, all closed by the replacement
 
 - Annotations, the merge view, flash jump, the editor's context menu and Go to file's and Search in files' previews still need Monaco or are absent with CodeMirror chosen.
 - Settings without a match yet: minimap, sticky scroll, indent guides, bracket pair colours, cursor style and blinking, smooth caret and scrolling, wrap at a column (wraps at the panel edge), whitespace shown for selection or boundaries. CodeMirror has no minimap; a replacement would be an extension of our own or dropped.
@@ -54,12 +54,12 @@ So the first visit to a worktree after a launch, which the smoke test has at 250
 - The merge view is as tall as its text, not the panel, and CodeMirror's search panel has its default look.
 - While the text lives in a Monaco model, choosing CodeMirror saves no bundle: Monaco still loads. The saving comes only when documents hold their text without Monaco.
 
-## What a replacement would take
+## What the replacement took
 
 1. Documents hold text without Monaco (a CodeMirror `Text` or a string with a version), so saving, drafts and disk sync stop depending on a Monaco model. This is the step that lets Monaco go.
 2. Annotations and the merge view on CodeMirror.
 3. The remaining uses of Monaco: the two overlay previews, flash jump, the context menu.
-4. The settings above: build, map, or remove with the user's agreement.
+4. The settings above: all built but the minimap, which was removed with the user's agreement.
 5. Remove Monaco, `monaco-vim`, the blob workers and the `worker-src blob:` allowance in the CSP.
 
 Rejected for the prototype: a second document store for CodeMirror, which would copy saving and disk sync for code that is thrown away if CodeMirror is not chosen.

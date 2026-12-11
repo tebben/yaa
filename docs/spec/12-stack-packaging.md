@@ -9,7 +9,7 @@ Choices and their status:
 | Desktop shell | Electron, so Chromium renders the same on every OS | in use since M1 |
 | UI | Svelte 5, Bits UI, Tailwind | decided |
 | Dock grid | `dockview-core` behind our own Svelte adapter (`docs/decisions/0016-dock-grid-dockview.md`) | decided |
-| Editor | Monaco | decided |
+| Editor | CodeMirror 6 | decided |
 | Chat transcript | virtua for virtualization, marked parsing into Svelte elements, Shiki highlighting lazily (grammars shared with the editor, `docs/decisions/0056-textmate-highlighting.md`), jsdiff for inline diffs (`docs/decisions/0034-chat-plugin.md`) | decided |
 | Backend | TypeScript on Electron's Node in a `utilityProcess`, typed protocol over `MessagePort` (`docs/decisions/0018-core-transport-messageport.md`) | decided |
 | Agents | ACP first, provider-specific fallback | proposed |

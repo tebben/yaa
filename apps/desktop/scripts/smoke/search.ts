@@ -40,7 +40,7 @@ export const useSearch = async (page: Connection, repo: string) => {
 	await waitFor(page, selected(2));
 	await waitFor(
 		page,
-		`${SEARCH_POPUP}.querySelector(".monaco-editor .search-match.selected")`,
+		`${SEARCH_POPUP}.querySelector(".cm-editor .search-match.selected")`,
 	);
 	// Enter moves to the matches, where plain keys move and Enter opens.
 	await press(page, ENTER);
@@ -55,6 +55,6 @@ export const useSearch = async (page: Connection, repo: string) => {
 	await waitFor(page, editorShows("needle"));
 	await waitFor(
 		page,
-		`document.activeElement?.closest(".monaco-editor") && (${DOCK}).querySelector(".monaco-editor .selected-text")`,
+		`document.activeElement?.closest(".cm-editor") && (${DOCK}).querySelector(".cm-editor .cm-selectionBackground")`,
 	);
 };

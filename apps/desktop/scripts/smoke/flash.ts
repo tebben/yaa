@@ -10,8 +10,8 @@ import { DOCK } from "./panels.ts";
 
 const FLASH = `document.querySelector("[data-flash]")`;
 const ROW = `(${DOCK}).querySelector('[aria-label="Files"] button[title]')`;
-const EDITOR = `(${DOCK}).querySelector(".monaco-editor .view-lines")`;
-const EDITOR_TEXT = `[...${EDITOR}.querySelectorAll(".view-line")].map((line) => line.textContent).join(" ")`;
+const EDITOR = `(${DOCK}).querySelector(".cm-editor .cm-content")`;
+const EDITOR_TEXT = `[...${EDITOR}.querySelectorAll(".cm-line")].map((line) => line.textContent).join(" ")`;
 
 const press1 = (page: Connection, chord: string) => press(page, keyOf(chord));
 
@@ -61,7 +61,7 @@ const wordIn = (page: Connection, text: string) =>
 
 // Returns the medians of opening flash and of a key typed in it.
 export const useFlash = async (page: Connection) => {
-	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);
+	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 	await waitFor(page, ROW);
 	await jumpInto(
 		page,
@@ -70,7 +70,7 @@ export const useFlash = async (page: Connection) => {
 	);
 	await waitFor(page, `(${ROW}) === document.activeElement`);
 	await jumpInto(page, EDITOR, await wordIn(page, EDITOR_TEXT));
-	await waitFor(page, `document.activeElement?.closest(".monaco-editor")`);
+	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 	const measures = (name: string) =>
 		evaluate(
 			page,

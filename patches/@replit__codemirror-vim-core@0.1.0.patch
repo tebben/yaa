@@ -1,0 +1,20 @@
+diff --git a/vim.js b/vim.js
+index 3cafa6bcf0c99f2ae25a5da8936d3f29445f2d6d..bc2b5462214ea65cf799c3ea6d99d8198a5d068e 100644
+--- a/vim.js
++++ b/vim.js
+@@ -2714,6 +2714,7 @@ export function initVim(CM) {
+   /** @type {import("./types").vimOperators} */
+   var operators = {
+     change: function(cm, args, ranges) {
++      if (cm.getOption('readOnly')) { return; }
+       var finalHead, text;
+       var vim = cm.state.vim;
+       var anchor = ranges[0].anchor,
+@@ -2756,6 +2757,7 @@ export function initVim(CM) {
+       actions.enterInsertMode(cm, {head: finalHead}, cm.state.vim);
+     },
+     delete: function(cm, args, ranges) {
++      if (cm.getOption('readOnly')) { return; }
+       var finalHead, text;
+       var vim = cm.state.vim;
+       if (!vim.visualBlock) {
