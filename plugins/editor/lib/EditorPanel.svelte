@@ -26,6 +26,7 @@ const hasText = $derived(editor.active?.document?.model !== undefined);
 const kind = $derived(editor.active?.target.kind);
 // The file's text shows when it is edited, and when its conflicts are
 // settled in it.
+const codeMirror = $derived(editor.engine === "codemirror");
 const showsText = $derived(
 	hasText &&
 		((kind === "file" && !editor.read.current) ||
@@ -54,17 +55,32 @@ const showsText = $derived(
 	{#if kind === "merge"}
 		<MergePane {editor} keysFor={context.commands.keysFor} />
 	{/if}
-	<div
-		class={["code", { hidden: !showsText, result: kind === "merge" }]}
-		{@attach editor.view.attach}
-		{@attach editor.menu.code}
-	></div>
-	{#if kind === "diff" || kind === "commit" || kind === "branch"}
+	{#if codeMirror && editor.codeMirror.problem}
+		<p class="note problem">{editor.codeMirror.problem}</p>
+	{/if}
+	<!-- Settling conflicts stays with Monaco, whichever engine is chosen. -->
+	{#if !codeMirror || kind === "merge"}
 		<div
-			class="code"
-			{@attach editor.diffView.attach}
+			class={["code", { hidden: !showsText, result: kind === "merge" }]}
+			{@attach editor.view.attach}
 			{@attach editor.menu.code}
 		></div>
+	{:else}
+		<div
+			class={["code", { hidden: !showsText }]}
+			{@attach editor.codeMirror.attachFile}
+		></div>
+	{/if}
+	{#if kind === "diff" || kind === "commit" || kind === "branch"}
+		{#if codeMirror}
+			<div class="code diff" {@attach editor.codeMirror.attachDiff}></div>
+		{:else}
+			<div
+				class="code"
+				{@attach editor.diffView.attach}
+				{@attach editor.menu.code}
+			></div>
+		{/if}
 		{#if editor.diffProblem}
 			<p class="note">{editor.diffProblem}</p>
 		{/if}
@@ -126,6 +142,13 @@ const showsText = $derived(
    up with the relative numbers instead, set apart by its brighter colour. */
 .code :global(.line-numbers .relative-current-line-number) {
 	text-align: right;
+}
+
+/* CodeMirror's merge view scrolls its two sides as one. */
+.code.diff :global(.cm-mergeView) {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
 }
 
 .code :global(.vim) {

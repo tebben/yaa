@@ -717,6 +717,22 @@
 							"title": "Wrap tabs",
 							"description": "Show open files in as many rows as they need, instead of one row that scrolls.",
 							"default": false
+						},
+						"editor.engine": {
+							"type": "choice",
+							"title": "Editor engine",
+							"description": "CodeMirror 6 is a prototype for trying out: it edits files and shows diffs, without annotations, the merge view, the minimap and the editor's context menu.",
+							"default": "monaco",
+							"options": [
+								{
+									"value": "monaco",
+									"label": "Monaco"
+								},
+								{
+									"value": "codemirror",
+									"label": "CodeMirror 6 (prototype)"
+								}
+							]
 						}
 					}
 				},
