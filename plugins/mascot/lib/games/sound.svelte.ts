@@ -2,11 +2,17 @@
 // or files, so all of it is the plugin's own. Soft pulse and triangle voices
 // through a low-pass and a short echo give a 16-bit feel; effects are short
 // and quiet so they do not tire.
+import type { MoveEvent } from "../controller.ts";
+
 export type Effect =
 	| "jump"
 	| "airJump"
 	| "wallJump"
 	| "dash"
+	| "slam"
+	| "slamLand"
+	| "crystal"
+	| "orb"
 	| "gem"
 	| "hurt"
 	| "boost"
@@ -16,7 +22,18 @@ export type Effect =
 	| "select"
 	| "yap";
 
-export type Song = "tower";
+export type Song = "drip" | "tower";
+
+// The sound of a move Yap made in a game, if it has one.
+export const moveSound = (event: MoveEvent): Effect | undefined =>
+	event.kind === "jump" ||
+	event.kind === "airJump" ||
+	event.kind === "wallJump" ||
+	event.kind === "dash" ||
+	event.kind === "slam" ||
+	event.kind === "slamLand"
+		? event.kind
+		: undefined;
 
 const midi = (note: number) => 440 * 2 ** ((note - 69) / 12);
 
@@ -39,6 +56,34 @@ type Score = {
 };
 
 const SONGS: Readonly<Record<Song, Score>> = {
+	// A minor, slow and echoing: Am, F, C, G.
+	drip: {
+		bpm: 96,
+		chords: [
+			[57, 60, 64],
+			[53, 57, 60],
+			[48, 52, 55],
+			[55, 59, 62],
+		],
+		bass: (root, sixteenth) =>
+			[0, 6, 8, 14].includes(sixteenth) ? root - 24 : undefined,
+		arp: 2,
+		lead: [
+			[0, 76, 6],
+			[8, 74, 2],
+			[10, 72, 6],
+			[16, 72, 6],
+			[24, 69, 8],
+			[32, 67, 6],
+			[40, 72, 2],
+			[42, 74, 6],
+			[48, 71, 8],
+			[56, 74, 4],
+			[60, 76, 4],
+		],
+		leadVoice: "triangle",
+		drums: { kick: [0, 8], snare: [], hat: 4 },
+	},
 	// C major and bouncy: C, G, Am, F.
 	tower: {
 		bpm: 132,
@@ -181,6 +226,22 @@ export class Sound {
 				break;
 			case "dash":
 				this.noise(mix, mix.effects, now, 0.14, 0.05, "bandpass", 900, 3200);
+				break;
+			case "slam":
+				t("triangle", 520, 0, 0.12, 0.08, 900);
+				break;
+			case "slamLand":
+				t("sine", 140, 0, 0.22, 0.22, 40);
+				this.noise(mix, mix.effects, now, 0.2, 0.12, "lowpass", 700, 120);
+				break;
+			case "crystal":
+				this.noise(mix, mix.effects, now, 0.25, 0.06, "highpass", 3500);
+				t("triangle", 1396, 0.01, 0.18, 0.05);
+				t("triangle", 2093, 0.05, 0.22, 0.04);
+				break;
+			case "orb":
+				t("triangle", 988, 0, 0.08, 0.06);
+				t("triangle", 1319, 0.06, 0.12, 0.06);
 				break;
 			case "gem":
 				t("pulse12", 1175, 0, 0.06, 0.04);

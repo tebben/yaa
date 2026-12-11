@@ -43,6 +43,29 @@ export const ART = {
 	spark: ["#e8f7ff", "#f0b183"],
 } as const;
 
+// Drip's cave. The dark and the goo coming down are channels, written
+// straight into an image.
+export const CAVE = {
+	back: "#07080d",
+	far: "#0d1019",
+	wall: ["#121620", "#171c28", "#0e1119"],
+	lip: "#1c2230",
+	rock: ["#262c3b", "#39415a", "#171b26"],
+	spike: "#d9cfb8",
+	crystal: [
+		"rgba(122, 100, 230, 0.55)",
+		"#c4a7f2",
+		"rgba(230, 220, 255, 0.7)",
+		"rgba(80, 60, 170, 0.9)",
+		"rgba(196, 167, 242, 0.22)",
+	],
+	shard: ["#c4a7f2", "#ebe4ff"],
+	orb: ["rgba(115, 184, 255, 0.22)", "#5fa8f0", "#bfe3ff", "#ffffff"],
+	fungus: "#82d0c8",
+	dark: [3, 4, 9],
+	goo: [18, 10, 28],
+} as const;
+
 // The tower's night sky in a band of ten rows, 0 at the top to 14 at the
 // bottom, lighter towards the bottom and darker towards `space`, 0 to 1.
 export const skyColour = (band: number, space: number) => {

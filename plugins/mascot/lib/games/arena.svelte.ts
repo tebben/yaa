@@ -10,7 +10,7 @@ import { keyDown, keyUp, pad, plays, take } from "../keys.ts";
 import { mix, type Rgb } from "../math.ts";
 import { createRenderer, type Renderer } from "../renderer.svelte.ts";
 import { readTones, type Tones } from "../tones.svelte.ts";
-import { FORM_ORDER, GAMES, type GameInfo } from "./catalog.svelte.ts";
+import { GAMES, type GameInfo } from "./catalog.svelte.ts";
 import { FIELD_H, FIELD_W, SHAFT_W } from "./field.ts";
 import type { Game } from "./game.svelte.ts";
 import { drawHud } from "./hud.svelte.ts";
@@ -99,6 +99,19 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 		return found;
 	};
 
+	// The form the picked game is played as: the one chosen, if it can be.
+	const played = (): FormId => {
+		const { forms } = info();
+		return forms.includes(form) ? form : (forms[0] ?? form);
+	};
+
+	// Chooses the picked game's next or previous form.
+	const turn = (step: 1 | -1) => {
+		const { forms } = info();
+		const at = forms.indexOf(played());
+		form = forms[(at + step + forms.length) % forms.length] ?? form;
+	};
+
 	const fit = () => {
 		const menu = fitScale(MENU_W, MENU_H);
 		const field = fitScale(FIELD_W, FIELD_H);
@@ -128,7 +141,7 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 
 	const start = () => {
 		const chosen = info();
-		game = chosen.start(1000 + Math.floor(Math.random() * 90000), form);
+		game = chosen.start(1000 + Math.floor(Math.random() * 90000), played());
 		screen = "game";
 		paused = false;
 		peek = false;
@@ -165,7 +178,7 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 			drawMenu(canvases.menu, {
 				games: GAMES,
 				pick,
-				form,
+				form: played(),
 				board: board(boards, info().id),
 				fresh,
 				music: sound.music,
@@ -257,18 +270,8 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 			ArrowDown: () => {
 				pick = (pick + 1) % GAMES.length;
 			},
-			ArrowLeft: () => {
-				form =
-					FORM_ORDER[
-						(FORM_ORDER.indexOf(form) + FORM_ORDER.length - 1) %
-							FORM_ORDER.length
-					] ?? form;
-			},
-			ArrowRight: () => {
-				form =
-					FORM_ORDER[(FORM_ORDER.indexOf(form) + 1) % FORM_ORDER.length] ??
-					form;
-			},
+			ArrowLeft: () => turn(-1),
+			ArrowRight: () => turn(1),
 		};
 		const aliases: Readonly<Record<string, string>> = {
 			KeyW: "ArrowUp",

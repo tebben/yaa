@@ -1,5 +1,6 @@
 // The games Yap can play, in the order the menu lists them.
 import type { FormId } from "../forms.ts";
+import { Drip } from "./drip.svelte.ts";
 import type { Game } from "./game.svelte.ts";
 import type { Song } from "./sound.svelte.ts";
 import { Tower } from "./tower.svelte.ts";
@@ -14,11 +15,34 @@ export type GameInfo = {
 	keys: readonly (readonly [string, string])[];
 	// What the board's second column is.
 	detail: string;
+	// The forms it can be played as, the first by default.
+	forms: readonly FormId[];
 	song: Song;
 	start(seed: number, form: FormId): Game;
 };
 
+export const FORM_ORDER: readonly FormId[] = ["drop", "viking", "dino"];
+
 export const GAMES: readonly GameInfo[] = [
+	{
+		id: "drip",
+		title: "Drip",
+		line: "Fall down a dark cave as the drop.",
+		about:
+			"Fall down an endless cave lit only by your curl. Slam through crystal floors, more points for each in a row; landing on rock or touching a wall ends the run of them. Orbs light the cave further. Keep off spikes and thorns, and ahead of the dark.",
+		keys: [
+			["← →", "steer"],
+			["↓", "drop, slam"],
+			["↑", "float"],
+			["e", "whip"],
+			["shift", "dash"],
+			["esc", "pause"],
+		],
+		detail: "Depth",
+		forms: ["drop"],
+		song: "drip",
+		start: (seed) => new Drip(seed),
+	},
 	{
 		id: "tower",
 		title: "Wall-jump tower",
@@ -30,16 +54,17 @@ export const GAMES: readonly GameInfo[] = [
 			["↑", "jump"],
 			["↑", "wall jump"],
 			["shift", "dash"],
+			["↓", "slam"],
+			["e", "special"],
 			["tab", "peek"],
 			["esc", "pause"],
 		],
 		detail: "Height",
+		forms: FORM_ORDER,
 		song: "tower",
 		start: (seed, form) => new Tower(seed, form),
 	},
 ];
-
-export const FORM_ORDER: readonly FormId[] = ["drop", "viking", "dino"];
 
 export const FORM_NAMES: Readonly<Record<FormId, string>> = {
 	drop: "Drop",

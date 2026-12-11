@@ -7,7 +7,8 @@ type Surfaces = {
 	readonly floor: number;
 };
 
-export type Platform = { x1: number; x2: number; y: number };
+// A solid platform holds even while Yap drops: rock in a game's cave.
+export type Platform = { x1: number; x2: number; y: number; solid?: boolean };
 
 export type World = {
 	width: number;
@@ -32,7 +33,8 @@ export const worldOf = (
 });
 
 // Whether feet at x, y, `half` wide either side, stand on something. While
-// dropping, panels are passed through and only the floor holds.
+// dropping, panels are passed through and only the floor and solid
+// platforms hold.
 export const standsOn = (
 	world: World,
 	x: number,
@@ -41,11 +43,13 @@ export const standsOn = (
 	dropping: boolean,
 ) =>
 	y >= world.floor ||
-	(!dropping &&
-		world.platforms.some(
-			(platform) =>
-				y === platform.y && x + half > platform.x1 && x - half < platform.x2,
-		));
+	world.platforms.some(
+		(platform) =>
+			(!dropping || platform.solid === true) &&
+			y === platform.y &&
+			x + half > platform.x1 &&
+			x - half < platform.x2,
+	);
 
 // The highest surface at or below y under x.
 export const surfaceBelow = (world: World, x: number, y: number) =>

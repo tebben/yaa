@@ -6,7 +6,7 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 10 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
-Next: M4 step 11 (exit check). SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 4 are done. Real agents (Claude Code, Copilot, Antigravity) are not yet tried on a host, only the fake agent.
+Next: M4 step 11 (exit check). SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 5 are done. Real agents (Claude Code, Copilot, Antigravity) are not yet tried on a host, only the fake agent.
 
 ## Before M0: repo foundation (done)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
