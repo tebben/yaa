@@ -27,8 +27,12 @@ export const createReviewRequests = (
 		await reviews.ask(worktree, id, text);
 		return done;
 	},
-	"review.fix": async ({ worktree, ids }) => {
-		await reviews.fix(worktree, ids);
+	"review.fix": async ({ worktree, ids, note }) => {
+		await reviews.fix(worktree, ids, note);
+		return done;
+	},
+	"review.verify": async ({ worktree, ids }) => {
+		await reviews.verify(worktree, ids);
 		return done;
 	},
 	"review.rereview": async ({ worktree }) => {

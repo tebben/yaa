@@ -87,8 +87,10 @@ export const createReviews = ({
 	failed,
 	now = Date.now,
 }: ReviewsOptions) => {
-	// Findings sent to fix whose verification turn runs once the fix turn ends.
-	const pendingVerify = new Map<string, string[]>();
+	// The review action whose turn runs in each review's chat. What a fix
+	// turn's end does with its findings follows from it; a restart forgets
+	// it, and findings still sent then show as not confirmed.
+	const active = new Map<string, PromptReview>();
 	// Worktrees whose review chat is starting: its agent reads its tools
 	// before the review is saved.
 	const starting = new Set<string>();
@@ -99,6 +101,11 @@ export const createReviews = ({
 		const queue = agents
 			.queued(review.chat)
 			.filter((one) => one.review?.worktree === id);
+		const started = active.get(id);
+		const running =
+			started === undefined
+				? undefined
+				: { action: started.action, ids: started.ids };
 		return {
 			...review,
 			queued: [...new Set(queue.flatMap((one) => one.review?.ids ?? []))],
@@ -107,6 +114,7 @@ export const createReviews = ({
 				id,
 				label: label ?? "Review action",
 			})),
+			active: running === undefined ? null : running,
 		};
 	};
 	const emit = (id: string) => changed(id, view(id));
@@ -128,12 +136,39 @@ export const createReviews = ({
 		ids: readonly string[],
 		label = "Ask about annotations",
 		action: PromptReview["action"] = "ask",
+		note?: string,
 	) => {
 		const { chat } = found(id);
 		await agents.prompt(chat, text, {
 			label,
-			review: { worktree: id, ids: [...ids], action },
+			review: {
+				worktree: id,
+				ids: [...ids],
+				action,
+				...(note === undefined ? {} : { note }),
+			},
 		});
+	};
+
+	const counted = (count: number, one: string, many = `${one}s`) =>
+		`${count} ${count === 1 ? one : many}`;
+
+	// The ones of `ids` still with the agent: not resolved, dismissed, moved
+	// back to open or removed since they were sent.
+	const stillSent = (id: string, ids: readonly string[]) =>
+		annotations
+			.current(id)
+			.filter((one) => ids.includes(one.id) && one.state === "sent");
+
+	const verify = async (id: string, sent: readonly Annotation[]) => {
+		if (sent.length === 0) return;
+		await send(
+			id,
+			verifyFixMessage(sent),
+			sent.map((one) => one.id),
+			`Verify ${counted(sent.length, "fix", "fixes")}`,
+			"verify",
+		);
 	};
 
 	const annotation = (id: string, annotationId: string): Annotation => {
@@ -252,13 +287,12 @@ export const createReviews = ({
 		},
 		async promptStarted(chat: string, detail: PromptReview) {
 			const review = store.get(detail.worktree);
-			if (review?.chat !== chat || detail.action !== "fix") return;
-			pendingVerify.set(detail.worktree, [
-				...new Set([
-					...(pendingVerify.get(detail.worktree) ?? []),
-					...detail.ids,
-				]),
-			]);
+			if (review?.chat !== chat) return;
+			active.set(detail.worktree, detail);
+			if (detail.action !== "fix") {
+				emit(detail.worktree);
+				return;
+			}
 			await annotations
 				.edit(detail.worktree, detail.ids, ({ draft: _, ...one }) => ({
 					...one,
@@ -268,6 +302,7 @@ export const createReviews = ({
 				.catch((error: unknown) =>
 					failed(detail.worktree, "marking dispatched review findings", error),
 				);
+			emit(detail.worktree);
 		},
 		async cancelQueued(id: string, message: string) {
 			const review = found(id);
@@ -387,6 +422,7 @@ export const createReviews = ({
 				own: isOwn(found),
 				chat,
 				agent: agents.name(options.provider),
+				...(options.skill ? { skill: true } : {}),
 				...(options.focus === undefined || options.focus.trim() === ""
 					? {}
 					: { focus: options.focus.trim() }),
@@ -434,37 +470,74 @@ export const createReviews = ({
 			);
 		},
 
-		async fix(id: string, ids: readonly string[]) {
+		// With how the user wants them fixed.
+		async fix(id: string, ids: readonly string[], note?: string) {
 			found(id);
 			const fixing = ids.map((annotationId) => annotation(id, annotationId));
 			await send(
 				id,
-				fixMessage(fixing),
-				ids,
-				`Fix ${ids.length} finding${ids.length === 1 ? "" : "s"}`,
+				fixMessage(fixing, note),
+				fixing.map((one) => one.id),
+				`Fix ${counted(fixing.length, "finding")}`,
 				"fix",
+				note,
 			);
 		},
 
+		// Verify again: for findings a fix left sent.
+		async verify(id: string, ids: readonly string[]) {
+			found(id);
+			const sent = stillSent(
+				id,
+				ids.map((annotationId) => annotation(id, annotationId).id),
+			);
+			if (sent.length === 0) {
+				throw new Error("None of these findings waits to be verified");
+			}
+			await verify(id, sent);
+		},
+
+		// Only what changed since the last reviewed commit; the whole branch
+		// again, by the instructions, when nothing did.
 		async rereview(id: string) {
 			const review = found(id);
 			const dir = worktree(id).path;
-			const open = annotations
-				.current(id)
-				.filter((one) => one.state === "open" || one.state === "sent");
-			const since =
+			const changedFiles =
 				review.reviewedCommit === undefined
-					? undefined
-					: {
-							commit: review.reviewedCommit,
-							commits: await git.subjectsSince(dir, review.reviewedCommit),
-							changedFiles: await git.changedSince(dir, review.reviewedCommit),
-						};
+					? []
+					: await git.changedSince(dir, review.reviewedCommit);
 			const head = await git.commitOf(dir, "HEAD");
 			if (head !== undefined && head !== review.reviewedCommit) {
 				save({ ...review, reviewedCommit: head });
 			}
-			await send(id, rereviewMessage(open, since), [], "Re-review", "rereview");
+			if (review.reviewedCommit === undefined || changedFiles.length === 0) {
+				await send(
+					id,
+					startMessage(
+						instructions(),
+						review.skill === true,
+						await facts(review),
+					),
+					[],
+					"Review again",
+					"rereview",
+				);
+				return;
+			}
+			const open = annotations
+				.current(id)
+				.filter((one) => one.state === "open" || one.state === "sent");
+			await send(
+				id,
+				rereviewMessage(open, {
+					commit: review.reviewedCommit,
+					commits: await git.subjectsSince(dir, review.reviewedCommit),
+					changedFiles,
+				}),
+				[],
+				"Review again",
+				"rereview",
+			);
 		},
 
 		async rebase(id: string) {
@@ -478,37 +551,33 @@ export const createReviews = ({
 			await annotations.refresh(id);
 		},
 
-		// What a turn of a chat ending sends next.
+		// What the end of a chat's turn does for its review: a fix that ended on
+		// its own is verified, and one that was stopped or failed gives its
+		// findings back as open.
 		turnEnded(chat: string, success = true) {
-			for (const [id, ids] of pendingVerify) {
-				const review = store.get(id);
-				if (review?.chat !== chat || ids.length === 0) continue;
-				pendingVerify.delete(id);
-				if (!success) continue;
-				const toVerify = annotations
-					.current(id)
-					.filter(
-						(one) =>
-							ids.includes(one.id) &&
-							!(
-								one.state === "resolved" &&
-								one.finding?.evidence?.passed === true
-							),
-					);
-				if (toVerify.length === 0) continue;
-				agents
-					.prompt(chat, verifyFixMessage(toVerify), {
-						label: `Verify ${toVerify.length} fixed finding${toVerify.length === 1 ? "" : "s"}`,
-						review: {
-							worktree: id,
-							ids: toVerify.map(({ id }) => id),
-							action: "verify",
-						},
-					})
-					.catch((error: unknown) => {
-						failed(id, "verifying fixed review findings", error);
-					});
+			// A copy: what follows a fix may start its turn at once.
+			for (const [id, done] of [...active]) {
+				if (store.get(id)?.chat !== chat) continue;
+				active.delete(id);
+				emit(id);
+				if (done.action !== "fix") continue;
+				const sent = stillSent(id, done.ids);
+				const next = success
+					? verify(id, sent)
+					: annotations.edit(
+							id,
+							sent.map((one) => one.id),
+							(one) => ({ ...one, state: "open" }),
+						);
+				next.catch((error: unknown) => {
+					failed(id, "following up fixed review findings", error);
+				});
 			}
+		},
+
+		// An agent's tool call that was refused, which its chat shows too.
+		toolFailed(id: string, tool: string, error: unknown) {
+			failed(id, `the agent's ${tool} call`, error);
 		},
 
 		syncComments,

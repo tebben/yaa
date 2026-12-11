@@ -611,14 +611,8 @@ describe("a review", () => {
 		});
 	});
 
-	it("follows Send to fix with a verification turn for just those findings", async () => {
-		const { reviews, prompts } = setUp();
-		await reviews.start("w", {
-			provider: "claude",
-			references: [],
-			skill: false,
-		});
-		const first = await reviews.tools.addFinding("w", "chat-1", {
+	const bug = (reviews: ReturnType<typeof setUp>["reviews"]) =>
+		reviews.tools.addFinding("w", "chat-1", {
 			axis: "correctness",
 			weight: "must",
 			title: "First bug",
@@ -626,6 +620,11 @@ describe("a review", () => {
 			path: "a.ts",
 			startLine: 1,
 		});
+
+	it("sends a fix with how the user wants it, then verifies just those findings", async () => {
+		const { reviews, annotations, prompts, start } = setUp();
+		await start();
+		const first = await bug(reviews);
 		const second = await reviews.tools.addFinding("w", "chat-1", {
 			axis: "standards",
 			weight: "could",
@@ -634,19 +633,84 @@ describe("a review", () => {
 			path: "a.ts",
 			startLine: 2,
 		});
-		await reviews.fix("w", [first.id]);
+		await reviews.fix("w", [first.id], "Guard the empty case");
 		expect(prompts.at(-1)).toContain("Fix these review findings");
+		expect(prompts.at(-1)).toContain(
+			"How the user wants them fixed:\nGuard the empty case",
+		);
 		expect(prompts.at(-1)).toContain(`[#${first.number}]`);
-		const chat = reviews.get("w")?.chat;
-		expect(chat).toBeDefined();
-		if (chat !== undefined) await reviews.turnEnded(chat);
-		expect(prompts.at(-1)).toContain("Verify just these fixed findings");
+		expect(reviews.get("w")?.active).toEqual({
+			action: "fix",
+			ids: [first.id],
+		});
+		expect(annotations.current("w")[0]?.state).toBe("sent");
+
+		await reviews.turnEnded("chat-1");
+		expect(prompts.at(-1)).toContain("Verify just these findings");
 		expect(prompts.at(-1)).toContain(`[#${first.number}]`);
 		expect(prompts.at(-1)).not.toContain(`[#${second.number}]`);
-		// A second turnEnded does not verify again.
+		expect(reviews.get("w")?.active).toEqual({
+			action: "verify",
+			ids: [first.id],
+		});
+		// The verification's own end verifies nothing again.
 		const count = prompts.length;
-		if (chat !== undefined) await reviews.turnEnded(chat);
+		await reviews.turnEnded("chat-1");
 		expect(prompts.length).toBe(count);
+		expect(reviews.get("w")?.active).toBeNull();
+	});
+
+	it("gives a stopped fix's findings back as open, without verifying", async () => {
+		const { reviews, annotations, prompts, start } = setUp();
+		await start();
+		const first = await bug(reviews);
+		await reviews.fix("w", [first.id]);
+		const count = prompts.length;
+		await reviews.turnEnded("chat-1", false);
+		expect(annotations.current("w")[0]?.state).toBe("open");
+		expect(prompts.length).toBe(count);
+		expect(reviews.get("w")?.active).toBeNull();
+	});
+
+	it("leaves a finding the verification did not resolve as sent, to verify again or move back", async () => {
+		const { reviews, annotations, prompts, start } = setUp();
+		await start();
+		const first = await bug(reviews);
+		await reviews.fix("w", [first.id]);
+		await reviews.turnEnded("chat-1");
+		// The agent ends the verification without calling a tool.
+		await reviews.turnEnded("chat-1");
+		expect(annotations.current("w")[0]?.state).toBe("sent");
+		expect(reviews.get("w")).toMatchObject({ active: null, queued: [] });
+
+		await reviews.verify("w", [first.id]);
+		expect(prompts.at(-1)).toContain("Verify just these findings");
+		await reviews.tools.updateFinding("w", "chat-1", {
+			id: `[#${first.number}]`,
+			state: "resolved",
+			note: "Read the guard; nothing to run.",
+		});
+		await reviews.turnEnded("chat-1");
+		expect(annotations.current("w")[0]?.state).toBe("resolved");
+
+		const second = await bug(reviews);
+		await reviews.fix("w", [second.id]);
+		await annotations.update("w", second.id, { state: "open" });
+		const count = prompts.length;
+		await reviews.turnEnded("chat-1");
+		expect(prompts.length).toBe(count);
+		await expect(reviews.verify("w", [second.id])).rejects.toThrow(
+			"None of these findings waits to be verified",
+		);
+	});
+
+	it("reviews the whole branch again when nothing changed since the last review", async () => {
+		const { reviews, prompts, start } = setUp();
+		await start();
+		await reviews.turnEnded("chat-1");
+		await reviews.rereview("w");
+		expect(prompts.at(-1)).toContain("Review it well.");
+		expect(prompts.at(-1)).toContain("Answer the user's questions in full");
 	});
 
 	it("stores the agent's suggested reading order", async () => {

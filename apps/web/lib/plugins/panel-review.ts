@@ -67,8 +67,15 @@ export const createPanelReview = ({
 			...(text === undefined ? {} : { text }),
 		});
 	},
-	async fix(ids) {
-		await client.request("review.fix", { worktree, ids: [...ids] });
+	async fix(ids, note) {
+		await client.request("review.fix", {
+			worktree,
+			ids: [...ids],
+			...(note === undefined ? {} : { note }),
+		});
+	},
+	async verify(ids) {
+		await client.request("review.verify", { worktree, ids: [...ids] });
 	},
 	async rereview() {
 		await client.request("review.rereview", { worktree });

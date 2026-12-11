@@ -553,7 +553,13 @@ export type PanelReview = {
 	// while its turn runs, as Fix and Re-review do.
 	// Without text the annotation is the question.
 	ask(id: string, text?: string): Promise<void>;
-	fix(ids: readonly string[]): Promise<void>;
+	// Sends findings to the review's agent to fix, with how the user wants
+	// them fixed; a verification turn follows.
+	fix(ids: readonly string[], note?: string): Promise<void>;
+	// Has the agent check again findings a fix left sent.
+	verify(ids: readonly string[]): Promise<void>;
+	// What changed since the last reviewed commit, or the whole branch again
+	// when nothing did.
 	rereview(): Promise<void>;
 	cancelQueued(id: string): Promise<void>;
 	rebase(): Promise<void>;
