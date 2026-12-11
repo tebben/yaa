@@ -51,7 +51,7 @@ export const createEditorPanel = (share: GroupShare) => {
 	// The last thing that failed, and why the worktree is not watched.
 	let failure = $state<string>();
 	let unwatched = $state<string>();
-	let wrapTabs = $state(false);
+	let wrapTabs = $state(true);
 	let previewTabs = false;
 	const fail = (reason: unknown) => {
 		failure = errorMessage(reason);

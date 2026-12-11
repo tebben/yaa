@@ -74,7 +74,13 @@ export const createHostPrograms = (
 		const err: Buffer[] = [];
 		child.stdout.on("data", collect(out));
 		child.stderr.on("data", collect(err));
-		child.stdin.end(options.input ?? "");
+		// A child that exits before reading stdin closes the pipe with EPIPE;
+		// the process's own exit code or failure reports whether it succeeded.
+		child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+			if (error.code !== "EPIPE") problem ??= error.message;
+		});
+		if (options.input === undefined) child.stdin.end();
+		else child.stdin.end(options.input);
 		const limit = options.timeoutMs ?? TIMEOUT_MS;
 		const timer = setTimeout(() => {
 			problem = `${program} took more than ${limit} ms on ${machine.host}`;

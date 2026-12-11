@@ -110,9 +110,6 @@ export const createSwitcher = ({
 		),
 	);
 	const singleProject = $derived(projects.projects.length <= 1);
-	const showDividerAfterFirst = $derived(
-		!filtering && rows.length > 1 && rows[0]?.row.group === "active",
-	);
 	const canDismissSelected = $derived.by(() => {
 		const row = rows[clampedSelected]?.row;
 		return row !== undefined && canDismissRow(row);
@@ -203,9 +200,6 @@ export const createSwitcher = ({
 		},
 		get singleProject() {
 			return singleProject;
-		},
-		get showDividerAfterFirst() {
-			return showDividerAfterFirst;
 		},
 		get canDismissSelected() {
 			return canDismissSelected;

@@ -84,9 +84,6 @@ const placeholder = $derived(
 						onopen={() => switcher.openRow(index)}
 						ondismiss={() => switcher.dismissRow(index)}
 					/>
-					{#if index === 0 && switcher.showDividerAfterFirst}
-						<hr class="mx-2.5 my-1 shrink-0 border-0 border-t border-border">
-					{/if}
 				{:else}
 					<p class="px-2.5 py-1.5 text-text-muted">
 						{switcher.filtering
