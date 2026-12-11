@@ -503,6 +503,17 @@ export const coreSettings = {
 			"browserforward",
 		],
 	}),
+	// The keys a game in a scene, such as Yap under the user's control, gives
+	// up to the app while it has focus; every other key, Space and Escape
+	// included, goes to the game (docs/decisions/0123-yap-and-scenes.md).
+	"keyboard.gameAppKeys": listSetting({
+		title: "Keys a game gives up",
+		description:
+			"While you play a game in the app, such as Yap, these keys go to the app; every other key goes to the game.",
+		placeholder: "ctrl+shift+p",
+		mono: true,
+		default: ["ctrl+shift+p", "alt+space"],
+	}),
 	"updates.automatic": booleanSetting({
 		title: "Check for updates automatically",
 		description:

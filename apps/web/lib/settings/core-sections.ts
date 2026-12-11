@@ -117,6 +117,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 			},
 			{ title: "Terminal", keys: ["keyboard.terminalAppKeys"] },
 			{ title: "Pages", keys: ["keyboard.frameAppKeys"] },
+			{ title: "Games", keys: ["keyboard.gameAppKeys"] },
 		],
 	},
 	{

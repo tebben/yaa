@@ -128,6 +128,8 @@ export const createDock = ({
 	let emptyElement: HTMLElement | undefined;
 	// The group shown full screen over the grid, if one is.
 	let fullScreen = $state<string>();
+	// Where the groups are in the window, measured after each change.
+	let groupRects = $state.raw<readonly DOMRect[]>([]);
 	let api: DockviewApi | undefined;
 	// The grid's element, to tell whether focus is in the grid.
 	let root: HTMLElement | undefined;
@@ -452,6 +454,17 @@ export const createDock = ({
 			});
 			api = dock;
 			root = element;
+			// Measured once the grid has laid out, at most once a frame.
+			let measuring = 0;
+			const measure = () => {
+				cancelAnimationFrame(measuring);
+				measuring = requestAnimationFrame(() => {
+					groupRects = dock.groups
+						.filter(({ id }) => fullScreen === undefined || id === fullScreen)
+						.map((group) => group.element.getBoundingClientRect())
+						.filter(({ width, height }) => width > 0 && height > 0);
+				});
+			};
 			// dockview lays out a frame after its element changed, so for that
 			// frame the panels keep their old size while the grid moves under
 			// them. Laying out here, before paint, keeps them in step.
@@ -463,6 +476,7 @@ export const createDock = ({
 						dock.layout(Math.round(width), Math.round(height));
 					}
 				}
+				measure();
 			});
 			resizing.observe(element);
 			// Expose each group's height as a CSS variable so wrapped tab strips
@@ -497,7 +511,9 @@ export const createDock = ({
 				panels.fill();
 				sync(dock);
 				commit();
+				measure();
 			});
+			measure();
 			const activeChanges = dock.onDidActivePanelChange(() => {
 				activeKind = dock.activePanel?.api.component;
 				panels.fill();
@@ -505,6 +521,7 @@ export const createDock = ({
 			const fullScreenChanges = dock.onDidMaximizedGroupChange(
 				({ group, isMaximized }) => {
 					fullScreen = isMaximized ? group.id : undefined;
+					measure();
 				},
 			);
 			return () => {
@@ -518,6 +535,8 @@ export const createDock = ({
 				changes.dispose();
 				activeChanges.dispose();
 				fullScreenChanges.dispose();
+				cancelAnimationFrame(measuring);
+				groupRects = [];
 				dock.dispose();
 				api = undefined;
 				root = undefined;
@@ -602,6 +621,11 @@ export const createDock = ({
 		// The open panels' kinds.
 		get open(): readonly string[] {
 			return open;
+		},
+		// Where the groups of panels are in the window, only the full-screen one
+		// while there is one; empty while the grid is not on screen.
+		get groupRects(): readonly DOMRect[] {
+			return groupRects;
 		},
 		// The kind of the focused panel, for `panel.kind` in when conditions.
 		get activeKind() {

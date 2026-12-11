@@ -34,7 +34,10 @@ export const capturedBy = (
 	if (!(target instanceof Element)) return undefined;
 	const element = target.closest(`[${CAPTURES}]`);
 	const widget = element?.getAttribute(CAPTURES);
-	if (element === null || (widget !== "terminal" && widget !== "editor")) {
+	if (
+		element === null ||
+		(widget !== "terminal" && widget !== "editor" && widget !== "game")
+	) {
 		return undefined;
 	}
 	return { widget, takesText: typing.get(element) ?? always };

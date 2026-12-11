@@ -1,0 +1,253 @@
+// Turns Yap's picture into pixels: fills its materials, shades them by rule
+// (light from above, an ink line around hard parts, dither low on the goo),
+// lets the glowing parts light the body, and adds the particles. Writes an
+// RGBA image and a second one of what glows, for the bloom.
+import type { Material } from "./forms.ts";
+import { item, mix, type Rgb, WHITE } from "./math.ts";
+import {
+	DUST,
+	EYE,
+	GOO_DARK,
+	GOO_LIGHT,
+	GOO_MIDDLE,
+	INK,
+	SHADES,
+	STAR,
+} from "./palette.ts";
+import {
+	emptyBox,
+	grow,
+	materialId,
+	materialOf,
+	type PixelBox,
+	type Pixels,
+	raster,
+	stamp,
+} from "./raster.ts";
+import type { Yap } from "./yap.ts";
+
+const LIGHT_RADIUS = 4;
+// How much the glowing parts tint the body near them.
+const BODY_LIGHT = 0.2;
+
+type Glowing = "eye" | "eyeHi" | "band" | "tip";
+
+const GLOWING: readonly Glowing[] = ["eye", "eyeHi", "band", "tip"];
+
+const glows = (material: Material): material is Glowing =>
+	GLOWING.some((glowing) => glowing === material);
+
+// What lights the body: not the particles, so a still Yap stays still.
+const LIGHTS = new Set(GLOWING.map(materialId));
+const SOFT: ReadonlySet<Material> = new Set(["goo", "rim", "shine"]);
+
+export type Canvas = Pixels & {
+	image: Uint8ClampedArray<ArrayBuffer>;
+	glow: Uint8ClampedArray<ArrayBuffer>;
+};
+
+export const canvas = (width: number, height: number): Canvas => ({
+	width,
+	height,
+	buffer: new Uint8Array(width * height),
+	image: new Uint8ClampedArray(width * height * 4),
+	glow: new Uint8ClampedArray(width * height * 4),
+});
+
+// Empties the box, which a frame before drew.
+export const clear = (c: Canvas, box: PixelBox) => {
+	if (box.right < box.left) return;
+	for (
+		let j = Math.max(0, box.top);
+		j <= Math.min(c.height - 1, box.bottom);
+		j++
+	) {
+		const from = j * c.width + Math.max(0, box.left);
+		const to = j * c.width + Math.min(c.width - 1, box.right);
+		c.buffer.fill(0, from, to + 1);
+		c.image.fill(0, from * 4, (to + 1) * 4);
+		c.glow.fill(0, from * 4, (to + 1) * 4);
+	}
+};
+
+// Paints a pixel; `glow` is how strongly it feeds the bloom.
+const put = (
+	c: Canvas,
+	box: PixelBox,
+	i: number,
+	j: number,
+	colour: Rgb,
+	alpha = 255,
+	glow = 0,
+) => {
+	if (i < 0 || j < 0 || i >= c.width || j >= c.height) return;
+	const o = (j * c.width + i) * 4;
+	if (c.image[o + 3] === 0 || alpha === 255) {
+		c.image[o] = colour[0];
+		c.image[o + 1] = colour[1];
+		c.image[o + 2] = colour[2];
+		c.image[o + 3] = alpha;
+	}
+	if (glow > 0) {
+		const s = (alpha / 255) * glow;
+		c.glow[o] = Math.max(c.glow[o] ?? 0, colour[0] * s);
+		c.glow[o + 1] = Math.max(c.glow[o + 1] ?? 0, colour[1] * s);
+		c.glow[o + 2] = Math.max(c.glow[o + 2] ?? 0, colour[2] * s);
+		c.glow[o + 3] = 255;
+	}
+	grow(box, i, j);
+};
+
+const paintParticles = (c: Canvas, box: PixelBox, yap: Yap, glow: Rgb) => {
+	for (const p of yap.particles) {
+		const fade = 1 - p.age / p.life;
+		const i = Math.floor(p.x);
+		const j = Math.floor(p.y);
+		switch (p.kind) {
+			case "dust":
+				put(c, box, i, j, DUST, 200 * fade);
+				break;
+			case "drop":
+				put(c, box, i, j, GOO_LIGHT);
+				put(c, box, i, j + 1, GOO_DARK);
+				break;
+			case "splat": {
+				const alpha = 255 * Math.min(1, fade * 2);
+				for (let x = -p.width; x <= p.width; x++) {
+					put(c, box, i + x, j, x ? GOO_MIDDLE : GOO_LIGHT, alpha);
+				}
+				break;
+			}
+			case "wall": {
+				const alpha = 255 * Math.min(1, fade * 2);
+				for (let y = 0; y < p.length + p.drip; y++) {
+					put(c, box, i, j + y, y < p.length ? GOO_LIGHT : GOO_MIDDLE, alpha);
+				}
+				put(c, box, i, Math.round(j + p.length + p.drip), GOO_LIGHT, alpha);
+				break;
+			}
+		}
+	}
+	for (const [x, y] of yap.stars())
+		put(c, box, x, y, mix(STAR, glow, 0.2), 255, 1);
+};
+
+// Paints Yap glowing in `glow`; the box of the pixels it painted.
+export const paint = (c: Canvas, yap: Yap, glow: Rgb): PixelBox => {
+	const box = emptyBox();
+	const { polygons, sprites } = yap.picture();
+	const body = emptyBox();
+	raster(polygons, c, body);
+	stamp(sprites, c, body);
+	if (body.right >= body.left) paintBody(c, box, body, yap, glow);
+	paintParticles(c, box, yap, glow);
+	return box;
+};
+
+const paintBody = (
+	c: Canvas,
+	box: PixelBox,
+	body: PixelBox,
+	yap: Yap,
+	glow: Rgb,
+) => {
+	const { width, height, buffer } = c;
+	const at = (i: number, j: number) =>
+		i < 0 || j < 0 || i >= width || j >= height
+			? 0
+			: (buffer[j * width + i] ?? 0);
+	const lights: number[] = [];
+	for (let j = body.top; j <= body.bottom; j++) {
+		for (let i = body.left; i <= body.right; i++) {
+			if (LIGHTS.has(at(i, j))) lights.push(i, j);
+		}
+	}
+	const reach = LIGHT_RADIUS * LIGHT_RADIUS;
+	const tall = Math.max(1, body.bottom - body.top);
+	// The dither belongs to Yap, not the screen, so it does not crawl as Yap
+	// moves.
+	const ox = Math.round(yap.mover.x);
+	const oy = Math.round(yap.mover.y);
+	for (let j = body.top - 1; j <= body.bottom + 1; j++) {
+		for (let i = body.left - 1; i <= body.right + 1; i++) {
+			const material = materialOf(at(i, j));
+			if (material === undefined) {
+				const near = [at(i - 1, j), at(i + 1, j), at(i, j - 1), at(i, j + 1)]
+					.map(materialOf)
+					.filter((m) => m !== undefined);
+				if (near.length === 0) continue;
+				// Around something that glows the outline glows a little too.
+				if (near.every(glows))
+					put(c, box, i, j, mix(glow, INK, 0.45), 255, 0.5);
+				else put(c, box, i, j, INK);
+				continue;
+			}
+			const up = materialOf(at(i, j - 1));
+			const down = materialOf(at(i, j + 1));
+			if (glows(material)) {
+				put(c, box, i, j, ...glowing(material, up, down, glow));
+				continue;
+			}
+			const left = materialOf(at(i - 1, j));
+			const right = materialOf(at(i + 1, j));
+			// Edges between hard materials get an ink line; goo, rim and shine
+			// blend.
+			const edge = (m: Material | undefined) =>
+				m === undefined ||
+				(m !== material &&
+					!(SOFT.has(m) && SOFT.has(material)) &&
+					m !== "void" &&
+					!glows(m));
+			let tone = 1;
+			if (material !== "void") {
+				if (edge(up) || left === undefined) tone = 2;
+				else if (edge(down) || edge(right)) tone = 0;
+				if (material === "goo" && tone === 1) {
+					const low = (j - body.top) / tall;
+					if ((low > 0.7 && (i - ox + j - oy) & 1) || low > 0.88) tone = 0;
+				}
+			}
+			let colour = item(SHADES[material], tone);
+			if (lights.length > 0) {
+				let light = 0;
+				for (let e = 0; e < lights.length; e += 2) {
+					const dx = item(lights, e) - i;
+					const dy = item(lights, e + 1) - j;
+					light += Math.exp(-(dx * dx + dy * dy) / reach);
+				}
+				// The face's hollow stays dark: that is what makes it a face.
+				const most = material === "void" ? BODY_LIGHT * 0.25 : BODY_LIGHT;
+				colour = mix(colour, glow, Math.min(most, light * 0.08));
+			}
+			put(c, box, i, j, colour);
+		}
+	}
+};
+
+// A glowing pixel's colour, alpha and bloom: the eyes bloom less so their
+// shape reads through the glow, and the tip most of all.
+const glowing = (
+	material: Glowing,
+	up: Material | undefined,
+	down: Material | undefined,
+	glow: Rgb,
+): [Rgb, number, number] => {
+	switch (material) {
+		case "eyeHi":
+			return [WHITE, 255, 0.5];
+		case "eye":
+			return [mix(EYE, glow, 0.28), 255, 0.5];
+		case "tip":
+			return [mix(glow, WHITE, up === undefined ? 0.75 : 0.45), 255, 2.6];
+		case "band":
+			return [
+				up === undefined
+					? mix(glow, WHITE, 0.4)
+					: down === undefined
+						? mix(glow, INK, 0.35)
+						: glow,
+				255,
+				1,
+			];
+	}
+};

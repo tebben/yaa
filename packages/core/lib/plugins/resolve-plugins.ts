@@ -213,6 +213,7 @@ const uiSignature = (manifest: PluginManifest) =>
 		panels: manifest.contributes.panels,
 		overlays: manifest.contributes.overlays,
 		sections: manifest.contributes.sections,
+		scenes: manifest.contributes.scenes,
 		commands: manifest.contributes.commands.filter(
 			(command) => !runsInBackend(command),
 		),

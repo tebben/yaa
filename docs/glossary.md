@@ -30,6 +30,8 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **Leader key:** the key that opens the leader menu, Space by default.
 - **Leader menu:** the list of the keys that can follow the leader, grouped; a **key sequence** is keys pressed one after another.
 - **Overlay:** a plugin's view over the whole window, such as a search popup, one open at a time.
+- **Scene:** a plugin's view drawn over the whole window that lets clicks through and keeps no keyboard unless played, such as Yap; it stays open across worktrees and sections.
+- **Yap:** yaa's mascot, a glowing goo drop drawn and played in the `mascot` plugin's scene.
 - **Connector:** a plugin's signed-in access to one service, such as `gh`, `glab` or Jira, in one or more categories (source control, issue tracker), which other plugins call through core.
 - **Issue tracker:** the connector a project picks for its issues: GitHub issues, GitLab issues or Jira. A worktree started from an issue keeps its key.
 - **Change request:** a GitHub pull request or a GitLab merge request; the UI uses the host's own name.

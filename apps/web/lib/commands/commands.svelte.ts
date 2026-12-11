@@ -19,7 +19,8 @@ type AppKeysSetting =
 	| "keyboard.terminalAppKeys"
 	| "keyboard.editorAppKeys"
 	| "keyboard.editorNormalKeys"
-	| "keyboard.frameAppKeys";
+	| "keyboard.frameAppKeys"
+	| "keyboard.gameAppKeys";
 
 // An action with an id (docs/spec/01-ui-layout-theming.md). Keys reach it
 // through keybindings; the palette lists the ones with a title.
@@ -191,6 +192,7 @@ export const createCommands = ({
 	let appKeys: Record<CapturingWidget, ReadonlySet<string>> = {
 		terminal: new Set(),
 		editor: new Set(),
+		game: new Set(),
 	};
 	// And the ones that are too while the editor's keys are not text, the
 	// leader aside. A terminal then does not have the keyboard at all.
@@ -209,6 +211,7 @@ export const createCommands = ({
 		appKeys = {
 			terminal: keys("keyboard.terminalAppKeys"),
 			editor: keys("keyboard.editorAppKeys"),
+			game: keys("keyboard.gameAppKeys"),
 		};
 		editorNormalKeys = keys("keyboard.editorNormalKeys");
 		frameAppKeys = keys("keyboard.frameAppKeys");

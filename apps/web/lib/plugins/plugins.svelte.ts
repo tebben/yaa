@@ -14,12 +14,14 @@ import type {
 	PanelSettings,
 	PickSource,
 	ProjectSnapshot,
+	SceneSurfaces,
 	SectionProjects,
 } from "@yaa/plugin-api/ui";
 import type { DockController, PanelKind } from "@yaa/ui/dock";
 import type { ListViews } from "../commands/index.ts";
 import type { CoreConnection } from "../core-connection.ts";
 import type { MountedOverlay } from "../overlays/index.ts";
+import type { MountedScene } from "../scenes/index.ts";
 import type { SectionItem } from "../sections/index.ts";
 import type { Crumb } from "../shell/crumb.ts";
 import type { TerminalLinks } from "../terminals/index.ts";
@@ -38,6 +40,7 @@ import {
 	createProjectPanelContext,
 	overviewScope,
 } from "./project-panel-context.ts";
+import { createSceneContext, sceneScope } from "./scene-context.ts";
 import { createSectionContext, SECTION_SCOPE } from "./section-context.ts";
 import { createSelectedAnnotations } from "./selected-annotations.ts";
 import { createShownFiles } from "./shown-files.ts";
@@ -117,6 +120,9 @@ type PluginsOptions = {
 		show(id: string): void;
 		setCrumbs(id: string, crumbs: readonly Crumb[]): void;
 	};
+	scenes: { isOpen(id: string): boolean; show(id: string): void };
+	// What scenes stand on, as it is and after each change.
+	watchSurfaces(listener: (surfaces: SceneSurfaces) => void): Disposable;
 	projects: SectionProjects;
 };
 
@@ -155,6 +161,8 @@ export const createPlugins = ({
 	runCommand,
 	lists,
 	sections,
+	scenes,
+	watchSurfaces,
 	projects,
 }: PluginsOptions) => {
 	const registry = createPluginRegistry({ core, settings, report });
@@ -216,10 +224,10 @@ export const createPlugins = ({
 		};
 	};
 
-	// The ids of the commands that run in the view or section.
+	// The ids of the commands that run in the view, section or scene.
 	const declared = (
 		{ contributes }: PluginManifest,
-		view: "panel" | "overlay" | "section",
+		view: "panel" | "overlay" | "section" | "scene",
 		id: string,
 	) =>
 		new Set(
@@ -391,6 +399,40 @@ export const createPlugins = ({
 			removed: close,
 		});
 
+	const mountScene = (scene: string, close: () => void): MountedScene =>
+		views.mount({
+			plugin: registry.owner("scene", scene),
+			title: ({ contributes }) =>
+				contributes.scenes.find((listed) => listed.id === scene)?.title,
+			prepare(manifest, module) {
+				const component = module.scene(scene);
+				return () => {
+					const commandIds = declared(manifest, "scene", scene);
+					const next = createSceneContext({
+						core,
+						settings,
+						commands: viewCommands,
+						keysFor,
+						runCommand,
+						watchSurfaces,
+						plugin: manifest.id,
+						scene,
+						declared: commandIds,
+						close,
+					});
+					return {
+						component,
+						context: next.context,
+						dispose() {
+							viewCommands.drop(sceneScope(scene), commandIds);
+							next.dispose();
+						},
+					};
+				};
+			},
+			removed: close,
+		});
+
 	const mountFooterItem = (item: string, id: string) =>
 		views.mount({
 			plugin: registry.owner("footerItem", item),
@@ -545,6 +587,7 @@ export const createPlugins = ({
 		panels,
 		mountOverlay,
 		mountSection,
+		mountScene,
 		showTerminal,
 		get footerItems() {
 			return registry.footerItems;
@@ -573,6 +616,7 @@ export const createPlugins = ({
 			overviewDock,
 			overlays,
 			sections,
+			scenes,
 		}),
 	};
 };

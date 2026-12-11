@@ -34,10 +34,11 @@ const contributionParts = (manifest: PluginManifest): string[] => {
 	if (manifest.main !== undefined) parts.push("Backend");
 	if (manifest.ui !== undefined) parts.push("UI");
 	if (manifest.agent !== undefined) parts.push("Agent");
-	const { panels, overlays, footerItems, commands, providers } =
+	const { panels, overlays, scenes, footerItems, commands, providers } =
 		manifest.contributes;
 	if (panels.length > 0) parts.push(plural(panels.length, "panel"));
 	if (overlays.length > 0) parts.push(plural(overlays.length, "overlay"));
+	if (scenes.length > 0) parts.push(plural(scenes.length, "scene"));
 	if (footerItems.length > 0) {
 		parts.push(plural(footerItems.length, "footer item"));
 	}

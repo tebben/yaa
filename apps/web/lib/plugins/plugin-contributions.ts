@@ -10,6 +10,7 @@ import {
 import type { CoreConnection } from "../core-connection.ts";
 import type { PanelHandlers } from "./panel-handlers.ts";
 import { overviewScope } from "./project-panel-context.ts";
+import { sceneScope } from "./scene-context.ts";
 import { SECTION_SCOPE } from "./section-context.ts";
 
 type ContributionsOptions = {
@@ -30,10 +31,11 @@ type ContributionsOptions = {
 		show(overlay: string): void;
 	};
 	sections: { activeId(): string; show(id: string): void };
+	scenes: { isOpen(id: string): boolean; show(id: string): void };
 };
 
 // A plugin's commands, which run in the plugin host or in one of its panels,
-// overlays or sections, its keys and its groups of the leader menu
+// overlays, sections or scenes, its keys and its groups of the leader menu
 // (docs/spec/03-plugins.md). A command of a view is enabled only where a view
 // that handles it is open, or where it can reveal one.
 export const createContributions =
@@ -50,6 +52,7 @@ export const createContributions =
 		overviewDock,
 		overlays,
 		sections,
+		scenes,
 	}: ContributionsOptions) =>
 	({ id: plugin, contributes }: PluginManifest): Contribution => {
 		const file = (path: string) =>
@@ -60,6 +63,7 @@ export const createContributions =
 					panel,
 					overlay,
 					section,
+					scene,
 					reveal: reveals,
 					icon,
 					...listed
@@ -160,6 +164,21 @@ export const createContributions =
 								if (target() === undefined) return;
 								if (reveals) sections.show(section);
 								viewCommands.deliver(SECTION_SCOPE, command.id);
+							},
+						};
+					}
+					if (scene !== undefined) {
+						const scope = sceneScope(scene);
+						const there = () =>
+							reveals ||
+							(scenes.isOpen(scene) && viewCommands.handles(scope, command.id));
+						return {
+							...command,
+							enabled: there,
+							run: () => {
+								if (!there()) return;
+								if (reveals) scenes.show(scene);
+								viewCommands.deliver(scope, command.id);
 							},
 						};
 					}
