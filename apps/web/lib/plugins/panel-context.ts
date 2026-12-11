@@ -71,6 +71,7 @@ export const createPanelContext = ({
 		agents: createPanelAgents({
 			client,
 			worktree: worktree.id,
+			project: view.project.id,
 			providers,
 			track,
 			quota: createSubscriptionLimits({ core, worktree: worktree.id, track }),

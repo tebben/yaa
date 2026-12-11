@@ -3,13 +3,13 @@ import type { CoreProtocol } from "@yaa/contracts/core-protocol";
 import type { Handlers } from "@yaa/contracts/server";
 import type { Artifacts } from "../artifacts/artifacts.ts";
 import type { IssueDrafts } from "../new-issue/issue-drafts.ts";
-import type { PluginManager } from "../plugins/plugins.ts";
 import type { AgentContext } from "./agent-context.ts";
 import type { AgentInspector } from "./agent-inspector.ts";
 import type { AgentSessions } from "./agent-sessions.ts";
+import type { ProviderStatuses } from "./provider-statuses.ts";
 
 type Options = {
-	plugins: PluginManager;
+	providerStatuses: ProviderStatuses;
 	agents: AgentSessions;
 	artifacts: Artifacts;
 	issueDrafts: Pick<IssueDrafts, "decide">;
@@ -18,10 +18,12 @@ type Options = {
 	signIn(worktree: string, provider: string): { terminal: string };
 	// The SSH host a worktree is on, undefined on this machine.
 	host(worktree: string): string | undefined;
+	// The agent the worktree's project names for its new chats.
+	defaultAgent(worktree: string): string | undefined;
 };
 
 export const createAgentRequests = ({
-	plugins,
+	providerStatuses,
 	agents,
 	artifacts,
 	issueDrafts,
@@ -29,12 +31,25 @@ export const createAgentRequests = ({
 	agentInspector,
 	signIn,
 	host,
+	defaultAgent,
 }: Options): Pick<Handlers<CoreProtocol>, keyof typeof agentRequests> => ({
 	"providers.status": ({ provider, worktree }) =>
-		plugins.providerStatus(
+		providerStatuses.status(
 			provider,
 			worktree === undefined ? undefined : host(worktree),
 		),
+	"providers.check": ({ provider, worktree }) =>
+		providerStatuses.check(
+			provider,
+			worktree === undefined ? undefined : host(worktree),
+		),
+	"providers.list": ({ worktree }) => {
+		const providers = providerStatuses.list(host(worktree));
+		const chosen = defaultAgent(worktree);
+		return providers.some(({ provider }) => provider === chosen)
+			? { providers, defaultAgent: chosen }
+			: { providers };
+	},
 	"providers.inspect": ({ provider }) => agentInspector.inspect(provider),
 	"context.discover": async ({ worktree }) => ({
 		providers: await agentContext.discover(worktree),
@@ -49,9 +64,15 @@ export const createAgentRequests = ({
 		return {};
 	},
 	"agent.signIn": ({ worktree, provider }) => signIn(worktree, provider),
-	"agent.start": async ({ worktree, provider }) => ({
-		sessionId: await agents.start(worktree, provider),
-	}),
+	// A start that fails may be the first sign the agent went or signed out.
+	"agent.start": async ({ worktree, provider }) => {
+		try {
+			return { sessionId: await agents.start(worktree, provider) };
+		} catch (error) {
+			providerStatuses.recheck(provider, host(worktree));
+			throw error;
+		}
+	},
 	"agent.sessions": ({ worktree }) => ({
 		sessions: agents.list(worktree),
 	}),

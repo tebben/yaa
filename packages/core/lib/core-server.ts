@@ -2,11 +2,13 @@ import { coreProtocol } from "@yaa/contracts/core-protocol";
 import type { KeybindingsState } from "@yaa/contracts/keybindings";
 import { errorData, type Logger } from "@yaa/contracts/log";
 import type { PickTarget } from "@yaa/contracts/process-control";
+import { readDefaultAgent } from "@yaa/contracts/providers";
 import { createServer, type Server } from "@yaa/contracts/server";
 import type { AgentContext } from "./agents/agent-context.ts";
 import type { AgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentRequests } from "./agents/agent-requests.ts";
 import type { AgentSessions } from "./agents/agent-sessions.ts";
+import type { ProviderStatuses } from "./agents/provider-statuses.ts";
 import { createSignIn } from "./agents/sign-in.ts";
 import { createAnnotationRequests } from "./annotations/annotation-requests.ts";
 import type { Annotations } from "./annotations/annotations.ts";
@@ -87,6 +89,7 @@ export type CoreServerOptions = {
 	search: TextSearch;
 	updates: Updates;
 	connectors: ConnectorsService;
+	providerStatuses: ProviderStatuses;
 };
 
 export const createCoreServer = ({
@@ -126,7 +129,10 @@ export const createCoreServer = ({
 	search,
 	updates,
 	connectors,
+	providerStatuses,
 }: CoreServerOptions): Server<typeof coreProtocol> => {
+	const hostOf = (worktree: string) =>
+		projects.locate(worktree)?.project.ssh?.host;
 	const server = createServer(
 		coreProtocol,
 		{
@@ -144,9 +150,20 @@ export const createCoreServer = ({
 				issueDrafts,
 				agentContext,
 				agentInspector,
-				plugins,
-				signIn: createSignIn({ login: plugins.login, terminals }),
-				host: (worktree) => projects.locate(worktree)?.project.ssh?.host,
+				providerStatuses,
+				signIn: createSignIn({
+					login: plugins.login,
+					terminals,
+					ended: (worktree, provider) =>
+						providerStatuses.recheck(provider, hostOf(worktree)),
+				}),
+				host: hostOf,
+				defaultAgent(worktree) {
+					const project = projects.locate(worktree)?.project.id;
+					return project === undefined
+						? undefined
+						: readDefaultAgent(connectors.projectConfig(project).config);
+				},
 			}),
 			...createAnnotationRequests(annotations),
 			...createReviewRequests(reviews, generate),
@@ -155,7 +172,7 @@ export const createCoreServer = ({
 			...createUsageRequests(usage, prices),
 			...createQuotaRequests({
 				quotas,
-				host: (worktree) => projects.locate(worktree)?.project.ssh?.host,
+				host: hostOf,
 				chat(worktree) {
 					const active = agents.active(worktree);
 					const info =

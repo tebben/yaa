@@ -30,10 +30,10 @@ export const createProviderPicker = ({
 			[]),
 	];
 
+	// The picker lists the agents installed.
+	const rows = () => providers.installed;
 	const current = $derived(
-		providers.listed.length === 0
-			? 0
-			: Math.min(selected, providers.listed.length - 1),
+		rows().length === 0 ? 0 : Math.min(selected, rows().length - 1),
 	);
 
 	const focusRow = (index: number, focusVisible = false) => {
@@ -46,7 +46,7 @@ export const createProviderPicker = ({
 
 	// Focuses the chosen row once both the list and its rows are mounted.
 	$effect(() => {
-		if (!wantedFocus || list === undefined || providers.listed.length === 0) {
+		if (!wantedFocus || list === undefined || rows().length === 0) {
 			return;
 		}
 		const target = current;
@@ -70,17 +70,16 @@ export const createProviderPicker = ({
 				preferred === undefined
 					? 0
 					: Math.max(
-							providers.listed.findIndex(({ id }) => id === preferred),
+							rows().findIndex(({ id }) => id === preferred),
 							0,
 						);
 			wantedFocus = true;
 		},
 		// Moves through the providers, wrapping around like Menu and Palette.
 		step(direction: 1 | -1) {
-			const count = providers.listed.length;
+			const count = rows().length;
 			if (count === 0) return;
-			const rows = buttons();
-			const focused = rows.findIndex(
+			const focused = buttons().findIndex(
 				(button) => button === document.activeElement,
 			);
 			const next =
@@ -92,14 +91,14 @@ export const createProviderPicker = ({
 			focusRow(next, true);
 		},
 		first() {
-			if (providers.listed.length > 0) focusRow(0, true);
+			if (rows().length > 0) focusRow(0, true);
 		},
 		last() {
-			const count = providers.listed.length;
+			const count = rows().length;
 			if (count > 0) focusRow(count - 1, true);
 		},
 		// Runs the row's action: start when ready, sign in when signed out, or
-		// check again when missing or still unknown.
+		// check again when the agent names no sign-in.
 		activate(provider: PluginProvider) {
 			if (starting() !== undefined) return;
 			const status = providers.status(provider.id);

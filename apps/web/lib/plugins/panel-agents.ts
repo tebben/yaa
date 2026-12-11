@@ -6,6 +6,8 @@ import type { CoreClient } from "../core-connection.ts";
 type PanelAgentsOptions = {
 	client: CoreClient;
 	worktree: string;
+	// The worktree's project, whose config names its default agent.
+	project: string;
 	providers(): Promise<readonly PluginProvider[]>;
 	// Disposes what the panel leaves registered when it closes.
 	track(disposable: Disposable): Disposable;
@@ -16,6 +18,7 @@ type PanelAgentsOptions = {
 export const createPanelAgents = ({
 	client,
 	worktree,
+	project,
 	providers,
 	track,
 	quota,
@@ -24,6 +27,36 @@ export const createPanelAgents = ({
 	quota,
 	status: (provider) =>
 		client.request("providers.status", { provider, worktree }),
+	check: (provider) =>
+		client.request("providers.check", { provider, worktree }),
+	watchStatuses(listener, failed) {
+		// Answers can cross; only the latest asked for is told.
+		let asked = 0;
+		let disposed = false;
+		const read = () => {
+			const ask = ++asked;
+			client.request("providers.list", { worktree }).then((statuses) => {
+				if (!disposed && ask === asked) listener(statuses);
+			}, failed);
+		};
+		// Core says which machine changed, not which worktrees are on it, and
+		// asking is cheap.
+		const changed = client.subscribe("providers.changed", read);
+		const configured = client.subscribe(
+			"connectors.projectConfigChanged",
+			({ project: id }) => {
+				if (id === project) read();
+			},
+		);
+		read();
+		return track({
+			dispose() {
+				disposed = true;
+				changed.dispose();
+				configured.dispose();
+			},
+		});
+	},
 	inspect: (provider) => client.request("providers.inspect", { provider }),
 	subscribe(listener, failed) {
 		// How many events of each session the panel has had; undefined until

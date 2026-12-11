@@ -5,13 +5,16 @@ import LogIn from "@lucide/svelte/icons/log-in";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
 import type { ProviderStatus } from "@yaa/contracts/providers";
 import { Icon } from "@yaa/ui";
+import { rowNote } from "./agent-choice.ts";
 
-// One agent row of the new-chat picker: its official icon (or spinner while
-// starting), name, account/state subtitle and mono version or sign-in cue.
+// One agent row of the new-chat picker, always one line high: its official
+// icon (or a spinner while starting), name, a note (account, Default,
+// Signed out, Starting…), and the mono version or the sign-in cue. A check
+// running keeps the row as it is.
 let {
 	provider,
 	status,
-	checking,
+	isDefault,
 	starting,
 	selected,
 	dim,
@@ -21,7 +24,7 @@ let {
 }: {
 	provider: PluginProvider;
 	status: ProviderStatus | undefined;
-	checking: boolean;
+	isDefault: boolean;
 	starting: boolean;
 	selected: boolean;
 	dim: boolean;
@@ -31,6 +34,7 @@ let {
 } = $props();
 
 const ready = $derived(status?.state === "ready");
+const note = $derived(rowNote(status, { isDefault, starting }));
 </script>
 
 <button
@@ -50,26 +54,20 @@ const ready = $derived(status?.state === "ready");
 			<Icon icon={provider.icon ?? Bot} />
 		{/if}
 	</span>
-	<span class="text">
-		<span class="name">{provider.title}</span>
-		{#if starting}
-			<span class="sub running" role="status">Starting…</span>
-		{:else if status?.state === "ready" && status.account}
-			<span class="sub">{status.account}</span>
-		{:else if status?.state === "signed-out"}
-			<span class="sub attention">Signed out</span>
-		{:else if status?.state === "missing"}
-			<span class="sub">{status.problem}</span>
-		{:else if checking}
-			<span class="sub">Checking…</span>
-		{/if}
-	</span>
-	{#if status?.state === "ready"}
-		<span class="detail">{status.version}</span>
-	{:else if status?.state === "signed-out" && provider.login}
+	<span class="name">{provider.title}</span>
+	<span
+		class={{
+			note: true,
+			running: starting,
+			attention: !starting && status?.state === "signed-out",
+		}}
+		role={starting ? "status" : undefined}
+		>{note}</span
+	>
+	{#if status?.state === "signed-out" && provider.login && !starting}
 		<span class="signin"><Icon icon={LogIn} />Sign in</span>
-	{:else if checking && !status}
-		<span class="checking"><Icon icon={LoaderCircle} spin /></span>
+	{:else if status !== undefined && status.state !== "missing"}
+		<span class="detail">{status.version}</span>
 	{/if}
 </button>
 
@@ -83,6 +81,7 @@ const ready = $derived(status?.state === "ready");
 	border-radius: var(--radius-control);
 	color: var(--color-text-soft);
 	text-align: left;
+	white-space: nowrap;
 	outline: none;
 }
 
@@ -128,34 +127,32 @@ const ready = $derived(status?.state === "ready");
 	height: var(--spacing-4);
 }
 
-.text {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-width: 0;
-}
-
 .name {
+	flex: none;
+	max-width: 50%;
 	overflow: hidden;
 	color: var(--color-text);
 	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .row.unavailable .name {
 	color: var(--color-text-soft);
 }
 
-.sub {
+.note {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
 	color: var(--color-text-muted);
 	font-size: var(--text-sm);
+	text-overflow: ellipsis;
 }
 
-.sub.running {
+.note.running {
 	color: var(--color-state-running);
 }
 
-.sub.attention {
+.note.attention {
 	color: var(--color-state-attention);
 }
 
@@ -176,15 +173,8 @@ const ready = $derived(status?.state === "ready");
 	font-weight: var(--font-weight-medium);
 }
 
-.signin :global(svg),
-.checking :global(svg) {
+.signin :global(svg) {
 	width: var(--spacing-3);
 	height: var(--spacing-3);
-}
-
-.checking {
-	display: flex;
-	flex: none;
-	color: var(--color-text-muted);
 }
 </style>

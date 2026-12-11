@@ -13,6 +13,13 @@
 				"reveal": true
 			},
 			{
+				"id": "chat.newWith",
+				"title": "New chat with…",
+				"category": "Chat",
+				"panel": "chat",
+				"reveal": true
+			},
+			{
 				"id": "chat.switch",
 				"title": "Switch chat",
 				"category": "Chat",

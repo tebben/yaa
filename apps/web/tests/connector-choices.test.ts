@@ -54,7 +54,20 @@ describe("choices", () => {
 			target: undefined,
 			branchName: { auto: false, model: undefined, prompt: undefined },
 			issueDrafting: { model: undefined, prompt: undefined, templates: true },
+			defaultAgent: undefined,
 		});
+	});
+
+	it("stores the default agent, and asks again once it is taken away", () => {
+		const chosen = withChoice(config, {
+			kind: "defaultAgent",
+			provider: "claude",
+		});
+		expect(chosen.config).toEqual({ "agent.default": "claude" });
+		expect(readChoices(chosen).defaultAgent).toBe("claude");
+		expect(
+			withChoice(chosen, { kind: "defaultAgent", provider: undefined }).config,
+		).toEqual({});
 	});
 
 	it("changes one choice and leaves the others", () => {
@@ -68,6 +81,7 @@ describe("choices", () => {
 			target: "develop",
 			branchName: { auto: false, model: undefined, prompt: undefined },
 			issueDrafting: { model: undefined, prompt: undefined, templates: true },
+			defaultAgent: undefined,
 		});
 		expect(
 			readChoices(withChoice(chosen, { kind: "target", branch: undefined }))

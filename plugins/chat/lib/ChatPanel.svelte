@@ -53,6 +53,7 @@ const keyOf = (command: string) => panel.commands.keysFor(command)[0];
 				hasChats={chat.hasChats}
 				onsignin={chat.signIn}
 				onback={chat.back}
+				onsettings={chat.openAgentSettings}
 			/>
 		</div>
 	{:else}

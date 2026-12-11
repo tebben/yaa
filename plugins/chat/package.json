@@ -4,6 +4,7 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./agent-choice": "./agent-choice.ts",
 		"./review-target": "./review-target.ts",
 		"./ui": "./ui.ts",
 		"./transcript": "./transcript.ts",

@@ -14,18 +14,32 @@ import {
 	queuedPrompt,
 	sessionEvent,
 } from "./agent-events.ts";
-import { agentReport, providerStatus } from "./providers.ts";
+import { agentReport, providerStatus, providerStatuses } from "./providers.ts";
 
 export const agentRequests = {
-	// Whether a chat can start with a provider a plugin contributes, checked
-	// anew on each call: on the machine the worktree is on, or on this one
-	// without a worktree.
+	// Whether a chat can start with a provider a plugin contributes, on the
+	// machine the worktree is on, or on this one without a worktree. Core
+	// keeps what it last found per machine; `providers.changed` says when it
+	// changes.
 	"providers.status": {
 		params: z.object({
 			provider: z.string(),
 			worktree: z.string().exactOptional(),
 		}),
 		result: providerStatus,
+	},
+	// Checks the provider anew, as `providers.status` then answers.
+	"providers.check": {
+		params: z.object({
+			provider: z.string(),
+			worktree: z.string().exactOptional(),
+		}),
+		result: providerStatus,
+	},
+	// Answers without waiting for a check.
+	"providers.list": {
+		params: z.object({ worktree: z.string() }),
+		result: providerStatuses,
 	},
 	// Opens a session without a prompt to see whether the provider's agent
 	// is connected and which models it offers; takes seconds.
@@ -187,5 +201,8 @@ export const agentRequests = {
 export const agentEvents = {
 	"agent.event": sessionEvent,
 	"agent.activated": z.object({ worktree: z.string(), sessionId: z.string() }),
+	// What core knows of a provider changed on the SSH host, or on this
+	// machine without `host`.
+	"providers.changed": z.object({ host: z.string().exactOptional() }),
 	"context.changed": z.object({}),
 };

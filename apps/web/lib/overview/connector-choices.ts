@@ -5,6 +5,7 @@ import {
 } from "@yaa/contracts/generate-override";
 import { readIssueDrafting } from "@yaa/contracts/new-issue";
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
+import { DEFAULT_AGENT_KEY, readDefaultAgent } from "@yaa/contracts/providers";
 import type { ModelChoice } from "@yaa/contracts/settings";
 import { type MergeMethod, mergeMethod } from "@yaa/contracts/source-control";
 import { readBranchNaming } from "@yaa/contracts/worktree-name";
@@ -30,6 +31,7 @@ export const readChoices = (config: ProjectConnectorConfig) => {
 		target: typeof target === "string" && target !== "" ? target : undefined,
 		branchName: readBranchNaming(config.config),
 		issueDrafting: readIssueDrafting(config.config),
+		defaultAgent: readDefaultAgent(config.config),
 	};
 };
 
@@ -77,6 +79,7 @@ export const withChoice = (
 		| { kind: "field"; name: string; text: string }
 		| { kind: "branchAuto"; enabled: boolean }
 		| { kind: "issueTemplates"; enabled: boolean }
+		| { kind: "defaultAgent"; provider: string | undefined }
 		| { kind: "model"; task: GenerateTask; model: ModelChoice | null }
 		| { kind: "prompt"; task: GenerateTask; text: string },
 ): ProjectConnectorConfig => {
@@ -98,6 +101,9 @@ export const withChoice = (
 	} else if (choice.kind === "issueTemplates") {
 		if (choice.enabled) delete next["issue.templates"];
 		else next["issue.templates"] = false;
+	} else if (choice.kind === "defaultAgent") {
+		if (choice.provider === undefined) delete next[DEFAULT_AGENT_KEY];
+		else next[DEFAULT_AGENT_KEY] = choice.provider;
 	} else if (choice.kind === "model") {
 		const key = generateKey(choice.task, "model");
 		if (choice.model === null) delete next[key];

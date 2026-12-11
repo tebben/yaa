@@ -134,6 +134,9 @@ export const createProjectConnectors = ({
 			change(id, { kind: "branchAuto", enabled }),
 		setIssueTemplates: (id: string, enabled: boolean) =>
 			change(id, { kind: "issueTemplates", enabled }),
+		// The agent the project's new chats start with; undefined asks.
+		setDefaultAgent: (id: string, provider: string | undefined) =>
+			change(id, { kind: "defaultAgent", provider }),
 		setModel: (id: string, task: GenerateTask, model: ModelChoice | null) =>
 			change(id, { kind: "model", task, model }),
 		setPrompt: (id: string, task: GenerateTask, text: string) =>

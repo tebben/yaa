@@ -31,6 +31,7 @@ export {
 export { createOneShot } from "./lib/agents/one-shot.ts";
 export { promptContent } from "./lib/agents/prompt-content.ts";
 export { createPromptQueue } from "./lib/agents/prompt-queue.ts";
+export { createProviderStatuses } from "./lib/agents/provider-statuses.ts";
 export {
 	type ConfigOptionLike,
 	type EffortResolution,
