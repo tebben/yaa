@@ -45,6 +45,14 @@ export const scrollFrameMessage = z.object({
 	action: frameScrollAction,
 });
 
+// The theme's scrollbar colour, which main gives artifact pages in frames
+// (docs/spec/01-ui-layout-theming.md, Pages in frames). The page sends it at
+// start and whenever the theme changes.
+export const frameStyleMessage = z.object({
+	kind: z.literal("yaa:frame-style"),
+	scrollbar: z.string(),
+});
+
 // IPC channels between the preload and main.
 export const ipcChannels = {
 	connectCore: "core:connect",
@@ -52,6 +60,7 @@ export const ipcChannels = {
 	frameKeys: "frame:keys",
 	frameKey: "frame:key",
 	scrollFrame: "frame:scroll",
+	frameStyle: "frame:style",
 } as const;
 
 export type ConnectCoreMessage = z.infer<typeof connectCoreMessage>;
@@ -60,3 +69,4 @@ export type FrameKeysMessage = z.infer<typeof frameKeysMessage>;
 export type FrameKeyMessage = z.infer<typeof frameKeyMessage>;
 export type FrameScrollAction = z.infer<typeof frameScrollAction>;
 export type ScrollFrameMessage = z.infer<typeof scrollFrameMessage>;
+export type FrameStyleMessage = z.infer<typeof frameStyleMessage>;

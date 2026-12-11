@@ -29,6 +29,7 @@ import {
 import { type CoreProcess, startCoreProcess } from "./lib/core-process.ts";
 import { forkNode } from "./lib/fork-node.ts";
 import { routeFrameKeys } from "./lib/frame-keys.ts";
+import { styleFrames } from "./lib/frame-style.ts";
 import { createKeyring } from "./lib/keyring.ts";
 import { createPluginHostProcess } from "./lib/plugin-host-process.ts";
 import { childEnvironment } from "./lib/shell-environment.ts";
@@ -209,6 +210,7 @@ app.whenReady().then(() => {
 		url: devServerUrl ?? `${appOrigin}/index.html`,
 	});
 	routeFrameKeys(window.webContents);
+	styleFrames(window.webContents);
 });
 
 app.on("window-all-closed", () => app.quit());

@@ -28,6 +28,7 @@ import { createAgents } from "./agents.svelte.ts";
 import { appearanceVariables } from "./appearance.ts";
 import { createConnectors } from "./connectors.svelte.ts";
 import { coreSettingsSections } from "./core-sections.ts";
+import { styleFrames } from "./frame-style.ts";
 import {
 	corePages,
 	pluginPages,
@@ -121,6 +122,7 @@ export const createSettings = ({
 			root.style.setProperty(`--${name}`, value);
 		}
 		applied = Object.keys(variables);
+		styleFrames();
 		restyle();
 		for (const listener of listeners) listener(values);
 	};
