@@ -57,11 +57,9 @@
 }
 
 /* A header with wrapped tabs is as high as their rows, as far as the
-   panel's height allows (TabStrip). */
-.yaa-dock .dv-groupview:has(.yaa-tab-strip.wrap) {
-	container-type: size;
-}
-
+   panel's height allows (TabStrip reads `--yaa-panel-height`, set by
+   dock.svelte.ts instead of `container-type: size`, which hangs Chromium
+   when a panel moves between views or a hidden dock shows again). */
 .yaa-dock .dv-tabs-and-actions-container:has(.yaa-tab-strip.wrap) {
 	height: auto;
 	min-height: var(--dv-tabs-and-actions-container-height);

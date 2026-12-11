@@ -465,6 +465,33 @@ export const createDock = ({
 				}
 			});
 			resizing.observe(element);
+			// Expose each group's height as a CSS variable so wrapped tab strips
+			// cap their rows without `container-type: size` on `.dv-groupview`.
+			const groupHeights = new Map<string, { dispose(): void }>();
+			const setGroupHeight = (
+				group: DockviewApi["groups"][number],
+				height: number,
+			) => {
+				if (height > 0) {
+					group.element.style.setProperty("--yaa-panel-height", `${height}px`);
+				}
+			};
+			const watchGroup = (group: DockviewApi["groups"][number]) => {
+				if (groupHeights.has(group.id)) return;
+				setGroupHeight(group, group.api.height);
+				groupHeights.set(
+					group.id,
+					group.api.onDidDimensionsChange(({ height }) => {
+						setGroupHeight(group, height);
+					}),
+				);
+			};
+			const groupAdded = dock.onDidAddGroup(watchGroup);
+			const groupRemoved = dock.onDidRemoveGroup((group) => {
+				groupHeights.get(group.id)?.dispose();
+				groupHeights.delete(group.id);
+			});
+			for (const group of dock.groups) watchGroup(group);
 			restore(dock);
 			const changes = dock.onDidLayoutChange(() => {
 				panels.fill();
@@ -482,6 +509,12 @@ export const createDock = ({
 			);
 			return () => {
 				resizing.disconnect();
+				groupAdded.dispose();
+				groupRemoved.dispose();
+				for (const subscription of groupHeights.values()) {
+					subscription.dispose();
+				}
+				groupHeights.clear();
 				changes.dispose();
 				activeChanges.dispose();
 				fullScreenChanges.dispose();

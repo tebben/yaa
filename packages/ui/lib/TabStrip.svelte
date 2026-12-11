@@ -100,7 +100,11 @@ const scroll = createTabScroll(
 	/* Whole rows, at most five and less than half of a short panel. */
 	max-height: clamp(
 		var(--spacing-panel-header),
-		round(down, 40cqh, var(--spacing-panel-header)),
+		round(
+			down,
+			calc(var(--yaa-panel-height, 100vh) * 0.4),
+			var(--spacing-panel-header)
+		),
 		calc(var(--spacing-panel-header) * 5)
 	);
 	overflow-y: auto;
