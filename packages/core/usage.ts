@@ -7,6 +7,7 @@ export {
 	parsePriceTable,
 	priceOf,
 } from "./lib/usage/price-table.ts";
+export { createQuotas, QUOTA_FRESH_MS } from "./lib/usage/quotas.ts";
 export { usageByModel } from "./lib/usage/usage-by-model.ts";
 export {
 	type ChatWork,

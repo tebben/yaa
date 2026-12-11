@@ -13,6 +13,7 @@ import {
 	agentSpawn,
 	discovery,
 	providerStatus,
+	quota,
 	requestUsages,
 	switchedOff,
 } from "./providers.ts";
@@ -93,6 +94,17 @@ export const pluginHostProtocol = defineProtocol({
 				host: z.string().exactOptional(),
 			}),
 			result: requestUsages,
+		},
+		// How much of the subscription limits of the provider's agent is used,
+		// read anew on each call; null when the agent is not installed or not on
+		// a subscription.
+		"provider.quota": {
+			params: z.object({
+				provider: z.string(),
+				// The SSH host the agent runs on; this machine without it.
+				host: z.string().exactOptional(),
+			}),
+			result: quota.nullable(),
 		},
 		// Detects a connector and checks its sign-in state anew on each call.
 		"connector.status": {

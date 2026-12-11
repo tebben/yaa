@@ -20,6 +20,9 @@
 				"scopes": ["project"]
 			}
 		],
-		"footerItems": [{ "id": "usage", "title": "Usage", "side": "right" }]
+		"footerItems": [
+			{ "id": "usage", "title": "Usage", "side": "right" },
+			{ "id": "usage.limits", "title": "Subscription limits", "side": "right" }
+		]
 	}
 }

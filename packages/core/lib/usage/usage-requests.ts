@@ -25,7 +25,10 @@ const priced = (group: StoredGroup, prices: PriceTable): UsageGroup => {
 export const createUsageRequests = (
 	usage: Pick<UsageStore, "worktree" | "project">,
 	prices: Pick<PriceSource, "current">,
-): Pick<Handlers<CoreProtocol>, keyof typeof usageRequests> => ({
+): Pick<
+	Handlers<CoreProtocol>,
+	Exclude<keyof typeof usageRequests, "usage.quota">
+> => ({
 	"usage.worktree": async ({ worktree }) => {
 		const table = await prices.current();
 		return {

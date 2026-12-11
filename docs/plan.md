@@ -4,9 +4,9 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 ## Where we stand
 
-Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 9 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
+Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 10 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
-Next: M4 step 10 (exit check). SSH projects are built beside it: steps 1 to 7 are done. Real agents (Claude Code, Copilot, Antigravity) are not yet tried on a host, only the fake agent.
+Next: M4 step 11 (exit check). SSH projects are built beside it: steps 1 to 7 are done. Real agents (Claude Code, Copilot, Antigravity) are not yet tried on a host, only the fake agent.
 
 ## Before M0: repo foundation (done)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -110,7 +110,8 @@ Build order, one pull request each. A step can start once the steps it names und
 7. **Done.** Worktree switcher, ahead of the exit check (`docs/decisions/0113-worktree-switcher.md`): each state's reason and start sent with the states, and the last opening of each worktree stored; Switch worktree and Switch project in one overlay with number keys and a hidden filter; the header's path as a button, the rail badge, the footer's waiting count and a folded project's badge.
 8. **Done.** Context menus (`docs/spec/01-ui-layout-theming.md`): the `menus` contribution point in plugin-api, contracts and core; one menu for the window that views give elements with an attachment; menus on files and folders, changes, commits, editor tabs, the editor and its markdown read view, chat messages, the terminal, review findings, and projects and worktrees in the left menu; Ctrl . to open one; copying and showing a file in the file manager through Electron main.
 9. **Done.** New issue, after 5, 6 and 8 (`docs/spec/04-connectors.md`, `docs/spec/05-agents-chat.md`, `docs/decisions/0118-new-issue.md`), in seven pull requests: the decision, specs and board (done); `create`, `search` and the create fields in contracts, with GitHub, GitLab, Jira (markdown to Atlassian Document Format) and the fake connector, tried on the demo project (done); the issue one-shot, issue templates, the draft and remembered fields per project, and the settings in core (done); the form, with the palette command and the issue panels' `+` (done); New issue from selection and the failed check's New issue (done); `issue_search` and `issue_draft` on the `yaa` MCP server, with the draft card and its Needs attention (done); each screen of `docs/design/mockups/NewIssue.png` checked in the running app with the fake connector and fake agent, and the board brought in line with what was built (done).
-10. Exit check, after all the others: the smoke test opens the overview and its panels on the demo project with the fake agent and the fake connector, creates a change request and sees its checks finish.
+10. **Done.** Subscription limits (`docs/spec/08-usage-cost.md`): `quota` for providers in the plugin API, contracts and core, read for Claude Code and Antigravity locally and over SSH and kept per provider and machine; the footer chip that follows the active chat, with every subscription in its card; the composer's strip from 80% used.
+11. Exit check, after all the others: the smoke test opens the overview and its panels on the demo project with the fake agent and the fake connector, creates a change request and sees its checks finish.
 
 Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitLab, see their CI state, and see the worktree's tokens and agent time in the overview after it is removed.
 
