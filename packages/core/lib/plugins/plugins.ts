@@ -5,7 +5,10 @@ import type {
 	PluginCoreProtocol,
 	PluginEvent,
 } from "@yaa/contracts/plugin-host-protocol";
-import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
+import {
+	type PluginManifest,
+	runsInBackend,
+} from "@yaa/contracts/plugin-manifest";
 import type {
 	LoadedPlugin,
 	PluginCheck,
@@ -154,15 +157,8 @@ export const createPluginManager = ({
 		providers.clear();
 		connectors.clear();
 		for (const plugin of currentManifests()) {
-			for (const { id, panel, overlay, section } of plugin.contributes
-				.commands) {
-				if (
-					panel === undefined &&
-					overlay === undefined &&
-					section === undefined
-				) {
-					owners.set(id, plugin);
-				}
+			for (const command of plugin.contributes.commands) {
+				if (runsInBackend(command)) owners.set(command.id, plugin);
 			}
 			for (const { id } of plugin.contributes.providers) {
 				providers.set(id, plugin);
@@ -238,14 +234,9 @@ export const createPluginManager = ({
 				await host.client().request("plugin.activate", {
 					id: plugin.id,
 					main: join(folderOf(plugin.id), main),
-					commands: plugin.contributes.commands.flatMap(
-						({ id, panel, overlay, section }) =>
-							panel === undefined &&
-							overlay === undefined &&
-							section === undefined
-								? [id]
-								: [],
-					),
+					commands: plugin.contributes.commands
+						.filter(runsInBackend)
+						.map(({ id }) => id),
 					providers: plugin.contributes.providers.map(({ id }) => id),
 					connectors: plugin.contributes.connectors.map(({ id }) => id),
 				});

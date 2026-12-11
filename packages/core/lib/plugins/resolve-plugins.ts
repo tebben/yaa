@@ -3,6 +3,7 @@ import type { FileProblem } from "@yaa/contracts/file-problem";
 import {
 	type PluginManifest,
 	pluginManifest,
+	runsInBackend,
 } from "@yaa/contracts/plugin-manifest";
 import type { PluginProblems } from "@yaa/contracts/plugins";
 import { issueProblems } from "../settings/issue-problems.ts";
@@ -200,10 +201,7 @@ const backendSignature = (manifest: PluginManifest) =>
 	JSON.stringify({
 		main: manifest.main,
 		activationEvents: manifest.activationEvents,
-		commands: manifest.contributes.commands.filter(
-			({ panel, overlay, section }) =>
-				panel === undefined && overlay === undefined && section === undefined,
-		),
+		commands: manifest.contributes.commands.filter(runsInBackend),
 		providers: manifest.contributes.providers,
 		connectors: manifest.contributes.connectors,
 	});
@@ -216,8 +214,7 @@ const uiSignature = (manifest: PluginManifest) =>
 		overlays: manifest.contributes.overlays,
 		sections: manifest.contributes.sections,
 		commands: manifest.contributes.commands.filter(
-			({ panel, overlay, section }) =>
-				panel !== undefined || overlay !== undefined || section !== undefined,
+			(command) => !runsInBackend(command),
 		),
 	});
 

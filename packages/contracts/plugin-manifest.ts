@@ -269,6 +269,15 @@ const contributions = z.strictObject({
 const ownId = (plugin: string, id: string) =>
 	id === plugin || id.startsWith(`${plugin}.`);
 
+// Whether a command runs in the backend, in the plugin host, rather than in
+// one of the plugin's views.
+export const runsInBackend = ({
+	panel,
+	overlay,
+	section,
+}: z.infer<typeof pluginCommand>): boolean =>
+	panel === undefined && overlay === undefined && section === undefined;
+
 export const pluginManifest = z
 	.strictObject({
 		id: pluginId,
@@ -452,14 +461,12 @@ export const pluginManifest = z
 				}
 			}
 		});
-		// A command that runs in a panel, an overlay or a section aside from the
-		// backend.
-		const backend = ({ panel, overlay, section }: PluginCommand) =>
-			panel === undefined && overlay === undefined && section === undefined;
 		keybindings.forEach(({ command, global }, index) => {
 			if (
 				global !== undefined &&
-				commands.some((listed) => listed.id === command && backend(listed))
+				commands.some(
+					(listed) => listed.id === command && runsInBackend(listed),
+				)
 			) {
 				issue(
 					["contributes", "keybindings", index, "global"],
@@ -484,7 +491,7 @@ export const pluginManifest = z
 		commands.forEach((command, index) => {
 			const { panel, overlay, section, title, reveal } = command;
 			const path = (field: string) => ["contributes", "commands", index, field];
-			if (backend(command)) {
+			if (runsInBackend(command)) {
 				if (reveal !== undefined) {
 					issue(
 						path("reveal"),
@@ -518,7 +525,7 @@ export const pluginManifest = z
 				issue(path("section"), "Expected a section this plugin contributes");
 			}
 		});
-		if (commands.some(backend) && manifest.main === undefined) {
+		if (commands.some(runsInBackend) && manifest.main === undefined) {
 			issue(["main"], "Commands need a backend module");
 		}
 		if (providers.length > 0 && manifest.main === undefined) {
