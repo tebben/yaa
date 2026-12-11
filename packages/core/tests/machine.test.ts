@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import {
 	configHosts,
+	createHostPrograms,
 	isHostName,
+	localMachine,
 	parseEntries,
 	parseStat,
 	programScript,
@@ -84,5 +89,67 @@ describe("ssh commands", () => {
 				].join("\n"),
 			),
 		).toEqual(["build-box", "staging", "dev"]);
+	});
+});
+
+describe("createHostPrograms", () => {
+	const homes: string[] = [];
+	afterEach(async () => {
+		for (const home of homes.splice(0)) {
+			await rm(home, { recursive: true, force: true });
+		}
+	});
+	// This machine stands in for the host, with a home folder of its own.
+	const host = async () => {
+		const home = await mkdtemp(join(tmpdir(), "yaa-host-"));
+		homes.push(home);
+		return {
+			home,
+			programs: createHostPrograms(
+				{ ...localMachine, host: "box", home, shell: "/bin/sh" },
+				(path) => localMachine.files.read(path),
+			),
+		};
+	};
+
+	it("finds and runs a program with the PATH of the login shell", async () => {
+		const { programs } = await host();
+		const sh = await programs.find("sh");
+		expect(sh).toMatch(/^\/.*\/sh$/);
+		expect(await programs.find("no-such-program-of-yaa")).toBeUndefined();
+		expect(
+			await programs.run(sh ?? "", ["-c", 'cat; echo "$A" >&2; exit 3'], {
+				input: "in",
+				env: { A: "b" },
+			}),
+		).toEqual({ code: 3, stdout: "in", stderr: "b\n" });
+		await expect(
+			programs.run(sh ?? "", ["-c", "sleep 5"], { timeoutMs: 100 }),
+		).rejects.toThrow("took more than 100 ms on box");
+	});
+
+	it("reads a leading ~ as the home folder there", async () => {
+		const { programs, home } = await host();
+		expect(programs.resolved("~/.agent/a")).toBe(`${home}/.agent/a`);
+		expect(programs.resolved("/etc/a")).toBe("/etc/a");
+	});
+
+	it("copies a script to the host once per content and runs it with node there", async () => {
+		const { programs, home } = await host();
+		const script = join(home, "agent.js");
+		await writeFile(script, 'console.log("one")');
+		const first = await programs.nodeLaunch(script, ["--flag"], { A: "b" });
+		expect(first.command).toMatch(/\/node$/);
+		const [copy = "", ...rest] = first.args;
+		expect(copy).toMatch(
+			new RegExp(`^${home}/\\.cache/yaa/programs/agent-[0-9a-f]{16}\\.mjs$`),
+		);
+		expect(rest).toEqual(["--flag"]);
+		expect(first.env["A"]).toBe("b");
+		expect(await readFile(copy, "utf8")).toBe('console.log("one")');
+		expect((await programs.nodeLaunch(script, [], {})).args).toEqual([copy]);
+		await writeFile(script, 'console.log("two")');
+		const [changed] = (await programs.nodeLaunch(script, [], {})).args;
+		expect(changed).not.toBe(copy);
 	});
 });

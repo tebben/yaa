@@ -9,6 +9,13 @@ export type AgentLaunch = {
 	sessionMeta?: Record<string, unknown>;
 };
 
+// How a script of this machine is run with Node.js where an agent runs.
+export type NodeLaunch = (
+	script: string,
+	args: string[],
+	env: Record<string, string>,
+) => AgentLaunch | Promise<AgentLaunch>;
+
 // Runs a script with Electron's binary in Node mode. The variable that
 // turns that mode on is taken out again before the script runs, so what the
 // agent starts, an Electron app included, does not inherit it.

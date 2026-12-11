@@ -34,6 +34,10 @@ export type SshMachine = Machine & {
 	// Rejects with ssh's reason, such as a port in use here.
 	forward(port: number): Promise<void>;
 	closeForward(port: number): Promise<void>;
+	// Makes a socket on the host that leads to a Unix socket of this machine,
+	// and answers its path there: one only the user can open, for as long as
+	// the connection stands. Rejects when the host does not allow it.
+	forwardSocket(path: string): Promise<string>;
 	// The connection or the forwards changed.
 	onChange(listener: () => void): void;
 };
@@ -108,6 +112,8 @@ export const createSshMachine = ({
 
 	let state: SshConnection = { state: "disconnected", problem: null };
 	const forwarded = new Set<number>();
+	// The host's sockets that lead to sockets here, by the path here.
+	const sockets = new Map<string, Promise<string>>();
 	let master: MachineProcess | undefined;
 	let connecting: Promise<void> | undefined;
 	let shell = "/bin/sh";
@@ -119,7 +125,10 @@ export const createSshMachine = ({
 	const set = (next: SshConnection) => {
 		state = next;
 		// Forwards are the connection's.
-		if (next.state !== "connected") forwarded.clear();
+		if (next.state !== "connected") {
+			forwarded.clear();
+			sockets.clear();
+		}
 		changed();
 	};
 	const forwardOf = (port: number) => `127.0.0.1:${port}:localhost:${port}`;
@@ -409,6 +418,37 @@ export const createSshMachine = ({
 				"--",
 				host,
 			]);
+		},
+		async forwardSocket(path) {
+			await ready();
+			const known = sockets.get(path);
+			if (known !== undefined) return known;
+			const made = (async () => {
+				// A folder of its own, which only the user can enter.
+				const folder = await found(
+					'mktemp -d "${TMPDIR:-/tmp}/yaa-XXXXXX"',
+					[],
+				);
+				const there = `${folder?.toString().trim()}/socket`;
+				const asked = await local.run(ssh, [
+					...options,
+					"-O",
+					"forward",
+					"-R",
+					`${there}:${path}`,
+					"--",
+					host,
+				]);
+				if (asked.code !== 0) {
+					throw new Error(`${host} does not forward a socket to this machine`);
+				}
+				return there;
+			})();
+			sockets.set(path, made);
+			made.catch(() => {
+				if (sockets.get(path) === made) sockets.delete(path);
+			});
+			return made;
 		},
 		onChange(listener) {
 			listeners.add(listener);

@@ -66,7 +66,9 @@ export type AgentSessionsOptions = {
 	// is switched off.
 	launch(provider: string, cwd: string, off: SwitchedOff): Promise<AgentLaunch>;
 	// Access to yaa's tools for one session of an agent.
-	openTools(context: ToolContext): ToolSession;
+	// Undefined where yaa's tools cannot be reached, such as an SSH host
+	// without Node.js: the session then runs without them.
+	openTools(context: ToolContext): Promise<ToolSession | undefined>;
 	// How the provider applies permission modes, if it does.
 	permissionModes(provider: string): PermissionModeMapping | undefined;
 	// A listed worktree, where its agents start; throws for one that is gone.
@@ -344,7 +346,9 @@ export const createAgentSessions = ({
 			log: agentLog.forWorktree(worktree),
 		});
 		agents.set(agent, worktree);
-		const access = tools ? openTools({ worktree, sessionId: id }) : undefined;
+		const access = tools
+			? await openTools({ worktree, sessionId: id })
+			: undefined;
 		void agent.exited.then(() => {
 			agents.delete(agent);
 			access?.close();

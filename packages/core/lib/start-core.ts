@@ -14,6 +14,7 @@ import { createWorktreeTools } from "./agent-tools/worktree-tools.ts";
 import { createYaaTools } from "./agent-tools/yaa-tools.ts";
 import { createAgentContext } from "./agents/agent-context.ts";
 import { createAgentInspector } from "./agents/agent-inspector.ts";
+import { nodeLaunch } from "./agents/agent-launch.ts";
 import { startAgentOn } from "./agents/agent-process.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
 import { createOneShot } from "./agents/one-shot.ts";
@@ -34,10 +35,15 @@ import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
+import {
+	createHostPrograms,
+	type HostPrograms,
+} from "./machine/host-programs.ts";
 import { localMachine } from "./machine/local-machine.ts";
 import { createMachines } from "./machine/machines.ts";
 import { createIssueDrafts } from "./new-issue/issue-drafts.ts";
 import { createDraftTrackers, issueTools } from "./new-issue/issue-tools.ts";
+import { createHostRequests } from "./plugins/host-requests.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
 import { createProjects } from "./projects/projects.ts";
 import { createWorktrees } from "./projects/worktrees.ts";
@@ -169,6 +175,17 @@ export const startCore = ({
 	});
 	process.on("exit", machines.shutdown);
 	const machineAt = machines.at;
+	// What agents need on each SSH host besides the project's files.
+	const hostPrograms = new Map<string, HostPrograms>();
+	const programsOn = (host: string) => {
+		const known = hostPrograms.get(host);
+		if (known !== undefined) return known;
+		const made = createHostPrograms(machines.ssh(host), (path) =>
+			localMachine.files.read(path),
+		);
+		hostPrograms.set(host, made);
+		return made;
+	};
 	const filesAt = (dir: string) => machineAt(dir).files;
 	const files = createWorktreeFiles(filesAt);
 	const git = createGitService({ machineAt });
@@ -202,7 +219,12 @@ export const startCore = ({
 		store: usage,
 		branch: git.currentBranch,
 		tokenReport: (provider) => plugins.tokenReport(provider),
-		requestUsage: (provider, request) => plugins.usageLog(provider, request),
+		requestUsage: (provider, worktree, request) =>
+			plugins.usageLog(
+				provider,
+				request,
+				projects.locate(worktree)?.project.ssh?.host,
+			),
 		// Work found interrupted at start is written once git has answered, and
 		// any other ends once a client is there: `server` exists for both.
 		changed: (worktree, project) =>
@@ -211,18 +233,30 @@ export const startCore = ({
 	});
 	const chatStore = createChatStore(db);
 	const agents = createAgentSessions({
-		start: startAgentOn(() => localMachine),
+		start: startAgentOn(machineAt),
 		context: (worktree, provider) =>
 			agentContext.forSession(worktree, provider),
-		// Agents run on this machine only so far (docs/plan.md, SSH projects):
-		// a chat in an SSH project fails to start with the reason.
-		launch(provider, cwd, off) {
-			if (machines.hostAt(cwd) !== undefined) {
-				throw new Error("Agents do not run in SSH projects yet");
-			}
-			return plugins.launchAgent(provider, cwd, off);
+		// An SSH project's agent runs on the host, with the PATH of the user's
+		// login shell there, so it finds what a terminal there finds.
+		async launch(provider, cwd, off) {
+			const host = machines.hostAt(cwd);
+			if (host === undefined) return plugins.launchAgent(provider, cwd, off);
+			const programs = programsOn(host);
+			const how = await plugins.launchAgent(provider, cwd, off, {
+				host,
+				nodeLaunch: programs.nodeLaunch,
+			});
+			return { ...how, env: { PATH: await programs.path(), ...how.env } };
 		},
-		openTools: (context) => toolServer.open(context),
+		// A host that cannot run the bridge or forward its socket leaves the
+		// session without yaa's tools, which the log says.
+		openTools: (context) =>
+			toolServer.open(context).catch((error: unknown) => {
+				log
+					.forWorktree(context.worktree)
+					.warn("the agent runs without yaa's tools", errorData(error));
+				return undefined;
+			}),
 		permissionModes: (provider) => plugins.permissionModes(provider),
 		worktree: (id) => worktree(id),
 		// Read only once an agent starts, after `settings` exists.
@@ -428,6 +462,12 @@ export const startCore = ({
 			},
 			"connector.call": ({ connector, method, params }) =>
 				connectors.rawCall(connector, method, params),
+			...createHostRequests((host) => {
+				if (!projects.list().some((project) => project.ssh?.host === host)) {
+					throw new Error(`No project is on ${host}`);
+				}
+				return { programs: programsOn(host), files: machines.ssh(host).files };
+			}),
 		},
 		onLost: () => server.emit("plugins.reset", {}),
 	});
@@ -598,7 +638,19 @@ export const startCore = ({
 		prompt: (id, text) => void agents.prompt(id, text, []),
 	});
 	const toolServer = createToolServer({
-		bridge: mcpBridge,
+		// On an SSH host the bridge runs with the Node.js there, and reaches
+		// this machine's socket through one the connection makes on the host.
+		async bridge(worktree, socket) {
+			const host = projectOf(worktree).project.ssh?.host;
+			if (host === undefined) {
+				return { ...nodeLaunch(mcpBridge, [], {}), socket };
+			}
+			const launch = await programsOn(host).nodeLaunch(mcpBridge, [], {});
+			return {
+				...launch,
+				socket: await machines.ssh(host).forwardSocket(socket),
+			};
+		},
 		tools: createYaaTools([
 			pluginTools({
 				userDir: userPluginsDir,
@@ -661,7 +713,8 @@ export const startCore = ({
 			),
 		providers: () =>
 			plugins.plugins.flatMap((plugin) => plugin.contributes.providers),
-		discover: (provider, folders) => plugins.discover(provider, folders),
+		discover: (provider, folders) =>
+			plugins.discover(provider, folders, machines.hostAt(folders.cwd)),
 	});
 	const updates = createUpdates({
 		automatic: () =>

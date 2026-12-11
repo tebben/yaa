@@ -1,3 +1,7 @@
+export {
+	createHostPrograms,
+	type HostPrograms,
+} from "./lib/machine/host-programs.ts";
 export { localMachine } from "./lib/machine/local-machine.ts";
 export type {
 	FileKind,

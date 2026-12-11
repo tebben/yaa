@@ -199,6 +199,10 @@ const supervisorHandlers = {
 		kind: "error",
 		message: "unavailable",
 	}),
+	"host.find": () => ({ path: null }),
+	"host.run": () => ({ code: 0, stdout: "", stderr: "" }),
+	"host.read": () => ({ base64: null }),
+	"host.readDir": () => ({ entries: [] }),
 };
 
 describe("createPluginHostSupervisor.restart", () => {

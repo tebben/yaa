@@ -12,6 +12,8 @@ import type {
 const TIMEOUT_MS = 10_000;
 const MAX_BUFFER = 10 * 1024 * 1024;
 
+type Programs = PluginContext["programs"];
+
 const runnable = async (path: string) => {
 	try {
 		await access(path, constants.X_OK);
@@ -62,8 +64,12 @@ const run = (
 		child.stdin?.end();
 	});
 
-// A plugin's way to the programs installed on the machine.
-export const createProgramsApi = (): PluginContext["programs"] => ({
+// A plugin's way to the programs of a machine, from how one is found and run
+// there.
+export const programsOf = ({
+	find,
+	run,
+}: Pick<Programs, "find" | "run">): Programs => ({
 	find,
 	run,
 	async detect(name, { parseVersion, missing, env }): Promise<Detection> {
@@ -79,3 +85,6 @@ export const createProgramsApi = (): PluginContext["programs"] => ({
 				};
 	},
 });
+
+// The programs installed on this machine.
+export const createProgramsApi = (): Programs => programsOf({ find, run });

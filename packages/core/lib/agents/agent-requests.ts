@@ -16,6 +16,8 @@ type Options = {
 	agentContext: AgentContext;
 	agentInspector: AgentInspector;
 	signIn(worktree: string, provider: string): { terminal: string };
+	// The SSH host a worktree is on, undefined on this machine.
+	host(worktree: string): string | undefined;
 };
 
 export const createAgentRequests = ({
@@ -26,8 +28,13 @@ export const createAgentRequests = ({
 	agentContext,
 	agentInspector,
 	signIn,
+	host,
 }: Options): Pick<Handlers<CoreProtocol>, keyof typeof agentRequests> => ({
-	"providers.status": ({ provider }) => plugins.providerStatus(provider),
+	"providers.status": ({ provider, worktree }) =>
+		plugins.providerStatus(
+			provider,
+			worktree === undefined ? undefined : host(worktree),
+		),
 	"providers.inspect": ({ provider }) => agentInspector.inspect(provider),
 	"context.discover": async ({ worktree }) => ({
 		providers: await agentContext.discover(worktree),

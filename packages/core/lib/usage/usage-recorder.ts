@@ -26,9 +26,10 @@ type UsageRecorderOptions = {
 	tokenReport(provider: string): TokenReport;
 	// What the requests of an agent session that ended after `after` and up to
 	// `until` used, from the agent's own record; undefined when the provider
-	// reads none.
+	// reads none. The record is on the machine the worktree is on.
 	requestUsage(
 		provider: string,
+		worktree: string,
 		request: { session: string; after: number; until: number },
 	): Promise<RequestUsage[] | undefined>;
 	// A worktree's usage grew.
@@ -65,7 +66,7 @@ export const createUsageRecorder = ({
 			if (owner === undefined) return;
 			// The agent's own record of the work, when its provider reads it. One
 			// that fails or says nothing leaves the report the agent gave.
-			const requests = await requestUsage(provider, {
+			const requests = await requestUsage(provider, worktree, {
 				session: agentSession,
 				after: used.startedAt,
 				until: end,
