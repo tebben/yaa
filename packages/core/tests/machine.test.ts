@@ -163,6 +163,12 @@ describe("createHostPrograms", () => {
 				env: { A: "b" },
 			}),
 		).toEqual({ code: 3, stdout: "in", stderr: "b\n" });
+		// A program that exits before reading stdin closes the pipe (EPIPE).
+		expect(
+			await programs.run(sh ?? "", ["-c", "exit 0"], {
+				input: "x".repeat(256 * 1024),
+			}),
+		).toEqual({ code: 0, stdout: "", stderr: "" });
 		await expect(
 			programs.run(sh ?? "", ["-c", "sleep 5"], { timeoutMs: 100 }),
 		).rejects.toThrow("took more than 100 ms on box");
