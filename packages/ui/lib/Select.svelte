@@ -50,7 +50,7 @@ let trigger = $state<HTMLElement | null>(null);
 		<Select.Content
 			sideOffset={4}
 			onkeydown={arrowLikeKeys}
-			class="z-50 max-h-(--bits-select-content-available-height) w-(--bits-select-anchor-width) overflow-y-auto rounded-control border border-border-strong bg-overlay p-1 shadow-overlay"
+			class="z-50 max-h-(--bits-select-content-available-height) w-max max-w-(--spacing-key-menu) min-w-(--bits-select-anchor-width) overflow-y-auto rounded-control border border-border-strong bg-overlay p-1 shadow-overlay"
 		>
 			<Select.Viewport>
 				{#each options as option (option.value)}
