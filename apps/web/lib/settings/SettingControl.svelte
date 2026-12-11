@@ -60,13 +60,15 @@ const text = (fallback: string) =>
 		{onchange}
 	/>
 {:else if spec.type === "choice"}
-	<Select
-		value={text(spec.default)}
-		options={spec.options}
-		label={spec.title}
-		{disabled}
-		{onchange}
-	/>
+	<div class="w-field">
+		<Select
+			value={text(spec.default)}
+			options={spec.options}
+			label={spec.title}
+			{disabled}
+			{onchange}
+		/>
+	</div>
 {:else if spec.type === "color"}
 	<ColorField
 		value={text(spec.default)}
