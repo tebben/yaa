@@ -71,8 +71,8 @@ export const coreSettings = {
 	"appearance.title": textSetting({
 		title: "Header title",
 		description:
-			"Text at the top of the open left menu. An empty value shows yaa.",
-		default: "yaa",
+			"Text at the top of the open left menu. An empty value shows yaa!.",
+		default: "yaa!",
 	}),
 	"appearance.theme": choiceSetting({
 		title: "Theme",
@@ -230,7 +230,7 @@ export const coreSettings = {
 		description:
 			"Default instructions for generating a branch name from an issue. The issue's key, title and description follow it.",
 		default:
-			"Name a git branch for the issue below, in lower case words joined by hyphens. Reply with the branch name only.",
+			"Generate a Git branch name from the issue ticket below.\n\nConventions:\n- Use lowercase kebab-case.\n- Start with the issue type: feat/, fix/, refactor/, docs/, test/, chore/.\n- Include the issue ID when available (e.g. INNO-123).\n- Add a short, descriptive summary (2–5 words).\n- Keep it concise and avoid unnecessary words.\n- Output only the branch name.",
 		required: true,
 		multiline: true,
 	}),
