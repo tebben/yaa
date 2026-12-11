@@ -54,6 +54,8 @@ export type Renderer = {
 	// Sizes the canvases to the window: `unit` CSS pixels to an art pixel and
 	// `scale` device pixels to it.
 	resize(width: number, height: number, unit: number, scale: number): void;
+	// How bright the bloom is, 1 as designed; the next frame draws it again.
+	setBrightness(level: number): void;
 	draw(yap: Yap, glow: Rgb): void;
 };
 
@@ -75,6 +77,7 @@ export const createRenderer = (
 	let scale = 1;
 	let drawn = emptyBox();
 	let last = 0;
+	let brightness = 1;
 
 	const inside = (box: PixelBox, margin: number) => ({
 		x: Math.max(0, box.left - margin),
@@ -104,6 +107,11 @@ export const createRenderer = (
 			drawn = emptyBox();
 			last = 0;
 			spriteContext.imageSmoothingEnabled = false;
+		},
+		setBrightness(level) {
+			if (level === brightness) return;
+			brightness = level;
+			last = 0;
 		},
 		draw(yap, glow) {
 			clear(pixels, drawn);
@@ -150,7 +158,11 @@ export const createRenderer = (
 			);
 			lightContext.imageSmoothingEnabled = true;
 			for (const [radius, strength] of BLOOM) {
-				bloomContext.clearRect(halo.x, halo.y, hw, hh);
+				// The whole bloom canvas, not just the halo: on the GPU a scaled
+				// copy of part of a canvas samples a little past that part's
+				// edges, and light left there from earlier frames shows as thin
+				// lines along them.
+				bloomContext.clearRect(0, 0, bloom.width, bloom.height);
 				bloomContext.filter = `blur(${radius}px)`;
 				bloomContext.drawImage(
 					lowGlow,
@@ -164,7 +176,7 @@ export const createRenderer = (
 					hh,
 				);
 				bloomContext.filter = "none";
-				lightContext.globalAlpha = strength;
+				lightContext.globalAlpha = Math.min(1, strength * brightness);
 				lightContext.drawImage(
 					bloom,
 					halo.x,

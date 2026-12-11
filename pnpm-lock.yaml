@@ -814,6 +814,9 @@ importers:
       '@yaa/plugin-api':
         specifier: workspace:*
         version: link:../../packages/plugin-api
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@yaa/plugin-build':
         specifier: workspace:*

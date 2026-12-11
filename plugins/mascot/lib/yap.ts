@@ -1,7 +1,13 @@
 // Yap: the controller moves it, and everything else here is how it looks
 // doing so: squash and stretch, the goo, the face, a transformation's flow,
 // being picked up and thrown, and splatting. Units are art pixels.
-import { type Plan, resting, think } from "./brain.ts";
+import {
+	ACTIVITIES,
+	type Activity,
+	type Plan,
+	resting,
+	think,
+} from "./brain.ts";
 import {
 	HALF_WIDTH,
 	HEIGHT,
@@ -50,6 +56,11 @@ export type YapState = "normal" | "held" | "thrown" | "stuck";
 
 const MORPH_TIME = 0.42;
 const THROW_LIMIT = 600;
+// The scarf's tail: how many links, and how far apart.
+const ROPE_LINKS = 11;
+const ROPE_GAP = 1.25;
+
+type Link = { x: number; y: number; px: number; py: number };
 
 type Morph = {
 	from: readonly Point[];
@@ -80,6 +91,7 @@ export class Yap {
 	// Seconds since Yap appeared.
 	t = 0;
 	controlled = false;
+	activity: Activity = ACTIVITIES.chill;
 	bubble: Bubble | undefined;
 	particles: Particle[] = [];
 	shake = 0;
@@ -91,6 +103,7 @@ export class Yap {
 	private morph: Morph | undefined;
 	private held: Held | undefined;
 	private stuck: { t: number; side: 1 | -1 } | undefined;
+	private rope: Link[] = [];
 	private phase = 0;
 	private squash = 0;
 	private squashSpeed = 0;
@@ -108,9 +121,10 @@ export class Yap {
 		keepInside(this.mover, world);
 	}
 
-	say(lines: readonly string[], seconds?: number) {
+	// Long enough to read, however short; never so long it hangs about.
+	say(lines: readonly string[]) {
 		const text = oneOf(this.random, lines);
-		const lasting = seconds ?? Math.max(2.4, text.length * 0.06 + 1.6);
+		const lasting = clamp(1.4 + text.length * 0.07, 2.6, 6);
 		this.bubble = { text, from: this.t, until: this.t + lasting };
 	}
 
@@ -161,7 +175,7 @@ export class Yap {
 			dy: this.mover.y - y,
 			history: [{ x, y, time }],
 		};
-		this.say(LINES.picked, 1.3);
+		this.say(LINES.picked);
 	}
 
 	drag(x: number, y: number, time: number) {
@@ -216,6 +230,7 @@ export class Yap {
 		this.updateMorph(dt);
 		settle(this.skin, this.outline, this.mover.facing, dt);
 		this.updatePose(dt);
+		this.updateRope(dt);
 		this.particles = advance(this.particles, this.world, this.random, dt);
 		if (this.bubble !== undefined && this.t > this.bubble.until) {
 			this.bubble = undefined;
@@ -227,7 +242,15 @@ export class Yap {
 		let input = player;
 		let pace = FORMS[this.form].pace ?? 1;
 		if (!this.controlled) {
-			const thought = think(this.plan, m, this.world, this.random, this.t, dt);
+			const thought = think(
+				this.plan,
+				m,
+				this.world,
+				this.random,
+				this.activity,
+				this.t,
+				dt,
+			);
 			this.plan = thought.plan;
 			input = thought.input;
 			pace *= thought.pace;
@@ -256,7 +279,7 @@ export class Yap {
 					if (!this.controlled && event.speed > 200) {
 						this.wallSplat(event.side, event.speed);
 						this.feel("dizzy", 1.4);
-						this.say(LINES.bonk, 1.2);
+						this.say(LINES.bonk);
 						this.plan = resting(1.2);
 					}
 					break;
@@ -355,7 +378,7 @@ export class Yap {
 		if (speed > 300) {
 			this.splat(speed);
 			this.feel("dizzy", 1.6);
-			this.say(LINES.landedHard, 1.5);
+			this.say(LINES.landedHard);
 		}
 	}
 
@@ -407,7 +430,7 @@ export class Yap {
 		m.facing = stuck.side > 0 ? -1 : 1;
 		this.stuck = undefined;
 		this.feel("dizzy", 1.4);
-		this.say(LINES.splat, 1.4);
+		this.say(LINES.splat);
 	}
 
 	private splat(speed: number) {
@@ -439,6 +462,97 @@ export class Yap {
 			this.stretch(0.28);
 			this.swing = 1;
 		}
+	}
+
+	// The scarf's tail: a rope of links from the knot that hangs, streams back
+	// as Yap runs and ripples more the faster it goes.
+	private updateRope(dt: number) {
+		const scarf = FORMS[this.form].scarf;
+		if (scarf === undefined || this.morph !== undefined) {
+			this.rope = [];
+			return;
+		}
+		const m = this.mover;
+		const [ax, ay] = this.place(
+			scarf.knot,
+			offsetAt(this.skin, this.outline, scarf.knot),
+		);
+		if (this.rope.length === 0) {
+			this.rope = Array.from({ length: ROPE_LINKS }, (_, i) => {
+				const x = ax - m.facing * i * ROPE_GAP;
+				return { x, y: ay, px: x, py: ay };
+			});
+		}
+		const rope = this.rope;
+		const first = item(rope, 0);
+		first.x = ax;
+		first.y = ay;
+		const gravity = this.state === "held" ? 140 : 95;
+		for (const [i, link] of rope.entries()) {
+			if (i === 0) continue;
+			const vx = (link.x - link.px) * 0.93;
+			const vy = (link.y - link.py) * 0.93;
+			link.px = link.x;
+			link.py = link.y;
+			const flutter = (1 + Math.abs(m.vx) / 50) * (i / rope.length);
+			const wave = Math.sin(this.t * (5 + Math.abs(m.vx) / 25) - i * 1.1);
+			link.x +=
+				vx +
+				(-m.vx * 0.25 - m.facing * 30 + Math.sin(this.t * 4 - i * 0.8) * 45) *
+					dt *
+					dt;
+			link.y += vy + (gravity + wave * 110 * flutter) * dt * dt;
+		}
+		// The tail lies on what Yap stands on rather than through it.
+		for (const link of rope) {
+			link.y = Math.min(
+				link.y,
+				surfaceBelow(this.world, link.x, Math.round(ay)) - 0.6,
+			);
+		}
+		for (let pass = 0; pass < 4; pass++) {
+			for (let i = 1; i < rope.length; i++) {
+				const p = item(rope, i - 1);
+				const q = item(rope, i);
+				const dx = q.x - p.x;
+				const dy = q.y - p.y;
+				const d = Math.hypot(dx, dy) || 1e-6;
+				const c = (d - ROPE_GAP) / d;
+				// The knot is fixed, so the first link takes the whole pull.
+				const share = i === 1 ? 0 : 0.5;
+				p.x += dx * c * share;
+				p.y += dy * c * share;
+				q.x -= dx * c * (1 - share);
+				q.y -= dy * c * (1 - share);
+			}
+		}
+		// However fast Yap moves, no link stretches past half again its length,
+		// so the tail never streaks across the window.
+		for (let i = 1; i < rope.length; i++) {
+			const p = item(rope, i - 1);
+			const q = item(rope, i);
+			const dx = q.x - p.x;
+			const dy = q.y - p.y;
+			const d = Math.hypot(dx, dy);
+			const most = ROPE_GAP * 1.5;
+			if (d > most) {
+				q.x = p.x + (dx / d) * most;
+				q.y = p.y + (dy / d) * most;
+				q.px = q.x;
+				q.py = q.y;
+			}
+		}
+	}
+
+	// How the dino's tiny arms turn: flailing as it runs, up in the air, and
+	// a twitch now and then when it stands.
+	private flail(): number {
+		if (this.running()) return Math.sin(this.phase * 2) * 0.8;
+		if (!this.mover.grounded) return -0.9;
+		return (
+			Math.sin(this.t * 1.3) * 0.12 +
+			(Math.sin(this.t * 0.37) > 0.92 ? -0.5 : 0)
+		);
 	}
 
 	private updatePose(dt: number) {
@@ -509,6 +623,19 @@ export class Yap {
 		const form = FORMS[this.form];
 		const m = this.mover;
 		const polygons: Polygon[] = [];
+		// The scarf's tail, behind everything, thinning to its end.
+		for (let i = 0; i + 1 < this.rope.length; i++) {
+			const a = item(this.rope, i);
+			const b = item(this.rope, i + 1);
+			polygons.push({
+				material: "band",
+				points: capsule(
+					[a.x, a.y],
+					[b.x, b.y],
+					lerp(1.3, 0.55, i / (this.rope.length - 1)),
+				),
+			});
+		}
 		let turn: ((point: Point) => Point) | undefined;
 		const draw: Draw = {
 			poly: (material, points, anchor) => {
@@ -607,9 +734,13 @@ export class Yap {
 		if (form.shine !== undefined) {
 			part("shine", capsule(form.shine[0], form.shine[1], 0.55), form.shine[0]);
 		}
-		if (form.band !== undefined) part("band", form.band, item(form.band, 0));
+		const scarf = form.scarf;
+		if (scarf !== undefined) {
+			part("band", scarf.wrap, item(scarf.wrap, 0));
+			part("band", ellipse(scarf.knot, 1.2, 1.1), scarf.knot);
+		}
 		if (front !== undefined) arm(front, true);
-		form.extra?.(draw, this.swing);
+		form.extra?.(draw, { swing: this.swing, flail: this.flail() });
 		this.eyes(sprites, form.face.eyes);
 		return { polygons, sprites };
 	}

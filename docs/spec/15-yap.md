@@ -10,17 +10,25 @@ Yap is yaa's mascot: a goo drop whose curl tip glows, drawn in pixel art over th
 - A drag picks Yap up and the release throws it at the pointer's speed, capped. A hard landing or a throw into the window's side splats goo that drips and fades, and makes Yap dizzy for a moment.
 - `leader y d`, `leader y v` and `leader y b` turn Yap into a dino, a viking, and back into the drop. The body flows from one outline to the next with a pop.
 
+### Settings
+The plugin's page in the settings screen:
+- Size: Small, Normal, Large or Huge, 3, 4, 5 or 6 CSS pixels to an art pixel.
+- Glow: 0 to 150% of the designed brightness of the bloom and the pool of light.
+- Activity, how busy Yap keeps itself on its own: Couch potato, Chill (the default), Curious, Hyper or Gremlin. A busier Yap rests less and for shorter, and gets the zoomies more often; a couch potato still gets them now and then.
+
 ### Movement
-- Yap moves in whole art pixels (4 CSS pixels, rounded to whole device pixels), at a fixed 60 steps a second, so control is exact: it stops exactly at the window's sides and on surfaces.
+- Yap moves in whole art pixels (the Size setting's CSS pixels, rounded to whole device pixels), at a fixed 60 steps a second, so control is exact: it stops exactly at the window's sides and on surfaces.
 - It stands on the floor, the footer's top, and on the tops of the panel groups on screen, which it jumps through from below.
 - Running accelerates to a top speed; a jump has coyote time and a buffer of 0.1 seconds each, grows higher while held (variable jump height) and hangs briefly at its apex. One more jump is allowed in the air, and one dash, in any of eight directions or the way Yap faces; both come back on landing.
-- On its own Yap stands about, walks, jumps onto panels in reach, drops off them and sometimes gets the zoomies, pressing the same input the player does. Zoomies into the window's side bonk.
+- On its own Yap stands about, walks, jumps onto panels in reach, drops off them and sometimes gets the zoomies, as often as the Activity setting says, pressing the same input the player does. Zoomies into the window's side bonk.
 
 ### Look
 - The body is rasterised from the form's outline without anti-aliasing and shaded by rule: light from above, an ink outline, dither low on the body. Eyes are pixel sprites per mood, at least a pixel apart, and follow the pointer nearby.
 - A Yap standing still is pixel-still: squash only follows a real landing, and the goo's offsets snap to zero once too small to see. The goo cannot fold over itself.
-- The tip, the eyes and a form's band glow in the mood's tone from the theme (`--color-tone-*`), with a bloom and a soft pool of light on what is behind; the tip glows brightest. The body's own colours are the plugin's art palette.
-- Speech shows in a bubble above Yap, typed out.
+- The forms: the drop, with its glowing curl tip; the dino, a small upright T-rex with a raised tail, a toothy grin and tiny two-clawed arms that flail as it runs and jumps; the viking, slim, in a helmet with a round bump, a ridge, a brim, curved horns and a nose guard, with a braided beard and a bearded axe.
+- The dino and the viking wear a scarf: a band around the neck, a knot, and a long tail of linked points that hangs, streams back and ripples faster the faster Yap runs, lies on what Yap stands on, and never stretches past half again its length.
+- The tip, the eyes and the scarf glow in the mood's tone from the theme (`--color-tone-*`), with a bloom and a soft pool of light on what is behind; the tip glows brightest. The body's own colours are the plugin's art palette.
+- Speech shows in a bubble above Yap, typed out, at most about 220 CSS pixels wide, with a tail pointing at Yap. It stays inside the window: it slides along the sides, and goes below Yap where there is no room above. It lasts 1.4 seconds plus 0.07 a character, between 2.6 and 6 seconds.
 - Only the part of the window that changed is drawn again, and nothing when a frame looks the same as the last.
 
 ### Later (proposed)

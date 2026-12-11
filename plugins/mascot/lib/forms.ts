@@ -30,6 +30,20 @@ export type Draw = {
 	rotated(pivot: Point, angle: number, draw: () => void): void;
 };
 
+// What the parts drawn over the body move with: how far a held weapon
+// swings after a transformation, and how far tiny arms turn about their
+// shoulders.
+export type Pose = {
+	swing: number;
+	flail: number;
+};
+
+// A glowing scarf: a band around the neck and the knot its tail hangs from.
+export type Scarf = {
+	wrap: readonly Point[];
+	knot: Point;
+};
+
 export type Form = {
 	label: string;
 	outline: readonly Point[];
@@ -40,15 +54,13 @@ export type Form = {
 		eyes: readonly Point[];
 	};
 	shine?: readonly [Point, Point];
-	// A glowing band across the body, as a scarf.
-	band?: readonly Point[];
+	scarf?: Scarf;
 	feet: readonly number[];
 	// The back arm and the front arm; either may be missing.
 	arms?: readonly [Point | undefined, Point | undefined];
 	// Walking slower, as a heavy form does.
 	pace?: number;
-	// `swing` is how far a held weapon swings, after a transformation.
-	extra?(draw: Draw, swing: number): void;
+	extra?(draw: Draw, pose: Pose): void;
 };
 
 const ell = (
@@ -128,180 +140,254 @@ const drop: Form = {
 	},
 };
 
+// A tiny arm from `shoulder`, bent at the elbow, with two claws; `flail`
+// turns it about the shoulder.
+const tinyArm = (
+	draw: Draw,
+	shoulder: Point,
+	flail: number,
+	material: Material,
+) =>
+	draw.rotated(shoulder, flail, () => {
+		const [x, y] = shoulder;
+		cap(draw, material, [x, y], [x + 1.5, y + 1], 0.6, shoulder);
+		cap(draw, material, [x + 1.5, y + 1], [x + 2.9, y + 0.3], 0.5, shoulder);
+		draw.poly("bone", box(x + 3, y - 0.4, x + 3.6, y + 0.1), shoulder);
+		draw.poly("bone", box(x + 3, y + 0.5, x + 3.6, y + 1), shoulder);
+	});
+
+// A small T-rex: upright, a raised tail, a big head with a toothy grin and
+// tiny arms that flail.
 const dino: Form = {
 	label: "Dino",
 	outline: outline(
 		[
-			[0, -2.6],
-			[3.6, -2.6],
-			[6.6, -4.5],
-			[7.6, -8],
-			[7.8, -10.2],
-			[8.6, -11],
-			[12, -10.8],
-			[14.4, -12],
-			[14.6, -13.8],
-			[12.6, -15],
-			[8.6, -15],
-			[5.8, -13],
+			[0, -2.8],
+			[2.6, -3],
+			[4.4, -5],
+			[5.6, -7.6],
+			[6.6, -10.4],
+			[7.6, -12.8],
+			[9, -13.4],
+			[11.4, -13.4],
+			[13.8, -13.8],
+			[15.2, -15.2],
+			[15.2, -17.6],
+			[13.6, -19.6],
+			[10.4, -20.4],
+			[7.4, -19.8],
+			[5.8, -17.8],
+			[4.6, -15],
 			...spiky(
 				[
-					[4.6, -12.6],
-					[0, -11.6],
-					[-5, -9.4],
-					[-9.5, -6.6],
-					[-14.5, -3.6],
+					[3.8, -13.8],
+					[0, -12],
+					[-4.4, -10.2],
+					[-9, -8.2],
+					[-13.6, -7],
 				],
 				5,
-				2.6,
+				1.8,
 			),
-			[-11, -4.4],
-			[-6.5, -4.2],
-			[-3.4, -2.6],
+			[-15.8, -6.4],
+			[-13, -5.6],
+			[-8.6, -5.2],
+			[-4.4, -4.4],
+			[-2, -3],
 		],
 		1,
 	),
-	face: { hollow: [11.4, -13.2, 2.2, 1.7], rim: false, eyes: [[11.4, -13.4]] },
+	face: { hollow: [10.6, -18, 1.8, 1.4], rim: false, eyes: [[10.6, -18.2]] },
 	shine: [
-		[8.4, -14.2],
-		[10.6, -14.4],
+		[7.6, -18.6],
+		[8.6, -19.4],
 	],
-	band: [
-		[5.2, -13.2],
-		[8.4, -10.6],
-		[7.4, -9.2],
-		[4.2, -11.8],
-	],
-	feet: [-3.2, 3],
+	scarf: {
+		wrap: [
+			[3.5, -14.7],
+			[4.9, -16.5],
+			[8.9, -13.3],
+			[7.5, -11.5],
+		],
+		knot: [4.2, -15.4],
+	},
+	feet: [-2.4, 2.2],
 	pace: 0.85,
-	extra(draw) {
+	extra(draw, pose) {
+		// A paler belly.
 		draw.poly(
 			"rim",
 			[
-				[-3, -3.1],
-				[3.4, -3.1],
-				[6.2, -4.8],
-				[7.2, -8],
-				[7.3, -10],
-				[6.3, -9.7],
-				[5.5, -7.2],
-				[3.6, -5.3],
-				[-2, -4.7],
+				[-2, -3.1],
+				[2.6, -3.2],
+				[4.2, -5],
+				[5.4, -7.6],
+				[6.4, -10.2],
+				[5.4, -10],
+				[4.4, -7.4],
+				[3, -5],
+				[-1.6, -4.2],
 			],
-			[3, -5],
+			[3, -6],
 		);
+		// A nostril, then a grin: the line of the mouth with two teeth below.
+		draw.poly("void", box(13.9, -18.4, 14.5, -17.8), [14, -17]);
 		draw.poly(
-			"bone",
+			"void",
 			[
-				[12.4, -10.9],
-				[13, -9.7],
-				[13.5, -10.9],
+				[9, -16.2],
+				[15.4, -16],
+				[15.4, -15.4],
+				[9.4, -15.6],
 			],
-			[12, -12],
+			[12, -15],
 		);
-		draw.poly(
-			"bone",
-			[
-				[10.4, -10.9],
-				[10.9, -9.9],
-				[11.4, -10.9],
-			],
-			[11, -12],
-		);
-		draw.poly("void", box(13.6, -13.6, 14.2, -13), [14, -13]);
-		cap(draw, "limb", [6.6, -7.4], [8.4, -6.2], 0.75, [6, -8]);
+		for (const x of [11.2, 13.2]) {
+			draw.poly(
+				"bone",
+				[
+					[x, -15.6],
+					[x + 0.5, -14.5],
+					[x + 1, -15.6],
+				],
+				[12, -15],
+			);
+		}
+		tinyArm(draw, [5.3, -10.6], pose.flail * 0.8 - 0.2, "limb");
+		tinyArm(draw, [6.2, -10], pose.flail, "goo");
 	},
 };
 
 const HELMET: Point = [0.5, -14];
 
+// The viking's axe in its hand: a bearded head on a long haft.
+const AXE: readonly { material: Material; points: readonly Point[] }[] = [
+	{ material: "wood", points: capsule([7.6, -3.6], [9.4, -17.2], 0.65) },
+	{ material: "bronze", points: box(7.8, -7.2, 9.1, -5.8) },
+	{
+		material: "metal",
+		points: [
+			[9.2, -18.2],
+			[11.8, -19.4],
+			[13.8, -18],
+			[14.3, -15],
+			[13.4, -11.8],
+			[11.8, -12.4],
+			[11.3, -14.6],
+			[9.4, -14.8],
+		],
+	},
+];
+
+// A horn sweeping out and up from the helmet's side at `base`.
+const horn = (draw: Draw, base: number, side: 1 | -1) =>
+	draw.poly(
+		"bone",
+		[
+			[base, -13.4],
+			[base + side * 2.2, -14.2],
+			[base + side * 3.5, -16.2],
+			[base + side * 4.2, -19],
+			[base + side * 4, -21.2],
+			[base + side * 2.8, -19.2],
+			[base + side * 1.7, -17.2],
+			[base, -16],
+		],
+		HELMET,
+	);
+
+// Slim, with few and large parts, so it keeps its detail at four screen
+// pixels to an art pixel.
 const viking: Form = {
 	label: "Viking",
 	outline: outline([
 		[0, -2],
-		[4.6, -2],
-		[6.8, -3.4],
-		[7.6, -6.5],
-		[7.4, -10],
-		[6.2, -12.8],
-		[3.8, -14.4],
-		[0, -15],
-		[-3.8, -14.4],
-		[-6.2, -12.8],
-		[-7.4, -10],
-		[-7.6, -6.5],
-		[-6.8, -3.4],
-		[-4.6, -2],
+		[4, -2],
+		[5.8, -3.4],
+		[6.4, -6.5],
+		[6.3, -10.5],
+		[5.4, -13.6],
+		[3.4, -15.4],
+		[0, -16],
+		[-3.4, -15.4],
+		[-5.4, -13.6],
+		[-6.3, -10.5],
+		[-6.4, -6.5],
+		[-5.8, -3.4],
+		[-4, -2],
 	]),
+	// The eyes look out of the shadow under the brim, either side of the
+	// nose guard.
 	face: {
-		hollow: [2, -9.5, 3.8, 2.3],
+		hollow: [2.6, -10.8, 4, 1.7],
 		rim: true,
 		eyes: [
-			[0.2, -9.8],
-			[3.2, -9.8],
+			[0.6, -11],
+			[4.6, -11],
 		],
 	},
-	band: [
-		[-7.8, -6.6],
-		[-1.5, -6.8],
-		[-1.5, -5.3],
-		[-7.9, -5.1],
-	],
-	feet: [-2.6, 2.6],
-	arms: [[-6.4, -6], undefined],
-	extra(draw, swing) {
+	scarf: {
+		wrap: [
+			[-6.9, -8.3],
+			[6.7, -8.3],
+			[6.8, -6.1],
+			[-7, -6.1],
+		],
+		knot: [-6.5, -7.2],
+	},
+	feet: [-2.4, 2.4],
+	arms: [[-5.4, -6.6], undefined],
+	extra(draw, pose) {
+		horn(draw, -4.8, -1);
+		horn(draw, 6.2, 1);
+		const dome = Array.from({ length: 15 }, (_, i): Point => {
+			const angle = Math.PI + (i / 14) * Math.PI;
+			return [0.7 + Math.cos(angle) * 6.6, -13.2 + Math.sin(angle) * 4.8];
+		});
+		draw.poly("metal", dome, HELMET);
+		// A round bump on top, a ridge over it, a bronze brim and a nose guard.
+		ell(draw, "metal", [0.7, -18.4], 2, 2, HELMET);
+		draw.poly("bronze", box(0.1, -20, 1.3, -13.6), HELMET);
+		draw.poly("bronze", box(-6.1, -14, 7.5, -12.5), HELMET);
+		draw.poly("metal", box(2.1, -12.6, 3.1, -9.9), HELMET);
+		// A full beard, a moustache over it, and one braid with a bead.
 		draw.poly(
 			"beard",
 			[
-				[-1.4, -7.6],
-				[5.4, -7.6],
-				[5, -4.4],
-				[3, -2.6],
-				[1.6, -3.8],
-				[0, -2.8],
-				[-1.2, -5],
+				[-1.4, -9.2],
+				[6.4, -9.2],
+				[6.6, -6.6],
+				[5.6, -4.2],
+				[4.2, -3.2],
+				[3, -4.4],
+				[1.8, -3],
+				[0.4, -4.2],
+				[-0.8, -5.4],
+				[-1.6, -7.4],
 			],
-			[1.8, -6],
+			[2.6, -6],
 		);
-		draw.poly("beardHi", box(0.2, -6.6, 1.4, -4.6), [1.8, -6]);
-		for (const side of [-1, 1]) {
-			const x = 1.2 + side * 5;
-			draw.poly(
-				"bone",
-				[
-					[x, -14],
-					[x + side * 3.3, -15.4],
-					[x + side * 4.6, -19.6],
-					[x + side * 3, -17],
-					[x + side * 0.6, -15.9],
-				],
-				HELMET,
-			);
-		}
-		const dome = Array.from({ length: 13 }, (_, i): Point => {
-			const angle = Math.PI + (i / 12) * Math.PI;
-			return [1.2 + Math.cos(angle) * 6.2, -12.8 + Math.sin(angle) * 4.4];
-		});
-		draw.poly("metal", dome, HELMET);
-		draw.poly("bronze", box(-5.2, -13.4, 7.6, -12), HELMET);
-		for (const x of [-3.6, -0.6, 2.4, 5.4]) {
-			draw.poly("bronzeHi", box(x, -13.1, x + 0.9, -12.3), HELMET);
-		}
-		draw.poly("metal", box(3.8, -12.4, 4.9, -9.4), HELMET);
-		draw.rotated([8.4, -6], swing * -1.6, () => {
-			cap(draw, "wood", [8.4, -3], [10, -15], 0.6, [8.4, -6]);
-			draw.poly(
-				"metal",
-				[
-					[9.8, -16.4],
-					[13.2, -17.8],
-					[14, -13.4],
-					[12.8, -10.8],
-					[10, -12.2],
-				],
-				[8.4, -6],
-			);
-			cap(draw, "limb", [6.6, -6.4], [9, -6.4], 0.95, [8.4, -6]);
+		draw.poly("beardHi", box(1.4, -8, 2.2, -5.2), [2.6, -6]);
+		draw.poly(
+			"wood",
+			[
+				[0, -9.5],
+				[5.8, -9.5],
+				[6.4, -8.2],
+				[4.8, -8.1],
+				[2.6, -8.7],
+				[0.6, -8.1],
+				[-0.4, -8.3],
+			],
+			[2.6, -8],
+		);
+		cap(draw, "beard", [4.2, -3.6], [4.3, -2.2], 0.7, [2.6, -4]);
+		ell(draw, "bronzeHi", [4.3, -1.6], 0.8, 0.7, [2.6, -4]);
+		draw.rotated([5.6, -6.8], pose.swing * -1.6, () => {
+			for (const { material, points } of AXE) {
+				draw.poly(material, points, [8.4, -6]);
+			}
+			cap(draw, "limb", [5.6, -6.8], [8, -6.8], 0.95, [7.4, -6.4]);
 		});
 	},
 };
