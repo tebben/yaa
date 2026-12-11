@@ -29,12 +29,13 @@ import type {
 	Connector,
 	Disposable,
 	PluginContext,
+	ProviderMachine,
 } from "@yaa/plugin-api";
 import { backendModule } from "./backend-module.ts";
 import { connectorStatusOf, toConnectorReport } from "./connector-status.ts";
-import { createProgramsApi } from "./programs.ts";
+import { createProgramsApi, programsOf } from "./programs.ts";
 import { providerStatusOf } from "./provider-status.ts";
-import { createUserFilesApi } from "./user-files.ts";
+import { createUserFilesApi, userFilesOf } from "./user-files.ts";
 
 type Service = (method: string, params: unknown) => Promise<unknown>;
 
@@ -108,6 +109,54 @@ export const startPluginHost = (port: Port) => {
 	};
 	const programs = createProgramsApi();
 	const userFiles = createUserFilesApi();
+	// Where a provider's agent runs: this machine, or an SSH host, whose
+	// programs and files core reaches.
+	const machineOf = (host: string | undefined): ProviderMachine =>
+		host === undefined
+			? { programs, userFiles }
+			: {
+					programs: programsOf({
+						async find(name) {
+							const found = await coreClient.request("host.find", {
+								host,
+								name,
+							});
+							return found.path ?? undefined;
+						},
+						run: (path, args, options) =>
+							coreClient.request("host.run", {
+								host,
+								path,
+								args,
+								...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
+								...(options?.env === undefined ? {} : { env: options.env }),
+								...(options?.input === undefined
+									? {}
+									: { input: options.input }),
+								...(options?.timeoutMs === undefined
+									? {}
+									: { timeoutMs: options.timeoutMs }),
+							}),
+					}),
+					userFiles: userFilesOf({
+						async bytes(path) {
+							const { base64 } = await coreClient.request("host.read", {
+								host,
+								path,
+							});
+							return base64 === null
+								? undefined
+								: Buffer.from(base64, "base64");
+						},
+						async entries(path) {
+							const found = await coreClient.request("host.readDir", {
+								host,
+								path,
+							});
+							return found.entries;
+						},
+					}),
+				};
 
 	const server = createServer(
 		pluginHostProtocol,
@@ -140,23 +189,33 @@ export const startPluginHost = (port: Port) => {
 				await handler();
 				return {};
 			},
-			"provider.status": (params) =>
-				providerStatusOf(provider(params.provider)),
-			"provider.spawn": async ({ provider: id, cwd, off }) =>
-				provider(id).spawn({ cwd, off }),
-			"provider.discover": async ({ provider: id, cwd, repository }) => {
+			"provider.status": ({ provider: id, host }) =>
+				providerStatusOf(provider(id), machineOf(host)),
+			"provider.spawn": async ({ provider: id, cwd, off, host }) =>
+				provider(id).spawn({ cwd, off, machine: machineOf(host) }),
+			"provider.discover": async ({ provider: id, cwd, repository, host }) => {
 				const { discover } = provider(id);
 				if (discover === undefined) {
 					throw new Error(`Provider ${id} lists no MCP servers or skills`);
 				}
-				return discovery.parse(await discover({ cwd, repository }));
+				return discovery.parse(
+					await discover({ cwd, repository, machine: machineOf(host) }),
+				);
 			},
-			"provider.usageLog": async ({ provider: id, session, after, until }) => {
+			"provider.usageLog": async ({
+				provider: id,
+				session,
+				after,
+				until,
+				host,
+			}) => {
 				const { usageLog } = provider(id);
 				if (usageLog === undefined) {
 					throw new Error(`Provider ${id} reads no usage of its sessions`);
 				}
-				return requestUsages.parse(await usageLog({ session, after, until }));
+				return requestUsages.parse(
+					await usageLog({ session, after, until, machine: machineOf(host) }),
+				);
 			},
 			"connector.status": ({ connector: id }) =>
 				connectorStatusOf(connector(id)),

@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { errorMessage } from "@yaa/contracts/errors";
@@ -12,8 +11,8 @@ import type {
 	TerminalSize,
 	TerminalSnapshot,
 } from "@yaa/contracts/terminals";
+import type { Machine, Pty } from "../machine/machine.ts";
 import { createMirror } from "./mirror.ts";
-import { type Pty, type SpawnPty, spawnPty } from "./pty.ts";
 import { createTaskPty, type TaskPty } from "./task-pty.ts";
 import {
 	createTerminalSession,
@@ -70,8 +69,8 @@ type TerminalsOptions = {
 	db: DatabaseSync;
 	worktree(id: string): Worktree;
 	log: Logger;
-	env?: NodeJS.ProcessEnv;
-	spawn?: SpawnPty;
+	// The machine a worktree's folder is on.
+	machineAt(dir: string): Pick<Machine, "pty" | "shell" | "files">;
 	newId?: () => string;
 };
 
@@ -79,12 +78,8 @@ type TerminalsOptions = {
 // while it writes output.
 const LOOK_EVERY_MS = 500;
 
-// What a shell in a terminal gets: the app's environment without what
-// Electron and yaa set for the app itself.
-const shellEnv = (env: NodeJS.ProcessEnv, index: number) => ({
-	...Object.fromEntries(
-		Object.entries(env).filter(([name]) => !/^(ELECTRON|YAA)_/.test(name)),
-	),
+// What a program in a terminal gets on top of the machine's environment.
+const shellEnv = (index: number) => ({
 	TERM: "xterm-256color",
 	COLORTERM: "truecolor",
 	TERM_PROGRAM: "yaa",
@@ -105,8 +100,7 @@ export const createTerminals = ({
 	db,
 	worktree,
 	log,
-	env = process.env,
-	spawn = spawnPty,
+	machineAt,
 	newId = randomUUID,
 }: TerminalsOptions): Terminals => {
 	const store = createTerminalStore(db);
@@ -125,7 +119,6 @@ export const createTerminals = ({
 	const recordOf = (id: string) => store.get(id) ?? tasks.get(id);
 	const outputListeners = new Set<(output: TerminalOutput) => void>();
 	const changeListeners = new Set<(worktree: string) => void>();
-	const shell = env["SHELL"] || "/bin/sh";
 	let closed = false;
 
 	const changed = (id: string) => {
@@ -201,14 +194,38 @@ export const createTerminals = ({
 		return terminal;
 	};
 
-	const start = (id: string, size: TerminalSize) => {
+	const recorded = (id: string) => {
 		const record = store.get(id);
 		if (record === undefined) throw new Error(`No terminal ${id}`);
-		const { path, index } = worktree(record.worktree);
+		return record;
+	};
+
+	// The terminals whose directory is being looked for before they start.
+	const starting = new Map<string, Promise<Running>>();
+
+	const start = async (id: string, size: TerminalSize) => {
+		const { path, index } = worktree(recorded(id).worktree);
+		const { pty: spawn, shell, files } = machineAt(path);
 		// A directory removed since leaves the terminal in the worktree's folder.
-		const cwd = existsSync(record.cwd) ? record.cwd : path;
-		const pty = spawn({ shell, cwd, env: shellEnv(env, index), ...size });
+		const there = (await files.stat(recorded(id).cwd)) !== undefined;
+		// Closed meanwhile: nothing is started for it.
+		const record = recorded(id);
+		const cwd = there ? record.cwd : path;
+		const pty = spawn({ shell, cwd, env: shellEnv(index), ...size });
 		return host(id, record.worktree, basename(shell), pty, size);
+	};
+
+	// The running terminal, started when it is not; asked twice at once, it
+	// starts once.
+	const started = (id: string, size: TerminalSize) => {
+		const terminal = running.get(id);
+		if (terminal !== undefined) return terminal;
+		let pending = starting.get(id);
+		if (pending === undefined) {
+			pending = start(id, size).finally(() => starting.delete(id));
+			starting.set(id, pending);
+		}
+		return pending;
 	};
 
 	return {
@@ -218,15 +235,18 @@ export const createTerminals = ({
 				...[...tasks.values()].filter((task) => task.worktree === id),
 			].map((record) => ({
 				...record,
-				title: running.get(record.id)?.title ?? basename(shell),
+				title:
+					running.get(record.id)?.title ??
+					basename(machineAt(worktree(record.worktree).path).shell),
 			})),
 		task(of, title) {
 			const { path, index } = worktree(of);
+			const { pty: spawn, shell } = machineAt(path);
 			const id = newId();
 			const taskPty = createTaskPty({
 				spawn,
 				cwd: path,
-				env: shellEnv(env, index),
+				env: shellEnv(index),
 				...TASK_SIZE,
 			});
 			tasks.set(id, { id, worktree: of, cwd: path });
@@ -265,7 +285,7 @@ export const createTerminals = ({
 		},
 		close,
 		async attach({ id, view }, size, caller) {
-			const terminal = running.get(id) ?? start(id, size);
+			const terminal = await started(id, size);
 			const snapshot = terminal.session.attach(view, size);
 			views.get(viewKey(id, view))?.();
 			views.set(

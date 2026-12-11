@@ -1,20 +1,7 @@
 import { type FSWatcher, watch } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-
-export type TreeWatcher = { close(): void };
-
-export type TreeWatcherOptions = {
-	root: string;
-	// The folder of the checkout's index and HEAD, and the one of the refs it
-	// shares with the repository's other checkouts.
-	gitDirs: { own: string; common: string };
-	// The ignored folders, relative to the root, each ending with `/`.
-	ignored(): Promise<readonly string[]>;
-	// Files or git's view of them changed since the last call.
-	onChange(): void;
-	onError(error: unknown): void;
-};
+import type { Machine, TreeWatcher } from "./machine.ts";
 
 // Changes that arrive this close together are reported once.
 const SETTLE_MS = 100;
@@ -49,13 +36,13 @@ const isSkipped = (error: unknown) =>
 // folder, so build output and dependencies cost nothing
 // (docs/decisions/0029-worktree-plugin-api.md). Folders are relative to the
 // root with `/`, "" being the root itself.
-export const watchTree = async ({
+export const watchLocalTree: Machine["watchTree"] = async ({
 	root,
-	gitDirs,
+	gitDirs: readGitDirs,
 	ignored,
 	onChange,
 	onError,
-}: TreeWatcherOptions): Promise<TreeWatcher> => {
+}): Promise<TreeWatcher> => {
 	const watchers = new Map<string, FSWatcher>();
 	// Folders whose entries changed since the last report.
 	let dirty = new Set<string>();
@@ -182,6 +169,7 @@ export const watchTree = async ({
 		}
 	};
 	try {
+		const gitDirs = await readGitDirs();
 		watchGit(gitDirs.own, (name) => CHECKOUT_FILES.has(name));
 		// `config` holds branch upstream tracking, updated by `push --set-upstream`.
 		watchGit(

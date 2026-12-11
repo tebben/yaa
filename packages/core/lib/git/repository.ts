@@ -1,12 +1,14 @@
 import { createKeyedQueue, type KeyedQueue } from "./keyed-queue.ts";
 import { mainWorktree } from "./parse-worktree-list.ts";
-import type { RunGit } from "./run-git.ts";
+import type { MachineAt, RunGit } from "./run-git.ts";
 
 // What the parts of the git service share. All worktrees of a project share
 // one .git directory, so commands that change it run one at a time per
 // repository, under its main checkout; commands that change a checkout's
 // index run one at a time per checkout. Reading commands run straight away.
 export type Repository = {
+	// Where each repository is.
+	machineAt: MachineAt;
 	run: RunGit;
 	queue: KeyedQueue;
 	indexes: KeyedQueue;
@@ -18,7 +20,10 @@ export type Repository = {
 	exclusive<T>(dir: string, task: () => Promise<T>): Promise<T>;
 };
 
-export const createRepository = (run: RunGit): Repository => {
+export const createRepository = (
+	machineAt: MachineAt,
+	run: RunGit,
+): Repository => {
 	const queue = createKeyedQueue();
 	const indexes = createKeyedQueue();
 	const mainCheckout = async (dir: string) => {
@@ -30,6 +35,7 @@ export const createRepository = (run: RunGit): Repository => {
 		return main.path;
 	};
 	return {
+		machineAt,
 		run,
 		queue,
 		indexes,

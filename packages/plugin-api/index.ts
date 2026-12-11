@@ -62,19 +62,37 @@ export type PluginServer<P extends ProtocolDefinition> = Disposable & {
 // A connection to one agent (docs/spec/05-agents-chat.md). It says how to
 // find, sign in to and start the agent; core runs the process and speaks ACP
 // to it.
+// The machine a provider's agent runs on: this one, or the SSH host of the
+// project the session is in (docs/spec/02-worktrees.md, SSH projects). The
+// agent's program, its sign-in and its configuration are all there, so a
+// provider reaches them through this and never through the plugin context's
+// own `programs` and `userFiles`, which are this machine's.
+export type ProviderMachine = {
+	readonly programs: PluginContext["programs"];
+	readonly userFiles: PluginContext["userFiles"];
+};
+
 export type AgentProvider = {
 	// Finds the installed agent and its version.
-	detect(): Promise<Detection>;
+	detect(on: { machine: ProviderMachine }): Promise<Detection>;
 	// Asked only of an agent `detect` found.
-	authStatus(): Promise<AuthStatus>;
+	authStatus(on: { machine: ProviderMachine }): Promise<AuthStatus>;
 	// How to start the agent for a session in the folder. `off` names what
 	// yaa switches off, which a provider with `mcp-toggling` or
 	// `skill-toggling` has the agent leave out (docs/spec/09-mcp-skills.md).
-	spawn(session: { cwd: string; off: SwitchedOff }): Promise<AgentSpawn>;
+	spawn(session: {
+		cwd: string;
+		off: SwitchedOff;
+		machine: ProviderMachine;
+	}): Promise<AgentSpawn>;
 	// For a provider with `discovery`: the MCP servers and skills the agent's
 	// configuration names for a session in the folder. `repository` is the main
 	// checkout of the repository the folder is a worktree of.
-	discover?(session: { cwd: string; repository: string }): Promise<Discovery>;
+	discover?(session: {
+		cwd: string;
+		repository: string;
+		machine: ProviderMachine;
+	}): Promise<Discovery>;
 	// For a provider with `usage-log`: what the requests of the agent's session
 	// `session` (the id ACP gave it) that ended after `after` and up to `until`
 	// used, oldest first, read from the agent's own record
@@ -85,6 +103,7 @@ export type AgentProvider = {
 		session: string;
 		after: number;
 		until: number;
+		machine: ProviderMachine;
 	}): Promise<RequestUsage[]>;
 };
 
@@ -160,7 +179,7 @@ export type PluginContext = {
 		get(key: string): Promise<unknown>;
 		set(key: string, value: unknown): Promise<void>;
 	};
-	// The programs installed on the machine, such as an agent's or connector's CLI.
+	// The programs installed on this machine, such as a connector's CLI.
 	readonly programs: {
 		// The path of a program on the PATH, or undefined when there is none.
 		find(name: string): Promise<string | undefined>;
@@ -176,8 +195,8 @@ export type PluginContext = {
 		// what is wrong, `missing` when it is not on the PATH.
 		detect(name: string, options: DetectOptions): Promise<Detection>;
 	};
-	// Files outside the worktrees, read only, such as an agent's own
-	// configuration. Paths are absolute; a leading ~ is the home folder.
+	// Files of this machine outside the worktrees, read only, such as a
+	// tool's own configuration. Paths are absolute; a leading ~ is the home folder.
 	readonly userFiles: {
 		// The file's text, or undefined when there is no such file.
 		read(path: string): Promise<string | undefined>;

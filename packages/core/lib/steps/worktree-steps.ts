@@ -4,8 +4,8 @@ import type { Logger } from "@yaa/contracts/log";
 import { worktreeStepsPath } from "@yaa/contracts/worktree-steps";
 import type { GitService } from "../git/git-service.ts";
 import type { TaskTerminal, Terminals } from "../terminals/terminals.ts";
-import { type CopyFiles, copyFiles } from "./copy-files.ts";
-import { type ReadSteps, readSteps } from "./read-steps.ts";
+import type { CopyFiles } from "./copy-files.ts";
+import type { ReadSteps } from "./read-steps.ts";
 
 export type StepsTarget = {
 	// The worktree's id, its stable index and its folder.
@@ -43,8 +43,8 @@ type StepsRunnerOptions = {
 	terminals: Pick<Terminals, "task">;
 	events: { append(event: CoreEvent): void };
 	log: Logger;
-	read?: ReadSteps;
-	copy?: CopyFiles;
+	read: ReadSteps;
+	copy: CopyFiles;
 };
 
 // How much of a failed step's output its event keeps.
@@ -72,8 +72,8 @@ export const createStepsRunner = ({
 	terminals,
 	events,
 	log,
-	read = readSteps,
-	copy = copyFiles,
+	read,
+	copy,
 }: StepsRunnerOptions): StepsRunner => {
 	const running = new Map<string, Run>();
 	const latestSetup = new Map<string, SetupStatus>();

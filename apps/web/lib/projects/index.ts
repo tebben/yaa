@@ -13,6 +13,10 @@ export {
 	type ProjectsController,
 } from "./projects.svelte.ts";
 export {
+	createSshProjects,
+	type SshProjectsController,
+} from "./ssh-projects.ts";
+export {
 	createWorktrees,
 	type WorktreesController,
 } from "./worktrees.svelte.ts";

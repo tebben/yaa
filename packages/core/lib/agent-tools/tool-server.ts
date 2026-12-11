@@ -8,12 +8,21 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { YAA_SERVER } from "@yaa/contracts/agent-context";
 import { errorData, type Logger } from "@yaa/contracts/log";
-import { nodeLaunch } from "../agents/agent-launch.ts";
 import type { ToolContext } from "./yaa-tools.ts";
 
 export type ToolSessionOptions = {
-	// The program an agent starts to reach the tools.
-	bridge: string;
+	// How an agent in a worktree starts the program that reaches the tools,
+	// and the path of this machine's `socket` where that agent runs. Rejects
+	// where the tools cannot be reached.
+	bridge(
+		worktree: string,
+		socket: string,
+	): Promise<{
+		command: string;
+		args: string[];
+		env: Record<string, string>;
+		socket: string;
+	}>;
 	// The tools as one session's agent gets them.
 	tools(context: ToolContext): McpServer;
 	log: Logger;
@@ -82,20 +91,24 @@ export const createToolServer = ({
 	listener.listen(path);
 
 	return {
-		open(context: ToolContext): ToolSession {
+		async open(context: ToolContext): Promise<ToolSession> {
+			const { command, args, env, socket } = await bridge(
+				context.worktree,
+				path,
+			);
 			const token = randomBytes(24).toString("hex");
 			const session: Session = { context, sockets: new Set() };
 			sessions.set(token, session);
-			const { command, args, env } = nodeLaunch(bridge, [], {
-				YAA_MCP_SOCKET: path,
-				YAA_MCP_TOKEN: token,
-			});
 			return {
 				server: {
 					name: YAA_SERVER,
 					command,
 					args,
-					env: Object.entries(env).map(([name, value]) => ({ name, value })),
+					env: Object.entries({
+						...env,
+						YAA_MCP_SOCKET: socket,
+						YAA_MCP_TOKEN: token,
+					}).map(([name, value]) => ({ name, value })),
 				},
 				close() {
 					sessions.delete(token);

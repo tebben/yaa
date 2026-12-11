@@ -1,4 +1,3 @@
-import { stat } from "node:fs/promises";
 import type { RepoState } from "@yaa/contracts/git";
 import { type OperationState, readOperation } from "./operation.ts";
 import { found, type Refs } from "./refs.ts";
@@ -8,14 +7,13 @@ import type { Repository } from "./repository.ts";
 // part adds.
 export type CheckoutState = Omit<RepoState, "task">;
 
-const modified = (path: string) =>
-	stat(path).then(
-		(stats) => Math.round(stats.mtimeMs),
-		() => null,
-	);
-
 export const createRepoState = (repository: Repository, refs: Refs) => {
-	const { run } = repository;
+	const { run, machineAt } = repository;
+
+	const modified = async (dir: string, path: string) => {
+		const found = await machineAt(dir).files.stat(path);
+		return found === undefined ? null : Math.round(found.mtimeMs);
+	};
 
 	// The name a commit goes by: a branch at it, or its short hash.
 	const nameOf = async (dir: string, hash: string, preferred: string) => {
@@ -152,7 +150,8 @@ export const createRepoState = (repository: Repository, refs: Refs) => {
 				unborn || branch === defaultBranch
 					? null
 					: await base(dir, defaultBranch, publishRemote),
-			fetchedAt: fetchedFrom === undefined ? null : await modified(fetchedFrom),
+			fetchedAt:
+				fetchedFrom === undefined ? null : await modified(dir, fetchedFrom),
 		};
 	};
 };

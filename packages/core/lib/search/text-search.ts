@@ -1,10 +1,10 @@
-import { spawn } from "node:child_process";
 import type { Logger } from "@yaa/contracts/log";
 import type {
 	TextMatch,
 	TextQuery,
 	TextSearchResult,
 } from "@yaa/contracts/text-search";
+import type { Machine } from "../machine/machine.ts";
 import { createBatcher } from "./batcher.ts";
 import { createOutputReader } from "./parse-output.ts";
 import { ripgrepArguments } from "./ripgrep-arguments.ts";
@@ -44,6 +44,7 @@ type FoundMatches = SearchAt & { matches: TextMatch[] };
 
 // Text search with the bundled ripgrep (docs/decisions/0045-bundled-ripgrep.md).
 export const createTextSearch = ({
+	machineAt,
 	rgPath,
 	log,
 	limit = LIMIT,
@@ -51,7 +52,9 @@ export const createTextSearch = ({
 	batchMs = BATCH_MS,
 	timeoutMs = TIMEOUT_MS,
 }: {
-	rgPath: string;
+	// The machine a folder is on, and ripgrep there.
+	machineAt(folder: string): Pick<Machine, "start">;
+	rgPath(folder: string): string;
 	log: Logger;
 	limit?: number;
 	batchSize?: number;
@@ -72,10 +75,14 @@ export const createTextSearch = ({
 		const key = `${at.plugin} ${at.worktree}`;
 		running.get(key)?.();
 		return new Promise((resolve, reject) => {
-			const child = spawn(rgPath, ripgrepArguments(query), {
-				cwd: folder,
-				stdio: ["ignore", "pipe", "pipe"],
-			});
+			const child = machineAt(folder).start(
+				rgPath(folder),
+				ripgrepArguments(query),
+				{
+					cwd: folder,
+				},
+			);
+			child.stdin.end();
 			const output = createOutputReader(limit);
 			const batches = createBatcher<TextMatch>({
 				size: batchSize,
@@ -93,7 +100,7 @@ export const createTextSearch = ({
 				clearTimeout(timer);
 				batches.cancel();
 				if (running.get(key) === supersede) running.delete(key);
-				child.kill("SIGKILL");
+				child.kill();
 				settle();
 			};
 			const fail = (reason: Error) => finish(() => reject(reason));
@@ -120,10 +127,13 @@ export const createTextSearch = ({
 			child.stderr.on("data", (chunk: Buffer) => {
 				if (errors.length < MAX_ERRORS) errors += chunk.toString();
 			});
-			child.on("error", fail);
 			// After the output is read. 1 says nothing matched; 2 that something
 			// went wrong, which may leave matches, as an unreadable file does.
-			child.on("close", (code) => {
+			void child.ended.then(({ code, failed }) => {
+				if (failed !== undefined) {
+					fail(new Error(failed));
+					return;
+				}
 				const message = errors.slice(0, MAX_ERRORS).trim().replace(/^rg: /, "");
 				if (code === 0 || code === 1) {
 					finish(() => resolve(output.result()));

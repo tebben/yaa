@@ -116,7 +116,12 @@ describe("createToolServer", () => {
 
 	const start = () => {
 		const server = createToolServer({
-			bridge: fileURLToPath(import.meta.resolve("@yaa/core/mcp-bridge")),
+			bridge: async (_worktree, socket) => ({
+				command: process.execPath,
+				args: [fileURLToPath(import.meta.resolve("@yaa/core/mcp-bridge"))],
+				env: {},
+				socket,
+			}),
 			tools: createYaaTools([
 				pluginTools({
 					userDir: "/none",
@@ -133,8 +138,8 @@ describe("createToolServer", () => {
 	};
 
 	// The bridge as an agent runs it.
-	const agent = (launch: ReturnType<typeof start>["open"]) => {
-		const { server, close } = launch({
+	const agent = async (launch: ReturnType<typeof start>["open"]) => {
+		const { server, close } = await launch({
 			worktree: "worktree",
 			sessionId: "chat",
 		});
@@ -159,7 +164,7 @@ describe("createToolServer", () => {
 
 	it("serves the tools to a program that has a session's token, until it closes", async () => {
 		const server = start();
-		const { child, send, reply, close } = agent(server.open);
+		const { child, send, reply, close } = await agent(server.open);
 		send({
 			id: 1,
 			method: "initialize",

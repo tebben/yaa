@@ -1,5 +1,5 @@
-import { cp, lstat } from "node:fs/promises";
 import { join } from "node:path";
+import type { MachineFiles } from "../machine/machine.ts";
 
 export type CopyFiles = (copy: {
 	from: string;
@@ -11,36 +11,21 @@ export type CopyFiles = (copy: {
 	kept(path: string): void;
 }) => Promise<void>;
 
-const present = (path: string) =>
-	lstat(path).then(
-		() => true,
-		(error: NodeJS.ErrnoException) => {
-			if (error.code === "ENOENT") return false;
-			throw error;
-		},
-	);
-
 // Copies each path, links as links. What the target has already stays: git
 // checked it out for the worktree's branch.
-export const copyFiles: CopyFiles = async ({
-	from,
-	to,
-	paths,
-	signal,
-	copied,
-	kept,
-}) => {
-	for (const path of paths) {
-		signal.throwIfAborted();
-		const target = join(to, path);
-		if (await present(target)) {
-			kept(path);
-			continue;
+export const copyFilesOn =
+	(filesAt: (dir: string) => MachineFiles): CopyFiles =>
+	async ({ from, to, paths, signal, copied, kept }) => {
+		// A worktree is on its main checkout's machine.
+		const files = filesAt(to);
+		for (const path of paths) {
+			signal.throwIfAborted();
+			const target = join(to, path);
+			if ((await files.lstat(target)) !== undefined) {
+				kept(path);
+				continue;
+			}
+			await files.copy(join(from, path), target);
+			copied(path);
 		}
-		await cp(join(from, path), target, {
-			recursive: true,
-			verbatimSymlinks: true,
-		});
-		copied(path);
-	}
-};
+	};

@@ -330,7 +330,8 @@ export type PanelAgents = {
 	// The providers the loaded plugins contribute, with each icon resolved to
 	// its plugin asset URL.
 	providers(): Promise<readonly PluginProvider[]>;
-	// Whether a chat can start with the provider, checked anew on each call.
+	// Whether a chat can start with the provider on the machine the worktree
+	// is on, checked anew on each call.
 	status(provider: string): Promise<ProviderStatus>;
 	// Opens a probe session to check connection and list the provider's models.
 	inspect(provider: string): Promise<AgentReport>;

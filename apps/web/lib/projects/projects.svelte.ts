@@ -1,6 +1,7 @@
 import Folder from "@lucide/svelte/icons/folder";
 import GitBranch from "@lucide/svelte/icons/git-branch";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+import Server from "@lucide/svelte/icons/server";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { BranchStatus, Place, Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
@@ -250,7 +251,10 @@ export const createProjects = ({
 		// The header's path: the project, then its overview or its branch.
 		get crumbs(): Crumb[] {
 			if (selected === undefined) return [];
-			const project: Crumb = { icon: Folder, label: selected.name };
+			const project: Crumb = {
+				icon: selected.ssh === undefined ? Folder : Server,
+				label: selected.name,
+			};
 			if (place?.worktree === undefined) {
 				return [project, { icon: LayoutGrid, label: "Overview" }];
 			}

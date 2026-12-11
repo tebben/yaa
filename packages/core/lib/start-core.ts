@@ -14,6 +14,8 @@ import { createWorktreeTools } from "./agent-tools/worktree-tools.ts";
 import { createYaaTools } from "./agent-tools/yaa-tools.ts";
 import { createAgentContext } from "./agents/agent-context.ts";
 import { createAgentInspector } from "./agents/agent-inspector.ts";
+import { nodeLaunch } from "./agents/agent-launch.ts";
+import { startAgentOn } from "./agents/agent-process.ts";
 import { createAgentSessions } from "./agents/agent-sessions.ts";
 import { createOneShot } from "./agents/one-shot.ts";
 import { createScratchAgents } from "./agents/scratch-agents.ts";
@@ -25,7 +27,7 @@ import { createConnectorsService } from "./connectors/connectors-service.ts";
 import { createMergeWatcher } from "./connectors/merge-watcher.ts";
 import { createRequestSync } from "./connectors/request-sync.ts";
 import { createCoreServer } from "./core-server.ts";
-import { readText } from "./files/file-operations.ts";
+import { createWorktreeFiles } from "./files/file-operations.ts";
 import { createWorktreeRequests } from "./files/worktree-requests.ts";
 import { createWorktreeWatches } from "./files/worktree-watches.ts";
 import { createGeneratedText } from "./generate/generated-text.ts";
@@ -33,14 +35,21 @@ import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
+import {
+	createHostPrograms,
+	type HostPrograms,
+} from "./machine/host-programs.ts";
+import { localMachine } from "./machine/local-machine.ts";
+import { createMachines } from "./machine/machines.ts";
 import { createIssueDrafts } from "./new-issue/issue-drafts.ts";
 import { createDraftTrackers, issueTools } from "./new-issue/issue-tools.ts";
+import { createHostRequests } from "./plugins/host-requests.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
 import { createProjects } from "./projects/projects.ts";
 import { createWorktrees } from "./projects/worktrees.ts";
 import { reviewSessionEvent } from "./review/review-events.ts";
 import { createReviewHost } from "./review/review-host.ts";
-import { hasReviewSkill } from "./review/review-skill.ts";
+import { hasReviewSkillIn } from "./review/review-skill.ts";
 import { reviewTools } from "./review/review-tools.ts";
 import { createReviews } from "./review/reviews.ts";
 import { createTextSearch } from "./search/text-search.ts";
@@ -48,6 +57,8 @@ import { createAppSettings } from "./settings/app-settings.ts";
 import { resolveKeybindings } from "./settings/resolve-keybindings.ts";
 import { watchSettingsFile } from "./settings/watch-settings-file.ts";
 import { createStateTracker } from "./state/state-tracker.ts";
+import { copyFilesOn } from "./steps/copy-files.ts";
+import { readStepsOn } from "./steps/read-steps.ts";
 import { createStepsRunner } from "./steps/worktree-steps.ts";
 import { createAnnotationStore } from "./storage/annotation-store.ts";
 import { createChatStore } from "./storage/chat-store.ts";
@@ -156,21 +167,45 @@ export const startCore = ({
 		resolve: resolveKeybindings,
 		log,
 	});
-	const git = createGitService();
+	// Each project's machine, told from the project list.
+	const machines = createMachines({
+		local: localMachine,
+		// Asked only once a folder is used, after `projects` exists.
+		listedHost: (dir) => projects.listedHost(dir),
+	});
+	process.on("exit", machines.shutdown);
+	const machineAt = machines.at;
+	// What agents need on each SSH host besides the project's files.
+	const hostPrograms = new Map<string, HostPrograms>();
+	const programsOn = (host: string) => {
+		const known = hostPrograms.get(host);
+		if (known !== undefined) return known;
+		const made = createHostPrograms(machines.ssh(host), (path) =>
+			localMachine.files.read(path),
+		);
+		hostPrograms.set(host, made);
+		return made;
+	};
+	const filesAt = (dir: string) => machineAt(dir).files;
+	const files = createWorktreeFiles(filesAt);
+	const git = createGitService({ machineAt });
 	const steps = createStepsRunner({
 		git,
 		// Used only once steps run, after `terminals` exists.
 		terminals: { task: (id, title) => terminals.task(id, title) },
 		events: states,
 		log,
+		read: readStepsOn(filesAt),
+		copy: copyFilesOn(filesAt),
 	});
 	const worktrees = createWorktrees({
 		db,
 		git,
+		machineAt,
+		claim: (dir, of) => machines.claim(dir, machines.hostAt(of)),
 		// Read only once a worktree is made, after `settings` exists.
 		settings: () => settings.current().values,
 		steps,
-		home: homedir(),
 	});
 	const usage = createUsageStore(db);
 	const prices = createPriceSource({
@@ -184,7 +219,12 @@ export const startCore = ({
 		store: usage,
 		branch: git.currentBranch,
 		tokenReport: (provider) => plugins.tokenReport(provider),
-		requestUsage: (provider, request) => plugins.usageLog(provider, request),
+		requestUsage: (provider, worktree, request) =>
+			plugins.usageLog(
+				provider,
+				request,
+				projects.locate(worktree)?.project.ssh?.host,
+			),
 		// Work found interrupted at start is written once git has answered, and
 		// any other ends once a client is there: `server` exists for both.
 		changed: (worktree, project) =>
@@ -193,10 +233,30 @@ export const startCore = ({
 	});
 	const chatStore = createChatStore(db);
 	const agents = createAgentSessions({
+		start: startAgentOn(machineAt),
 		context: (worktree, provider) =>
 			agentContext.forSession(worktree, provider),
-		launch: (provider, cwd, off) => plugins.launchAgent(provider, cwd, off),
-		openTools: (context) => toolServer.open(context),
+		// An SSH project's agent runs on the host, with the PATH of the user's
+		// login shell there, so it finds what a terminal there finds.
+		async launch(provider, cwd, off) {
+			const host = machines.hostAt(cwd);
+			if (host === undefined) return plugins.launchAgent(provider, cwd, off);
+			const programs = programsOn(host);
+			const how = await plugins.launchAgent(provider, cwd, off, {
+				host,
+				nodeLaunch: programs.nodeLaunch,
+			});
+			return { ...how, env: { PATH: await programs.path(), ...how.env } };
+		},
+		// A host that cannot run the bridge or forward its socket leaves the
+		// session without yaa's tools, which the log says.
+		openTools: (context) =>
+			toolServer.open(context).catch((error: unknown) => {
+				log
+					.forWorktree(context.worktree)
+					.warn("the agent runs without yaa's tools", errorData(error));
+				return undefined;
+			}),
 		permissionModes: (provider) => plugins.permissionModes(provider),
 		worktree: (id) => worktree(id),
 		// Read only once an agent starts, after `settings` exists.
@@ -232,6 +292,8 @@ export const startCore = ({
 		dir: join(dataDir, "agent-scratch"),
 		log,
 		agentLog: createLogger(write, "agent"),
+		// The scratch folder is the app's own, on this machine.
+		start: startAgentOn(() => localMachine),
 	});
 	const agentInspector = createAgentInspector({
 		status: (provider) => plugins.providerStatus(provider),
@@ -254,6 +316,7 @@ export const startCore = ({
 			permissionModes: (provider) => plugins.permissionModes(provider),
 		}),
 		git,
+		files,
 	});
 	// Setup and teardown commands do not outlive the core. Main stops it with
 	// SIGTERM, which would end it without the exit handlers.
@@ -262,7 +325,7 @@ export const startCore = ({
 	process.on("exit", scratchAgents.shutdown);
 	process.on("exit", git.shutdown);
 	process.on("SIGTERM", () => process.exit(0));
-	const projects = createProjects({ db, git, home: homedir() });
+	const projects = createProjects({ db, git, home: homedir(), machines });
 	const allWorktrees = () =>
 		projects.list().flatMap((project) => project.worktrees);
 	const worktree = (id: string) => {
@@ -276,6 +339,7 @@ export const startCore = ({
 		return found;
 	};
 	const watches = createWorktreeWatches({
+		machineAt,
 		pathOf: (id) => worktree(id).path,
 		git,
 		log,
@@ -285,7 +349,7 @@ export const startCore = ({
 		async read(id, source, path) {
 			const root = worktree(id).path;
 			const content = await (source === "worktree"
-				? readText(root, path)
+				? files.readText(root, path)
 				: git.read(root, source, path));
 			return content.kind === "text" ? content.text : undefined;
 		},
@@ -316,11 +380,15 @@ export const startCore = ({
 				.warn("re-anchoring annotations failed", errorData(error));
 		});
 	});
-	const terminals = createTerminals({ db, worktree, log });
+	const terminals = createTerminals({ db, worktree, log, machineAt });
 	process.on("exit", terminals.shutdown);
 	const artifacts = createArtifacts({
 		// Main serves the same folder (apps/desktop/lib/artifact-protocol.ts).
-		store: createArtifactStore(join(dataDir, "artifacts")),
+		store: createArtifactStore(
+			join(dataDir, "artifacts"),
+			// Agents write on this machine.
+			localMachine.files,
+		),
 		chat: (id) => {
 			const chat = agents.chat(id);
 			return { events: chat.events, root: worktree(chat.worktree).path };
@@ -394,6 +462,12 @@ export const startCore = ({
 			},
 			"connector.call": ({ connector, method, params }) =>
 				connectors.rawCall(connector, method, params),
+			...createHostRequests((host) => {
+				if (!projects.list().some((project) => project.ssh?.host === host)) {
+					throw new Error(`No project is on ${host}`);
+				}
+				return { programs: programsOn(host), files: machines.ssh(host).files };
+			}),
 		},
 		onLost: () => server.emit("plugins.reset", {}),
 	});
@@ -503,7 +577,7 @@ export const startCore = ({
 			commitOf: git.commitOf,
 			async read(dir, source, path) {
 				const content = await (source === "worktree"
-					? readText(dir, path)
+					? files.readText(dir, path)
 					: git.read(dir, source, path));
 				return content.kind === "text" ? content.text : undefined;
 			},
@@ -530,7 +604,7 @@ export const startCore = ({
 			coreSettings["review.prompt"].parse(
 				settings.current().values["review.prompt"],
 			),
-		skill: hasReviewSkill,
+		skill: hasReviewSkillIn(files),
 		// Changes only follow a client's request or an agent's tool call, once
 		// `server` exists.
 		changed: (id, review) =>
@@ -564,7 +638,19 @@ export const startCore = ({
 		prompt: (id, text) => void agents.prompt(id, text, []),
 	});
 	const toolServer = createToolServer({
-		bridge: mcpBridge,
+		// On an SSH host the bridge runs with the Node.js there, and reaches
+		// this machine's socket through one the connection makes on the host.
+		async bridge(worktree, socket) {
+			const host = projectOf(worktree).project.ssh?.host;
+			if (host === undefined) {
+				return { ...nodeLaunch(mcpBridge, [], {}), socket };
+			}
+			const launch = await programsOn(host).nodeLaunch(mcpBridge, [], {});
+			return {
+				...launch,
+				socket: await machines.ssh(host).forwardSocket(socket),
+			};
+		},
 		tools: createYaaTools([
 			pluginTools({
 				userDir: userPluginsDir,
@@ -627,7 +713,8 @@ export const startCore = ({
 			),
 		providers: () =>
 			plugins.plugins.flatMap((plugin) => plugin.contributes.providers),
-		discover: (provider, folders) => plugins.discover(provider, folders),
+		discover: (provider, folders) =>
+			plugins.discover(provider, folders, machines.hostAt(folders.cwd)),
 	});
 	const updates = createUpdates({
 		automatic: () =>
@@ -637,7 +724,13 @@ export const startCore = ({
 		check: checkForUpdate,
 		install: installUpdate,
 	});
-	const search = createTextSearch({ rgPath: ripgrepPath, log });
+	const search = createTextSearch({
+		machineAt,
+		// The bundled ripgrep is this machine's; a host brings its own.
+		rgPath: (folder) =>
+			machines.hostAt(folder) === undefined ? ripgrepPath : "rg",
+		log,
+	});
 	const server = createCoreServer({
 		artifacts,
 		updates,
@@ -674,8 +767,10 @@ export const startCore = ({
 		search,
 		worktreeRequests: createWorktreeRequests({
 			worktree,
+			files,
 			watches,
 			reveal,
+			remote: (root) => machines.hostAt(root) !== undefined,
 			search,
 			store: createPluginStore(db),
 		}),

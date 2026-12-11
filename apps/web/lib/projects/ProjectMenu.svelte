@@ -2,12 +2,14 @@
 import FolderPlus from "@lucide/svelte/icons/folder-plus";
 import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
 import Search from "@lucide/svelte/icons/search";
+import Server from "@lucide/svelte/icons/server";
 import type { RequestBadge } from "@yaa/contracts/change-requests";
 import type { Worktree } from "@yaa/contracts/projects";
 import { IconButton, TextField } from "@yaa/ui";
 import ProjectTree from "./ProjectTree.svelte";
 import type { ProjectMenu } from "./project-menu.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
+import type { SshProjectsController } from "./ssh-projects.ts";
 import type { WorktreesController } from "./worktrees.svelte.ts";
 
 // The left menu's content: a row of buttons, the search field while it
@@ -16,6 +18,7 @@ import type { WorktreesController } from "./worktrees.svelte.ts";
 let {
 	projects,
 	worktrees,
+	ssh,
 	menu,
 	badgeOf,
 	folderIcons,
@@ -23,11 +26,13 @@ let {
 }: {
 	projects: ProjectsController;
 	worktrees: WorktreesController;
+	ssh: SshProjectsController;
 	menu: ProjectMenu;
 	badgeOf(project: string, worktree: Worktree): RequestBadge | undefined;
 	folderIcons: boolean;
 	shortcuts: {
 		add: readonly string[] | undefined;
+		addSsh: readonly string[] | undefined;
 		newWorktree: readonly string[] | undefined;
 		search: readonly string[] | undefined;
 	};
@@ -44,6 +49,12 @@ const selected = $derived(projects.selected);
 			label="Add project"
 			shortcut={shortcuts.add}
 			onclick={projects.add}
+		/>
+		<IconButton
+			icon={Server}
+			label="Add project over SSH"
+			shortcut={shortcuts.addSsh}
+			onclick={ssh.add}
 		/>
 		<IconButton
 			icon={GitBranchPlus}
@@ -83,7 +94,7 @@ const selected = $derived(projects.selected);
 	</search>
 {/if}
 <div class="min-h-0 flex-1 overflow-y-auto py-2">
-	<ProjectTree {projects} {worktrees} {menu} {badgeOf} {folderIcons} />
+	<ProjectTree {projects} {worktrees} {ssh} {menu} {badgeOf} {folderIcons} />
 	{#if projects.projects.length === 0}
 		<p class="px-3 py-1 text-text-muted">No projects yet.</p>
 	{:else if projects.tree.length === 0}

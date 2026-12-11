@@ -1,4 +1,7 @@
-import { execFile } from "node:child_process";
+import type { Machine, MachineEnv, RunResult } from "../machine/machine.ts";
+
+// The machine a checkout is on.
+export type MachineAt = (dir: string) => Machine;
 
 // Runs git in `dir` and gives its output. Git's own message, without the
 // "fatal: " prefix, becomes the error's message, so a caller can show it.
@@ -10,8 +13,7 @@ export type RunGit = (
 
 // Plain English output, and never a prompt for credentials or an editor:
 // nobody would see it. `true` as the editor keeps the message git proposes.
-export const gitEnv = {
-	...process.env,
+export const gitEnv: MachineEnv = {
 	LC_ALL: "C",
 	GIT_TERMINAL_PROMPT: "0",
 	GIT_EDITOR: "true",
@@ -29,32 +31,35 @@ const gitMessage = (stderr: string) => {
 	return headline?.replace(/^(fatal|error): /, "");
 };
 
-export const runGit: RunGit = (dir, args, input) =>
-	new Promise((resolve, reject) => {
-		const child = execFile(
-			"git",
-			["-C", dir, ...args],
-			{ env: gitEnv, maxBuffer: 64 * 1024 * 1024 },
-			(error, stdout, stderr) => {
-				if (error === null) resolve(stdout);
-				else
-					reject(
-						new Error(gitMessage(stderr) || error.message, { cause: error }),
-					);
-			},
-		);
-		child.stdin?.end(input);
-	});
+const output = (
+	args: readonly string[],
+	{ code, stdout, stderr }: RunResult,
+) => {
+	if (code === 0) return stdout;
+	throw new Error(
+		gitMessage(stderr) || `git ${args.join(" ")} ended with code ${code}`,
+	);
+};
 
-export const runGitBytes = (dir: string, args: readonly string[]) =>
-	new Promise<Buffer>((resolve, reject) => {
-		execFile(
-			"git",
-			["-C", dir, ...args],
-			{ env: gitEnv, encoding: "buffer", maxBuffer: 11 * 1024 * 1024 },
-			(error, stdout, stderr) => {
-				if (error === null) resolve(stdout);
-				else reject(new Error(gitMessage(stderr.toString()) || error.message));
-			},
+export const runGitOn =
+	(machineAt: MachineAt): RunGit =>
+	async (dir, args, input) =>
+		output(
+			args,
+			await machineAt(dir).run("git", ["-C", dir, ...args], {
+				env: gitEnv,
+				maxBuffer: 64 * 1024 * 1024,
+				...(input === undefined ? {} : { input }),
+			}),
+		).toString();
+
+export const runGitBytesOn =
+	(machineAt: MachineAt) =>
+	async (dir: string, args: readonly string[]): Promise<Buffer> =>
+		output(
+			args,
+			await machineAt(dir).run("git", ["-C", dir, ...args], {
+				env: gitEnv,
+				maxBuffer: 11 * 1024 * 1024,
+			}),
 		);
-	});

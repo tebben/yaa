@@ -24,6 +24,14 @@ export const createProjectRequests = ({
 }: Options): Pick<Handlers<CoreProtocol>, keyof typeof projectRequests> => ({
 	"projects.list": () => ({ projects: projects.list() }),
 	"projects.add": ({ path }) => projects.add(path),
+	"projects.sshHosts": async () => ({ hosts: await projects.sshHosts() }),
+	"projects.addSsh": ({ host, path }) => projects.addSsh(host, path),
+	"projects.reconnect": ({ id }) => projects.reconnect(id),
+	"projects.forwardPort": ({ id, port }) => projects.forwardPort(id, port),
+	"projects.closeForward": async ({ id, port }) => {
+		await projects.closeForward(id, port);
+		return {};
+	},
 	"projects.remove": ({ id }) => {
 		projects.remove(id);
 		return {};

@@ -26,7 +26,7 @@ import type { ChatWork } from "../usage/usage-recorder.ts";
 import { type AcpSession, openAcpSession } from "./acp-session.ts";
 import type { SessionOpening } from "./agent-context.ts";
 import type { AgentLaunch } from "./agent-launch.ts";
-import { type AgentProcess, startAgentProcess } from "./agent-process.ts";
+import type { AgentProcess, StartAgent } from "./agent-process.ts";
 import type { ModelOption } from "./match-model.ts";
 import { createPromptQueue } from "./prompt-queue.ts";
 import {
@@ -66,7 +66,9 @@ export type AgentSessionsOptions = {
 	// is switched off.
 	launch(provider: string, cwd: string, off: SwitchedOff): Promise<AgentLaunch>;
 	// Access to yaa's tools for one session of an agent.
-	openTools(context: ToolContext): ToolSession;
+	// Undefined where yaa's tools cannot be reached, such as an SSH host
+	// without Node.js: the session then runs without them.
+	openTools(context: ToolContext): Promise<ToolSession | undefined>;
 	// How the provider applies permission modes, if it does.
 	permissionModes(provider: string): PermissionModeMapping | undefined;
 	// A listed worktree, where its agents start; throws for one that is gone.
@@ -91,8 +93,9 @@ export type AgentSessionsOptions = {
 	activated(worktree: string, sessionId: string): void;
 	// Stamps each event; epoch milliseconds.
 	now?: () => number;
-	// Starts an agent process; tests pass an in-process agent here.
-	start?: typeof startAgentProcess;
+	// Starts an agent process in a worktree's folder; tests pass an
+	// in-process agent here.
+	start: StartAgent;
 };
 
 type Opened = { acp: AcpSession; agent: AgentProcess };
@@ -135,7 +138,7 @@ export const createAgentSessions = ({
 	emit,
 	activated,
 	now = Date.now,
-	start: startProcess = startAgentProcess,
+	start: startProcess,
 }: AgentSessionsOptions) => {
 	const chats = new Map<string, Chat>();
 	// The worktree of every agent still wanted and running, those of sessions
@@ -343,7 +346,9 @@ export const createAgentSessions = ({
 			log: agentLog.forWorktree(worktree),
 		});
 		agents.set(agent, worktree);
-		const access = tools ? openTools({ worktree, sessionId: id }) : undefined;
+		const access = tools
+			? await openTools({ worktree, sessionId: id })
+			: undefined;
 		void agent.exited.then(() => {
 			agents.delete(agent);
 			access?.close();
