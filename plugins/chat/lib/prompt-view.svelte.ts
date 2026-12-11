@@ -7,6 +7,7 @@ import {
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
 	Decoration,
+	drawSelection,
 	EditorView,
 	keymap,
 	type ViewUpdate,
@@ -123,6 +124,9 @@ const copiedDraft = (data: DataTransfer) => {
 	}
 };
 
+// The editor's class while the prompt is parked.
+const PARKED_CLASS = "yaa-parked";
+
 const theme = EditorView.theme({
 	"&": {
 		maxHeight: "calc(var(--spacing-row) * 8)",
@@ -136,9 +140,20 @@ const theme = EditorView.theme({
 	".cm-content": {
 		minHeight: "calc(var(--leading-tight) * 2)",
 		padding: "0",
-		caretColor: "var(--color-text)",
 	},
 	".cm-line": { padding: "0 var(--spacing-1_5)" },
+	".cm-selectionBackground": { background: "var(--color-pressed)" },
+	"&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
+		background: "var(--color-selection)",
+	},
+	// A thin caret while the prompt is typed in, and a block while it is
+	// parked, as vim shows insert and normal mode.
+	".cm-cursor": { borderLeft: "2px solid var(--color-text)" },
+	[`&.${PARKED_CLASS} .cm-cursor`]: {
+		width: "1ch",
+		borderLeft: "none",
+		background: "color-mix(in srgb, var(--color-accent) 55%, transparent)",
+	},
 	// A chip sits in the line like a word: with its border, as tall as the
 	// line.
 	".cm-chip .chip": {
@@ -164,19 +179,25 @@ export const createPromptView = (
 	parent: HTMLElement,
 	{ label, pasteFiles, changed, parkedChange }: PromptViewOptions,
 ) => {
-	const readOnly = new Compartment();
+	const parking = new Compartment();
+	// A parked prompt takes no text and shows its block cursor.
+	const parkedAs = (now: boolean): Extension => [
+		EditorState.readOnly.of(now),
+		EditorView.editorAttributes.of(now ? { class: PARKED_CLASS } : {}),
+	];
 	let parked = false;
 	const extensions: Extension = [
 		chips,
 		history(),
 		theme,
+		drawSelection(),
 		EditorView.lineWrapping,
 		EditorView.contentAttributes.of({
 			"aria-label": label,
 			tabindex: "0",
 			[PARKABLE_CONTENT]: "",
 		}),
-		readOnly.of(EditorState.readOnly.of(false)),
+		parking.of(parkedAs(false)),
 		keymap.of([
 			{ key: "Enter", run: insertNewline, shift: insertNewline },
 			...standardKeymap,
@@ -207,7 +228,7 @@ export const createPromptView = (
 	const view = new EditorView({ parent });
 	const applyParked = () =>
 		view.dispatch({
-			effects: readOnly.reconfigure(EditorState.readOnly.of(parked)),
+			effects: parking.reconfigure(parkedAs(parked)),
 		});
 	const unwatch = watchParked(view.contentDOM, (now) => {
 		parked = now;
