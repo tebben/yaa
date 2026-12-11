@@ -13,6 +13,7 @@ import {
 	HEIGHT,
 	type Input,
 	keepInside,
+	type MoveEvent,
 	type Mover,
 	mover,
 	step,
@@ -138,6 +139,17 @@ export class Yap {
 		keepInside(this.mover, world);
 	}
 
+	// The view moved `dy` art pixels down the world, as a game's camera does:
+	// Yap and what it left about move up by as much.
+	shift(dy: number) {
+		this.mover.y -= dy;
+		for (const particle of this.particles) particle.y -= dy;
+		for (const link of this.rope) {
+			link.y -= dy;
+			link.py -= dy;
+		}
+	}
+
 	// Takes the player's input, or gives control back to Yap.
 	setControlled(controlled: boolean) {
 		this.controlled = controlled;
@@ -211,7 +223,8 @@ export class Yap {
 	}
 
 	// One step of `dt` seconds; `input` is the player's while controlled.
-	update(dt: number, input: Input) {
+	// What Yap did on its own feet, for a game to score or sound.
+	update(dt: number, input: Input): readonly MoveEvent[] {
 		this.t += dt;
 		if (
 			this.mood !== "idle" &&
@@ -223,10 +236,11 @@ export class Yap {
 		this.shake *= Math.exp(-10 * dt);
 		this.swing *= Math.exp(-7 * dt);
 		if (Math.abs(this.swing) < 0.02) this.swing = 0;
+		let events: readonly MoveEvent[] = [];
 		if (this.state === "held") this.updateHeld(dt);
 		else if (this.state === "thrown") this.updateThrown(dt);
 		else if (this.state === "stuck") this.updateStuck(dt);
-		else this.updateNormal(dt, input);
+		else events = this.updateNormal(dt, input);
 		this.updateMorph(dt);
 		settle(this.skin, this.outline, this.mover.facing, dt);
 		this.updatePose(dt);
@@ -235,6 +249,7 @@ export class Yap {
 		if (this.bubble !== undefined && this.t > this.bubble.until) {
 			this.bubble = undefined;
 		}
+		return events;
 	}
 
 	private updateNormal(dt: number, player: Input) {
@@ -255,7 +270,8 @@ export class Yap {
 			input = thought.input;
 			pace *= thought.pace;
 		}
-		for (const event of step(m, input, this.world, dt, pace)) {
+		const events = step(m, input, this.world, dt, pace);
+		for (const event of events) {
 			switch (event.kind) {
 				case "jump":
 					this.stretch(-0.24);
@@ -283,11 +299,40 @@ export class Yap {
 						this.plan = resting(1.2);
 					}
 					break;
+				case "wallJump":
+					this.stretch(-0.22);
+					this.particles.push(
+						...drops(this.random, this.side(event.side), m.y - 6, 4, {
+							x: event.side > 0 ? [-60, -10] : [10, 60],
+							y: [-60, -10],
+						}),
+					);
+					break;
+				case "slide":
+					// A thin trail of goo left on the wall now and then.
+					if (this.random() < dt * 8) {
+						this.particles.push({
+							kind: "wall",
+							x: this.side(event.side),
+							y: m.y - between(this.random, 2, 12),
+							length: 1,
+							drip: 0,
+							age: 0,
+							life: 1.6,
+						});
+					}
+					break;
 			}
 		}
 		if (m.grounded && Math.abs(m.vx) > 60 && this.random() < dt * 6) {
 			this.particles.push(...dust(this.random, m.x, m.y, 1));
 		}
+		return events;
+	}
+
+	// The art pixel column of the window's side.
+	private side(side: 1 | -1) {
+		return side > 0 ? this.world.width - 1 : 0;
 	}
 
 	private stretch(amount: number) {
@@ -396,7 +441,7 @@ export class Yap {
 		this.spin = 0;
 		this.stretch(-0.34);
 		this.shake = Math.min(6, speed / 70);
-		const wall = side > 0 ? this.world.width - 1 : 0;
+		const wall = this.side(side);
 		const [, y] = this.place([0, -8]);
 		for (let i = 0; i < 7; i++) {
 			this.particles.push({

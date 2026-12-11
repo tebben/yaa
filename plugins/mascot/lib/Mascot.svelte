@@ -1,11 +1,13 @@
 <script lang="ts">
 import type { SceneProps } from "@yaa/plugin-api/ui";
 import { untrack } from "svelte";
+import Arena from "./games/Arena.svelte";
 import { createMascot } from "./mascot.svelte.ts";
+import Speech from "./Speech.svelte";
 
 // Yap over the window: its light, its pixels and bloom, what takes the
-// pointer and keys, and what it says. A scene's context is fixed while it
-// is open.
+// pointer and keys, what it says, and its games. A scene's context is fixed
+// while it is open.
 let { scene }: SceneProps = $props();
 
 const mascot = createMascot(untrack(() => scene));
@@ -48,15 +50,10 @@ $effect(() => mascot.dispose);
 	onfocusout={mascot.focusOut}
 ></button>
 {#if mascot.bubble && mascot.bubble.text !== ""}
-	<p
-		class={["bubble", { below: mascot.bubble.below }]}
-		style:left="{mascot.bubble.left}px"
-		style:top="{mascot.bubble.top}px"
-		style:--tail="{mascot.bubble.tail}px"
-		{@attach mascot.speech}
-	>
-		{mascot.bubble.text}
-	</p>
+	<Speech bubble={mascot.bubble} speech={mascot.speech} />
+{/if}
+{#if mascot.games}
+	<Arena {scene} close={mascot.closeGames} />
 {/if}
 
 <style>
@@ -108,40 +105,5 @@ $effect(() => mascot.dispose);
 
 .handle.controlled {
 	cursor: default;
-}
-
-.bubble {
-	position: fixed;
-	max-width: calc(var(--spacing-4) * 14);
-	margin: 0;
-	padding: var(--spacing-1) var(--spacing-2);
-	border: var(--spacing-0_5) solid var(--color-tone-blue);
-	background: var(--color-chrome);
-	color: var(--color-text);
-	font-family: var(--font-mono);
-	font-size: var(--text-xs);
-	font-weight: var(--font-weight-medium);
-	white-space: pre-wrap;
-	pointer-events: none;
-}
-
-/* The tail: a square turned on its corner, half over the border. */
-.bubble::after {
-	content: "";
-	position: absolute;
-	left: calc(var(--tail) - var(--spacing-1));
-	bottom: calc(var(--spacing-1) * -1 - var(--spacing-0_5));
-	width: var(--spacing-2);
-	height: var(--spacing-2);
-	border-right: var(--spacing-0_5) solid var(--color-tone-blue);
-	border-bottom: var(--spacing-0_5) solid var(--color-tone-blue);
-	background: var(--color-chrome);
-	rotate: 45deg;
-}
-
-.bubble.below::after {
-	top: calc(var(--spacing-1) * -1 - var(--spacing-0_5));
-	bottom: auto;
-	rotate: 225deg;
 }
 </style>

@@ -123,4 +123,63 @@ describe("the controller", () => {
 		expect(m.x).toBe(world.width - HALF_WIDTH);
 		expect(events.some((e) => e.kind === "wall")).toBe(true);
 	});
+
+	it("slides slowly down a wall it is held against", () => {
+		const m = mover(world.width - HALF_WIDTH, 60);
+		m.grounded = false;
+		const { events } = run(m, 40, () => ({ x: 1 }));
+		expect(m.wall).toBe(1);
+		expect(m.vy).toBe(TUNE.wallSlide);
+		expect(events.some((e) => e.kind === "slide")).toBe(true);
+	});
+
+	it("jumps off a wall, away from it, with the dash back", () => {
+		const m = mover(world.width - HALF_WIDTH, 60);
+		m.grounded = false;
+		m.canDash = false;
+		m.airJumps = 0;
+		run(m, 20, () => ({ x: 1 }));
+		const { events } = run(m, 12, (f) => ({
+			x: 1,
+			jumpPressed: f === 0,
+			jumpHeld: true,
+		}));
+		expect(events.filter((e) => e.kind === "wallJump")).toEqual([
+			{ kind: "wallJump", side: 1 },
+		]);
+		expect(m.x).toBeLessThan(world.width - HALF_WIDTH - 10);
+		expect(m.vy).toBeLessThan(0);
+		expect(m.canDash).toBe(true);
+	});
+
+	it("climbs a wall by jumping off it and steering back to it", () => {
+		const tall: World = { width: 120, floor: 400, platforms: [] };
+		const m = mover(tall.width - HALF_WIDTH, 300);
+		m.grounded = false;
+		let since = 99;
+		let jumps = 0;
+		for (let frame = 0; frame < 240; frame++) {
+			const press = m.wall === 1 && since > 3;
+			if (press) {
+				since = 0;
+				jumps++;
+			}
+			since++;
+			step(
+				m,
+				{ ...NO_INPUT, x: 1, jumpPressed: press, jumpHeld: since < 12 },
+				tall,
+				STEP,
+			);
+		}
+		expect(jumps).toBeGreaterThan(4);
+		expect(300 - m.y).toBeGreaterThan(100);
+	});
+
+	it("does not wall jump from the ground", () => {
+		const m = mover(world.width - HALF_WIDTH, world.floor);
+		const { events } = run(m, 10, (f) => ({ x: 1, jumpPressed: f === 0 }));
+		expect(events.some((e) => e.kind === "wallJump")).toBe(false);
+		expect(events.some((e) => e.kind === "jump")).toBe(true);
+	});
 });

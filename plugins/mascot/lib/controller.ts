@@ -1,5 +1,6 @@
 // How Yap moves, exactly: a box in whole art pixels that runs, jumps, jumps
-// again in the air and dashes in eight directions, in the style of Celeste.
+// again in the air, slides down and jumps off the window's sides, and dashes
+// in eight directions, in the style of Celeste.
 // Coyote time, a jump buffer, a variable jump height and a hang at the apex
 // make it forgiving; moving one pixel at a time makes it stop exactly at
 // walls and floors. The player and Yap's own wandering press the same input.
@@ -43,6 +44,13 @@ export const TUNE = {
 	dashCooldown: 0.2,
 	coyote: 0.1,
 	buffer: 0.1,
+	// The fastest fall while held against a wall.
+	wallSlide: 60,
+	// How fast a wall jump goes up and pushes away, and how long it keeps the
+	// stick from pulling Yap straight back.
+	wallJumpSpeed: 220,
+	wallPush: 150,
+	wallLock: 0.12,
 } as const;
 
 export const HALF_WIDTH = 4;
@@ -70,6 +78,9 @@ export type Mover = {
 	dashCooldown: number;
 	dashX: number;
 	dashY: number;
+	// The window side Yap touches in the air, if any.
+	wall: Direction;
+	wallLock: number;
 };
 
 export const mover = (x: number, y: number): Mover => ({
@@ -93,6 +104,8 @@ export const mover = (x: number, y: number): Mover => ({
 	dashCooldown: 0,
 	dashX: 0,
 	dashY: 0,
+	wall: 0,
+	wallLock: 0,
 });
 
 export type MoveEvent =
@@ -102,7 +115,10 @@ export type MoveEvent =
 	// `speed` is how fast Yap was falling.
 	| { kind: "land"; speed: number }
 	// Yap ran into the window's side at `speed`.
-	| { kind: "wall"; side: 1 | -1; speed: number };
+	| { kind: "wall"; side: 1 | -1; speed: number }
+	// Yap slid down a wall, or jumped off it, away from `side`.
+	| { kind: "slide"; side: 1 | -1 }
+	| { kind: "wallJump"; side: 1 | -1 };
 
 const jump = (m: Mover, speed: number) => {
 	m.vy = -speed;
@@ -187,7 +203,10 @@ export const step = (
 ): MoveEvent[] => {
 	const events: MoveEvent[] = [];
 	const max = TUNE.runSpeed * pace;
-	if (input.x !== 0) m.facing = input.x;
+	// Just after a wall jump the stick cannot pull Yap back to the wall.
+	const stick: Direction = m.wallLock > 0 ? 0 : input.x;
+	m.wallLock -= dt;
+	if (stick !== 0) m.facing = stick;
 	if (input.jumpPressed) m.jumpBuffer = TUNE.buffer;
 	if (input.dashPressed) m.dashBuffer = TUNE.buffer;
 	if (input.dropPressed && m.grounded && m.y < world.floor) {
@@ -209,7 +228,8 @@ export const step = (
 			m.vx = approach(m.vx, max * input.x, 400 * dt);
 		} else {
 			const grip = m.grounded ? 1 : 0.65;
-			m.vx = approach(m.vx, input.x * max, grip * TUNE.accel * pace * dt);
+			const aim = m.wallLock > 0 ? Math.sign(m.vx) : input.x;
+			m.vx = approach(m.vx, aim * max, grip * TUNE.accel * pace * dt);
 		}
 		// Gravity halves at the apex while jump is held, for a little hang.
 		const hang = Math.abs(m.vy) < 40 && input.jumpHeld ? 0.5 : 1;
@@ -220,7 +240,27 @@ export const step = (
 			m.varJumpTimer -= dt;
 		}
 	}
-	if (m.jumpBuffer > 0 && m.coyote > 0) {
+	// Held against a wall, Yap slides down it slowly.
+	if (
+		!m.grounded &&
+		m.wall !== 0 &&
+		stick === m.wall &&
+		m.vy > TUNE.wallSlide &&
+		m.dashTimer <= 0
+	) {
+		m.vy = TUNE.wallSlide;
+		events.push({ kind: "slide", side: m.wall });
+	}
+	if (m.jumpBuffer > 0 && m.coyote <= 0 && !m.grounded && m.wall !== 0) {
+		// A wall jump comes before the air jump, and gives the dash back.
+		const side = m.wall;
+		jump(m, TUNE.wallJumpSpeed);
+		m.vx = -side * TUNE.wallPush;
+		m.facing = side > 0 ? -1 : 1;
+		m.wallLock = TUNE.wallLock;
+		m.canDash = true;
+		events.push({ kind: "wallJump", side });
+	} else if (m.jumpBuffer > 0 && m.coyote > 0) {
 		jump(m, TUNE.jumpSpeed);
 		m.vx += input.x * 30;
 		events.push({ kind: "jump" });
@@ -245,6 +285,13 @@ export const step = (
 	m.dropTimer -= dt;
 	m.grounded =
 		m.vy >= 0 && standsOn(world, m.x, m.y, HALF_WIDTH, m.dropTimer > 0);
+	m.wall = m.grounded
+		? 0
+		: m.x - HALF_WIDTH <= 0
+			? -1
+			: m.x + HALF_WIDTH >= world.width
+				? 1
+				: 0;
 	if (m.grounded) {
 		m.coyote = TUNE.coyote;
 		m.airJumps = 1;

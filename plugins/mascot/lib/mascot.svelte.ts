@@ -1,7 +1,8 @@
 // Yap on screen: runs the game at a fixed 60 steps a second, keeps the
 // world in step with the panels, draws, and takes the pointer and the keys.
 // A click on Yap, or its command, hands Yap to the player until Escape or
-// until focus leaves it; a drag picks Yap up and a release throws it.
+// until focus leaves it; a drag picks Yap up and a release throws it. G
+// while playing, or the games command, opens Yap's games over the window.
 import type { SceneContext, SceneSurfaces } from "@yaa/plugin-api/ui";
 import type { Attachment } from "svelte/attachments";
 import { NO_INPUT } from "./controller.ts";
@@ -68,6 +69,10 @@ export const createMascot = (scene: SceneContext) => {
 	let pool = $state<{ x: number; y: number; tone: string; glow: number }>();
 	let shake = $state("");
 	let controlled = $state(false);
+	let games = $state(false);
+	// Where the keys go when the games close: back to playing Yap, or to
+	// what had focus.
+	let afterGames: HTMLElement | "yap" | undefined;
 
 	const greet = () => yap?.say(LINES.hello);
 
@@ -238,6 +243,28 @@ export const createMascot = (scene: SceneContext) => {
 		else target.focus();
 	};
 
+	const openGames = () => {
+		if (games) return;
+		const active = document.activeElement;
+		afterGames = controlled
+			? "yap"
+			: active instanceof HTMLElement
+				? active
+				: undefined;
+		games = true;
+	};
+
+	const closeGames = () => {
+		games = false;
+		const target = afterGames;
+		afterGames = undefined;
+		// Once the arena has left the page, so focus can move.
+		requestAnimationFrame(() => {
+			if (target === "yap") takeControl();
+			else target?.focus();
+		});
+	};
+
 	const art = (event: PointerEvent): [number, number] => [
 		event.clientX / unit,
 		event.clientY / unit,
@@ -267,6 +294,7 @@ export const createMascot = (scene: SceneContext) => {
 		scene.commands.register("mascot.show", greet),
 		scene.commands.register("mascot.hide", () => scene.close()),
 		scene.commands.register("mascot.control", takeControl),
+		scene.commands.register("mascot.games", openGames),
 		...Object.entries(FORM_COMMANDS).map(([command, form]) =>
 			scene.commands.register(command, () => {
 				if (yap === undefined || yap.form === form) return;
@@ -294,6 +322,10 @@ export const createMascot = (scene: SceneContext) => {
 		get controlled() {
 			return controlled;
 		},
+		get games() {
+			return games;
+		},
+		closeGames,
 		sprite: ((element) => {
 			sprite = element;
 			start();
@@ -350,6 +382,11 @@ export const createMascot = (scene: SceneContext) => {
 			if (event.code === "Escape") {
 				event.preventDefault();
 				giveBack(true);
+				return;
+			}
+			if (controlled && event.code === "KeyG") {
+				event.preventDefault();
+				openGames();
 				return;
 			}
 			if (!controlled || !plays(event.code)) return;
