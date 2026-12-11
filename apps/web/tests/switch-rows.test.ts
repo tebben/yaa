@@ -12,12 +12,12 @@ import {
 	worktreeRows,
 } from "../switch-rows.ts";
 
-const worktree = (id: string, index: number, settled = false): Worktree => ({
+const worktree = (id: string, index: number, archived = false): Worktree => ({
 	id,
 	branch: `feat/${id}`,
 	path: `/w/${id}`,
 	index,
-	settled,
+	archived,
 });
 
 const project = (name: string, worktrees: Worktree[]): Project => ({
@@ -84,7 +84,7 @@ describe("the worktree switcher's rows", () => {
 		]);
 	});
 
-	it("pins the active row first, leaves out what is settled, and keeps the reasons", () => {
+	it("pins the active row first, leaves out what is archived, and keeps the reasons", () => {
 		const rows = worktreeRows(source, "main");
 		expect(rows[0]).toMatchObject({ id: "main", group: "active" });
 		expect(rows.map(({ id }) => id)).not.toContain("old");

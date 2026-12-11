@@ -14,7 +14,7 @@ A review checks a worktree's branch against its intended change. The agent write
   - a few lines typed in place: what the change should do.
 - **Without a reference** the agent does not ask and does not stop. It may look for one itself, as Matt Pocock's skill does: issue keys in the branch's commit messages, read through the tracker, and spec files in the repository that match the branch. Whatever it uses it names in the summary as found, not given ("Spec: docs/spec/14-review.md, found by the agent"), so the user can correct it and re-review. Finding none, it skips the Spec axis, and the head and the report say "No spec: reviewed on Standards and Correctness".
 - **Whose change it is** decides what the review is for. A branch with no change request, or one whose request the signed-in account of the source-control connector opened (`04-connectors.md`), is **your own**: its findings are work for you and the agent, so the review leads to fixing them, and publishing only leaves comments. Anyone else's request is **theirs**: the findings are feedback for its author, so the review leads to publishing them. The head names which it is ("Your branch", "Ann Visser's pull request").
-- A review stays until the worktree is finished, published or not. Starting again keeps the findings, and the agent is told which are there and how the user answered them.
+- A review stays until the worktree is deleted, published or not. Starting again keeps the findings, and the agent is told which are there and how the user answered them.
 
 ### Starting a review
 

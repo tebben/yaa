@@ -14,7 +14,7 @@ import {
 	setPluginManager,
 	setPluginPanels,
 } from "./plugins/index.ts";
-import { ProjectMenu } from "./projects/index.ts";
+import { ArchiveOrDelete, ProjectMenu } from "./projects/index.ts";
 import type { SectionItem } from "./sections/index.ts";
 import { SettingsMenu, SettingsScreen } from "./settings/index.ts";
 import {
@@ -201,7 +201,7 @@ const sectionShortcut = (section: SectionItem) =>
 				state={projects.worktree && projects.stateOf(projects.worktree.id)}
 				waiting={projects.waiting()}
 				notice={workbench.notice}
-				onholdnotice={workbench.views.holdUndo}
+				onholdnotice={workbench.holdNotice}
 				onaction={commands.run}
 				region={regions.region("footer", "horizontal")}
 			>
@@ -236,6 +236,7 @@ const sectionShortcut = (section: SectionItem) =>
 		<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
 		<OverlayHost {overlays} />
 		<Switcher switcher={workbench.switcher} />
+		<ArchiveOrDelete end={worktrees.end} />
 		<NewIssue
 			form={workbench.newIssue}
 			projects={projects.projects}
@@ -255,7 +256,8 @@ const sectionShortcut = (section: SectionItem) =>
 			covered={palette.open ||
 				overlays.open !== undefined ||
 				workbench.switcher.open ||
-				workbench.newIssue.project !== undefined}
+				workbench.newIssue.project !== undefined ||
+				worktrees.end.choices !== undefined}
 		/>
 	</ContextMenu>
 </TooltipProvider>

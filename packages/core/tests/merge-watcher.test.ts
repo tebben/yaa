@@ -16,9 +16,9 @@ const project: Project = {
 	path: "/demo",
 	defaultBranch: "main",
 	worktrees: [
-		{ id: "w0", branch: "main", path: "/demo", index: 0, settled: false },
-		{ id: "w1", branch: "feat", path: "/w1", index: 1, settled: false },
-		{ id: "w2", branch: "old", path: "/w2", index: 2, settled: true },
+		{ id: "w0", branch: "main", path: "/demo", index: 0, archived: false },
+		{ id: "w1", branch: "feat", path: "/w1", index: 1, archived: false },
+		{ id: "w2", branch: "old", path: "/w2", index: 2, archived: true },
 	],
 };
 
@@ -53,7 +53,7 @@ describe("mergedWorktrees", () => {
 		]);
 	});
 
-	it("leaves out the main checkout, settled worktrees and open requests", () => {
+	it("leaves out the main checkout, archived worktrees and open requests", () => {
 		expect(
 			mergedWorktrees(project, [
 				request(1, "merged", "main"),
@@ -120,7 +120,7 @@ describe("createMergeWatcher", () => {
 		});
 	});
 
-	it("keeps each worktree's latest request, settled ones too, not the main checkout's", async () => {
+	it("keeps each worktree's latest request, archived ones too, not the main checkout's", async () => {
 		const { run, record } = watch();
 		await run(
 			event([

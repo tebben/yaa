@@ -22,7 +22,7 @@ export const worktreeRow = z
 		branch: z.string(),
 		path: z.string(),
 		idx: z.number(),
-		settled_at: z.number().nullable(),
+		archived_at: z.number().nullable(),
 		permission_mode: permissionMode.nullable(),
 		issue: z.string().nullable(),
 		request: z.string().nullable(),
@@ -31,7 +31,7 @@ export const worktreeRow = z
 		({
 			project_id,
 			idx,
-			settled_at,
+			archived_at,
 			permission_mode,
 			issue,
 			request,
@@ -45,14 +45,14 @@ export const worktreeRow = z
 				: { request: worktreeRequest.parse(JSON.parse(request)) }),
 			projectId: project_id,
 			index: idx,
-			settled: settled_at !== null,
+			archived: archived_at !== null,
 		}),
 	);
 
 export type WorktreeRow = z.infer<typeof worktreeRow>;
 
 export const WORKTREE_COLUMNS =
-	"id, project_id, branch, path, idx, settled_at, permission_mode, issue, request";
+	"id, project_id, branch, path, idx, archived_at, permission_mode, issue, request";
 
 export const toWorktree = ({ projectId, ...worktree }: WorktreeRow): Worktree =>
 	worktree;

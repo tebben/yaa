@@ -4,17 +4,9 @@ import {
 	type PermissionMode,
 	permissionMode,
 } from "@yaa/contracts/permission-modes";
-import {
-	type FinishAction,
-	type FinishCheck,
-	finishAction,
-	type Project,
-} from "@yaa/contracts/projects";
+import type { Project } from "@yaa/contracts/projects";
 import { branchName } from "@yaa/contracts/worktree-name";
 import type { PaletteItem, PaletteSource } from "../palette/index.ts";
-
-const plural = (count: number, one: string, many: string) =>
-	`${count} ${count === 1 ? one : many}`;
 
 // The branch a new worktree starts from, the default branch first.
 export const branchPick = (
@@ -123,16 +115,16 @@ export const issueIdPick = (
 	accept: (_item, query) => accept(query.trim()),
 });
 
-// The settled worktrees of every project, to reopen one.
-export const settledPick = (
+// The archived worktrees of every project, to restore one.
+export const archivedPick = (
 	projects: readonly Project[],
 	accept: (project: string, worktree: string) => void,
 ): PaletteSource => {
-	// The project of each settled worktree, by the worktree's id.
+	// The project of each archived worktree, by the worktree's id.
 	const owners = new Map<string, string>();
 	const items = projects.flatMap((project) =>
 		project.worktrees.flatMap((worktree): PaletteItem[] => {
-			if (!worktree.settled) return [];
+			if (!worktree.archived) return [];
 			owners.set(worktree.id, project.id);
 			return [
 				{
@@ -145,10 +137,10 @@ export const settledPick = (
 		}),
 	);
 	return {
-		label: "Reopen settled worktree",
-		placeholder: "Branch of a settled worktree",
+		label: "Restore archived worktree",
+		placeholder: "Branch of an archived worktree",
 		items: (query) => fuzzyMatch(query, items, ({ label }) => label),
-		empty: () => "No settled worktrees",
+		empty: () => "No archived worktrees",
 		accept({ id }) {
 			const project = owners.get(id);
 			if (project !== undefined) accept(project, id);
@@ -179,111 +171,5 @@ export const permissionModePick = (
 		items: (query) => fuzzyMatch(query, items, ({ label }) => label),
 		empty: () => "No such mode",
 		accept: ({ id }) => accept(permissionMode.safeParse(id).data),
-	};
-};
-
-// What finishing this way loses; empty when nothing. Removing the folder
-// loses its uncommitted changes, deleting the branch its unpushed commits.
-const losses = (action: FinishAction, check: FinishCheck) => [
-	...(action !== "settle" && check.changes > 0 ? ["uncommitted changes"] : []),
-	...(action !== "settle" && action !== "remove" && check.unpushed > 0
-		? ["unpushed commits"]
-		: []),
-];
-
-// How far to finish a worktree, after what it would lose. When it would
-// lose work, the choices that keep it come first, so Enter is safe; the
-// ones that lose it say so and carry the override. A settled worktree is
-// offered only the ways to remove it.
-export const finishPick = ({
-	branch,
-	defaultBranch,
-	settled,
-	check,
-	accept,
-}: {
-	branch: string;
-	defaultBranch: string;
-	settled: boolean;
-	check: FinishCheck;
-	accept: (action: FinishAction, force: boolean) => void;
-}): PaletteSource => {
-	const notes = [
-		...(check.folder
-			? []
-			: ["The folder is gone already; finishing clears git's record of it."]),
-		...(check.merged === null
-			? []
-			: [`Its commits are in #${check.merged}, which is merged.`]),
-		...(check.changes > 0
-			? [
-					`${plural(check.changes, "uncommitted change", "uncommitted changes")} in the folder.`,
-				]
-			: []),
-		...(check.unpushed > 0
-			? [
-					`${plural(check.unpushed, "commit", "commits")} on ${branch} ${check.unpushed === 1 ? "is" : "are"} on no remote and not on ${defaultBranch}.`,
-				]
-			: []),
-	];
-	const label = (action: FinishAction, text: string) => {
-		const lost = losses(action, check);
-		return lost.length === 0
-			? text
-			: `${text}, losing the ${lost.join(" and ")}`;
-	};
-	const remote = check.remoteBranch?.split("/")[0];
-	const removing: PaletteItem[] = [
-		{
-			id: "deleteBranch",
-			label: label("deleteBranch", "Remove the folder and delete the branch"),
-		},
-		...(remote === undefined
-			? []
-			: [
-					{
-						id: "deleteRemote",
-						label: label(
-							"deleteRemote",
-							`Remove the folder and delete the branch here and on ${remote}`,
-						),
-					},
-				]),
-		{
-			id: "remove",
-			label: label("remove", "Remove the folder, keep the branch"),
-		},
-	];
-	const settle: PaletteItem[] = settled
-		? []
-		: [
-				{
-					id: "settle",
-					label: "Settle it: keep the folder, branch and chats, stop what runs",
-				},
-			];
-	const loses = check.changes > 0 || check.unpushed > 0;
-	// Once merged, the branch has served its purpose here and on the remote
-	// (docs/decisions/0115-git-flow-after-a-merge.md).
-	const deleteRemoteFirst = (items: PaletteItem[]) => [
-		...items.filter(({ id }) => id === "deleteRemote"),
-		...items.filter(({ id }) => id !== "deleteRemote"),
-	];
-	const items = loses
-		? [...settle, ...removing.reverse()]
-		: check.merged === null
-			? [...removing, ...settle]
-			: [...deleteRemoteFirst(removing), ...settle];
-	const title = settled ? `Remove ${branch}` : `Finish ${branch}`;
-	return {
-		label: title,
-		placeholder: title,
-		notes,
-		items: (query) => fuzzyMatch(query, items, (item) => item.label),
-		empty: () => "No matching choices",
-		accept({ id }) {
-			const action = finishAction.parse(id);
-			accept(action, losses(action, check).length > 0);
-		},
 	};
 };

@@ -425,17 +425,17 @@ export const startCore = ({
 			log.warn("deleting unused artifacts failed", errorData(error));
 		});
 	void sweepArtifacts();
-	// A finished or settled worktree, one whose folder is being removed, or
+	// A deleted or archived worktree, one whose folder is being removed, or
 	// one of a removed project, is watched no longer, and its agents and
-	// terminals end. Only a settled or leaving one keeps its chats, and with
+	// terminals end. Only an archived or leaving one keeps its chats, and with
 	// them their artifacts.
 	const dropGone = () => {
 		const all = allWorktrees();
 		const leaving = worktrees.leaving();
 		const listed = new Set(all.map(({ id }) => id));
 		const inUse = new Set(
-			all.flatMap(({ id, settled }) =>
-				settled || leaving.has(id) ? [] : [id],
+			all.flatMap(({ id, archived }) =>
+				archived || leaving.has(id) ? [] : [id],
 			),
 		);
 		watches.keep(inUse);
@@ -640,8 +640,8 @@ export const startCore = ({
 		projectOf,
 		states: states.states,
 		createWorktree: (params) => worktrees.create(params),
-		rollbackWorktree: (id, action, force) =>
-			worktrees.finish(id, action, force),
+		rollbackWorktree: (id, deleteBranch) =>
+			deleteBranch ? worktrees.delete(id, true) : worktrees.remove(id, true),
 		setupStatus: steps.setupStatus,
 		sessionInfo: agents.sessionInfo,
 		providers: () =>
@@ -652,7 +652,7 @@ export const startCore = ({
 		reportStartError: (id, provider, message) => {
 			agents.recordStartError(id, provider, message);
 		},
-		isWorktreeInUse: (id) => projects.worktree(id)?.settled === false,
+		isWorktreeInUse: (id) => projects.worktree(id)?.archived === false,
 		log,
 	});
 	const newIssues = createNewIssueStore(db);

@@ -1,5 +1,6 @@
 // The project list in the left menu with each project's worktrees, its
 // search and the worktree commands (docs/spec/02-worktrees.md).
+export { default as ArchiveOrDelete } from "./ArchiveOrDelete.svelte";
 export { createIssueLookup } from "./issue-lookup.ts";
 export { default as ProjectMenu } from "./ProjectMenu.svelte";
 export { projectCommands, projectMenus } from "./project-commands.ts";

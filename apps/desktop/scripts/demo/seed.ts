@@ -89,16 +89,12 @@ const addToDatabase = async (
 		for (const { scenario, worktree } of made) {
 			await scenario.prepare(worktree.path);
 			seedUsage(usage, added.project.id, scenario.name, worktree, now);
-			if (scenario.settled) {
-				await worktrees.finish(worktree.id, "settle", false);
+			if (scenario.archived) {
+				await worktrees.archive(worktree.id);
 			} else if (scenario.removed) {
-				const finished = await worktrees.finish(
-					worktree.id,
-					"deleteBranch",
-					true,
-				);
-				if (finished.problem !== undefined) {
-					throw new Error(finished.problem);
+				const deleted = await worktrees.delete(worktree.id, true);
+				if (deleted.problem !== undefined) {
+					throw new Error(deleted.problem);
 				}
 			}
 		}

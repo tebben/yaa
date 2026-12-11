@@ -55,11 +55,11 @@ export const createWorktreesPanel = (panel: ProjectPanelContext) => {
 	const hasUsage = $derived(rows.some((row) => row.usage !== undefined));
 	const summary = $derived.by(() => {
 		const open = rows.filter(({ kind }) => kind === "open").length;
-		const settled = rows.filter(({ kind }) => kind === "settled").length;
+		const archived = rows.filter(({ kind }) => kind === "archived").length;
 		const removed = rows.filter(({ kind }) => kind === "removed").length;
 		return [
 			`${open} open`,
-			...(settled > 0 ? [`${settled} settled`] : []),
+			...(archived > 0 ? [`${archived} archived`] : []),
 			...(removed > 0 ? [`${removed} removed`] : []),
 		].join(" · ");
 	});

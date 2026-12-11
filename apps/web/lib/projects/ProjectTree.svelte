@@ -10,11 +10,11 @@ import X from "@lucide/svelte/icons/x";
 import type { RequestBadge } from "@yaa/contracts/change-requests";
 import type { Worktree } from "@yaa/contracts/projects";
 import { Icon } from "@yaa/ui";
+import ArchivedList from "./ArchivedList.svelte";
 import FoldedCount from "./FoldedCount.svelte";
 import type { ProjectMenu } from "./project-menu.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
 import RowAction from "./RowAction.svelte";
-import SettledList from "./SettledList.svelte";
 import { projectPlace } from "./ssh-picks.ts";
 import type { SshProjectsController } from "./ssh-projects.ts";
 import WorktreeRow from "./WorktreeRow.svelte";
@@ -48,7 +48,7 @@ const place = $derived(projects.place);
 	data-focus-entry-scope
 	{@attach projects.treeList}
 >
-	{#each projects.tree as { project, worktrees, settled } (project.id)}
+	{#each projects.tree as { project, worktrees, archived } (project.id)}
 		{@const expanded = projects.isExpanded(project.id)}
 		{@const overview = place?.project === project.id && !place.worktree}
 		{@const pending = actions.creating.filter(
@@ -130,16 +130,16 @@ const place = $derived(projects.place);
 							title="{worktree.path}, YAA_WORKTREE_INDEX={worktree.index}"
 							{main}
 							selected={place?.worktree === worktree.id}
-							busy={actions.isFinishing(worktree.id)}
+							busy={actions.end.isBusy(worktree.id)}
 							state={projects.stateOf(worktree.id)}
 							age={projects.ageOf(worktree.id)}
 							badge={badgeOf(project.id, worktree)}
 							issue={worktree.issue}
 							onselect={() =>
 								projects.go({ project: project.id, worktree: worktree.id })}
-							onfinish={main
+							onarchive={main
 								? undefined
-								: () => actions.finish(project.id, worktree.id)}
+								: () => actions.end.archive(project.id, worktree.id)}
 						/>
 					{/each}
 					{#each pending as item (item)}
@@ -151,14 +151,15 @@ const place = $derived(projects.place);
 							busy
 						/>
 					{/each}
-					{#if settled.length > 0}
-						<SettledList
-							{settled}
-							shown={projects.isSettledShown(project.id)}
-							isFinishing={actions.isFinishing}
-							ontoggle={() => projects.toggleSettled(project.id)}
-							onreopen={(id) => actions.reopen(project.id, id)}
-							onremove={(id) => actions.finish(project.id, id)}
+					{#if archived.length > 0}
+						<ArchivedList
+							{archived}
+							shown={projects.isArchivedShown(project.id)}
+							isBusy={actions.end.isBusy}
+							badgeOf={(worktree) => badgeOf(project.id, worktree)}
+							ontoggle={() => projects.toggleArchived(project.id)}
+							onrestore={(id) => actions.restore(project.id, id)}
+							ondelete={(id) => actions.end.ask(project.id, id)}
 						/>
 					{/if}
 				</ul>

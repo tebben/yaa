@@ -6,8 +6,8 @@ const known = (over: Partial<KnownPlaces> = {}): KnownPlaces => ({
 		{
 			id: "p1",
 			worktrees: [
-				{ id: "w1", settled: false },
-				{ id: "w2", settled: true },
+				{ id: "w1", archived: false },
+				{ id: "w2", archived: true },
 			],
 		},
 	],

@@ -5,7 +5,7 @@ import type { NavigationLocation } from "./navigation-history.ts";
 export type KnownPlaces = {
 	projects: readonly {
 		id: string;
-		worktrees: readonly { id: string; settled: boolean }[];
+		worktrees: readonly { id: string; archived: boolean }[];
 	}[];
 	views(worktree: string): readonly { id: string }[];
 	currentView(worktree: string): string | undefined;
@@ -27,7 +27,7 @@ export const resolveLocation = (
 		case "worktree": {
 			const project = known.projects.find(({ id }) => id === entry.project);
 			const worktree = project?.worktrees.find(
-				({ id, settled }) => id === entry.worktree && !settled,
+				({ id, archived }) => id === entry.worktree && !archived,
 			);
 			if (worktree === undefined) return undefined;
 			const available = known.views(entry.worktree);

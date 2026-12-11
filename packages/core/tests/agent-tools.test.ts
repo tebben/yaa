@@ -8,7 +8,7 @@ import {
 	type PluginProvider,
 	pluginManifest,
 } from "@yaa/contracts/plugin-manifest";
-import type { FinishAction, Project, Worktree } from "@yaa/contracts/projects";
+import type { Project, Worktree } from "@yaa/contracts/projects";
 import type { AgentReport } from "@yaa/contracts/providers";
 import type { WorktreeState } from "@yaa/contracts/worktree-state";
 import { afterEach, describe, expect, it } from "vitest";
@@ -224,14 +224,14 @@ describe("createWorktreeTools", () => {
 			branch: "main",
 			path: "/repo",
 			index: 0,
-			settled: false,
+			archived: false,
 		};
 		const currentWt: Worktree = {
 			id: "w1",
 			branch: "feat",
 			path: "/wt/feat",
 			index: 1,
-			settled: false,
+			archived: false,
 		};
 		const worktrees: Worktree[] = [mainWt, currentWt];
 		const project: Project = {
@@ -244,11 +244,7 @@ describe("createWorktreeTools", () => {
 		const activeStates: Record<string, WorktreeState> = { w1: "running" };
 		const createdCalls: { project: string; branch: string; base: string }[] =
 			[];
-		const rollbackCalls: {
-			id: string;
-			action: FinishAction;
-			force: boolean;
-		}[] = [];
+		const rollbackCalls: { id: string; deleteBranch: boolean }[] = [];
 		const startedChats: {
 			worktree: string;
 			provider: string;
@@ -336,13 +332,13 @@ describe("createWorktreeTools", () => {
 					branch: params.branch || params.base,
 					path: `/wt/${params.branch || params.base}`,
 					index: nextWt,
-					settled: false,
+					archived: false,
 				};
 				worktrees.push(wt);
 				return { worktree: wt };
 			},
-			async rollbackWorktree(id, action, force) {
-				rollbackCalls.push({ id, action, force });
+			async rollbackWorktree(id, deleteBranch) {
+				rollbackCalls.push({ id, deleteBranch });
 				const idx = worktrees.findIndex((one) => one.id === id);
 				if (idx !== -1) worktrees.splice(idx, 1);
 				return {};
@@ -411,7 +407,7 @@ describe("createWorktreeTools", () => {
 				startErrors.push({ worktree, provider, message });
 			},
 			isWorktreeInUse: (id) =>
-				worktrees.some((one) => one.id === id && !one.settled),
+				worktrees.some((one) => one.id === id && !one.archived),
 			log: createLogger((record) => logs.push(record), "core"),
 		});
 
@@ -599,9 +595,7 @@ describe("createWorktreeTools", () => {
 		});
 		expect(rolledBack.isError).toBe(true);
 		expect(rolledBack.text).toContain("agent crashed");
-		expect(failStart.rollbackCalls).toEqual([
-			{ id: "w2", action: "deleteBranch", force: true },
-		]);
+		expect(failStart.rollbackCalls).toEqual([{ id: "w2", deleteBranch: true }]);
 
 		const keepExistingBranch = await failCall("worktree_create", {
 			branch: "",
@@ -611,12 +605,11 @@ describe("createWorktreeTools", () => {
 		expect(keepExistingBranch.isError).toBe(true);
 		expect(failStart.rollbackCalls[1]).toEqual({
 			id: "w3",
-			action: "remove",
-			force: true,
+			deleteBranch: false,
 		});
 	});
 
-	it("waits for running setup steps before starting chat, and skips if setup fails or worktree settles", async () => {
+	it("waits for running setup steps before starting chat, and skips if setup fails or the worktree is archived", async () => {
 		const runningEnv = setup({ setupState: "running" });
 		const { call: runCall } = await runningEnv.connect({
 			worktree: "w1",
@@ -654,20 +647,20 @@ describe("createWorktreeTools", () => {
 		expect(failedRes.text).toContain("setup failed");
 		expect(failedSetupEnv.startedChats).toHaveLength(0);
 
-		const settledEnv = setup({ setupState: "running" });
-		const { call: settledCall } = await settledEnv.connect({
+		const archivedEnv = setup({ setupState: "running" });
+		const { call: archivedCall } = await archivedEnv.connect({
 			worktree: "w1",
 			sessionId: "s1",
 		});
-		await settledCall("worktree_create", {
-			branch: "feat/settled",
+		await archivedCall("worktree_create", {
+			branch: "feat/archived",
 			prompt: "Should skip",
 		});
-		const createdWt = settledEnv.worktrees.find(({ id }) => id === "w2");
-		if (createdWt !== undefined) createdWt.settled = true;
-		settledEnv.resolveSetupDone({});
+		const createdWt = archivedEnv.worktrees.find(({ id }) => id === "w2");
+		if (createdWt !== undefined) createdWt.archived = true;
+		archivedEnv.resolveSetupDone({});
 		await new Promise((resolve) => setImmediate(resolve));
-		expect(settledEnv.startedChats).toHaveLength(0);
+		expect(archivedEnv.startedChats).toHaveLength(0);
 	});
 
 	it("blocks a spawned chat from creating another worktree until the user sends a follow-up prompt", async () => {

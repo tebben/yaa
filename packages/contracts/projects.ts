@@ -18,9 +18,9 @@ export const worktreeRequest = z.object({
 // A git worktree of a project (docs/spec/02-worktrees.md). `index` is its
 // stable YAA_WORKTREE_INDEX: 0 for the project's main checkout, and for a
 // worktree yaa created the lowest number from 1 up that no other worktree
-// of the project held when it was created. A settled worktree is put away:
+// of the project held when it was created. An archived worktree is put away:
 // nothing runs in it, and its folder, branch, chats and layout are kept
-// until it is reopened or removed. Its agents run in its permission mode,
+// until it is restored or deleted. Its agents run in its permission mode,
 // or without one in the default of the `agents.permissionMode` setting. A
 // worktree started from an issue keeps it (docs/spec/04-connectors.md).
 export const worktree = z.object({
@@ -28,7 +28,7 @@ export const worktree = z.object({
 	branch: z.string(),
 	path: z.string(),
 	index: z.number().int().nonnegative(),
-	settled: z.boolean(),
+	archived: z.boolean(),
 	permissionMode: permissionMode.exactOptional(),
 	issue: issueRef.exactOptional(),
 	request: worktreeRequest.exactOptional(),
@@ -91,30 +91,21 @@ export const branchStatus = z.object({
 	operation: gitOperation.nullable(),
 });
 
-// What finishing a worktree would lose: uncommitted changes, and commits on
-// its branch that are neither on the default branch nor on a remote. The
-// remote branch is the upstream that deleting on the remote would delete.
-// A folder removed outside yaa has nothing to lose. `merged` is the number
-// of the merged request whose head is the branch's tip: its commits are on
-// the target then, even when squashed or rebased and the host deleted the
-// branch, so none count as unpushed.
-export const finishCheck = z.object({
+// What deleting a worktree would lose: uncommitted changes, commits on its
+// branch that are neither on the default branch nor on a remote, and its
+// chats. A folder removed outside yaa has nothing to lose. `merged` is the
+// number of the merged request whose head is the branch's tip: its commits
+// are on the target then, even when squashed or rebased and the host deleted
+// the branch, so none count as unpushed, and deleting deletes the branch's
+// upstream, `remoteBranch`, too.
+export const deleteCheck = z.object({
 	folder: z.boolean(),
 	changes: z.number().int().nonnegative(),
 	unpushed: z.number().int().nonnegative(),
+	chats: z.number().int().nonnegative(),
 	remoteBranch: z.string().nullable(),
 	merged: z.number().int().positive().nullable(),
 });
-
-// How far finishing goes: settle the worktree, keeping everything; or,
-// each step including the ones before, remove the folder, delete the local
-// branch, delete the remote branch too.
-export const finishAction = z.enum([
-	"settle",
-	"remove",
-	"deleteBranch",
-	"deleteRemote",
-]);
 
 // Where the window is: a project's overview, or one of its worktrees.
 export const place = z.object({
@@ -130,5 +121,4 @@ export type SshConnection = z.infer<typeof sshConnection>;
 export type AddProjectResult = z.infer<typeof addProjectResult>;
 export type CreateWorktreeResult = z.infer<typeof createWorktreeResult>;
 export type BranchStatus = z.infer<typeof branchStatus>;
-export type FinishCheck = z.infer<typeof finishCheck>;
-export type FinishAction = z.infer<typeof finishAction>;
+export type DeleteCheck = z.infer<typeof deleteCheck>;

@@ -7,8 +7,7 @@ import type { PermissionMode } from "@yaa/contracts/permission-modes";
 import type {
 	BranchStatus,
 	CreateWorktreeResult,
-	FinishAction,
-	FinishCheck,
+	DeleteCheck,
 	Worktree,
 	WorktreeRequest,
 } from "@yaa/contracts/projects";
@@ -49,14 +48,18 @@ export type Worktrees = {
 	// The worktree's folder.
 	folder(id: string): string;
 	status(id: string): Promise<BranchStatus>;
-	finishCheck(id: string): Promise<FinishCheck>;
-	finish(
-		id: string,
-		action: FinishAction,
-		force: boolean,
-	): Promise<{ problem?: string }>;
-	// Puts a settled worktree back in use.
-	reopen(id: string): Promise<{ problem?: string }>;
+	// Stops what runs in the worktree and keeps everything else.
+	archive(id: string): Promise<void>;
+	// Puts an archived worktree back in use.
+	restore(id: string): Promise<{ problem?: string }>;
+	deleteCheck(id: string): Promise<DeleteCheck>;
+	// Removes the folder after teardown and deletes the local branch, and
+	// the branch's upstream once its request is merged. `force` loses
+	// uncommitted changes and unpushed commits.
+	delete(id: string, force: boolean): Promise<{ problem?: string }>;
+	// Removes the folder and keeps the branch, for a worktree made on a
+	// branch that was there before it.
+	remove(id: string, force: boolean): Promise<{ problem?: string }>;
 	// Without a mode the worktree follows the default.
 	setPermissionMode(id: string, mode: PermissionMode | undefined): void;
 	// Keeps the latest request core saw for the worktree's branch.
@@ -98,7 +101,7 @@ const freeIndex = (taken: ReadonlySet<number>) => {
 	return index;
 };
 
-// Creating and finishing worktrees (docs/spec/02-worktrees.md). Git does
+// Creating, archiving and deleting worktrees (docs/spec/02-worktrees.md). Git does
 // the work, through the queue for the repository's shared state; the
 // database keeps the list, with each worktree's stable index. The project's
 // steps run after create and before the folder is removed.
@@ -127,8 +130,11 @@ export const createWorktrees = ({
 		"INSERT INTO worktrees (id, project_id, branch, path, idx, created_at, issue) VALUES (?, ?, ?, ?, ?, ?, ?)",
 	);
 	const removed = createRemovedStore(db, now);
-	const setSettled = db.prepare(
-		"UPDATE worktrees SET settled_at = ? WHERE id = ?",
+	const setArchived = db.prepare(
+		"UPDATE worktrees SET archived_at = ? WHERE id = ?",
+	);
+	const countChats = db.prepare(
+		"SELECT COUNT(*) AS count FROM chats WHERE worktree_id = ?",
 	);
 	const setMode = db.prepare(
 		"UPDATE worktrees SET permission_mode = ? WHERE id = ?",
@@ -154,16 +160,82 @@ export const createWorktrees = ({
 		if (found === undefined) throw new Error(`No worktree ${id}`);
 		return worktreeRow.parse(found);
 	};
-	// The main checkout is the project's own folder: finishing is for the
-	// worktrees yaa created.
+	// The main checkout is the project's own folder: archiving and deleting
+	// are for the worktrees yaa created.
 	const created = (id: string) => {
 		const found = worktree(id);
 		if (found.index === 0) {
 			throw new Error(
-				"The main checkout is the project; it cannot be finished",
+				"The main checkout is the project; it cannot be archived or deleted",
 			);
 		}
 		return { found, repo: project(found.projectId) };
+	};
+	// The number of the merged request whose head is the branch's tip: a
+	// squash or rebase merge leaves the commits off the target, and the host
+	// deletes the branch, yet they are what the request merged.
+	const mergedRequest = async (found: WorktreeRow, repo: ProjectRow) => {
+		const tip = await git.commitOf(repo.path, `refs/heads/${found.branch}`);
+		return found.request?.state === "merged" && found.request.headSha === tip
+			? found.request.number
+			: null;
+	};
+	// The branch's upstream, while the remote still has it: a host that
+	// deleted the branch after a merge leaves nothing to delete there.
+	const remoteBranch = async (found: WorktreeRow, repo: ProjectRow) => {
+		const upstream = await git.upstream(repo.path, found.branch);
+		if (upstream === undefined) return undefined;
+		const tracked = await git.commitOf(
+			repo.path,
+			`refs/remotes/${upstream.remote}/${upstream.branch}`,
+		);
+		return tracked === undefined ? undefined : upstream;
+	};
+	// Takes the folder away after teardown, and the worktree off the list
+	// with what belongs to it; the database keeps that it was there, for its
+	// usage (docs/spec/08-usage-cost.md).
+	const removeFolder = async (
+		found: WorktreeRow,
+		repo: ProjectRow,
+		force: boolean,
+	): Promise<{ problem?: string }> => {
+		const folder = await exists(found.path);
+		if (folder) {
+			const { problem } = await steps.teardown({
+				worktree: found.id,
+				index: found.index,
+				path: found.path,
+				checkout: repo.path,
+			});
+			if (problem !== undefined) {
+				return {
+					problem: `Teardown failed, so the worktree is kept: ${problem}`,
+				};
+			}
+		} else {
+			await steps.stop(found.id);
+		}
+		// Out of use before git deletes the folder, or watching it would
+		// report every file as it goes.
+		leaving.add(found.id);
+		changed();
+		try {
+			// A folder removed outside yaa leaves git a record to prune.
+			await git.shared(
+				repo.path,
+				folder
+					? ["worktree", "remove", ...(force ? ["--force"] : []), found.path]
+					: ["worktree", "prune"],
+			);
+		} catch (error) {
+			leaving.delete(found.id);
+			changed();
+			return { problem: errorMessage(error) };
+		}
+		leaving.delete(found.id);
+		removed.worktree(found.id);
+		changed();
+		return {};
 	};
 	const nextIndex = (projectId: string) =>
 		freeIndex(
@@ -241,7 +313,7 @@ export const createWorktrees = ({
 			branch: planned.branch,
 			path,
 			index: nextIndex(repo.id),
-			settled: false,
+			archived: false,
 			...(issue === undefined ? {} : { issue }),
 		};
 		insert.run(
@@ -333,116 +405,82 @@ export const createWorktrees = ({
 		async status(id) {
 			return git.status(worktree(id).path);
 		},
-		async finishCheck(id) {
+		// Nothing runs in an archived worktree, and nothing of it is lost.
+		async archive(id) {
+			created(id);
+			await steps.stop(id);
+			setArchived.run(now(), id);
+			changed();
+		},
+		async restore(id) {
+			const { found } = created(id);
+			if (!(await exists(found.path))) {
+				return {
+					problem: `${found.path} is gone: delete the worktree to clear it`,
+				};
+			}
+			setArchived.run(null, id);
+			changed();
+			return {};
+		},
+		async deleteCheck(id) {
 			const { found, repo } = created(id);
 			const folder = await exists(found.path);
-			const [status, unpushed, upstream, tip] = await Promise.all([
+			const [status, unpushed, remote, merged] = await Promise.all([
 				folder ? git.status(found.path) : undefined,
 				git.unpushed(repo.path, found.branch, repo.default_branch),
-				git.upstream(repo.path, found.branch),
-				git.commitOf(repo.path, `refs/heads/${found.branch}`),
+				remoteBranch(found, repo),
+				mergedRequest(found, repo),
 			]);
-			// A squash or rebase merge leaves the commits off the target, and the
-			// host deletes the branch, yet they are what the request merged.
-			const merged =
-				found.request?.state === "merged" && found.request.headSha === tip
-					? found.request.number
-					: null;
 			return {
 				folder,
 				changes: status?.changes ?? 0,
 				unpushed: merged === null ? unpushed : 0,
+				chats: Number(countChats.get(id)?.["count"] ?? 0),
 				remoteBranch:
-					upstream === undefined
-						? null
-						: `${upstream.remote}/${upstream.branch}`,
+					remote === undefined ? null : `${remote.remote}/${remote.branch}`,
 				merged,
 			};
 		},
-		async finish(id, action, force) {
+		async delete(id, force) {
 			const { found, repo } = created(id);
-			// Off the list, with what belongs to it; the database keeps that it
-			// was there, for its usage (docs/spec/08-usage-cost.md).
-			const forget = () => {
-				removed.worktree(id);
-				changed();
-			};
-			// Nothing runs in a settled worktree, and nothing of it is lost.
-			if (action === "settle") {
-				await steps.stop(id);
-				setSettled.run(now(), id);
-				changed();
-				return {};
-			}
-			const folder = await exists(found.path);
-			if (folder) {
-				const { problem } = await steps.teardown({
-					worktree: id,
-					index: found.index,
-					path: found.path,
-					checkout: repo.path,
-				});
-				if (problem !== undefined) {
-					return {
-						problem: `Teardown failed, so the worktree is kept: ${problem}`,
-					};
-				}
-			} else {
-				await steps.stop(id);
-			}
-			// Out of use before git deletes the folder, or watching it would
-			// report every file as it goes.
-			leaving.add(id);
-			changed();
+			// Read before the branch, and its tracking config, are deleted.
+			const [remote, merged] = await Promise.all([
+				remoteBranch(found, repo),
+				mergedRequest(found, repo),
+			]);
+			const { problem } = await removeFolder(found, repo, force);
+			if (problem !== undefined) return { problem };
 			try {
-				// A folder removed outside yaa leaves git a record to prune.
-				await git.shared(
-					repo.path,
-					folder
-						? ["worktree", "remove", ...(force ? ["--force"] : []), found.path]
-						: ["worktree", "prune"],
-				);
-			} catch (error) {
-				leaving.delete(id);
-				changed();
-				return { problem: errorMessage(error) };
-			}
-			leaving.delete(id);
-			forget();
-			if (action === "remove") return {};
-			try {
-				// Read before the branch, and its tracking config, are deleted.
-				const upstream = await git.upstream(repo.path, found.branch);
+				// A merged request holds the branch's commits, even squashed.
 				await git.shared(repo.path, [
 					"branch",
-					force ? "-D" : "-d",
+					force || merged !== null ? "-D" : "-d",
 					found.branch,
 				]);
-				if (action === "deleteRemote" && upstream !== undefined) {
-					await git.remote(repo.path, [
-						"push",
-						upstream.remote,
-						"--delete",
-						upstream.branch,
-					]);
-				}
 			} catch (error) {
 				return {
-					problem: `The worktree is removed, but: ${errorMessage(error)}`,
+					problem: `The worktree is deleted, but not its branch: ${errorMessage(error)}`,
+				};
+			}
+			if (merged === null || remote === undefined) return {};
+			try {
+				await git.remote(repo.path, [
+					"push",
+					remote.remote,
+					"--delete",
+					remote.branch,
+				]);
+			} catch (error) {
+				return {
+					problem: `The worktree is deleted, but its branch on ${remote.remote} is kept: ${errorMessage(error)}`,
 				};
 			}
 			return {};
 		},
-		async reopen(id) {
-			const { found } = created(id);
-			if (!(await exists(found.path))) {
-				return {
-					problem: `${found.path} is gone: remove the worktree to clear it`,
-				};
-			}
-			setSettled.run(null, id);
-			changed();
-			return {};
+		async remove(id, force) {
+			const { found, repo } = created(id);
+			return removeFolder(found, repo, force);
 		},
 		setPermissionMode(id, mode) {
 			if (Number(setMode.run(mode ?? null, id).changes) === 0) {

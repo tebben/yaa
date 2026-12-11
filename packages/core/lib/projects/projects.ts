@@ -156,7 +156,7 @@ export const createProjects = ({
 			branch: defaultBranch,
 			path: checkout,
 			index: 0,
-			settled: false,
+			archived: false,
 		};
 		const at = now();
 		inTransaction(db, () => {

@@ -56,7 +56,7 @@ export type ViewContextOptions = Omit<
 > & {
 	worktree: Worktree;
 	project: ViewProject;
-	finishWorktree(): void;
+	archiveOrDeleteWorktree(): void;
 	newIssue: NewIssueHost;
 };
 
@@ -170,7 +170,7 @@ const viewNewIssue = (
 export const createViewContext = ({
 	worktree,
 	project,
-	finishWorktree,
+	archiveOrDeleteWorktree,
 	newIssue,
 	...options
 }: ViewContextOptions) => {
@@ -187,7 +187,7 @@ export const createViewContext = ({
 		...checkout,
 		worktree,
 		project,
-		finishWorktree,
+		archiveOrDeleteWorktree,
 		newIssue: viewNewIssue(newIssue, project.id, worktree.id, track),
 	};
 

@@ -9,13 +9,13 @@ import type { PaletteController } from "../palette/index.ts";
 import type { IssueLookup } from "./issue-lookup.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
 import { legendPick } from "./state-legend.ts";
+import { createWorktreeEnd } from "./worktree-end.svelte.ts";
 import {
+	archivedPick,
 	branchPick,
-	finishPick,
 	issueIdPick,
 	namePick,
 	permissionModePick,
-	settledPick,
 } from "./worktree-picks.ts";
 
 type WorktreesOptions = {
@@ -36,9 +36,9 @@ const settings = z.object(coreSettings);
 // A worktree on its way: the branch it is making, under its project.
 export type Pending = { project: string; branch: string };
 
-// Creating and finishing worktrees, by the palette's steps
-// (docs/spec/02-worktrees.md). Core does the work; the tree shows what is
-// under way until the project list comes back changed.
+// Creating worktrees by the palette's steps, and archiving, restoring and
+// deleting them (docs/spec/02-worktrees.md). Core does the work; the tree
+// shows what is under way until the project list comes back changed.
 export const createWorktrees = ({
 	client,
 	projects,
@@ -50,7 +50,6 @@ export const createWorktrees = ({
 }: WorktreesOptions) => {
 	let defaultMode = coreSettings["agents.permissionMode"].parse(undefined);
 	let creating = $state.raw<readonly Pending[]>([]);
-	let finishing = $state.raw<ReadonlySet<string>>(new Set());
 
 	const fail = (reason: unknown) =>
 		report(`Worktrees: ${errorMessage(reason)}`);
@@ -201,8 +200,8 @@ export const createWorktrees = ({
 		}, fail);
 	};
 
-	const reopen = (project: string, id: string, opened?: () => void) => {
-		client.request("worktrees.reopen", { id }).then(({ problem }) => {
+	const restore = (project: string, id: string, opened?: () => void) => {
+		client.request("worktrees.restore", { id }).then(({ problem }) => {
 			if (problem !== undefined) {
 				report(problem);
 				return;
@@ -216,9 +215,14 @@ export const createWorktrees = ({
 		get creating() {
 			return creating;
 		},
-		isFinishing(id: string) {
-			return finishing.has(id);
-		},
+		// Archiving and deleting.
+		end: createWorktreeEnd({
+			client,
+			projects,
+			restore: (project, id) => restore(project, id),
+			report,
+			clear,
+		}),
 		setDone(id: string, done: boolean) {
 			client.request("worktrees.setDone", { id, done }).catch(fail);
 		},
@@ -282,55 +286,19 @@ export const createWorktrees = ({
 					);
 				}, fail);
 		},
-		// Puts a settled worktree back in use and opens it.
-		reopen,
-		// Picks a settled worktree of any project to reopen.
-		pickSettled() {
-			palette.pick(settledPick(projects.projects, reopen));
+		// Puts an archived worktree back in use and opens it.
+		restore,
+		// Picks an archived worktree of any project to restore.
+		pickArchived() {
+			palette.pick(
+				archivedPick(projects.projects, (project, id) => restore(project, id)),
+			);
 		},
 		// Lists what each state of a worktree looks like and means, the open
 		// worktree's first.
 		showStates() {
 			const { worktree } = projects;
 			palette.pick(legendPick(worktree && projects.stateOf(worktree.id)));
-		},
-		// Says what finishing would lose, then asks how far to go. The open
-		// worktree gives way to the project's overview at once, while core
-		// does the rest in the background.
-		finish(project: string, id: string) {
-			const found = find(project);
-			const worktree = found?.worktrees.find((item) => item.id === id);
-			if (found === undefined || worktree === undefined) return;
-			client.request("worktrees.finishCheck", { id }).then((check) => {
-				palette.pick(
-					finishPick({
-						branch: worktree.branch,
-						defaultBranch: found.defaultBranch,
-						settled: worktree.settled,
-						check,
-						accept(action, force) {
-							finishing = new Set([...finishing, id]);
-							if (projects.place?.worktree === id) projects.go({ project });
-							const key = `worktree.finish:${id}`;
-							client
-								.request("worktrees.finish", { id, action, force })
-								.then(
-									({ problem }) => {
-										if (problem === undefined) clear(key);
-										else report(problem, key);
-									},
-									(reason: unknown) =>
-										report(`Worktrees: ${errorMessage(reason)}`, key),
-								)
-								.finally(() => {
-									const next = new Set(finishing);
-									next.delete(id);
-									finishing = next;
-								});
-						},
-					}),
-				);
-			}, fail);
 		},
 	};
 };

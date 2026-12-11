@@ -45,10 +45,13 @@ export const createProjectRequests = ({
 	"worktrees.create": (params) => worktrees.create(params),
 	"worktrees.createFromRef": (params) => worktrees.createFromRef(params),
 	"worktrees.status": ({ id }) => worktrees.status(id),
-	"worktrees.finishCheck": ({ id }) => worktrees.finishCheck(id),
-	"worktrees.finish": ({ id, action, force }) =>
-		worktrees.finish(id, action, force),
-	"worktrees.reopen": ({ id }) => worktrees.reopen(id),
+	"worktrees.archive": async ({ id }) => {
+		await worktrees.archive(id);
+		return {};
+	},
+	"worktrees.deleteCheck": ({ id }) => worktrees.deleteCheck(id),
+	"worktrees.delete": ({ id, force }) => worktrees.delete(id, force),
+	"worktrees.restore": ({ id }) => worktrees.restore(id),
 	"worktrees.setPermissionMode": async ({ id, mode }) => {
 		worktrees.setPermissionMode(id, mode);
 		await agents.permissionModeChanged(id);

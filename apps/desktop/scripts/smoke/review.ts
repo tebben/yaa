@@ -9,9 +9,11 @@ import type { Connection } from "../cdp.ts";
 import { CHAT, FOOTER, SETTLED } from "./chat.ts";
 import { editorTab } from "./editor.ts";
 import {
+	ARCHIVE,
 	click,
 	clickElement,
 	ENTER,
+	endDialog,
 	OPEN_PALETTE,
 	PALETTE,
 	press,
@@ -70,14 +72,10 @@ const pickFakeAgentAndStart = async (page: Connection) => {
 	await waitFor(page, SETTLED);
 };
 
-const settleWorktree = async (page: Connection, branch: string) => {
-	await run(page, "Finish worktree");
-	await waitFor(
-		page,
-		`document.querySelector('[role="dialog"][aria-label="Finish ${branch}"]')`,
-	);
-	await type(page, "Settle");
-	await press(page, ENTER);
+const archiveWorktree = async (page: Connection, branch: string) => {
+	await run(page, "Archive or delete worktree");
+	await waitFor(page, endDialog(branch));
+	await press(page, ARCHIVE);
 	await waitFor(
 		page,
 		`${HEADER}.textContent.includes("Overview") && !${MENU}.textContent.includes(${JSON.stringify(branch)})`,
@@ -85,7 +83,7 @@ const settleWorktree = async (page: Connection, branch: string) => {
 	await openMain(page);
 };
 
-// Leaves the main checkout open, the review worktrees settled.
+// Leaves the main checkout open, the review worktrees archived.
 export const useReview = async (page: Connection, dataDir: string) => {
 	await createWorktree(page, "3-review");
 	const dir = join(dataDir, "worktrees", "repo", "3-review");
@@ -169,7 +167,7 @@ export const useReview = async (page: Connection, dataDir: string) => {
 		`!(${DOCK}).textContent.includes("A turn is already running") && !(${DOCK}).querySelector(".queued")`,
 	);
 
-	await settleWorktree(page, "3-review");
+	await archiveWorktree(page, "3-review");
 
 	// Exit check: review someone else's request from the overview, dismiss one
 	// finding, ask about another, and publish to the fake connector.
@@ -241,5 +239,5 @@ export const useReview = async (page: Connection, dataDir: string) => {
 		`!(${form}) && !${REVIEW}.textContent.includes(${JSON.stringify(STANDARDS)})`,
 	);
 
-	await settleWorktree(page, "feature/ideas");
+	await archiveWorktree(page, "feature/ideas");
 };

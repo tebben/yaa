@@ -25,7 +25,7 @@ import { useNavigation } from "./navigation.ts";
 import { press, waitFor } from "./page.ts";
 import { paletteOpenMs, runPluginCommand } from "./palette.ts";
 import { checkPanelPlacement, DOCK } from "./panels.ts";
-import { createAndFinishWorktree } from "./projects.ts";
+import { createArchiveAndDeleteWorktree } from "./projects.ts";
 import { useReview } from "./review.ts";
 import { useSearch } from "./search.ts";
 import { useSettings } from "./settings.ts";
@@ -87,9 +87,9 @@ const workbench: Scenario = {
 		say(
 			"The Git panel opened a diff, staged, unstaged, discarded and committed a file.",
 		);
-		await createAndFinishWorktree(page, dataDir);
+		await createArchiveAndDeleteWorktree(page, dataDir);
 		say(
-			"A worktree was created, set up, settled, reopened, torn down and finished.",
+			"A worktree was created, set up, archived, restored, torn down and deleted.",
 		);
 		await checkPanelPlacement(page);
 		say("The palette opened a panel at the right edge.");

@@ -7,16 +7,20 @@ import type { Attachment } from "svelte/attachments";
 // where it was. The app runs no command while it is open; Esc first closes a
 // menu open in it. A `large` one scrolls as a whole; a `medium` one, for reading
 // one thing, is at most 80% of the window high and its content lays itself
-// out in that height, scrolling a part of its own.
+// out in that height, scrolling a part of its own. A `small` one, for a
+// question, is as wide as the palette. `onkeydown` gets the keys typed
+// anywhere in it, for a dialog with keys of its own.
 let {
 	label,
 	size = "large",
 	onclose,
+	onkeydown,
 	children,
 }: {
 	label: string;
-	size?: "large" | "medium";
+	size?: "large" | "medium" | "small";
 	onclose: () => void;
+	onkeydown?: ((event: KeyboardEvent) => void) | undefined;
 	children: Snippet;
 } = $props();
 
@@ -31,6 +35,7 @@ const open: Attachment<HTMLDialogElement> = (dialog) => {
 	aria-label={label}
 	{@attach open}
 	{onclose}
+	{onkeydown}
 	onpointerdown={(event) => {
 		if (event.target === event.currentTarget) onclose();
 	}}
@@ -56,6 +61,13 @@ const open: Attachment<HTMLDialogElement> = (dialog) => {
 	width: min(45rem, calc(100% - 2 * var(--spacing-modal-inset)));
 	max-height: min(80%, calc(100% - 2 * var(--spacing-modal-inset)));
 	overflow: hidden;
+}
+.modal.small {
+	width: min(
+		var(--spacing-palette),
+		calc(100% - 2 * var(--spacing-modal-inset))
+	);
+	background: var(--color-overlay);
 }
 /* Only while open: the browser hides a closed dialog by its display. */
 .modal.medium[open] {

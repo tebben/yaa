@@ -2,17 +2,17 @@ import { fuzzyFind } from "@yaa/commands/fuzzy-match";
 import type { Place, Project, Worktree } from "@yaa/contracts/projects";
 
 // A project as the tree shows it: the worktrees in use under it, the main
-// checkout first, and apart from them the settled ones.
+// checkout first, and apart from them the archived ones.
 export type TreeProject = {
 	project: Project;
 	worktrees: readonly Worktree[];
-	settled: readonly Worktree[];
+	archived: readonly Worktree[];
 };
 
 const split = (project: Project, worktrees: readonly Worktree[]) => ({
 	project,
-	worktrees: worktrees.filter(({ settled }) => !settled),
-	settled: worktrees.filter(({ settled }) => settled),
+	worktrees: worktrees.filter(({ archived }) => !archived),
+	archived: worktrees.filter(({ archived }) => archived),
 });
 
 const matches = (query: string, text: string) =>
@@ -62,7 +62,7 @@ export const listedPlace = (
 	if (project === undefined) return undefined;
 	if (place.worktree === undefined) return place;
 	return project.worktrees.some(
-		({ id, settled }) => id === place.worktree && !settled,
+		({ id, archived }) => id === place.worktree && !archived,
 	)
 		? place
 		: undefined;
@@ -72,7 +72,7 @@ export const listedPlace = (
 const worktreePlaces = (projects: readonly Project[]) =>
 	projects.flatMap(({ id, worktrees }) =>
 		worktrees.flatMap((worktree) =>
-			worktree.settled ? [] : [{ project: id, worktree: worktree.id }],
+			worktree.archived ? [] : [{ project: id, worktree: worktree.id }],
 		),
 	);
 

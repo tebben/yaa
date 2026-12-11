@@ -15,9 +15,9 @@ import {
 } from "./pull-request-panel.svelte.ts";
 
 // One primary button, as the git panel has: the branch's next step. That is
-// marking ready, merging or finishing the worktree, unless work comes first:
-// then committing or pushing leads, and the request's step stays beside it.
-// Merging asks in place, where the button was.
+// marking ready, merging, or archiving or deleting the worktree, unless work
+// comes first: then committing or pushing leads, and the request's step
+// stays beside it. Merging asks in place, where the button was.
 let {
 	pr,
 	keys,
@@ -50,7 +50,7 @@ const merging = $derived(primary?.kind === "merge" && pr.confirming);
 			{:else}
 				A merge commit joins the branch to {request.targetBranch}.
 			{/if}
-			The branch and the worktree stay until you finish it.
+			The branch and the worktree stay until you delete them.
 		</p>
 		<div class="buttons">
 			<Button onclick={pr.cancelConfirm}>Cancel</Button>
@@ -87,7 +87,7 @@ const merging = $derived(primary?.kind === "merge" && pr.confirming);
 						{primary.kind === "ready"
 							? "Ready"
 							: primary.kind === "finish"
-								? "Finish"
+								? "Archive or delete"
 								: "Merge"}
 					</Button>
 				{/if}
