@@ -27,6 +27,13 @@
 				"reveal": true
 			},
 			{
+				"id": "mascot.games",
+				"title": "Yap's games",
+				"category": "Yap",
+				"scene": "mascot",
+				"reveal": true
+			},
+			{
 				"id": "mascot.drop",
 				"title": "Turn Yap back into a drop",
 				"category": "Yap",
@@ -99,6 +106,7 @@
 			{ "key": "leader y y", "command": "mascot.show" },
 			{ "key": "leader y h", "command": "mascot.hide" },
 			{ "key": "leader y c", "command": "mascot.control" },
+			{ "key": "leader y g", "command": "mascot.games" },
 			{ "key": "leader y b", "command": "mascot.drop" },
 			{ "key": "leader y d", "command": "mascot.dino" },
 			{ "key": "leader y v", "command": "mascot.viking" }
