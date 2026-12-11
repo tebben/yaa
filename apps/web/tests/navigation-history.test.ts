@@ -133,13 +133,13 @@ describe("stepHistory", () => {
 		let history = recordLocation(EMPTY_HISTORY, worktree("p1", "w1", "v1"));
 		history = recordLocation(history, worktree("p1", "w1", "deleted-view"));
 		history = recordLocation(history, overview("removed-project"));
-		history = recordLocation(history, worktree("p1", "settled", "v1"));
+		history = recordLocation(history, worktree("p1", "archived", "v1"));
 		history = recordLocation(history, section("unloaded-plugin"));
 		history = recordLocation(history, settings("appearance"));
 
 		const current = worktree("p1", "w1", "v1");
 		// Start at settings("appearance"), with `current` simulated as w1/v1 after
-		// stepping: skipping unloaded-plugin, settled, removed-project, and
+		// stepping: skipping unloaded-plugin, archived, removed-project, and
 		// deleted-view (which resolves to w1/v1 == current) should stop or skip.
 		const resolve = (
 			entry: NavigationLocation,
@@ -147,7 +147,7 @@ describe("stepHistory", () => {
 			if (entry.kind === "overview" && entry.project === "removed-project") {
 				return undefined;
 			}
-			if (entry.kind === "worktree" && entry.worktree === "settled") {
+			if (entry.kind === "worktree" && entry.worktree === "archived") {
 				return undefined;
 			}
 			if (entry.kind === "section" && entry.section === "unloaded-plugin") {

@@ -629,7 +629,7 @@ export const createAgentSessions = ({
 		add(id: string, event: AgentEvent) {
 			push(id, found(id), event);
 		},
-		// Ends the agents of worktrees not in use, such as settled ones, whose
+		// Ends the agents of worktrees not in use, such as archived ones, whose
 		// chats resume when they are next needed, and forgets the chats of
 		// worktrees no longer listed.
 		keep({

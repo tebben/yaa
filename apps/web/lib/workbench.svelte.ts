@@ -188,7 +188,8 @@ export const createWorkbench = (core: CoreConnection) => {
 			settings.show(page);
 			openSection("settings");
 		},
-		finishWorktree: (project, worktree) => worktrees.finish(project, worktree),
+		archiveOrDeleteWorktree: (project, worktree) =>
+			worktrees.end.ask(project, worktree),
 		createWorktreeFromRef: (project, branch, ref, command) =>
 			worktrees.createFromRef(project, branch, ref, (worktree) =>
 				runIn(project, worktree, command),
@@ -203,8 +204,8 @@ export const createWorkbench = (core: CoreConnection) => {
 		openProjectWorktree(projectId, worktreeId, command) {
 			const found = projects.locate(worktreeId);
 			if (found?.project.id !== projectId) return;
-			if (found.worktree.settled) {
-				worktrees.reopen(projectId, worktreeId, () =>
+			if (found.worktree.archived) {
+				worktrees.restore(projectId, worktreeId, () =>
 					runIn(projectId, worktreeId, command),
 				);
 			} else {
@@ -232,7 +233,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			watch: (listener) => projects.watch(listener),
 			openWorktree(projectId, worktreeId) {
 				const found = projects.locate(worktreeId);
-				if (found?.project.id !== projectId || found.worktree.settled) return;
+				if (found?.project.id !== projectId || found.worktree.archived) return;
 				projects.go({ project: projectId, worktree: worktreeId });
 				openSection("projects");
 			},
@@ -306,7 +307,7 @@ export const createWorkbench = (core: CoreConnection) => {
 			views.docks.keys().next().value ??
 			projects.projects
 				.flatMap(({ worktrees }) => worktrees)
-				.find(({ settled }) => !settled)?.id,
+				.find(({ archived }) => !archived)?.id,
 		projects: () => projects.projects,
 		projectConnectors,
 		openTerminal: (worktreeId, terminalId) => {
@@ -814,12 +815,24 @@ export const createWorkbench = (core: CoreConnection) => {
 		// The footer's news, and what can be done about it.
 		get notice() {
 			const deleted = views.deleted;
-			return deleted === undefined
+			const archived = worktrees.end.archived;
+			if (deleted !== undefined) {
+				return {
+					text: `Deleted view ${deleted}`,
+					action: { label: "Undo", command: "view.restore" },
+				};
+			}
+			return archived === undefined
 				? updates.notice
 				: {
-						text: `Deleted view ${deleted}`,
-						action: { label: "Undo", command: "view.restore" },
+						text: `Archived ${archived}`,
+						action: { label: "Undo", command: "worktree.undoArchive" },
 					};
+		},
+		// The footer's Undo waits while the pointer or focus is on it.
+		holdNotice(held: boolean) {
+			views.holdUndo(held);
+			worktrees.end.holdUndo(held);
 		},
 		get dock() {
 			return dock();

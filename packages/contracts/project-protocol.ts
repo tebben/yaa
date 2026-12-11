@@ -6,8 +6,7 @@ import {
 	addProjectResult,
 	branchStatus,
 	createWorktreeResult,
-	finishAction,
-	finishCheck,
+	deleteCheck,
 	project,
 } from "./projects.ts";
 import { stateDetail, worktreeState } from "./worktree-state.ts";
@@ -112,24 +111,27 @@ export const projectRequests = {
 		params: z.object({ id: z.string() }),
 		result: branchStatus,
 	},
-	// What finishing would lose, for the warnings before it.
-	"worktrees.finishCheck": {
+	// Stops what runs in the worktree and keeps everything else.
+	"worktrees.archive": {
 		params: z.object({ id: z.string() }),
-		result: finishCheck,
+		result: z.object({}),
 	},
-	// `force` removes a folder with uncommitted changes and deletes a
-	// branch with unpushed commits. Once the folder is gone the worktree
-	// is off the list, even when deleting a branch then fails.
-	"worktrees.finish": {
-		params: z.object({
-			id: z.string(),
-			action: finishAction,
-			force: z.boolean(),
-		}),
+	// What deleting would lose, for the warnings before it.
+	"worktrees.deleteCheck": {
+		params: z.object({ id: z.string() }),
+		result: deleteCheck,
+	},
+	// Removes the folder and deletes the local branch, and the branch's
+	// upstream once its request is merged. `force` removes a folder with
+	// uncommitted changes and deletes a branch with unpushed commits. Once
+	// the folder is gone the worktree is off the list, even when deleting a
+	// branch then fails.
+	"worktrees.delete": {
+		params: z.object({ id: z.string(), force: z.boolean() }),
 		result: z.object({ problem: z.string().optional() }),
 	},
-	// Puts a settled worktree back in use; refused when its folder is gone.
-	"worktrees.reopen": {
+	// Puts an archived worktree back in use; refused when its folder is gone.
+	"worktrees.restore": {
 		params: z.object({ id: z.string() }),
 		result: z.object({ problem: z.string().optional() }),
 	},
@@ -143,7 +145,7 @@ export const projectRequests = {
 	// The states derived from core's events; `worktrees.statesChanged`
 	// carries them again after each change.
 	"worktrees.states": { params: z.object({}), result: worktreeStates },
-	// Marks a worktree done, ready to finish, or takes the mark off.
+	// Marks a worktree done, or takes the mark off.
 	"worktrees.setDone": {
 		params: z.object({ id: z.string(), done: z.boolean() }),
 		result: z.object({}),

@@ -30,7 +30,7 @@ Each task lives in its own git worktree with its own branch, chats, editor tabs,
 - **Derived attention state.** Core derives each worktree's state from an append-only event log in SQLite: `Needs attention`, `Error`, `Running`, `Unread reply`, `Ready to finish` and `Idle`. Press `Alt A` to jump to the next worktree waiting on you, or `Alt W` to open the switcher with waiting worktrees ranked first.
 - **Your agent CLIs in one chat.** Run Claude Code, GitHub Copilot CLI and Antigravity CLI side by side with your existing accounts. While a turn runs you can queue follow-ups, steer into it with `Ctrl Enter`, or answer multi-step agent questions from the keyboard. Each chat also exposes model, thinking effort, permission mode, MCP server and skill controls.
 - **Automatic worktree setup and port offsets.** Add `.yaa/worktree.json` to a repository to copy untracked files such as `.env*` and run setup and teardown commands in a terminal. Each worktree gets a stable `YAA_WORKTREE_INDEX` environment variable so parallel dev servers can offset their ports.
-- **Settled worktrees and agent handoffs.** Settle a finished worktree to stop its processes while keeping its folder, branch and chats on disk until you reopen or remove it. Agents can also create new worktrees with handoff prompts through yaa's built-in MCP server.
+- **Archive or delete, and agent handoffs.** Archive a worktree to stop its processes while keeping its folder, branch and chats on disk until you restore or delete it. Deleting says first what goes and what work it loses, and after a merge takes the branch on the remote too. Agents can also create new worktrees with handoff prompts through yaa's built-in MCP server.
 
 ## Code, git, review and artifacts
 
@@ -47,7 +47,7 @@ Connect GitHub (`gh`), GitLab (`glab`) and Jira Cloud to keep tickets, pull and 
 
 - **Start from a ticket.** Open a new worktree directly from a GitHub issue, GitLab issue or Jira ticket, including from a Jira status board in the project overview. Attach the ticket in chat with `@issue`, and let a model generate branch names, titles and descriptions linked back to the issue.
 - **Follow checks and merge.** Create pull and merge requests from the worktree, watch per-job CI status, send a failed job's log straight to the agent to fix, and merge with your project's configured method. Merging marks the worktree ready to finish.
-- **Project overview.** Select a project to open its own dock grid of project panels: open, settled and removed worktrees, token usage and agent time with API-rate cost estimates, issues, open pull and merge requests and the full repository commit graph.
+- **Project overview.** Select a project to open its own dock grid of project panels: open, archived and removed worktrees, token usage and agent time with API-rate cost estimates, issues, open pull and merge requests and the full repository commit graph.
 
 ## Set it up your way
 

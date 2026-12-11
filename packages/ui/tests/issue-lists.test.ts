@@ -7,7 +7,7 @@ describe("worktreeOfIssue", () => {
 		branch: `b${index}`,
 		path: "/",
 		index,
-		settled: false,
+		archived: false,
 		issue: { tracker, key, title: "", url: "" },
 	});
 

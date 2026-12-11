@@ -9,9 +9,9 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **Panel:** a plugin's part of the grid, such as the editor; a worktree has at most one of a kind, shown by every view that has the kind.
 - **Preset:** a layout a view can start with.
 - **Default branch:** the project's main branch, shown as the trunk in the left menu.
-- **Main checkout:** the project's own folder, where the default branch is checked out; its first worktree, with index 0, which cannot be finished.
-- **Finish:** putting a worktree away: settling it, or removing its folder and optionally deleting its branch.
-- **Settled worktree:** a finished worktree kept on disk with its branch and chats, with nothing running in it, until it is reopened or removed.
+- **Main checkout:** the project's own folder, where the default branch is checked out; its first worktree, with index 0, which cannot be archived or deleted.
+- **Archive:** putting a worktree away while keeping its folder, branch and chats on disk, with nothing running in it, until it is restored or deleted. Such a worktree is an archived worktree.
+- **Delete (a worktree):** removing its folder, its local branch and its chats, and its branch on the remote once its request is merged.
 - **Provider:** a plugin that connects one agent CLI; supplies detection, spawn configuration and capabilities.
 - **Capability:** something a provider declares it supports, such as resume or skill toggling; the UI hides what is not declared.
 - **Permission mode:** how far a worktree's agents go without asking: Manual (ask for everything), Auto (ask for risky actions) or Bypass (ask for nothing). A worktree without its own follows the default setting.

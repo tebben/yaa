@@ -60,6 +60,19 @@ export const NEW_WORKTREE: Key = {
 	keyCode: 78,
 	modifiers: CTRL_SHIFT,
 };
+// The Archive or delete dialog's keys; Shift D deletes whatever that loses.
+export const ARCHIVE: Key = { key: "a", code: "KeyA", keyCode: 65, text: "a" };
+export const DELETE: Key = {
+	key: "D",
+	code: "KeyD",
+	keyCode: 68,
+	modifiers: SHIFT,
+	text: "D",
+};
+
+// The Archive or delete dialog open on a branch.
+export const endDialog = (branch: string) =>
+	`document.querySelector('dialog[aria-label=${JSON.stringify(`Archive or delete ${branch}?`)}]')`;
 
 export const press = async (
 	page: Connection,

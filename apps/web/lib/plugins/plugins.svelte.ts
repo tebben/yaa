@@ -69,8 +69,8 @@ type PluginsOptions = {
 	projectOf(worktree: string): Project | undefined;
 	// Shows a page of the settings screen.
 	openSettings(page: string): void;
-	// Asks what finishing the worktree would lose, and how far to go.
-	finishWorktree(project: string, worktree: string): void;
+	// Asks whether to archive the worktree or delete it.
+	archiveOrDeleteWorktree(project: string, worktree: string): void;
 	// Creates a worktree from a ref of the project's origin and opens it.
 	createWorktreeFromRef(
 		project: string,
@@ -138,7 +138,7 @@ export const createPlugins = ({
 	project,
 	projectOf,
 	openSettings,
-	finishWorktree,
+	archiveOrDeleteWorktree,
 	createWorktreeFromRef,
 	createWorktreeFromIssue,
 	chooseConnectors,
@@ -247,7 +247,8 @@ export const createPlugins = ({
 			plugin: plugin.id,
 			worktree: found,
 			project: owner,
-			finishWorktree: () => finishWorktree(owner.id, found.id),
+			archiveOrDeleteWorktree: () =>
+				archiveOrDeleteWorktree(owner.id, found.id),
 			newIssue,
 		};
 	};

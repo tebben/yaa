@@ -6,7 +6,7 @@
 // another; CI runs each in a job of its own, listed in check.yml
 // (smoke/scenarios.ts):
 // - workbench: the project's overview, search and main checkout, the leader
-//   menu, the Git panel, a worktree created and finished, panels placed by the
+//   menu, the Git panel, a worktree created and deleted, panels placed by the
 //   palette, settings, the files panel, the editor with vim keys and quick
 //   open, flash jump, the markdown preview, views, and the hello plugin's
 //   command and a user's plugin built, run and hot-reloaded;

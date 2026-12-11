@@ -802,9 +802,9 @@ export type ViewContext = CheckoutContext & {
 	// The project the worktree belongs to.
 	readonly project: ViewProject;
 	readonly newIssue: ViewNewIssue;
-	// Starts finishing the worktree: the app says what that would lose and
-	// asks how far to go (docs/spec/02-worktrees.md).
-	finishWorktree(): void;
+	// Asks whether to archive the worktree or delete it, saying what
+	// deleting would lose (docs/spec/02-worktrees.md).
+	archiveOrDeleteWorktree(): void;
 };
 
 // The project of a view's worktree.
@@ -894,8 +894,8 @@ export type ProjectPanelContext = CheckoutContext & {
 		readonly id: string;
 		// Calls `listener` with the project at once and after each change.
 		watch(listener: (snapshot: ProjectSnapshot) => void): Disposable;
-		// Opens an open worktree, or reopens and opens a settled one; one that
-		// is removed stays as it is. `command`, one of a worktree panel's,
+		// Opens an open worktree, or restores and opens an archived one; one
+		// that is deleted stays as it is. `command`, one of a worktree panel's,
 		// then runs there, as from the palette.
 		openWorktree(worktree: string, command?: string): void;
 		// Creates a worktree on a new local branch fetched from `ref` of

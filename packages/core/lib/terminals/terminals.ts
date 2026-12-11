@@ -301,12 +301,12 @@ export const createTerminals = ({
 		keep({ listed, inUse }) {
 			for (const [id, terminal] of running) {
 				if (tasks.has(id)) {
-					// A settled worktree's stay, as its teardown may run in one.
+					// An archived worktree's stay, as its teardown may run in one.
 					if (!listed.has(terminal.worktree)) close(id);
 					continue;
 				}
 				if (inUse.has(terminal.worktree)) continue;
-				// A settled worktree's terminals open there again.
+				// An archived worktree's terminals open there again.
 				if (look(id, terminal)) changed(terminal.worktree);
 				stop(id);
 			}

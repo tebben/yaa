@@ -25,15 +25,15 @@ export const mergedWorktrees = (
 	requests: readonly ChangeRequest[],
 ): MergedWorktree[] => {
 	const latest = latestByBranch(requests);
-	return project.worktrees.flatMap(({ id, index, branch, settled }) => {
+	return project.worktrees.flatMap(({ id, index, branch, archived }) => {
 		const request = latest.get(branch);
-		return index > 0 && !settled && request?.state === "merged"
+		return index > 0 && !archived && request?.state === "merged"
 			? [{ worktree: id, number: request.number, title: request.title }]
 			: [];
 	});
 };
 
-// The latest request of each worktree's branch, settled ones included,
+// The latest request of each worktree's branch, archived ones included,
 // other than the main checkout's, to keep with the worktree.
 export const worktreeRequests = (
 	project: Project,

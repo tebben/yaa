@@ -308,13 +308,13 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 			change(worktree, list.views.toSpliced(position, 0, view));
 			if (shown) show(worktree, view.id);
 		},
-		// Drops the docks of worktrees that are gone or settled, and the views
+		// Drops the docks of worktrees that are gone or archived, and the views
 		// of projects that are gone, with any save still to come: core dropped
 		// them too.
 		keep(listed: readonly Project[]) {
 			const used = new Set(
 				listed.flatMap(({ worktrees }) =>
-					worktrees.flatMap(({ id, settled }) => (settled ? [] : [id])),
+					worktrees.flatMap(({ id, archived }) => (archived ? [] : [id])),
 				),
 			);
 			for (const id of [...projects.keys()]) {

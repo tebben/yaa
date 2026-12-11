@@ -63,10 +63,10 @@ export const createProjects = ({
 	// empty.
 	let searchOpened = $state(false);
 	let collapsed = $state.raw<ReadonlySet<string>>(new Set());
-	// The projects whose settled worktrees show; none at first.
-	let settledShown = $state.raw<ReadonlySet<string>>(new Set());
+	// The projects whose archived worktrees show; none at first.
+	let archivedShown = $state.raw<ReadonlySet<string>>(new Set());
 
-	// A removed project, or a finished or settled worktree, is no longer
+	// A removed project, or a deleted or archived worktree, is no longer
 	// selected.
 	const selected = $derived(
 		projects.find((project) => project.id === place?.project),
@@ -75,7 +75,7 @@ export const createProjects = ({
 		place?.worktree === undefined
 			? undefined
 			: selected?.worktrees.find(
-					({ id, settled }) => id === place?.worktree && !settled,
+					({ id, archived }) => id === place?.worktree && !archived,
 				),
 	);
 	// Each listed worktree with its project, by the worktree's id.
@@ -227,7 +227,7 @@ export const createProjects = ({
 			return projects;
 		},
 		project: (id: string) => projects.find((project) => project.id === id),
-		// A listed worktree with its project, settled or not.
+		// A listed worktree with its project, archived or not.
 		locate: (worktree: string) => byWorktree.get(worktree),
 		get tree() {
 			return tree;
@@ -281,14 +281,14 @@ export const createProjects = ({
 			if (!next.delete(id)) next.add(id);
 			collapsed = next;
 		},
-		// While searching, the settled worktrees that matched show too.
-		isSettledShown(id: string) {
-			return query.trim() !== "" || settledShown.has(id);
+		// While searching, the archived worktrees that matched show too.
+		isArchivedShown(id: string) {
+			return query.trim() !== "" || archivedShown.has(id);
 		},
-		toggleSettled(id: string) {
-			const next = new Set(settledShown);
+		toggleArchived(id: string) {
+			const next = new Set(archivedShown);
 			if (!next.delete(id)) next.add(id);
-			settledShown = next;
+			archivedShown = next;
 		},
 		go,
 		stateOf,

@@ -3,7 +3,6 @@ import { errorData, type Logger } from "@yaa/contracts/log";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
 import type {
 	CreateWorktreeResult,
-	FinishAction,
 	Project,
 	Worktree,
 } from "@yaa/contracts/projects";
@@ -31,10 +30,11 @@ export type WorktreeToolsOptions = {
 		branch: string;
 		base: string;
 	}): Promise<CreateWorktreeResult>;
+	// Takes a worktree away again, losing whatever is in it, with its branch
+	// when the worktree made that branch.
 	rollbackWorktree(
 		id: string,
-		action: FinishAction,
-		force: boolean,
+		deleteBranch: boolean,
 	): Promise<{ problem?: string }>;
 	setupStatus(worktree: string): SetupStatus | undefined;
 	sessionInfo(sessionId: string): SessionInfo | undefined;
@@ -289,7 +289,7 @@ export const createWorktreeTools = ({
 							const state = activeStates[wt.id] ?? "idle";
 							const flags = [
 								`state: ${state}`,
-								...(wt.settled ? ["settled"] : []),
+								...(wt.archived ? ["archived"] : []),
 							].join(", ");
 							const current = wt.id === context.worktree ? " (current)" : "";
 							return `- ${wt.branch} | path: ${wt.path} | ${flags}${current}`;
@@ -515,11 +515,9 @@ export const createWorktreeTools = ({
 								}),
 							);
 						} catch (error) {
-							const deleteBranch = input.branch.trim() !== "";
 							const rollback = await rollbackWorktree(
 								wt.id,
-								deleteBranch ? "deleteBranch" : "remove",
-								true,
+								input.branch.trim() !== "",
 							).catch((rollbackError: unknown) => ({
 								problem: errorMessage(rollbackError),
 							}));

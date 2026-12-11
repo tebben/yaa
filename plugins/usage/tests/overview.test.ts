@@ -14,27 +14,27 @@ const project: Project = {
 	path: "/repo",
 	defaultBranch: "main",
 	worktrees: [
-		{ id: "w-main", branch: "main", path: "/repo", index: 0, settled: false },
+		{ id: "w-main", branch: "main", path: "/repo", index: 0, archived: false },
 		{
 			id: "w-feat",
 			branch: "feat/a",
 			path: "/wt/a",
 			index: 1,
-			settled: false,
+			archived: false,
 		},
 		{
 			id: "w-old",
 			branch: "feat/old",
 			path: "/wt/old",
 			index: 2,
-			settled: true,
+			archived: true,
 		},
 		{
 			id: "w-idle",
 			branch: "feat/idle",
 			path: "/wt/idle",
 			index: 3,
-			settled: false,
+			archived: false,
 		},
 	],
 };
@@ -181,7 +181,7 @@ describe("groupByModel", () => {
 });
 
 describe("worktreeRows", () => {
-	it("places open worktrees first, then settled and removed ones together, newest activity first within each", () => {
+	it("places open worktrees first, then archived and removed ones together, newest activity first within each", () => {
 		const rows = worktreeRows(
 			project,
 			{ "w-feat": "running", "w-idle": "attention" },
@@ -198,7 +198,7 @@ describe("worktreeRows", () => {
 			{ id: "w-main", kind: "open", state: "idle", main: true },
 			{ id: "w-idle", kind: "open", state: "attention", main: false },
 			{ id: "w-gone", kind: "removed", state: undefined, main: false },
-			{ id: "w-old", kind: "settled", state: undefined, main: false },
+			{ id: "w-old", kind: "archived", state: undefined, main: false },
 		]);
 		expect(rows[0]?.usage).toEqual({
 			agentTime: 1000,

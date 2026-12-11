@@ -73,9 +73,15 @@ export const projectMenus: readonly MenuItem[] = [
 	},
 	{
 		menu: "worktree",
-		command: "worktree.finish",
-		title: "Finish…",
-		group: "finish",
+		command: "worktree.archive",
+		title: "Archive",
+		group: "end",
+	},
+	{
+		menu: "worktree",
+		command: "worktree.archiveOrDelete",
+		title: "Archive or delete…",
+		group: "end",
 		danger: true,
 	},
 ];
@@ -205,15 +211,33 @@ export const projectCommands = ({
 			},
 		},
 		{
-			id: "worktree.finish",
-			title: "Finish worktree",
+			id: "worktree.archive",
+			title: "Archive worktree",
 			category: "Worktree",
 			when: "worktree.selected",
 			run: () => {
 				const at = target();
 				if (at?.worktree !== undefined)
-					worktrees.finish(at.project, at.worktree);
+					worktrees.end.archive(at.project, at.worktree);
 			},
+		},
+		{
+			id: "worktree.archiveOrDelete",
+			title: "Archive or delete worktree…",
+			category: "Worktree",
+			when: "worktree.selected",
+			run: () => {
+				const at = target();
+				if (at?.worktree !== undefined)
+					worktrees.end.ask(at.project, at.worktree);
+			},
+		},
+		{
+			id: "worktree.undoArchive",
+			title: "Undo archiving the worktree",
+			category: "Worktree",
+			enabled: () => worktrees.end.archived !== undefined,
+			run: worktrees.end.undo,
 		},
 		// From a worktree's context menu.
 		{
@@ -234,10 +258,10 @@ export const projectCommands = ({
 			},
 		},
 		{
-			id: "worktree.reopen",
-			title: "Reopen settled worktree",
+			id: "worktree.restore",
+			title: "Restore archived worktree",
 			category: "Worktree",
-			run: worktrees.pickSettled,
+			run: worktrees.pickArchived,
 		},
 		{
 			id: "worktree.states",
