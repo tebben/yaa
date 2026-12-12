@@ -1,0 +1,112 @@
+## Knowledge base
+
+Lands in: Knowledge base track, K1 (`docs/plan.md`), beside the milestones.
+
+The knowledge base (KB) holds what agents cannot see in a worktree: documents, notes, issues, mail and facts the user wants remembered. Agents, plugins and later bots search it and get evidence with citations; they answer, the KB does not. It runs locally, ships without bundled models, and works without yaa as a CLI and an MCP server. Choices and rejected options: `docs/decisions/0131-knowledge-base.md`.
+
+- **Engine:** `@yaa/kb`, a package that imports nothing from Electron. In yaa it runs in a process of its own, which core's supervisor starts, restarts and stops, so ingest never slows the UI, core or the agents.
+- **Core is the only door.** Agents, plugins and the Knowledge section reach the KB through core, which checks every request against the caller's grant and the space's privacy before passing it on. The protocol is typed in `contracts`, as the plugin host's is.
+- **Evidence, not answers.** The KB searches, returns passages and cites them. It has no endpoint that writes an answer.
+- **Not code.** Repositories are not ingested by default: agents already read the worktree. Issues, change request discussions, docs and decisions are.
+
+### Storage
+
+- A KB is a folder outside the app's database: `kb.db`, a SQLite database in WAL mode, and `blobs/`, the original files named by their SHA-256.
+- Originals are the truth. Every derived row records the pipeline version and the model that made it, so a new embedding model is a background re-index, not a migration.
+- `kb.db` is opened with `node:sqlite` (`docs/decisions/0019-native-modules-node-sqlite.md`) with extensions allowed, for sqlite-vec. Whether Electron's `node:sqlite` loads extensions and has FTS5 is checked by the K0 spike (unverified).
+- Tables: spaces, sources, documents (one space each), blocks (the structure: type, text, page, box, order), chunks (heading path, text, page range, context header), an FTS5 index over chunks, a sqlite-vec table per embedding model with int8 vectors, tags per space, jobs (the pipeline queue) and grants.
+- A document keeps three dates apart, when it is from, when it changed at its source and when it was ingested, plus its source URI, author or sender, language, page count, and what else its source knows as JSON that filters can read.
+- Block types are DocLang's element types: heading, paragraph, list, table, figure, formula and code, each with its page and box. The KB reads DocLang output itself and does not depend on its Python tooling.
+
+### Ingest
+
+- Ingest is a queue of stages kept in `jobs`: fetch, detect, extract, OCR, structure, chunk, enrich, embed and index. Each stage is idempotent and keyed by the content hash, so a quit resumes, an unchanged file costs nothing, and a document can be run again from any stage.
+- **Extract:** Markdown, text, HTML and mail natively; PDF through pdf.js, its text layer with positions. A page without a usable text layer goes to OCR. Other formats are extractors that plugins contribute.
+- **OCR** only for scanned pages and images, by the engine the space allows: the user's agent through core's one-shot (`05-agents-chat.md`, Generated text), in a space that allows agents, or a local model through the model runtime. Which local model is the default is decided by a bake-off on English, Dutch and French pages in K2 (open, see `docs/decisions/open-questions.md`). Classic OCR such as Tesseract is not used.
+- **Chunk** along the structure: split at headings, keep tables and code blocks whole, about 300 to 500 tokens, each chunk with its heading path.
+- **Context header:** each chunk is embedded with its document's title, its heading path and the document's one-line summary before its text. Titles, summaries and tags are for people and filters, never embedded in place of the text.
+- **Enrich** (K2): title, one-line summary, tags from the space's vocabulary, document date and language. Rules first (file name, PDF metadata, first heading, EXIF, mail headers); a model only when the user has picked one for the space, a local model or an agent's, as generated text has no default model (`docs/decisions/0061-generated-text.md`). A model may suggest new tags; they are added only when confirmed.
+
+### Search
+
+- A search names a query and may narrow the caller's spaces and filter by date, source, tag, kind and language. Filters apply in SQL before ranking.
+- It takes about 50 results each from FTS5 (BM25) and from the vectors, and fuses them by reciprocal rank. A downloaded reranker rescores the top 30 to 50 (K2).
+- Matching facts come first, in a group of their own.
+- Each hit comes with its neighbouring chunks or its section, and a citation: document, space, source link, page, heading path and box.
+- Keyword search works with no model downloaded; vectors join once the embedding model is.
+- Target: under 150 ms at p95 over 1 million chunks on a mid-range laptop, without rerank (proposed; measured from K1).
+- The API: `search`, `get`, `ingest`, `remember`, `forget` and `watch` for events. The same calls back the MCP tools, the plugin API and the CLI.
+
+### Spaces and grants
+
+- Every document is in exactly one space. A space has a kind, a privacy level, an owner and optionally an expiry:
+
+| Kind | Made by | Default grant | Privacy default | Ends |
+| --- | --- | --- | --- | --- |
+| Personal | the user | none | local only | never |
+| Work | the user | agents of the projects the user marks as work | agents allowed | never |
+| Project | yaa, one per project | the project's worktree agents: read and propose | agents allowed | with the project |
+| Plugin | a plugin, `plugin:<id>/<name>` | the plugin: write | as the plugin declares | with the plugin |
+| Scratch | a bot or a worktree | its owner: write | as its parent | with its owner |
+
+- A grant names a principal (an agent session, a bot, a plugin), spaces and rights: `read`, `propose` or `write`. A proposed write waits in the Knowledge section's inbox for the user. Agents get `propose`.
+- **Privacy follows where the reader's model runs.** A local-only space is read only by local code and local models: never by a cloud agent or bot, never by agent OCR or agent enrichment. There are no exceptions per bot; content a cloud bot may use goes in a space that allows agents.
+- Plugins have full user permissions (`docs/decisions/0004-plugin-trust.md`), so their grants state intent rather than enforce it. Agents and bots reach the KB only through core, where grants are enforced.
+- Short-term memory is a scratch space with an expiry. Long-term memory is notes and facts in spaces. There is no separate memory store.
+
+### Facts
+
+- A fact is a short statement an agent must get right, such as how to deploy to the company cloud: a title, Markdown up to about 2,000 characters, a space, tags, optionally what it applies to (projects, paths, keywords), who wrote it, and a review date.
+- Facts are written in the Knowledge section or proposed by an agent with `kb_remember`, which puts them in the inbox. They are not chunked.
+- After its review date, the Knowledge section asks whether a fact still holds.
+- A fact pinned to a project is offered to each new chat in that project's worktrees through the `yaa` MCP server (proposed; how it reaches each provider is checked in K1).
+
+### Agents and plugins
+
+- The `yaa` MCP server (`09-mcp-skills.md`) has `kb_search` (a query and optional filters; facts, then passages with citations, within the session's grant), `kb_get` (a document or a passage with more context) and `kb_remember` (a fact or note to propose). A worktree's session is granted its project's space and the spaces the user adds for that project. The tools are left out when the session has no grant.
+- The plugin API gets a `kb` namespace (`03-plugins.md`): the same calls within the plugin's grant, `kbSpaces` in the manifest for spaces the plugin owns, `kb.requestAccess` for others, which the user approves once, and contribution points for sources, extractors and OCR engines (K3).
+- Core emits `kb.document.ingested` and `kb.source.synced`; workflows (`10-workflows.md`) get `kb.ingest` and `kb.search` steps (K3).
+
+### Sources
+
+- A source is a folder or a connector (`04-connectors.md`), a target space and a sync mode: Once, Watch (new and changed items; deletions at the source stay in the KB), Mirror (deletions remove the document) or Inbox (a folder; after ingest each file moves to `processed/` or a named folder).
+- A source keeps a cursor (a time, an ETag, a mail UID) and compares content hashes, so a sync reprocesses only what changed. Polling follows the connectors' rules: backoff, and nothing polled until enabled.
+- An Inbox file moves only after its blob is stored and its jobs finished; a failure leaves it where it was, with the error in Activity.
+- K1 has local folders in Once and Watch. Issues and change request discussions from the project's connectors come in K3; mail over IMAP and Microsoft 365 (Teams channels per project, Outlook) in K4.
+
+### Model runtime
+
+- One runtime runs every model: `llama-server` from llama.cpp, a separate process per loaded model that the KB process starts on demand, talks to over a local socket, and stops when idle. A crash or running out of memory there leaves yaa running.
+- Nothing is bundled. `llama-server` (a CPU and Vulkan build) and each model download from the Knowledge section when the user turns the capability on, by pinned revision and SHA-256, with the size shown first. Everything offered allows redistribution (`12-stack-packaging.md`).
+- Embeddings: Qwen3-Embedding-0.6B (Apache 2.0; English, Dutch, French and many more), offered when the first folder is added. Reranker: Qwen3-Reranker-0.6B, opt-in. OCR and enrichment models: opt-in, chosen in K2.
+- CPU is the baseline; Vulkan uses GPUs and AMD iGPUs without CUDA. On a machine with little memory, one model is loaded at a time.
+
+### Knowledge section
+
+Lands in: Knowledge base track, K1 at a basic level, completed in K2.
+
+A section in the left rail (`01-ui-layout-theming.md`), from the built-in `knowledge` plugin over the plugin API's `kb` namespace, where the user sees and controls everything in the KB. It follows `docs/design/ui.md` and is built after a mockup in `docs/design/mockups/`.
+
+- **Drawer:** search, then Facts, Inbox with its count, Spaces (each with its document count and a lock when local only), Sources, Activity and Models.
+- **Search:** results grouped as facts, then documents, each with its snippet, highlighted terms, space, date and a citation that opens the spot. A toggle shows each result's keyword rank, vector rank and fused score.
+- **Space:** a virtual list of documents with type, title, source, document date and tags, filtered by chips. A document opens with its extracted content page by page beside the original at the same page, and its details (title, date, tags, space) edited in place. Tabs show its chunks and its processing history.
+- **Ingest by hand:** drop files on the section, paste text or an image, or add a fact from the palette or a key.
+- **Actions:** edit, move to another space, run again from a stage, delete (a blob goes once no document uses it), from keys and the context menu.
+- **Activity:** the job queue by stage, failed jobs with their error and a retry.
+- **Models:** each model's size and state, download and remove, and the OCR and enrichment engine of each space.
+- **Space settings:** privacy, grants, tag vocabulary and expiry.
+
+### Without yaa
+
+Lands in: Knowledge base track, K4.
+
+- `yaa-kb`, a CLI over `@yaa/kb`: add a folder, sync, search, and `yaa-kb mcp`, an MCP server over stdio with the same tools for any MCP client. Grants come from a config file.
+- **Background mode:** the engine runs as a user service started at login, so bots and syncs go on while yaa is closed. yaa connects to it over a socket only the user can open, and starts its own engine when none runs. One process writes a KB at a time.
+- No sync between machines and no sharing (`docs/decisions/0012-no-team-sharing.md`).
+
+### Bots
+
+Lands in: Knowledge base track, K4.
+
+- A bot is an agent with a grant, a scratch space, and sources or channels it reads and answers on, such as a Teams channel. A bot on a cloud model is a cloud reader (see Spaces and grants).
+- A bot that reads untrusted input (mail, chat messages) gets either private spaces or a channel that sends out, never both without the user approving each message, since text in its input can steer it.

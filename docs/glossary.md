@@ -17,6 +17,10 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **Permission mode:** how far a worktree's agents go without asking: Manual (ask for everything), Auto (ask for risky actions) or Bypass (ask for nothing). A worktree without its own follows the default setting.
 - **Session:** one running agent process with its ACP connection, owned by core, shown as a chat.
 - **Turn:** one user message and the agent's work until it ends, fails or is cancelled.
+- **Knowledge base (KB):** the local store of documents, notes and facts that agents, plugins and bots search through core.
+- **Space:** a part of the knowledge base with its own privacy and grants, such as Personal, Work or a project's; each document is in one.
+- **Fact:** a short statement in the knowledge base an agent must get right, ranked before documents.
+- **Grant:** which spaces an agent session, bot or plugin may read, propose to or write.
 - **Artifact:** a file or folder an agent published for the user to look at, such as a report, a mockup or a chart; core keeps a copy of each version.
 - **Shelf:** the card above a chat's composer listing its artifacts and the files the agent changed.
 - **Worktree state:** Idle, Running, Needs attention, Error or Done, derived from events.
