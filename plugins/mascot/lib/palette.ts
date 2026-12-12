@@ -50,7 +50,16 @@ export const SHADES: Readonly<
 	beard: [rgb("#5a2a12"), rgb("#a45626"), rgb("#e48f4c")],
 	beardHi: [rgb("#a45626"), rgb("#e48f4c"), rgb("#ffc18a")],
 	wood: [rgb("#2f1d0e"), rgb("#5a391f"), rgb("#8a5c35")],
+	// What Yap eats, drinks, smokes and drops in asshole mode.
+	can: [rgb("#1d4a2a"), rgb("#2f7a3f"), rgb("#6cc27a")],
+	paper: [rgb("#a9a49a"), rgb("#e4e0d6"), rgb("#fbf8f1")],
+	bread: [rgb("#8a5a2b"), rgb("#d39b55"), rgb("#f2cc8a")],
+	leaf: [rgb("#2c5a1e"), rgb("#4f9a33"), rgb("#8fd86a")],
+	wrapper: [rgb("#5e1a2a"), rgb("#b02e4a"), rgb("#f0708a")],
 };
+
+// The smoke of Yap's cigarette, hanging over the window.
+export const SMOKE = rgb("#c9ced8");
 
 // Splats and drops, in the body's colours.
 export const GOO_DARK = shade(0);

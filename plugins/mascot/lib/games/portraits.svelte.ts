@@ -28,6 +28,7 @@ const POSING: Activity = {
 	fidget: 0.45,
 	special: 0,
 	sleepAfter: Number.POSITIVE_INFINITY,
+	mischief: 0,
 };
 
 type Portrait = { tab: Tab; yap: Yap; pixels: Canvas };

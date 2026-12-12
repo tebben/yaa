@@ -123,7 +123,7 @@ describe("the controller", () => {
 		expect(m.y).toBe(world.floor);
 	});
 
-	it("slams: hangs a moment, falls straight down fast and takes no jumps", () => {
+	it("slams: hangs a moment and falls straight down fast", () => {
 		const m = mover(40, world.floor);
 		run(m, 20, (f) => ({ jumpPressed: f === 0, jumpHeld: true, x: 1 }));
 		const at = { x: m.x, y: m.y };
@@ -132,7 +132,7 @@ describe("the controller", () => {
 		expect({ x: m.x, y: m.y }).toEqual(at);
 		// Falling as fast as a slam does, the floor is a few frames away.
 		const frames = Math.ceil((world.floor - at.y) / (TUNE.slamSpeed * STEP));
-		const fall = run(m, frames + 1, () => ({ jumpPressed: true, x: 1 }));
+		const fall = run(m, frames + 1, () => ({ x: 1 }));
 		expect(kinds(fall.events)).toEqual(["slamLand"]);
 		expect([m.x, m.y, m.slam]).toEqual([at.x, world.floor, "none"]);
 	});
@@ -152,6 +152,29 @@ describe("the controller", () => {
 		}));
 		expect(dashed.events.map((e) => e.kind)).toEqual(["slam", "dash"]);
 		expect(air.slam).toBe("none");
+	});
+
+	it("cancels a slam with a jump: an air jump if one is left, or a plain fall", () => {
+		const air = mover(40, 120);
+		air.grounded = false;
+		const jumped = run(air, 8, (f) => ({
+			dropPressed: f === 0,
+			jumpPressed: f === 4,
+			jumpHeld: f >= 4,
+		}));
+		expect(kinds(jumped.events)).toEqual(["slam", "airJump"]);
+		expect(air.slam).toBe("none");
+		expect(air.vy).toBeLessThan(0);
+		const spent = mover(40, 120);
+		spent.grounded = false;
+		spent.airJumps = 0;
+		const fell = run(spent, 8, (f) => ({
+			dropPressed: f === 0,
+			jumpPressed: f === 4,
+		}));
+		expect(kinds(fell.events)).toEqual(["slam"]);
+		expect(spent.slam).toBe("none");
+		expect(spent.vy).toBeLessThan(TUNE.slamSpeed);
 	});
 
 	it("slams through a panel when down stays held, and only drops when not", () => {

@@ -235,7 +235,7 @@ const sectionShortcut = (section: SectionItem) =>
 			</Footer>
 		</div>
 		<div class="hidden" aria-hidden="true" bind:this={sectionPark}></div>
-		<SceneHost scenes={workbench.scenes} />
+		<SceneHost scenes={workbench.scenes} props={workbench.sceneProps} />
 		<Palette {palette} rewriteKeys={shortcut("palette.rewrite") ?? []} />
 		<OverlayHost {overlays} />
 		<Switcher switcher={workbench.switcher} />

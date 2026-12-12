@@ -18,6 +18,11 @@ export type Material =
 	| "beard"
 	| "beardHi"
 	| "wood"
+	| "can"
+	| "paper"
+	| "bread"
+	| "leaf"
+	| "wrapper"
 	| "eye"
 	| "eyeHi"
 	| "band"
@@ -32,14 +37,15 @@ export type Draw = {
 
 // What the parts drawn over the body move with: how far a held weapon
 // swings after a transformation, whether the axe is out of the hand, how far
-// the jaw is open, how high the arm is raised, and how far tiny arms turn
-// about their shoulders.
+// the jaw is open, how high the arm is raised, how far tiny arms turn
+// about their shoulders, and how far wheels and cranks have turned.
 export type Pose = {
 	swing: number;
 	axeOut: boolean;
 	mouth: number;
 	raise: number;
 	flail: number;
+	roll: number;
 };
 
 // A glowing scarf: a band around the neck and the knot its tail hangs from.
@@ -62,6 +68,10 @@ export type Form = {
 	feet: readonly number[];
 	// The back arm and the front arm; either may be missing.
 	arms?: readonly [Point | undefined, Point | undefined];
+	// Where it holds a thing out, and the front of its mouth, where it eats,
+	// drinks or smokes it, clear of the eyes.
+	hand: Point;
+	mouth: Point;
 	// Walking slower, as a heavy form does.
 	pace?: number;
 	extra?(draw: Draw, pose: Pose): void;
@@ -128,6 +138,8 @@ const drop: Form = {
 		[-5.6, -5.4],
 		[5.4, -5.4],
 	],
+	hand: [7.6, -5],
+	mouth: [5.6, -5.6],
 	extra(draw) {
 		// The tip glows brighter than anything else on Yap, so it reads as a
 		// light.
@@ -278,6 +290,8 @@ const dino: Form = {
 		knot: [4.2, -15.4],
 	},
 	feet: [-2.4, 2.2],
+	hand: [9.6, -9.4],
+	mouth: [15.4, -15.6],
 	pace: 0.85,
 	extra(draw, pose) {
 		// A paler belly.
@@ -405,6 +419,8 @@ const viking: Form = {
 	},
 	feet: [-2.4, 2.4],
 	arms: [[-5.4, -6.6], undefined],
+	hand: [8.6, -5.4],
+	mouth: [6.4, -8.4],
 	extra(draw, pose) {
 		horn(draw, -4.8, -1);
 		horn(draw, 6.2, 1);

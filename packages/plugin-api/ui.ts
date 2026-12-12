@@ -957,8 +957,27 @@ export type OverlayProps = { overlay: OverlayContext };
 // What stands on screen for a scene to walk on, in the window's CSS pixels:
 // the panels of the grid, and the floor, the top of the footer.
 export type SceneSurfaces = {
-	readonly panels: readonly JumpRect[];
+	readonly panels: readonly ScenePanel[];
 	readonly floor: number;
+};
+
+// A group of panels on screen: its box, and the kind of the panel in front,
+// such as `chat`.
+export type ScenePanel = JumpRect & { readonly kind: string | undefined };
+
+// Something on screen a scene may take hold of for a moment: an icon or a
+// short label the app picked (docs/decisions/0128-yap-asshole-mode.md). The
+// scene never gets the element; the app moves a copy of it over the window
+// and puts it back.
+export type SceneProp = {
+	readonly kind: "icon" | "text";
+	// Where it is at rest, in the window's CSS pixels.
+	readonly box: JumpRect;
+	// Shows it `x`, `y` CSS pixels from its place, turned `angle` radians
+	// about its middle, over the window, until moved again or put back.
+	move(x: number, y: number, angle: number): void;
+	// Glides it back to its place.
+	putBack(): void;
 };
 
 // What one scene gets (docs/decisions/0123-yap-and-scenes.md). It is mounted
@@ -973,6 +992,9 @@ export type SceneContext = Pick<
 	// Calls `listener` with the surfaces at once and after each change, such
 	// as a resize or a panel moved.
 	watchSurfaces(listener: (surfaces: SceneSurfaces) => void): Disposable;
+	// The icons and short labels on screen now, not covered by anything.
+	// What the scene moved goes back when it closes.
+	findProps(): readonly SceneProp[];
 	// Marks an element as a game that takes the keyboard while focused: only
 	// the `keyboard.gameAppKeys` setting's keys reach commands.
 	readonly captureKeys: Attachment<HTMLElement>;

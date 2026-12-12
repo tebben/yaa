@@ -3,8 +3,10 @@
 // lets the glowing parts light the body, and adds the particles and the light
 // its moves leave. Writes an RGBA image and a second one of what glows, for
 // the bloom.
+import { CRACK_LIFE, NOTE_LIFE } from "./antics/mess.ts";
 import type { Material } from "./forms.ts";
-import { item, mix, type Rgb, TAU, WHITE } from "./math.ts";
+import { advance, glyph } from "./glyphs.ts";
+import { clamp, item, mix, type Rgb, TAU, WHITE } from "./math.ts";
 import { GHOST_LIFE, RING_LIFE, shockwave } from "./moves.ts";
 import {
 	DUST,
@@ -186,6 +188,7 @@ const paintMarks = (c: Canvas, box: PixelBox, yap: Yap, glow: Rgb) => {
 		] as const)
 			dot(ghost.x + dx, ghost.y + dy, glow, alpha);
 	}
+	paintMess(dot, yap, glow);
 	if (!yap.asleep()) return;
 	const [x, y] = yap.place([3, -22]);
 	for (let k = 0; k < 3; k++) {
@@ -195,6 +198,58 @@ const paintMarks = (c: Canvas, box: PixelBox, yap: Yap, glow: Rgb) => {
 			for (const [i, cell] of [...line].entries()) {
 				if (cell === "#") dot(x + q * 8 + i, y - q * 14 + row, glow, alpha);
 			}
+		}
+	}
+};
+
+// A note rising from a street organ.
+const NOTE = ["..##", "..#.", "..#.", "###.", "##.."];
+
+type Dot = (x: number, y: number, colour: Rgb, alpha: number) => void;
+
+// The light of Yap's antics: cracks in the glass where a can hit it, a street
+// organ's notes, and shouts such as YEET!, twice the font's size.
+const paintMess = (dot: Dot, yap: Yap, glow: Rgb) => {
+	const { cracks, notes, shouts } = yap.mess;
+	const white = mix(glow, WHITE, 0.7);
+	for (const crack of cracks) {
+		const alpha = Math.min(1, 2 * (1 - crack.age / CRACK_LIFE));
+		for (const [[ax, ay], [bx, by]] of crack.lines) {
+			const steps = Math.ceil(Math.hypot(bx - ax, by - ay));
+			for (let k = 0; k <= steps; k++)
+				dot(
+					ax + ((bx - ax) * k) / steps,
+					ay + ((by - ay) * k) / steps,
+					white,
+					alpha,
+				);
+		}
+	}
+	for (const note of notes) {
+		const alpha = Math.sin((note.age / NOTE_LIFE) * Math.PI);
+		const x = note.x + Math.sin(note.age * 5 + note.sway) * 2;
+		for (const [row, line] of NOTE.entries())
+			for (const [i, cell] of [...line].entries())
+				if (cell === "#") dot(x + i, note.y + row, glow, alpha);
+	}
+	for (const shout of shouts) {
+		// It pops in and blinks out.
+		if (shout.age > 1 && Math.floor(shout.age * 10) % 2 === 1) continue;
+		const width = [...shout.text].reduce((w, char) => w + advance(char), 0) * 2;
+		// Centred over where it was shouted, inside the window.
+		let x = clamp(shout.x - width / 2, 1, yap.world.width - width - 1);
+		for (const char of shout.text) {
+			for (const [row, line] of glyph(char).entries())
+				for (const [i, cell] of [...line].entries())
+					if (cell === "#")
+						for (const [dx, dy] of [
+							[0, 0],
+							[1, 0],
+							[0, 1],
+							[1, 1],
+						] as const)
+							dot(x + i * 2 + dx, shout.y + row * 2 + dy, white, 1);
+			x += advance(char) * 2;
 		}
 	}
 };

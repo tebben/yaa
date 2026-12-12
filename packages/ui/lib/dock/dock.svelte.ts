@@ -67,6 +67,10 @@ type Direction = "left" | "right" | "above" | "below" | "within";
 
 export type DockDirection = "left" | "right" | "up" | "down";
 
+// A group of panels on screen: its box in the window, and the kind of the
+// panel in front.
+export type DockGroup = { rect: DOMRect; kind: string | undefined };
+
 const sides: Record<DockDirection, Direction> = {
 	left: "left",
 	right: "right",
@@ -173,8 +177,9 @@ export const createDock = ({
 	// whether the look added it: the view did not have it and gets back
 	// without it.
 	let peeked: { kind: string; added: boolean } | undefined;
-	// Where the groups are in the window, measured after each change.
-	let groupRects = $state.raw<readonly DOMRect[]>([]);
+	// Where the groups are in the window, with the kind of the panel in front
+	// of each, measured after each change.
+	let groups = $state.raw<readonly DockGroup[]>([]);
 	let api: DockviewApi | undefined;
 	// The grid's element, to tell whether focus is in the grid.
 	let root: HTMLElement | undefined;
@@ -844,10 +849,13 @@ export const createDock = ({
 			const measure = () => {
 				cancelAnimationFrame(measuring);
 				measuring = requestAnimationFrame(() => {
-					groupRects = dock.groups
+					groups = dock.groups
 						.filter(({ id }) => fullScreen === undefined || id === fullScreen)
-						.map((group) => group.element.getBoundingClientRect())
-						.filter(({ width, height }) => width > 0 && height > 0);
+						.map((group) => ({
+							rect: group.element.getBoundingClientRect(),
+							kind: group.activePanel?.api.component,
+						}))
+						.filter(({ rect }) => rect.width > 0 && rect.height > 0);
 				});
 			};
 			// dockview lays out a frame after its element changed, so for that
@@ -889,6 +897,7 @@ export const createDock = ({
 				});
 				const activePanel = group.api.onDidActivePanelChange(() => {
 					syncFolds(dock, false);
+					measure();
 				});
 				groupHeights.set(group.id, {
 					dispose() {
@@ -937,7 +946,7 @@ export const createDock = ({
 				activeChanges.dispose();
 				fullScreenChanges.dispose();
 				cancelAnimationFrame(measuring);
-				groupRects = [];
+				groups = [];
 				dock.dispose();
 				api = undefined;
 				root = undefined;
@@ -1026,10 +1035,11 @@ export const createDock = ({
 		get open(): readonly string[] {
 			return open;
 		},
-		// Where the groups of panels are in the window, only the full-screen one
-		// while there is one; empty while the grid is not on screen.
-		get groupRects(): readonly DOMRect[] {
-			return groupRects;
+		// Where the groups of panels are in the window, with the kind of the
+		// panel in front of each, only the full-screen one while there is one;
+		// empty while the grid is not on screen.
+		get groups(): readonly DockGroup[] {
+			return groups;
 		},
 		// The kind of the focused panel, for `panel.kind` in when conditions.
 		get activeKind() {
