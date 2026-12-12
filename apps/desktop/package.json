@@ -1,6 +1,6 @@
 {
 	"name": "@yaa/desktop",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"private": true,
 	"description": "The coding agent IDE you set up your way",
 	"homepage": "https://github.com/tebben/yaa",
