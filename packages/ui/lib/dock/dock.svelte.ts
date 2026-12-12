@@ -8,7 +8,7 @@ import {
 } from "dockview-core";
 import { type Component, tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
-import { SvelteMap, SvelteSet } from "svelte/reactivity";
+import { SvelteSet } from "svelte/reactivity";
 import { createFocusMemory } from "../focus/focus-memory.ts";
 import type { IconSource } from "../icon-source.ts";
 import {
@@ -16,14 +16,6 @@ import {
 	type DockColumn,
 	parseDockLayout,
 } from "./dock-layout.ts";
-import {
-	distributeSizes,
-	groupSizeIn,
-	restoreFoldedGrid,
-	type VerticalSibling,
-	verticalFoldSlots,
-	verticalSiblingsOf,
-} from "./folded-layout.ts";
 import { type GroupBox, planMove } from "./move-plan.ts";
 import { neighbour } from "./neighbour.ts";
 import { createPanelElements } from "./panel-elements.ts";
@@ -38,12 +30,6 @@ export type PanelFrame = {
 	handleClose(handler: () => boolean): () => void;
 	// Closes the panel, as the close command does without asking `handleClose`.
 	close(): void;
-	// Folds the panel to its header while true, whatever the user chose, as
-	// when it has nothing to show; false leaves folding to the user.
-	setFolded(folded: boolean): void;
-	// The line a folded panel's header shows after its title; undefined for
-	// none.
-	setSummary(text: string | undefined): void;
 };
 
 // What the grid passes a panel's component: the kind it renders, so one
@@ -80,11 +66,6 @@ const sides: Record<DockDirection, Direction> = {
 
 // How far one resize step moves an edge, as a share of the grid.
 const RESIZE_STEP = 0.05;
-// Default dockview group height bounds, restored when a folded panel unfolds.
-const DEFAULT_MIN_GROUP_HEIGHT = 100;
-const DEFAULT_MAX_GROUP_HEIGHT = Number.MAX_SAFE_INTEGER;
-// Fallback panel header height when measuring a hidden dock (`--spacing-panel-header`).
-const DEFAULT_HEADER_HEIGHT = 36;
 
 // A size token in pixels, as the element's styles set it; NaN without one.
 const lengthOf = (element: HTMLElement, token: string) =>
@@ -148,23 +129,6 @@ export const createDock = ({
 	const headerHosts = new Map<string, HTMLElement>();
 	const ownHeaders = new SvelteSet<string>();
 	const closeHandlers = new Map<string, () => boolean>();
-	// By panel id: the panels that fold themselves, the ones the user folded
-	// in the view on screen, which the view saves, and the lines their headers
-	// show folded. Then the panels folded now, which are only those stacked
-	// with a panel that is not, and those that could be.
-	const selfFolded = new Set<string>();
-	const userFolded = new SvelteSet<string>();
-	const summaries = new SvelteMap<string, string>();
-	const folded = new SvelteSet<string>();
-	const foldable = new SvelteSet<string>();
-	// The groups locked to their header's height, with their remembered
-	// unfolded height shares.
-	const foldedGroups = new Map<
-		string,
-		{ panelId: string; share: number; height: number }
-	>();
-	const rememberedShares = new Map<string, number>();
-	let syncingFolds = false;
 	// The open panels' kinds.
 	let open = $state.raw<readonly string[]>([]);
 	let activeKind = $state<string>();
@@ -261,39 +225,7 @@ export const createDock = ({
 			const panel = api?.getPanel(panelId);
 			if (panel !== undefined) close(panel);
 		},
-		setFolded(fold) {
-			if (selfFolded.has(panelId) === fold) return;
-			if (fold) selfFolded.add(panelId);
-			else selfFolded.delete(panelId);
-			if (api === undefined) return;
-			syncFolds(api, serialize(api) === written);
-		},
-		setSummary(text) {
-			if (text === undefined) summaries.delete(panelId);
-			else summaries.set(panelId, text);
-		},
 	});
-
-	const wantsFold = (panelId: string) =>
-		selfFolded.has(panelId) || userFolded.has(panelId);
-
-	// Folds the panel to its header or unfolds it, as the user asked; the
-	// view saves it. A panel that folds itself stays folded.
-	const setUserFold = (panelId: string, fold: boolean) => {
-		if (userFolded.has(panelId) === fold) return;
-		if (fold) userFolded.add(panelId);
-		else userFolded.delete(panelId);
-		if (api === undefined) return;
-		syncFolds(api, false);
-		commit();
-	};
-
-	const canFold = (panelId: string) =>
-		foldable.has(panelId) && !selfFolded.has(panelId);
-	// As the panel shows: one the user folded stays open while it is the last
-	// open panel of its column.
-	const toggleFold = (panelId: string) =>
-		setUserFold(panelId, !folded.has(panelId));
 
 	const add = (
 		dock: DockviewApi,
@@ -363,258 +295,7 @@ export const createDock = ({
 		}
 	};
 
-	const gapOf = () => {
-		if (root === undefined) return 0;
-		const value = lengthOf(root, "--spacing-panel-gap");
-		return Number.isFinite(value) ? value : 0;
-	};
-
-	const groupById = (dock: DockviewApi, id: string) =>
-		dock.groups.find((group) => group.id === id);
-
-	const headerHeightOf = (group: DockviewApi["groups"][number]) => {
-		const header = group.element.querySelector(
-			".dv-tabs-and-actions-container",
-		);
-		const measured = header instanceof HTMLElement ? header.offsetHeight : 0;
-		if (measured > 0) return measured;
-		if (root === undefined) return DEFAULT_HEADER_HEIGHT;
-		const token = lengthOf(root, "--spacing-panel-header");
-		return Number.isFinite(token) && token > 0 ? token : DEFAULT_HEADER_HEIGHT;
-	};
-
-	const setVerticalSiblings = (
-		dock: DockviewApi,
-		siblings: readonly VerticalSibling[],
-		targetTotal: number,
-	) => {
-		if (siblings.length < 2 || targetTotal <= 0) return;
-		const targets = distributeSizes(
-			siblings.map(({ size }) => size),
-			targetTotal,
-		);
-		for (let i = 0; i < siblings.length - 1; i++) {
-			const sibling = siblings[i];
-			const height = targets[i];
-			if (sibling !== undefined && height !== undefined) {
-				dock.getGroup(sibling.groupId)?.api.setSize({ height });
-			}
-		}
-	};
-
-	const restoredShares = (dock: DockviewApi) => {
-		const shares = new Map<string, number>();
-		for (const [groupId, { share }] of foldedGroups) shares.set(groupId, share);
-		if (fullScreen !== undefined) {
-			const panel = dock.getGroup(fullScreen)?.activePanel;
-			const share = panel ? rememberedShares.get(panel.id) : undefined;
-			if (share !== undefined) shares.set(fullScreen, share);
-		}
-		return shares;
-	};
-
-	// The layout as the view stores it: folded groups at their unfolded
-	// heights, with the panels the user folded that are still there.
-	const serialize = (dock: DockviewApi) => {
-		const raw = dock.toJSON();
-		const shares = restoredShares(dock);
-		const userFolds = [...userFolded].filter((id) => id in raw.panels).sort();
-		return JSON.stringify({
-			...raw,
-			grid:
-				shares.size === 0
-					? raw.grid
-					: { ...raw.grid, root: restoreFoldedGrid(raw.grid, shares) },
-			...(userFolds.length === 0 ? {} : { folded: userFolds }),
-		});
-	};
-
-	// The groups whose shown panel folds itself, which stay folded before one
-	// the user folded when a column has no other panel open.
-	const insistingGroups = (dock: DockviewApi) =>
-		new Set(
-			dock.groups
-				.filter(
-					({ activePanel }) => activePanel && selfFolded.has(activePanel.id),
-				)
-				.map(({ id }) => id),
-		);
-
-	// Which panels could fold: those whose group, folded too, would still be
-	// stacked with a group that is not.
-	const findFoldable = (dock: DockviewApi, wanted: ReadonlySet<string>) => {
-		const grid = dock.toJSON().grid;
-		const insisting = insistingGroups(dock);
-		const next = new Set<string>();
-		for (const group of dock.groups) {
-			const active = group.activePanel;
-			if (active === undefined) continue;
-			const slots = verticalFoldSlots(
-				grid,
-				new Set([...wanted, group.id]),
-				insisting,
-			);
-			if (slots.has(group.id)) next.add(active.id);
-		}
-		return next;
-	};
-
-	// Keeps a set in step with `next`, touching only what changed.
-	const replace = (set: SvelteSet<string>, next: ReadonlySet<string>) => {
-		for (const id of set) if (!next.has(id)) set.delete(id);
-		for (const id of next) set.add(id);
-	};
-
-	// Keeps dockview group height constraints in step with the panels that
-	// want to fold, locking only groups stacked vertically with a flexible
-	// sibling at their header's height, and restoring stored heights when a
-	// panel unfolds.
-	const syncFolds = (dock: DockviewApi, preserveWritten: boolean) => {
-		if (syncingFolds) return;
-		syncingFolds = true;
-		try {
-			const wanted = new Map<string, { panelId: string }>();
-			for (const group of dock.groups) {
-				const active = group.activePanel;
-				if (
-					active !== undefined &&
-					wantsFold(active.id) &&
-					!group.api.isMaximized()
-				) {
-					wanted.set(group.id, { panelId: active.id });
-				}
-			}
-			const insisting = insistingGroups(dock);
-
-			const initialSlots = verticalFoldSlots(
-				dock.toJSON().grid,
-				new Set(wanted.keys()),
-				insisting,
-			);
-
-			for (const [groupId, entry] of [...foldedGroups]) {
-				if (initialSlots.has(groupId)) continue;
-				foldedGroups.delete(groupId);
-				const group = dock.getGroup(groupId);
-				if (
-					!wantsFold(entry.panelId) ||
-					(group !== undefined && group.activePanel?.id !== entry.panelId)
-				) {
-					rememberedShares.delete(entry.panelId);
-				}
-				if (group === undefined) continue;
-				const before = verticalSiblingsOf(
-					dock.toJSON().grid,
-					groupId,
-					new Set(initialSlots.keys()),
-				);
-				group.api.setConstraints({
-					minimumHeight: DEFAULT_MIN_GROUP_HEIGHT,
-					maximumHeight: DEFAULT_MAX_GROUP_HEIGHT,
-				});
-				if (group.api.isMaximized()) continue;
-				if (before === undefined || before.siblings.length === 0) {
-					rememberedShares.delete(entry.panelId);
-					continue;
-				}
-				const maxHeight = Math.max(
-					DEFAULT_MIN_GROUP_HEIGHT,
-					before.total - before.siblings.length * DEFAULT_MIN_GROUP_HEIGHT,
-				);
-				const targetHeight = Math.min(
-					maxHeight,
-					Math.max(
-						DEFAULT_MIN_GROUP_HEIGHT,
-						Math.round(entry.share * before.total),
-					),
-				);
-				group.api.setSize({ height: targetHeight });
-				const after = verticalSiblingsOf(
-					dock.toJSON().grid,
-					groupId,
-					new Set(initialSlots.keys()),
-				);
-				if (after !== undefined) {
-					const remaining = after.siblings.reduce(
-						(sum, sibling) => sum + sibling.size,
-						0,
-					);
-					setVerticalSiblings(dock, before.siblings, remaining);
-				}
-			}
-
-			const slots = verticalFoldSlots(
-				dock.toJSON().grid,
-				new Set(wanted.keys()),
-				insisting,
-			);
-			const gap = gapOf();
-			for (const [groupId, slot] of slots) {
-				const want = wanted.get(groupId);
-				const group = groupById(dock, groupId);
-				if (want === undefined || group === undefined) continue;
-				const headerHeight = headerHeightOf(group);
-				const marginShare =
-					slot.visibleCount > 1
-						? (gap * (slot.visibleCount - 1)) / slot.visibleCount
-						: 0;
-				const targetHeight = Math.round(headerHeight + marginShare);
-				const existing = foldedGroups.get(groupId);
-				if (
-					existing !== undefined &&
-					existing.panelId === want.panelId &&
-					existing.height === targetHeight
-				) {
-					continue;
-				}
-				const remembered = rememberedShares.get(want.panelId);
-				const share =
-					existing !== undefined
-						? existing.share
-						: remembered !== undefined && group.panels.length === 1
-							? remembered
-							: slot.total > 0 && slot.size > 0 && slot.size < slot.total
-								? slot.size / slot.total
-								: (remembered ?? 0.35);
-				foldedGroups.set(groupId, {
-					panelId: want.panelId,
-					share,
-					height: targetHeight,
-				});
-				rememberedShares.set(want.panelId, share);
-				group.api.setConstraints({
-					minimumHeight: targetHeight,
-					maximumHeight: targetHeight,
-				});
-				const after = verticalSiblingsOf(
-					dock.toJSON().grid,
-					groupId,
-					new Set(slots.keys()),
-				);
-				if (after !== undefined) {
-					const remaining = after.siblings.reduce(
-						(sum, sibling) => sum + sibling.size,
-						0,
-					);
-					setVerticalSiblings(dock, slot.flexibleSiblings, remaining);
-				}
-			}
-
-			replace(
-				folded,
-				new Set(
-					[...slots.keys()].flatMap((groupId) => {
-						const want = wanted.get(groupId);
-						return want === undefined ? [] : [want.panelId];
-					}),
-				),
-			);
-			replace(foldable, findFoldable(dock, new Set(slots.keys())));
-			if (preserveWritten) written = serialize(dock);
-		} finally {
-			syncingFolds = false;
-		}
-	};
+	const serialize = (dock: DockviewApi) => JSON.stringify(dock.toJSON());
 
 	// Reports the view's layout when the grid on screen has changed it. A grid
 	// that is hidden has no size to report, and one with a panel full screen
@@ -639,11 +320,8 @@ export const createDock = ({
 		if (shown === undefined) return;
 		panels.parkAll();
 		peeked = undefined;
-		foldedGroups.clear();
-		rememberedShares.clear();
 		const { layout, columns } = shown;
 		const saved = layout === undefined ? undefined : parseDockLayout(layout);
-		replace(userFolded, new Set(saved?.folded));
 		if (saved !== undefined) dock.fromJSON(saved);
 		else if (columns.length === 0) dock.clear();
 		else {
@@ -652,7 +330,6 @@ export const createDock = ({
 			);
 		}
 		written = serialize(dock);
-		syncFolds(dock, true);
 		panels.fill();
 		sync(dock);
 	};
@@ -727,13 +404,10 @@ export const createDock = ({
 		const layout = parseDockLayout(serialize(api));
 		const { width, height } = panel.group.element.getBoundingClientRect();
 		if (layout === undefined || !width || !height) return;
-		const restoredHeight = foldedGroups.has(panel.group.id)
-			? (groupSizeIn(layout.grid, panel.group.id) ?? height)
-			: height;
 		return capturePlacement(
 			panel.id,
 			panel.group.id,
-			{ width, height: restoredHeight },
+			{ width, height },
 			layout,
 		);
 	};
@@ -886,19 +560,13 @@ export const createDock = ({
 			};
 			const watchGroup = (group: DockviewApi["groups"][number]) => {
 				if (groupHeights.has(group.id)) return;
-				// dockview's `hidden` still scrolls to what takes focus, which in
-				// a folded panel would push its content over its header.
-				group.element.style.overflow = "clip";
 				// No panel gets narrower than one whole tab.
 				group.api.setConstraints({ minimumWidth: panelMin });
 				setGroupHeight(group, group.api.height);
 				const dimensions = group.api.onDidDimensionsChange(({ height }) => {
 					setGroupHeight(group, height);
 				});
-				const activePanel = group.api.onDidActivePanelChange(() => {
-					syncFolds(dock, false);
-					measure();
-				});
+				const activePanel = group.api.onDidActivePanelChange(measure);
 				groupHeights.set(group.id, {
 					dispose() {
 						dimensions.dispose();
@@ -916,7 +584,6 @@ export const createDock = ({
 			const changes = dock.onDidLayoutChange(() => {
 				panels.fill();
 				sync(dock);
-				syncFolds(dock, false);
 				commit();
 				measure();
 			});
@@ -929,7 +596,6 @@ export const createDock = ({
 				({ group, isMaximized }) => {
 					fullScreen = isMaximized ? group.id : undefined;
 					if (!isMaximized) leaveFullScreen(dock);
-					syncFolds(dock, serialize(dock) === written);
 					measure();
 				},
 			);
@@ -941,7 +607,6 @@ export const createDock = ({
 					subscription.dispose();
 				}
 				groupHeights.clear();
-				foldedGroups.clear();
 				changes.dispose();
 				activeChanges.dispose();
 				fullScreenChanges.dispose();
@@ -1004,9 +669,6 @@ export const createDock = ({
 				headerHosts.delete(kind);
 				ownHeaders.delete(kind);
 				closeHandlers.delete(kind);
-				selfFolded.delete(kind);
-				summaries.delete(kind);
-				rememberedShares.delete(kind);
 			}
 		},
 		// Attached to what shows in place of an empty view's panels.
@@ -1050,7 +712,6 @@ export const createDock = ({
 		restyle() {
 			if (api !== undefined && root !== undefined) {
 				api.updateOptions({ theme: themeOf(root) });
-				syncFolds(api, serialize(api) === written);
 			}
 		},
 		// Moves focus into the active panel, as it was when focus left the grid.
@@ -1126,7 +787,6 @@ export const createDock = ({
 		resize(axis: "width" | "height", step: 1 | -1) {
 			const group = api?.activeGroup;
 			if (api === undefined || group === undefined) return;
-			if (axis === "height" && foldedGroups.has(group.id)) return;
 			const size = group.api[axis] + step * RESIZE_STEP * api[axis];
 			group.api.setSize(axis === "width" ? { width: size } : { height: size });
 		},
@@ -1202,19 +862,17 @@ export const createDock = ({
 			if (api === undefined) return;
 			const active = api.activePanel;
 			if (api.getPanel(kind) === undefined) addAtEdge(api, kind);
-			if (takeOver) setUserFold(kind, false);
 			const panel = api.getPanel(kind);
 			panel?.api.setActive();
 			if (!takeOver && active && active.group !== panel?.group) {
 				active.api.setActive();
 			}
 		},
-		// Brings the kind's panel into view, unfolded, and moves focus into it.
+		// Brings the kind's panel into view and moves focus into it.
 		goTo(kind: string) {
 			if (api === undefined) return;
 			const added = api.getPanel(kind) === undefined;
 			if (added) addAtEdge(api, kind);
-			setUserFold(kind, false);
 			enter(kind, added);
 		},
 		// Shows the kind's panel full screen for a look, the view's own or one
@@ -1225,26 +883,6 @@ export const createDock = ({
 		// Whether a panel is shown full screen for a look.
 		get peeking() {
 			return peeked !== undefined;
-		},
-		// Whether the panel is folded to its header now.
-		isFolded(panelId: string) {
-			return folded.has(panelId);
-		},
-		// Whether the user can fold or unfold the panel: it is stacked with a
-		// panel that stays unfolded, and does not fold itself.
-		canFold,
-		toggleFold,
-		canToggleActiveFold() {
-			const panel = api?.activePanel;
-			return panel !== undefined && canFold(panel.id);
-		},
-		toggleActiveFold() {
-			const panel = api?.activePanel;
-			if (panel !== undefined && canFold(panel.id)) toggleFold(panel.id);
-		},
-		// The line the panel's header shows while it is folded.
-		summaryOf(panelId: string) {
-			return summaries.get(panelId);
 		},
 		// Adds the kind's panel on a side of the focused one, taking half its
 		// room, and moves focus into it; one that is open only takes focus.

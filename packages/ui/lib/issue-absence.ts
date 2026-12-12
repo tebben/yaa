@@ -1,8 +1,5 @@
 import type { ConnectorErrorKind } from "@yaa/contracts/connectors";
-import {
-	type IssueTrackerMatch,
-	issueLabel,
-} from "@yaa/contracts/issue-tracker";
+import type { IssueTrackerMatch } from "@yaa/contracts/issue-tracker";
 
 // What of a cache entry says why there is nothing to show.
 type Entry = {
@@ -37,14 +34,4 @@ export const absenceOf = (
 			: { kind: "failed", problem: snapshot.error ?? "Failed" };
 	}
 	return { kind: "loading" };
-};
-
-// What a worktree's issue panel says in its header while folded: the issue's
-// key and title, or that the worktree has none, when the panel folds itself.
-export const issueSummary = (
-	absence: Absence | undefined,
-	issue: { key: string; title: string } | undefined,
-): string | undefined => {
-	if (absence?.kind === "no-issue") return "No issue linked";
-	return issue && `${issueLabel(issue.key)} · ${issue.title}`;
 };

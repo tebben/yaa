@@ -845,15 +845,6 @@ export type PanelContext = ViewContext & {
 	handleClose(handler: () => boolean): Disposable;
 	// Closes the panel, without asking `handleClose`.
 	close(): void;
-	// While true, folds the panel to its header when it is stacked with
-	// another, as when it has nothing to show, whatever the user chose; its
-	// freed height goes to the panels above and below it. False leaves
-	// folding to the user, who folds a stacked panel from its header.
-	setFolded(folded: boolean): void;
-	// The short line the header shows after the title while the panel is
-	// folded, such as "4 changes" or "#12 Draft · checks 4/4"; undefined for
-	// none.
-	setSummary(text: string | undefined): void;
 	// For a panel whose manifest entry has `opensFiles`: takes the files to
 	// open, the latest one asked for before it was there included.
 	// For a panel whose manifest says it shows terminals: takes the ones to

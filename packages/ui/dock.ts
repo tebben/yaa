@@ -21,17 +21,6 @@ export {
 	parseDockLayout,
 } from "./lib/dock/dock-layout.ts";
 export {
-	distributeSizes,
-	type FoldGrid,
-	type FoldGridNode,
-	groupSizeIn,
-	restoreFoldedGrid,
-	type VerticalFoldSlot,
-	type VerticalSibling,
-	verticalFoldSlots,
-	verticalSiblingsOf,
-} from "./lib/dock/folded-layout.ts";
-export {
 	type GroupBox,
 	type Move,
 	type Position,
