@@ -11,6 +11,10 @@ Each open question becomes a spike or a decision file in this folder. When one i
   - Whether a review keeps rounds (what was published when, and what the next review changed), or only the latest state with a published link per finding.
   - How much of the base diff `review_context` hands the agent itself, against the agent running `git diff` on its own, for agents that read slowly through tools.
 
+- **Knowledge base** (`docs/spec/16-knowledge-base.md`):
+  - The default local OCR model, from a bake-off of LightOnOCR-2, PaddleOCR-VL and Granite Docling V2 on English, Dutch and French pages in K2.
+  - How a pinned fact reaches each provider's new chats: the `yaa` MCP server's instructions, a resource, or the first prompt.
+
 ## Closed
 
 - ~~Licence~~: `0001-licence-mit.md`

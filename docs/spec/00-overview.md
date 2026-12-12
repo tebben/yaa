@@ -38,18 +38,24 @@ flowchart LR
   agents[Agent processes, one per chat session]
   ptys[PTYs, one per terminal]
   db[(SQLite)]
+  kb[Knowledge base process]
+  models[Model runtime, one per loaded model]
   main -->|forks, brokers ports| core
   main -->|forks| host
+  main -->|forks| kb
   renderer <-->|typed protocol| core
   core <-->|typed RPC| host
   core <-->|ACP over stdio| agents
   core <--> ptys
   core --> db
+  core <-->|typed protocol| kb
+  kb <--> models
 ```
 
 - **Renderer:** sends commands and renders events. It keeps no business state, so a reload or a second window sees the same state.
 - **Core:** owns state and the event bus. Plugin code runs in its own host process, so a crashing plugin does not stop the core or the agents.
-- **Agents and terminals:** core spawns, supervises and talks to every agent process and PTY, one agent per chat session, started in its worktree directory. A provider plugin supplies detection, spawn configuration and capability data, but never holds the process or the ACP connection. A plugin host crash therefore leaves running agents and terminals untouched. For a project on an SSH host they run on that host, started and supervised by core over its SSH connection (`02-worktrees.md`, SSH projects). Electron's main process only creates the window, forks the core and plugin host, hands out ports, and shows the system dialogs only it can open, such as the folder and file pickers, when the core asks.
+- **Agents and terminals:** core spawns, supervises and talks to every agent process and PTY, one agent per chat session, started in its worktree directory. A provider plugin supplies detection, spawn configuration and capability data, but never holds the process or the ACP connection. A plugin host crash therefore leaves running agents and terminals untouched. For a project on an SSH host they run on that host, started and supervised by core over its SSH connection (`02-worktrees.md`, SSH projects). Electron's main process only creates the window, forks the core, the plugin host and the knowledge base process, hands out ports, and shows the system dialogs only it can open, such as the folder and file pickers, when the core asks.
+- **Knowledge base:** a third process, which main forks when core's supervisor asks, runs the knowledge base engine and its model runtime. Core is its only client and checks every request against the caller's grant (`16-knowledge-base.md`).
 - **Contracts:** one typed protocol package shared by the UI, the core and the plugin API. Every message, plugin manifest and settings file has a runtime schema in this package, and the core validates input from the renderer, plugins and disk against it. TypeScript types are inferred from the schemas, so there is one definition per message.
 
 ### Transport (decided, see `docs/decisions/0018-core-transport-messageport.md`)

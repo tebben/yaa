@@ -27,5 +27,6 @@ Read this first, then the rule and spec files for the task; do not read every sp
 | spec/13-repo-conventions | repo layout, Svelte structure, AGENTS.md, testing |
 | spec/14-review | reviews with an agent: findings, the report, publishing |
 | spec/15-yap | Yap, the mascot: showing, playing, movement, look |
+| spec/16-knowledge-base | knowledge base: storage, ingest, search, spaces, facts, the Knowledge section |
 
 Milestones are in `docs/plan.md`.
