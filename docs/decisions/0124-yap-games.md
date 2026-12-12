@@ -12,4 +12,4 @@ Decision:
 - **Music and sounds are made as they play with WebAudio**, from pulse, triangle and noise voices, so nothing is sampled or licensed. N and V turn them off, and the choice is kept.
 - **Yap can wall slide and wall jump everywhere**, not only in the tower: at the window's sides too. The tower needs it, and it was planned anyway.
 
-Consequences: a game is a class with `update` and draw methods behind one `Game` type, listed in the catalog, so Drip and the other games of the plan's later Yap step can follow without changes to the arena. A game lists the forms it can be played as; Drip, the second game, is the drop's alone. The hall of fame across games comes with the menu's tabs per form.
+Consequences: a game is a class with `update` and draw methods behind one `Game` type, listed in the catalog, so Drip and the other games of the plan's later Yap step can follow without changes to the arena. A game lists the forms it can be played as; Drip, the second game, is the drop's alone.

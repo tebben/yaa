@@ -1,5 +1,5 @@
-// Yap's games over the whole window, the app dimmed behind: the menu, and a
-// game in its fixed field. Runs the game at 60 steps a second, reads the
+// Yap's games over the whole window, the app dimmed behind: the menu with
+// its live portraits, the hall of fame, and a game in its fixed field. Runs the game at 60 steps a second, reads the
 // keys while it has focus, keeps the boards and the sound choices in the
 // plugin's storage, and plays the music and sounds.
 import type { SceneContext } from "@yaa/plugin-api/ui";
@@ -10,11 +10,19 @@ import { keyDown, keyUp, pad, plays, take } from "../keys.ts";
 import { mix, type Rgb } from "../math.ts";
 import { createRenderer, type Renderer } from "../renderer.svelte.ts";
 import { readTones, type Tones } from "../tones.svelte.ts";
-import { GAMES, type GameInfo } from "./catalog.svelte.ts";
+import { type GameInfo, gamesOf, TABS, type Tab } from "./catalog.svelte.ts";
 import { FIELD_H, FIELD_W, SHAFT_W } from "./field.ts";
 import type { Game } from "./game.svelte.ts";
 import { drawHud } from "./hud.svelte.ts";
-import { drawMenu, MENU_H, MENU_W } from "./menu.svelte.ts";
+import {
+	drawHall,
+	drawMenu,
+	MENU_H,
+	MENU_W,
+	type MenuView,
+	portraitAt,
+} from "./menu.svelte.ts";
+import { createPortraits } from "./portraits.svelte.ts";
 import {
 	addRun,
 	type Boards,
@@ -73,12 +81,20 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 		light: undefined,
 	};
 	let renderer: Renderer | undefined;
+	const portraits = createPortraits();
+	// The menu as last drawn, under the live portraits.
+	const base = context(document.createElement("canvas"));
+	base.canvas.width = MENU_W;
+	base.canvas.height = MENU_H;
 	let tones: Tones | undefined;
 	let glow: Rgb = [0, 0, 0];
 	let boards: Boards = {};
+	let tab: Tab = "drop";
 	let pick = 0;
 	let form: FormId = "drop";
+	// The game under way, and which it is.
 	let game: Game | undefined;
+	let playing: GameInfo | undefined;
 	let paused = false;
 	let saved = false;
 	let place: number | undefined;
@@ -88,28 +104,34 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 	let previous = 0;
 	let carry = 0;
 
-	let screen = $state<"menu" | "game">("menu");
+	let screen = $state<"menu" | "hall" | "game">("menu");
 	let peek = $state(false);
 	let blink = $state(false);
 	let layout = $state({ menu: 0, field: 0 });
 
-	const info = (): GameInfo => {
-		const found = GAMES[pick];
-		if (found === undefined) throw new Error(`No game ${pick}`);
-		return found;
+	// The picked game, if the tab has any.
+	const info = (): GameInfo | undefined => gamesOf(tab)[pick];
+
+	// The form a game is played as: the one chosen, if it can be.
+	const played = (chosen: GameInfo): FormId =>
+		chosen.forms.includes(form) ? form : (chosen.forms[0] ?? form);
+
+	// Chooses the picked game's next form.
+	const turn = () => {
+		const chosen = info();
+		if (chosen === undefined) return;
+		const { forms } = chosen;
+		form = forms[(forms.indexOf(played(chosen)) + 1) % forms.length] ?? form;
 	};
 
-	// The form the picked game is played as: the one chosen, if it can be.
-	const played = (): FormId => {
-		const { forms } = info();
-		return forms.includes(form) ? form : (forms[0] ?? form);
+	const moveTab = (step: 1 | -1) => {
+		tab = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length] ?? tab;
+		pick = 0;
 	};
 
-	// Chooses the picked game's next or previous form.
-	const turn = (step: 1 | -1) => {
-		const { forms } = info();
-		const at = forms.indexOf(played());
-		form = forms[(at + step + forms.length) % forms.length] ?? form;
+	const movePick = (step: 1 | -1) => {
+		const count = gamesOf(tab).length;
+		if (count > 0) pick = (pick + step + count) % count;
 	};
 
 	const fit = () => {
@@ -139,9 +161,12 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 		sound.setMusic(undefined);
 	};
 
-	const start = () => {
-		const chosen = info();
-		game = chosen.start(1000 + Math.floor(Math.random() * 90000), played());
+	const start = (chosen: GameInfo) => {
+		playing = chosen;
+		game = chosen.start(
+			1000 + Math.floor(Math.random() * 90000),
+			played(chosen),
+		);
 		screen = "game";
 		paused = false;
 		peek = false;
@@ -154,8 +179,7 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 		sound.setMusic(chosen.song);
 	};
 
-	const save = (ended: Game) => {
-		const id = info().id;
+	const save = (ended: Game, id: string) => {
 		const run: Entry = {
 			score: ended.score,
 			detail: ended.detail(),
@@ -172,23 +196,14 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 	};
 
 	const draw = () => {
-		if (screen === "menu") {
-			if (!menuDirty || canvases.menu === undefined) return;
-			menuDirty = false;
-			drawMenu(canvases.menu, {
-				games: GAMES,
-				pick,
-				form: played(),
-				board: board(boards, info().id),
-				fresh,
-				music: sound.music,
-				effects: sound.effects,
-				now: new Date(),
-			});
+		if (screen !== "game") {
+			drawMenus();
 			return;
 		}
 		const current = game;
-		if (current === undefined || tones === undefined) return;
+		const chosen = playing;
+		if (current === undefined || chosen === undefined || tones === undefined)
+			return;
 		if (canvases.world !== undefined) current.drawWorld(canvases.world);
 		if (canvases.glow !== undefined) current.drawGlow(canvases.glow);
 		glow = mix(glow, tones[current.yap.mood], 1 - Math.exp(-6 * STEP));
@@ -201,8 +216,8 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 		if (blinking !== blink) blink = blinking;
 		if (canvases.hud !== undefined) {
 			drawHud(canvases.hud, current, {
-				title: info().title,
-				best: board(boards, info().id)[0]?.score,
+				title: chosen.title,
+				best: board(boards, chosen.id)[0]?.score,
 				paused,
 				peek,
 				music: sound.music,
@@ -220,17 +235,53 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 		);
 		previous = now;
 		const current = game;
+		const chosen = playing;
 		while (carry >= STEP) {
 			carry -= STEP;
-			if (screen !== "game" || current === undefined || paused || peek)
+			if (screen === "menu") portraits.update(STEP);
+			if (
+				screen !== "game" ||
+				current === undefined ||
+				chosen === undefined ||
+				paused ||
+				peek
+			)
 				continue;
 			current.update(STEP, take(keys), (effect) => sound.play(effect));
 			if (current.state === "over" && !saved) {
 				saved = true;
-				save(current);
+				save(current, chosen.id);
 			}
 		}
 		draw();
+	};
+
+	// The menu or the hall of fame: drawn again only when something changed,
+	// with the menu's live portraits over it every frame.
+	const drawMenus = () => {
+		const c = canvases.menu;
+		if (c === undefined || tones === undefined) return;
+		if (menuDirty) {
+			menuDirty = false;
+			const chosen = info();
+			const view: MenuView = {
+				tab,
+				pick,
+				form: chosen === undefined ? form : played(chosen),
+				boards,
+				fresh,
+				music: sound.music,
+				effects: sound.effects,
+				now: new Date(),
+			};
+			if (screen === "hall") drawHall(base, view);
+			else drawMenu(base, view);
+		}
+		c.clearRect(0, 0, MENU_W, MENU_H);
+		c.drawImage(base.canvas, 0, 0);
+		if (screen !== "menu") return;
+		for (const each of TABS)
+			portraits.draw(c, each, ...portraitAt(each), tones);
 	};
 
 	const startRenderer = () => {
@@ -262,16 +313,23 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 		menuDirty = true;
 	};
 
+	const hallKey = (code: string) => {
+		if (code === "KeyH" || code === "KeyM") {
+			screen = "menu";
+			menuDirty = true;
+			sound.play("move");
+		} else if (code === "Escape" || code === "KeyG") {
+			close();
+		}
+	};
+
 	const menuKey = (code: string) => {
 		const moves: Readonly<Record<string, () => void>> = {
-			ArrowUp: () => {
-				pick = (pick + GAMES.length - 1) % GAMES.length;
-			},
-			ArrowDown: () => {
-				pick = (pick + 1) % GAMES.length;
-			},
-			ArrowLeft: () => turn(-1),
-			ArrowRight: () => turn(1),
+			ArrowUp: () => movePick(-1),
+			ArrowDown: () => movePick(1),
+			ArrowLeft: () => moveTab(-1),
+			ArrowRight: () => moveTab(1),
+			KeyF: turn,
 		};
 		const aliases: Readonly<Record<string, string>> = {
 			KeyW: "ArrowUp",
@@ -285,15 +343,21 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 			fresh = undefined;
 			menuDirty = true;
 			sound.play("move");
-		} else if (code === "Enter" || code === "Space") {
+		} else if (code === "KeyH") {
+			screen = "hall";
+			menuDirty = true;
 			sound.play("select");
-			start();
+		} else if (code === "Enter" || code === "Space") {
+			const chosen = info();
+			if (chosen === undefined) return;
+			sound.play("select");
+			start(chosen);
 		} else if (code === "Escape" || code === "KeyG") {
 			close();
 		}
 	};
 
-	const gameKey = (code: string, current: Game) => {
+	const gameKey = (code: string, current: Game, chosen: GameInfo) => {
 		if (code === "Tab") {
 			peek = !peek;
 			return;
@@ -301,14 +365,14 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 		if (peek) return;
 		if (current.state === "over") {
 			if (current.overFor < 0.9) return;
-			if (code === "Enter" || code === "Space") start();
+			if (code === "Enter" || code === "Space") start(chosen);
 			else if (code === "KeyM") showMenu();
 			else if (code === "Escape") close();
 			return;
 		}
 		if (paused) {
 			if (code === "Escape" || code === "Enter") paused = false;
-			else if (code === "KeyR") start();
+			else if (code === "KeyR") start(chosen);
 			else if (code === "KeyM") showMenu();
 			else if (code === "KeyQ") close();
 			return;
@@ -330,8 +394,11 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 			return;
 		}
 		const current = game;
-		if (screen === "menu" || current === undefined) menuKey(code);
-		else gameKey(code, current);
+		const chosen = playing;
+		if (screen === "hall") hallKey(code);
+		else if (screen === "menu" || current === undefined || chosen === undefined)
+			menuKey(code);
+		else gameKey(code, current, chosen);
 	};
 
 	// Leaving the arena for the app pauses a game under way.

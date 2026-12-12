@@ -27,7 +27,7 @@ $effect(() => arena.dispose);
 >
 	<canvas
 		class="menu"
-		hidden={arena.screen !== "menu"}
+		hidden={arena.screen === "game"}
 		style:width="{MENU_W * arena.layout.menu}px"
 		style:height="{MENU_H * arena.layout.menu}px"
 		{@attach arena.menu}

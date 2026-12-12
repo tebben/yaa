@@ -71,3 +71,21 @@ export const FORM_NAMES: Readonly<Record<FormId, string>> = {
 	viking: "Viking",
 	dino: "Dino",
 };
+
+// The menu's tabs: a form's own games, and those any form can play.
+export type Tab = FormId | "any";
+
+export const TABS: readonly Tab[] = [...FORM_ORDER, "any"];
+
+export const TAB_NAMES: Readonly<Record<Tab, string>> = {
+	...FORM_NAMES,
+	any: "Any form",
+};
+
+export const tabOf = (game: GameInfo): Tab => {
+	const [only] = game.forms;
+	return game.forms.length === 1 && only !== undefined ? only : "any";
+};
+
+export const gamesOf = (tab: Tab) =>
+	GAMES.filter((game) => tabOf(game) === tab);
