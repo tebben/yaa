@@ -94,6 +94,12 @@
 								{ "value": "hyper", "label": "Hyper" },
 								{ "value": "gremlin", "label": "Gremlin" }
 							]
+						},
+						"mascot.decorations": {
+							"type": "boolean",
+							"title": "Decorations",
+							"description": "Let things that fit Yap's form grow on the panels' tops: goo and drips, grass and ferns, or snow and icicles.",
+							"default": true
 						}
 					}
 				}

@@ -17,6 +17,7 @@ The plugin's page in the settings screen:
 - Size: Small, Normal, Large or Huge, 3, 4, 5 or 6 CSS pixels to an art pixel.
 - Glow: 0 to 150% of the designed brightness of the bloom and the pool of light.
 - Activity, how busy Yap keeps itself on its own: Couch potato, Chill (the default), Curious, Hyper or Gremlin. A busier Yap rests less and for shorter, gets the zoomies more often and plays more idle animations; a couch potato still gets them now and then, and naps soonest.
+- Decorations: on (the default) or off, whether things that fit Yap's form grow on the panels' tops.
 
 ### Movement
 - Yap moves in whole art pixels (the Size setting's CSS pixels, rounded to whole device pixels), at a fixed 60 steps a second, so control is exact: it stops exactly at the window's sides and on surfaces.
@@ -39,6 +40,7 @@ The plugin's page in the settings screen:
 - The tip, the eyes and the scarf glow in the mood's tone from the theme (`--color-tone-*`), with a bloom and a soft pool of light on what is behind; the tip glows brightest. The body's own colours are the plugin's art palette.
 - Speech shows in a bubble above Yap, typed out, at most about 220 CSS pixels wide, with a tail pointing at Yap. It stays inside the window: it slides along the sides, and goes below Yap where there is no room above. It lasts 1.4 seconds plus 0.07 a character, between 2.6 and 6 seconds.
 - Only the part of the window that changed is drawn again, and nothing when a frame looks the same as the last.
+- Decorations in the form's theme sit on every panel's top, in art pixels: for the drop, a layer of goo with drips that grow, let go and start again, blobs and rising bubbles in the glow's tone; for the dino, grass and tufts that sway, ferns, bones, mushrooms and moss hanging over the edge; for the viking, snow, icicles that now and then let a drop go, rune stones whose rune glows, little pines, and snow drifting down over the window. When Yap changes form they grow out from where it stands, 160 pixels a second either way. A slam on a panel makes what lies on it hop, more the nearer it is. They are drawn on their own canvas under Yap, every frame, and stay where they are on a panel while other panels move.
 
 ### Games
 Choices and rejected options: `docs/decisions/0124-yap-games.md`.
