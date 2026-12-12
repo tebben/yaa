@@ -196,7 +196,7 @@ export const createCoreServer = ({
 			}),
 			...createConnectorRequests(connectors),
 			...createNewIssueRequests(newIssues, generate),
-			...createKbRequests(knowledge),
+			...createKbRequests(knowledge, pick),
 			"logs.recent": () => recentLogs.list(),
 			"logs.write": ({ level, message }) => {
 				rendererLog[level](message);

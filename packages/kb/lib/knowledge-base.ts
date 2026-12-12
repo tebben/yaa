@@ -83,16 +83,20 @@ export const openKnowledgeBase = ({
 	sources.start();
 	work();
 
-	const addFile = async (space: string, path: string): Promise<number> => {
-		const kind = kindOf(path);
-		if (kind === undefined) {
-			throw new Error(`No extractor for ${basename(path)} yet`);
-		}
-		const bytes = await readFile(path);
+	// A file copied in by hand: from a path, or dropped without one.
+	const addBytes = (
+		space: string,
+		name: string,
+		path: string | null,
+		bytes: Uint8Array,
+	): number => {
+		const kind = kindOf(name);
+		if (kind === undefined) throw new Error(`No extractor for ${name} yet`);
 		const id = documents.add({
 			space,
 			source: null,
-			title: basename(path),
+			title: name,
+			named: false,
 			kind,
 			sourceUri: path,
 			hash: blobs.put(bytes),
@@ -150,10 +154,19 @@ export const openKnowledgeBase = ({
 		async ingestFiles(space: string, paths: readonly string[]) {
 			requireSpace(space);
 			const ids: number[] = [];
-			for (const path of paths) ids.push(await addFile(space, path));
+			for (const path of paths) {
+				ids.push(addBytes(space, basename(path), path, await readFile(path)));
+			}
 			changed("documents");
 			work();
 			return ids;
+		},
+		ingestBytes(space: string, name: string, bytes: Uint8Array): number {
+			requireSpace(space);
+			const id = addBytes(space, name, null, bytes);
+			changed("documents");
+			work();
+			return id;
 		},
 		ingestText(space: string, title: string, text: string): number {
 			requireSpace(space);
@@ -162,6 +175,7 @@ export const openKnowledgeBase = ({
 				space,
 				source: null,
 				title,
+				named: true,
 				kind: "text",
 				sourceUri: null,
 				hash: blobs.put(bytes),

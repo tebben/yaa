@@ -6,7 +6,7 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 Before M0, M0, M1, M2, M3 and M4 are done. M5 is under way: reviews and notifications are built; workflows remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
-Next: M5's workflow engine. SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 10 are done. The knowledge base is a track of its own: its K0 spike is done. The Pi provider was brought forward from Later (`docs/decisions/0125-pi-adapter-bundled.md`). Real agents (Claude Code, Copilot, Antigravity, Pi) are not yet tried on a host, only the fake agent.
+Next: M5's workflow engine. SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 10 are done. The knowledge base is a track of its own: K0 and K1 steps 2, 3, 5 and 6 are done; step 4, embeddings, is next. The Pi provider was brought forward from Later (`docs/decisions/0125-pi-adapter-bundled.md`). Real agents (Claude Code, Copilot, Antigravity, Pi) are not yet tried on a host, only the fake agent.
 
 ## Before M0: repo foundation (done)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -167,13 +167,13 @@ Exit: Yap is shown, played and hidden from the keyboard alone, reacts to a commi
 ## Knowledge base
 A local knowledge base that agents, plugins and later bots search, with a Knowledge section in the left rail (`docs/spec/16-knowledge-base.md`, `docs/decisions/0131-knowledge-base.md`), built beside the milestones at the user's request. Each step is a slice the user can use the day it lands.
 
-Build order, one pull request each unless a step says otherwise:
+Build order, one pull request each unless a step says otherwise. Steps 2, 3, 5 and 6 landed in one pull request, before step 4, so keyword search is usable while the model runtime is built:
 1. K0 spike (done, `docs/decisions/0132-kb-spike.md`; the embedding figures move to step 4), half a day, a decision file only: `node:sqlite` in Electron loads sqlite-vec and has FTS5; `llama-server` with Qwen3-Embedding-0.6B on CPU (chunks per second, memory, download size); pdf.js text with positions in the KB process on real PDFs.
-2. K1: `@yaa/kb` with storage, the job queue and the API; the KB process under core's supervisor with its protocol in `contracts`; the demo project's documents and facts (`apps/desktop/demo/`).
-3. K1: extractors for Markdown, text, HTML and PDF with a text layer; structure-aware chunking; folder sources in Once and Watch; keyword search.
+2. K1 (done): `@yaa/kb` with storage, the job queue and the API; the KB process under core's supervisor with its protocol in `contracts`; the demo project's documents and facts (`apps/desktop/demo/`).
+3. K1 (done): extractors for Markdown, text, HTML and PDF with a text layer; structure-aware chunking; folder sources in Once and Watch; keyword search.
 4. K1: the model runtime with downloads from pinned revisions; embeddings; hybrid search with citations.
-5. K1: spaces (Personal, Work, one per project), grants, facts with the inbox; `kb_search`, `kb_get` and `kb_remember` on the `yaa` MCP server; pinned facts checked per provider.
-6. K1: a mockup of the Knowledge section, then the section at a basic level: search, facts and the inbox, spaces with their documents, a document's content and details, adding a folder or dropping files, delete, and Activity.
+5. K1 (done, apart from checking pinned facts with each real provider, which waits for them to run on a host): spaces (Personal, Work, one per project), grants, facts with the inbox; `kb_search`, `kb_get` and `kb_remember` on the `yaa` MCP server; pinned facts checked per provider.
+6. K1 (done): a mockup of the Knowledge section, then the section at a basic level: search, facts and the inbox, spaces with their documents, a document's content and details, adding a folder or dropping files, delete, and Activity.
 7. K2: the OCR bake-off on English, Dutch and French pages and the chosen engines, agent OCR in spaces that allow agents; enrichment; filters; the reranker; the rest of the Knowledge section (Models, space settings, the score toggle, chunks and history).
 8. K3: the plugin API's `kb` namespace, plugin spaces, and contribution points for sources, extractors and OCR engines; issues and change request discussions as a source; `kb.*` events and workflow steps.
 9. K4: the `yaa-kb` CLI and MCP server, the background service, bots with the untrusted-input rule, and mail and Microsoft 365 sources.

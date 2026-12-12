@@ -20,6 +20,8 @@ import { defineProtocol } from "./lib/define.ts";
 import { logRecord } from "./log.ts";
 
 const done = z.object({});
+// About 64 MB of file.
+const MAX_UPLOAD_BASE64 = 90_000_000;
 const byId = z.object({ id: z.number().int() });
 
 // What the user may ask of the knowledge base: the Knowledge section sends
@@ -66,6 +68,15 @@ export const kbRequests = {
 	"kb.ingest.files": {
 		params: z.object({ space: z.string(), paths: z.array(z.string()) }),
 		result: z.object({ documents: z.array(z.number().int()) }),
+	},
+	// A file dropped on the Knowledge section, its bytes in base64.
+	"kb.ingest.bytes": {
+		params: z.object({
+			space: z.string(),
+			name: z.string().min(1),
+			base64: z.string().max(MAX_UPLOAD_BASE64),
+		}),
+		result: z.object({ document: z.number().int() }),
 	},
 	"kb.ingest.text": {
 		params: z.object({
@@ -152,10 +163,24 @@ export const kbProtocol = defineProtocol({
 
 export type KbProtocol = typeof kbProtocol;
 
+// What core adds for the Knowledge section: the system's pickers, which only
+// main can show, before ingesting what was picked.
+export const kbPickRequests = {
+	"kb.pickFiles": {
+		params: z.object({ space: z.string() }),
+		result: z.object({ documents: z.array(z.number().int()) }),
+	},
+	// Adds the folder picked as a source; null when the picker was cancelled.
+	"kb.pickFolder": {
+		params: z.object({ space: z.string(), mode: syncMode }),
+		result: z.object({ source: kbSource.nullable() }),
+	},
+} as const;
+
 // The part of core's protocol the Knowledge section speaks, which the plugin
 // API's `kb` namespace exposes.
 export const kbUserProtocol = defineProtocol({
-	requests: kbRequests,
+	requests: { ...kbRequests, ...kbPickRequests },
 	events: kbEvents,
 });
 

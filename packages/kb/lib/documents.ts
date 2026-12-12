@@ -66,6 +66,8 @@ export type NewDocument = {
 	space: string;
 	source: number | null;
 	title: string;
+	// Whether the user gave the title; a file's name is not that.
+	named: boolean;
 	kind: DocumentKind;
 	sourceUri: string | null;
 	hash: string;
@@ -120,13 +122,14 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			const { id } = idRow.parse(
 				db
 					.prepare(
-						`INSERT INTO documents (space, source, title, kind, source_uri, hash, bytes, changed_at, added_at)
-						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+						`INSERT INTO documents (space, source, title, named, kind, source_uri, hash, bytes, changed_at, added_at)
+						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 					)
 					.get(
 						document.space,
 						document.source,
 						document.title,
+						document.named ? 1 : 0,
 						document.kind,
 						document.sourceUri,
 						document.hash,
@@ -156,7 +159,8 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 		) {
 			inTransaction(db, () => {
 				db.prepare(
-					`UPDATE documents SET title = coalesce(?, title), pages = ?, author = ?,
+					`UPDATE documents SET title = CASE WHEN named THEN title ELSE coalesce(?, title) END,
+					pages = ?, author = ?,
 					date = coalesce(date, ?) WHERE id = ?`,
 				).run(found.title, found.pages, found.author, found.date, id);
 				db.prepare("DELETE FROM blocks WHERE document = ?").run(id);
@@ -179,10 +183,9 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 		update(patch: DocumentPatch) {
 			inTransaction(db, () => {
 				if (patch.title !== undefined) {
-					db.prepare("UPDATE documents SET title = ? WHERE id = ?").run(
-						patch.title,
-						patch.id,
-					);
+					db.prepare(
+						"UPDATE documents SET title = ?, named = 1 WHERE id = ?",
+					).run(patch.title, patch.id);
 				}
 				if (patch.date !== undefined) {
 					db.prepare("UPDATE documents SET date = ? WHERE id = ?").run(

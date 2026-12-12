@@ -21,6 +21,8 @@ export const migrations: Migrations = [
 		space TEXT NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
 		source INTEGER REFERENCES sources (id) ON DELETE SET NULL,
 		title TEXT NOT NULL,
+		-- 1 once the user named it: extraction then keeps the title.
+		named INTEGER NOT NULL DEFAULT 0,
 		kind TEXT NOT NULL,
 		source_uri TEXT,
 		hash TEXT NOT NULL,

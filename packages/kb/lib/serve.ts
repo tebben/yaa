@@ -67,6 +67,13 @@ export const serveKnowledgeBase = (port: Port) => {
 			"kb.ingest.files": async ({ space, paths }) => ({
 				documents: await opened().ingestFiles(space, paths),
 			}),
+			"kb.ingest.bytes": ({ space, name, base64 }) => ({
+				document: opened().ingestBytes(
+					space,
+					name,
+					Buffer.from(base64, "base64"),
+				),
+			}),
 			"kb.ingest.text": ({ space, title, text }) => ({
 				document: opened().ingestText(space, title, text),
 			}),

@@ -39,11 +39,11 @@ const BLOCK_TAGS: Record<string, Block["type"]> = {
 const TAG = /<(\/?)([a-z][a-z0-9]*)\b[^>]*>/gi;
 
 // HTML by its tags, without a DOM: headings, paragraphs, list items, code
-// and table rows. Scripts, styles and comments are left out.
+// and table rows. Scripts, styles, comments and the doctype are left out.
 export const extractHtml = (source: string): Extracted => {
 	const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(source)?.[1];
 	const body = source
-		.replace(/<!--[\s\S]*?-->/g, "")
+		.replace(/<!--[\s\S]*?-->|<![a-z][^>]*>|<\?[\s\S]*?\?>/gi, "")
 		.replace(/<(script|style|noscript|head|template)\b[\s\S]*?<\/\1>/gi, "");
 	const blocks: Block[] = [];
 	let type: Block["type"] = "paragraph";

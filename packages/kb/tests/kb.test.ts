@@ -44,9 +44,9 @@ describe("extractMarkdown", () => {
 });
 
 describe("extractHtml", () => {
-	it("keeps the structure and leaves out scripts", () => {
+	it("keeps the structure and leaves out the doctype and scripts", () => {
 		const { blocks, title } = extractHtml(
-			"<html><head><title>Freeze &amp; rules</title><script>x()</script></head><body><h2>Dates</h2><p>No deploys</p><table><tr><td>Mon</td><td>9</td></tr></table></body></html>",
+			"<!doctype html><html><head><title>Freeze &amp; rules</title><script>x()</script></head><body><h2>Dates</h2><p>No deploys</p><table><tr><td>Mon</td><td>9</td></tr></table></body></html>",
 		);
 		expect(title).toBe("Freeze & rules");
 		expect(blocks).toEqual([
@@ -133,7 +133,7 @@ describe("openKnowledgeBase", () => {
 		});
 	};
 
-	it("ingests a file and finds it by keyword, with its heading path, in the spaces asked", async () => {
+	it("ingests a file and finds it by keyword, with its heading path, in the spaces asked, and keeps a title the user gave", async () => {
 		const kb = open();
 		const file = join(dir, "handbook.md");
 		writeFileSync(
@@ -150,7 +150,10 @@ describe("openKnowledgeBase", () => {
 		expect(hit?.document.title).toBe("Releases");
 		expect(hit?.headingPath).toEqual(["Releases", "Production"]);
 		expect(kb.search({ query: "cafe", spaces: ["work"] }).passages).toEqual([]);
-		expect(kb.search({ query: "cafe" }).passages).toHaveLength(1);
+		const pasted = kb.search({ query: "cafe" }).passages;
+		expect(pasted.map((passage) => passage.document.title)).toEqual([
+			"Café notes",
+		]);
 		expect(kb.document(hit?.document.id ?? 0).document.status).toBe("ready");
 		kb.close();
 	});

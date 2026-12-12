@@ -1,0 +1,171 @@
+import {
+	type AppliesTo,
+	FACT_MAX_LENGTH,
+	type Fact,
+	type FactInput,
+	type Marked,
+} from "@yaa/contracts/kb";
+
+export type Segment = { text: string; marked: boolean };
+
+// A marked text as runs to draw, the matched ones lit.
+export const segments = ({ text, marks }: Marked): Segment[] => {
+	const out: Segment[] = [];
+	let at = 0;
+	for (const [from, to] of [...marks].sort((a, b) => a[0] - b[0])) {
+		if (from < at) continue;
+		if (from > at) out.push({ text: text.slice(at, from), marked: false });
+		out.push({ text: text.slice(from, to), marked: true });
+		at = to;
+	}
+	if (at < text.length) out.push({ text: text.slice(at), marked: false });
+	return out;
+};
+
+const MONTHS = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+];
+
+// A document's date as a result shows it: the day this year, the month
+// before.
+export const shortDate = (at: number | null, now: number): string => {
+	if (at === null) return "";
+	const date = new Date(at);
+	const month = MONTHS[date.getMonth()] ?? "";
+	return date.getFullYear() === new Date(now).getFullYear()
+		? `${month} ${date.getDate()}`
+		: `${month} ${date.getFullYear()}`;
+};
+
+export const pageLabel = (from: number | null, to: number | null): string =>
+	from === null
+		? ""
+		: to === null || to === from
+			? `Page ${from}`
+			: `Pages ${from}–${to}`;
+
+export const byteSize = (bytes: number): string =>
+	bytes < 1024
+		? `${bytes} B`
+		: bytes < 1024 * 1024
+			? `${Math.round(bytes / 1024)} KB`
+			: `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+export const count = (n: number, one: string, many: string) =>
+	`${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+
+// A date field's text as a time: yyyy-mm-dd, or empty for none; undefined
+// when it is neither.
+export const parseDay = (text: string): number | null | undefined => {
+	const trimmed = text.trim();
+	if (trimmed === "") return null;
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (match === null) return undefined;
+	const at = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+	return Number.isNaN(at) ? undefined : at;
+};
+
+export const dayText = (at: number | null): string =>
+	at === null ? "" : new Date(at).toISOString().slice(0, 10);
+
+// Tags typed as one line, split at commas and spaces, without repeats.
+export const parseTags = (text: string): string[] => [
+	...new Set(
+		text
+			.split(/[\s,]+/)
+			.map((tag) => tag.replace(/^#/, "").trim())
+			.filter((tag) => tag !== ""),
+	),
+];
+
+// What a fact applies to, in a few words, its projects by name.
+export const appliesText = (
+	{ projects, paths, keywords }: AppliesTo,
+	projectName: (id: string) => string,
+): string => {
+	const parts = [...projects.map(projectName), ...paths, ...keywords];
+	return parts.length === 0 ? "all chats in its space" : parts.join(", ");
+};
+
+// The facts grouped by space, in the order the spaces are listed.
+export const bySpace = (
+	facts: readonly Fact[],
+	spaces: readonly string[],
+): { space: string; facts: Fact[] }[] =>
+	spaces
+		.map((space) => ({
+			space,
+			facts: facts.filter((fact) => fact.space === space),
+		}))
+		.filter((group) => group.facts.length > 0);
+
+// A line of words typed in a field, as a list: split at commas.
+export const splitList = (text: string): string[] =>
+	text
+		.split(",")
+		.map((part) => part.trim())
+		.filter((part) => part !== "");
+
+// A fact editor's fields as typed.
+export type FactFields = {
+	space: string;
+	title: string;
+	body: string;
+	tags: string;
+	projects: readonly string[];
+	paths: string;
+	keywords: string;
+	reviewAt: string;
+};
+
+export const factFields = (
+	fact: Fact | undefined,
+	space: string,
+): FactFields => ({
+	space: fact?.space ?? space,
+	title: fact?.title ?? "",
+	body: fact?.body ?? "",
+	tags: fact?.tags.join(", ") ?? "",
+	projects: fact?.appliesTo.projects ?? [],
+	paths: fact?.appliesTo.paths.join(", ") ?? "",
+	keywords: fact?.appliesTo.keywords.join(", ") ?? "",
+	reviewAt: dayText(fact?.reviewAt ?? null),
+});
+
+// The fields as a fact to save, or what is wrong with them.
+export const factFromFields = (
+	fields: FactFields,
+): { fact: FactInput } | { problem: string } => {
+	const title = fields.title.trim();
+	if (title === "") return { problem: "A fact needs a title." };
+	if (fields.body.length > FACT_MAX_LENGTH)
+		return { problem: `A fact holds at most ${FACT_MAX_LENGTH} characters.` };
+	const reviewAt = parseDay(fields.reviewAt);
+	if (reviewAt === undefined)
+		return { problem: "Write the review date as yyyy-mm-dd." };
+	return {
+		fact: {
+			space: fields.space,
+			title,
+			body: fields.body.trim(),
+			tags: parseTags(fields.tags),
+			appliesTo: {
+				projects: [...fields.projects],
+				paths: splitList(fields.paths),
+				keywords: splitList(fields.keywords),
+			},
+			reviewAt,
+		},
+	};
+};

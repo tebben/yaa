@@ -21,7 +21,6 @@ import type {
 	AnnotationSource,
 } from "@yaa/contracts/annotations";
 import type { Client } from "@yaa/contracts/client";
-import type { KbUserProtocol } from "@yaa/contracts/kb-protocol";
 import type {
 	CachePriority,
 	ConnectorErrorKind,
@@ -44,6 +43,7 @@ import type {
 	IssueSummary,
 	IssueTrackerMatch,
 } from "@yaa/contracts/issue-tracker";
+import type { KbUserProtocol } from "@yaa/contracts/kb-protocol";
 import type { LogRecord } from "@yaa/contracts/log";
 import type {
 	PluginConnector,
@@ -1020,8 +1020,6 @@ export type SectionProjects = {
 	openWorktree(projectId: string, worktreeId: string): void;
 };
 
-// What one top-level section gets. One component mounts the main content and
-// portals its left-menu drawer and header-end controls into the shell.
 // The knowledge base, as the user may use it (docs/spec/16-knowledge-base.md):
 // the Knowledge section's requests, and `kb.changed` to read again after.
 export type KnowledgeBaseView = Pick<
@@ -1029,6 +1027,8 @@ export type KnowledgeBaseView = Pick<
 	"request" | "subscribe"
 >;
 
+// What one top-level section gets. One component mounts the main content and
+// portals its left-menu drawer and header-end controls into the shell.
 export type SectionContext = PluginViewContext & {
 	// Portals the section's left-menu content into the shell's drawer.
 	readonly menu: Attachment<HTMLElement>;

@@ -87,14 +87,19 @@ Lands in: Knowledge base track, K1 at a basic level, completed in K2.
 
 A section in the left rail (`01-ui-layout-theming.md`), from the built-in `knowledge` plugin over the plugin API's `kb` namespace, where the user sees and controls everything in the KB. It follows `docs/design/ui.md` and is built after a mockup in `docs/design/mockups/`.
 
-- **Drawer:** search, then Facts, Inbox with its count, Spaces (each with its document count and a lock when local only), Sources, Activity and Models.
-- **Search:** results grouped as facts, then documents, each with its snippet, highlighted terms, space, date and a citation that opens the spot. A toggle shows each result's keyword rank, vector rank and fused score.
-- **Space:** a virtual list of documents with type, title, source, document date and tags, filtered by chips. A document opens with its extracted content page by page beside the original at the same page, and its details (title, date, tags, space) edited in place. Tabs show its chunks and its processing history.
-- **Ingest by hand:** drop files on the section, paste text or an image, or add a fact from the palette or a key.
-- **Actions:** edit, move to another space, run again from a stage, delete (a blob goes once no document uses it), from keys and the context menu.
-- **Activity:** the job queue by stage, failed jobs with their error and a retry.
-- **Models:** each model's size and state, download and remove, and the OCR and enrichment engine of each space.
-- **Space settings:** privacy, grants, tag vocabulary and expiry.
+The look follows `docs/design/mockups/Knowledge.png`, layout B ("Reading room"): one column of evidence in dense cards, each a one-line head (icon, title, where it is from, date) over its text cut to two lines; the selected card shows the whole passage with its neighbours dimmed.
+
+- **Drawer:** Search, Facts, Inbox with its count, Activity, Spaces (each with its document count and a lock when local only) and Sources. Models joins in K2.
+- **Search:** the query (`/` focuses it), chips for the spaces to search, then facts, then passages, each with highlighted terms, space, page and heading path. Up and Down move through the results, also from the search field; Enter opens one. A toggle shows each result's keyword rank, vector rank and fused score (K2).
+- **Facts:** the active facts by space, and the open one edited beside them: title, Markdown body, space, review date, the projects, paths and keywords it applies to, and tags. `n` adds one.
+- **Inbox:** facts agents proposed with `kb_remember`, to accept, edit or dismiss.
+- **Space:** its documents with type, title, source, date and tags, newest first; for Work, which projects' agents may read it. Filter chips and a virtual list come in K2.
+- **Document:** its extracted content with page marks, and its details (title, date, tags, space) edited in place, saved when a field is left; where it came from and its processing history. A title the user sets is kept when the document is extracted again. The original beside it at the same page and a chunks tab come in K2.
+- **Ingest by hand:** drop files on a space, add files or a folder (once or kept in sync) from the space's header, paste text as a document, or add a fact from the palette or a key.
+- **Actions:** run a failed document again, delete a document or fact (`Shift+D`), back from a document (`Backspace`). A blob goes once no document uses it. The context menu comes in K2.
+- **Activity:** the job queue by stage, what is running, and failed jobs with their error and a retry.
+- **Models (K2):** each model's size and state, download and remove, and the OCR and enrichment engine of each space.
+- **Space settings (K2):** privacy, grants, tag vocabulary and expiry.
 
 ### Without yaa
 

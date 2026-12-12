@@ -1,13 +1,21 @@
 import type { CoreProtocol } from "@yaa/contracts/core-protocol";
-import type { kbRequests } from "@yaa/contracts/kb-protocol";
+import type { kbPickRequests, kbRequests } from "@yaa/contracts/kb-protocol";
+import type { PickTarget } from "@yaa/contracts/process-control";
 import type { Handlers } from "@yaa/contracts/server";
 import type { Knowledge } from "./knowledge.ts";
 
-type KbHandlers = Pick<Handlers<CoreProtocol>, keyof typeof kbRequests>;
+type KbHandlers = Pick<
+	Handlers<CoreProtocol>,
+	keyof typeof kbRequests | keyof typeof kbPickRequests
+>;
 
 // The Knowledge section's requests: the user may do anything, so core
-// passes them on to the KB process unchanged.
-export const createKbRequests = (knowledge: Knowledge): KbHandlers => {
+// passes them on to the KB process unchanged, after the system's picker for
+// the two that pick.
+export const createKbRequests = (
+	knowledge: Knowledge,
+	pick: (target: PickTarget) => Promise<string[]>,
+): KbHandlers => {
 	const kb = () => knowledge.client();
 	return {
 		"kb.spaces": (params) => kb().request("kb.spaces", params),
@@ -22,6 +30,17 @@ export const createKbRequests = (knowledge: Knowledge): KbHandlers => {
 		"kb.document.retry": (params) => kb().request("kb.document.retry", params),
 		"kb.ingest.files": (params) => kb().request("kb.ingest.files", params),
 		"kb.ingest.text": (params) => kb().request("kb.ingest.text", params),
+		"kb.ingest.bytes": (params) => kb().request("kb.ingest.bytes", params),
+		"kb.pickFiles": async ({ space }) => {
+			const paths = await pick("files");
+			if (paths.length === 0) return { documents: [] };
+			return kb().request("kb.ingest.files", { space, paths });
+		},
+		"kb.pickFolder": async ({ space, mode }) => {
+			const [path] = await pick("folder");
+			if (path === undefined) return { source: null };
+			return kb().request("kb.source.add", { path, space, mode });
+		},
 		"kb.facts": (params) => kb().request("kb.facts", params),
 		"kb.fact.save": (params) => kb().request("kb.fact.save", params),
 		"kb.fact.delete": (params) => kb().request("kb.fact.delete", params),
