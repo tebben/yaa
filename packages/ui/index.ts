@@ -24,7 +24,11 @@ export { default as IssueChip } from "./lib/IssueChip.svelte";
 export { default as IssueFoot } from "./lib/IssueFoot.svelte";
 export { default as IssueWorktreeButton } from "./lib/IssueWorktreeButton.svelte";
 export type { IconSource } from "./lib/icon-source.ts";
-export { type Absence, absenceOf } from "./lib/issue-absence.ts";
+export {
+	type Absence,
+	absenceOf,
+	ISSUE_ABSENCE_BAR_HEIGHT,
+} from "./lib/issue-absence.ts";
 export { age, ago, worktreeOfIssue } from "./lib/issue-lists.ts";
 export { default as Kbd } from "./lib/Kbd.svelte";
 export { default as LabelChip } from "./lib/LabelChip.svelte";
