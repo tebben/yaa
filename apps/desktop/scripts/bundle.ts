@@ -26,9 +26,10 @@ export const bundles: BuildOptions[] = [
 		format: "esm",
 		outdir: outDir,
 		// Loaded from node_modules at run time: ripgrep's package finds its
-		// binary beside itself (docs/decisions/0045-bundled-ripgrep.md), and
+		// binary beside itself (docs/decisions/0045-bundled-ripgrep.md), as
+		// sqlite-vec finds its extension (docs/decisions/0132-kb-spike.md), and
 		// electron-updater is CommonJS.
-		external: ["electron", "@vscode/ripgrep", "electron-updater"],
+		external: ["electron", "@vscode/ripgrep", "sqlite-vec", "electron-updater"],
 	},
 	// Forks the core and the plugin host with Node's compile cache on.
 	{

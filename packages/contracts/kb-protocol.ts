@@ -9,6 +9,7 @@ import {
 	kbDocument,
 	fact as kbFact,
 	kbSource,
+	modelState,
 	searchQuery,
 	searchResult,
 	space,
@@ -113,6 +114,21 @@ export const kbRequests = {
 	"kb.source.remove": { params: byId, result: done },
 	"kb.source.sync": { params: byId, result: done },
 	"kb.activity": { params: z.object({}), result: activity },
+	"kb.models": {
+		params: z.object({}),
+		result: z.object({ models: z.array(modelState) }),
+	},
+	// Starts downloading a model and what runs it; `kb.changed` tells how
+	// far it got. Once it is ready, the documents are embedded.
+	"kb.model.download": {
+		params: z.object({ id: z.string() }),
+		result: done,
+	},
+	// Deletes its files and the vectors it made; search goes back to keywords.
+	"kb.model.remove": {
+		params: z.object({ id: z.string() }),
+		result: done,
+	},
 } as const;
 
 export const kbEvents = {
@@ -134,7 +150,12 @@ export const kbProtocol = defineProtocol({
 		...kbRequests,
 		// Opens the KB in `dir`, first of all, and makes sure these spaces exist.
 		"kb.open": {
-			params: z.object({ dir: z.string(), spaces: z.array(spaceSpec) }),
+			params: z.object({
+				dir: z.string(),
+				spaces: z.array(spaceSpec),
+				// sqlite-vec's loadable extension.
+				vecExtension: z.string(),
+			}),
 			result: done,
 		},
 		// Makes sure these spaces exist, as projects come.

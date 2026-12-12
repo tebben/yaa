@@ -10,10 +10,15 @@ import { extractHtml } from "./extract/html.ts";
 import { extractMarkdown } from "./extract/markdown.ts";
 import { extractPdf } from "./extract/pdf.ts";
 import { extractText } from "./extract/text.ts";
+import type { Semantic } from "./search.ts";
+import { passageText } from "./vectors.ts";
 
-// The stages a document goes through in K1, in order. OCR, enrichment and
-// embedding join in later steps (docs/spec/16-knowledge-base.md, Ingest).
-export const STAGES = ["extract", "chunk"] as const;
+// Chunks embedded in one request.
+const EMBED_BATCH = 16;
+
+// The stages a document goes through in K1, in order. OCR and enrichment
+// join in K2 (docs/spec/16-knowledge-base.md, Ingest).
+export const STAGES = ["extract", "chunk", "embed"] as const;
 export type Stage = (typeof STAGES)[number];
 
 // Bumped when a stage's output changes, so derived rows say which made them.
@@ -77,6 +82,8 @@ const extract = async (
 export type Pipeline = {
 	// Queues the document from the first stage.
 	queue(document: number): void;
+	// Queues these documents to be embedded, unless they wait already.
+	queueEmbed(documents: readonly number[]): void;
 	// Runs queued jobs one at a time until none is left; one run at a time.
 	run(): Promise<void>;
 	activity(): Activity;
@@ -89,12 +96,15 @@ export const createPipeline = ({
 	db,
 	blobs,
 	documents,
+	semantic,
 	now,
 	onChange,
 }: {
 	db: DatabaseSync;
 	blobs: Blobs;
 	documents: DocumentStore;
+	// The embedding model, while it is on.
+	semantic(): Semantic | undefined;
 	now: () => number;
 	onChange(): void;
 }): Pipeline => {
@@ -118,6 +128,37 @@ export const createPipeline = ({
 				"UPDATE jobs SET stage = ?, state = 'queued', error = NULL, at = ? WHERE document = ?",
 			).run(next, now(), document);
 		}
+	};
+
+	// Embeds the chunks that have no vector yet, a batch at a time, so a quit
+	// halfway keeps what was done.
+	const embed = async (document: number): Promise<string> => {
+		let embedded = 0;
+		let name: string | undefined;
+		for (;;) {
+			const on = semantic();
+			if (on === undefined) break;
+			name = on.embedder.name;
+			const batch = on.vectors.missing(document).slice(0, EMBED_BATCH);
+			if (batch.length === 0) break;
+			const vectors = await on.embedder.embed(
+				batch.map((chunk) => passageText(chunk.context, chunk.text)),
+				"passage",
+			);
+			on.vectors.put(
+				batch.map((chunk, index) => {
+					const vector = vectors[index];
+					if (vector === undefined) {
+						throw new Error("The model returned fewer vectors than asked");
+					}
+					return { chunk, vector };
+				}),
+			);
+			embedded += batch.length;
+		}
+		if (name === undefined)
+			return "skipped: no embedding model, so keywords only";
+		return `${embedded} ${embedded === 1 ? "passage" : "passages"} embedded with ${name}`;
 	};
 
 	const runStage = async (job: z.infer<typeof nextRow>): Promise<string> => {
@@ -152,6 +193,8 @@ export const createPipeline = ({
 				});
 				return `${chunks.length} ${chunks.length === 1 ? "passage" : "passages"}, indexed for keyword search`;
 			}
+			case "embed":
+				return embed(job.document);
 		}
 		throw new Error(`Unknown stage ${job.stage}`);
 	};
@@ -192,6 +235,15 @@ export const createPipeline = ({
 				`INSERT INTO jobs (document, stage, state, error, at) VALUES (?, ?, 'queued', NULL, ?)
 				ON CONFLICT (document) DO UPDATE SET stage = excluded.stage, state = 'queued', error = NULL, at = excluded.at`,
 			).run(document, STAGES[0], now());
+		},
+		queueEmbed(list) {
+			const insert = db.prepare(
+				`INSERT INTO jobs (document, stage, state, error, at) VALUES (?, 'embed', 'queued', NULL, ?)
+				ON CONFLICT (document) DO NOTHING`,
+			);
+			inTransaction(db, () => {
+				for (const document of list) insert.run(document, now());
+			});
 		},
 		run() {
 			if (running !== undefined) again = true;

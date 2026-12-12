@@ -51,5 +51,8 @@ export const createKbRequests = (
 		"kb.source.remove": (params) => kb().request("kb.source.remove", params),
 		"kb.source.sync": (params) => kb().request("kb.source.sync", params),
 		"kb.activity": (params) => kb().request("kb.activity", params),
+		"kb.models": (params) => kb().request("kb.models", params),
+		"kb.model.download": (params) => kb().request("kb.model.download", params),
+		"kb.model.remove": (params) => kb().request("kb.model.remove", params),
 	};
 };

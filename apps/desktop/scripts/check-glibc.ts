@@ -12,7 +12,12 @@ const unpacked = join(
 	"../release/linux-unpacked/resources/app.asar.unpacked",
 );
 const binaries = readdirSync(unpacked, { recursive: true, encoding: "utf8" })
-	.filter((path) => path.endsWith(".node") || path.endsWith("/bin/rg"))
+	.filter(
+		(path) =>
+			path.endsWith(".node") ||
+			path.endsWith("/bin/rg") ||
+			path.endsWith("/vec0.so"),
+	)
 	.map((path) => join(unpacked, path));
 if (binaries.length === 0) throw new Error(`No binaries in ${unpacked}`);
 

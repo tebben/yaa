@@ -72,6 +72,7 @@ parent.on("message", (event) => {
 				pluginBuild: message.pluginBuild,
 				mcpBridge: message.mcpBridge,
 				ripgrepPath: message.ripgrepPath,
+				vecExtension: message.vecExtension,
 				dev: message.dev,
 				requestChild: (child, id) => send({ kind: "start-child", child, id }),
 				stopChild: (child) => send({ kind: "stop-child", child }),

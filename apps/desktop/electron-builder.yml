@@ -35,6 +35,7 @@ extraResources:
 asarUnpack:
   - node_modules/@vscode/ripgrep*/**
   - node_modules/@esbuild/**
+  - node_modules/sqlite-vec-*/**
 # node-pty is built when it is installed and is N-API
 # (docs/decisions/0019-native-modules-node-sqlite.md).
 npmRebuild: false

@@ -46,6 +46,8 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 		// The program an agent starts to reach yaa's tools.
 		mcpBridge: z.string(),
 		ripgrepPath: z.string(),
+		// sqlite-vec's loadable extension, which the knowledge base loads.
+		vecExtension: z.string(),
 		dev: z.boolean(),
 	}),
 	z.object({ kind: z.literal("connect") }),

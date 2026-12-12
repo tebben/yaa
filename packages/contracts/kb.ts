@@ -150,6 +150,9 @@ export const searchQuery = z.object({
 export const searchResult = z.object({
 	facts: z.array(factHit),
 	passages: z.array(passage),
+	// Whether the embedding model ranked passages by meaning beside the
+	// keywords; false while it is off or could not answer.
+	semantic: z.boolean(),
 	tookMs: z.number(),
 });
 
@@ -190,9 +193,22 @@ export const documentPatch = z.object({
 	space: z.string().exactOptional(),
 });
 
+// A model the KB can download and run (docs/spec/16-knowledge-base.md,
+// Model runtime). `bytes` counts all it downloads, the runtime included
+// while that is not there yet.
+export const modelState = z.object({
+	id: z.string(),
+	name: z.string(),
+	purpose: z.literal("embedding"),
+	bytes: z.number().int(),
+	state: z.enum(["absent", "downloading", "ready", "failed"]),
+	received: z.number().int(),
+	error: z.string().nullable(),
+});
+
 // What changed, so a view knows what to read again.
 export const kbChange = z.object({
-	what: z.enum(["spaces", "documents", "facts", "sources", "jobs"]),
+	what: z.enum(["spaces", "documents", "facts", "sources", "jobs", "models"]),
 });
 
 export type SpaceKind = z.infer<typeof spaceKind>;
@@ -217,3 +233,4 @@ export type Job = z.infer<typeof job>;
 export type Activity = z.infer<typeof activity>;
 export type DocumentPatch = z.infer<typeof documentPatch>;
 export type KbChange = z.infer<typeof kbChange>;
+export type ModelState = z.infer<typeof modelState>;

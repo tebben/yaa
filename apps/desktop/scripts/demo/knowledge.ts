@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import type { Project } from "@yaa/contracts/projects";
 import { spacesFor } from "@yaa/core/kb";
-import { openKnowledgeBase } from "@yaa/kb";
+import { createModels, openKnowledgeBase } from "@yaa/kb";
+import { getLoadablePath } from "sqlite-vec";
 
 const here = join(import.meta.dirname, "knowledge");
 
@@ -14,8 +15,14 @@ export const seedKnowledge = async (
 ) => {
 	const [first] = projects;
 	if (first === undefined) return;
+	const dir = join(dataDir, "kb");
 	const kb = openKnowledgeBase({
-		dir: join(dataDir, "kb"),
+		dir,
+		vecExtension: getLoadablePath(),
+		models: createModels({
+			dir: join(dir, "models"),
+			onChange: () => undefined,
+		}),
 		spaces: spacesFor(projects),
 		onChange: () => undefined,
 		onError: (message, error) => {

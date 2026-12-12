@@ -112,6 +112,8 @@ export type CoreOptions = {
 	mcpBridge: string;
 	// The bundled ripgrep, which text search runs.
 	ripgrepPath: string;
+	// sqlite-vec's loadable extension, for the knowledge base.
+	vecExtension: string;
 	dev: boolean;
 	// Asks main to fork or stop a child process; its port arrives through
 	// `attachChild` with the same id.
@@ -156,6 +158,7 @@ export const startCore = ({
 	pluginBuild,
 	mcpBridge,
 	ripgrepPath,
+	vecExtension,
 	dev,
 	requestChild,
 	stopChild,
@@ -485,6 +488,7 @@ export const startCore = ({
 	projects.onChange(dropGone);
 	const knowledge = createKnowledge({
 		dataDir,
+		vecExtension,
 		request: (id) => requestChild("kb", id),
 		stop: () => stopChild("kb"),
 		write,

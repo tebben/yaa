@@ -6,8 +6,10 @@ import Chip from "./Chip.svelte";
 import FactResult from "./FactResult.svelte";
 import KeysBar from "./KeysBar.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
+
 import Page from "./Page.svelte";
 import PassageResult from "./PassageResult.svelte";
+import SearchHint from "./SearchHint.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
 // One column of evidence: the query, the spaces to look in, then the facts
@@ -25,7 +27,7 @@ const totals = $derived(
 const detail = $derived(
 	result === undefined
 		? `across ${totals}`
-		: `${count(result.facts.length, "fact", "facts")} · ${count(result.passages.length, "passage", "passages")} · ${Math.round(result.tookMs)} ms`,
+		: `${count(result.facts.length, "fact", "facts")} · ${count(result.passages.length, "passage", "passages")} · ${result.semantic ? "by meaning and keywords" : "by keywords"} · ${Math.round(result.tookMs)} ms`,
 );
 </script>
 
@@ -57,16 +59,7 @@ const detail = $derived(
 	</div>
 	<div class="results" data-results>
 		{#if result === undefined}
-			<div class="hint">
-				<p>
-					Words match in any order, and the last one as the start of a word.
-					Quote words to match them as a phrase.
-				</p>
-				<p>
-					Agents in your worktrees search the same way, with the facts pinned to
-					their project first.
-				</p>
-			</div>
+			<SearchHint {knowledge} />
 		{:else if knowledge.hits === 0}
 			<p class="hint">Nothing matches “{knowledge.query}”.</p>
 		{:else}
@@ -127,9 +120,6 @@ const detail = $derived(
 	text-transform: uppercase;
 }
 .hint {
-	display: flex;
-	flex-direction: column;
-	gap: var(--spacing-1);
 	margin: 0;
 	padding: var(--spacing-3) var(--spacing-3_5);
 	border: 1px solid var(--color-border);
@@ -137,8 +127,5 @@ const detail = $derived(
 	background: var(--color-menu);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
-}
-.hint p {
-	margin: 0;
 }
 </style>

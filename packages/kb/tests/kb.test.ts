@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
 import {
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
+	readFileSync,
 	rmSync,
 	utimesSync,
 	writeFileSync,
@@ -11,12 +14,18 @@ import type { Block } from "@yaa/contracts/kb";
 import {
 	chunkBlocks,
 	cropMarked,
+	download,
+	type Embedder,
 	extractHtml,
 	extractMarkdown,
+	fuseRanks,
+	type Models,
 	matchExpression,
 	openKnowledgeBase,
 	parseMarks,
+	toInt8,
 } from "@yaa/kb";
+import { getLoadablePath } from "sqlite-vec";
 import { afterEach, describe, expect, it } from "vitest";
 
 const paragraph = (text: string): Block => ({
@@ -106,17 +115,122 @@ describe("queries and marks", () => {
 	});
 });
 
+describe("fuseRanks", () => {
+	it("ranks an id high in both lists over one at the top of only one", () => {
+		const fused = fuseRanks([
+			[1, 2, 3],
+			[3, 4, 1],
+		]);
+		expect(fused.map((hit) => hit.id)).toEqual([1, 3, 2, 4]);
+		expect(fused[0]?.score).toBeCloseTo(1 / 61 + 1 / 63);
+	});
+});
+
+describe("toInt8", () => {
+	it("scales a vector by its largest value, which keeps its direction", () => {
+		expect([...toInt8([0.02, -0.04, 0.01])]).toEqual([64, -127, 32]);
+		expect([...toInt8([0, 0])]).toEqual([0, 0]);
+	});
+});
+
+describe("download", () => {
+	let dir = "";
+	afterEach(() => {
+		if (dir !== "") rmSync(dir, { recursive: true, force: true });
+	});
+	const bytes = new TextEncoder().encode("model weights");
+	const artifact = {
+		url: "https://example.invalid/model.gguf",
+		sha256: "",
+		bytes: bytes.length,
+		name: "model.gguf",
+		archive: false,
+	};
+	const serve = (body: Uint8Array) => async () => new Response(body);
+
+	it("keeps a file only when its size and SHA-256 are the pinned ones", async () => {
+		dir = mkdtempSync(join(tmpdir(), "yaa-models-"));
+		const pinned = {
+			...artifact,
+			sha256: createHash("sha256").update(bytes).digest("hex"),
+		};
+		const signal = new AbortController().signal;
+		const seen: number[] = [];
+		const path = await download({
+			artifact: pinned,
+			dir,
+			fetch: serve(bytes),
+			signal,
+			onProgress: (received) => seen.push(received),
+		});
+		expect(readFileSync(path, "utf8")).toBe("model weights");
+		expect(seen.at(-1)).toBe(bytes.length);
+
+		const other = { ...pinned, name: "other.gguf" };
+		await expect(
+			download({
+				artifact: other,
+				dir,
+				fetch: serve(new TextEncoder().encode("model weighty")),
+				signal,
+				onProgress: () => undefined,
+			}),
+		).rejects.toThrow("not the pinned file");
+		expect(readdirSync(dir)).toEqual(["model.gguf"]);
+	});
+});
+
+// Words of one concept land on one axis, so "automobile" is near "car"
+// without sharing a word with it.
+const CONCEPTS = [
+	["car", "cars", "automobile", "vehicle"],
+	["deploy", "release", "ship"],
+];
+const fakeEmbedder: Embedder = {
+	model: "fake",
+	name: "Fake embedder",
+	dimensions: 8,
+	embed: async (texts) =>
+		texts.map((text) => {
+			const vector = Array.from({ length: 8 }, () => 0);
+			for (const word of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
+				const concept = CONCEPTS.findIndex((list) => list.includes(word));
+				const axis = concept >= 0 ? concept : 2 + (word.length % 6);
+				vector[axis] = (vector[axis] ?? 0) + (concept >= 0 ? 1 : 0.05);
+			}
+			return toInt8(vector);
+		}),
+};
+
+const fakeModels = (): Models & { on: boolean } => {
+	const models = {
+		on: false,
+		list: () => [],
+		download: async () => {
+			models.on = true;
+		},
+		remove: async () => {
+			models.on = false;
+		},
+		embedder: () => (models.on ? fakeEmbedder : undefined),
+		close: () => undefined,
+	};
+	return models;
+};
+
 describe("openKnowledgeBase", () => {
 	let dir = "";
 	afterEach(() => {
 		if (dir !== "") rmSync(dir, { recursive: true, force: true });
 	});
 
-	const open = () => {
+	const open = (models: Models = fakeModels()) => {
 		dir = mkdtempSync(join(tmpdir(), "yaa-kb-"));
 		let at = 1000;
 		return openKnowledgeBase({
 			dir: join(dir, "kb"),
+			vecExtension: getLoadablePath(),
+			models,
 			spaces: [
 				{
 					id: "personal",
@@ -145,13 +259,18 @@ describe("openKnowledgeBase", () => {
 		kb.ingestText("personal", "Café notes", "The café deploys nothing.");
 		await kb.idle();
 
-		const found = kb.search({ query: "deploy production", spaces: ["work"] });
+		const found = await kb.search({
+			query: "deploy production",
+			spaces: ["work"],
+		});
 		expect(found.passages).toHaveLength(1);
 		const [hit] = found.passages;
 		expect(hit?.document.title).toBe("Releases");
 		expect(hit?.headingPath).toEqual(["Releases", "Production"]);
-		expect(kb.search({ query: "cafe", spaces: ["work"] }).passages).toEqual([]);
-		const pasted = kb.search({ query: "cafe" }).passages;
+		expect(
+			(await kb.search({ query: "cafe", spaces: ["work"] })).passages,
+		).toEqual([]);
+		const pasted = (await kb.search({ query: "cafe" })).passages;
 		expect(pasted.map((passage) => passage.document.title)).toEqual([
 			"Café notes",
 		]);
@@ -159,7 +278,7 @@ describe("openKnowledgeBase", () => {
 		kb.close();
 	});
 
-	it("puts matching facts first, keeps proposed ones out until accepted, and pins them to projects", () => {
+	it("puts matching facts first, keeps proposed ones out until accepted, and pins them to projects", async () => {
 		const kb = open();
 		kb.saveFact(undefined, {
 			space: "work",
@@ -175,9 +294,9 @@ describe("openKnowledgeBase", () => {
 			},
 			"Fake agent",
 		);
-		expect(kb.search({ query: "deploy" }).facts).toHaveLength(1);
+		expect((await kb.search({ query: "deploy" })).facts).toHaveLength(1);
 		kb.acceptFact(proposed.id);
-		expect(kb.search({ query: "deploy" }).facts).toHaveLength(2);
+		expect((await kb.search({ query: "deploy" })).facts).toHaveLength(2);
 		expect(kb.pinnedFacts(["work"], "p1").map((f) => f.title)).toEqual([
 			"Deploys go through the pipeline",
 		]);
@@ -200,11 +319,11 @@ describe("openKnowledgeBase", () => {
 		utimesSync(join(folder, "a.txt"), new Date(), new Date(Date.now() + 5000));
 		expect(await kb.syncSource(source.id)).toBe(1);
 		await kb.idle();
-		expect(kb.search({ query: "beta" }).passages).toHaveLength(1);
+		expect((await kb.search({ query: "beta" })).passages).toHaveLength(1);
 
 		const [document] = kb.documents("work", 0, 10).documents;
 		kb.deleteDocument(document?.id ?? 0);
-		expect(kb.search({ query: "beta" }).passages).toEqual([]);
+		expect((await kb.search({ query: "beta" })).passages).toEqual([]);
 		kb.close();
 	});
 
@@ -217,6 +336,47 @@ describe("openKnowledgeBase", () => {
 		const { document } = kb.document(id ?? 0);
 		expect(document.status).toBe("failed");
 		expect(kb.activity().failed).toHaveLength(1);
+		kb.close();
+	});
+
+	it("ranks by meaning once the embedding model is there, embeds what came before, and goes back to keywords when it is removed", async () => {
+		const models = fakeModels();
+		const kb = open(models);
+		kb.ingestText("work", "Parking", "The car park closes at night.");
+		kb.ingestText("work", "Lunch", "Soup is served at noon.");
+		kb.ingestText("personal", "Garage", "My car needs new tyres.");
+		await kb.idle();
+		const before = await kb.search({ query: "automobile" });
+		expect(before.semantic).toBe(false);
+		expect(before.passages).toEqual([]);
+
+		kb.downloadModel("fake");
+		await new Promise((resolve) => setImmediate(resolve));
+		await kb.idle();
+		const found = await kb.search({ query: "automobile", spaces: ["work"] });
+		expect(found.semantic).toBe(true);
+		expect(found.passages[0]?.document.title).toBe("Parking");
+		expect(found.passages[0]?.snippet.marks).toEqual([]);
+		expect(
+			found.passages.map((passage) => passage.document.space),
+		).not.toContain("personal");
+
+		const [garage] = kb.documents("personal", 0, 10).documents;
+		kb.updateDocument({ id: garage?.id ?? 0, space: "work" });
+		await kb.idle();
+		const moved = await kb.search({ query: "automobile", spaces: ["work"] });
+		expect(moved.passages.map((passage) => passage.document.title)).toContain(
+			"Garage",
+		);
+
+		kb.deleteDocument(found.passages[0]?.document.id ?? 0);
+		const gone = await kb.search({ query: "automobile", spaces: ["work"] });
+		expect(
+			gone.passages.map((passage) => passage.document.title),
+		).not.toContain("Parking");
+
+		await kb.removeModel("fake");
+		expect((await kb.search({ query: "automobile" })).semantic).toBe(false);
 		kb.close();
 	});
 });
