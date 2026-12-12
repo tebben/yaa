@@ -2,7 +2,7 @@
 
 Lands in: M1; the goals and working principles guide every milestone.
 
-A keyboard-first desktop IDE where every unit of work is a git worktree with its own agent chat, diff review, terminal and usage counter. The core stays small; almost everything else (git panel, PR/MR, Jira, chat extras) is a plugin built on the same API that third parties and agents use.
+A keyboard-first desktop agent workspace. Its first job is code: every unit of work is a git worktree with its own agent chat, diff review, terminal and usage counter. The core stays small; almost everything else (git panel, PR/MR, Jira, chat extras) is a plugin built on the same API that third parties and agents use.
 
 ### Goals
 
