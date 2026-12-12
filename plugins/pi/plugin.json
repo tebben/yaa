@@ -10,7 +10,15 @@
 				"title": "Pi",
 				"icon": "icon.svg",
 				"login": "pi",
-				"capabilities": ["resume", "effort", "usage", "usage-log"]
+				"capabilities": [
+					"resume",
+					"effort",
+					"usage",
+					"usage-log",
+					"discovery",
+					"mcp-toggling",
+					"skill-toggling"
+				]
 			}
 		]
 	}

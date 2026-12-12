@@ -165,6 +165,7 @@ settings:
 patchedDependencies:
   '@replit/codemirror-vim-core@0.1.0': cfa96628b6c77b114ac579e3c994f6503e829f34acefd1f2a7cb7ed6fd181acf
   dockview-core@8.9.1: d549196597e2e28826b04c25fd41f849aa019d502314bf648b73f2152c5d9dbb
+  pi-acp@0.0.36: 42cee1f8dd221a7fc1f7d767c325dd001385f9aba16742e8f6fbe88224c8e551
 
 importers:
 
@@ -854,7 +855,7 @@ importers:
         version: link:../../packages/plugin-api
       pi-acp:
         specifier: 0.0.36
-        version: 0.0.36
+        version: 0.0.36(patch_hash=42cee1f8dd221a7fc1f7d767c325dd001385f9aba16742e8f6fbe88224c8e551)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -5947,7 +5948,7 @@ snapshots:
 
   pe-library@0.4.1: {}
 
-  pi-acp@0.0.36:
+  pi-acp@0.0.36(patch_hash=42cee1f8dd221a7fc1f7d767c325dd001385f9aba16742e8f6fbe88224c8e551):
     dependencies:
       '@agentclientprotocol/sdk': 0.26.0(zod@3.25.76)
       cross-spawn: 7.0.6

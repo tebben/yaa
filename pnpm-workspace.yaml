@@ -11,3 +11,4 @@ allowBuilds:
 patchedDependencies:
   "@replit/codemirror-vim-core@0.1.0": patches/@replit__codemirror-vim-core@0.1.0.patch
   dockview-core@8.9.1: patches/dockview-core@8.9.1.patch
+  pi-acp@0.0.36: patches/pi-acp@0.0.36.patch
