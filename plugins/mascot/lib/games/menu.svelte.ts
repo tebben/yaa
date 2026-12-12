@@ -1,21 +1,32 @@
 // The games menu, drawn in Yap's pixels at a fixed size so it never changes
-// shape with what it shows: the games on the left; on the right the picked
-// game, the form to play it as, and its all-time top ten.
+// shape with what it shows: a tab per form with a live portrait, and one for
+// the games any form plays; the tab's games on the left; on the right the
+// picked game, the form to play it as, and its all-time top ten. The hall
+// of fame shows every game's board at once.
 import type { FormId } from "../forms.ts";
 import { INK } from "./art.ts";
-import { FORM_NAMES, type GameInfo } from "./catalog.svelte.ts";
+import {
+	FORM_NAMES,
+	type GameInfo,
+	gamesOf,
+	TAB_NAMES,
+	TABS,
+	type Tab,
+	tabOf,
+} from "./catalog.svelte.ts";
 import { drawText, LINE, measure, wrap } from "./font.svelte.ts";
 import { panel } from "./panel.svelte.ts";
-import { ago, BOARD_SIZE, type Entry } from "./scores.ts";
+import { PORTRAIT } from "./portraits.svelte.ts";
+import { ago, BOARD_SIZE, type Boards, board, type Entry } from "./scores.ts";
 
 export const MENU_W = 480;
 export const MENU_H = 300;
 
 export type MenuView = {
-	games: readonly GameInfo[];
+	tab: Tab;
 	pick: number;
 	form: FormId;
-	board: readonly Entry[];
+	boards: Boards;
 	// The run just played, to show where it placed.
 	fresh: Entry | undefined;
 	music: boolean;
@@ -24,6 +35,16 @@ export type MenuView = {
 };
 
 const RANK = [INK.yellow, INK.silver, INK.bronze];
+const TAB_Y = 38;
+const TAB_W = 110;
+const TAB_GAP = 6;
+const BODY_Y = 82;
+
+// Where a tab's portrait goes, for the live Yap drawn over the menu.
+export const portraitAt = (tab: Tab): readonly [number, number] => [
+	16 + TABS.indexOf(tab) * (TAB_W + TAB_GAP) + 4,
+	TAB_Y + 4,
+];
 
 // A key cap with its label, then what it does; returns the width taken.
 export const keyHint = (
@@ -41,7 +62,10 @@ export const keyHint = (
 	return cap + 4 + measure(what.toUpperCase());
 };
 
-// Key hints in a row from the right edge at `right`.
+const hintWidth = (key: string, what: string) =>
+	measure(key.toUpperCase()) + 10 + measure(what.toUpperCase());
+
+// Key hints in a row ending at `right`.
 const hintsRight = (
 	c: CanvasRenderingContext2D,
 	hints: readonly (readonly [string, string])[],
@@ -50,20 +74,73 @@ const hintsRight = (
 ) => {
 	let x = right;
 	for (const [key, what] of [...hints].reverse()) {
-		const width = measure(key.toUpperCase()) + 10 + measure(what.toUpperCase());
-		x -= width;
+		x -= hintWidth(key, what);
 		keyHint(c, key, what, x, y);
 		x -= 12;
 	}
 };
 
-const drawList = (
+// The title and the sound and close keys, on both screens.
+const drawHeader = (
 	c: CanvasRenderingContext2D,
+	title: string,
+	color: string,
 	view: MenuView,
-	best: number | undefined,
+	hall: boolean,
 ) => {
-	for (const [i, game] of view.games.entries()) {
-		const y = 42 + i * 52;
+	c.clearRect(0, 0, MENU_W, MENU_H);
+	panel(c, 4, 4, MENU_W - 8, MENU_H - 8, INK.blue);
+	drawText(c, title, 16, 14, color, { scale: 2, shadow: INK.shadow });
+	hintsRight(
+		c,
+		[
+			["H", hall ? "back" : "hall of fame"],
+			["N", view.music ? "music on" : "music off"],
+			["V", view.effects ? "sounds on" : "sounds off"],
+			["esc", "close"],
+		],
+		MENU_W - 16,
+		18,
+	);
+};
+
+const drawTabs = (c: CanvasRenderingContext2D, view: MenuView) => {
+	for (const tab of TABS) {
+		const [px, py] = portraitAt(tab);
+		const x = px - 4;
+		const on = tab === view.tab;
+		panel(
+			c,
+			x,
+			TAB_Y,
+			TAB_W,
+			36,
+			on ? INK.blue : INK.edge,
+			on ? INK.key : INK.panel,
+		);
+		c.fillStyle = INK.panel;
+		c.fillRect(px, py, PORTRAIT, PORTRAIT);
+		drawText(
+			c,
+			TAB_NAMES[tab].toUpperCase(),
+			px + PORTRAIT + 6,
+			py + 6,
+			on ? INK.text : INK.soft,
+		);
+		const count = gamesOf(tab).length;
+		drawText(
+			c,
+			count === 0 ? "SOON" : `${count} ${count === 1 ? "GAME" : "GAMES"}`,
+			px + PORTRAIT + 6,
+			py + 16,
+			INK.muted,
+		);
+	}
+};
+
+const drawList = (c: CanvasRenderingContext2D, view: MenuView) => {
+	for (const [i, game] of gamesOf(view.tab).entries()) {
+		const y = BODY_Y + i * 52;
 		const on = i === view.pick;
 		panel(c, 16, y, 136, 46, on ? INK.blue : INK.edge);
 		drawText(c, game.title, 24, y + 6, on ? INK.text : INK.soft);
@@ -72,109 +149,161 @@ const drawList = (
 			.entries()) {
 			drawText(c, line, 24, y + 17 + k * LINE, INK.muted);
 		}
-		if (on && best !== undefined)
-			drawText(c, `BEST ${best}`, 24, y + 35, INK.yellow);
+		const best = board(view.boards, game.id)[0]?.score;
+		if (best !== undefined) drawText(c, `BEST ${best}`, 24, y + 35, INK.yellow);
 	}
+	const hints = [
+		["← →", "form"],
+		["↑ ↓", "game"],
+		["enter", "play"],
+	] as const;
+	for (const [k, [key, what]] of hints.entries())
+		keyHint(c, key, what, 18, 252 + k * 14);
 };
 
-const drawBoard = (
+// A board of runs: rank, score, the game's detail, when, and the form.
+// Without `when`, the narrower board of the hall of fame.
+export const drawBoard = (
 	c: CanvasRenderingContext2D,
-	view: MenuView,
 	game: GameInfo,
+	entries: readonly Entry[],
+	x: number,
 	y: number,
+	options: { fresh?: Entry | undefined; now?: Date; rows: number },
 ) => {
-	drawText(c, "TOP 10 OF ALL TIME", 178, y, INK.text);
-	const columns = [178, 196, 240, 290, 380];
-	const head = ["#", "SCORE", game.detail, "WHEN", "FORM"];
+	const { now } = options;
+	const columns = now === undefined ? [0, 16, 56, 134] : [0, 18, 62, 134, 210];
+	const head =
+		now === undefined
+			? ["#", "SCORE", game.detail, "FORM"]
+			: ["#", "SCORE", game.detail, "WHEN", "FORM"];
 	for (const [k, label] of head.entries())
-		drawText(c, label, columns[k] ?? 0, y + 14, INK.muted);
-	if (view.board.length === 0) {
-		drawText(
-			c,
-			"NO SCORES YET: THE FIRST RUN SETS ONE.",
-			178,
-			y + 28,
-			INK.muted,
-		);
+		drawText(c, label.toUpperCase(), x + (columns[k] ?? 0), y, INK.muted);
+	if (entries.length === 0) {
+		drawText(c, "NO SCORES YET.", x, y + 12, INK.muted);
 		return;
 	}
-	for (const [k, entry] of view.board.slice(0, BOARD_SIZE).entries()) {
-		const row = y + 26 + k * LINE;
-		if (entry === view.fresh) {
+	for (const [k, entry] of entries.slice(0, options.rows).entries()) {
+		const row = y + 12 + k * LINE;
+		if (entry === options.fresh) {
 			c.fillStyle = INK.fresh;
-			c.fillRect(174, row - 1, 286, LINE);
+			c.fillRect(x - 4, row - 1, (columns.at(-1) ?? 0) + 76, LINE);
 		}
 		const cells = [
 			String(k + 1),
 			String(entry.score),
 			entry.detail,
-			ago(entry.date, view.now),
+			...(now === undefined ? [] : [ago(entry.date, now)]),
 			FORM_NAMES[entry.form],
 		];
 		for (const [i, cell] of cells.entries()) {
 			const color =
 				i === 0 ? (RANK[k] ?? INK.muted) : i === 1 ? INK.text : INK.soft;
-			drawText(c, cell, columns[i] ?? 0, row, color);
+			drawText(c, cell, x + (columns[i] ?? 0), row, color);
 		}
 	}
 };
 
-export const drawMenu = (c: CanvasRenderingContext2D, view: MenuView) => {
-	c.clearRect(0, 0, MENU_W, MENU_H);
-	panel(c, 4, 4, MENU_W - 8, MENU_H - 8, INK.blue);
-	drawText(c, "YAP'S GAMES", 16, 14, INK.text, {
+// The picked game: what it is, its keys, the form to play it as, and its
+// board; or, for a form with no games yet, a word on that.
+const drawDetail = (c: CanvasRenderingContext2D, view: MenuView) => {
+	panel(c, 166, BODY_Y, 298, 208);
+	const game = gamesOf(view.tab)[view.pick];
+	if (game === undefined) {
+		const name = TAB_NAMES[view.tab].toUpperCase();
+		drawText(c, name, 178, BODY_Y + 8, INK.blue, {
+			scale: 2,
+			shadow: INK.shadow,
+		});
+		const text = `THE ${name}'S OWN GAMES ARE STILL TO COME. TILL THEN, PLAY AS THE ${name} IN THE GAMES ANY FORM CAN PLAY.`;
+		for (const [k, line] of wrap(text, 276).entries())
+			drawText(c, line, 178, BODY_Y + 30 + k * LINE, INK.soft);
+		return;
+	}
+	drawText(c, game.title, 178, BODY_Y + 8, INK.blue, {
 		scale: 2,
 		shadow: INK.shadow,
 	});
-	hintsRight(
+	keyHint(
 		c,
-		[
-			["N", view.music ? "music on" : "music off"],
-			["V", view.effects ? "sounds on" : "sounds off"],
-			["esc", "close"],
-		],
-		MENU_W - 16,
-		18,
+		"enter",
+		"play ▸",
+		454 - hintWidth("enter", "play ▸"),
+		BODY_Y + 12,
+		INK.text,
 	);
-	const game = view.games[view.pick];
-	if (game === undefined) return;
-	drawList(c, view, view.board[0]?.score);
-	panel(c, 166, 42, 298, 248);
-	drawText(c, game.title, 178, 50, INK.blue, { scale: 2, shadow: INK.shadow });
-	const play = measure("ENTER") + 10 + measure("PLAY ▸");
-	keyHint(c, "enter", "play ▸", 454 - play, 54, INK.text);
 	for (const [k, line] of wrap(game.about.toUpperCase(), 276)
-		.slice(0, 5)
+		.slice(0, 3)
 		.entries()) {
-		drawText(c, line, 178, 72 + k * LINE, INK.soft);
+		drawText(c, line, 178, BODY_Y + 28 + k * LINE, INK.soft);
 	}
 	let x = 178;
-	let y = 124;
+	let y = BODY_Y + 60;
 	for (const [key, what] of game.keys) {
-		const width = measure(key.toUpperCase()) + 10 + measure(what.toUpperCase());
-		if (x + width > 456) {
+		if (x + hintWidth(key, what) > 456) {
 			x = 178;
-			y += 14;
+			y += 13;
 		}
 		x += keyHint(c, key, what, x, y) + 10;
 	}
-	drawText(c, "PLAY AS", 178, 156, INK.text);
-	let fx = 226;
-	for (const form of game.forms) {
-		const label = FORM_NAMES[form].toUpperCase();
-		const on = form === view.form;
-		panel(
-			c,
-			fx,
-			154,
-			measure(label) + 8,
-			11,
-			on ? INK.blue : INK.edge,
-			on ? INK.key : INK.panel,
-		);
-		drawText(c, label, fx + 4, 156, on ? INK.text : INK.muted);
-		fx += measure(label) + 12;
+	if (tabOf(game) === "any") {
+		y += 15;
+		drawText(c, "PLAY AS", 178, y, INK.text);
+		let fx = 226;
+		for (const form of game.forms) {
+			const label = FORM_NAMES[form].toUpperCase();
+			const on = form === view.form;
+			panel(
+				c,
+				fx,
+				y - 2,
+				measure(label) + 8,
+				11,
+				on ? INK.blue : INK.edge,
+				on ? INK.key : INK.panel,
+			);
+			drawText(c, label, fx + 4, y, on ? INK.text : INK.muted);
+			fx += measure(label) + 12;
+		}
+		keyHint(c, "F", "change", fx + 6, y);
 	}
-	keyHint(c, "← →", "change", fx + 6, 156);
-	drawBoard(c, view, game, 172);
+	drawBoard(c, game, board(view.boards, game.id), 178, y + 16, {
+		fresh: view.fresh,
+		now: view.now,
+		rows: Math.min(BOARD_SIZE, Math.floor((BODY_Y + 206 - (y + 28)) / LINE)),
+	});
+};
+
+export const drawMenu = (c: CanvasRenderingContext2D, view: MenuView) => {
+	drawHeader(c, "YAP'S GAMES", INK.text, view, false);
+	drawTabs(c, view);
+	drawList(c, view);
+	drawDetail(c, view);
+};
+
+// Every game's top ten, two to a row.
+export const drawHall = (c: CanvasRenderingContext2D, view: MenuView) => {
+	drawHeader(c, "HALL OF FAME", INK.yellow, view, true);
+	const games = TABS.flatMap(gamesOf);
+	const rows = Math.ceil(games.length / 2);
+	const height = Math.floor((MENU_H - 52) / Math.max(1, rows)) - 6;
+	for (const [i, game] of games.entries()) {
+		const x = 16 + (i % 2) * 228;
+		const y = 42 + Math.floor(i / 2) * (height + 6);
+		panel(c, x, y, 220, height);
+		drawText(c, game.title.toUpperCase(), x + 8, y + 7, INK.blue);
+		drawText(
+			c,
+			TAB_NAMES[tabOf(game)].toUpperCase(),
+			x + 212,
+			y + 7,
+			INK.muted,
+			{
+				align: "right",
+			},
+		);
+		drawBoard(c, game, board(view.boards, game.id), x + 8, y + 22, {
+			rows: Math.min(BOARD_SIZE, Math.floor((height - 36) / LINE)),
+		});
+	}
 };
