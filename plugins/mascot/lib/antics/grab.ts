@@ -6,7 +6,29 @@ import { LINES } from "../lines.ts";
 import { between, clamp, ease, lerp, oneOf, type Random } from "../math.ts";
 import { dust } from "../particles.ts";
 import { surfaceBelow, type World } from "../world.ts";
-import type { Antic, AnticHost, Grip, Step } from "./antic.ts";
+import type { Antic, AnticHost, AnticStart, Grip, Step } from "./antic.ts";
+import { BOING, CLINK, RIP, SNICKER, TOSS } from "./noises.ts";
+
+const SAID = {
+	hang: [
+		"Wheee!",
+		"This one was loose anyway.",
+		"Hang in there. Ha.",
+		"Look, no hands! Wait.",
+		"Swinging into the weekend.",
+		"Monkey mode.",
+		"Is this load-bearing?",
+	],
+	yoink: [
+		"Yoink!",
+		"Mine now.",
+		"You weren't using that.",
+		"Finders keepers.",
+		"Borrowing it. Forever.",
+		"This is mine now. Legally.",
+		"Thanks for the donation.",
+	],
+};
 
 // Yap's feet below what it hangs from, as its hands reach up to it.
 export const HANG = 20;
@@ -50,7 +72,12 @@ type Phase =
 	| { kind: "flying"; t: number }
 	| { kind: "lying"; t: number };
 
-export const grab = (host: AnticHost, grip: Grip): Antic => {
+export const grab: AnticStart = (host, grips) => {
+	const grip = pickGrip(grips, host.mover, host.world, host.random);
+	return grip === undefined ? undefined : hangOrRip(host, grip);
+};
+
+const hangOrRip = (host: AnticHost, grip: Grip): Antic => {
 	const m = host.mover;
 	const rip = host.random() < 0.5;
 	const cx = (grip.x1 + grip.x2) / 2;
@@ -97,7 +124,7 @@ export const grab = (host: AnticHost, grip: Grip): Antic => {
 				time: clamp(distance / 260, 0.45, 0.9),
 			};
 			host.stretch(-0.3);
-			host.cue("boing");
+			host.cue(BOING);
 			host.particles.push(...dust(host.random, m.x, m.y, 5));
 			return "carried";
 		},
@@ -111,7 +138,7 @@ export const grab = (host: AnticHost, grip: Grip): Antic => {
 			m.grounded = false;
 			if (phase.t < phase.time) return "carried";
 			phase = { kind: rip ? "tug" : "hang", t: 0 };
-			host.say(rip ? LINES.yoink : LINES.hang);
+			host.say(rip ? SAID.yoink : SAID.hang);
 			host.stretch(0.2);
 			return "carried";
 		},
@@ -133,7 +160,7 @@ export const grab = (host: AnticHost, grip: Grip): Antic => {
 			m.y = goal.y + Math.abs(Math.sin(s * 22)) * 1.5;
 			grip.move(0, Math.abs(Math.sin(s * 22)) * 1.5, Math.sin(s * 30) * 0.12);
 			if (s < TUG) return "carried";
-			host.cue("rip");
+			host.cue(RIP);
 			host.shake = Math.max(host.shake, 3);
 			host.particles.push(...dust(host.random, cx, grip.y2, 8));
 			drop();
@@ -161,7 +188,7 @@ export const grab = (host: AnticHost, grip: Grip): Antic => {
 			thing.vx = m.facing * between(host.random, 90, 150);
 			thing.vy = -between(host.random, 180, 240);
 			thing.spin = m.facing * between(host.random, 6, 10);
-			host.cue("toss");
+			host.cue(TOSS);
 			host.say(LINES.litter);
 			return { input: NO_INPUT };
 		},
@@ -182,8 +209,8 @@ export const grab = (host: AnticHost, grip: Grip): Antic => {
 			if (!out && (thing.vy < 0 || bottom < floor)) return { input: NO_INPUT };
 			thing.dy = floor - half - cy;
 			grip.move(thing.dx, thing.dy, thing.angle);
-			host.cue("clink");
-			host.cue("snicker");
+			host.cue(CLINK);
+			host.cue(SNICKER);
 			phase = { kind: "lying", t: 0 };
 			return { input: NO_INPUT };
 		},

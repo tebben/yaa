@@ -6,8 +6,8 @@ import { createMascot } from "./mascot.svelte.ts";
 import Speech from "./Speech.svelte";
 
 // Yap over the window: the decorations on the panels while played, its light, its pixels and
-// bloom, its smoke, what takes the pointer and keys, its hearts while played, what it says, and
-// its games. A scene's context is fixed while it is open.
+// bloom, its smoke, a camera's flash, what takes the pointer and keys, its hearts while played,
+// what it says, and its games. A scene's context is fixed while it is open.
 let { scene }: SceneProps = $props();
 
 const mascot = createMascot(untrack(() => scene));
@@ -32,6 +32,9 @@ $effect(() => mascot.dispose);
 	<canvas class="sprite" {@attach mascot.sprite}></canvas>
 </div>
 <canvas class="haze" {@attach mascot.haze}></canvas>
+{#if mascot.flash > 0}
+	<div class="flash" style:opacity={mascot.flash}></div>
+{/if}
 <button
 	type="button"
 	class={["handle", { controlled: mascot.controlled }]}
@@ -92,6 +95,13 @@ $effect(() => mascot.dispose);
 	top: 0;
 	left: 0;
 	image-rendering: pixelated;
+	pointer-events: none;
+}
+
+.flash {
+	position: fixed;
+	inset: 0;
+	background: var(--color-text);
 	pointer-events: none;
 }
 

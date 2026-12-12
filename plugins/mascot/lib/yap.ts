@@ -3,7 +3,7 @@
 // being picked up and thrown, splatting, slams, its idle animations and
 // special moves, its hearts, and in asshole mode its antics and the mess they
 // leave. Units are art pixels.
-import type { Antic, AnticHost, Cue, Mischief, Step } from "./antics/antic.ts";
+import type { Antic, AnticHost, Mischief, Step } from "./antics/antic.ts";
 import {
 	type AnticKind,
 	anticGap,
@@ -11,7 +11,9 @@ import {
 	pickAntic,
 	startAntic,
 } from "./antics/antics.ts";
+import type { Cue } from "./antics/cue.ts";
 import { Mess } from "./antics/mess.ts";
+import { CLINK, CLONK, SPLAT } from "./antics/noises.ts";
 import {
 	ACTIVITIES,
 	type Activity,
@@ -168,8 +170,10 @@ export class Yap implements AnticHost {
 	bubble: Bubble | undefined;
 	particles: Particle[] = [];
 	shake = 0;
-	// The pointer, to look at.
+	flash = 0;
+	// The pointer, to look at, and how long since it moved.
 	pointer: Point | undefined;
+	pointerStill = 0;
 	outline: readonly Point[] = FORMS[HOME_FORM].outline;
 	readonly skin: Skin = skin(FORMS[HOME_FORM].outline);
 	hearts = MAX_HEARTS;
@@ -187,6 +191,8 @@ export class Yap implements AnticHost {
 	private mischiefIn = 0;
 	private antic: Antic | undefined;
 	private lastAntic: AnticKind | undefined;
+	// Whether Yap naps once the antic under way is over.
+	private napAfter = false;
 	private cues: Cue[] = [];
 	private act: Act | undefined;
 	private thrownAxe: ThrownAxe | undefined;
@@ -250,6 +256,16 @@ export class Yap implements AnticHost {
 		this.cues.push(cue);
 	}
 
+	// Where the pointer is now; it moved.
+	point(at: Point) {
+		this.pointer = at;
+		this.pointerStill = 0;
+	}
+
+	nap() {
+		this.napAfter = true;
+	}
+
 	// The sounds since the last call.
 	takeCues(): readonly Cue[] {
 		const taken = this.cues;
@@ -270,6 +286,7 @@ export class Yap implements AnticHost {
 	// moved, and Yap stands as itself again.
 	private stopAntic() {
 		this.antic?.stop();
+		this.napAfter = false;
 		this.endAntic();
 	}
 
@@ -279,6 +296,8 @@ export class Yap implements AnticHost {
 		this.engine = undefined;
 		this.disguise(undefined);
 		this.plan = resting(between(this.random, ...AFTER_ANTIC));
+		if (this.napAfter) this.fidget("sleep");
+		this.napAfter = false;
 	}
 
 	// Starts the flow from the outline shown now into the shape's.
@@ -498,6 +517,8 @@ export class Yap implements AnticHost {
 			this.mood = "idle";
 		}
 		this.shake *= Math.exp(-10 * dt);
+		this.flash = this.flash < 0.01 ? 0 : this.flash * Math.exp(-5 * dt);
+		this.pointerStill += dt;
 		this.swing *= Math.exp(-7 * dt);
 		if (Math.abs(this.swing) < 0.02) this.swing = 0;
 		this.updateMoves(dt);
@@ -513,11 +534,11 @@ export class Yap implements AnticHost {
 		this.particles = advance(this.particles, this.world, this.random, dt);
 		for (const event of this.mess.update(dt, this.world, this.random)) {
 			if (event.kind === "land") {
-				this.cue("clink");
+				this.cue(CLINK);
 				continue;
 			}
-			this.cue("clonk");
-			this.shake = Math.max(this.shake, 5);
+			this.cue(event.crack ? CLONK : SPLAT);
+			this.shake = Math.max(this.shake, event.crack ? 5 : 1.5);
 		}
 		if (this.bubble !== undefined && this.t > this.bubble.until) {
 			this.bubble = undefined;
@@ -685,8 +706,7 @@ export class Yap implements AnticHost {
 			this.mischief !== undefined &&
 			this.mischiefIn <= 0 &&
 			still &&
-			(this.act === undefined || this.act.kind === "sleep") &&
-			this.misbehave(this.mischief)
+			this.misbehave()
 		)
 			return;
 		if (this.act !== undefined) return;
@@ -699,10 +719,15 @@ export class Yap implements AnticHost {
 		else if (this.random() < dt * this.activity.fidget) this.fidget();
 	}
 
-	// Starts the next antic, when Yap is on its feet and free; whether it did.
-	private misbehave(mischief: Mischief) {
+	// Starts an antic now, of `kind` or else one that can go and is not the
+	// last, when asshole mode is on and Yap is on its feet and free, or
+	// napping; whether it did.
+	misbehave(kind?: AnticKind) {
 		const m = this.mover;
 		if (
+			this.mischief === undefined ||
+			this.antic !== undefined ||
+			(this.act !== undefined && this.act.kind !== "sleep") ||
 			!m.grounded ||
 			this.state !== "normal" ||
 			this.fainted > 0 ||
@@ -710,17 +735,25 @@ export class Yap implements AnticHost {
 			this.charge > 0
 		)
 			return false;
-		const grips = mischief.grips();
-		const kind = pickAntic(this.random, this.lastAntic, grips.length > 0);
+		const grips = this.mischief.grips();
 		this.mischiefIn = anticGap(this.random, this.activity);
-		const antic = startAntic(kind, this, grips);
-		if (antic === undefined) return false;
+		const tried = new Set<AnticKind>();
+		if (this.lastAntic !== undefined) tried.add(this.lastAntic);
+		let chosen = kind ?? pickAntic(this.random, tried);
+		let antic: Antic | undefined;
+		while (chosen !== undefined) {
+			antic = startAntic(chosen, this, grips);
+			if (antic !== undefined || kind !== undefined) break;
+			tried.add(chosen);
+			chosen = pickAntic(this.random, tried);
+		}
+		if (antic === undefined || chosen === undefined) return false;
 		if (this.act?.kind === "sleep") {
 			this.act = undefined;
 			this.stillFor = 0;
 		}
 		this.antic = antic;
-		this.lastAntic = kind;
+		this.lastAntic = chosen;
 		m.vx = 0;
 		return true;
 	}
@@ -1434,8 +1467,12 @@ export class Yap implements AnticHost {
 	picture(): { polygons: Polygon[]; sprites: Sprite[] } {
 		const form = this.shape;
 		const m = this.mover;
-		// What the antics left about, behind Yap.
-		const polygons: Polygon[] = this.mess.polygons();
+		// What the antics left about, and what the one under way puts about,
+		// behind Yap.
+		const polygons: Polygon[] = [
+			...this.mess.polygons(),
+			...(this.antic?.scenery?.() ?? []),
+		];
 		// The scarf's tail, behind everything, thinning to its end.
 		for (let i = 0; i + 1 < this.rope.length; i++) {
 			const a = item(this.rope, i);
