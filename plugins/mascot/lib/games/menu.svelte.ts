@@ -94,7 +94,7 @@ const drawHeader = (
 	hintsRight(
 		c,
 		[
-			["H", hall ? "back" : "hall of fame"],
+			["B", hall ? "back" : "hall of fame"],
 			["N", view.music ? "music on" : "music off"],
 			["V", view.effects ? "sounds on" : "sounds off"],
 			["esc", "close"],
@@ -153,8 +153,8 @@ const drawList = (c: CanvasRenderingContext2D, view: MenuView) => {
 		if (best !== undefined) drawText(c, `BEST ${best}`, 24, y + 35, INK.yellow);
 	}
 	const hints = [
-		["← →", "form"],
-		["↑ ↓", "game"],
+		["←→ / HL", "form"],
+		["↑↓ / JK", "game"],
 		["enter", "play"],
 	] as const;
 	for (const [k, [key, what]] of hints.entries())

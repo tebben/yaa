@@ -1,8 +1,8 @@
 <script lang="ts">
 import { ContextMenu } from "bits-ui";
 import type { Snippet } from "svelte";
+import { arrowLikeKeys } from "./arrow-like-keys.ts";
 import type { ContextMenuItem } from "./context-menu-item.ts";
-import { arrowLikeKeys } from "./menu-keys.ts";
 
 // Actions on what it wraps, from a right click, or the Menu key or Shift F10
 // on what has focus inside it. `items` is asked as the menu opens, with the
