@@ -22,6 +22,12 @@ import {
 	type MenuView,
 	portraitAt,
 } from "./menu.svelte.ts";
+import {
+	type MenuAction,
+	type MenuScreen,
+	menuAction,
+	menuRepeats,
+} from "./menu-keys.ts";
 import { createPortraits } from "./portraits.svelte.ts";
 import {
 	addRun,
@@ -313,47 +319,42 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 		menuDirty = true;
 	};
 
-	const hallKey = (code: string) => {
-		if (code === "KeyH" || code === "KeyM") {
-			screen = "menu";
-			menuDirty = true;
-			sound.play("move");
-		} else if (code === "Escape" || code === "KeyG") {
-			close();
-		}
-	};
-
-	const menuKey = (code: string) => {
-		const moves: Readonly<Record<string, () => void>> = {
-			ArrowUp: () => movePick(-1),
-			ArrowDown: () => movePick(1),
-			ArrowLeft: () => moveTab(-1),
-			ArrowRight: () => moveTab(1),
-			KeyF: turn,
-		};
-		const aliases: Readonly<Record<string, string>> = {
-			KeyW: "ArrowUp",
-			KeyS: "ArrowDown",
-			KeyA: "ArrowLeft",
-			KeyD: "ArrowRight",
-		};
-		const move = moves[aliases[code] ?? code];
-		if (move !== undefined) {
-			move();
-			fresh = undefined;
-			menuDirty = true;
-			sound.play("move");
-		} else if (code === "KeyH") {
-			screen = "hall";
-			menuDirty = true;
-			sound.play("select");
-		} else if (code === "Enter" || code === "Space") {
-			const chosen = info();
-			if (chosen === undefined) return;
-			sound.play("select");
-			start(chosen);
-		} else if (code === "Escape" || code === "KeyG") {
-			close();
+	const runMenuAction = (action: MenuAction) => {
+		switch (action) {
+			case "prev-game":
+			case "next-game":
+			case "prev-tab":
+			case "next-tab":
+			case "form":
+				if (action === "prev-game") movePick(-1);
+				else if (action === "next-game") movePick(1);
+				else if (action === "prev-tab") moveTab(-1);
+				else if (action === "next-tab") moveTab(1);
+				else turn();
+				fresh = undefined;
+				menuDirty = true;
+				sound.play("move");
+				return;
+			case "hall":
+				screen = "hall";
+				menuDirty = true;
+				sound.play("select");
+				return;
+			case "menu":
+				screen = "menu";
+				menuDirty = true;
+				sound.play("move");
+				return;
+			case "play": {
+				const chosen = info();
+				if (chosen === undefined) return;
+				sound.play("select");
+				start(chosen);
+				return;
+			}
+			case "close":
+				close();
+				return;
 		}
 	};
 
@@ -384,6 +385,24 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 	};
 
 	const keydown = (event: KeyboardEvent) => {
+		const current = game;
+		const chosen = playing;
+		const menuScreen: MenuScreen | undefined =
+			screen === "hall"
+				? "hall"
+				: screen === "menu" || current === undefined || chosen === undefined
+					? "menu"
+					: undefined;
+		if (menuScreen !== undefined) {
+			const action = menuAction(menuScreen, event);
+			if (action !== undefined) {
+				event.preventDefault();
+				sound.wake();
+				if (event.repeat && !menuRepeats(action)) return;
+				runMenuAction(action);
+				return;
+			}
+		}
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		event.preventDefault();
 		sound.wake();
@@ -393,12 +412,9 @@ export const createArena = (scene: SceneContext, close: () => void) => {
 			toggleSound(code);
 			return;
 		}
-		const current = game;
-		const chosen = playing;
-		if (screen === "hall") hallKey(code);
-		else if (screen === "menu" || current === undefined || chosen === undefined)
-			menuKey(code);
-		else gameKey(code, current, chosen);
+		if (menuScreen !== undefined) return;
+		if (current !== undefined && chosen !== undefined)
+			gameKey(code, current, chosen);
 	};
 
 	// Leaving the arena for the app pauses a game under way.
