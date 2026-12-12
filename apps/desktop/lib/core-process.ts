@@ -4,6 +4,7 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { LogRecord } from "@yaa/contracts/log";
 import type { Notification } from "@yaa/contracts/notifications";
 import {
+	type ChildProcess,
 	fromCoreMessage,
 	type PickTarget,
 	type ToCoreMessage,
@@ -15,9 +16,9 @@ import type { ForkNode } from "./fork-node.ts";
 export type CoreProcess = {
 	// Hands the core one end of a new channel; it serves the protocol on it.
 	connect(port: MessagePortMain): void;
-	// Hands the core its end of the channel to the plugin host it asked for
-	// with `id`.
-	connectPluginHost(port: MessagePortMain, id: number): void;
+	// Hands the core its end of the channel to the child it asked for with
+	// `id`.
+	connectChild(child: ChildProcess, port: MessagePortMain, id: number): void;
 	// How the app's own update stands; it reaches the core once it is ready.
 	update(state: UpdateState): void;
 	// A line main logs; it reaches the core once it is ready.
@@ -47,9 +48,9 @@ type StartOptions = {
 	// it again would fail the same way, so this ends the restarts; `why` is a
 	// sentence on what happened.
 	onFailure(why: string): void;
-	// The core asked for a plugin host, or to stop the running one.
-	onStartPluginHost(id: number): void;
-	onStopPluginHost(): void;
+	// The core asked for a child process, or to stop the running one.
+	onStartChild(child: ChildProcess, id: number): void;
+	onStopChild(child: ChildProcess): void;
 	// The core asked for the system's picker: the paths chosen, none when
 	// cancelled.
 	onPick(target: PickTarget): Promise<string[]>;
@@ -78,8 +79,8 @@ export const startCoreProcess = ({
 	start,
 	environment,
 	onFailure,
-	onStartPluginHost,
-	onStopPluginHost,
+	onStartChild,
+	onStopChild,
 	onPick,
 	onReveal,
 	onCopy,
@@ -125,11 +126,11 @@ export const startCoreProcess = ({
 						send(message, port);
 					}
 					return;
-				case "start-plugin-host":
-					onStartPluginHost(message.id);
+				case "start-child":
+					onStartChild(message.child, message.id);
 					return;
-				case "stop-plugin-host":
-					onStopPluginHost();
+				case "stop-child":
+					onStopChild(message.child);
 					return;
 				case "check-for-update":
 					onUpdateCheck();
@@ -240,8 +241,8 @@ export const startCoreProcess = ({
 		connect(port) {
 			send({ kind: "connect" }, port);
 		},
-		connectPluginHost(port, id) {
-			send({ kind: "plugin-host", id }, port);
+		connectChild(child, port, id) {
+			send({ kind: "child", child, id }, port);
 		},
 		update(state) {
 			send({ kind: "update", state });

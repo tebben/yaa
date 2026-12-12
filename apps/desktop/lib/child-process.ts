@@ -1,5 +1,8 @@
 import type { LogRecord } from "@yaa/contracts/log";
-import type { ToPluginHostMessage } from "@yaa/contracts/process-control";
+import type {
+	ChildProcess,
+	ToChildMessage,
+} from "@yaa/contracts/process-control";
 import {
 	MessageChannelMain,
 	type MessagePortMain,
@@ -7,25 +10,27 @@ import {
 } from "electron";
 import type { ForkNode } from "./fork-node.ts";
 
-type PluginHostOptions = {
+type ChildOptions = {
+	child: ChildProcess;
 	entry: string;
 	forkNode: ForkNode;
 	environment: Promise<NodeJS.ProcessEnv>;
-	// The core's end of the channel to the host forked for request `id`.
+	// The core's end of the channel to the child forked for request `id`.
 	onPort(port: MessagePortMain, id: number): void;
 	log(record: LogRecord): void;
 };
 
-// Forks the plugin host when the core asks for one. The core's supervisor
-// decides when; main only forks and hands the core its port
-// (docs/decisions/0018-core-transport-messageport.md).
-export const createPluginHostProcess = ({
+// Forks a child process, such as the plugin host, when the core asks for
+// one. The core's supervisor decides when; main only forks and
+// hands the core its port (docs/decisions/0018-core-transport-messageport.md).
+export const createChildProcess = ({
+	child: name,
 	entry,
 	forkNode,
 	environment,
 	onPort,
 	log,
-}: PluginHostOptions) => {
+}: ChildOptions) => {
 	let child: UtilityProcess | undefined;
 
 	const stop = () => {
@@ -34,26 +39,26 @@ export const createPluginHostProcess = ({
 	};
 
 	return {
-		// Replaces any host still running.
+		// Replaces any of this child still running.
 		async start(id: number) {
 			// The core asks only once it runs, so the environment is known.
 			const env = await environment;
 			stop();
-			const host = forkNode(entry, "yaa-plugin-host", env);
-			child = host;
-			host.once("spawn", () => {
+			const forked = forkNode(entry, `yaa-${name}`, env);
+			child = forked;
+			forked.once("spawn", () => {
 				const { port1, port2 } = new MessageChannelMain();
-				const connect: ToPluginHostMessage = { kind: "connect" };
-				host.postMessage(connect, [port2]);
+				const connect: ToChildMessage = { kind: "connect" };
+				forked.postMessage(connect, [port2]);
 				onPort(port1, id);
 			});
-			host.on("exit", (code) => {
-				if (child === host) child = undefined;
+			forked.on("exit", (code) => {
+				if (child === forked) child = undefined;
 				log({
 					at: Date.now(),
 					level: code === 0 ? "info" : "error",
 					source: "main",
-					message: "plugin host exited",
+					message: `${name} exited`,
 					data: { code },
 				});
 			});

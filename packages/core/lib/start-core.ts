@@ -8,7 +8,11 @@ import {
 	readNotifyOverrides,
 } from "@yaa/contracts/notifications";
 import { pluginSettingDefinitions } from "@yaa/contracts/plugin-manifest";
-import type { PickTarget, PluginBuild } from "@yaa/contracts/process-control";
+import type {
+	ChildProcess,
+	PickTarget,
+	PluginBuild,
+} from "@yaa/contracts/process-control";
 import type { Port } from "@yaa/contracts/protocol";
 import { coreSettings } from "@yaa/contracts/settings";
 import type { UpdateState } from "@yaa/contracts/updates";
@@ -107,10 +111,10 @@ export type CoreOptions = {
 	// The bundled ripgrep, which text search runs.
 	ripgrepPath: string;
 	dev: boolean;
-	// Asks main to fork or stop a plugin host; its port arrives through
-	// `attachPluginHost` with the same id.
-	requestPluginHost(id: number): void;
-	stopPluginHost(): void;
+	// Asks main to fork or stop a child process; its port arrives through
+	// `attachChild` with the same id.
+	requestChild(child: ChildProcess, id: number): void;
+	stopChild(child: ChildProcess): void;
 	// Shows the system's folder picker through main.
 	pick(target: PickTarget): Promise<string[]>;
 	// Shows a path in the system's file manager through main.
@@ -130,7 +134,7 @@ export type CoreOptions = {
 
 export type Core = {
 	connect(port: Port): void;
-	attachPluginHost(port: Port, id: number): void;
+	attachChild(child: ChildProcess, port: Port, id: number): void;
 	// How main says the app's own update stands.
 	reportUpdate(state: UpdateState): void;
 	// A line logged by another process.
@@ -151,8 +155,8 @@ export const startCore = ({
 	mcpBridge,
 	ripgrepPath,
 	dev,
-	requestPluginHost,
-	stopPluginHost,
+	requestChild,
+	stopChild,
 	pick,
 	reveal,
 	copy,
@@ -494,8 +498,8 @@ export const startCore = ({
 		dev,
 		build: pluginBuild,
 		log,
-		requestHost: requestPluginHost,
-		stopHost: stopPluginHost,
+		requestHost: (id) => requestChild("plugin-host", id),
+		stopHost: () => stopChild("plugin-host"),
 		write,
 		// A host runs only once a client or startup asks for a plugin, and
 		// `server` exists before either hears from it.
@@ -894,7 +898,13 @@ export const startCore = ({
 
 	return {
 		connect: server.connect,
-		attachPluginHost: plugins.attachHost,
+		attachChild: (child, port, id) => {
+			switch (child) {
+				case "plugin-host":
+					plugins.attachHost(port, id);
+					return;
+			}
+		},
 		reportUpdate: updates.report,
 		log: write,
 		windowFocus: notifier.focus,
