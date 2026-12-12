@@ -9,6 +9,7 @@ import {
 } from "@yaa/contracts/kb";
 import { inTransaction } from "@yaa/core/storage";
 import * as z from "zod";
+import type { Enrichment } from "./enrich.ts";
 
 const documentRow = z.object({
 	id: z.number(),
@@ -21,6 +22,8 @@ const documentRow = z.object({
 	bytes: z.number(),
 	pages: z.number().nullable(),
 	author: z.string().nullable(),
+	summary: z.string().nullable(),
+	language: z.string().nullable(),
 	date: z.number().nullable(),
 	changed_at: z.number().nullable(),
 	added_at: z.number(),
@@ -34,7 +37,7 @@ const pageList = z.array(z.number().int());
 
 // A document's status is its job's: none left means ready.
 export const SELECT_DOCUMENT = `SELECT d.id, d.space, d.source, d.title, d.kind,
-	d.source_uri, d.hash, d.bytes, d.pages, d.author, d.date, d.changed_at,
+	d.source_uri, d.hash, d.bytes, d.pages, d.author, d.summary, d.language, d.date, d.changed_at,
 	d.added_at, d.tags, d.ocr_pages, j.state AS job_state, j.error AS job_error
 	FROM documents d LEFT JOIN jobs j ON j.document = d.id`;
 
@@ -51,6 +54,8 @@ export const toDocument = (raw: unknown): KbDocument => {
 		bytes: row.bytes,
 		pages: row.pages,
 		author: row.author,
+		summary: row.summary,
+		language: row.language,
 		date: row.date,
 		changedAt: row.changed_at,
 		addedAt: row.added_at,
@@ -191,6 +196,22 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 					insert.run(id, ord, b.type, b.level, b.text, b.page);
 				});
 			});
+		},
+		// What enrichment found. A title is taken only while the document is
+		// still called by its file's name, and a date only when it has none.
+		setEnriched(id: number, fileName: string, found: Enrichment) {
+			db.prepare(
+				`UPDATE documents SET
+				title = CASE WHEN NOT named AND title = ? THEN coalesce(?, title) ELSE title END,
+				summary = ?, language = ?, date = coalesce(date, ?) WHERE id = ?`,
+			).run(
+				fileName,
+				found.title,
+				found.summary,
+				found.language,
+				found.date,
+				id,
+			);
 		},
 		// The pages that wait for OCR.
 		ocrPages(id: number): number[] {

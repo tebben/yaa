@@ -139,4 +139,7 @@ export const migrations: Migrations = [
 	// The pages, as a JSON array of numbers, that have no text layer and
 	// wait for OCR.
 	`ALTER TABLE documents ADD COLUMN ocr_pages TEXT NOT NULL DEFAULT '[]';`,
+	// What enrichment found: a one-line summary and an ISO 639-1 language.
+	`ALTER TABLE documents ADD COLUMN summary TEXT;
+	ALTER TABLE documents ADD COLUMN language TEXT;`,
 ];

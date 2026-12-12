@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Activity, DocumentKind, Job } from "@yaa/contracts/kb";
 import { inTransaction } from "@yaa/core/storage";
@@ -5,6 +6,7 @@ import * as z from "zod";
 import type { Blobs } from "./blobs.ts";
 import { chunkBlocks, contextHeader } from "./chunk.ts";
 import type { DocumentStore } from "./documents.ts";
+import { enrich } from "./enrich.ts";
 import type { Extracted } from "./extract/extracted.ts";
 import { extractHtml } from "./extract/html.ts";
 import { extractMarkdown } from "./extract/markdown.ts";
@@ -18,13 +20,14 @@ import { passageText } from "./vectors.ts";
 // Chunks embedded in one request.
 const EMBED_BATCH = 16;
 
-// The stages a document goes through, in order. Enrichment joins later in
-// K2 (docs/spec/16-knowledge-base.md, Ingest).
-export const STAGES = ["extract", "ocr", "chunk", "embed"] as const;
+// The stages a document goes through, in order (docs/spec/16-knowledge-base.md,
+// Ingest). Enrich comes before chunk, as each chunk's context header holds
+// the summary.
+export const STAGES = ["extract", "ocr", "enrich", "chunk", "embed"] as const;
 export type Stage = (typeof STAGES)[number];
 
 // Bumped when a stage's output changes, so derived rows say which made them.
-export const PIPELINE_VERSION = 1;
+export const PIPELINE_VERSION = 2;
 
 const jobRow = z.object({
 	document: z.number(),
@@ -94,6 +97,8 @@ export type Pipeline = {
 	// Runs queued jobs one at a time until none is left; one run at a time.
 	run(): Promise<void>;
 	activity(): Activity;
+	// Documents chunked by an older version of the pipeline.
+	outdated(): number[];
 };
 
 // The ingest queue, kept in `jobs` so a quit resumes where it was. A
@@ -199,6 +204,26 @@ export const createPipeline = ({
 				documents.setExtracted(job.document, found, found.blocks);
 				return found.note;
 			}
+			case "enrich": {
+				const document = documents.require(job.document);
+				const fileName =
+					document.sourceUri === null
+						? document.title
+						: basename(document.sourceUri);
+				const found = enrich({
+					fileName,
+					blocks: documents.blocks(job.document),
+				});
+				documents.setEnriched(job.document, fileName, found);
+				const what = [
+					found.summary !== null && "a summary",
+					found.language !== null && `language ${found.language}`,
+					found.date !== null && "a date",
+				].filter((part) => part !== false);
+				return what.length === 0
+					? "nothing found by the rules"
+					: `${what.join(", ")}, by rules`;
+			}
 			case "chunk": {
 				const document = documents.require(job.document);
 				const chunks = chunkBlocks(documents.blocks(job.document));
@@ -214,7 +239,11 @@ export const createPipeline = ({
 							ord,
 							JSON.stringify(chunk.headingPath),
 							chunk.text,
-							contextHeader(document.title, chunk.headingPath),
+							contextHeader(
+								document.title,
+								chunk.headingPath,
+								document.summary,
+							),
 							chunk.pageFrom,
 							chunk.pageTo,
 							PIPELINE_VERSION,
@@ -295,6 +324,14 @@ export const createPipeline = ({
 				running = undefined;
 			});
 			return running;
+		},
+		outdated() {
+			return db
+				.prepare(
+					"SELECT DISTINCT document AS id FROM chunks WHERE pipeline < ?",
+				)
+				.all(PIPELINE_VERSION)
+				.map((raw) => z.object({ id: z.number() }).parse(raw).id);
 		},
 		activity() {
 			const jobs: Job[] = db

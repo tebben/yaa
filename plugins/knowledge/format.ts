@@ -221,5 +221,11 @@ export const modelCopy = (purpose: "embedding" | "ocr") =>
 			};
 
 // A pipeline stage as people read it.
+const languages = new Intl.DisplayNames(["en"], { type: "language" });
+
+// A language's ISO 639-1 code by its English name.
+export const languageName = (code: string): string =>
+	languages.of(code) ?? code;
+
 export const stageName = (stage: string): string =>
 	stage === "ocr" ? "OCR" : `${stage.charAt(0).toUpperCase()}${stage.slice(1)}`;

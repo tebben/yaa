@@ -5,6 +5,7 @@ import {
 	factFields,
 	factFromFields,
 	homePath,
+	languageName,
 	lastPart,
 	pageLabel,
 	parseDay,
@@ -166,6 +167,13 @@ describe("tableCells", () => {
 			["Region", "Who"],
 			["eu-west-1", "the pipeline"],
 		]);
+	});
+});
+
+describe("languageName", () => {
+	it("names a language by its code", () => {
+		expect(languageName("nl")).toBe("Dutch");
+		expect(languageName("fr")).toBe("French");
 	});
 });
 

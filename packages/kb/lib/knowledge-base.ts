@@ -106,6 +106,9 @@ export const openKnowledgeBase = ({
 	};
 
 	spaces.ensure(initial);
+	// Documents chunked before the pipeline changed are run again from
+	// enrich, which chunks and embeds them anew.
+	pipeline.queueFrom("enrich", pipeline.outdated());
 	useModels();
 	sources.start();
 	work();
