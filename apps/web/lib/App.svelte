@@ -87,8 +87,10 @@ const sectionShortcut = (section: SectionItem) =>
 		onclose={workbench.contextMenus.close}
 		class="contents"
 	>
+		<!-- Isolated, so no z-index in a panel, such as the editor's scroll
+		     marks, rises above the scenes, overlays and menus after it. -->
 		<div
-			class="grid h-screen grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]"
+			class="isolate grid h-screen grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]"
 			data-focus-highlight={regions.highlighted || undefined}
 		>
 			<LeftNav

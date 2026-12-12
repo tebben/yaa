@@ -5,19 +5,31 @@ import {
 	BOARD_SIZE,
 	board,
 	bottomOf,
+	boxOf,
 	build,
 	builder,
+	clearance,
+	cruise,
 	dig,
 	digger,
 	type Entry,
+	FLOOR,
 	GROUND,
+	type Hazard,
 	type Ledge,
+	lay,
+	layer,
 	menuAction,
+	middleOf,
+	RING_REACH,
 	type Rock,
 	readBoards,
 	START_Y,
 	type Thing,
 	TUNE,
+	type WarpPiece,
+	ZONE_LENGTH,
+	zoneAt,
 } from "../engine.ts";
 
 const tower = (seed: number, height: number) =>
@@ -131,6 +143,123 @@ describe("Drip's cave", () => {
 		expect(early.some((t) => t.kind === "thorns")).toBe(false);
 		expect(early.some((t) => t.kind === "rock" && t.spikes)).toBe(false);
 		expect(START_Y).toBeLessThan(Math.min(...early.map(bottomOf)));
+	});
+});
+
+describe("Warp's tunnel", () => {
+	const tunnel = (seed: number, distance: number) => lay(layer(seed), distance);
+	const isHazard = (piece: WarpPiece): piece is Hazard =>
+		piece.kind === "block" || piece.kind === "gate" || piece.kind === "spinner";
+	// How high a jump and the air jump surely take Yap's feet.
+	const REACH = 38;
+
+	it("is laid the same from the same seed, and on, not again, as Yap rides", () => {
+		expect(tunnel(4, 40000)).toEqual(tunnel(4, 40000));
+		expect(tunnel(4, 40000)).not.toEqual(tunnel(5, 40000));
+		const l = layer(4);
+		expect([...lay(l, 15000), ...lay(l, 40000)]).toEqual(tunnel(4, 40000));
+	});
+
+	it("leaves a way through every hazard that a jump and the air jump reach, or crystal to break", () => {
+		for (const seed of [1, 2, 3]) {
+			const pieces = tunnel(seed, 60000);
+			const rows = new Map<number, Hazard[]>();
+			for (const piece of pieces.filter(isHazard))
+				rows.set(piece.at, [...(rows.get(piece.at) ?? []), piece]);
+			expect(rows.size).toBeGreaterThan(80);
+			for (const hazards of rows.values()) {
+				// A spinner may be anywhere in its turn when Yap gets there.
+				for (let time = 0; time < 6; time += 0.25) {
+					let clear = false;
+					for (let x = 6; x <= 114 && !clear; x += 2) {
+						for (let feet = FLOOR; feet >= FLOOR - REACH && !clear; feet -= 2) {
+							const box = boxOf(x, feet);
+							clear = hazards.every(
+								(h) =>
+									(h.kind === "block" && h.crystal) ||
+									clearance(h, box, time) >= 0,
+							);
+						}
+					}
+					expect(clear).toBe(true);
+				}
+			}
+		}
+	});
+
+	it("spaces hazards out in time at the speed Yap cruises", () => {
+		const ats = [
+			...new Set(
+				tunnel(9, 60000)
+					.filter(isHazard)
+					.map((h) => h.at),
+			),
+		];
+		for (const [k, at] of ats.entries()) {
+			const next = ats[k + 1];
+			if (next !== undefined)
+				expect((next - at) / cruise(at)).toBeGreaterThanOrEqual(0.84);
+		}
+	});
+
+	it("puts every ring where Yap's middle reaches, and lava one jump long", () => {
+		for (const piece of tunnel(6, 60000)) {
+			if (piece.kind === "ring") {
+				expect(piece.x).toBeGreaterThanOrEqual(6);
+				expect(piece.x).toBeLessThanOrEqual(114);
+				expect(piece.y).toBeGreaterThanOrEqual(
+					middleOf(FLOOR - REACH) - RING_REACH,
+				);
+				expect(piece.y).toBeLessThanOrEqual(middleOf(FLOOR));
+			}
+			if (piece.kind === "lava")
+				expect(piece.length / cruise(piece.at)).toBeLessThanOrEqual(0.36);
+		}
+	});
+
+	it("opens each zone with a portal and a heart, clear of hazards", () => {
+		const pieces = tunnel(8, ZONE_LENGTH * 5);
+		const portals = pieces.filter((piece) => piece.kind === "portal");
+		expect(portals.map((portal) => portal.at)).toEqual(
+			[1, 2, 3, 4].map((zone) => zone * ZONE_LENGTH),
+		);
+		for (const portal of portals) {
+			expect(
+				pieces.some(
+					(piece) =>
+						piece.kind === "ring" && piece.heart && piece.at > portal.at,
+				),
+			).toBe(true);
+			const near = pieces.filter(
+				(piece) =>
+					isHazard(piece) &&
+					Math.abs(piece.at - portal.at) < cruise(portal.at) * 0.5,
+			);
+			expect(near).toEqual([]);
+		}
+	});
+
+	it("brings lava and gates from the second zone, crystal and spinners from the third", () => {
+		const pieces = tunnel(12, ZONE_LENGTH * 4);
+		const first = (match: (piece: WarpPiece) => boolean) =>
+			zoneAt(pieces.find(match)?.at ?? Number.POSITIVE_INFINITY);
+		expect(first((p) => p.kind === "lava" || p.kind === "gate")).toBe(1);
+		expect(
+			first((p) => p.kind === "spinner" || (p.kind === "block" && p.crystal)),
+		).toBe(2);
+	});
+
+	it("hits Yap when it overlaps a hazard and tells a near miss", () => {
+		const bar: Hazard = {
+			kind: "block",
+			at: 0,
+			done: false,
+			crystal: false,
+			rect: { x1: 0, y1: 12, x2: 120, y2: FLOOR - 24 },
+		};
+		expect(clearance(bar, boxOf(60, FLOOR), 0)).toBeGreaterThan(3.5);
+		expect(clearance(bar, boxOf(60, FLOOR - 20), 0)).toBeLessThan(0);
+		expect(clearance(bar, boxOf(60, FLOOR - 6), 0)).toBeLessThan(3.5);
 	});
 });
 

@@ -4,6 +4,7 @@ import { Drip } from "./drip.svelte.ts";
 import type { Game } from "./game.svelte.ts";
 import type { Song } from "./sound.svelte.ts";
 import { Tower } from "./tower.svelte.ts";
+import { Warp } from "./warp.svelte.ts";
 
 export type GameInfo = {
 	id: string;
@@ -63,6 +64,25 @@ export const GAMES: readonly GameInfo[] = [
 		forms: FORM_ORDER,
 		song: "tower",
 		start: (seed, form) => new Tower(seed, form),
+	},
+	{
+		id: "warp",
+		title: "Warp",
+		line: "Ride a hoverboard down a warp tunnel.",
+		about:
+			"Ride down an endless tunnel ever faster. Jump, duck and steer past what rushes at you, and dash through crystal. Rings lead the way; each in a row chimes higher and fills the warp meter, and a full one throws you into hyperspace. Portals lead into new zones.",
+		keys: [
+			["← →", "steer"],
+			["↑", "jump, twice"],
+			["shift", "dash"],
+			["↓", "slam"],
+			["e", "special"],
+			["esc", "pause"],
+		],
+		detail: "Distance",
+		forms: FORM_ORDER,
+		song: "warp",
+		start: (seed, form) => new Warp(seed, form),
 	},
 ];
 
