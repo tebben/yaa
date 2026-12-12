@@ -86,6 +86,10 @@ const DEFAULT_MAX_GROUP_HEIGHT = Number.MAX_SAFE_INTEGER;
 // Fallback panel header height when measuring a hidden dock (`--spacing-panel-header`).
 const DEFAULT_HEADER_HEIGHT = 36;
 
+// A size token in pixels, as the element's styles set it; NaN without one.
+const lengthOf = (element: HTMLElement, token: string) =>
+	Number.parseFloat(getComputedStyle(element).getPropertyValue(token));
+
 export type DockOptions = {
 	kinds: ReadonlyMap<string, PanelKind>;
 	// The layout of the view on screen changed.
@@ -361,9 +365,7 @@ export const createDock = ({
 
 	const gapOf = () => {
 		if (root === undefined) return 0;
-		const value = Number.parseFloat(
-			getComputedStyle(root).getPropertyValue("--spacing-panel-gap"),
-		);
+		const value = lengthOf(root, "--spacing-panel-gap");
 		return Number.isFinite(value) ? value : 0;
 	};
 
@@ -377,9 +379,7 @@ export const createDock = ({
 		const measured = header instanceof HTMLElement ? header.offsetHeight : 0;
 		if (measured > 0) return measured;
 		if (root === undefined) return DEFAULT_HEADER_HEIGHT;
-		const token = Number.parseFloat(
-			getComputedStyle(root).getPropertyValue("--spacing-panel-header"),
-		);
+		const token = lengthOf(root, "--spacing-panel-header");
 		return Number.isFinite(token) && token > 0 ? token : DEFAULT_HEADER_HEIGHT;
 	};
 
@@ -757,9 +757,7 @@ export const createDock = ({
 	// dockview lays out its gaps itself, from the panel gap token.
 	const themeOf = (element: HTMLElement) => ({
 		...theme,
-		gap: Number.parseFloat(
-			getComputedStyle(element).getPropertyValue("--spacing-panel-gap"),
-		),
+		gap: lengthOf(element, "--spacing-panel-gap"),
 	});
 	// Only a panel of a kind that has full screen takes its group there; any
 	// tab of a full-screen group can bring the grid back.
@@ -877,6 +875,7 @@ export const createDock = ({
 			// Expose each group's height as a CSS variable so wrapped tab strips
 			// cap their rows without `container-type: size` on `.dv-groupview`.
 			const groupHeights = new Map<string, { dispose(): void }>();
+			const panelMin = lengthOf(element, "--spacing-panel-min");
 			const setGroupHeight = (
 				group: DockviewApi["groups"][number],
 				height: number,
@@ -890,6 +889,8 @@ export const createDock = ({
 				// dockview's `hidden` still scrolls to what takes focus, which in
 				// a folded panel would push its content over its header.
 				group.element.style.overflow = "clip";
+				// No panel gets narrower than one whole tab.
+				group.api.setConstraints({ minimumWidth: panelMin });
 				setGroupHeight(group, group.api.height);
 				const dimensions = group.api.onDidDimensionsChange(({ height }) => {
 					setGroupHeight(group, height);

@@ -14,9 +14,9 @@ import type {
 // that has not finished.
 export type ChecksTone = "none" | "failed" | "running" | "passed";
 
-export type CheckTally = Record<CheckStatus, number> & { total: number };
+type CheckTally = Record<CheckStatus, number> & { total: number };
 
-export const tallyChecks = (checks: readonly CheckJob[]): CheckTally => {
+const tallyChecks = (checks: readonly CheckJob[]): CheckTally => {
 	const tally: CheckTally = {
 		total: checks.length,
 		queued: 0,
