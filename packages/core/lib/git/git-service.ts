@@ -192,7 +192,9 @@ export const createGitService = ({
 			});
 		},
 		// Without optional locks, status leaves the index alone, so a watcher
-		// that reads it after a change does not cause the next one.
+		// that reads it after a change does not cause the next one. Untracked
+		// files count one by one, as the git panel lists them, not as one
+		// entry per new folder.
 		async status(dir) {
 			const [output, stopped] = await Promise.all([
 				run(dir, [
@@ -200,6 +202,7 @@ export const createGitService = ({
 					"status",
 					"--porcelain=v2",
 					"--branch",
+					"--untracked-files=all",
 				]),
 				gitDirs(dir).then(({ own }) => readOperation(repository, dir, own)),
 			]);
