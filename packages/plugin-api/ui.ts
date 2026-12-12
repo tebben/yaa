@@ -845,6 +845,11 @@ export type PanelContext = ViewContext & {
 	handleClose(handler: () => boolean): Disposable;
 	// Closes the panel, without asking `handleClose`.
 	close(): void;
+	// Folds the panel to a fixed content height in pixels, locking vertical
+	// resizing and giving freed space to vertical neighbours without changing
+	// the view's stored height. Pass undefined to unfold back to the stored
+	// height.
+	setFixedHeight(height: number | undefined): void;
 	// For a panel whose manifest entry has `opensFiles`: takes the files to
 	// open, the latest one asked for before it was there included.
 	// For a panel whose manifest says it shows terminals: takes the ones to

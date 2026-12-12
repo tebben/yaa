@@ -39,7 +39,7 @@ A tracker's panels are its own plugin's: Jira's and GitHub's issues differ too m
 
 ### Issue on a worktree
 
-A worktree started from an issue knows it: core stores the tracker, key, title and link with the worktree, never in the repository. The worktree's issue panel shows it, and the worktree opens with that panel in view; a footer chip with the key and the start of the title brings the panel back into view; the worktree's row in the left menu and in the overview names the key; a generated change request names it (`05-agents-chat.md`), and `@issue` in the chat's composer attaches it to a message: key, title, description and link (`05-agents-chat.md`).
+A worktree started from an issue knows it: core stores the tracker, key, title and link with the worktree, never in the repository. The worktree's issue panel shows it, and the worktree opens with that panel in view; a footer chip with the key and the start of the title brings the panel back into view; the worktree's row in the left menu and in the overview names the key; a generated change request names it (`05-agents-chat.md`), and `@issue` in the chat's composer attaches it to a message: key, title, description and link (`05-agents-chat.md`). On a worktree with no linked issue, the default branch included, the issue and Jira ticket panels fold to a one-line notice at a fixed height without overwriting the shared view's stored height (`01-ui-layout-theming.md`).
 
 ### Issue details
 
