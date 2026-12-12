@@ -48,6 +48,31 @@ Other findings:
 - The MCP count in the chat header counts the servers yaa passes in. The agents' own MCP configuration is not reported over ACP, so discovery scans config files (`docs/spec/09-mcp-skills.md`).
 - Skill toggling is not available over ACP for either agent. The skills list is read from `available_commands_update` and from the skill folders.
 
+## Pi through pi-acp
+
+Checked 2026-12-12 with Pi 1.7.0 and `pi-acp` 0.0.36, bundled in the `pi` plugin (`0125-pi-adapter-bundled.md`), from a raw JSON-RPC client and in the dev app.
+
+| Question | Pi (`pi-acp`) |
+| --- | --- |
+| Models | config option `model`, category `model`: every model pi has credentials for, as `provider/model` (221 on the test machine; pi's `enabledModels` does not narrow it) |
+| Thinking effort | config option `thought_level`, category `thought_level`; the levels follow the model (`off` only for Nova Micro, up to `max` for GPT-6.1 Terra), and a level the model lacks is clamped, not refused. The same levels are also sent as legacy session modes, which core ignores |
+| Modes | none besides the thinking levels: pi asks no permission for its tools |
+| Permission requests | only an extension's `ctx.ui.confirm` or `ctx.ui.select`, as `session/request_permission` |
+| Skills | `available_commands_update`: the adapter's own commands (`compact`, `session`, …), then pi's prompt templates, skills as `skill:<name>` and extension commands |
+| MCP servers passed in `session/new` | accepted and ignored (`mcpCapabilities` false); MCP comes from pi's own configuration |
+| Usage | `usage_update` with context `used`/`size` and the session's cumulative `cost` in USD; no tokens in the prompt response. Pi's session file has each request's model and tokens (input without cache, reasoning inside output), which the provider reads (`0107-provider-reads-its-own-usage.md`) |
+| Cancel | `session/cancel`, turn ends `cancelled` within 10 ms |
+| Steering | `_meta.steering.supported` on `initialize`, `_session/steering` as Claude's adapter |
+| Session list | `session/list` |
+| Resume after a process restart | `session/load` only (replays history, 0.3 s); context kept |
+| Close / delete | `session/close`, `session/delete` |
+| Same session in the CLI | `pi --session <acp session id>` continues it: the ids are pi's own |
+| Auth status | none over ACP; a terminal auth method that starts `pi`. With no model credentials it refuses `session/new` with `auth_required`. `pi --list-models` lists only models with credentials, which the provider reads |
+| Login command | `pi`, then `/login` in it; `pi auth login` needs a provider named |
+| Startup | `initialize` 0.1 s, `session/new` 0.4 s |
+
+A session without a prompt leaves no session file, though `pi-acp` records its id in `~/.pi/pi-acp/session-map.json`. A new session's first update is an agent message with pi's version and what it loaded, unless pi's `quietStartup` setting is on.
+
 ## Consequences for M1
 
 - The fake ACP agent emits the update kinds seen here: message, thought, tool call and update, plan, `available_commands_update`, `config_option_update`, `session_info_update` (title), `usage_update`, permission requests and elicitations.
