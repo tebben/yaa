@@ -6,7 +6,7 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 Before M0, M0, M1, M2 and M3 are done. M4 is under way: steps 1 to 10 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
-Next: M4 step 11 (exit check). SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 7 are done. Real agents (Claude Code, Copilot, Antigravity) are not yet tried on a host, only the fake agent.
+Next: M4 step 11 (exit check). SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 7 are done. The Pi provider was brought forward from Later (`docs/decisions/0125-pi-adapter-bundled.md`). Real agents (Claude Code, Copilot, Antigravity, Pi) are not yet tried on a host, only the fake agent.
 
 ## Before M0: repo foundation (done)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -160,7 +160,7 @@ Build order, one pull request each:
 Exit: Yap is shown, played and hidden from the keyboard alone, reacts to a commit and a failed check, and a minigame keeps its best score across restarts.
 
 ## Later
-Plugin API review, freeze as `1.0` and manifest version checks at `1.0.0` (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`); Pi and Hermes providers; the CLI-versus-native chat toggle, which depends on resume support confirmed in M0; the vim layer; search across transcripts, annotations and runs; VS Code theme import.
+Plugin API review, freeze as `1.0` and manifest version checks at `1.0.0` (`docs/decisions/0114-plugin-api-unstable-until-1-0.md`); the Hermes provider; the CLI-versus-native chat toggle, which depends on resume support confirmed in M0; the vim layer; search across transcripts, annotations and runs; VS Code theme import.
 
 ## Deliberately out of scope
 arm64, plugin marketplace, accessibility work, cost budgets (`docs/decisions/0003-v1-scope.md`); team-sharing features (`docs/decisions/0012-no-team-sharing.md`); Jira Data Center and GitHub Projects (`docs/decisions/0084-connectors-and-issue-trackers.md`).

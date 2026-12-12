@@ -83,7 +83,7 @@ Everything works from the keyboard. Every action is a command, so you can run it
 
 | Area | Support |
 | --- | --- |
-| Agents (ACP) | Claude Code (`claude`), GitHub Copilot CLI (`copilot`), Antigravity CLI (`agy`); Pi and Hermes planned |
+| Agents (ACP) | Claude Code (`claude`), GitHub Copilot CLI (`copilot`), Antigravity CLI (`agy`), Pi (`pi`); Hermes planned |
 | Source control | GitHub (`gh`), GitLab (`glab`) |
 | Issue trackers | GitHub Issues, GitLab Issues, Jira Cloud |
 | Platform | Linux x86-64 with glibc 2.35 or newer as AppImage, `.deb` and `.rpm` |
