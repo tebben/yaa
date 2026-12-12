@@ -75,6 +75,7 @@ import { createPluginProjectStore } from "./storage/plugin-project-store.ts";
 import { createPluginStore } from "./storage/plugin-store.ts";
 import { createProjectConnectorStore } from "./storage/project-connector-store.ts";
 import { createReviewStore } from "./storage/review-store.ts";
+import { createSceneStore } from "./storage/scene-store.ts";
 import {
 	createSecretStore,
 	type SecretCipher,
@@ -810,6 +811,7 @@ export const startCore = ({
 		quotas,
 		place: createPlaceStore(db),
 		menu: createMenuStore(db),
+		scenes: createSceneStore(db),
 		pluginAppStore,
 		plugins,
 		agents,

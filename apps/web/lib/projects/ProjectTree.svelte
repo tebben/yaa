@@ -140,6 +140,9 @@ const place = $derived(projects.place);
 							onarchive={main
 								? undefined
 								: () => actions.end.archive(project.id, worktree.id)}
+							ondelete={main
+								? undefined
+								: () => actions.end.ask(project.id, worktree.id)}
 						/>
 					{/each}
 					{#each pending as item (item)}

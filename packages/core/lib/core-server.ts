@@ -38,6 +38,7 @@ import type { OverviewStore } from "./storage/overview-store.ts";
 import type { PlaceStore } from "./storage/place-store.ts";
 import type { PluginAppStore } from "./storage/plugin-app-store.ts";
 import type { PluginProjectStore } from "./storage/plugin-project-store.ts";
+import type { SceneStore } from "./storage/scene-store.ts";
 import type { UsageStore } from "./storage/usage-store.ts";
 import type { ViewStore } from "./storage/view-store.ts";
 import { createTerminalRequests } from "./terminals/terminal-requests.ts";
@@ -62,6 +63,7 @@ export type CoreServerOptions = {
 	quotas: Quotas;
 	place: PlaceStore;
 	menu: MenuStore;
+	scenes: SceneStore;
 	pluginAppStore: PluginAppStore;
 	plugins: PluginManager;
 	agents: AgentSessions;
@@ -105,6 +107,7 @@ export const createCoreServer = ({
 	quotas,
 	place,
 	menu,
+	scenes,
 	pluginAppStore,
 	plugins,
 	agents,
@@ -233,6 +236,11 @@ export const createCoreServer = ({
 			"menu.getWidth": () => ({ width: menu.getWidth() ?? null }),
 			"menu.saveWidth": ({ width }) => {
 				menu.saveWidth(width);
+				return {};
+			},
+			"scenes.getOpen": () => ({ ids: [...scenes.getOpen()] }),
+			"scenes.saveOpen": ({ ids }) => {
+				scenes.saveOpen(ids);
 				return {};
 			},
 			"place.save": (next) => {

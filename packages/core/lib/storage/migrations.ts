@@ -298,4 +298,8 @@ export const migrations: Migrations = [
 	// 28: settled worktrees are archived ones
 	// (docs/decisions/0037-settled-worktrees.md).
 	"ALTER TABLE worktrees RENAME COLUMN settled_at TO archived_at;",
+	// 29: New issue no longer keeps an unsent issue, only the remembered
+	// fields (docs/decisions/0118-new-issue.md).
+	`DELETE FROM new_issues WHERE remembered IS NULL;
+	ALTER TABLE new_issues DROP COLUMN unsent;`,
 ];

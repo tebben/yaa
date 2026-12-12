@@ -98,7 +98,7 @@
 						"mascot.decorations": {
 							"type": "boolean",
 							"title": "Decorations",
-							"description": "Let things that fit Yap's form grow on the panels' tops: goo and drips, grass and ferns, or snow and icicles.",
+							"description": "While playing as Yap, let things that fit its form grow on the panels' tops: goo and drips, grass and ferns, or snow and icicles.",
 							"default": true
 						}
 					}

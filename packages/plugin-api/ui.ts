@@ -784,7 +784,7 @@ export type NewIssueQuote =
 // The app's New issue form for an overview panel's project
 // (docs/spec/04-connectors.md, New issue).
 export type ProjectNewIssue = {
-	// Opens the form, with the project's unsent issue if it has one.
+	// Opens the form, empty.
 	open(): void;
 	// Calls `listener` with each issue the form creates for the project, such
 	// as to tint its row.
@@ -795,8 +795,8 @@ export type ProjectNewIssue = {
 // (docs/spec/05-agents-chat.md, Issue drafts).
 export type ChatIssueDraft = IssueDraft & { readonly sessionId: string };
 
-// The same for a worktree's views, which may quote what is selected: the
-// quote replaces the one the unsent issue had. A chat's issue drafts are
+// The same for a worktree's views, which may open it quoting what is
+// selected. A chat's issue drafts are
 // created, edited and discarded through it too; each decides the draft.
 export type ViewNewIssue = Omit<ProjectNewIssue, "open"> & {
 	open(quote?: NewIssueQuote): void;

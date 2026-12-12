@@ -1,5 +1,6 @@
 <script lang="ts">
 import Archive from "@lucide/svelte/icons/archive";
+import Trash2 from "@lucide/svelte/icons/trash-2";
 import {
 	type RequestBadge as RequestBadgeInfo,
 	requestLabel,
@@ -16,8 +17,9 @@ import TreeGutter from "./TreeGutter.svelte";
 // A worktree in the project tree: its node, its branch, the key of the issue
 // it was started from, and how long it has been in its state. Its branch is
 // in full text colour while it waits on you. The main checkout is marked as
-// the default branch and cannot be archived or deleted. A worktree under
-// way, being created, archived or deleted, cannot be selected.
+// the default branch and cannot be archived or deleted. On hover a worktree
+// offers Archive and Delete, which asks first. A worktree under way, being
+// created, archived or deleted, cannot be selected.
 let {
 	branch,
 	menu,
@@ -31,6 +33,7 @@ let {
 	issue,
 	onselect,
 	onarchive,
+	ondelete,
 }: {
 	branch: string;
 	// Its context menu; a worktree being made has none.
@@ -48,6 +51,7 @@ let {
 	issue?: IssueRef | undefined;
 	onselect?: () => void;
 	onarchive?: (() => void) | undefined;
+	ondelete?: (() => void) | undefined;
 } = $props();
 </script>
 
@@ -118,6 +122,9 @@ let {
 	{#if onarchive && !busy}
 		<div class="hidden group-hover:flex">
 			<RowAction icon={Archive} label="Archive {branch}" onclick={onarchive} />
+			{#if ondelete}
+				<RowAction icon={Trash2} label="Delete {branch}" onclick={ondelete} />
+			{/if}
 		</div>
 	{/if}
 </li>

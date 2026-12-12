@@ -7,19 +7,24 @@ export type OpenScene = MountedScene & { id: string };
 
 type ScenesOptions = {
 	mount(id: string, close: () => void): MountedScene;
+	// Keeps which scenes are open, after each opening and closing.
+	save(ids: readonly string[]): void;
 };
 
 // The scenes open over the window, each at most once, until closed
 // (docs/decisions/0123-yap-and-scenes.md). They stay open across worktrees
-// and sections, and none is open at start.
-export const createScenes = ({ mount }: ScenesOptions) => {
+// and sections, and the ones open at quit open again at start.
+export const createScenes = ({ mount, save }: ScenesOptions) => {
 	let open = $state.raw<readonly OpenScene[]>([]);
+
+	const saveOpen = () => save(open.map(({ id }) => id));
 
 	const close = (id: string) => {
 		const closing = open.find((scene) => scene.id === id);
 		if (closing === undefined) return;
 		open = open.filter((scene) => scene !== closing);
 		closing.dispose();
+		saveOpen();
 	};
 
 	return {
@@ -44,6 +49,7 @@ export const createScenes = ({ mount }: ScenesOptions) => {
 				dispose: mounted.dispose,
 			};
 			open = [...open, opened];
+			saveOpen();
 		},
 		close,
 	};
