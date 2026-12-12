@@ -9,6 +9,7 @@ import {
 } from "@yaa/contracts/kb";
 import { inTransaction } from "@yaa/core/storage";
 import * as z from "zod";
+import type { Enrichment } from "./enrich.ts";
 
 const documentRow = z.object({
 	id: z.number(),
@@ -21,6 +22,8 @@ const documentRow = z.object({
 	bytes: z.number(),
 	pages: z.number().nullable(),
 	author: z.string().nullable(),
+	summary: z.string().nullable(),
+	language: z.string().nullable(),
 	date: z.number().nullable(),
 	changed_at: z.number().nullable(),
 	added_at: z.number(),
@@ -34,7 +37,7 @@ const pageList = z.array(z.number().int());
 
 // A document's status is its job's: none left means ready.
 export const SELECT_DOCUMENT = `SELECT d.id, d.space, d.source, d.title, d.kind,
-	d.source_uri, d.hash, d.bytes, d.pages, d.author, d.date, d.changed_at,
+	d.source_uri, d.hash, d.bytes, d.pages, d.author, d.summary, d.language, d.date, d.changed_at,
 	d.added_at, d.tags, d.ocr_pages, j.state AS job_state, j.error AS job_error
 	FROM documents d LEFT JOIN jobs j ON j.document = d.id`;
 
@@ -51,6 +54,8 @@ export const toDocument = (raw: unknown): KbDocument => {
 		bytes: row.bytes,
 		pages: row.pages,
 		author: row.author,
+		summary: row.summary,
+		language: row.language,
 		date: row.date,
 		changedAt: row.changed_at,
 		addedAt: row.added_at,
@@ -70,8 +75,8 @@ export type NewDocument = {
 	space: string;
 	source: number | null;
 	title: string;
-	// Whether the user gave the title; a file's name is not that.
-	named: boolean;
+	// The user's title, or the file's name.
+	titleBy: "user" | "name";
 	kind: DocumentKind;
 	sourceUri: string | null;
 	hash: string;
@@ -134,14 +139,14 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			const { id } = idRow.parse(
 				db
 					.prepare(
-						`INSERT INTO documents (space, source, title, named, kind, source_uri, hash, bytes, changed_at, added_at)
+						`INSERT INTO documents (space, source, title, title_by, kind, source_uri, hash, bytes, changed_at, added_at)
 						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 					)
 					.get(
 						document.space,
 						document.source,
 						document.title,
-						document.named ? 1 : 0,
+						document.titleBy,
 						document.kind,
 						document.sourceUri,
 						document.hash,
@@ -172,9 +177,11 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 		) {
 			inTransaction(db, () => {
 				db.prepare(
-					`UPDATE documents SET title = CASE WHEN named THEN title ELSE coalesce(?, title) END,
-					pages = ?, author = ?,
-					date = coalesce(date, ?), ocr_pages = ? WHERE id = ?`,
+					`UPDATE documents SET
+					title_by = CASE WHEN title_by = 'user' OR ?1 IS NULL THEN title_by ELSE 'file' END,
+					title = CASE WHEN title_by = 'user' THEN title ELSE coalesce(?1, title) END,
+					pages = ?2, author = ?3,
+					date = coalesce(date, ?4), ocr_pages = ?5 WHERE id = ?6`,
 				).run(
 					found.title,
 					found.pages,
@@ -191,6 +198,28 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 					insert.run(id, ord, b.type, b.level, b.text, b.page);
 				});
 			});
+		},
+		// What enrichment found. The rules' title is taken over the file's name
+		// or an earlier enrichment's, a summary model's over any but the
+		// user's; a date only when the document has none.
+		// `model` is the summary model that took part, if one did.
+		setEnriched(id: number, found: Enrichment, model: string | null) {
+			db.prepare(
+				`UPDATE documents SET
+				title_by = CASE WHEN ?1 IS NOT NULL AND (title_by IN ('name', 'enrich') OR (?5 IS NOT NULL AND title_by = 'file')) THEN 'enrich' ELSE title_by END,
+				title = CASE WHEN title_by IN ('name', 'enrich') OR (?5 IS NOT NULL AND title_by = 'file') THEN coalesce(?1, title) ELSE title END,
+				summary = ?2, language = ?3, date = coalesce(date, ?4), described_by = ?5
+				WHERE id = ?6`,
+			).run(found.title, found.summary, found.language, found.date, model, id);
+		},
+		// Documents this summary model has not described yet.
+		undescribed(model: string): number[] {
+			return db
+				.prepare(
+					"SELECT id FROM documents WHERE described_by IS NOT ? ORDER BY id",
+				)
+				.all(model)
+				.map((raw) => idRow.parse(raw).id);
 		},
 		// The pages that wait for OCR.
 		ocrPages(id: number): number[] {
@@ -233,7 +262,7 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			inTransaction(db, () => {
 				if (patch.title !== undefined) {
 					db.prepare(
-						"UPDATE documents SET title = ?, named = 1 WHERE id = ?",
+						"UPDATE documents SET title = ?, title_by = 'user' WHERE id = ?",
 					).run(patch.title, patch.id);
 				}
 				if (patch.date !== undefined) {

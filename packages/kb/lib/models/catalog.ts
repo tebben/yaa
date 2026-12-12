@@ -94,7 +94,7 @@ export type ModelPaths = { weights: string; projector: string | null };
 export type ModelSpec = {
 	id: string;
 	name: string;
-	purpose: "embedding" | "ocr";
+	purpose: "embedding" | "ocr" | "text";
 	licence: string;
 	weights: Artifact;
 	projector: Artifact | null;
@@ -114,6 +114,9 @@ export type OcrModel = ModelSpec & {
 	prompt: string | null;
 	output: "markdown" | "text" | "doctags";
 };
+
+// A model that writes text: it summarises documents for enrichment.
+export type TextModel = ModelSpec & { purpose: "text" };
 
 const QWEN3_EMBEDDING = "370f27d7550e0def9b39c1f16d3fbaa13aa67728";
 
@@ -247,8 +250,37 @@ export const OCR_CANDIDATES: readonly OcrModel[] = [
 	GRANITE_DOCLING,
 ];
 
+// Qwen3.5-2B (201 languages, non-thinking by default) at 4-bit, to run on
+// a CPU; text only, so without its vision projector. Unsloth's GGUF, pinned
+// by revision and SHA-256.
+export const SUMMARY_MODEL: TextModel = {
+	id: "qwen3.5-2b",
+	name: "Qwen3.5-2B",
+	purpose: "text",
+	licence: "Apache-2.0",
+	weights: huggingFace(
+		"unsloth/Qwen3.5-2B-GGUF",
+		"f6d5376be1edb4d416d56da11e5397a961aca8ae",
+		"Qwen3.5-2B-Q4_K_M.gguf",
+		"aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+		1_280_835_840,
+	),
+	projector: null,
+	args: ({ weights }) => [
+		"--model",
+		weights,
+		"--ctx-size",
+		"8192",
+		"--parallel",
+		"1",
+	],
+};
+
+export type OfferedModel = EmbeddingModel | OcrModel | TextModel;
+
 // What the Knowledge section offers.
-export const OFFERED: readonly (EmbeddingModel | OcrModel)[] = [
+export const OFFERED: readonly OfferedModel[] = [
 	EMBEDDING_MODEL,
 	LIGHTON_OCR,
+	SUMMARY_MODEL,
 ];

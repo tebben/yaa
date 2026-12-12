@@ -16,11 +16,16 @@ import {
 	characterErrorRate,
 	chunkBlocks,
 	cropMarked,
+	type Describer,
+	describePrompt,
+	detectLanguage,
 	docTagsBlocks,
 	download,
 	type Embedder,
+	enrich,
 	extractHtml,
 	extractMarkdown,
+	findDate,
 	fuseRanks,
 	type Models,
 	matchExpression,
@@ -28,6 +33,7 @@ import {
 	type PageReader,
 	parseMarks,
 	toInt8,
+	withDescription,
 } from "@yaa/kb";
 import { getLoadablePath } from "sqlite-vec";
 import { afterEach, describe, expect, it } from "vitest";
@@ -127,6 +133,81 @@ describe("fuseRanks", () => {
 		]);
 		expect(fused.map((hit) => hit.id)).toEqual([1, 3, 2, 4]);
 		expect(fused[0]?.score).toBeCloseTo(1 / 61 + 1 / 63);
+	});
+});
+
+describe("enrich", () => {
+	it("finds dates as English, Dutch and French write them", () => {
+		const day = (text: string) => {
+			const found = findDate(text);
+			return found === null ? null : new Date(found).toISOString().slice(0, 10);
+		};
+		expect(day("scan-2024-03-15.pdf")).toBe("2024-03-15");
+		expect(day("Factuur 15-03-2026")).toBe("2026-03-15");
+		expect(day("Signé le 1er mars 2026")).toBe("2026-03-01");
+		expect(day("Signed March 15, 2026")).toBe("2026-03-15");
+		expect(day("Ingangsdatum 12 maart 2026, of 2027-01-01")).toBe("2026-03-12");
+		expect(day("2026-02-30")).toBeNull();
+	});
+
+	it("tells English, Dutch and French apart, and stays quiet on too little text", () => {
+		expect(
+			detectLanguage(
+				"Welkom bij het team. In de eerste week krijg je een laptop en een account, en je maakt kennis met de mensen van je project. Vraag het gerust als er iets niet duidelijk is.",
+			),
+		).toBe("nl");
+		expect(
+			detectLanguage(
+				"Bienvenue dans l'équipe. La première semaine, vous recevez un ordinateur et un compte, et vous rencontrez les personnes de votre projet. Posez des questions sur le reste.",
+			),
+		).toBe("fr");
+		expect(detectLanguage("Total due 42")).toBeNull();
+	});
+
+	it("takes the first heading as title and the first sentence as summary", () => {
+		expect(
+			enrich({
+				fileName: "notes-20260301.txt",
+				blocks: [
+					paragraph("Short"),
+					{ type: "heading", text: "Onboarding", level: 1, page: null },
+					paragraph(
+						"New people get a laptop on their first day. The rest follows.",
+					),
+				],
+			}),
+		).toEqual({
+			title: "Onboarding",
+			summary: "New people get a laptop on their first day.",
+			date: Date.UTC(2026, 2, 1),
+			language: null,
+		});
+	});
+});
+
+describe("model enrichment", () => {
+	it("asks about the start of the document and takes the answer over the rules, but not a bad language or the date", () => {
+		const prompt = describePrompt([paragraph("x".repeat(10_000))]);
+		expect(prompt.length).toBeLessThan(7000);
+		expect(prompt).toContain("ISO 639-1");
+		const rules = {
+			title: "Notes",
+			summary: "First sentence.",
+			date: 5,
+			language: "en",
+		};
+		expect(
+			withDescription(rules, {
+				title: "  Parking hours ",
+				summary: "",
+				language: "Dutch",
+			}),
+		).toEqual({
+			title: "Parking hours",
+			summary: "First sentence.",
+			date: 5,
+			language: "en",
+		});
 	});
 });
 
@@ -235,6 +316,22 @@ const fakeReader: PageReader = {
 	],
 };
 
+// Describes in Spanish, and fails on a document about failing.
+const fakeDescriber: Describer = {
+	model: "fake-text",
+	name: "Fake writer",
+	describe: async (blocks) => {
+		if (blocks.some((block) => block.text.includes("fail"))) {
+			throw new Error("out of memory");
+		}
+		return {
+			title: "Horario del aparcamiento",
+			summary: "Cuándo cierra el aparcamiento.",
+			language: "es",
+		};
+	},
+};
+
 const fakeModels = (): Models & { on: Set<string> } => {
 	const models = {
 		on: new Set<string>(),
@@ -247,6 +344,7 @@ const fakeModels = (): Models & { on: Set<string> } => {
 		},
 		embedder: () => (models.on.has("fake") ? fakeEmbedder : undefined),
 		reader: () => (models.on.has("fake-ocr") ? fakeReader : undefined),
+		describer: () => (models.on.has("fake-text") ? fakeDescriber : undefined),
 		close: () => undefined,
 	};
 	return models;
@@ -308,8 +406,34 @@ describe("openKnowledgeBase", () => {
 		expect(pasted.map((passage) => passage.document.title)).toEqual([
 			"Café notes",
 		]);
-		expect(kb.document(hit?.document.id ?? 0).document.status).toBe("ready");
+		expect(kb.document(hit?.document.id ?? 0).document).toMatchObject({
+			status: "ready",
+			summary: "A production deploy starts from a signed tag.",
+		});
 		kb.close();
+	});
+
+	it("names a file by its first heading and dates it by its name, but keeps what the user set", async () => {
+		const kb = open();
+		const file = join(dir, "minutes-2026-03-15.txt");
+		writeFileSync(
+			file,
+			"Board meeting\n\nThe board agreed on the budget for next year.",
+		);
+		const [id] = await kb.ingestFiles("work", [file]);
+		await kb.idle();
+		expect(kb.document(id ?? 0).document).toMatchObject({
+			title: "Board meeting",
+			date: Date.UTC(2026, 2, 15),
+		});
+
+		kb.updateDocument({ id: id ?? 0, title: "Minutes", date: 0 });
+		kb.retryDocument(id ?? 0);
+		await kb.idle();
+		expect(kb.document(id ?? 0).document).toMatchObject({
+			title: "Minutes",
+			date: 0,
+		});
 	});
 
 	it("puts matching facts first, keeps proposed ones out until accepted, and pins them to projects", async () => {
@@ -411,6 +535,45 @@ describe("openKnowledgeBase", () => {
 
 		await kb.removeModel("fake");
 		expect((await kb.search({ query: "automobile" })).semantic).toBe(false);
+		kb.close();
+	});
+
+	it("describes what came before once a summary model is there, and keeps the rules when it fails", async () => {
+		const models = fakeModels();
+		const kb = open(models);
+		const parking = kb.ingestBytes(
+			"work",
+			"parking.txt",
+			new TextEncoder().encode(
+				"El aparcamiento cierra por la noche y abre a las siete.",
+			),
+		);
+		const failing = kb.ingestBytes(
+			"work",
+			"failing.txt",
+			new TextEncoder().encode("This note makes the model fail every time."),
+		);
+		await kb.idle();
+		expect(kb.document(parking).document.summary).toBe(
+			"El aparcamiento cierra por la noche y abre a las siete.",
+		);
+
+		kb.downloadModel("fake-text");
+		await new Promise((resolve) => setImmediate(resolve));
+		await kb.idle();
+		expect(kb.document(parking).document).toMatchObject({
+			title: "Horario del aparcamiento",
+			summary: "Cuándo cierra el aparcamiento.",
+			language: "es",
+		});
+		const failed = kb.document(failing);
+		expect(failed.document).toMatchObject({
+			status: "ready",
+			summary: "This note makes the model fail every time.",
+		});
+		expect(failed.history.map((step) => step.note)).toContain(
+			"a summary, by rules, as Fake writer failed: out of memory",
+		);
 		kb.close();
 	});
 

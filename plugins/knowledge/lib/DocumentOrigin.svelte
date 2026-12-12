@@ -1,6 +1,12 @@
 <script lang="ts">
 import type { DocumentContent } from "@yaa/contracts/kb";
-import { count, homePath, lastPart, stageName } from "../format.ts";
+import {
+	count,
+	homePath,
+	languageName,
+	lastPart,
+	stageName,
+} from "../format.ts";
 
 // Where a document came from, and what processing it went through.
 let { content }: { content: DocumentContent } = $props();
@@ -9,6 +15,14 @@ const document = $derived(content.document);
 </script>
 
 <dl class="facts">
+	{#if document.summary !== null}
+		<dt>Summary</dt>
+		<dd>{document.summary}</dd>
+	{/if}
+	{#if document.language !== null}
+		<dt>Language</dt>
+		<dd>{languageName(document.language)}</dd>
+	{/if}
 	<dt>File</dt>
 	<dd
 		class="mono"

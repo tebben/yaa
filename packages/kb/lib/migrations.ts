@@ -139,4 +139,17 @@ export const migrations: Migrations = [
 	// The pages, as a JSON array of numbers, that have no text layer and
 	// wait for OCR.
 	`ALTER TABLE documents ADD COLUMN ocr_pages TEXT NOT NULL DEFAULT '[]';`,
+	// What enrichment found: a one-line summary and an ISO 639-1 language,
+	// and the summary model that wrote them, if one did. Where the title
+	// came from replaces whether the user named it: its file's name, the
+	// file itself, enrichment or the user.
+	`ALTER TABLE documents ADD COLUMN summary TEXT;
+	ALTER TABLE documents ADD COLUMN language TEXT;
+	ALTER TABLE documents ADD COLUMN described_by TEXT;
+	ALTER TABLE documents ADD COLUMN title_by TEXT NOT NULL DEFAULT 'name';
+	UPDATE documents SET title_by = CASE
+		WHEN named THEN 'user'
+		WHEN source_uri IS NULL OR source_uri LIKE '%' || title THEN 'name'
+		ELSE 'file' END;
+	ALTER TABLE documents DROP COLUMN named;`,
 ];

@@ -83,6 +83,12 @@ export const chunkBlocks = (blocks: readonly Block[]): Chunk[] => {
 };
 
 // What is indexed and later embedded before a chunk's text: its document's
-// title and its heading path.
-export const contextHeader = (title: string, headingPath: readonly string[]) =>
-	[title, ...headingPath].join(" › ");
+// title, its heading path and, on a line of its own, the document's summary.
+export const contextHeader = (
+	title: string,
+	headingPath: readonly string[],
+	summary: string | null,
+) => {
+	const path = [title, ...headingPath].join(" › ");
+	return summary === null ? path : `${path}\n${summary}`;
+};

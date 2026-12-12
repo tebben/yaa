@@ -42,6 +42,10 @@ export const kbDocument = z.object({
 	bytes: z.number().int(),
 	pages: z.number().int().nullable(),
 	author: z.string().nullable(),
+	// What enrichment found: one line on what it is, and its language as an
+	// ISO 639-1 code.
+	summary: z.string().nullable(),
+	language: z.string().nullable(),
 	// When it is from, when it changed at its source, when it was ingested:
 	// milliseconds since the epoch.
 	date: z.number().nullable(),
@@ -207,7 +211,7 @@ export const documentPatch = z.object({
 export const modelState = z.object({
 	id: z.string(),
 	name: z.string(),
-	purpose: z.enum(["embedding", "ocr"]),
+	purpose: z.enum(["embedding", "ocr", "text"]),
 	bytes: z.number().int(),
 	state: z.enum(["absent", "downloading", "ready", "failed"]),
 	received: z.number().int(),

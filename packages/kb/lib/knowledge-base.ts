@@ -64,6 +64,7 @@ export const openKnowledgeBase = ({
 		documents,
 		semantic: () => semantic,
 		reader: () => models.reader(),
+		describer: () => models.describer(),
 		now,
 		onChange: () => {
 			changed("jobs");
@@ -89,11 +90,16 @@ export const openKnowledgeBase = ({
 		if (!spaces.has(id)) throw new Error(`No space ${id}`);
 	};
 
-	// Puts the models that are there to work: pages that wait are read, and
-	// search ranks by meaning once what has no vector yet is embedded.
+	// Puts the models that are there to work: pages that wait are read, what
+	// the summary model has not described is, and search ranks by meaning
+	// once what has no vector yet is embedded.
 	const useModels = () => {
 		if (models.reader() !== undefined) {
 			pipeline.queueFrom("ocr", documents.waitingOcr());
+		}
+		const describer = models.describer();
+		if (describer !== undefined) {
+			pipeline.queueFrom("enrich", documents.undescribed(describer.model));
 		}
 		const embedder = models.embedder();
 		if (embedder !== undefined) {
@@ -106,6 +112,9 @@ export const openKnowledgeBase = ({
 	};
 
 	spaces.ensure(initial);
+	// Documents chunked before the pipeline changed are run again from
+	// enrich, which chunks and embeds them anew.
+	pipeline.queueFrom("enrich", pipeline.outdated());
 	useModels();
 	sources.start();
 	work();
@@ -123,7 +132,7 @@ export const openKnowledgeBase = ({
 			space,
 			source: null,
 			title: name,
-			named: false,
+			titleBy: "name",
 			kind,
 			sourceUri: path,
 			hash: blobs.put(bytes),
@@ -208,7 +217,7 @@ export const openKnowledgeBase = ({
 				space,
 				source: null,
 				title,
-				named: true,
+				titleBy: "user",
 				kind: "text",
 				sourceUri: null,
 				hash: blobs.put(bytes),

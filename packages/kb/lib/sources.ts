@@ -104,7 +104,7 @@ export const createSources = ({
 						space: source.space,
 						source: id,
 						title: basename(path),
-						named: false,
+						titleBy: "name",
 						kind,
 						sourceUri: path,
 						hash,
