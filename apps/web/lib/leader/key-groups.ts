@@ -1,4 +1,5 @@
 import {
+	Bell,
 	Bot,
 	Bug,
 	Code,
@@ -36,6 +37,7 @@ const icons = {
 	"leader l s": Columns2,
 	"leader l t": PanelTop,
 	"leader m": Plug,
+	"leader n": Bell,
 	"leader p": Folder,
 	"leader r": ListChecks,
 	"leader s": Search,

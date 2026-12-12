@@ -116,6 +116,7 @@ Each follows the leader. A capital is the letter with Shift. A panel's own keys 
 | g git | g go to panel, h go to the graph, a stage all; in the graph: i the commit's card, y copy its hash, w open it on the web, b this branch or all, f fetch; in the git panel: s stage or unstage, x discard, c commit, m generate the message, t list or tree, f fetch, p publish, push or pull, u update from the default branch, M merge a branch, R rebase onto one, z stash, v mark resolved, r resolve with agent, o continue, q abort |
 | l layout | a add panel, g go to panel, s then h j k l add a panel on that side; h j k l focus; m then h j k l move the panel; t then h j k l move it into the tabs beside it; H J K L resize; n next tab, p previous tab; z full screen, x close panel |
 | m MCP and skills | m go to panel, r read again, l choose where to switch |
+| n notifications | s snooze, r resume |
 | p project | p switch project, a add, d remove from the list, s search |
 | r review | r go to panel, a annotate the selected lines, q ask about them, s send the open ones to fix, v start review, n and p next and previous annotation, o open the report (the panel's own keys in `14-review.md`) |
 | s search | s in files, p projects, c commands |
@@ -126,7 +127,7 @@ Each follows the leader. A capital is the letter with Shift. A panel's own keys 
 | w worktree | w switch worktree, n new, b new from branch, x archive or delete, z archive, o restore archived, d mark done or not done, m permission mode, a next that needs attention, j next, k previous |
 | x extensions | for plugins that fit no other group; h say hello (dev) |
 
-Kept free for later milestones: the groups i issues and pull requests (M4), o workflows and n notifications (M5).
+Kept free for later milestones: the groups i issues and pull requests (M4) and o workflows (M5).
 
 ## Flash jump
 

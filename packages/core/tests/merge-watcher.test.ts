@@ -104,6 +104,7 @@ describe("createMergeWatcher", () => {
 			markDone,
 			record,
 			merged,
+			listed: () => {},
 		});
 		return { run, markDone, record, merged };
 	};

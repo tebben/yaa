@@ -25,6 +25,7 @@
 		"./updates": "./updates.ts",
 		"./usage": "./usage.ts",
 		"./connectors": "./connectors.ts",
+		"./notifications": "./notifications.ts",
 		"./artifacts": "./artifacts.ts"
 	},
 	"scripts": {

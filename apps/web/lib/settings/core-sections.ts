@@ -66,6 +66,34 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		],
 	},
 	{
+		id: "notifications",
+		title: "Notifications",
+		description:
+			"What notifies while the window is not in front, and how it sounds. A project's page can turn each event on or off for the project.",
+		groups: [
+			{
+				title: "Notifications",
+				keys: ["notifications.enabled", "notifications.flash"],
+			},
+			{
+				title: "Events",
+				keys: [
+					"notifications.attention",
+					"notifications.attentionSound",
+					"notifications.error",
+					"notifications.errorSound",
+					"notifications.unread",
+					"notifications.unreadSound",
+					"notifications.done",
+					"notifications.doneSound",
+					"notifications.checks",
+					"notifications.checksSound",
+				],
+			},
+			{ title: "Sound", keys: ["notifications.volume"] },
+		],
+	},
+	{
 		id: "generate",
 		title: "Generated text",
 		description:

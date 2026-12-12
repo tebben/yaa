@@ -5,13 +5,10 @@ export {
 	canDismissRow,
 	filterRows,
 	initialSelection,
-	isWaiting,
 	NUMBERED,
 	projectRows,
 	rowKey,
 	type SwitchRow,
 	type SwitchSource,
-	waiting,
-	waitingStates,
 	worktreeRows,
 } from "./lib/switcher/switch-rows.ts";

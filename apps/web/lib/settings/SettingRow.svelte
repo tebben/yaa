@@ -16,7 +16,7 @@ let {
 const { key, spec } = $derived(setting);
 const value = $derived(settings.values?.[key] ?? spec.default);
 const enabled = $derived(
-	spec.enabledBy === undefined || settings.values?.[spec.enabledBy] === true,
+	setting.enabledBy.every((other) => settings.values?.[other] === true),
 );
 const changed = $derived(!isDefault(spec, value));
 const wide = $derived(
@@ -54,6 +54,7 @@ const wide = $derived(
 			disabled={!enabled}
 			onchange={(next) => settings.set(key, next)}
 			onpreview={(next) => settings.preview(key, next)}
+			play={settings.playSound}
 		/>
 	</div>
 </div>

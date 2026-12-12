@@ -5,7 +5,11 @@ import Server from "@lucide/svelte/icons/server";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { BranchStatus, Place, Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
-import type { StateDetail, WorktreeState } from "@yaa/contracts/worktree-state";
+import {
+	type StateDetail,
+	type WorktreeState,
+	waiting,
+} from "@yaa/contracts/worktree-state";
 import type { ProjectSnapshot, SectionProjectsState } from "@yaa/plugin-api/ui";
 import { age, createClock } from "@yaa/ui";
 import { arrive, editField, focusableItems } from "@yaa/ui/focus";
@@ -13,7 +17,6 @@ import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import type { CoreConnection } from "../core-connection.ts";
 import type { Crumb } from "../shell/index.ts";
-import { waiting } from "../switcher/switch-rows.ts";
 import {
 	filterTree,
 	listedPlace,

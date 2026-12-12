@@ -12,7 +12,8 @@
 	"exports": {
 		"./environment": "./environment.ts",
 		"./glibc": "./glibc.ts",
-		"./password-store": "./password-store.ts"
+		"./password-store": "./password-store.ts",
+		"./ring-colour": "./ring-colour.ts"
 	},
 	"scripts": {
 		"dev": "node scripts/dev.ts",
@@ -36,6 +37,7 @@
 		"@yaa/core": "workspace:*",
 		"@yaa/plugin-build": "workspace:*",
 		"@yaa/plugin-host": "workspace:*",
+		"@yaa/ui": "workspace:*",
 		"electron": "45.5.0",
 		"electron-builder": "26.18.1",
 		"vite": "^8.3.8",

@@ -67,19 +67,23 @@ type MergeWatcherOptions = {
 	record(worktree: string, request: WorktreeRequest): void;
 	// The project's repository holds a merge core has not fetched yet.
 	merged(project: Project): void;
+	// The project's requests, as the cache just read them.
+	listed(project: Project, requests: readonly ChangeRequest[]): void;
 };
 
 // Keeps each worktree's latest request, sets a worktree done when its
 // branch's request is merged (docs/spec/02-worktrees.md), and has the
 // project's repository fetched when any of its requests merged, from the
 // requests the polling cache holds. Each merged request is handled once while
-// core runs; the first list core reads counts as new.
+// core runs; the first list core reads counts as new. Each project's list
+// is passed on too.
 export const createMergeWatcher = ({
 	projects,
 	sourceControl,
 	markDone,
 	record,
 	merged,
+	listed: onListed,
 }: MergeWatcherOptions) => {
 	const handled = new Set<string>();
 	const fetched = new Set<string>();
@@ -112,6 +116,7 @@ export const createMergeWatcher = ({
 			);
 			for (const { number } of unfetched) fetched.add(key(number));
 			if (unfetched.length > 0) merged(project);
+			onListed(project, requests);
 		}
 	};
 };

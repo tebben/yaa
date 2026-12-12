@@ -4,6 +4,7 @@ import { keyLabel } from "@yaa/commands/key-chord";
 import type { Context } from "@yaa/commands/when";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
+import type { Place } from "@yaa/contracts/projects";
 import { modelChoice } from "@yaa/contracts/settings";
 import type { PanelKind } from "@yaa/ui/dock";
 import {
@@ -40,6 +41,11 @@ import {
 	resolveLocation,
 } from "./navigation/index.ts";
 import { createNewIssue, newIssueCommands } from "./new-issue/index.ts";
+import {
+	createNotifications,
+	createSoundPlayer,
+	notificationCommands,
+} from "./notifications/index.ts";
 import { createOverlays } from "./overlays/index.ts";
 import { createOverview, createProjectConnectors } from "./overview/index.ts";
 import { createPalette } from "./palette/index.ts";
@@ -306,10 +312,12 @@ export const createWorkbench = (core: CoreConnection) => {
 		trackerPanel: (project) =>
 			projectConnectors.trackerOf(project)?.issuePanels?.project,
 	});
+	const player = createSoundPlayer();
 	const settings = createSettings({
 		core,
 		manifests: plugins.manifests,
 		onManifestsChanged: plugins.onManifestsChanged,
+		playSound: player.play,
 		report,
 		restyle: () => {
 			for (const dock of views.docks.values()) dock.restyle();
@@ -344,17 +352,28 @@ export const createWorkbench = (core: CoreConnection) => {
 			overview.keep(list);
 		},
 	});
-	// Opening a row does what selecting it in the left menu does.
+	// Does what selecting the place in the left menu does.
+	const go = (place: Place) => {
+		projects.go(place);
+		openSection("projects");
+	};
+	// Opening a row goes to its place.
 	const switcher = createSwitcher({
 		projects,
 		section: () => sections.active,
-		go: (place) => {
-			projects.go(place);
-			openSection("projects");
-		},
+		go,
 		clearError: (id) => worktrees.clearError(id),
 		markRead: (id) => worktrees.markRead(id),
 		enterDock: () => regions.enter("dock"),
+	});
+	const notifications = createNotifications({
+		core,
+		player,
+		report,
+		open: (worktree) => {
+			const project = projects.locate(worktree)?.project;
+			if (project !== undefined) go({ project: project.id, worktree });
+		},
 	});
 	const updates = createUpdates({
 		core,
@@ -720,6 +739,10 @@ export const createWorkbench = (core: CoreConnection) => {
 		keybindings: [],
 	});
 	commands.register({ commands: updateCommands(updates), keybindings: [] });
+	commands.register({
+		commands: notificationCommands(notifications, palette.pick),
+		keybindings: [],
+	});
 	// Lists the session's failures in the palette; picking one copies it.
 	const showFailures = () =>
 		palette.pick(

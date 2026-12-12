@@ -4,7 +4,7 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 ## Where we stand
 
-Before M0, M0, M1, M2, M3 and M4 are done. M5 is under way: reviews are built; workflows and notifications remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
+Before M0, M0, M1, M2, M3 and M4 are done. M5 is under way: reviews and notifications are built; workflows remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
 Next: M5's workflow engine. SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 7 are done. The Pi provider was brought forward from Later (`docs/decisions/0125-pi-adapter-bundled.md`). Real agents (Claude Code, Copilot, Antigravity, Pi) are not yet tried on a host, only the fake agent.
 
@@ -117,6 +117,8 @@ Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitL
 
 ## M5: reviews, workflows and notifications
 Reviews with an agent come first (`docs/spec/14-review.md`, `docs/decisions/0092-reviews-with-an-agent.md`), followed by the workflow engine in core with durable state, manual triggers and the runs panel, then event and sensor triggers, HITL and auto steps, guardrails for unattended runs, and notifications. The "review a PR" workflow starts a review with a step instead of a prompt of its own.
+
+Notifications are built (`docs/decisions/0126-os-notifications.md`); a workflow run waiting for approval and the Notify step join them with the workflow engine.
 
 Reviews are built, including agent tools, the Review panel and report, publishing, incremental re-review, fix verification and second opinions. See `docs/spec/14-review.md` for the features. The smoke test covers reviewing a branch, opening the report, fixing and verifying findings, reviewing a request from the overview, dismissing, asking and publishing to the fake connector.
 

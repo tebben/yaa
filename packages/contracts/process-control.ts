@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { logRecord } from "./log.ts";
+import { notification } from "./notifications.ts";
 import { updateState } from "./updates.ts";
 
 // Messages between Electron main and the processes it forks.
@@ -24,7 +25,9 @@ export type PluginBuild = z.infer<typeof pluginBuild>;
 // request, with that request's id. `log` forwards a line from main. `picked` answers the core's
 // `pick` with the same id: the paths chosen, none when the dialog was
 // cancelled. `update` says how the app's own update stands, once the core is
-// first told and on each change.
+// first told and on each change. `window-focus` says whether the window is
+// in front, at start and on each change, and `notification-clicked` which
+// worktree's notification was clicked.
 export const toCoreMessage = z.discriminatedUnion("kind", [
 	z.object({
 		kind: z.literal("start"),
@@ -45,6 +48,11 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("plugin-host"), id: z.number().int() }),
 	z.object({ kind: z.literal("log"), record: logRecord }),
 	z.object({ kind: z.literal("update"), state: updateState }),
+	z.object({ kind: z.literal("window-focus"), focused: z.boolean() }),
+	z.object({
+		kind: z.literal("notification-clicked"),
+		worktree: z.string(),
+	}),
 	z.object({
 		kind: z.literal("picked"),
 		id: z.number().int(),
@@ -77,6 +85,9 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 // `reveal` has main show a path in the system's file manager: a folder
 // opened, or with `open` false an item shown in its folder. `copy` has main
 // put text on the clipboard, which web content has no permission to do.
+// `notify` has main show a notification, replacing the worktree's last and
+// flashing the window if `flash`, and
+// `badge` set the app's badge to the count of worktrees waiting on you.
 // What the system's picker chooses: one folder, or any number of files.
 const pickTarget = z.enum(["folder", "files"]);
 
@@ -92,6 +103,8 @@ export const fromCoreMessage = z.discriminatedUnion("kind", [
 		target: pickTarget,
 	}),
 	z.object({ kind: z.literal("copy"), text: z.string() }),
+	z.object({ kind: z.literal("notify"), notification, flash: z.boolean() }),
+	z.object({ kind: z.literal("badge"), count: z.number().int().nonnegative() }),
 	z.object({
 		kind: z.literal("reveal"),
 		path: z.string(),

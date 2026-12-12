@@ -1,6 +1,7 @@
 import { fuzzyFind } from "@yaa/commands/fuzzy-match";
 import type { Project, Worktree } from "@yaa/contracts/projects";
 import {
+	isWaiting,
 	type StateDetail,
 	type WorktreeState,
 	worktreeState,
@@ -14,38 +15,6 @@ export type SwitchSource = {
 	details: Partial<Record<string, StateDetail>>;
 	// When the user last opened each worktree.
 	visits: Partial<Record<string, number>>;
-};
-
-// Waiting on you: the worktree is blocked on you, failed, or has a reply you
-// have not read. Ready to finish is shown but does not ask you to act.
-export const waitingStates: readonly WorktreeState[] = [
-	"attention",
-	"error",
-	"unread",
-];
-
-export const isWaiting = (state: WorktreeState) =>
-	waitingStates.includes(state);
-
-// What waits on you among the worktrees, and the most urgent state of those,
-// for the rail, the footer and a folded project.
-export const waiting = (
-	worktrees: readonly Pick<Worktree, "id" | "archived">[],
-	states: SwitchSource["states"],
-	// The worktree you are in, which does not count.
-	current: string | undefined,
-): { count: number; state?: WorktreeState } => {
-	const found = worktrees.flatMap(({ id, archived }) => {
-		const state = states[id];
-		return !archived &&
-			id !== current &&
-			state !== undefined &&
-			isWaiting(state)
-			? [state]
-			: [];
-	});
-	const [state] = worktreeState.options.filter((one) => found.includes(one));
-	return { count: found.length, ...(state && { state }) };
 };
 
 // How many rows a number key opens: 1 to 9, then 0 for the tenth.

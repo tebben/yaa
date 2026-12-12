@@ -86,6 +86,13 @@ export const bundles: BuildOptions[] = [
 		outExtension: { ".js": ".cjs" },
 		outdir: outDir,
 	},
+	// The app icon, copied: main draws notifications' icons from it.
+	{
+		entryPoints: { icon: join(desktop, "build/icon.png") },
+		loader: { ".png": "copy" },
+		outdir: outDir,
+		logLevel: "warning",
+	},
 ];
 
 export const webRoot = join(desktop, "../web");

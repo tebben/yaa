@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { singleKey } from "../../keybindings.ts";
+import { notificationSound } from "../../notifications.ts";
 
 // How a setting shows on the settings page (docs/spec/11-platform-services.md).
 // Core declares its settings with the builders below; a plugin declares the
@@ -83,6 +84,14 @@ const listSpec = z.strictObject({
 	...shared,
 });
 
+// One of the sounds the window makes in code; the page plays it beside the
+// choice.
+const soundSpec = z.strictObject({
+	type: z.literal("sound"),
+	default: notificationSound,
+	...shared,
+});
+
 // An agent provider and one of the models its sessions offer.
 export const modelChoice = z.strictObject({
 	provider: z.string().min(1),
@@ -107,6 +116,7 @@ export const settingSpec = z
 		colorSpec,
 		keySpec,
 		listSpec,
+		soundSpec,
 		modelSpec,
 	])
 	.superRefine((spec, context) => {
@@ -188,6 +198,11 @@ export const listSetting = (spec: Spec<"list">) =>
 		.default(spec.default)
 		.register(settingSpecs, { type: "list", ...spec });
 
+export const soundSetting = (spec: Spec<"sound">) =>
+	notificationSound
+		.default(spec.default)
+		.register(settingSpecs, { type: "sound", ...spec });
+
 export const modelSetting = (spec: Omit<Spec<"model">, "default">) =>
 	modelChoice
 		.nullable()
@@ -211,6 +226,8 @@ export const settingSchema = (spec: SettingSpec) => {
 			return keySetting(spec);
 		case "list":
 			return listSetting(spec);
+		case "sound":
+			return soundSetting(spec);
 		case "model":
 			return modelSetting(spec);
 	}
