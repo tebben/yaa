@@ -4,10 +4,11 @@
 // until focus leaves it, and its hearts and special show in the corner
 // meanwhile; a drag picks Yap up and a release throws it. While playing, 1,
 // 2 and 3 change the form, and G, or the games command, opens Yap's games
-// over the window.
+// over the window. What fits the form grows on the panels' tops.
 import type { SceneContext, SceneSurfaces } from "@yaa/plugin-api/ui";
 import type { Attachment } from "svelte/attachments";
 import { NO_INPUT } from "./controller.ts";
+import { createDecorations, type Decorations } from "./decorations.svelte.ts";
 import type { FormId } from "./forms.ts";
 import { drawHud } from "./hud.svelte.ts";
 import { keyDown, keyUp, pad, plays, take } from "./keys.ts";
@@ -56,6 +57,7 @@ const FORM_KEYS: Readonly<Record<string, FormId>> = {
 export const createMascot = (scene: SceneContext) => {
 	let yap: Yap | undefined;
 	let renderer: Renderer | undefined;
+	let decorations: Decorations | undefined;
 	let sprite: HTMLCanvasElement | undefined;
 	let light: HTMLCanvasElement | undefined;
 	let handleElement: HTMLElement | undefined;
@@ -81,6 +83,7 @@ export const createMascot = (scene: SceneContext) => {
 	let shake = $state("");
 	let controlled = $state(false);
 	let games = $state(false);
+	let decorated = $state(false);
 	// Where the keys go when the games close: back to playing Yap, or to
 	// what had focus.
 	let afterGames: HTMLElement | "yap" | undefined;
@@ -106,6 +109,7 @@ export const createMascot = (scene: SceneContext) => {
 			(width !== size.width || height !== size.height || scale !== size.scale)
 		) {
 			renderer.resize(width, height, unit, scale);
+			decorations?.resize(width, height, unit);
 			size = { width, height, scale };
 		}
 		const world = worldOf(surfaces, width, unit);
@@ -221,6 +225,7 @@ export const createMascot = (scene: SceneContext) => {
 			Math.round(glow[2]),
 		];
 		renderer.draw(current, shown);
+		decorations?.draw(current, shown);
 		if (hudElement !== undefined && sprite !== undefined && light !== undefined)
 			drawHud(
 				hudElement,
@@ -311,6 +316,7 @@ export const createMascot = (scene: SceneContext) => {
 		}),
 		scene.settings.watch((values) => {
 			settings = readSettings(values);
+			decorated = settings.decorations;
 			renderer?.setBrightness(settings.glow);
 			fit();
 			// A theme change shows in the variables once the page has restyled.
@@ -346,6 +352,9 @@ export const createMascot = (scene: SceneContext) => {
 		get games() {
 			return games;
 		},
+		get decorated() {
+			return decorated;
+		},
 		closeGames,
 		sprite: ((element) => {
 			sprite = element;
@@ -354,6 +363,14 @@ export const createMascot = (scene: SceneContext) => {
 		light: ((element) => {
 			light = element;
 			start();
+		}) satisfies Attachment<HTMLCanvasElement>,
+		// What grows on the panels in Yap's form, while the setting is on.
+		decor: ((element) => {
+			decorations = createDecorations(element);
+			decorations.resize(window.innerWidth, window.innerHeight, unit);
+			return () => {
+				decorations = undefined;
+			};
 		}) satisfies Attachment<HTMLCanvasElement>,
 		// The element over Yap that takes the pointer, and the keys while the
 		// player has Yap.

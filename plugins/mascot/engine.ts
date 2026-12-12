@@ -11,6 +11,7 @@ export {
 	step,
 	TUNE,
 } from "./lib/controller.ts";
+export { decorate, growth, hop } from "./lib/decor.ts";
 export { eyePlaces } from "./lib/eyes.ts";
 export { FORMS } from "./lib/forms.ts";
 export {

@@ -1,0 +1,71 @@
+// Draws what grows on the panels' tops in Yap's form, on a canvas of art
+// pixels the page scales up. When Yap changes form the decorations grow out
+// from where it is, and a slam on a panel makes what lies there hop.
+import {
+	DECOR_INSET,
+	decorate,
+	growth,
+	hop,
+	type Put,
+	snowfall,
+} from "./decor.ts";
+import type { FormId } from "./forms.ts";
+import type { Rgb } from "./math.ts";
+import { cssColour } from "./palette.ts";
+import type { Yap } from "./yap.ts";
+
+export type Decorations = {
+	// Sizes the canvas to the window: `unit` CSS pixels to an art pixel.
+	resize(width: number, height: number, unit: number): void;
+	draw(yap: Yap, glow: Rgb): void;
+};
+
+export const createDecorations = (element: HTMLCanvasElement): Decorations => {
+	const c = element.getContext("2d");
+	if (c === null) throw new Error("No 2D canvas to decorate the panels on");
+	// The form shown, and where and when it started growing.
+	let theme: { form: FormId; x: number; since: number } | undefined;
+
+	const put: Put = (x, y, colour) => {
+		c.fillStyle = colour;
+		c.fillRect(x, y, 1, 1);
+	};
+
+	return {
+		resize(width, height, unit) {
+			const columns = Math.ceil(width / unit);
+			const rows = Math.ceil(height / unit);
+			element.width = columns;
+			element.height = rows;
+			element.style.width = `${columns * unit}px`;
+			element.style.height = `${rows * unit}px`;
+		},
+		draw(yap, glow) {
+			if (theme?.form !== yap.form)
+				theme = { form: yap.form, x: yap.mover.x, since: yap.t };
+			const { world, t } = yap;
+			c.clearRect(0, 0, element.width, element.height);
+			const shown = growth(theme.x, t - theme.since);
+			const slams = yap.rings.filter((ring) => ring.flat);
+			const tone = cssColour(glow);
+			for (const platform of world.platforms) {
+				const y = platform.y;
+				// What lies on the panel hops; what hangs from it stays.
+				const onTop: Put = (x, py, colour) =>
+					put(x, py <= y ? py - hop(slams, x, y) : py, colour);
+				decorate(theme.form, {
+					put: onTop,
+					x1: platform.x1 + DECOR_INSET,
+					x2: platform.x2 - DECOR_INSET,
+					y,
+					// Where the panel is, so other panels moving leave it as it was.
+					seed: Math.round(platform.x1) * 977 + y * 13,
+					t,
+					shown,
+					tone,
+				});
+			}
+			if (theme.form === "viking") snowfall(put, world.width, world.floor, t);
+		},
+	};
+};

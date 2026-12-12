@@ -5,7 +5,7 @@ import Arena from "./games/Arena.svelte";
 import { createMascot } from "./mascot.svelte.ts";
 import Speech from "./Speech.svelte";
 
-// Yap over the window: its light, its pixels and bloom, what takes the
+// Yap over the window: the decorations on the panels, its light, its pixels and bloom, what takes the
 // pointer and keys, its hearts while played, what it says, and its games. A scene's context is fixed
 // while it is open.
 let { scene }: SceneProps = $props();
@@ -23,6 +23,9 @@ $effect(() => mascot.dispose);
 		style:--tone={mascot.pool.tone}
 		style:--glow={mascot.pool.glow}
 	></div>
+{/if}
+{#if mascot.decorated}
+	<canvas class="decor" {@attach mascot.decor}></canvas>
 {/if}
 <div class="stage" style:transform={mascot.shake}>
 	<canvas class="light" {@attach mascot.light}></canvas>
@@ -79,6 +82,14 @@ $effect(() => mascot.dispose);
 .stage {
 	position: fixed;
 	inset: 0;
+	pointer-events: none;
+}
+
+.decor {
+	position: fixed;
+	top: 0;
+	left: 0;
+	image-rendering: pixelated;
 	pointer-events: none;
 }
 
