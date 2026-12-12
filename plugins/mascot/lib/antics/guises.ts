@@ -1,14 +1,15 @@
 // What Yap turns into for an antic: a motorbike and a Dutch street organ.
 // They are forms like the drop, so Yap flows into them and back, but no one
-// plays them. Form space: art pixels, feet at y 0, facing +x.
+// plays them. Their wheel is shared with the tow truck. Form space: art
+// pixels, feet at y 0, facing +x.
 import type { Draw, Form } from "../forms.ts";
 import type { Point } from "../math.ts";
 import { box, capsule, ellipse, outline } from "../shapes.ts";
 
-const WHEEL = 3.6;
+export const WHEEL = 3.6;
 
 // A wheel: a tyre, a rim and two spokes turned by `roll`.
-const wheel = (draw: Draw, hub: Point, roll: number) => {
+export const wheel = (draw: Draw, hub: Point, roll: number) => {
 	draw.poly("void", ellipse(hub, WHEEL, WHEEL), hub);
 	draw.poly("metal", ellipse(hub, 2.3, 2.3), hub);
 	draw.rotated(hub, roll, () => {

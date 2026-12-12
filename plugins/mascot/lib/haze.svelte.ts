@@ -1,6 +1,6 @@
-// Draws the smoke of Yap's cigarette over the window, on a canvas of art
-// pixels the page scales up, so it is as blocky as Yap. A puff is a few
-// rings, thinner outwards, and thins out as it spreads.
+// Draws the smoke and other clouds of Yap's antics over the window, on a
+// canvas of art pixels the page scales up, so it is as blocky as Yap. A puff
+// is a few rings, thinner outwards, and thins out as it spreads.
 import type { Puff } from "./antics/mess.ts";
 import { cssColour, SMOKE } from "./palette.ts";
 
@@ -15,7 +15,7 @@ export type Haze = {
 export const createHaze = (element: HTMLCanvasElement): Haze => {
 	const c = element.getContext("2d");
 	if (c === null) throw new Error("No 2D canvas to draw Yap's smoke on");
-	const colour = cssColour(SMOKE);
+	const smoke = cssColour(SMOKE);
 	// Whether the last frame drew anything, so an empty one clears once.
 	let drawn = false;
 
@@ -33,8 +33,8 @@ export const createHaze = (element: HTMLCanvasElement): Haze => {
 			if (puffs.length === 0 && !drawn) return;
 			c.clearRect(0, 0, element.width, element.height);
 			drawn = puffs.length > 0;
-			c.fillStyle = colour;
 			for (const puff of puffs) {
+				c.fillStyle = puff.tint === undefined ? smoke : cssColour(puff.tint);
 				const left = 1 - puff.age / puff.life;
 				// In fast, out slow.
 				const thick = puff.thick * Math.min(1, puff.age * 4) * left;

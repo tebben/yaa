@@ -4,6 +4,7 @@
 export type { Grip } from "./lib/antics/antic.ts";
 export { ANTICS, type AnticKind, pickAntic } from "./lib/antics/antics.ts";
 export { pickGrip } from "./lib/antics/grab.ts";
+export { CRUSHED_CAN } from "./lib/antics/items.ts";
 export { LITTER_TIME, Mess } from "./lib/antics/mess.ts";
 export { ACTIVITIES, type Plan, resting, think } from "./lib/brain.ts";
 export {

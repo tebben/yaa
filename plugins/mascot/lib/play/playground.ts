@@ -9,6 +9,8 @@
 // again; its score goes against the best. It runs Yap's steps, so it can
 // carry Yap on a lift and see what Yap landed on. Units are art pixels and
 // seconds.
+
+import { BOING, COMBO, CRACK, GEM } from "../antics/noises.ts";
 import {
 	HALF_WIDTH,
 	type Input,
@@ -40,6 +42,7 @@ import {
 } from "./bugs.ts";
 import { GEM_TIME, GEM_WORTH, type Gem, placeGem, touches } from "./gems.ts";
 import { carries, type Lift, lift, moveLift, platformOf } from "./lifts.ts";
+import { POP, SQUISH, WHACK } from "./noises.ts";
 import { type Ledge, layOut } from "./reach.ts";
 import {
 	dropSpring,
@@ -51,7 +54,7 @@ import {
 	type Spring,
 	spring,
 } from "./spring.ts";
-import { BOING, CONFETTI, SPARKLE, shellOf } from "./sprites.ts";
+import { CONFETTI, SPARKLE, SPRING_BITS, shellOf } from "./sprites.ts";
 
 const FIRST_BUG = 2.5;
 const BUG_GAP = [3.5, 8] as const;
@@ -91,7 +94,7 @@ const SPARKLE_BURST: Burst = {
 };
 const BOING_BURST: Burst = {
 	count: 10,
-	colours: BOING,
+	colours: SPRING_BITS,
 	speed: [40, 120],
 	life: [0.3, 0.6],
 	gravity: 400,
@@ -324,7 +327,7 @@ export class Playground {
 		const [x, y] = yap.crown();
 		yap.mess.shout("GO!", x, y - 12);
 		this.fling(x, y, CONFETTI_BURST);
-		yap.cue("combo");
+		yap.cue(COMBO);
 		return true;
 	}
 
@@ -369,7 +372,7 @@ export class Playground {
 				const [ledge, x] = spot;
 				this.bugs.push(hatch(kind, ledge, x, this.random));
 				yap.particles.push(...dust(this.random, x, ledge.y, 4));
-				yap.cue("pop");
+				yap.cue(POP);
 			}
 		}
 		this.gemIn -= dt;
@@ -420,7 +423,7 @@ export class Playground {
 		const [cx, cy] = yap.crown();
 		yap.mess.shout(`X${times}!`, cx, cy - 12);
 		this.fling(cx, cy, CONFETTI_BURST);
-		yap.cue("combo");
+		yap.cue(COMBO);
 	}
 
 	// The combo runs out; a long one is cheered.
@@ -520,7 +523,7 @@ export class Playground {
 			yap.particles.push(...dust(this.random, bug.x, bug.y, 6));
 			if (yap.mover.slam !== "fall") yap.bounceOff(STOMP);
 		}
-		yap.cue(squashed ? "squish" : "whack");
+		yap.cue(squashed ? SQUISH : WHACK);
 		const colours = shellOf(bug.kind);
 		if (result === "hurt") {
 			this.fling(bug.x, middle, { ...SHELL_BURST, colours, count: 6 });
@@ -529,7 +532,7 @@ export class Playground {
 		this.fling(bug.x, middle, { ...SHELL_BURST, colours });
 		this.award(yap, bug.x, bug.y - tall - 2, worthOf(bug));
 		if (result === "split") {
-			yap.cue("crack");
+			yap.cue(CRACK);
 			return halves(bug);
 		}
 		if (squashed && this.random() < 0.3) yap.say(LINES.squashed);
@@ -553,7 +556,7 @@ export class Playground {
 			if (!playing || !touches(gem, yap.mover)) return true;
 			this.fling(gem.x, gem.y, SPARKLE_BURST);
 			this.award(yap, gem.x, gem.y - 6, GEM_WORTH);
-			yap.cue("gem");
+			yap.cue(GEM);
 			return false;
 		});
 	}
@@ -570,7 +573,7 @@ export class Playground {
 			spring(each);
 			yap.bounceOff(SPRING_SPEED);
 			this.fling(each.x, top, BOING_BURST);
-			yap.cue("boing");
+			yap.cue(BOING);
 			yap.feel("happy", 1.5);
 			if (this.random() < 0.5) yap.say(LINES.sprung);
 		}

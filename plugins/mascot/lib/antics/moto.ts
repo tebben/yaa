@@ -3,11 +3,21 @@
 // its engine roaring, smoking and backfiring with big shouts, then turns
 // back.
 import { NO_INPUT } from "../controller.ts";
-import { LINES } from "../lines.ts";
 import { between, clamp, oneOf } from "../math.ts";
 import { dust } from "../particles.ts";
 import { type Antic, type AnticHost, makeRoom, passed } from "./antic.ts";
 import { MOTORBIKE } from "./guises.ts";
+import { BACKFIRE, VROOM } from "./noises.ts";
+
+const SAID = [
+	"Born to ride.",
+	"Out of my way, panels!",
+	"Need for speed.",
+	"Zero to sixty in goo seconds.",
+	"Highway to the danger zone!",
+	"Helmets are for cowards.",
+	"Speed limits are suggestions.",
+];
 
 const START = 0.5;
 const WHEELIE = [0.5, 1.4] as const;
@@ -63,10 +73,10 @@ export const moto = (host: AnticHost): Antic => {
 				if (walk !== undefined) return walk;
 				direction = m.x < host.world.width / 2 ? 1 : -1;
 				host.disguise(MOTORBIKE);
-				host.say(LINES.moto);
+				host.say(SAID);
 				host.feel("angry", END);
 				host.engine = 0.15;
-				host.cue("vroom");
+				host.cue(VROOM);
 			}
 			const before = t;
 			t += dt;
@@ -97,7 +107,7 @@ export const moto = (host: AnticHost): Antic => {
 				host.particles.push(...dust(host.random, ex, ey + 3, 1));
 			if (host.random() < dt * 14) smoke(1);
 			if (host.random() < dt * 0.6) {
-				host.cue("backfire");
+				host.cue(BACKFIRE);
 				host.shake = Math.max(host.shake, 2);
 				host.particles.push(...dust(host.random, ex, ey + 2, 5));
 				smoke(2.2);

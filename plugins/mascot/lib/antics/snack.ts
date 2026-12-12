@@ -6,14 +6,50 @@ import { LINES } from "../lines.ts";
 import { between, lerp, oneOf, type Point } from "../math.ts";
 import { drops, dust } from "../particles.ts";
 import { type Antic, type AnticHost, passed } from "./antic.ts";
-import { hold, type Thing } from "./items.ts";
+import {
+	BITE,
+	CHOCOLATE,
+	hold,
+	SANDWICH,
+	type Thing,
+	WRAPPER,
+} from "./items.ts";
+import { CRUSH, MUNCH, SPIT, TOSS } from "./noises.ts";
+
+const SAID = {
+	sandwich: [
+		"Lunch.",
+		"Snack o'clock.",
+		"A blob's gotta eat.",
+		"Crumbs on your keyboard? Mine.",
+		"Feeding time.",
+		"Calories don't count in code.",
+	],
+	yuck: [
+		"Ew. Pickles.",
+		"Who made this?",
+		"Bleh.",
+		"Pineapple? Seriously?",
+		"Tastes like legacy code.",
+		"Gross. Like your variable names.",
+		"Expired in 2019.",
+	],
+	chocolate: [
+		"Mine.",
+		"No, you can't have some.",
+		"Sugar rush incoming.",
+		"Emotional support chocolate.",
+		"Chocolate fixes everything.",
+		"Don't look at me like that.",
+	],
+};
 
 // When the bites are taken, and how long the snack stays at the mouth.
 const BITES = [0.9, 1.6, 2.3, 3] as const;
 const AT_MOUTH = 0.35;
 // The sandwich: the face, the spit and the throw.
 const YUCK = 2.5;
-const SPIT = 3.1;
+const SPIT_AT = 3.1;
 // The chocolate: the wrapper crumpled, then thrown.
 const CRUMPLE = 3.5;
 const THROW = 4;
@@ -27,9 +63,9 @@ export const snack = (host: AnticHost): Antic => {
 	// The sandwich gets two bites before the pickles show.
 	const bites = food === "sandwich" ? BITES.slice(0, 2) : BITES;
 	let t = 0;
-	let thing: Thing | undefined = food;
+	let thing: Thing | undefined = food === "sandwich" ? SANDWICH : CHOCOLATE;
 	let left = 1;
-	host.say(food === "sandwich" ? LINES.sandwich : LINES.chocolate);
+	host.say(food === "sandwich" ? SAID.sandwich : SAID.chocolate);
 	host.feel("happy", 3);
 
 	const lift = () =>
@@ -41,7 +77,7 @@ export const snack = (host: AnticHost): Antic => {
 
 	const bite = () => {
 		left -= 1 / BITES.length;
-		host.cue("munch");
+		host.cue(MUNCH);
 		host.stretch(0.07);
 		const [x, y] = host.place(host.shape.mouth);
 		host.particles.push(...dust(host.random, x, y + 2, 3));
@@ -51,7 +87,7 @@ export const snack = (host: AnticHost): Antic => {
 		const m = host.mover;
 		const from = host.place(host.shape.mouth);
 		host.mess.toss(
-			"bite",
+			BITE,
 			from,
 			m.facing * between(host.random, 120, 170),
 			-70,
@@ -63,7 +99,7 @@ export const snack = (host: AnticHost): Antic => {
 				y: [-60, -10],
 			}),
 		);
-		host.cue("spit");
+		host.cue(SPIT);
 		host.stretch(-0.2);
 		host.shake = Math.max(host.shake, 1.5);
 	};
@@ -82,7 +118,7 @@ export const snack = (host: AnticHost): Antic => {
 			-m.facing * 10,
 			left,
 		);
-		host.cue("toss");
+		host.cue(TOSS);
 		host.say(LINES.litter);
 	};
 
@@ -95,12 +131,12 @@ export const snack = (host: AnticHost): Antic => {
 			if (food === "sandwich") {
 				if (crossed(YUCK)) {
 					host.feel("sad", 2);
-					host.say(LINES.yuck);
+					host.say(SAID.yuck);
 				}
-				if (crossed(SPIT)) spit();
+				if (crossed(SPIT_AT)) spit();
 			} else if (crossed(CRUMPLE)) {
-				thing = "wrapper";
-				host.cue("crush");
+				thing = WRAPPER;
+				host.cue(CRUSH);
 			}
 			if (crossed(THROW)) throwAway();
 			return t < END ? { input: NO_INPUT } : undefined;

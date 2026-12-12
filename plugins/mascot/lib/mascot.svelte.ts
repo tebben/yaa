@@ -133,6 +133,8 @@ export const createMascot = (scene: SceneContext) => {
 	let bubble = $state<SpeechBubble>();
 	let pool = $state<{ x: number; y: number; tone: string; glow: number }>();
 	let shake = $state("");
+	// How white the window flashes, as for a camera's flash.
+	let flash = $state(0);
 	let controlled = $state(false);
 	let games = $state(false);
 	let decorationsOn = $state(false);
@@ -285,6 +287,8 @@ export const createMascot = (scene: SceneContext) => {
 				? ""
 				: `translate(${Math.round((Math.random() * 2 - 1) * amount) * unit}px, ${Math.round((Math.random() * 2 - 1) * amount) * unit}px)`;
 		if (offset !== shake) shake = offset;
+		const white = Math.round(current.flash * 100) / 100;
+		if (white !== flash) flash = white;
 	};
 
 	const tick = (now: number) => {
@@ -402,7 +406,7 @@ export const createMascot = (scene: SceneContext) => {
 	];
 
 	const watchPointer = (event: PointerEvent) => {
-		if (yap !== undefined) yap.pointer = art(event);
+		yap?.point(art(event));
 	};
 
 	const readTheme = () => {
@@ -459,6 +463,9 @@ export const createMascot = (scene: SceneContext) => {
 		},
 		get shake() {
 			return shake;
+		},
+		get flash() {
+			return flash;
 		},
 		get controlled() {
 			return controlled;

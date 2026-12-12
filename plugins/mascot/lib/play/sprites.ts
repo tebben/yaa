@@ -252,7 +252,11 @@ export const shellOf = (kind: BugKind): readonly string[] => {
 	return [a, b, c].filter((colour) => colour !== undefined);
 };
 export const SPARKLE = ["#70bf56", "#d8f5c0", "#ffffff"] as const;
-export const BOING = [SPRING_PALETTE.m, SPRING_PALETTE.n, SPRING_PALETTE.g];
+export const SPRING_BITS = [
+	SPRING_PALETTE.m,
+	SPRING_PALETTE.n,
+	SPRING_PALETTE.g,
+];
 export const CONFETTI = [
 	"#ffd76a",
 	"#ff6a8a",
