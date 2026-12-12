@@ -1,10 +1,12 @@
 // Yap on screen: runs the game at a fixed 60 steps a second, keeps the
 // world in step with the panels, draws, and takes the pointer and the keys.
 // A click on Yap, or its command, hands Yap to the player until Escape or
-// until focus leaves it, and its hearts and special show in the corner
-// meanwhile; a drag picks Yap up and a release throws it. While playing, 1,
-// 2 and 3 change the form, and G, or the games command, opens Yap's games
-// over the window. While played, what fits the form grows on the panels' tops.
+// until focus leaves it, and its hearts, special and score show in the
+// corner meanwhile, the best score kept in the plugin's storage; a drag
+// picks Yap up and a release throws it. While playing, 1, 2 and 3 change the
+// form, Enter starts a new run after a game over, and G, or the games
+// command, opens Yap's games over the window. While played, what fits the form grows on the panels' tops
+// and the ground, and bugs, trampolines and lifts come out to play with.
 // In asshole mode Yap gets up to antics on its own, with the page's icons and
 // labels to grab, its smoke drawn over the window and its noises played
 // unless muted.
@@ -14,17 +16,20 @@ import type {
 	SceneSurfaces,
 } from "@yaa/plugin-api/ui";
 import type { Attachment } from "svelte/attachments";
+import * as z from "zod";
 import type { Grip, Mischief } from "./antics/antic.ts";
 import { NO_INPUT } from "./controller.ts";
 import { createDecorations, type Decorations } from "./decorations.svelte.ts";
 import type { FormId } from "./forms.ts";
-import { Sound } from "./games/sound.svelte.ts";
+import { type Effect, moveSound, Sound } from "./games/sound.svelte.ts";
 import { createHaze, type Haze } from "./haze.svelte.ts";
 import { drawHud } from "./hud.svelte.ts";
 import { keyDown, keyUp, pad, plays, take } from "./keys.ts";
 import { LINES, TRANSFORMED } from "./lines.ts";
 import { clamp, mix, type Rgb } from "./math.ts";
 import { MOOD_TONES } from "./palette.ts";
+import { createPlayfield, type Playfield } from "./play/playfield.svelte.ts";
+import { type Best, Playground } from "./play/playground.ts";
 import { createRenderer, type Renderer } from "./renderer.svelte.ts";
 import {
 	ASSHOLE,
@@ -37,6 +42,8 @@ import { worldOf } from "./world.ts";
 import { Yap } from "./yap.ts";
 
 const STEP = 1 / 60;
+// Where the best score of playing over the window is kept.
+const BEST_KEY = "play.best";
 // A press that moves less than this, in CSS pixels, is a click.
 const DRAG_START = 4;
 // How close the speech bubble comes to the window's edges, and how close its
@@ -84,6 +91,20 @@ export const createMascot = (scene: SceneContext) => {
 	let renderer: Renderer | undefined;
 	let decorations: Decorations | undefined;
 	let haze: Haze | undefined;
+	// What there is to play with, while the player has Yap, and its canvas.
+	let playground: Playground | undefined;
+	let playfield: Playfield | undefined;
+	// The score to beat there, from the plugin's storage.
+	const best: Best = {
+		best: 0,
+		beaten(score) {
+			best.best = score;
+			void scene.storage.set(BEST_KEY, score);
+		},
+	};
+	void scene.storage.get(BEST_KEY).then((stored) => {
+		if (stored !== undefined) best.best = z.number().parse(stored);
+	});
 	// Yap's own noises, apart from its games'.
 	const voice = new Sound();
 	const mischief: Mischief = {
@@ -115,6 +136,9 @@ export const createMascot = (scene: SceneContext) => {
 	let controlled = $state(false);
 	let games = $state(false);
 	let decorationsOn = $state(false);
+	let hudFaded = $state(false);
+	// Where the corner's portrait and hearts are, measured once they are drawn.
+	let hudBox: DOMRect | undefined;
 	// Where the keys go when the games close: back to playing Yap, or to
 	// what had focus.
 	let afterGames: HTMLElement | "yap" | undefined;
@@ -125,9 +149,10 @@ export const createMascot = (scene: SceneContext) => {
 	const misbehave = () =>
 		yap?.setMischief(settings?.asshole && !games ? mischief : undefined);
 
-	// What Yap's antics sound like this frame, if its sound is on.
-	const sound = (current: Yap) => {
-		const cues = current.takeCues();
+	// What Yap's antics, and its moves while played, sound like this frame,
+	// if its sound is on.
+	const sound = (current: Yap, moves: readonly Effect[]) => {
+		const cues = [...moves, ...current.takeCues()];
 		if (settings?.sound !== true) return;
 		if (cues.length > 0 || current.engine !== undefined) voice.wake();
 		for (const cue of cues) voice.play(cue);
@@ -154,8 +179,10 @@ export const createMascot = (scene: SceneContext) => {
 		) {
 			renderer.resize(width, height, unit, scale);
 			decorations?.resize(width, height, unit);
+			playfield?.resize(width, height, unit);
 			haze?.resize(width, height, unit);
 			size = { width, height, scale };
+			hudBox = undefined;
 		}
 		const world = worldOf(surfaces, width, unit);
 		if (yap === undefined) {
@@ -163,6 +190,7 @@ export const createMascot = (scene: SceneContext) => {
 			greet();
 		} else {
 			yap.setWorld(world);
+			playground?.setWorld(world);
 		}
 		yap.activity = settings.activity;
 		misbehave();
@@ -210,6 +238,16 @@ export const createMascot = (scene: SceneContext) => {
 			next.height !== handle.height
 		) {
 			handle = next;
+		}
+		// Behind the corner's portrait and hearts, Yap shows through them.
+		if (hudElement !== undefined) {
+			hudBox ??= hudElement.getBoundingClientRect();
+			const behind =
+				next.left < hudBox.right &&
+				next.left + next.width > hudBox.left &&
+				next.top < hudBox.bottom &&
+				next.top + next.height > hudBox.top;
+			if (behind !== hudFaded) hudFaded = behind;
 		}
 		const [mx, my] = current.middle();
 		const tone = `var(${MOOD_TONES[current.mood]})`;
@@ -259,8 +297,14 @@ export const createMascot = (scene: SceneContext) => {
 			STEP * 5,
 		);
 		previous = now;
+		const moves: Effect[] = [];
 		while (carry >= STEP) {
-			current.update(STEP, controlled ? take(keys) : NO_INPUT);
+			if (playground === undefined) current.update(STEP, NO_INPUT);
+			else
+				for (const event of playground.step(STEP, current, take(keys))) {
+					const effect = moveSound(event);
+					if (effect !== undefined) moves.push(effect);
+				}
 			carry -= STEP;
 		}
 		glow = mix(glow, tones[current.mood], 1 - Math.exp(-6 * STEP));
@@ -272,14 +316,16 @@ export const createMascot = (scene: SceneContext) => {
 		];
 		renderer.draw(current, shown);
 		decorations?.draw(current, shown);
+		if (playground !== undefined) playfield?.draw(playground);
 		haze?.draw(current.mess.puffs);
-		sound(current);
+		sound(current, moves);
 		if (hudElement !== undefined && sprite !== undefined && light !== undefined)
 			drawHud(
 				hudElement,
 				{ sprite, light, unit, scale: size.scale },
 				current,
 				shown,
+				playground,
 			);
 		show(current);
 	};
@@ -301,6 +347,7 @@ export const createMascot = (scene: SceneContext) => {
 			returnFocus = active instanceof HTMLElement ? active : undefined;
 			controlled = true;
 			yap.setControlled(true);
+			playground = new Playground(yap.world, Math.random, best);
 			yap.say(LINES.control);
 		}
 		handleElement.focus();
@@ -311,6 +358,10 @@ export const createMascot = (scene: SceneContext) => {
 		controlled = false;
 		keys.held.clear();
 		keys.pressed.clear();
+		if (yap !== undefined) playground?.end(yap);
+		playground = undefined;
+		// Back to the panels without the lifts.
+		fit();
 		yap?.setControlled(false);
 		yap?.say(LINES.release);
 		const target = returnFocus;
@@ -418,6 +469,9 @@ export const createMascot = (scene: SceneContext) => {
 		get decorated() {
 			return controlled && decorationsOn;
 		},
+		get hudFaded() {
+			return hudFaded;
+		},
 		closeGames,
 		sprite: ((element) => {
 			sprite = element;
@@ -433,6 +487,14 @@ export const createMascot = (scene: SceneContext) => {
 			decorations.resize(window.innerWidth, window.innerHeight, unit);
 			return () => {
 				decorations = undefined;
+			};
+		}) satisfies Attachment<HTMLCanvasElement>,
+		// The lifts, trampolines and bugs, while the player has Yap.
+		play: ((element) => {
+			playfield = createPlayfield(element);
+			playfield.resize(window.innerWidth, window.innerHeight, unit);
+			return () => {
+				playfield = undefined;
 			};
 		}) satisfies Attachment<HTMLCanvasElement>,
 		// The smoke of Yap's cigarette over the window.
@@ -456,6 +518,8 @@ export const createMascot = (scene: SceneContext) => {
 			hudElement = element;
 			return () => {
 				hudElement = undefined;
+				hudBox = undefined;
+				hudFaded = false;
 			};
 		}) satisfies Attachment<HTMLCanvasElement>,
 		// The speech bubble's element, measured to keep it inside the window.
@@ -503,6 +567,15 @@ export const createMascot = (scene: SceneContext) => {
 			if (controlled && event.code === "KeyG") {
 				event.preventDefault();
 				openGames();
+				return;
+			}
+			// Enter starts a new run from the game over.
+			if (
+				event.code === "Enter" &&
+				yap !== undefined &&
+				playground?.again(yap) === true
+			) {
+				event.preventDefault();
 				return;
 			}
 			const form = FORM_KEYS[event.code];

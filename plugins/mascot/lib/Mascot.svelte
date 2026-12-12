@@ -5,9 +5,9 @@ import Arena from "./games/Arena.svelte";
 import { createMascot } from "./mascot.svelte.ts";
 import Speech from "./Speech.svelte";
 
-// Yap over the window: the decorations on the panels while played, its light, its pixels and
-// bloom, its smoke, what takes the pointer and keys, its hearts while played, what it says, and
-// its games. A scene's context is fixed while it is open.
+// Yap over the window: the decorations and what there is to play with while played, its light,
+// its pixels and bloom, its smoke, what takes the pointer and keys, its hearts while played, what
+// it says, and its games. A scene's context is fixed while it is open.
 let { scene }: SceneProps = $props();
 
 const mascot = createMascot(untrack(() => scene));
@@ -26,6 +26,9 @@ $effect(() => mascot.dispose);
 {/if}
 {#if mascot.decorated}
 	<canvas class="decor" {@attach mascot.decor}></canvas>
+{/if}
+{#if mascot.controlled}
+	<canvas class="play" {@attach mascot.play}></canvas>
 {/if}
 <div class="stage" style:transform={mascot.shake}>
 	<canvas class="light" {@attach mascot.light}></canvas>
@@ -54,7 +57,10 @@ $effect(() => mascot.dispose);
 	onfocusout={mascot.focusOut}
 ></button>
 {#if mascot.controlled}
-	<canvas class="hud" {@attach mascot.hud}></canvas>
+	<canvas
+		class={["hud", { faded: mascot.hudFaded }]}
+		{@attach mascot.hud}
+	></canvas>
 {/if}
 {#if mascot.bubble && mascot.bubble.text !== ""}
 	<Speech bubble={mascot.bubble} speech={mascot.speech} />
@@ -87,6 +93,7 @@ $effect(() => mascot.dispose);
 }
 
 .decor,
+.play,
 .haze {
 	position: fixed;
 	top: 0;
@@ -111,6 +118,10 @@ $effect(() => mascot.dispose);
 	left: var(--spacing-3);
 	image-rendering: pixelated;
 	pointer-events: none;
+}
+
+.hud.faded {
+	opacity: 0.25;
 }
 
 .handle {

@@ -274,7 +274,9 @@ export class Sound {
 				t("pulse25", 700, 0.05, 0.07, 0.045, 1050);
 				break;
 			case "dash":
-				this.noise(mix, mix.effects, now, 0.14, 0.05, "bandpass", 900, 3200);
+				// A whoosh with a snap at its start.
+				this.noise(mix, mix.effects, now, 0.16, 0.06, "bandpass", 3200, 700);
+				t("pulse25", 1400, 0, 0.07, 0.035, 500);
 				break;
 			case "slam":
 				t("triangle", 520, 0, 0.12, 0.08, 900);
@@ -382,6 +384,36 @@ export class Sound {
 			to?: number,
 		) => this.noise(mix, bus, now + at, length, volume, filter, freq, to);
 		switch (cue) {
+			case "combo":
+				// A quick rising run, brighter than a gem.
+				for (const [k, note] of [76, 79, 83, 88].entries())
+					t("pulse25", midi(note), k * 0.04, 0.09, 0.04);
+				break;
+			case "crack":
+				// A snap: a bright click of noise over a quick zip up.
+				n(0, 0.05, 0.12, "highpass", 4000);
+				t("triangle", 1200, 0, 0.06, 0.05, 2600);
+				break;
+			case "charge":
+				// A stamp and a snort, the low end of a stampede.
+				t("sine", 110, 0, 0.18, 0.18, 50);
+				n(0, 0.22, 0.08, "lowpass", 900, 250);
+				t("pulse", 180, 0.02, 0.16, 0.035, 120);
+				break;
+			case "pop":
+				t("pulse12", 700, 0, 0.05, 0.02, 1100);
+				break;
+			case "squish":
+				t("sine", 320, 0, 0.12, 0.12, 110);
+				n(0, 0.12, 0.08, "lowpass", 1000, 200);
+				break;
+			case "whack":
+				t("triangle", 900, 0, 0.07, 0.06, 300);
+				n(0, 0.08, 0.06, "bandpass", 2200);
+				break;
+			case "ouch":
+				t("pulse", 520, 0, 0.18, 0.05, 160);
+				break;
 			case "pssht":
 				n(0, 0.35, 0.09, "highpass", 3500, 6000);
 				break;

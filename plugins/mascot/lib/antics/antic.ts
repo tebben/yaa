@@ -10,8 +10,19 @@ import type { Particle } from "../particles.ts";
 import type { World } from "../world.ts";
 import type { Mess } from "./mess.ts";
 
-// The sounds an antic makes, which the page plays if Yap's sound is on.
+// The sounds Yap makes, which the page plays if Yap's sound is on, and a
+// game plays as its own: an antic's, the whip's crack and the charge, and
+// while played, a bug coming out, squashed, struck or biting, a gem, and a
+// combo's multiplier going up.
 export type Cue =
+	| "crack"
+	| "charge"
+	| "gem"
+	| "combo"
+	| "pop"
+	| "squish"
+	| "whack"
+	| "ouch"
 	| "pssht"
 	| "gulp"
 	| "burp"

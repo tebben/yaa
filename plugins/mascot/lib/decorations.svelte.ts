@@ -1,10 +1,11 @@
-// Draws what grows on the panels' tops in Yap's form, on a canvas of art
-// pixels the page scales up. When the player takes Yap or changes its form the
+// Draws what grows on the panels' tops and the ground along the floor in
+// Yap's form, on a canvas of art pixels the page scales up. When the player takes Yap or changes its form the
 // decorations grow out from where it is, and a slam makes what lies on a panel
 // hop.
 import {
 	DECOR_INSET,
 	decorate,
+	ground,
 	growth,
 	hop,
 	type Put,
@@ -49,13 +50,16 @@ export const createDecorations = (element: HTMLCanvasElement): Decorations => {
 			const shown = growth(theme.x, t - theme.since);
 			const slams = yap.rings.filter((ring) => ring.flat);
 			const tone = cssColour(glow);
-			for (const platform of world.platforms) {
-				const y = platform.y;
-				// What lies on the panel hops; what hangs from it stays.
-				const onTop: Put = (x, py, colour) =>
+			// What lies on a surface hops; what hangs from it stays.
+			const onTop =
+				(y: number): Put =>
+				(x, py, colour) =>
 					put(x, py <= y ? py - hop(slams, x, y) : py, colour);
+			for (const platform of world.platforms) {
+				if (platform.moving === true) continue;
+				const y = platform.y;
 				decorate(theme.form, {
-					put: onTop,
+					put: onTop(y),
 					x1: platform.x1 + DECOR_INSET,
 					x2: platform.x2 - DECOR_INSET,
 					y,
@@ -66,6 +70,16 @@ export const createDecorations = (element: HTMLCanvasElement): Decorations => {
 					tone,
 				});
 			}
+			ground(theme.form, {
+				put: onTop(world.floor),
+				x1: 0,
+				x2: world.width,
+				y: world.floor,
+				seed: 4243,
+				t,
+				shown,
+				tone,
+			});
 			if (theme.form === "viking") snowfall(put, world.width, world.floor, t);
 		},
 	};
