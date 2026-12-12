@@ -43,6 +43,7 @@ const sourceNames: Record<LogSource, string> = {
 	core: "Core",
 	renderer: "Renderer",
 	"plugin-host": "Plugin host",
+	kb: "Knowledge base",
 	agent: "Agent",
 	workflow: "Workflow",
 };

@@ -73,8 +73,8 @@ parent.on("message", (event) => {
 				mcpBridge: message.mcpBridge,
 				ripgrepPath: message.ripgrepPath,
 				dev: message.dev,
-				requestPluginHost: (id) => send({ kind: "start-plugin-host", id }),
-				stopPluginHost: () => send({ kind: "stop-plugin-host" }),
+				requestChild: (child, id) => send({ kind: "start-child", child, id }),
+				stopChild: (child) => send({ kind: "stop-child", child }),
 				pick,
 				reveal: (path, open) => send({ kind: "reveal", path, open }),
 				copy: (text) => send({ kind: "copy", text }),
@@ -94,10 +94,15 @@ parent.on("message", (event) => {
 			started().connect(fromMessagePortMain(port));
 			return;
 		}
-		case "plugin-host": {
+		case "child": {
 			const [port] = event.ports;
-			if (port === undefined) throw new Error("plugin-host without a port");
-			started().attachPluginHost(fromMessagePortMain(port), message.id);
+			if (port === undefined)
+				throw new Error(`${message.child} without a port`);
+			started().attachChild(
+				message.child,
+				fromMessagePortMain(port),
+				message.id,
+			);
 			return;
 		}
 		case "log":

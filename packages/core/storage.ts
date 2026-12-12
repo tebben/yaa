@@ -69,6 +69,7 @@ export {
 	type SecretCipher,
 	type SecretStore,
 } from "./lib/storage/secret-store.ts";
+export { inTransaction } from "./lib/storage/transaction.ts";
 export {
 	createUsageStore,
 	type UsageOwner,

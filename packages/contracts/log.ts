@@ -11,6 +11,7 @@ export const logSource = z.enum([
 	// The window: what it tells the user, such as a failure in the footer.
 	"renderer",
 	"plugin-host",
+	"kb",
 	"agent",
 	"workflow",
 ]);

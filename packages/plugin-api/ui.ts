@@ -43,6 +43,7 @@ import type {
 	IssueSummary,
 	IssueTrackerMatch,
 } from "@yaa/contracts/issue-tracker";
+import type { KbUserProtocol } from "@yaa/contracts/kb-protocol";
 import type { LogRecord } from "@yaa/contracts/log";
 import type {
 	PluginConnector,
@@ -1019,6 +1020,13 @@ export type SectionProjects = {
 	openWorktree(projectId: string, worktreeId: string): void;
 };
 
+// The knowledge base, as the user may use it (docs/spec/16-knowledge-base.md):
+// the Knowledge section's requests, and `kb.changed` to read again after.
+export type KnowledgeBaseView = Pick<
+	Client<KbUserProtocol>,
+	"request" | "subscribe"
+>;
+
 // What one top-level section gets. One component mounts the main content and
 // portals its left-menu drawer and header-end controls into the shell.
 export type SectionContext = PluginViewContext & {
@@ -1031,6 +1039,7 @@ export type SectionContext = PluginViewContext & {
 	pick(source: PickSource): void;
 	readonly storage: PluginStorage;
 	readonly projects: SectionProjects;
+	readonly kb: KnowledgeBaseView;
 };
 
 export type SectionProps = { section: SectionContext };

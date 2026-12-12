@@ -14,6 +14,7 @@ import {
 	createUsageStore,
 	openDatabase,
 } from "@yaa/core/storage";
+import { seedKnowledge } from "./knowledge.ts";
 import { createRepository, pushTeammate } from "./repository.ts";
 import { scenarios } from "./scenarios.ts";
 import { createSecondRepository, QUIET, READY } from "./second-project.ts";
@@ -117,6 +118,7 @@ const addToDatabase = async (
 				});
 			}
 		}
+		await seedKnowledge(dataDir, projects.list());
 	} finally {
 		db.close();
 	}

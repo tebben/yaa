@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { rgPath } from "@vscode/ripgrep";
 import { appOrigin, artifactScheme } from "@yaa/contracts/app-urls";
 import { devInstance } from "@yaa/contracts/dev-instance";
+import type { ChildProcess } from "@yaa/contracts/process-control";
 import { ipcChannels } from "@yaa/contracts/window-messages";
 import {
 	app,
@@ -22,6 +23,7 @@ import {
 } from "electron";
 import { registerSchemes, serveAppScheme } from "./lib/app-protocol.ts";
 import { serveArtifactScheme } from "./lib/artifact-protocol.ts";
+import { createChildProcess } from "./lib/child-process.ts";
 import {
 	artifactPolicy,
 	contentSecurityPolicy,
@@ -32,7 +34,6 @@ import { routeFrameKeys } from "./lib/frame-keys.ts";
 import { styleFrames } from "./lib/frame-style.ts";
 import { createKeyring } from "./lib/keyring.ts";
 import { createNotifications } from "./lib/notifications.ts";
-import { createPluginHostProcess } from "./lib/plugin-host-process.ts";
 import { childEnvironment } from "./lib/shell-environment.ts";
 import { createUpdater } from "./lib/updater.ts";
 import { hardenSession, openWindow } from "./lib/window.ts";
@@ -132,13 +133,22 @@ app.whenReady().then(() => {
 		join(here, "boot.js"),
 		join(app.getPath("userData"), "compile-cache"),
 	);
-	const pluginHost = createPluginHostProcess({
-		entry: join(here, "plugin-host.js"),
-		forkNode: fork,
-		environment,
-		onPort: (port, id) => core.connectPluginHost(port, id),
-		log: (record) => core.log(record),
-	});
+	const forkChild = (child: ChildProcess) =>
+		createChildProcess({
+			child,
+			entry: join(here, `${child}.js`),
+			forkNode: fork,
+			environment,
+			onPort: (port, id) => core.connectChild(child, port, id),
+			log: (record) => core.log(record),
+		});
+	const children: Record<ChildProcess, ReturnType<typeof forkChild>> = {
+		"plugin-host": forkChild("plugin-host"),
+		kb: forkChild("kb"),
+	};
+	const stopChildren = () => {
+		for (const child of Object.values(children)) child.stop();
+	};
 	const core = startCoreProcess({
 		entry: join(here, "core.js"),
 		forkNode: fork,
@@ -159,8 +169,8 @@ app.whenReady().then(() => {
 			dev,
 		},
 		environment,
-		onStartPluginHost: (id) => void pluginHost.start(id),
-		onStopPluginHost: () => pluginHost.stop(),
+		onStartChild: (child, id) => void children[child].start(id),
+		onStopChild: (child) => children[child].stop(),
 		onUpdateCheck: updater.check,
 		onUpdateInstall: updater.install,
 		onPick: async (target) => {
@@ -195,9 +205,9 @@ app.whenReady().then(() => {
 	core.update(updater.state());
 	core.onRestart(() => {
 		core.update(updater.state());
-		// The host's port went with the old core; the new core asks for a
-		// host of its own.
-		pluginHost.stop();
+		// The children's ports went with the old core; the new core asks for
+		// children of its own.
+		stopChildren();
 		for (const window of BrowserWindow.getAllWindows()) {
 			givePort(core, window.webContents);
 		}
@@ -216,7 +226,7 @@ app.whenReady().then(() => {
 		// waits on it, in its chats too.
 		void core.stop().then(() => {
 			coreStopped = true;
-			pluginHost.stop();
+			stopChildren();
 			app.quit();
 		});
 	});

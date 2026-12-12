@@ -35,6 +35,7 @@
 		"@yaa/commands": "workspace:*",
 		"@yaa/contracts": "workspace:*",
 		"@yaa/core": "workspace:*",
+		"@yaa/kb": "workspace:*",
 		"@yaa/plugin-build": "workspace:*",
 		"@yaa/plugin-host": "workspace:*",
 		"@yaa/ui": "workspace:*",

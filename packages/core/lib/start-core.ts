@@ -8,7 +8,11 @@ import {
 	readNotifyOverrides,
 } from "@yaa/contracts/notifications";
 import { pluginSettingDefinitions } from "@yaa/contracts/plugin-manifest";
-import type { PickTarget, PluginBuild } from "@yaa/contracts/process-control";
+import type {
+	ChildProcess,
+	PickTarget,
+	PluginBuild,
+} from "@yaa/contracts/process-control";
 import type { Port } from "@yaa/contracts/protocol";
 import { coreSettings } from "@yaa/contracts/settings";
 import type { UpdateState } from "@yaa/contracts/updates";
@@ -38,6 +42,8 @@ import { createWorktreeWatches } from "./files/worktree-watches.ts";
 import { createGeneratedText } from "./generate/generated-text.ts";
 import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
+import { kbTools } from "./kb/kb-tools.ts";
+import { createKnowledge } from "./kb/knowledge.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
 import {
@@ -107,10 +113,10 @@ export type CoreOptions = {
 	// The bundled ripgrep, which text search runs.
 	ripgrepPath: string;
 	dev: boolean;
-	// Asks main to fork or stop a plugin host; its port arrives through
-	// `attachPluginHost` with the same id.
-	requestPluginHost(id: number): void;
-	stopPluginHost(): void;
+	// Asks main to fork or stop a child process; its port arrives through
+	// `attachChild` with the same id.
+	requestChild(child: ChildProcess, id: number): void;
+	stopChild(child: ChildProcess): void;
 	// Shows the system's folder picker through main.
 	pick(target: PickTarget): Promise<string[]>;
 	// Shows a path in the system's file manager through main.
@@ -130,7 +136,7 @@ export type CoreOptions = {
 
 export type Core = {
 	connect(port: Port): void;
-	attachPluginHost(port: Port, id: number): void;
+	attachChild(child: ChildProcess, port: Port, id: number): void;
 	// How main says the app's own update stands.
 	reportUpdate(state: UpdateState): void;
 	// A line logged by another process.
@@ -151,8 +157,8 @@ export const startCore = ({
 	mcpBridge,
 	ripgrepPath,
 	dev,
-	requestPluginHost,
-	stopPluginHost,
+	requestChild,
+	stopChild,
 	pick,
 	reveal,
 	copy,
@@ -477,6 +483,17 @@ export const startCore = ({
 		void sweepArtifacts();
 	};
 	projects.onChange(dropGone);
+	const knowledge = createKnowledge({
+		dataDir,
+		request: (id) => requestChild("kb", id),
+		stop: () => stopChild("kb"),
+		write,
+		log,
+		projects: () => projects.list(),
+		// Sent only once a client asked for the KB, when `server` exists.
+		onChange: (change) => server.emit("kb.changed", change),
+	});
+	projects.onChange(knowledge.projectsChanged);
 	worktrees.onChange(dropGone);
 	// There from the first start, so that it can be watched.
 	mkdirSync(userPluginsDir, { recursive: true });
@@ -494,8 +511,8 @@ export const startCore = ({
 		dev,
 		build: pluginBuild,
 		log,
-		requestHost: requestPluginHost,
-		stopHost: stopPluginHost,
+		requestHost: (id) => requestChild("plugin-host", id),
+		stopHost: () => stopChild("plugin-host"),
 		write,
 		// A host runs only once a client or startup asks for a plugin, and
 		// `server` exists before either hears from it.
@@ -745,6 +762,16 @@ export const startCore = ({
 				}),
 			}),
 			worktreeToolsHandle.tools,
+			kbTools({
+				knowledge,
+				locate: (id) => {
+					const { project, worktree } = projectOf(id);
+					return {
+						project: project.id,
+						author: `agent in ${project.name}/${worktree.branch}`,
+					};
+				},
+			}),
 		]),
 		log,
 	});
@@ -831,6 +858,7 @@ export const startCore = ({
 	projects.onChange(notifier.update);
 	worktrees.onChange(notifier.update);
 	const server = createCoreServer({
+		knowledge,
 		notifier,
 		artifacts,
 		updates,
@@ -894,7 +922,16 @@ export const startCore = ({
 
 	return {
 		connect: server.connect,
-		attachPluginHost: plugins.attachHost,
+		attachChild: (child, port, id) => {
+			switch (child) {
+				case "plugin-host":
+					plugins.attachHost(port, id);
+					return;
+				case "kb":
+					knowledge.attach(port, id);
+					return;
+			}
+		},
 		reportUpdate: updates.report,
 		log: write,
 		windowFocus: notifier.focus,

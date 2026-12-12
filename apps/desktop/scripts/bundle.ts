@@ -1,6 +1,6 @@
 // esbuild settings for the Node-side bundles: Electron main, the preload
 // (CommonJS, because sandboxed preloads cannot be ES modules) and the
-// utilityProcess entries of the core and the plugin host. Shared by build.ts
+// utilityProcess entries of the core, the plugin host and the knowledge base. Shared by build.ts
 // and dev.ts.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -53,6 +53,13 @@ export const bundles: BuildOptions[] = [
 				import.meta.resolve("@yaa/plugin-host/main"),
 			),
 		},
+		format: "esm",
+		outdir: outDir,
+	},
+	// The knowledge base's process (docs/spec/16-knowledge-base.md).
+	{
+		...common,
+		entryPoints: { kb: fileURLToPath(import.meta.resolve("@yaa/kb/main")) },
 		format: "esm",
 		outdir: outDir,
 	},

@@ -26,7 +26,8 @@
 		"./usage": "./usage.ts",
 		"./connectors": "./connectors.ts",
 		"./notifications": "./notifications.ts",
-		"./artifacts": "./artifacts.ts"
+		"./artifacts": "./artifacts.ts",
+		"./kb": "./kb.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>yaa · Knowledge section mockups</title>
+<style>
+@font-face{font-family:"Geist";font-weight:100 900;src:url("../../../node_modules/.pnpm/@fontsource-variable+geist@5.3.0/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")}
+@font-face{font-family:"Geist Mono";font-weight:100 900;src:url("../../../node_modules/.pnpm/@fontsource-variable+geist-mono@5.3.0/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2")}
+:root{
+  --chrome:#0a0c10;--grid:#1e2330;--menu:#0e1117;--surface:#141821;--panelHeader:#0e1117;
+  --raised:#1b202c;--overlay:#1e2432;--hover:#212735;--pressed:#262d3d;--selection:#283145;
+  --border:#1d222e;--borderStrong:#2c3344;--text:#e6eaf2;--textSoft:#a7b0c0;--textMuted:#818b9e;
+  --accent:#8f9dff;--accentSoft:#222739;--focus:#5d66a4;
+  --green:#70bf56;--orange:#f0b183;--red:#d95757;--purple:#c4a7f2;--cyan:#82d0c8;--blue:#73b8ff;
+  --attention:#ffb454;--running:#73b8ff;--done:#70bf56;
+  --sans:"Geist",sans-serif;--mono:"Geist Mono",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#07080b;color:var(--text);font:13px/20px var(--sans)}
+.page{max-width:1320px;margin:0 auto;padding:40px 32px 80px}
+h1{font-size:22px;font-weight:600;margin:0 0 6px}
+.lede{color:var(--textSoft);max-width:880px;margin:0 0 28px}
+h2{font-size:16px;font-weight:600;margin:56px 0 4px;display:flex;gap:10px;align-items:baseline}
+h2 .n{font:500 12px var(--mono);color:var(--accent);background:var(--accentSoft);border-radius:4px;padding:1px 6px}
+.cap{color:var(--textSoft);max-width:920px;margin:0 0 14px}
+.notes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 0;max-width:1240px}
+.note{background:var(--menu);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--textSoft);font-size:12px;line-height:18px}
+.note b{color:var(--text);font-weight:500;display:block;margin-bottom:2px}
+svg.i{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s12{width:12px;height:12px}svg.s16{width:16px;height:16px}
+.mono{font-family:var(--mono)}.muted{color:var(--textMuted)}.soft{color:var(--textSoft)}.num{font-variant-numeric:tabular-nums}
+mark{background:var(--accentSoft);color:var(--accent);border-radius:2px;padding:0 1px}
+
+/* window */
+.win{width:1240px;height:760px;background:var(--grid);border-radius:10px;overflow:hidden;display:grid;grid-template-columns:44px 248px 1fr;grid-template-rows:40px 1fr 28px;box-shadow:0 0 0 1px #000,0 20px 60px rgba(0,0,0,.5)}
+.win.nodrawer{grid-template-columns:44px 0 1fr}
+.brand{grid-column:1/3;grid-row:1;background:var(--menu);border-right:1px solid var(--border);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 12px;font:600 20px var(--sans);letter-spacing:-.5px}
+.brand .sp{flex:1}.brand .ib{color:var(--textMuted)}
+.rail{grid-column:1;grid-row:2;background:var(--menu);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding-top:6px;gap:4px;color:var(--textMuted)}
+.rail .b{width:32px;height:32px;border-radius:6px;display:grid;place-items:center;position:relative}
+.rail .b.on{background:var(--selection);color:var(--text)}
+.rail .b .dot{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--attention)}
+.rail .sp{flex:1}.rail .b:last-child{margin-bottom:8px}
+.drawer{grid-column:2;grid-row:2;background:var(--menu);border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.hdr{grid-column:3;grid-row:1;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 12px;font-size:14px;color:var(--textMuted)}
+.hdr .sl{color:var(--borderStrong)}.hdr .cur{color:var(--text);font-weight:500;display:flex;gap:6px;align-items:center}
+.hdr .spacer{flex:1}
+.content{grid-column:3;grid-row:2;padding:4px;display:flex;gap:4px;min-height:0}
+.foot{grid-column:1/4;grid-row:3;background:var(--chrome);display:flex;align-items:center;gap:16px;padding:0 12px;font-size:12px;color:var(--textMuted)}
+.foot .it{display:flex;align-items:center;gap:4px}.foot .sp{flex:1}
+
+/* drawer parts */
+.dhead{height:36px;display:flex;align-items:center;gap:2px;padding:0 6px 0 12px;border-bottom:1px solid var(--border);font-weight:500}
+.dhead .sp{flex:1}
+.ib{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--textMuted)}
+.ib.lit{background:var(--pressed);color:var(--text)}
+.field{margin:10px 8px 6px;height:28px;border-radius:6px;background:var(--raised);border:1px solid var(--borderStrong);display:flex;align-items:center;gap:8px;padding:0 8px;color:var(--textMuted);font-size:13px}
+.field .q{color:var(--text);flex:1}.field .q.phd{color:var(--textMuted)}
+.kbd{font:500 11px var(--mono);color:var(--textMuted);border:1px solid var(--borderStrong);background:var(--raised);border-radius:4px;padding:0 4px;line-height:16px}
+.sec{font:500 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--textMuted);padding:14px 12px 4px;display:flex;align-items:center}
+.sec .sp{flex:1}
+.row{height:26px;margin:1px 4px;padding:0 8px;border-radius:6px;display:flex;align-items:center;gap:8px;color:var(--textSoft);font-size:13px;white-space:nowrap}
+.row .t{flex:1;overflow:hidden;text-overflow:ellipsis}
+.row .c{font-size:12px;color:var(--textMuted);font-variant-numeric:tabular-nums}
+.row.sel{background:rgba(40,49,69,.8);color:var(--text)}
+.row.hov{background:rgba(33,39,53,.7)}
+.row .badge{font-size:11px;color:var(--chrome);background:var(--attention);border-radius:8px;padding:0 6px;line-height:16px;font-weight:600}
+.row .lk{color:var(--textMuted)}
+.dfoot{margin-top:auto;border-top:1px solid var(--border);padding:8px 12px;font-size:12px;color:var(--textMuted);display:flex;align-items:center;gap:6px}
+
+/* panels */
+.panel{background:var(--surface);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0;min-height:0}
+.ph{white-space:nowrap;overflow:hidden;height:36px;background:var(--panelHeader);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;font-weight:500;color:var(--text);flex:none}
+.ph .sub{font-weight:400;color:var(--textMuted);font-size:12px}
+.ph .sp{flex:1}
+.pb{flex:1;overflow:hidden;min-height:0}
+.grp{font:500 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--textMuted);padding:12px 12px 4px;display:flex;gap:6px;align-items:center}
+.grp .num{letter-spacing:0}
+
+/* fact rows */
+.fact{margin:2px 4px;padding:8px 8px 8px 10px;border-radius:6px;display:grid;grid-template-columns:16px 1fr;gap:2px 8px}
+.fact.sel{background:rgba(40,49,69,.8)}
+.fact .ic{color:var(--orange);margin-top:3px}
+.fact .t{font-weight:500}
+.fact .b{grid-column:2;color:var(--textSoft);font-size:13px}
+.fact .m{grid-column:2;display:flex;gap:6px;align-items:center;font-size:12px;color:var(--textMuted);margin-top:2px}
+.chip{font-size:11px;line-height:18px;padding:0 6px;border-radius:4px;background:var(--raised);border:1px solid var(--borderStrong);color:var(--textSoft);display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.chip.acc{background:var(--accentSoft);border-color:transparent;color:var(--accent)}
+.chip.on{background:var(--selection);border-color:transparent;color:var(--text)}
+
+/* hits */
+.hit{margin:2px 4px;padding:8px 8px 9px 10px;border-radius:6px}
+.hit.sel{background:rgba(40,49,69,.8);box-shadow:inset 0 0 0 1px var(--focus)}
+.hit .top{display:flex;align-items:center;gap:8px}
+.hit .top .t{font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hit .top .d{font-size:12px;color:var(--textMuted);font-variant-numeric:tabular-nums}
+.hit .cite{font:12px/18px var(--mono);color:var(--textMuted);margin:2px 0 3px 22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hit .cite b{color:var(--textSoft);font-weight:400}
+.hit .snip{margin-left:22px;color:var(--textSoft);font-size:13px;line-height:20px}
+.ft{width:14px;height:14px;flex:none}
+.pdf{color:var(--red)}.md{color:var(--blue)}.html{color:var(--orange)}.txt{color:var(--textSoft)}.img{color:var(--purple)}
+
+/* doc reader */
+.dochead{padding:14px 18px 10px;border-bottom:1px solid var(--border)}
+.dochead .t{font-size:18px;font-weight:500;display:flex;gap:10px;align-items:center}
+.dochead .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--textMuted);margin-top:6px}
+.dochead .meta span{display:inline-flex;gap:5px;align-items:center}
+.tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--border);height:34px;align-items:stretch}
+.tab{padding:0 10px;display:flex;align-items:center;gap:6px;color:var(--textMuted);font-weight:500;font-size:13px;border-bottom:2px solid transparent}
+.tab.on{color:var(--text);border-color:var(--accent)}
+.tab .sp{flex:1}
+.split{display:grid;grid-template-columns:330px 1fr;flex:1;min-height:0}
+.paper{background:var(--chrome);display:flex;justify-content:center;padding:16px;overflow:hidden;border-right:1px solid var(--border);position:relative}
+.sheet{width:300px;height:424px;background:#e9e7e1;border-radius:2px;padding:26px 24px;color:#2b2b2b;font:8px/11px Georgia,serif;position:relative;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.sheet h4{font:700 12px/14px Helvetica,Arial,sans-serif;margin:0 0 8px}
+.sheet h5{font:700 9px Helvetica,Arial,sans-serif;margin:10px 0 4px}
+.sheet p{margin:0 0 5px}
+.sheet .hl{position:absolute;left:20px;right:20px;border:1.5px solid var(--accent);background:rgba(143,157,255,.16);border-radius:2px}
+.sheet table{width:100%;border-collapse:collapse;font:7px Helvetica,Arial;margin:4px 0}
+.sheet td{border-bottom:.5px solid #aaa;padding:2px}
+.pager{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:8px;font-size:12px;color:var(--textMuted);align-items:center}
+.blocks{padding:12px 16px 12px 8px;overflow:hidden;font-size:13px}
+.blk{display:grid;grid-template-columns:30px 1fr;gap:8px;padding:3px 6px;border-radius:6px}
+.blk .k{font:500 10px/20px var(--mono);color:var(--textMuted);text-align:right;text-transform:lowercase}
+.blk.h .v{font-weight:600;font-size:14px}
+.blk.cur{background:var(--accentSoft)}
+.blk.cur .k{color:var(--accent)}
+.blk .v{color:var(--textSoft);line-height:20px}
+.blk.h .v{color:var(--text)}
+.tbl{border:1px solid var(--borderStrong);border-radius:6px;overflow:hidden;font-size:12px;margin:2px 0}
+.tbl div{display:grid;grid-template-columns:1fr 1.2fr 1fr;padding:2px 8px;border-top:1px solid var(--border)}
+.tbl div:first-child{border-top:0;color:var(--textMuted);background:var(--raised)}
+.pgsep{font:500 11px var(--mono);color:var(--textMuted);display:flex;gap:8px;align-items:center;margin:10px 0 6px 44px}
+.pgsep::after{content:"";flex:1;height:1px;background:var(--border)}
+
+/* buttons */
+.btn{height:26px;border-radius:6px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;background:var(--raised);border:1px solid var(--borderStrong);color:var(--text);white-space:nowrap}
+.btn.pri{background:var(--accent);color:#0e1117;border-color:transparent}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--textSoft)}
+
+/* variant B */
+.read{flex:1;background:var(--surface);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.col{width:760px;margin:0 auto;padding:22px 0 0}
+.bigq{height:40px;border-radius:8px;background:var(--raised);border:1px solid var(--borderStrong);display:flex;align-items:center;gap:10px;padding:0 12px;font-size:15px}
+.bigq .q{flex:1}
+.filt{display:flex;gap:6px;margin:10px 0 4px;align-items:center;font-size:12px;color:var(--textMuted)}
+.ev{padding:12px 14px;border-radius:8px;margin:0 -14px}
+.ev.sel{background:rgba(40,49,69,.55)}
+.ev .src{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--textMuted)}
+.ev .src .t{color:var(--text);font-size:14px;font-weight:500}
+.ev .path{font:12px var(--mono);color:var(--textMuted);margin:2px 0 6px 22px}
+.ev .pass{margin-left:22px;border-left:0;background:var(--menu);border-radius:6px;padding:8px 12px;color:var(--textSoft);line-height:21px;font-size:13px}
+.ev .pass .ctx{color:var(--textMuted)}
+.ev .acts{margin:6px 0 0 22px;display:flex;gap:14px;font-size:12px;color:var(--textMuted)}
+.ev .acts span{display:inline-flex;gap:5px;align-items:center}
+.factcard{background:var(--menu);border-radius:8px;padding:10px 14px;margin-top:6px;display:grid;grid-template-columns:16px 1fr auto;gap:2px 10px}
+.factcard .ic{color:var(--orange);margin-top:2px}
+.factcard .t{font-weight:500}
+.factcard .b{grid-column:2/4;color:var(--textSoft)}
+.factcard .m{grid-column:2/4;font-size:12px;color:var(--textMuted);display:flex;gap:6px;align-items:center;margin-top:4px}
+
+
+/* B entries: one card each, dense; the selected one opens */
+.eg{font:500 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--textMuted);display:flex;gap:6px;align-items:center;margin:16px 0 6px}
+.eg .num{letter-spacing:0;margin-left:2px}
+.en{display:grid;grid-template-columns:16px 1fr;column-gap:10px;row-gap:4px;padding:9px 14px 10px;margin:0 0 6px;border-radius:8px;background:var(--menu);border:1px solid var(--border)}
+.en.sel{background:var(--raised);border-color:var(--focus);row-gap:6px}
+.en .ei{width:16px;height:16px;align-self:center}
+.en .ei.fct{color:var(--orange)}
+.en .eh{display:flex;align-items:center;gap:10px;min-width:0;height:20px}
+.en .et{font-size:14px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;max-width:45%}
+.en .em{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--textMuted);white-space:nowrap;overflow:hidden;flex:1;min-width:0}
+.en .em span{display:inline-flex;align-items:center;gap:4px}
+.en .em .dot{color:var(--borderStrong)}
+.en .ed{font-size:12px;color:var(--textMuted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.en .eb{grid-column:2;margin:0;font-size:13px;line-height:20px;color:var(--textSoft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.en .eb .ctx{display:none}
+.en.sel .eb{display:block;color:var(--text);font-size:14px;line-height:22px}
+.en.sel .eb .ctx{display:inline;color:var(--textMuted)}
+.en .eb code{font:12px var(--mono);background:var(--raised);border-radius:4px;padding:0 4px}
+.read .keys{border-top:1px solid var(--border);height:34px;display:flex;align-items:center;gap:18px;padding:0 20px;font-size:12px;color:var(--textMuted);flex:none}
+.read .keys>span{display:inline-flex;gap:4px;align-items:center}
+
+/* facts board */
+.editor{padding:16px 20px;display:flex;flex-direction:column;gap:12px;font-size:13px}
+.lbl{font-size:12px;color:var(--textMuted);margin-bottom:4px}
+.inp{background:var(--raised);border:1px solid var(--borderStrong);border-radius:6px;padding:5px 10px;min-height:28px}
+.inp.big{font-size:16px;font-weight:500}
+.inp.area{min-height:150px;font-family:var(--mono);font-size:12.5px;line-height:20px;color:var(--textSoft);white-space:pre-wrap}
+.inp.focus{border-color:var(--focus)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.inboxcard{margin:6px 8px;background:var(--raised);border:1px solid var(--borderStrong);border-radius:8px;padding:10px 12px}
+.inboxcard .who{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--textMuted)}
+.inboxcard .t{font-weight:500;margin:6px 0 2px}
+.inboxcard .b{color:var(--textSoft)}
+.inboxcard .a{display:flex;gap:6px;margin-top:10px}
+
+/* documents table */
+.thead,.trow{display:grid;grid-template-columns:18px 1fr 128px 76px 118px;gap:10px;align-items:center;padding:0 12px;margin:0 4px}
+.thead{height:30px;font-size:12px;color:var(--textMuted);border-bottom:1px solid var(--border);margin:0}
+.trow{height:30px;border-radius:6px;margin:1px 4px;font-size:13px;color:var(--textSoft)}
+.trow .t{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow.sel{background:rgba(40,49,69,.8)}
+.trow .s{font:12px var(--mono);color:var(--textMuted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow .tags{display:flex;gap:4px;overflow:hidden}
+.chips{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--border);align-items:center}
+.insp{padding:14px 16px;display:flex;flex-direction:column;gap:12px;font-size:13px}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:8px 12px;align-items:center}
+.kv .k{color:var(--textMuted);font-size:12px}
+.hist{font-size:12px}
+.hist div{display:grid;grid-template-columns:16px 70px 1fr auto;gap:8px;align-items:center;height:24px;color:var(--textSoft)}
+.hist .ok{color:var(--done)}
+
+/* activity */
+.stages{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:12px}
+.stg{background:var(--menu);border-radius:8px;padding:8px 10px}
+.stg .n{font-size:12px;color:var(--textMuted)}
+.stg .v{font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.stg .bar{height:3px;border-radius:2px;background:var(--borderStrong);margin-top:6px;overflow:hidden}
+.stg .bar i{display:block;height:100%;background:var(--accent)}
+.job{display:grid;grid-template-columns:16px 1fr 80px 70px 26px;gap:10px;align-items:center;height:30px;padding:0 12px;margin:1px 4px;border-radius:6px;color:var(--textSoft)}
+.job .t{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .e{grid-column:2/6;font:12px var(--mono);color:var(--red);margin-top:-6px;padding-bottom:6px}
+.spin{color:var(--running)}
+.drop{position:absolute;inset:4px;border:1.5px dashed var(--borderStrong);border-radius:10px;background:rgba(20,24,33,.82);display:grid;place-items:center}
+.drop .in{text-align:center;color:var(--textSoft)}
+.drop .ic{width:44px;height:44px;border-radius:10px;background:var(--accentSoft);color:var(--accent);display:grid;place-items:center;margin:0 auto 12px}
+.drop .t{font-size:18px;font-weight:500;color:var(--text);margin-bottom:4px}
+.drop .tgt{margin-top:14px;display:inline-flex;gap:6px}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Knowledge section</h1>
+<p class="lede">The Knowledge section in the left rail, for K1 (<span class="mono">docs/spec/16-knowledge-base.md</span>). Two layouts for search and reading, A and B, then the boards both share: facts and the inbox, a space's documents with a document's details, and Activity with files dropped on the section. Everything here is in K1; models, the score toggle, chunks and space settings wait for K2.</p>
+
+<!-- ============ A ============ -->
+<h2><span class="n">A</span>Workbench: results and the document side by side</h2>
+<p class="cap">The drawer is the section's map: search, Facts, Inbox, Spaces and Sources, Activity. Results are a panel on the grid like every other panel, and the hit opens in a reader beside it: the original page on the left with the passage outlined, the extracted blocks on the right with their type in the gutter, so you see what the KB made of it. <span class="kbd">j</span> <span class="kbd">k</span> walk the hits and the reader follows.</p>
+<div class="win">
+  <div class="brand">yaa!<span class="sp"></span><div class="ib"><svg class="i s16"><use href="#panel-left"/></svg></div></div>
+  <div class="rail"><div class="b"><svg class="i s16"><use href="#folder-git-2"/></svg></div><div class="b on"><svg class="i s16"><use href="#library"/></svg><span class="dot"></span></div><div class="sp"></div><div class="b"><svg class="i s16"><use href="#settings"/></svg></div></div>
+  <div class="drawer">
+    <div class="dhead">Knowledge<span class="sp"></span><div class="ib"><svg class="i"><use href="#upload"/></svg></div><div class="ib"><svg class="i"><use href="#plus"/></svg></div></div>
+    <div class="field"><svg class="i"><use href="#search"/></svg><span class="q">deploy production</span><span class="kbd">/</span></div>
+    <div class="row"><svg class="i" style="color:var(--orange)"><use href="#pin"/></svg><span class="t">Facts</span><span class="c">14</span></div>
+    <div class="row"><svg class="i"><use href="#inbox"/></svg><span class="t">Inbox</span><span class="badge">2</span></div>
+    <div class="row"><svg class="i"><use href="#activity"/></svg><span class="t">Activity</span><span class="c"><svg class="i s12 spin"><use href="#loader-circle"/></svg></span></div>
+    <div class="sec">Spaces<span class="sp"></span><svg class="i s12"><use href="#plus"/></svg></div>
+    <div class="row"><svg class="i"><use href="#user"/></svg><span class="t">Personal</span><svg class="i s12 lk"><use href="#lock"/></svg><span class="c">212</span></div>
+    <div class="row"><svg class="i"><use href="#briefcase"/></svg><span class="t">Work</span><span class="c">1,408</span></div>
+    <div class="row"><svg class="i"><use href="#box"/></svg><span class="t">parser-playground</span><span class="c">36</span></div>
+    <div class="row"><svg class="i"><use href="#box"/></svg><span class="t">notes-api</span><span class="c">9</span></div>
+    <div class="sec">Sources</div>
+    <div class="row"><svg class="i"><use href="#folder-sync"/></svg><span class="t mono" style="font-size:12px">~/Documents/work</span><span class="c">watch</span></div>
+    <div class="row"><svg class="i"><use href="#folder"/></svg><span class="t mono" style="font-size:12px">~/Scans/2026</span><span class="c">once</span></div>
+    <div class="dfoot"><svg class="i s12"><use href="#loader-circle"/></svg>Ingesting 38 of 120 · ~/Documents/work</div>
+  </div>
+  <div class="hdr"><svg class="i"><use href="#library"/></svg>Knowledge<span class="sl">/</span><span class="cur"><svg class="i"><use href="#search"/></svg>deploy production</span><span class="spacer"></span></div>
+  <div class="content">
+    <div class="panel" style="width:410px;flex:none">
+      <div class="ph"><svg class="i"><use href="#search"/></svg>Results<span class="sub num">3 facts · 41 passages · 18 ms</span><span class="sp"></span><div class="ib"><svg class="i"><use href="#x"/></svg></div></div>
+      <div class="chips" style="border:0;padding:8px 12px 0"><span class="chip on">All spaces</span><span class="chip">Work</span><span class="chip">parser-playground</span><span class="chip"><svg class="i s12"><use href="#calendar"/></svg>Any date</span></div>
+      <div class="pb">
+        <div class="grp"><svg class="i s12" style="color:var(--orange)"><use href="#pin"/></svg>Facts <span class="num">3</span></div>
+        <div class="fact"><svg class="i ic"><use href="#pin"/></svg><span class="t">Production deploys go through the release pipeline</span><span class="b">Never <mark>deploy</mark> by hand. Tag <span class="mono">v*</span> on main; the pipeline needs two approvals for <mark>production</mark>.</span><span class="m"><span class="chip">Work</span><span>all projects</span>·<span>review Mar 2027</span></span></div>
+        <div class="fact"><svg class="i ic"><use href="#pin"/></svg><span class="t">Company cloud: EU regions only</span><span class="b">Customer data stays in eu-west-1 and eu-central-1.</span></div>
+        <div class="grp"><svg class="i s12"><use href="#files"/></svg>Documents <span class="num">41</span></div>
+        <div class="hit sel"><div class="top"><svg class="i ft pdf"><use href="#file-text"/></svg><span class="t">Platform handbook 2026</span><span class="d">Sep 2026</span></div><div class="cite">Work · <b>p. 14</b> · Releases › <b>Production</b></div><div class="snip">A <mark>production</mark> <mark>deploy</mark> starts from a signed tag. The pipeline runs the smoke suite against staging first, then waits for…</div></div>
+        <div class="hit"><div class="top"><svg class="i ft md"><use href="#file-text"/></svg><span class="t">runbook.md</span><span class="d">Nov 2026</span></div><div class="cite">parser-playground · Rollback › <b>Production</b></div><div class="snip">To roll back a <mark>production</mark> <mark>deploy</mark>, re-run the previous tag's job; never revert on main…</div></div>
+        <div class="hit"><div class="top"><svg class="i ft html"><use href="#globe"/></svg><span class="t">Change freeze, December</span><span class="d">Dec 1</span></div><div class="cite">Work · Intranet › Announcements</div><div class="snip">No <mark>production</mark> <mark>deploys</mark> from Dec 20 to Jan 4 except for incidents…</div></div>
+      </div>
+    </div>
+    <div class="panel" style="flex:1">
+      <div class="ph"><svg class="i pdf"><use href="#file-text"/></svg>Platform handbook 2026<span class="sp"></span><div class="ib"><svg class="i"><use href="#pencil"/></svg></div><div class="ib"><svg class="i"><use href="#ellipsis"/></svg></div><div class="ib"><svg class="i"><use href="#x"/></svg></div></div>
+      <div class="tabs"><span class="tab on"><svg class="i"><use href="#book-open"/></svg>Content</span><span class="tab">Details</span><span class="tab" style="margin-left:auto;font-weight:400;font-size:12px" ><span class="muted">Work · 48 pages · PDF · added Oct 2</span></span></div>
+      <div class="split">
+        <div class="paper"><div class="sheet"><h4>12 Releases</h4><p>Every service ships from main. A release is a signed tag; nothing reaches customers without one.</p><h5>12.3 Production</h5><p>A production deploy starts from a signed tag. The pipeline runs the smoke suite against staging first, then waits for two approvals from the service's owners.</p><p>Deploys outside working hours need the on-call lead.</p><div class="hl" style="top:94px;height:36px"></div><h5>12.4 Windows</h5><table><tr><td>Mon–Thu</td><td>09:00–16:00</td><td>normal</td></tr><tr><td>Fri</td><td>09:00–12:00</td><td>low risk only</td></tr><tr><td>Freeze</td><td>Dec 20–Jan 4</td><td>incidents</td></tr></table><p>Rollback is the previous tag's job, run again.</p></div><div class="pager"><svg class="i"><use href="#chevron-right" transform="rotate(180 12 12)"/></svg><span class="num">14 / 48</span><svg class="i"><use href="#chevron-right"/></svg></div></div>
+        <div class="blocks">
+          <div class="pgsep">page 14</div>
+          <div class="blk h"><span class="k">h1</span><span class="v">12 Releases</span></div>
+          <div class="blk"><span class="k">¶</span><span class="v">Every service ships from main. A release is a signed tag; nothing reaches customers without one.</span></div>
+          <div class="blk h"><span class="k">h2</span><span class="v">12.3 Production</span></div>
+          <div class="blk cur"><span class="k">¶</span><span class="v">A <mark>production</mark> <mark>deploy</mark> starts from a signed tag. The pipeline runs the smoke suite against staging first, then waits for two approvals from the service's owners.</span></div>
+          <div class="blk"><span class="k">¶</span><span class="v">Deploys outside working hours need the on-call lead.</span></div>
+          <div class="blk h"><span class="k">h2</span><span class="v">12.4 Windows</span></div>
+          <div class="blk"><span class="k">table</span><div class="v tbl"><div><span>Days</span><span>Hours</span><span>Allowed</span></div><div><span>Mon–Thu</span><span>09:00–16:00</span><span>normal</span></div><div><span>Fri</span><span>09:00–12:00</span><span>low risk only</span></div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="it"><svg class="i s12"><use href="#library"/></svg>1,665 documents</span><span class="sp"></span><span class="it"><svg class="i s12"><use href="#loader-circle"/></svg>Ingesting 38/120</span></div>
+</div>
+<div class="notes">
+  <div class="note"><b>Why pick A</b>Search and reading at once; checking where a passage came from is one key. It reuses the panel grid, so the reader can sit next to a chat.</div>
+  <div class="note"><b>Cost</b>Two panels to build, and the reader needs the page drawn from the original PDF (pdf.js in the renderer).</div>
+  <div class="note"><b>Keys</b><span class="kbd">/</span> search, <span class="kbd">j</span>/<span class="kbd">k</span> hits, <span class="kbd">Enter</span> focus the reader, <span class="kbd">f</span> new fact, <span class="kbd">d</span> delete, <span class="kbd">e</span> edit details.</div>
+</div>
+
+<!-- ============ B ============ -->
+<h2><span class="n">B</span>Reading room: one column of evidence</h2>
+<p class="cap">One quiet column, like the Settings page: the query, facts first, then each passage with the text around it, so most questions are answered without opening anything. Every entry has the same shape: what it is and when, then where it sits (space, page, section), then the passage itself at reading size, the matched words lit and the text around them dimmed. Enter opens the document in the same column at the passage; the original page is a toggle there.</p>
+<div class="win">
+  <div class="brand">yaa!<span class="sp"></span><div class="ib"><svg class="i s16"><use href="#panel-left"/></svg></div></div>
+  <div class="rail"><div class="b"><svg class="i s16"><use href="#folder-git-2"/></svg></div><div class="b on"><svg class="i s16"><use href="#library"/></svg><span class="dot"></span></div><div class="sp"></div><div class="b"><svg class="i s16"><use href="#settings"/></svg></div></div>
+  <div class="drawer">
+    <div class="dhead">Knowledge<span class="sp"></span><div class="ib"><svg class="i"><use href="#upload"/></svg></div><div class="ib"><svg class="i"><use href="#plus"/></svg></div></div>
+    <div class="row sel" style="margin-top:8px"><svg class="i"><use href="#search"/></svg><span class="t">Search</span><span class="kbd">/</span></div>
+    <div class="row"><svg class="i" style="color:var(--orange)"><use href="#pin"/></svg><span class="t">Facts</span><span class="c">14</span></div>
+    <div class="row"><svg class="i"><use href="#inbox"/></svg><span class="t">Inbox</span><span class="badge">2</span></div>
+    <div class="row"><svg class="i"><use href="#activity"/></svg><span class="t">Activity</span><span class="c"><svg class="i s12 spin"><use href="#loader-circle"/></svg></span></div>
+    <div class="sec">Spaces<span class="sp"></span><svg class="i s12"><use href="#plus"/></svg></div>
+    <div class="row"><svg class="i"><use href="#user"/></svg><span class="t">Personal</span><svg class="i s12 lk"><use href="#lock"/></svg><span class="c">212</span></div>
+    <div class="row"><svg class="i"><use href="#briefcase"/></svg><span class="t">Work</span><span class="c">1,408</span></div>
+    <div class="row"><svg class="i"><use href="#box"/></svg><span class="t">parser-playground</span><span class="c">36</span></div>
+    <div class="row"><svg class="i"><use href="#box"/></svg><span class="t">notes-api</span><span class="c">9</span></div>
+    <div class="sec">Sources</div>
+    <div class="row"><svg class="i"><use href="#folder-sync"/></svg><span class="t mono" style="font-size:12px">~/Documents/work</span><span class="c">watch</span></div>
+    <div class="row"><svg class="i"><use href="#folder"/></svg><span class="t mono" style="font-size:12px">~/Scans/2026</span><span class="c">once</span></div>
+  </div>
+  <div class="hdr"><svg class="i"><use href="#library"/></svg>Knowledge<span class="sl">/</span><span class="cur"><svg class="i"><use href="#search"/></svg>Search</span><span class="spacer"></span></div>
+  <div class="content">
+    <div class="read"><div class="col" style="flex:1;overflow:hidden">
+      <div class="bigq"><svg class="i s16 muted"><use href="#search"/></svg><span class="q">deploy production</span><span class="muted num" style="font-size:12px">44 results · 18 ms</span></div>
+      <div class="filt"><span class="chip on">All spaces</span><span class="chip">Work</span><span class="chip">parser-playground</span><span class="chip"><svg class="i s12"><use href="#calendar"/></svg>Any date</span><span class="chip"><svg class="i s12"><use href="#file-type"/></svg>Any kind</span></div>
+      <div class="eg"><svg class="i s12" style="color:var(--orange)"><use href="#pin"/></svg>Facts<span class="num">1</span></div>
+      <div class="en"><svg class="i ei fct"><use href="#pin"/></svg><div class="eh"><span class="et">Production deploys go through the release pipeline</span><div class="em"><span><svg class="i s12"><use href="#briefcase"/></svg>Work</span><span class="dot">·</span><span><svg class="i s12"><use href="#folder-git-2"/></svg>All work projects</span><span class="dot">·</span><span><svg class="i s12"><use href="#user"/></svg>By you</span></div><span class="ed">Mar 2027 review</span></div><p class="eb">Never <mark>deploy</mark> by hand. Tag <code>v*</code> on main; the pipeline needs two approvals for <mark>production</mark>.</p></div>
+      <div class="eg"><svg class="i s12"><use href="#files"/></svg>Passages<span class="num">41</span></div>
+      <div class="en sel"><svg class="i ei pdf"><use href="#file-text"/></svg><div class="eh"><span class="et">Platform handbook 2026</span><div class="em"><span><svg class="i s12"><use href="#briefcase"/></svg>Work</span><span class="dot">·</span><span><svg class="i s12"><use href="#file-text"/></svg>Page 14</span><span class="dot">·</span><span><svg class="i s12"><use href="#list-tree"/></svg>Releases › Production</span></div><span class="ed">Sep 2026</span></div><p class="eb"><span class="ctx">Every service ships from main; a release is a signed tag. </span>A <mark>production</mark> <mark>deploy</mark> starts from a signed tag. The pipeline runs the smoke suite against staging first, then waits for two approvals from the service's owners.<span class="ctx"> Deploys outside working hours need the on-call lead.</span></p></div>
+      <div class="en"><svg class="i ei md"><use href="#file-text"/></svg><div class="eh"><span class="et">runbook.md</span><div class="em"><span><svg class="i s12"><use href="#box"/></svg>parser-playground</span><span class="dot">·</span><span><svg class="i s12"><use href="#list-tree"/></svg>Rollback › Production</span></div><span class="ed">Nov 2026</span></div><p class="eb">To roll back a <mark>production</mark> <mark>deploy</mark>, run the previous tag's job again. Never revert on main: the revert itself would need a release.</p></div>
+      <div class="en"><svg class="i ei html"><use href="#globe"/></svg><div class="eh"><span class="et">Change freeze, December</span><div class="em"><span><svg class="i s12"><use href="#briefcase"/></svg>Work</span><span class="dot">·</span><span><svg class="i s12"><use href="#list-tree"/></svg>Intranet › Announcements</span></div><span class="ed">Dec 1</span></div><p class="eb">No <mark>production</mark> <mark>deploys</mark> from December 20 to January 4, except to fix an incident. Ask the on-call lead before you merge anything that ships.</p></div>
+      <div class="en"><svg class="i ei md"><use href="#file-text"/></svg><div class="eh"><span class="et">On-call rotation</span><div class="em"><span><svg class="i s12"><use href="#briefcase"/></svg>Work</span><span class="dot">·</span><span><svg class="i s12"><use href="#list-tree"/></svg>Escalation</span></div><span class="ed">Nov 2026</span></div><p class="eb">The on-call lead approves <mark>production</mark> <mark>deploys</mark> outside working hours and writes the reason in the release ticket.</p></div>
+      <div class="en"><svg class="i ei pdf"><use href="#file-text"/></svg><div class="eh"><span class="et">Security baseline 4.2</span><div class="em"><span><svg class="i s12"><use href="#briefcase"/></svg>Work</span><span class="dot">·</span><span><svg class="i s12"><use href="#file-text"/></svg>Page 9</span><span class="dot">·</span><span><svg class="i s12"><use href="#list-tree"/></svg>Change management</span></div><span class="ed">Feb 2026</span></div><p class="eb">Every change to <mark>production</mark> is traceable to a reviewed commit and a signed tag; a <mark>deploy</mark> from a laptop breaks this rule.</p></div>
+      <div class="en"><svg class="i ei txt"><use href="#file-text"/></svg><div class="eh"><span class="et">wifi-and-printers.txt</span><div class="em"><span><svg class="i s12"><use href="#briefcase"/></svg>Work</span></div><span class="ed">Mar 2025</span></div><p class="eb">The printer queue on the third floor is not a <mark>production</mark> system; restart it from the web page before you <mark>deploy</mark> a new driver.</p></div>
+    </div><div class="keys"><span><span class="kbd">j</span><span class="kbd">k</span> move</span><span><span class="kbd">Enter</span> open at the passage</span><span><span class="kbd">c</span> copy citation</span><span><span class="kbd">m</span> make a fact</span><span><span class="kbd">/</span> search</span></div></div>
+  </div>
+  <div class="foot"><span class="it"><svg class="i s12"><use href="#library"/></svg>1,665 documents</span><span class="sp"></span><span class="it"><svg class="i s12"><use href="#loader-circle"/></svg>Ingesting 38/120</span></div>
+</div>
+<div class="notes">
+  <div class="note"><b>Why pick B</b>Calmer and faster to read; the passage with its neighbours is usually the answer. Closest to what an agent gets back from <span class="mono">kb_search</span>.</div>
+  <div class="note"><b>Cost</b>One view to build; the original page is a toggle in the reader, so pdf.js in the renderer can come later.</div>
+  <div class="note"><b>Trade-off</b>Comparing a passage with its source page takes a second step, and the reader replaces the results instead of sitting beside them.</div>
+</div>
+
+<!-- ============ shared: facts ============ -->
+<h2><span class="n">1</span>Facts and the inbox (both layouts)</h2>
+<p class="cap">Facts are short rules an agent must get right. The list on the left, the open fact on the right, edited in place as Markdown. What it applies to decides which chats get it. An agent's <span class="mono">kb_remember</span> lands in the Inbox; nothing it proposes is saved until you accept it.</p>
+<div class="win">
+  <div class="brand">yaa!<span class="sp"></span><div class="ib"><svg class="i s16"><use href="#panel-left"/></svg></div></div>
+  <div class="rail"><div class="b"><svg class="i s16"><use href="#folder-git-2"/></svg></div><div class="b on"><svg class="i s16"><use href="#library"/></svg><span class="dot"></span></div><div class="sp"></div><div class="b"><svg class="i s16"><use href="#settings"/></svg></div></div>
+  <div class="drawer">
+    <div class="dhead">Knowledge<span class="sp"></span><div class="ib"><svg class="i"><use href="#upload"/></svg></div><div class="ib"><svg class="i"><use href="#plus"/></svg></div></div>
+    <div class="field"><svg class="i"><use href="#search"/></svg><span class="q phd">Search knowledge</span><span class="kbd">/</span></div>
+    <div class="row sel"><svg class="i" style="color:var(--orange)"><use href="#pin"/></svg><span class="t">Facts</span><span class="c">14</span></div>
+    <div class="row"><svg class="i"><use href="#inbox"/></svg><span class="t">Inbox</span><span class="badge">2</span></div>
+    <div class="row"><svg class="i"><use href="#activity"/></svg><span class="t">Activity</span></div>
+    <div class="sec">Spaces</div>
+    <div class="row"><svg class="i"><use href="#user"/></svg><span class="t">Personal</span><svg class="i s12 lk"><use href="#lock"/></svg><span class="c">212</span></div>
+    <div class="row"><svg class="i"><use href="#briefcase"/></svg><span class="t">Work</span><span class="c">1,408</span></div>
+    <div class="row"><svg class="i"><use href="#box"/></svg><span class="t">parser-playground</span><span class="c">36</span></div>
+  </div>
+  <div class="hdr"><svg class="i"><use href="#library"/></svg>Knowledge<span class="sl">/</span><span class="cur"><svg class="i" style="color:var(--orange)"><use href="#pin"/></svg>Facts</span><span class="spacer"></span></div>
+  <div class="content">
+    <div class="panel" style="width:330px;flex:none">
+      <div class="ph"><svg class="i" style="color:var(--orange)"><use href="#pin"/></svg>Facts<span class="sub">14</span><span class="sp"></span><div class="ib"><svg class="i"><use href="#plus"/></svg></div></div>
+      <div class="pb">
+        <div class="grp">Needs review <span class="num">1</span></div>
+        <div class="fact"><svg class="i ic" style="color:var(--attention)"><use href="#clock"/></svg><span class="t">VPN profile for the office</span><span class="m">Work · review was due Dec 1</span></div>
+        <div class="grp">Work <span class="num">9</span></div>
+        <div class="fact sel"><svg class="i ic"><use href="#pin"/></svg><span class="t">Production deploys go through the release pipeline</span><span class="m">all projects · 2 chats today</span></div>
+        <div class="fact"><svg class="i ic"><use href="#pin"/></svg><span class="t">Company cloud: EU regions only</span><span class="m">all projects</span></div>
+        <div class="fact"><svg class="i ic"><use href="#pin"/></svg><span class="t">Commit titles are conventional commits</span><span class="m">parser-playground, notes-api</span></div>
+        <div class="grp">parser-playground <span class="num">3</span></div>
+        <div class="fact"><svg class="i ic"><use href="#pin"/></svg><span class="t">Grammar files are generated</span><span class="m">paths src/grammar/**</span></div>
+        <div class="fact"><svg class="i ic"><use href="#pin"/></svg><span class="t">Benchmarks run on the CI box only</span><span class="m">keywords bench, perf</span></div>
+      </div>
+    </div>
+    <div class="panel" style="flex:1">
+      <div class="ph"><svg class="i" style="color:var(--orange)"><use href="#pin"/></svg>Production deploys go through the release pipeline<span class="sp"></span><div class="ib"><svg class="i"><use href="#trash"/></svg></div><div class="ib"><svg class="i"><use href="#x"/></svg></div></div>
+      <div class="editor">
+        <div><div class="lbl">Title</div><div class="inp big">Production deploys go through the release pipeline</div></div>
+        <div><div class="lbl">Fact <span class="muted num">· 212 / 2,000</span></div><div class="inp area focus">Never deploy by hand. Tag `v*` on main; the
+pipeline needs **two approvals** for production.
+
+Rollback: run the previous tag's job again.
+Freeze: Dec 20 to Jan 4, incidents only.</div></div>
+        <div class="two"><div><div class="lbl">Space</div><div class="inp" style="display:flex;gap:8px;align-items:center"><svg class="i"><use href="#briefcase"/></svg>Work<span style="flex:1"></span><svg class="i muted"><use href="#chevron-down"/></svg></div></div><div><div class="lbl">Review on</div><div class="inp num">Mar 1, 2027</div></div></div>
+        <div><div class="lbl">Applies to <span class="muted">· offered to new chats in these</span></div><div class="inp" style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip acc">all work projects</span><span class="chip">keyword: deploy</span><span class="chip">keyword: release</span><span class="muted">add…</span></div></div>
+        <div class="muted" style="font-size:12px">Written by you · Oct 14 · edited Dec 2 · found by 6 searches this week</div>
+      </div>
+    </div>
+    <div class="panel" style="width:300px;flex:none">
+      <div class="ph"><svg class="i"><use href="#inbox"/></svg>Inbox<span class="sub">2</span></div>
+      <div class="pb">
+        <div class="inboxcard"><div class="who"><svg class="i s12"><use href="#message-square"/></svg>Claude Code · parser-playground/search</div><div class="t">Run the parser fuzzer before merging</div><div class="b">The fuzz job in CI is optional, but the maintainers expect it run locally for grammar changes.</div><div class="a"><span class="btn pri"><svg class="i"><use href="#check"/></svg>Accept</span><span class="btn">Edit</span><span class="btn ghost">Dismiss</span></div></div>
+        <div class="inboxcard"><div class="who"><svg class="i s12"><use href="#message-square"/></svg>Claude Code · notes-api/auth-timeout</div><div class="t">Session tokens expire after 30 minutes</div><div class="b">Proposed for <span class="chip">notes-api</span></div><div class="a"><span class="btn pri"><svg class="i"><use href="#check"/></svg>Accept</span><span class="btn">Edit</span><span class="btn ghost">Dismiss</span></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="it"><svg class="i s12"><use href="#library"/></svg>1,665 documents</span><span class="sp"></span></div>
+</div>
+
+<!-- ============ shared: space ============ -->
+<h2><span class="n">2</span>A space and a document's details</h2>
+<p class="cap">A space lists its documents in a virtual list, filtered by chips. The selected one shows its details, edited in place, and its processing history. Delete, move and run again are keys and the context menu.</p>
+<div class="win">
+  <div class="brand">yaa!<span class="sp"></span><div class="ib"><svg class="i s16"><use href="#panel-left"/></svg></div></div>
+  <div class="rail"><div class="b"><svg class="i s16"><use href="#folder-git-2"/></svg></div><div class="b on"><svg class="i s16"><use href="#library"/></svg></div><div class="sp"></div><div class="b"><svg class="i s16"><use href="#settings"/></svg></div></div>
+  <div class="drawer">
+    <div class="dhead">Knowledge<span class="sp"></span><div class="ib"><svg class="i"><use href="#upload"/></svg></div><div class="ib"><svg class="i"><use href="#plus"/></svg></div></div>
+    <div class="field"><svg class="i"><use href="#search"/></svg><span class="q phd">Search knowledge</span><span class="kbd">/</span></div>
+    <div class="row"><svg class="i" style="color:var(--orange)"><use href="#pin"/></svg><span class="t">Facts</span><span class="c">14</span></div>
+    <div class="row"><svg class="i"><use href="#inbox"/></svg><span class="t">Inbox</span><span class="badge">2</span></div>
+    <div class="row"><svg class="i"><use href="#activity"/></svg><span class="t">Activity</span></div>
+    <div class="sec">Spaces</div>
+    <div class="row"><svg class="i"><use href="#user"/></svg><span class="t">Personal</span><svg class="i s12 lk"><use href="#lock"/></svg><span class="c">212</span></div>
+    <div class="row sel"><svg class="i"><use href="#briefcase"/></svg><span class="t">Work</span><span class="c">1,408</span></div>
+    <div class="row"><svg class="i"><use href="#box"/></svg><span class="t">parser-playground</span><span class="c">36</span></div>
+  </div>
+  <div class="hdr"><svg class="i"><use href="#library"/></svg>Knowledge<span class="sl">/</span><span class="cur"><svg class="i"><use href="#briefcase"/></svg>Work</span><span class="spacer"></span></div>
+  <div class="content">
+    <div class="panel" style="flex:1">
+      <div class="ph"><svg class="i"><use href="#briefcase"/></svg>Work<span class="sub num">1,408 documents · agents allowed</span><span class="sp"></span><div class="ib"><svg class="i"><use href="#upload"/></svg></div></div>
+      <div class="chips"><span class="chip on">All</span><span class="chip"><svg class="i s12 pdf"><use href="#file-text"/></svg>PDF 612</span><span class="chip"><svg class="i s12 md"><use href="#file-text"/></svg>Markdown 380</span><span class="chip"><svg class="i s12 html"><use href="#globe"/></svg>HTML 41</span><span class="chip">#infra</span><span class="chip">#hr</span><span class="chip">2026</span></div>
+      <div class="thead"><span></span><span>Title</span><span>Source</span><span>Date</span><span>Tags</span></div>
+      <div class="pb">
+        <div class="trow"><svg class="i ft pdf"><use href="#file-text"/></svg><span class="t">Platform handbook 2026</span><span class="s">~/Documents/work</span><span class="num">Sep 2026</span><span class="tags"><span class="chip">infra</span><span class="chip">process</span></span></div>
+        <div class="trow sel"><svg class="i ft pdf"><use href="#file-text"/></svg><span class="t">Expense policy (NL)</span><span class="s">dropped</span><span class="num">Jan 2026</span><span class="tags"><span class="chip">hr</span></span></div>
+        <div class="trow"><svg class="i ft md"><use href="#file-text"/></svg><span class="t">On-call rotation</span><span class="s">~/Documents/work</span><span class="num">Nov 2026</span><span class="tags"><span class="chip">infra</span></span></div>
+        <div class="trow"><svg class="i ft html"><use href="#globe"/></svg><span class="t">Change freeze, December</span><span class="s">~/Documents/work</span><span class="num">Dec 1</span><span class="tags"><span class="chip">infra</span></span></div>
+        <div class="trow"><svg class="i ft txt"><use href="#file-text"/></svg><span class="t">wifi-and-printers.txt</span><span class="s">pasted</span><span class="num">Mar 2025</span><span class="tags"></span></div>
+        <div class="trow"><svg class="i ft pdf"><use href="#file-text"/></svg><span class="t">Architecture review: tiles v3</span><span class="s">~/Documents/work</span><span class="num">Jun 2026</span><span class="tags"><span class="chip">infra</span><span class="chip">design</span></span></div>
+        <div class="trow"><svg class="i ft pdf"><use href="#file-text"/></svg><span class="t">Security baseline 4.2</span><span class="s">~/Documents/work</span><span class="num">Feb 2026</span><span class="tags"><span class="chip">security</span></span></div>
+        <div class="trow"><svg class="i ft md"><use href="#file-text"/></svg><span class="t">Onboarding checklist</span><span class="s">~/Documents/work</span><span class="num">Aug 2025</span><span class="tags"><span class="chip">hr</span></span></div>
+      </div>
+    </div>
+    <div class="panel" style="width:340px;flex:none">
+      <div class="ph"><svg class="i pdf"><use href="#file-text"/></svg>Expense policy (NL)<span class="sp"></span><div class="ib"><svg class="i"><use href="#move"/></svg></div><div class="ib"><svg class="i"><use href="#trash"/></svg></div></div>
+      <div class="insp">
+        <div class="kv">
+          <span class="k">Title</span><span class="inp">Expense policy (NL)</span>
+          <span class="k">Document date</span><span class="inp num">Jan 15, 2026</span>
+          <span class="k">Space</span><span>Work</span>
+          <span class="k">Tags</span><span style="display:flex;gap:4px"><span class="chip">hr</span><span class="muted">add…</span></span>
+          <span class="k">File</span><span class="mono soft" style="font-size:12px">declaraties-2026.pdf</span>
+          <span class="k">Language</span><span>Dutch</span>
+          <span class="k">Pages</span><span class="num">6 · 18 passages</span>
+          <span class="k">Added</span><span class="num">Dec 11, 14:02 · dropped</span>
+        </div>
+        <div class="lbl" style="margin:4px 0 -4px">History</div>
+        <div class="hist">
+          <div><svg class="i s12 ok"><use href="#circle-check"/></svg><span>extract</span><span class="muted">pdf.js text layer, 6 pages</span><span class="muted num">0.4 s</span></div>
+          <div><svg class="i s12 ok"><use href="#circle-check"/></svg><span>chunk</span><span class="muted">18 passages, 4 headings</span><span class="muted num">12 ms</span></div>
+          <div><svg class="i s12 ok"><use href="#circle-check"/></svg><span>index</span><span class="muted">keyword</span><span class="muted num">3 ms</span></div>
+        </div>
+        <div style="display:flex;gap:6px"><span class="btn"><svg class="i"><use href="#book-open"/></svg>Open</span><span class="btn"><svg class="i"><use href="#rotate-ccw"/></svg>Run again</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="it"><svg class="i s12"><use href="#library"/></svg>1,665 documents</span><span class="sp"></span></div>
+</div>
+
+<!-- ============ shared: activity + drop ============ -->
+<h2><span class="n">3</span>Activity, and files dropped on the section</h2>
+<p class="cap">Activity is the queue by stage, then what failed with its error and a retry. Dropping files anywhere on the section asks for the space they go to, the open one first.</p>
+<div class="win">
+  <div class="brand">yaa!<span class="sp"></span><div class="ib"><svg class="i s16"><use href="#panel-left"/></svg></div></div>
+  <div class="rail"><div class="b"><svg class="i s16"><use href="#folder-git-2"/></svg></div><div class="b on"><svg class="i s16"><use href="#library"/></svg></div><div class="sp"></div><div class="b"><svg class="i s16"><use href="#settings"/></svg></div></div>
+  <div class="drawer">
+    <div class="dhead">Knowledge<span class="sp"></span><div class="ib"><svg class="i"><use href="#upload"/></svg></div><div class="ib"><svg class="i"><use href="#plus"/></svg></div></div>
+    <div class="field"><svg class="i"><use href="#search"/></svg><span class="q phd">Search knowledge</span><span class="kbd">/</span></div>
+    <div class="row"><svg class="i" style="color:var(--orange)"><use href="#pin"/></svg><span class="t">Facts</span><span class="c">14</span></div>
+    <div class="row"><svg class="i"><use href="#inbox"/></svg><span class="t">Inbox</span><span class="badge">2</span></div>
+    <div class="row sel"><svg class="i"><use href="#activity"/></svg><span class="t">Activity</span><span class="c"><svg class="i s12 spin"><use href="#loader-circle"/></svg></span></div>
+    <div class="sec">Spaces</div>
+    <div class="row"><svg class="i"><use href="#user"/></svg><span class="t">Personal</span><svg class="i s12 lk"><use href="#lock"/></svg><span class="c">212</span></div>
+    <div class="row"><svg class="i"><use href="#briefcase"/></svg><span class="t">Work</span><span class="c">1,408</span></div>
+  </div>
+  <div class="hdr"><svg class="i"><use href="#library"/></svg>Knowledge<span class="sl">/</span><span class="cur"><svg class="i"><use href="#activity"/></svg>Activity</span><span class="spacer"></span></div>
+  <div class="content" style="position:relative">
+    <div class="panel" style="flex:1">
+      <div class="ph"><svg class="i"><use href="#activity"/></svg>Activity<span class="sub">~/Documents/work · 38 of 120</span><span class="sp"></span></div>
+      <div class="stages">
+        <div class="stg"><div class="n">fetch</div><div class="v">0</div><div class="bar"><i style="width:100%"></i></div></div>
+        <div class="stg"><div class="n">detect</div><div class="v">0</div><div class="bar"><i style="width:100%"></i></div></div>
+        <div class="stg"><div class="n">extract</div><div class="v">74</div><div class="bar"><i style="width:38%"></i></div></div>
+        <div class="stg"><div class="n">chunk</div><div class="v">2</div><div class="bar"><i style="width:36%"></i></div></div>
+        <div class="stg"><div class="n">index</div><div class="v">1</div><div class="bar"><i style="width:35%"></i></div></div>
+        <div class="stg"><div class="n">failed</div><div class="v" style="color:var(--red)">2</div><div class="bar"><i style="width:2%;background:var(--red)"></i></div></div>
+      </div>
+      <div class="grp">Failed <span class="num">2</span></div>
+      <div class="job"><svg class="i" style="color:var(--red)"><use href="#circle-x"/></svg><span class="t">scan-receipt-0412.pdf</span><span class="muted">extract</span><span class="muted num">14:06</span><div class="ib"><svg class="i"><use href="#rotate-ccw"/></svg></div></div>
+      <div class="job" style="height:auto"><span></span><span class="e">no text layer on 1 of 1 pages; OCR comes in K2</span></div>
+      <div class="job"><svg class="i" style="color:var(--red)"><use href="#circle-x"/></svg><span class="t">Budget 2027.xlsx</span><span class="muted">detect</span><span class="muted num">14:05</span><div class="ib"><svg class="i"><use href="#rotate-ccw"/></svg></div></div>
+      <div class="job" style="height:auto"><span></span><span class="e">no extractor for .xlsx</span></div>
+      <div class="grp">Running <span class="num">3</span></div>
+      <div class="job"><svg class="i spin"><use href="#loader-circle"/></svg><span class="t">Platform handbook 2026.pdf</span><span class="muted">extract</span><span class="muted num">p. 31/48</span><span></span></div>
+      <div class="job"><svg class="i spin"><use href="#loader-circle"/></svg><span class="t">Architecture review tiles v3.pdf</span><span class="muted">chunk</span><span class="muted num"></span><span></span></div>
+    </div>
+    <div class="drop"><div class="in"><div class="ic"><svg class="i s16" style="width:20px;height:20px"><use href="#upload"/></svg></div><div class="t">Drop 3 files to add them</div><div>They are copied into the knowledge base; the originals stay where they are.</div><div class="tgt"><span class="chip on"><svg class="i s12"><use href="#briefcase"/></svg>Work</span><span class="chip"><svg class="i s12"><use href="#user"/></svg>Personal</span><span class="chip"><svg class="i s12"><use href="#box"/></svg>parser-playground</span></div></div></div>
+  </div>
+  <div class="foot"><span class="it"><svg class="i s12"><use href="#library"/></svg>1,665 documents</span><span class="sp"></span><span class="it"><svg class="i s12"><use href="#loader-circle"/></svg>Ingesting 38/120</span></div>
+</div>
+</div>
+<script src="knowledge-icons.js"></script>
+</body>
+</html>

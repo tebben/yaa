@@ -1,0 +1,219 @@
+import * as z from "zod";
+
+// The knowledge base's data as the KB process, core and the Knowledge
+// section see it (docs/spec/16-knowledge-base.md).
+
+export const spaceKind = z.enum(["personal", "work", "project"]);
+
+// Where a space's readers may run: `local` is read only by local code and
+// local models, never by a cloud agent; `agents` also by agents.
+export const spacePrivacy = z.enum(["local", "agents"]);
+
+export const space = z.object({
+	// "personal", "work", or "project:<project id>".
+	id: z.string(),
+	kind: spaceKind,
+	name: z.string(),
+	privacy: spacePrivacy,
+	documents: z.number().int(),
+	facts: z.number().int(),
+});
+
+export const documentKind = z.enum(["markdown", "text", "html", "pdf"]);
+
+export const documentStatus = z.enum(["processing", "ready", "failed"]);
+
+export const kbDocument = z.object({
+	id: z.number().int(),
+	space: z.string(),
+	title: z.string(),
+	kind: documentKind,
+	// The file it came from, or null for pasted text.
+	sourceUri: z.string().nullable(),
+	// The folder source that keeps it in sync, if any.
+	source: z.number().int().nullable(),
+	hash: z.string(),
+	bytes: z.number().int(),
+	pages: z.number().int().nullable(),
+	author: z.string().nullable(),
+	// When it is from, when it changed at its source, when it was ingested:
+	// milliseconds since the epoch.
+	date: z.number().nullable(),
+	changedAt: z.number().nullable(),
+	addedAt: z.number(),
+	tags: z.array(z.string()),
+	status: documentStatus,
+	error: z.string().nullable(),
+});
+
+// DocLang's element types (docs/decisions/0131-knowledge-base.md).
+export const blockType = z.enum([
+	"heading",
+	"paragraph",
+	"list",
+	"table",
+	"figure",
+	"formula",
+	"code",
+]);
+
+export const block = z.object({
+	type: blockType,
+	text: z.string(),
+	// A heading's level, 1 the highest; 0 for other blocks.
+	level: z.number().int(),
+	// 1-based; null where the format has no pages.
+	page: z.number().int().nullable(),
+});
+
+export const documentContent = z.object({
+	document: kbDocument,
+	blocks: z.array(block),
+	// The processing history, oldest first.
+	history: z.array(
+		z.object({
+			stage: z.string(),
+			at: z.number(),
+			note: z.string(),
+			ms: z.number(),
+		}),
+	),
+});
+
+export const factStatus = z.enum(["active", "proposed"]);
+
+export const appliesTo = z.object({
+	projects: z.array(z.string()),
+	paths: z.array(z.string()),
+	keywords: z.array(z.string()),
+});
+
+export const FACT_MAX_LENGTH = 2000;
+
+export const factInput = z.object({
+	space: z.string(),
+	title: z.string().min(1).max(200),
+	body: z.string().max(FACT_MAX_LENGTH),
+	tags: z.array(z.string()).default([]),
+	appliesTo: appliesTo.default({ projects: [], paths: [], keywords: [] }),
+	reviewAt: z.number().nullable().default(null),
+});
+
+export const fact = factInput.extend({
+	id: z.number().int(),
+	status: factStatus,
+	// "user", or who proposed it, such as "Claude Code · notes-api/auth".
+	author: z.string(),
+	createdAt: z.number(),
+	updatedAt: z.number(),
+});
+
+// A range of a text to highlight: [start, end) in UTF-16 code units.
+export const marks = z.array(z.tuple([z.number().int(), z.number().int()]));
+
+export const marked = z.object({ text: z.string(), marks });
+
+export const passage = z.object({
+	chunk: z.number().int(),
+	document: z.object({
+		id: z.number().int(),
+		title: z.string(),
+		kind: documentKind,
+		space: z.string(),
+		date: z.number().nullable(),
+		sourceUri: z.string().nullable(),
+	}),
+	headingPath: z.array(z.string()),
+	pageFrom: z.number().int().nullable(),
+	pageTo: z.number().int().nullable(),
+	snippet: marked,
+	// The neighbouring chunks' text, cut short; null at the document's ends.
+	before: z.string().nullable(),
+	after: z.string().nullable(),
+	score: z.number(),
+});
+
+export const factHit = z.object({
+	fact,
+	title: marked,
+	body: marked,
+});
+
+export const searchQuery = z.object({
+	query: z.string(),
+	// The spaces to search; all the caller may read when absent.
+	spaces: z.array(z.string()).exactOptional(),
+	kinds: z.array(documentKind).exactOptional(),
+	limit: z.number().int().min(1).max(100).default(20),
+});
+
+export const searchResult = z.object({
+	facts: z.array(factHit),
+	passages: z.array(passage),
+	tookMs: z.number(),
+});
+
+export const syncMode = z.enum(["once", "watch"]);
+
+export const kbSource = z.object({
+	id: z.number().int(),
+	path: z.string(),
+	space: z.string(),
+	mode: syncMode,
+	documents: z.number().int(),
+	syncedAt: z.number().nullable(),
+});
+
+export const jobState = z.enum(["queued", "running", "failed"]);
+
+export const job = z.object({
+	document: z.number().int(),
+	title: z.string(),
+	stage: z.string(),
+	state: jobState,
+	error: z.string().nullable(),
+	at: z.number(),
+});
+
+export const activity = z.object({
+	// Jobs waiting or running, by stage.
+	stages: z.record(z.string(), z.number().int()),
+	running: z.array(job),
+	failed: z.array(job),
+});
+
+export const documentPatch = z.object({
+	id: z.number().int(),
+	title: z.string().min(1).exactOptional(),
+	date: z.number().nullable().exactOptional(),
+	tags: z.array(z.string()).exactOptional(),
+	space: z.string().exactOptional(),
+});
+
+// What changed, so a view knows what to read again.
+export const kbChange = z.object({
+	what: z.enum(["spaces", "documents", "facts", "sources", "jobs"]),
+});
+
+export type SpaceKind = z.infer<typeof spaceKind>;
+export type SpacePrivacy = z.infer<typeof spacePrivacy>;
+export type Space = z.infer<typeof space>;
+export type DocumentKind = z.infer<typeof documentKind>;
+export type KbDocument = z.infer<typeof kbDocument>;
+export type BlockType = z.infer<typeof blockType>;
+export type Block = z.infer<typeof block>;
+export type DocumentContent = z.infer<typeof documentContent>;
+export type AppliesTo = z.infer<typeof appliesTo>;
+export type FactInput = z.input<typeof factInput>;
+export type Fact = z.infer<typeof fact>;
+export type Marked = z.infer<typeof marked>;
+export type Passage = z.infer<typeof passage>;
+export type FactHit = z.infer<typeof factHit>;
+export type SearchQuery = z.input<typeof searchQuery>;
+export type SearchResult = z.infer<typeof searchResult>;
+export type SyncMode = z.infer<typeof syncMode>;
+export type KbSource = z.infer<typeof kbSource>;
+export type Job = z.infer<typeof job>;
+export type Activity = z.infer<typeof activity>;
+export type DocumentPatch = z.infer<typeof documentPatch>;
+export type KbChange = z.infer<typeof kbChange>;

@@ -1,0 +1,72 @@
+{
+	"id": "knowledge",
+	"version": "0.1.0",
+	"ui": "dist/ui.js",
+	"styles": "dist/ui.css",
+	"contributes": {
+		"sections": [
+			{
+				"id": "knowledge",
+				"title": "Knowledge",
+				"icon": "knowledge.svg",
+				"placement": "top"
+			}
+		],
+		"commands": [
+			{
+				"id": "knowledge.search",
+				"title": "Search the knowledge base",
+				"category": "Knowledge",
+				"section": "knowledge",
+				"reveal": true
+			},
+			{
+				"id": "knowledge.newFact",
+				"title": "Add a fact to the knowledge base",
+				"category": "Knowledge",
+				"section": "knowledge",
+				"reveal": true
+			},
+			{
+				"id": "knowledge.addFiles",
+				"title": "Add files to the knowledge base",
+				"category": "Knowledge",
+				"section": "knowledge",
+				"reveal": true
+			},
+			{
+				"id": "knowledge.delete",
+				"title": "Delete the open document or fact",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.back",
+				"category": "Knowledge",
+				"section": "knowledge"
+			}
+		],
+		"keybindings": [
+			{
+				"key": "/",
+				"command": "knowledge.search",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "n",
+				"command": "knowledge.newFact",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "shift+d",
+				"command": "knowledge.delete",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "backspace",
+				"command": "knowledge.back",
+				"when": "!inputFocus"
+			}
+		]
+	}
+}

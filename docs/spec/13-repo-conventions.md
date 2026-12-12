@@ -15,6 +15,7 @@ packages/
   syntax/         code highlighting: the TextMate grammars and the colour each token takes
   plugin-api/     the typed API plugins import
   plugin-host/    the plugin host process: runs backend plugin code
+  kb/             the knowledge base engine and its process: storage, ingest, search
   plugin-build/   the yaa plugin build: esbuild plus the Svelte compiler
   fake-agent/     the dev-only ACP agent that replays scripted turns
   ui/             design tokens and Bits UI wrappers

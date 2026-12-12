@@ -18,10 +18,14 @@ const pluginBuild = z.object({
 
 export type PluginBuild = z.infer<typeof pluginBuild>;
 
+// The processes main forks at the core's request, beside the core itself
+// (docs/spec/00-overview.md).
+export const childProcess = z.enum(["plugin-host", "kb"]);
+
 // Main to core. `start` comes first and says where the core keeps its data
 // and finds the plugins, what builds them and ripgrep; the core answers
 // `ready` once its database is open. A `connect` message carries one MessagePort: a new client.
-// `plugin-host` carries the port to a plugin host main forked on the core's
+// `child` carries the port to a child process main forked on the core's
 // request, with that request's id. `log` forwards a line from main. `picked` answers the core's
 // `pick` with the same id: the paths chosen, none when the dialog was
 // cancelled. `update` says how the app's own update stands, once the core is
@@ -45,7 +49,11 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 		dev: z.boolean(),
 	}),
 	z.object({ kind: z.literal("connect") }),
-	z.object({ kind: z.literal("plugin-host"), id: z.number().int() }),
+	z.object({
+		kind: z.literal("child"),
+		child: childProcess,
+		id: z.number().int(),
+	}),
 	z.object({ kind: z.literal("log"), record: logRecord }),
 	z.object({ kind: z.literal("update"), state: updateState }),
 	z.object({ kind: z.literal("window-focus"), focused: z.boolean() }),
@@ -76,10 +84,10 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 	}),
 ]);
 
-// Core to main. The core's supervisor decides when the plugin host starts
-// and restarts; `start-plugin-host` asks main to fork a new one, replacing
-// any host still running, and its id comes back with the host's port, so a
-// port from a host replaced meanwhile is known. `pick` asks main for the system's picker of a
+// Core to main. The core's supervisors decide when a child process starts
+// and restarts; `start-child` asks main to fork a new one, replacing any of
+// that child still running, and its id comes back with the child's port, so
+// a port from a child replaced meanwhile is known. `pick` asks main for the system's picker of a
 // folder or of files, which only main can show. `check-for-update` and
 // `install-update` ask main to look for a release and to restart into it.
 // `reveal` has main show a path in the system's file manager: a folder
@@ -93,8 +101,12 @@ const pickTarget = z.enum(["folder", "files"]);
 
 export const fromCoreMessage = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("ready") }),
-	z.object({ kind: z.literal("start-plugin-host"), id: z.number().int() }),
-	z.object({ kind: z.literal("stop-plugin-host") }),
+	z.object({
+		kind: z.literal("start-child"),
+		child: childProcess,
+		id: z.number().int(),
+	}),
+	z.object({ kind: z.literal("stop-child"), child: childProcess }),
 	z.object({ kind: z.literal("check-for-update") }),
 	z.object({ kind: z.literal("install-update") }),
 	z.object({
@@ -126,10 +138,11 @@ export const fromCoreMessage = z.discriminatedUnion("kind", [
 	}),
 ]);
 
-// Main to the plugin host: the one message, carrying its port to the core.
-export const toPluginHostMessage = z.object({ kind: z.literal("connect") });
+// Main to a child process: the one message, carrying its port to the core.
+export const toChildMessage = z.object({ kind: z.literal("connect") });
 
 export type PickTarget = z.infer<typeof pickTarget>;
 export type ToCoreMessage = z.infer<typeof toCoreMessage>;
 export type FromCoreMessage = z.infer<typeof fromCoreMessage>;
-export type ToPluginHostMessage = z.infer<typeof toPluginHostMessage>;
+export type ToChildMessage = z.infer<typeof toChildMessage>;
+export type ChildProcess = z.infer<typeof childProcess>;

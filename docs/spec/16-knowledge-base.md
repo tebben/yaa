@@ -13,14 +13,14 @@ The knowledge base (KB) holds what agents cannot see in a worktree: documents, n
 
 - A KB is a folder outside the app's database: `kb.db`, a SQLite database in WAL mode, and `blobs/`, the original files named by their SHA-256.
 - Originals are the truth. Every derived row records the pipeline version and the model that made it, so a new embedding model is a background re-index, not a migration.
-- `kb.db` is opened with `node:sqlite` (`docs/decisions/0019-native-modules-node-sqlite.md`) with extensions allowed, for sqlite-vec. Whether Electron's `node:sqlite` loads extensions and has FTS5 is checked by the K0 spike (unverified).
+- `kb.db` is opened with `node:sqlite` (`docs/decisions/0019-native-modules-node-sqlite.md`) with extensions allowed, for sqlite-vec, which Electron's `node:sqlite` loads and whose FTS5 it has (`docs/decisions/0132-kb-spike.md`).
 - Tables: spaces, sources, documents (one space each), blocks (the structure: type, text, page, box, order), chunks (heading path, text, page range, context header), an FTS5 index over chunks, a sqlite-vec table per embedding model with int8 vectors, tags per space, jobs (the pipeline queue) and grants.
 - A document keeps three dates apart, when it is from, when it changed at its source and when it was ingested, plus its source URI, author or sender, language, page count, and what else its source knows as JSON that filters can read.
 - Block types are DocLang's element types: heading, paragraph, list, table, figure, formula and code, each with its page and box. The KB reads DocLang output itself and does not depend on its Python tooling.
 
 ### Ingest
 
-- Ingest is a queue of stages kept in `jobs`: fetch, detect, extract, OCR, structure, chunk, enrich, embed and index. Each stage is idempotent and keyed by the content hash, so a quit resumes, an unchanged file costs nothing, and a document can be run again from any stage.
+- Ingest is a queue of stages kept in `jobs`: fetch, detect, extract, OCR, structure, chunk, enrich, embed and index. Each stage is idempotent and keyed by the content hash, so a quit resumes, an unchanged file costs nothing, and a document can be run again from any stage. K1 runs extract (which detects by extension) and chunk, which also indexes the chunks for keyword search; the other stages join with their milestones. A document's status (processing, ready, failed) is its job's: none left means ready.
 - **Extract:** Markdown, text, HTML and mail natively; PDF through pdf.js, its text layer with positions. A page without a usable text layer goes to OCR. Other formats are extractors that plugins contribute.
 - **OCR** only for scanned pages and images, by the engine the space allows: the user's agent through core's one-shot (`05-agents-chat.md`, Generated text), in a space that allows agents, or a local model through the model runtime. Which local model is the default is decided by a bake-off on English, Dutch and French pages in K2 (open, see `docs/decisions/open-questions.md`). Classic OCR such as Tesseract is not used.
 - **Chunk** along the structure: split at headings, keep tables and code blocks whole, about 300 to 500 tokens, each chunk with its heading path.
@@ -33,7 +33,7 @@ The knowledge base (KB) holds what agents cannot see in a worktree: documents, n
 - It takes about 50 results each from FTS5 (BM25) and from the vectors, and fuses them by reciprocal rank. A downloaded reranker rescores the top 30 to 50 (K2).
 - Matching facts come first, in a group of their own.
 - Each hit comes with its neighbouring chunks or its section, and a citation: document, space, source link, page, heading path and box.
-- Keyword search works with no model downloaded; vectors join once the embedding model is.
+- Keyword search works with no model downloaded; vectors join once the embedding model is. It quotes each word of the query, so nothing typed is FTS5 syntax, matches the last as a prefix, and requires every word, falling back to any word when that finds nothing. It ranks the chunk's title, heading path and text in that order of weight, and returns the matched ranges for highlighting.
 - Target: under 150 ms at p95 over 1 million chunks on a mid-range laptop, without rerank (proposed; measured from K1).
 - The API: `search`, `get`, `ingest`, `remember`, `forget` and `watch` for events. The same calls back the MCP tools, the plugin API and the CLI.
 
@@ -49,7 +49,7 @@ The knowledge base (KB) holds what agents cannot see in a worktree: documents, n
 | Plugin | a plugin, `plugin:<id>/<name>` | the plugin: write | as the plugin declares | with the plugin |
 | Scratch | a bot or a worktree | its owner: write | as its parent | with its owner |
 
-- A grant names a principal (an agent session, a bot, a plugin), spaces and rights: `read`, `propose` or `write`. A proposed write waits in the Knowledge section's inbox for the user. Agents get `propose`.
+- A grant names a principal (an agent session, a bot, a plugin), spaces and rights: `read`, `propose` or `write`. A proposed write waits in the Knowledge section's inbox for the user. Agents get `propose`. In K1 the principal is a project, `project:<id>`, for its worktrees' agents: each reads its own project's space, and the user grants it Work, or another space, from the space's header in the Knowledge section.
 - **Privacy follows where the reader's model runs.** A local-only space is read only by local code and local models: never by a cloud agent or bot, never by agent OCR or agent enrichment. There are no exceptions per bot; content a cloud bot may use goes in a space that allows agents.
 - Plugins have full user permissions (`docs/decisions/0004-plugin-trust.md`), so their grants state intent rather than enforce it. Agents and bots reach the KB only through core, where grants are enforced.
 - Short-term memory is a scratch space with an expiry. Long-term memory is notes and facts in spaces. There is no separate memory store.
@@ -59,11 +59,11 @@ The knowledge base (KB) holds what agents cannot see in a worktree: documents, n
 - A fact is a short statement an agent must get right, such as how to deploy to the company cloud: a title, Markdown up to about 2,000 characters, a space, tags, optionally what it applies to (projects, paths, keywords), who wrote it, and a review date.
 - Facts are written in the Knowledge section or proposed by an agent with `kb_remember`, which puts them in the inbox. They are not chunked.
 - After its review date, the Knowledge section asks whether a fact still holds.
-- A fact pinned to a project is offered to each new chat in that project's worktrees through the `yaa` MCP server (proposed; how it reaches each provider is checked in K1).
+- A fact pinned to a project is offered to that project's agents through the `yaa` MCP server: `kb_search` puts the facts pinned to the session's project first, whatever the query, and the server's instructions tell the agent to search before it plans. Whether a provider should get them without a search, in the instructions, a resource or the first prompt, is open (`docs/decisions/open-questions.md`).
 
 ### Agents and plugins
 
-- The `yaa` MCP server (`09-mcp-skills.md`) has `kb_search` (a query and optional filters; facts, then passages with citations, within the session's grant), `kb_get` (a document or a passage with more context) and `kb_remember` (a fact or note to propose). A worktree's session is granted its project's space and the spaces the user adds for that project. The tools are left out when the session has no grant.
+- The `yaa` MCP server (`09-mcp-skills.md`) has `kb_search` (a query and optional filters; facts, then passages with citations and their neighbouring text, within the session's grant), `kb_get` (a document's extracted text, or one page of it) and `kb_remember` (a fact to propose, in the project's space and pinned to the project unless the agent says otherwise). A worktree's session is granted its project's space and the spaces the user adds for that project, without the local-only ones. Every session has its project's space, so the tools are always there.
 - The plugin API gets a `kb` namespace (`03-plugins.md`): the same calls within the plugin's grant, `kbSpaces` in the manifest for spaces the plugin owns, `kb.requestAccess` for others, which the user approves once, and contribution points for sources, extractors and OCR engines (K3).
 - Core emits `kb.document.ingested` and `kb.source.synced`; workflows (`10-workflows.md`) get `kb.ingest` and `kb.search` steps (K3).
 
@@ -87,14 +87,19 @@ Lands in: Knowledge base track, K1 at a basic level, completed in K2.
 
 A section in the left rail (`01-ui-layout-theming.md`), from the built-in `knowledge` plugin over the plugin API's `kb` namespace, where the user sees and controls everything in the KB. It follows `docs/design/ui.md` and is built after a mockup in `docs/design/mockups/`.
 
-- **Drawer:** search, then Facts, Inbox with its count, Spaces (each with its document count and a lock when local only), Sources, Activity and Models.
-- **Search:** results grouped as facts, then documents, each with its snippet, highlighted terms, space, date and a citation that opens the spot. A toggle shows each result's keyword rank, vector rank and fused score.
-- **Space:** a virtual list of documents with type, title, source, document date and tags, filtered by chips. A document opens with its extracted content page by page beside the original at the same page, and its details (title, date, tags, space) edited in place. Tabs show its chunks and its processing history.
-- **Ingest by hand:** drop files on the section, paste text or an image, or add a fact from the palette or a key.
-- **Actions:** edit, move to another space, run again from a stage, delete (a blob goes once no document uses it), from keys and the context menu.
-- **Activity:** the job queue by stage, failed jobs with their error and a retry.
-- **Models:** each model's size and state, download and remove, and the OCR and enrichment engine of each space.
-- **Space settings:** privacy, grants, tag vocabulary and expiry.
+Each view follows the mockup: a header bar with its title, a muted line and its actions, then a centred column of small headed groups on bordered cards. Search results follow `docs/design/mockups/Knowledge.png`, layout B ("Reading room"): one column of evidence in dense cards, each a one-line head (icon, title, where it is from, date) over its text cut to two lines; the selected card shows the whole passage with its neighbours dimmed.
+
+- **Drawer:** Search, Facts, Inbox with its count, Activity, Spaces (each with its document count and a lock when local only) and Sources (each folder with its space, which it opens). Models joins in K2.
+- **Search:** the query (`/` focuses it), chips for the spaces to search, then facts, then passages, each with highlighted terms, space, page and heading path. Up and Down move through the results, also from the search field; Enter opens one. A toggle shows each result's keyword rank, vector rank and fused score (K2).
+- **Facts:** the active facts grouped by space, each with its first line, what it applies to and its review date. A fact opens for editing in its place: title, Markdown body, space, review date, the projects, paths and keywords it applies to, and tags; Ctrl Enter saves and Escape cancels. `n` adds one at the top.
+- **Inbox:** facts agents proposed with `kb_remember`, to accept, edit in place or dismiss.
+- **Space:** who reads it (for Work, a switch per project whose agents may), the folders that feed it (read again, or stop following and keep the documents), and its documents with type, title, source file, date and tags, newest first. Filter chips and a virtual list come in K2.
+- **Document:** its extracted content with page marks and tables drawn as tables, and its details (title, date, tags, space) edited in place, saved when a field is left; where it came from and its processing history. A title the user sets is kept when the document is extracted again. The original beside it at the same page and a chunks tab come in K2.
+- **Ingest by hand:** drop files on a space, add files or a folder (once or kept in sync) from the space's header, paste text as a document, or add a fact from the palette or a key.
+- **Actions:** run a failed document again, delete a document or fact (`Shift+D`), back from a document (`Backspace`). A blob goes once no document uses it. The context menu comes in K2.
+- **Activity:** the job queue by stage, what is running, and failed jobs with their error and a retry.
+- **Models (K2):** each model's size and state, download and remove, and the OCR and enrichment engine of each space.
+- **Space settings (K2):** privacy, grants, tag vocabulary and expiry.
 
 ### Without yaa
 
