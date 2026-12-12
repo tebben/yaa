@@ -133,6 +133,7 @@ describe("the notifier", () => {
 		initial: Record<string, WorktreeState> = {},
 	) => {
 		let states: Partial<Record<string, WorktreeState>> = initial;
+		let on = true;
 		const show = vi.fn();
 		const shown = vi.fn();
 		const badge = vi.fn();
@@ -141,6 +142,7 @@ describe("the notifier", () => {
 			projects: () => [project],
 			states: () => states,
 			details: () => ({}),
+			on: () => on,
 			enabled: (event, id) =>
 				!off.some((one) => one.event === event && one.project === id),
 			sound: () => ({ sound: "pop", volume: 50 }),
@@ -154,7 +156,12 @@ describe("the notifier", () => {
 			states = next;
 			notifier.update();
 		};
-		return { notifier, set, show, shown, badge, changed };
+		// Turns notifications on or off, as a settings change would.
+		const turn = (next: boolean) => {
+			on = next;
+			notifier.update();
+		};
+		return { notifier, set, turn, show, shown, badge, changed };
 	};
 
 	it("notifies a state entered while the window is not in front, once", () => {
@@ -189,6 +196,16 @@ describe("the notifier", () => {
 		set({ w1: "attention", w0: "running" });
 		set({ w1: "error", w0: "unread", w2: "error" });
 		expect(badge.mock.calls).toEqual([[1], [2]]);
+	});
+
+	it("shows nothing and clears the badge while notifications are off", () => {
+		const { notifier, set, turn, show, badge } = setup([], { w1: "attention" });
+		notifier.focus(false);
+		turn(false);
+		set({ w1: "error" });
+		expect(show).not.toHaveBeenCalled();
+		turn(true);
+		expect(badge.mock.calls).toEqual([[1], [0], [1]]);
 	});
 
 	it("is quiet while snoozed, until the snooze ends", () => {

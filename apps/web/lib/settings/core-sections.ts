@@ -72,6 +72,10 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 			"What notifies while the window is not in front, and how it sounds. A project's page can turn each event on or off for the project.",
 		groups: [
 			{
+				title: "Notifications",
+				keys: ["notifications.enabled", "notifications.flash"],
+			},
+			{
 				title: "Events",
 				keys: [
 					"notifications.attention",

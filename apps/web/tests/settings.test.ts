@@ -112,6 +112,20 @@ describe("core settings pages", () => {
 		);
 		expect([...listed].sort()).toEqual(Object.keys(coreSettings).sort());
 	});
+
+	it("give each setting the chain of switches it depends on", () => {
+		const settings = pages.flatMap(({ groups }) =>
+			groups.flatMap(({ settings }) => settings),
+		);
+		const chainOf = (key: string) =>
+			settings.find((setting) => setting.key === key)?.enabledBy;
+		expect(chainOf("notifications.enabled")).toEqual([]);
+		expect(chainOf("notifications.unread")).toEqual(["notifications.enabled"]);
+		expect(chainOf("notifications.unreadSound")).toEqual([
+			"notifications.unread",
+			"notifications.enabled",
+		]);
+	});
 });
 
 describe("searchSettings", () => {

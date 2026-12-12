@@ -522,13 +522,27 @@ export const coreSettings = {
 			"Looks for a new release after the start and every four hours, and downloads it. Installing waits until you restart or quit.",
 		default: true,
 	}),
-	// Which events notify while the window is not in front, and their sounds
-	// (docs/spec/11-platform-services.md). A project can turn an event on or
-	// off for itself.
+	// Whether anything notifies, which events do while the window is not in
+	// front, and their sounds (docs/spec/11-platform-services.md). A project
+	// can turn an event on or off for itself.
+	"notifications.enabled": booleanSetting({
+		title: "Notifications",
+		description:
+			"Show notifications and play their sounds, flash the window, and count what waits on you on the app's badge.",
+		default: true,
+	}),
+	"notifications.flash": booleanSetting({
+		title: "Flash the window",
+		description:
+			"Ask for attention when a notification shows, until you come back to yaa.",
+		default: true,
+		enabledBy: "notifications.enabled",
+	}),
 	"notifications.attention": booleanSetting({
 		title: EVENT_LABELS.attention,
 		description: "An agent asks a question or for permission.",
 		default: true,
+		enabledBy: "notifications.enabled",
 	}),
 	"notifications.attentionSound": soundSetting({
 		title: "Sound",
@@ -539,6 +553,7 @@ export const coreSettings = {
 		title: EVENT_LABELS.error,
 		description: "A turn or a setup step fails.",
 		default: true,
+		enabledBy: "notifications.enabled",
 	}),
 	"notifications.errorSound": soundSetting({
 		title: "Sound",
@@ -549,6 +564,7 @@ export const coreSettings = {
 		title: EVENT_LABELS.unread,
 		description: "An agent ends its turn.",
 		default: true,
+		enabledBy: "notifications.enabled",
 	}),
 	"notifications.unreadSound": soundSetting({
 		title: "Sound",
@@ -559,6 +575,7 @@ export const coreSettings = {
 		title: EVENT_LABELS.done,
 		description: "A worktree's request is merged.",
 		default: true,
+		enabledBy: "notifications.enabled",
 	}),
 	"notifications.doneSound": soundSetting({
 		title: "Sound",
@@ -569,6 +586,7 @@ export const coreSettings = {
 		title: EVENT_LABELS.checks,
 		description: "The checks of a worktree's request pass or fail.",
 		default: true,
+		enabledBy: "notifications.enabled",
 	}),
 	"notifications.checksSound": soundSetting({
 		title: "Sound",
@@ -583,6 +601,7 @@ export const coreSettings = {
 		max: 100,
 		step: 10,
 		unit: "%",
+		enabledBy: "notifications.enabled",
 	}),
 } satisfies SettingDefinitions;
 

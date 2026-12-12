@@ -7,7 +7,13 @@ import {
 } from "@yaa/contracts/settings";
 import type { SettingsSection } from "./core-sections.ts";
 
-export type ListedSetting = { key: string; spec: SettingSpec };
+// A setting with the switches it depends on: its `enabledBy`, that
+// switch's own, and so on. It is enabled while they are all on.
+export type ListedSetting = {
+	key: string;
+	spec: SettingSpec;
+	enabledBy: readonly string[];
+};
 export type SettingsPageGroup = {
 	title: string;
 	settings: readonly ListedSetting[];
@@ -38,25 +44,43 @@ export const projectPages = (
 		groups: [],
 	}));
 
+type SpecOf = (key: string) => SettingSpec | undefined;
+
+// The setting with the chain of switches it depends on, stopping at a key
+// without a spec or one already in the chain.
+const listed = (key: string, spec: SettingSpec, specOf: SpecOf) => {
+	const enabledBy: string[] = [];
+	let next = spec.enabledBy;
+	while (next !== undefined && next !== key && !enabledBy.includes(next)) {
+		enabledBy.push(next);
+		next = specOf(next)?.enabledBy;
+	}
+	return { key, spec, enabledBy };
+};
+
 // Core's pages, with each setting's spec from its schema. A key without a
 // schema or a spec is left out.
 export const corePages = (
 	sections: readonly SettingsSection[],
 	definitions: SettingDefinitions,
-): SettingsPage[] =>
-	sections.map(({ groups, ...section }) => ({
+): SettingsPage[] => {
+	const specOf: SpecOf = (key) => {
+		const schema = Object.hasOwn(definitions, key)
+			? definitions[key]
+			: undefined;
+		return schema && settingSpecs.get(schema);
+	};
+	return sections.map(({ groups, ...section }) => ({
 		...section,
 		groups: groups.map(({ title, keys }) => ({
 			title,
 			settings: keys.flatMap((key) => {
-				const schema = Object.hasOwn(definitions, key)
-					? definitions[key]
-					: undefined;
-				const spec = schema && settingSpecs.get(schema);
-				return spec === undefined ? [] : [{ key, spec }];
+				const spec = specOf(key);
+				return spec === undefined ? [] : [listed(key, spec, specOf)];
 			}),
 		})),
 	}));
+};
 
 // One page per plugin that contributes settings, in plugin order.
 export const pluginPages = (
@@ -73,10 +97,11 @@ export const pluginPages = (
 						plugin: { id, icon: settings.icon },
 						groups: settings.groups.map(({ title, settings }) => ({
 							title,
-							settings: Object.entries(settings).map(([key, spec]) => ({
-								key,
-								spec,
-							})),
+							settings: Object.entries(settings).map(([key, spec]) =>
+								listed(key, spec, (other) =>
+									Object.hasOwn(settings, other) ? settings[other] : undefined,
+								),
+							),
 						})),
 					},
 				],

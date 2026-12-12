@@ -57,8 +57,9 @@ type StartOptions = {
 	onReveal(path: string, open: boolean): void;
 	// The core asked to put text on the clipboard.
 	onCopy(text: string): void;
-	// The core asked to show a notification, or to set the app's badge.
-	onNotify(notification: Notification): void;
+	// The core asked to show a notification, flashing the window or not, or
+	// to set the app's badge.
+	onNotify(notification: Notification, flash: boolean): void;
 	onBadge(count: number): void;
 	// The core asked main to check or use the OS keyring.
 	onSecretStatus(): Promise<KeyringStatus>;
@@ -145,7 +146,7 @@ export const startCoreProcess = ({
 					onCopy(message.text);
 					return;
 				case "notify":
-					onNotify(message.notification);
+					onNotify(message.notification, message.flash);
 					return;
 				case "badge":
 					onBadge(message.count);

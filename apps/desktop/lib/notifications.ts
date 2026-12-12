@@ -86,7 +86,7 @@ export const createNotifications = ({
 	};
 
 	return {
-		show({ worktree, title, body, state }: Shown) {
+		show({ worktree, title, body, state }: Shown, flash: boolean) {
 			shown.get(worktree)?.close();
 			const notification = new Notification({
 				title,
@@ -103,7 +103,7 @@ export const createNotifications = ({
 			});
 			shown.set(worktree, notification);
 			notification.show();
-			window()?.flashFrame(true);
+			if (flash) window()?.flashFrame(true);
 		},
 		badge(count: number) {
 			app.setBadgeCount(count);

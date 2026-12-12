@@ -85,7 +85,8 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 // `reveal` has main show a path in the system's file manager: a folder
 // opened, or with `open` false an item shown in its folder. `copy` has main
 // put text on the clipboard, which web content has no permission to do.
-// `notify` has main show a notification, replacing the worktree's last, and
+// `notify` has main show a notification, replacing the worktree's last and
+// flashing the window if `flash`, and
 // `badge` set the app's badge to the count of worktrees waiting on you.
 // What the system's picker chooses: one folder, or any number of files.
 const pickTarget = z.enum(["folder", "files"]);
@@ -102,7 +103,7 @@ export const fromCoreMessage = z.discriminatedUnion("kind", [
 		target: pickTarget,
 	}),
 	z.object({ kind: z.literal("copy"), text: z.string() }),
-	z.object({ kind: z.literal("notify"), notification }),
+	z.object({ kind: z.literal("notify"), notification, flash: z.boolean() }),
 	z.object({ kind: z.literal("badge"), count: z.number().int().nonnegative() }),
 	z.object({
 		kind: z.literal("reveal"),

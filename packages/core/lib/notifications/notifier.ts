@@ -30,6 +30,8 @@ type NotifierOptions = {
 	// Those of worktrees that are not idle.
 	states(): Partial<Record<string, WorktreeState>>;
 	details(): Partial<Record<string, StateDetail>>;
+	// Whether anything notifies, and the badge counts.
+	on(): boolean;
 	// Whether the event notifies in the project: the project's own choice,
 	// or the app's setting.
 	enabled(event: NotificationEvent, project: string): boolean;
@@ -49,13 +51,14 @@ const MINUTE_MS = 60_000;
 
 // Decides what notifies (docs/spec/11-platform-services.md): a worktree
 // entering Needs attention, Error, Unread reply or Ready to finish, or its
-// request's checks finishing, while the window is not in front and
-// notifications are not snoozed. States at the start, and changes while
+// request's checks finishing, while notifications are on and not snoozed
+// and the window is not in front. States at the start, and changes while
 // quiet, never notify later.
 export const createNotifier = ({
 	projects,
 	states,
 	details,
+	on,
 	enabled,
 	sound,
 	show,
@@ -85,7 +88,7 @@ export const createNotifier = ({
 		worktree: string,
 		notice: (place: NoticePlace) => Notice,
 	) => {
-		if (focused || snoozed !== null) return;
+		if (focused || snoozed !== null || !on()) return;
 		const found = place(worktree);
 		if (found === undefined || found.worktree.archived) return;
 		if (!enabled(event, found.project.id)) return;
@@ -98,7 +101,7 @@ export const createNotifier = ({
 
 	const updateBadge = (all: Partial<Record<string, WorktreeState>>) => {
 		const worktrees = projects().flatMap((project) => project.worktrees);
-		const next = waiting(worktrees, all, undefined).count;
+		const next = on() ? waiting(worktrees, all, undefined).count : 0;
 		if (next === count) return;
 		count = next;
 		badge(next);
@@ -120,7 +123,7 @@ export const createNotifier = ({
 		focus(next: boolean) {
 			focused = next;
 		},
-		// The states, or the projects and worktrees, changed.
+		// The states, the projects and worktrees, or the settings changed.
 		update() {
 			const after = states();
 			const why = details();

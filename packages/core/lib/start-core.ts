@@ -117,9 +117,9 @@ export type CoreOptions = {
 	reveal(path: string, open: boolean): void;
 	// Puts text on the system's clipboard through main.
 	copy(text: string): void;
-	// Shows a notification through main, replacing the worktree's last, and
-	// sets the app's badge.
-	notify(notification: Notification): void;
+	// Shows a notification through main, replacing the worktree's last and
+	// flashing the window if asked, and sets the app's badge.
+	notify(notification: Notification, flash: boolean): void;
 	badge(count: number): void;
 	// Encrypts and decrypts secrets via Electron's safeStorage keyring in main.
 	secrets: SecretCipher;
@@ -807,6 +807,7 @@ export const startCore = ({
 		projects: () => projects.list(),
 		states: states.states,
 		details: states.details,
+		on: () => settings.current().values["notifications.enabled"],
 		enabled: (event, project) =>
 			readNotifyOverrides(connectors.projectConfig(project).config)[event] ??
 			settings.current().values[`notifications.${event}`],
@@ -817,7 +818,8 @@ export const startCore = ({
 				volume: values["notifications.volume"],
 			};
 		},
-		show: notify,
+		show: (notification) =>
+			notify(notification, settings.current().values["notifications.flash"]),
 		// Notifications show only after a state changes, and the snooze only
 		// changes at a client's request, once `server` exists.
 		shown: (sound) => server.emit("notifications.shown", sound),
@@ -825,6 +827,7 @@ export const startCore = ({
 		changed: (state) => server.emit("notifications.changed", state),
 	});
 	states.onChange(notifier.update);
+	settings.onChange(notifier.update);
 	projects.onChange(notifier.update);
 	worktrees.onChange(notifier.update);
 	const server = createCoreServer({

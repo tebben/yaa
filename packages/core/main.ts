@@ -78,7 +78,8 @@ parent.on("message", (event) => {
 				pick,
 				reveal: (path, open) => send({ kind: "reveal", path, open }),
 				copy: (text) => send({ kind: "copy", text }),
-				notify: (notification) => send({ kind: "notify", notification }),
+				notify: (notification, flash) =>
+					send({ kind: "notify", notification, flash }),
 				badge: (count) => send({ kind: "badge", count }),
 				secrets,
 				checkForUpdate: () => send({ kind: "check-for-update" }),

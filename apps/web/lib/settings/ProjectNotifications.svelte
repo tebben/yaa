@@ -24,6 +24,12 @@ let {
 	values: SettingsValues | undefined;
 } = $props();
 
+// With notifications off in the app, no project's choice notifies.
+const on = $derived(
+	coreSettings["notifications.enabled"].parse(
+		values?.["notifications.enabled"],
+	),
+);
 const appSetting = (event: NotificationEvent) => {
 	const key = `notifications.${event}` as const;
 	return coreSettings[key].parse(values?.[key]) ? "On" : "Off";
@@ -34,9 +40,9 @@ const optionsOf = (event: NotificationEvent) => [
 	{ value: "off", label: "Off" },
 ];
 const choiceOf = (event: NotificationEvent) => {
-	const on = chosen[event];
-	if (on === undefined) return "";
-	return on ? "on" : "off";
+	const choice = chosen[event];
+	if (choice === undefined) return "";
+	return choice ? "on" : "off";
 };
 </script>
 
@@ -45,10 +51,13 @@ const choiceOf = (event: NotificationEvent) => {
 	<div class="divide-y divide-border rounded-panel bg-menu">
 		{#each notificationEvent.options as event (event)}
 			<div class="yaa-row flex items-center gap-3 px-3 py-2.5">
-				<p class="min-w-0 flex-1 text-text">{EVENT_LABELS[event]}</p>
+				<p class={["min-w-0 flex-1", on ? "text-text" : "text-text-muted"]}>
+					{EVENT_LABELS[event]}
+				</p>
 				<div class="w-field shrink-0" data-nav-primary>
 					<Select
 						label={EVENT_LABELS[event]}
+						disabled={!on}
 						value={choiceOf(event)}
 						options={optionsOf(event)}
 						onchange={(value) =>
