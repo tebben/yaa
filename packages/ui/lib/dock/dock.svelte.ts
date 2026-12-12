@@ -867,6 +867,7 @@ export const createDock = ({
 			// Expose each group's height as a CSS variable so wrapped tab strips
 			// cap their rows without `container-type: size` on `.dv-groupview`.
 			const groupHeights = new Map<string, { dispose(): void }>();
+			const panelMin = lengthOf(element, "--spacing-panel-min");
 			const setGroupHeight = (
 				group: DockviewApi["groups"][number],
 				height: number,
@@ -880,6 +881,8 @@ export const createDock = ({
 				// dockview's `hidden` still scrolls to what takes focus, which in
 				// a folded panel would push its content over its header.
 				group.element.style.overflow = "clip";
+				// No panel gets narrower than one whole tab.
+				group.api.setConstraints({ minimumWidth: panelMin });
 				setGroupHeight(group, group.api.height);
 				const dimensions = group.api.onDidDimensionsChange(({ height }) => {
 					setGroupHeight(group, height);
