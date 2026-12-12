@@ -113,6 +113,13 @@ export const createWorkbench = (core: CoreConnection) => {
 	});
 	const scenes = createScenes({
 		mount: (id, close) => plugins.mountScene(id, close),
+		save: (ids) => {
+			client
+				.request("scenes.saveOpen", { ids: [...ids] })
+				.catch((reason: unknown) =>
+					report(`Open scenes: ${errorMessage(reason)}`),
+				);
+		},
 	});
 	const overviewOnScreen = () =>
 		sections.activeId === "projects" && projects.view === "overview"
@@ -779,6 +786,18 @@ export const createWorkbench = (core: CoreConnection) => {
 	};
 	plugins.onManifestsChanged(syncPluginContributions);
 	plugins.manifests.catch(unreachable);
+	// The scenes open at quit open again, those whose plugin still has them.
+	Promise.all([plugins.manifests, client.request("scenes.getOpen", {})]).then(
+		([manifests, { ids }]) => {
+			const contributed = new Set(
+				manifests.flatMap(({ contributes }) =>
+					contributes.scenes.map(({ id }) => id),
+				),
+			);
+			for (const id of ids) if (contributed.has(id)) scenes.show(id);
+		},
+		unreachable,
+	);
 
 	const isHistoryButton = (button: number) => button === 3 || button === 4;
 	const handlePointerDown = (event: PointerEvent) => {

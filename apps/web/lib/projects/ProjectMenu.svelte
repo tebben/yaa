@@ -1,6 +1,5 @@
 <script lang="ts">
 import FolderPlus from "@lucide/svelte/icons/folder-plus";
-import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
 import Search from "@lucide/svelte/icons/search";
 import Server from "@lucide/svelte/icons/server";
 import type { RequestBadge } from "@yaa/contracts/change-requests";
@@ -33,11 +32,9 @@ let {
 	shortcuts: {
 		add: readonly string[] | undefined;
 		addSsh: readonly string[] | undefined;
-		newWorktree: readonly string[] | undefined;
 		search: readonly string[] | undefined;
 	};
 } = $props();
-const selected = $derived(projects.selected);
 </script>
 
 <div
@@ -55,13 +52,6 @@ const selected = $derived(projects.selected);
 			label="Add project over SSH"
 			shortcut={shortcuts.addSsh}
 			onclick={ssh.add}
-		/>
-		<IconButton
-			icon={GitBranchPlus}
-			label="New worktree"
-			shortcut={shortcuts.newWorktree}
-			disabled={selected === undefined}
-			onclick={() => selected && worktrees.create(selected.id)}
 		/>
 	</span>
 	{#if !projects.searchShown}

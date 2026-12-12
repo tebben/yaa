@@ -87,7 +87,7 @@ export const footAction = ({
 		case "finish":
 			return {
 				kind: "finish",
-				label: "Archive or delete worktree",
+				label: "Archive or delete",
 				hint:
 					stage.request === null
 						? undefined

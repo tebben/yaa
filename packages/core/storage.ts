@@ -61,6 +61,10 @@ export {
 	type ReviewStore,
 } from "./lib/storage/review-store.ts";
 export {
+	createSceneStore,
+	type SceneStore,
+} from "./lib/storage/scene-store.ts";
+export {
 	createSecretStore,
 	type SecretCipher,
 	type SecretStore,

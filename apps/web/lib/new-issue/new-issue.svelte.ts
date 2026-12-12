@@ -10,7 +10,7 @@ import {
 	type IssueVisibility,
 	issueTrackerProtocol,
 } from "@yaa/contracts/issue-tracker";
-import { readIssueDrafting, type UnsentIssue } from "@yaa/contracts/new-issue";
+import { readIssueDrafting } from "@yaa/contracts/new-issue";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type { ModelChoice } from "@yaa/contracts/settings";
 import { sourceControlProtocol } from "@yaa/contracts/source-control";
@@ -49,9 +49,6 @@ import {
 // long the toast of a created issue shows.
 const SETTLE_MS = 700;
 const TOAST_MS = 8000;
-// How long after an edit the unsent issue is kept, so a reload or a quit
-// with the form open loses at most this much.
-const KEEP_MS = 500;
 // A title shorter than this finds too much to be worth a search.
 const MIN_QUERY = 8;
 
@@ -96,7 +93,7 @@ type NewIssueOptions = {
 };
 
 // The New issue form (docs/spec/04-connectors.md, New issue): one at a time,
-// for one project, keeping each project's unsent issue when it closes.
+// for one project, empty each time it opens unless it is opened filled in.
 export const createNewIssue = ({
 	client,
 	connectors,
@@ -117,7 +114,7 @@ export const createNewIssue = ({
 	let note = $state<string | null>(null);
 	let quote = $state("");
 	// Where the code quoted since the form opened is on the host; undefined
-	// for a log, or a quote kept from before.
+	// for a log.
 	let quoteLink = $state.raw<QuoteLink>();
 	let labels = $state.raw<readonly string[]>([]);
 	let assignee = $state<string | null>(null);
@@ -142,7 +139,6 @@ export const createNewIssue = ({
 	let searches = 0;
 	let links = 0;
 	let settle: ReturnType<typeof setTimeout> | undefined;
-	let keeping: ReturnType<typeof setTimeout> | undefined;
 	let toastTimer: ReturnType<typeof setTimeout> | undefined;
 	const created = new Map<string, Set<(issue: CreatedIssue) => void>>();
 
@@ -180,36 +176,29 @@ export const createNewIssue = ({
 		return meta;
 	};
 
-	const reset = () => {
-		title = "";
-		body = "";
-		split = false;
-		note = null;
-		quote = "";
-		quoteLink = undefined;
+	// Empties what belongs to the project's tracker, keeping the text.
+	const resetTracked = () => {
 		labels = [];
 		assignee = null;
 		chosen = {};
 		fromLast = new Set();
 		similar = [];
 		drafting = undefined;
-		draftedBy = undefined;
 		needsModel = false;
 		failure = undefined;
-		preview = false;
 		fromDraft = undefined;
 	};
 
-	const restore = (unsent: UnsentIssue) => {
-		title = unsent.title;
-		body = unsent.body;
-		// A drafted issue stays apart, so Back to my note is there.
-		split = unsent.body !== "" || unsent.note !== null;
-		note = unsent.note;
-		draftedBy = unsent.draftedBy ?? undefined;
-		quote = unsent.quote;
-		labels = unsent.labels;
-		assignee = unsent.assignee;
+	const reset = () => {
+		resetTracked();
+		title = "";
+		body = "";
+		split = false;
+		note = null;
+		quote = "";
+		quoteLink = undefined;
+		draftedBy = undefined;
+		preview = false;
 	};
 
 	// The form as an agent's draft fills it: its labels, assignee and fields
@@ -231,17 +220,14 @@ export const createNewIssue = ({
 		const { quoted, draft } = from;
 		tracker = { kind: "finding" };
 		try {
-			const [{ unsent, remembered }, match, config] = await Promise.all([
+			const [{ remembered }, match, config] = await Promise.all([
 				client.request("newIssue.get", { project: id }),
 				connectors.issueTrackerFor(id),
 				connectors.projectConfig(id),
 			]);
 			if (!current()) return;
 			projectModel = readIssueDrafting(config.config).model;
-			if (draft !== undefined) {
-				fill(draft);
-				keepSoon();
-			} else if (unsent !== null) restore(unsent);
+			if (draft !== undefined) fill(draft);
 			if (quoted !== undefined) quoteFrom(id, quoted);
 			if (match === undefined) {
 				tracker = { kind: "none" };
@@ -250,7 +236,7 @@ export const createNewIssue = ({
 			const name = `${await connectorTitle(match.connector)} · ${match.repo.fullPath}`;
 			if (!current()) return;
 			tracker = { kind: "found", match, title: name };
-			const wanted = unsent?.fields ?? remembered?.fields ?? {};
+			const wanted = remembered?.fields ?? {};
 			const meta = await settledFields(match, (fields) =>
 				draft === undefined ? wanted : namedValues(fields, draft.fields),
 			);
@@ -259,14 +245,10 @@ export const createNewIssue = ({
 				chosen = namedValues(meta.fields, draft.fields);
 				labels = namedLabels(meta.labels, draft.labels);
 				assignee = namedPerson(meta.assignees, draft.assignee);
-				keepSoon();
 			} else {
-				const kept =
-					unsent === null
-						? rememberedValues(meta.fields, wanted)
-						: offeredValues(meta.fields, wanted);
+				const kept = rememberedValues(meta.fields, wanted);
 				chosen = kept;
-				if (unsent === null && remembered !== null) {
+				if (remembered !== null) {
 					labels = remembered.labels.filter((label) =>
 						meta.labels.includes(label),
 					);
@@ -288,34 +270,6 @@ export const createNewIssue = ({
 		}
 	};
 
-	const unsent = (): UnsentIssue | null =>
-		title.trim() === "" && body.trim() === "" && quote === ""
-			? null
-			: {
-					title,
-					body,
-					note,
-					draftedBy: draftedBy ?? null,
-					quote,
-					labels: [...labels],
-					assignee,
-					fields: chosen,
-				};
-
-	// Keeps what the form holds for its project: soon after each edit, and
-	// at once when it is put away.
-	const keep = () => {
-		clearTimeout(keeping);
-		if (project === undefined) return;
-		void client
-			.request("newIssue.keep", { project, unsent: unsent() })
-			.catch((reason: unknown) => report(errorMessage(reason)));
-	};
-	const keepSoon = () => {
-		clearTimeout(keeping);
-		keeping = setTimeout(keep, KEEP_MS);
-	};
-
 	// Quotes what a view selected in place of the quote there was. Code shows
 	// at once and gains its permalink when one is found; creating never waits
 	// for it.
@@ -325,7 +279,6 @@ export const createNewIssue = ({
 			if (link !== links || project !== id) return;
 			quoteLink = found;
 			quote = quoteMarkdown(quoted, found ?? { kind: "none" });
-			keepSoon();
 		};
 		if (quoted.kind === "log") {
 			show(undefined);
@@ -359,14 +312,18 @@ export const createNewIssue = ({
 		});
 	};
 
-	// Keeps what the form holds for its project and empties it.
-	const putAway = () => {
-		if (project === undefined) return;
-		keep();
+	// Answers nothing still under way for the form as it was.
+	const forget = () => {
 		clearTimeout(settle);
 		loads += 1;
 		drafts += 1;
 		links += 1;
+	};
+
+	// Closes the form and empties it; what it held is gone.
+	const putAway = () => {
+		if (project === undefined) return;
+		forget();
 		project = undefined;
 		reset();
 	};
@@ -426,7 +383,6 @@ export const createNewIssue = ({
 			split = true;
 			draftedBy = choice.model;
 			searchSoon();
-			keepSoon();
 		} catch (reason) {
 			if (draft === drafts) report(errorMessage(reason));
 		} finally {
@@ -585,14 +541,12 @@ export const createNewIssue = ({
 				title = text;
 			}
 			searchSoon();
-			keepSoon();
 		},
 		get body() {
 			return body;
 		},
 		set body(text: string) {
 			body = text;
-			keepSoon();
 		},
 		get split() {
 			return split;
@@ -613,7 +567,6 @@ export const createNewIssue = ({
 			note = null;
 			draftedBy = undefined;
 			searchSoon();
-			keepSoon();
 		},
 		get labels() {
 			return labels;
@@ -623,7 +576,6 @@ export const createNewIssue = ({
 				? labels.filter((one) => one !== label)
 				: [...labels, label];
 			fromLast = new Set([...fromLast].filter((key) => key !== "labels"));
-			keepSoon();
 		},
 		get assignee() {
 			return assignee;
@@ -631,7 +583,6 @@ export const createNewIssue = ({
 		set assignee(id: string | null) {
 			assignee = id;
 			fromLast = new Set([...fromLast].filter((key) => key !== "assignee"));
-			keepSoon();
 		},
 		get values() {
 			return values();
@@ -641,7 +592,6 @@ export const createNewIssue = ({
 		async setField(field: CreateField, value: CreateFieldValue) {
 			chosen = { ...chosen, [field.id]: value };
 			fromLast = new Set([...fromLast].filter((key) => key !== field.id));
-			keepSoon();
 			const at = found();
 			if (!field.rereads || at?.meta === undefined) return;
 			const load = ++loads;
@@ -665,7 +615,6 @@ export const createNewIssue = ({
 		linkInBody(key: string) {
 			body = linkRelated(body, key);
 			split = true;
-			keepSoon();
 		},
 		get markdown() {
 			return issueMarkdown({ title, body: issueBody(body, quote) });
@@ -682,7 +631,6 @@ export const createNewIssue = ({
 			links += 1;
 			quote = "";
 			quoteLink = undefined;
-			keepSoon();
 		},
 		get model() {
 			return model();
@@ -713,16 +661,12 @@ export const createNewIssue = ({
 		},
 		draft,
 		stopDraft,
-		// Esc: stops a draft, else closes the form keeping what it holds.
+		// Esc: stops a draft, else closes the form.
 		back() {
 			if (drafting !== undefined) stopDraft();
 			else putAway();
 		},
 		close: putAway,
-		discard() {
-			reset();
-			putAway();
-		},
 		get preview() {
 			return preview;
 		},
@@ -753,6 +697,15 @@ export const createNewIssue = ({
 			putAway();
 			project = id;
 			void load(id, quoted === undefined ? {} : { quoted });
+		},
+		// The form's project picker: the same text for another project, with
+		// that project's tracker and fields.
+		moveTo(id: string) {
+			if (project === undefined || project === id) return;
+			forget();
+			resetTracked();
+			project = id;
+			void load(id, {});
 		},
 		// Opens the form filled in with a chat's draft, in place of what it
 		// held; creating there decides the draft.

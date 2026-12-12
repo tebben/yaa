@@ -11,10 +11,6 @@ export const createNewIssueRequests = (
 	generate: Pick<GeneratedText, "issueDraft">,
 ): Pick<Handlers<CoreProtocol>, keyof typeof newIssueRequests> => ({
 	"newIssue.get": ({ project }) => store.get(project),
-	"newIssue.keep": ({ project, unsent }) => {
-		store.keep(project, unsent);
-		return {};
-	},
 	"newIssue.remember": ({ project, fields }) => {
 		store.remember(project, fields);
 		return {};

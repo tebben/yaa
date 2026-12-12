@@ -357,7 +357,7 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		if (request.state === "merged") {
 			return {
 				kind: "finish",
-				label: "Archive or delete worktree",
+				label: "Archive or delete",
 				blocked: undefined,
 			} as const;
 		}

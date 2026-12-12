@@ -7,51 +7,24 @@ import {
 	readGenerateOverride,
 } from "./lib/generate-override.ts";
 
-// What the form's fields hold besides the text: chosen labels, the
-// assignee's id and the tracker's own fields by id.
-const formFields = {
+// The field values a project's last created issue used, offered "as last
+// time" on the next one: chosen labels, the assignee's id and the tracker's
+// own fields by id.
+export const rememberedFields = z.object({
 	labels: z.array(z.string()).default([]),
 	assignee: z.string().nullable().default(null),
 	fields: createFieldValues.default({}),
-};
-
-// A project's unsent issue, restored when the form opens again. `note` is
-// what the user typed before a model drafted, for Back to my note, and
-// `draftedBy` that model; `quote` is the selection or log the form was
-// opened with.
-export const unsentIssue = z.object({
-	title: z.string(),
-	body: z.string(),
-	note: z.string().nullable().default(null),
-	draftedBy: z.string().nullable().default(null),
-	quote: z.string().default(""),
-	...formFields,
 });
-export type UnsentIssue = z.infer<typeof unsentIssue>;
-
-// The field values a project's last created issue used, offered "as last
-// time" on the next one.
-export const rememberedFields = z.object(formFields);
 export type RememberedFields = z.infer<typeof rememberedFields>;
 
 // An open issue of the tracker like the one being written.
 export const similarIssue = z.object({ key: z.string(), title: z.string() });
 
 export const newIssueRequests = {
-	// The project's unsent issue and remembered fields, each null when it has
-	// none.
+	// The project's remembered fields, null when it has none.
 	"newIssue.get": {
 		params: z.object({ project: z.string() }),
-		result: z.object({
-			unsent: unsentIssue.nullable(),
-			remembered: rememberedFields.nullable(),
-		}),
-	},
-	// Keeps the project's unsent issue in place of the one before; null
-	// discards it.
-	"newIssue.keep": {
-		params: z.object({ project: z.string(), unsent: unsentIssue.nullable() }),
-		result: z.object({}),
+		result: z.object({ remembered: rememberedFields.nullable() }),
 	},
 	// Keeps the fields of an issue just created for the next one.
 	"newIssue.remember": {

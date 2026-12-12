@@ -5,9 +5,9 @@ import Arena from "./games/Arena.svelte";
 import { createMascot } from "./mascot.svelte.ts";
 import Speech from "./Speech.svelte";
 
-// Yap over the window: the decorations on the panels, its light, its pixels and bloom, what takes the
-// pointer and keys, its hearts while played, what it says, and its games. A scene's context is fixed
-// while it is open.
+// Yap over the window: the decorations on the panels while played, its light, its pixels and
+// bloom, what takes the pointer and keys, its hearts while played, what it says, and its games. A
+// scene's context is fixed while it is open.
 let { scene }: SceneProps = $props();
 
 const mascot = createMascot(untrack(() => scene));

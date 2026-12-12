@@ -4,7 +4,7 @@
 // until focus leaves it, and its hearts and special show in the corner
 // meanwhile; a drag picks Yap up and a release throws it. While playing, 1,
 // 2 and 3 change the form, and G, or the games command, opens Yap's games
-// over the window. What fits the form grows on the panels' tops.
+// over the window. While played, what fits the form grows on the panels' tops.
 import type { SceneContext, SceneSurfaces } from "@yaa/plugin-api/ui";
 import type { Attachment } from "svelte/attachments";
 import { NO_INPUT } from "./controller.ts";
@@ -83,7 +83,7 @@ export const createMascot = (scene: SceneContext) => {
 	let shake = $state("");
 	let controlled = $state(false);
 	let games = $state(false);
-	let decorated = $state(false);
+	let decorationsOn = $state(false);
 	// Where the keys go when the games close: back to playing Yap, or to
 	// what had focus.
 	let afterGames: HTMLElement | "yap" | undefined;
@@ -316,7 +316,7 @@ export const createMascot = (scene: SceneContext) => {
 		}),
 		scene.settings.watch((values) => {
 			settings = readSettings(values);
-			decorated = settings.decorations;
+			decorationsOn = settings.decorations;
 			renderer?.setBrightness(settings.glow);
 			fit();
 			// A theme change shows in the variables once the page has restyled.
@@ -353,7 +353,7 @@ export const createMascot = (scene: SceneContext) => {
 			return games;
 		},
 		get decorated() {
-			return decorated;
+			return controlled && decorationsOn;
 		},
 		closeGames,
 		sprite: ((element) => {
@@ -364,7 +364,7 @@ export const createMascot = (scene: SceneContext) => {
 			light = element;
 			start();
 		}) satisfies Attachment<HTMLCanvasElement>,
-		// What grows on the panels in Yap's form, while the setting is on.
+		// What grows on the panels in Yap's form, while played and the setting is on.
 		decor: ((element) => {
 			decorations = createDecorations(element);
 			decorations.resize(window.innerWidth, window.innerHeight, unit);

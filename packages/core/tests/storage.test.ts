@@ -14,6 +14,7 @@ import {
 	createPluginProjectStore,
 	createPluginStore,
 	createProjectConnectorStore,
+	createSceneStore,
 	createSecretStore,
 	createUsageStore,
 	createViewStore,
@@ -31,6 +32,18 @@ const tables = (db: DatabaseSync) =>
 		)
 		.all()
 		.map((row) => row["name"]);
+
+describe("open scenes", () => {
+	it("restores the saved scenes from app state in a new store", () => {
+		const db = openDatabase(":memory:");
+		const scenes = createSceneStore(db);
+		expect(scenes.getOpen()).toEqual([]);
+		scenes.saveOpen(["mascot"]);
+		expect(createSceneStore(db).getOpen()).toEqual(["mascot"]);
+		scenes.saveOpen([]);
+		expect(createSceneStore(db).getOpen()).toEqual([]);
+	});
+});
 
 describe("menu width", () => {
 	it("restores the saved width from app state in a new store", () => {
@@ -476,48 +489,26 @@ describe("project connector store", () => {
 });
 
 describe("new issue store", () => {
-	it("keeps one unsent issue and the remembered fields per project, until the project goes", () => {
+	it("keeps the remembered fields per project, until the project goes", () => {
 		const db = openDatabase(":memory:");
 		db.exec("INSERT INTO projects VALUES ('p', '/r', 'r', 'main', 0, NULL)");
 		const store = createNewIssueStore(db);
-		expect(store.get("p")).toEqual({ unsent: null, remembered: null });
-		store.keep("p", {
-			title: "Crash",
-			body: "## Problem",
-			note: "it crashes",
-			draftedBy: "fake-large",
-			quote: "",
-			labels: ["bug"],
-			assignee: null,
-			fields: { issuetype: "10003" },
-		});
+		expect(store.get("p")).toEqual({ remembered: null });
 		store.remember("p", {
 			labels: ["ui"],
 			assignee: "ana",
 			fields: { project: "APP" },
 		});
-		expect(store.get("p")).toEqual({
-			unsent: {
-				title: "Crash",
-				body: "## Problem",
-				note: "it crashes",
-				draftedBy: "fake-large",
-				quote: "",
-				labels: ["bug"],
-				assignee: null,
-				fields: { issuetype: "10003" },
-			},
-			remembered: {
-				labels: ["ui"],
-				assignee: "ana",
-				fields: { project: "APP" },
-			},
+		store.remember("p", {
+			labels: ["bug"],
+			assignee: null,
+			fields: {},
 		});
-		store.keep("p", null);
-		expect(store.get("p").unsent).toBeNull();
-		expect(store.get("p").remembered?.assignee).toBe("ana");
+		expect(store.get("p")).toEqual({
+			remembered: { labels: ["bug"], assignee: null, fields: {} },
+		});
 		db.exec("DELETE FROM projects WHERE id = 'p'");
-		expect(store.get("p")).toEqual({ unsent: null, remembered: null });
+		expect(store.get("p")).toEqual({ remembered: null });
 	});
 });
 

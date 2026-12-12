@@ -124,7 +124,6 @@ const sectionShortcut = (section: SectionItem) =>
 								shortcuts={{
 									add: shortcut("project.add"),
 									addSsh: shortcut("project.addSsh"),
-									newWorktree: shortcut("worktree.new"),
 									search: shortcut("menu.search"),
 								}}
 							/>

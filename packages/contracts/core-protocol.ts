@@ -104,6 +104,15 @@ export const coreProtocol = defineProtocol({
 			params: z.object({ width: menuWidth }),
 			result: z.object({}),
 		},
+		// The scenes open over the window, by id, to open again at start.
+		"scenes.getOpen": {
+			params: z.object({}),
+			result: z.object({ ids: z.array(z.string()) }),
+		},
+		"scenes.saveOpen": {
+			params: z.object({ ids: z.array(z.string()) }),
+			result: z.object({}),
+		},
 		// The system's folder picker, shown by Electron main: the folder
 		// chosen, or null when cancelled.
 		"dialog.pickFolder": {

@@ -1,6 +1,7 @@
 // Draws what grows on the panels' tops in Yap's form, on a canvas of art
-// pixels the page scales up. When Yap changes form the decorations grow out
-// from where it is, and a slam on a panel makes what lies there hop.
+// pixels the page scales up. When the player takes Yap or changes its form the
+// decorations grow out from where it is, and a slam makes what lies on a panel
+// hop.
 import {
 	DECOR_INSET,
 	decorate,
