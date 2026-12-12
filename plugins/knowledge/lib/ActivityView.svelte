@@ -1,51 +1,50 @@
 <script lang="ts">
+import Group from "./Group.svelte";
 import JobRow from "./JobRow.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
-import ViewHead from "./ViewHead.svelte";
+import Page from "./Page.svelte";
 
-// The processing queue by stage, then what failed, with its error and a retry.
+// The processing queue by stage, then what runs and what failed, with its
+// error and a retry.
 let { knowledge }: { knowledge: Knowledge } = $props();
 
 const stages = $derived(Object.entries(knowledge.activity.stages));
 </script>
 
-<ViewHead title="Activity" detail={knowledge.busy ? "Processing" : "Idle"} />
-<div class="activity">
+<Page
+	title="Activity"
+	description={knowledge.busy
+		? "Processing documents in the background."
+		: "Idle: every document is processed."}
+>
 	<div class="stages">
 		{#each stages as [stage, waiting] (stage)}
 			<div class="tile">
 				<span class="name">{stage}</span><span class="number">{waiting}</span>
 			</div>
 		{/each}
-		<div class="tile">
+		<div class="tile" class:failed={knowledge.activity.failed.length > 0}>
 			<span class="name">failed</span
 			><span class="number">{knowledge.activity.failed.length}</span>
 		</div>
 	</div>
 	{#if knowledge.activity.running.length > 0}
-		<h3 class="heading">Running</h3>
-		{#each knowledge.activity.running as entry (entry.document)}
-			<JobRow {knowledge} {entry} failed={false} />
-		{/each}
+		<Group title="Running">
+			{#each knowledge.activity.running as entry (entry.document)}
+				<JobRow {knowledge} {entry} failed={false} />
+			{/each}
+		</Group>
 	{/if}
-	<h3 class="heading">Failed</h3>
-	{#each knowledge.activity.failed as entry (entry.document)}
-		<JobRow {knowledge} {entry} failed />
-	{:else}
-		<p class="empty">Nothing failed.</p>
-	{/each}
-</div>
+	{#if knowledge.activity.failed.length > 0}
+		<Group title="Failed">
+			{#each knowledge.activity.failed as entry (entry.document)}
+				<JobRow {knowledge} {entry} failed />
+			{/each}
+		</Group>
+	{/if}
+</Page>
 
 <style>
-.activity {
-	flex: 1;
-	width: 100%;
-	max-width: var(--spacing-reading);
-	min-height: 0;
-	margin: 0 auto;
-	padding: var(--spacing-4);
-	overflow-y: auto;
-}
 .stages {
 	display: grid;
 	grid-template-columns: repeat(
@@ -58,32 +57,20 @@ const stages = $derived(Object.entries(knowledge.activity.stages));
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-1);
-	padding: var(--spacing-2_5) var(--spacing-3);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-control);
+	padding: var(--spacing-2_5) var(--spacing-3_5);
+	border-radius: var(--radius-panel);
 	background: var(--color-menu);
 }
 .name {
 	color: var(--color-text-muted);
-	font-size: var(--text-2xs);
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
+	font-size: var(--text-xs);
+	text-transform: capitalize;
 }
 .number {
 	font-size: var(--text-title);
 	font-variant-numeric: tabular-nums;
 }
-.heading {
-	margin: var(--spacing-4) 0 var(--spacing-1);
-	color: var(--color-text-muted);
-	font-size: var(--text-2xs);
-	font-weight: var(--font-weight-medium);
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-}
-.empty {
-	margin: var(--spacing-1) 0;
-	color: var(--color-text-muted);
-	font-size: var(--text-sm);
+.failed .number {
+	color: var(--color-state-error);
 }
 </style>

@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { DocumentContent } from "@yaa/contracts/kb";
-import { byteSize } from "../format.ts";
+import { homePath, lastPart } from "../format.ts";
 
 // Where a document came from, and what processing it went through.
 let { content }: { content: DocumentContent } = $props();
@@ -10,11 +10,13 @@ const document = $derived(content.document);
 
 <dl class="facts">
 	<dt>File</dt>
-	<dd class="mono">{document.sourceUri?.split("/").at(-1) ?? "pasted"}</dd>
-	<dt>Kind</dt>
-	<dd>
-		{document.kind}{document.pages === null ? "" : ` · ${document.pages} pages`}
-		· {byteSize(document.bytes)}
+	<dd
+		class="mono"
+		title={document.sourceUri === null
+			? undefined
+			: homePath(document.sourceUri)}
+	>
+		{document.sourceUri === null ? "pasted" : lastPart(document.sourceUri)}
 	</dd>
 	{#if document.author !== null}
 		<dt>Author</dt>
@@ -33,8 +35,8 @@ const document = $derived(content.document);
 	{#each content.history as step, index (index)}
 		<div class="step">
 			<span class="stage">{step.stage}</span
-			><span class="note">{step.note}</span
-			><span class="ms">{Math.round(step.ms)} ms</span>
+			><span class="ms">{Math.round(step.ms)} ms</span
+			><span class="note">{step.note}</span>
 		</div>
 	{/each}
 	{#if document.error !== null}
@@ -67,17 +69,22 @@ dd {
 .history {
 	display: flex;
 	flex-direction: column;
-	gap: var(--spacing-1);
+	gap: var(--spacing-1_5);
 }
 .step {
 	display: grid;
-	grid-template-columns: var(--spacing-short-field) 1fr auto;
-	gap: var(--spacing-2);
+	grid-template-columns: 1fr auto;
+	column-gap: var(--spacing-2);
 	color: var(--color-text-soft);
 	font-size: var(--text-xs);
 }
 .stage {
 	color: var(--color-text);
+	text-transform: capitalize;
+}
+.note {
+	grid-row: 2;
+	color: var(--color-text-muted);
 }
 .ms {
 	color: var(--color-text-muted);

@@ -87,14 +87,14 @@ Lands in: Knowledge base track, K1 at a basic level, completed in K2.
 
 A section in the left rail (`01-ui-layout-theming.md`), from the built-in `knowledge` plugin over the plugin API's `kb` namespace, where the user sees and controls everything in the KB. It follows `docs/design/ui.md` and is built after a mockup in `docs/design/mockups/`.
 
-The look follows `docs/design/mockups/Knowledge.png`, layout B ("Reading room"): one column of evidence in dense cards, each a one-line head (icon, title, where it is from, date) over its text cut to two lines; the selected card shows the whole passage with its neighbours dimmed.
+Each view is a page laid out as Settings lays one out: a title with one line under it and the view's actions beside it, then titled groups on quiet cards. Search results follow `docs/design/mockups/Knowledge.png`, layout B ("Reading room"): one column of evidence in dense cards, each a one-line head (icon, title, where it is from, date) over its text cut to two lines; the selected card shows the whole passage with its neighbours dimmed.
 
-- **Drawer:** Search, Facts, Inbox with its count, Activity, Spaces (each with its document count and a lock when local only) and Sources. Models joins in K2.
+- **Drawer:** Search, Facts, Inbox with its count, Activity, Spaces (each with its document count and a lock when local only) and Sources (each folder with its space, which it opens). Models joins in K2.
 - **Search:** the query (`/` focuses it), chips for the spaces to search, then facts, then passages, each with highlighted terms, space, page and heading path. Up and Down move through the results, also from the search field; Enter opens one. A toggle shows each result's keyword rank, vector rank and fused score (K2).
-- **Facts:** the active facts by space, and the open one edited beside them: title, Markdown body, space, review date, the projects, paths and keywords it applies to, and tags. `n` adds one.
-- **Inbox:** facts agents proposed with `kb_remember`, to accept, edit or dismiss.
-- **Space:** its documents with type, title, source, date and tags, newest first; for Work, which projects' agents may read it. Filter chips and a virtual list come in K2.
-- **Document:** its extracted content with page marks, and its details (title, date, tags, space) edited in place, saved when a field is left; where it came from and its processing history. A title the user sets is kept when the document is extracted again. The original beside it at the same page and a chunks tab come in K2.
+- **Facts:** the active facts grouped by space, each with its first line, what it applies to and its review date. A fact opens for editing in its place: title, Markdown body, space, review date, the projects, paths and keywords it applies to, and tags; Ctrl Enter saves and Escape cancels. `n` adds one at the top.
+- **Inbox:** facts agents proposed with `kb_remember`, to accept, edit in place or dismiss.
+- **Space:** who reads it (for Work, a switch per project whose agents may), the folders that feed it (read again, or stop following and keep the documents), and its documents with type, title, source file, date and tags, newest first. Filter chips and a virtual list come in K2.
+- **Document:** its extracted content with page marks and tables drawn as tables, and its details (title, date, tags, space) edited in place, saved when a field is left; where it came from and its processing history. A title the user sets is kept when the document is extracted again. The original beside it at the same page and a chunks tab come in K2.
 - **Ingest by hand:** drop files on a space, add files or a folder (once or kept in sync) from the space's header, paste text as a document, or add a fact from the palette or a key.
 - **Actions:** run a failed document again, delete a document or fact (`Shift+D`), back from a document (`Backspace`). A blob goes once no document uses it. The context menu comes in K2.
 - **Activity:** the job queue by stage, what is running, and failed jobs with their error and a retry.

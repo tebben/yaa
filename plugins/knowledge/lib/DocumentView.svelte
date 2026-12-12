@@ -1,25 +1,35 @@
 <script lang="ts">
 import { ArrowLeft, RotateCcw, Trash } from "@lucide/svelte";
 import { IconButton } from "@yaa/ui";
+import { byteSize } from "../format.ts";
 import Blocks from "./Blocks.svelte";
 import DocumentDetails from "./DocumentDetails.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
+import Page from "./Page.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
-import ViewHead from "./ViewHead.svelte";
 
 // A document opened from a search or a space: its text as extracted, and its
 // details beside it.
 let { knowledge, keys }: { knowledge: Knowledge; keys: SectionKeys } = $props();
 
 const content = $derived(knowledge.open);
+const description = $derived(
+	content === undefined
+		? ""
+		: [
+				knowledge.spaceName(content.document.space),
+				content.document.kind.toUpperCase(),
+				content.document.pages === null
+					? ""
+					: `${content.document.pages} pages`,
+				byteSize(content.document.bytes),
+			]
+				.filter((part) => part !== "")
+				.join(" · "),
+);
 </script>
 
-<ViewHead
-	title={content?.document.title ?? "Document"}
-	detail={content === undefined
-		? ""
-		: knowledge.spaceName(content.document.space)}
->
+<Page title={content?.document.title ?? "Document"} {description} wide>
 	{#snippet actions()}
 		<IconButton
 			icon={ArrowLeft}
@@ -43,30 +53,25 @@ const content = $derived(knowledge.open);
 			/>
 		{/if}
 	{/snippet}
-</ViewHead>
-{#if content !== undefined}
-	<div class="document">
-		<article class="reader"><Blocks blocks={content.blocks} /></article>
-		{#key content.document.id}
-			<DocumentDetails {knowledge} {content} />
-		{/key}
-	</div>
-{/if}
+	{#if content !== undefined}
+		<div class="document">
+			<article class="reader"><Blocks blocks={content.blocks} /></article>
+			{#key content.document.id}
+				<DocumentDetails {knowledge} {content} />
+			{/key}
+		</div>
+	{/if}
+</Page>
 
 <style>
 .document {
 	display: grid;
-	flex: 1;
-	grid-template-columns: 1fr var(--spacing-menu);
-	min-height: 0;
+	grid-template-columns: minmax(0, 1fr) var(--spacing-field);
+	align-items: start;
+	gap: var(--spacing-4);
 }
 .reader {
-	min-height: 0;
-	padding: var(--spacing-4) var(--spacing-4) var(--spacing-4) var(--spacing-4_5);
-	overflow-y: auto;
-}
-.reader > :global(*) {
-	max-width: var(--spacing-reading);
-	margin: 0 auto;
+	min-width: 0;
+	padding: var(--spacing-1) var(--spacing-1) var(--spacing-4);
 }
 </style>

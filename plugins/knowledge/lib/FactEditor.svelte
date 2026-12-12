@@ -1,17 +1,17 @@
 <script lang="ts">
-import { Trash } from "@lucide/svelte";
 import { FACT_MAX_LENGTH, type Fact } from "@yaa/contracts/kb";
-import { Button, IconButton, Select, TextArea, TextField } from "@yaa/ui";
+import { Select, TextArea, TextField } from "@yaa/ui";
 import { untrack } from "svelte";
+import FactActions from "./FactActions.svelte";
 import FactTargets from "./FactTargets.svelte";
 import Field from "./Field.svelte";
 import { createFactDraft } from "./fact-draft.svelte.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import type { SectionKeys } from "./section-keys.svelte.ts";
-import ViewHead from "./ViewHead.svelte";
 
 // A fact, edited in place: its words, its space, when to review it and what
-// it applies to. A new one starts in Work.
+// it applies to. A new one starts in Work. In its title or text, Ctrl Enter
+// saves and Escape cancels.
 let {
 	knowledge,
 	keys,
@@ -30,26 +30,12 @@ const { fields } = draft;
 		void draft.save();
 	}}
 >
-	<ViewHead title={fact === undefined ? "New fact" : fact.title}>
-		{#snippet actions()}
-			{#if fact !== undefined}
-				<IconButton
-					icon={Trash}
-					label="Delete the fact"
-					shortcut={keys.keys("knowledge.delete")}
-					onclick={() => {
-						void knowledge.deleteFact(fact.id);
-						knowledge.edit(undefined);
-					}}
-				/>
-			{/if}
-		{/snippet}
-	</ViewHead>
 	<div class="fields">
 		<Field label="Title"
 			><TextField
 				bind:value={fields.title}
 				aria-label="Title"
+				onkeydown={draft.keys}
 				{@attach keys.factTitle}
 			/></Field
 		>
@@ -60,6 +46,7 @@ const { fields } = draft;
 			<TextArea
 				bind:value={fields.body}
 				aria-label="Fact"
+				onkeydown={draft.keys}
 				placeholder="What an agent must know, in Markdown."
 			/>
 		</Field>
@@ -103,28 +90,17 @@ const { fields } = draft;
 		{#if draft.problem !== undefined}
 			<p class="problem" role="alert">{draft.problem}</p>
 		{/if}
-		<div class="buttons">
-			<Button type="submit" variant="primary"
-				>{fact === undefined ? "Add fact" : "Save"}</Button
-			>
-			<Button onclick={() => knowledge.edit(undefined)}>Cancel</Button>
-		</div>
+		<FactActions {knowledge} {keys} {fact} />
 	</div>
 </form>
 
 <style>
-.editor {
-	display: flex;
-	flex-direction: column;
-	min-height: 0;
-	height: 100%;
-}
 .fields {
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-3);
-	padding: var(--spacing-4);
-	overflow-y: auto;
+	padding: var(--spacing-3_5) var(--spacing-3_5) var(--spacing-3);
+	background: var(--color-raised);
 }
 .pair {
 	display: grid;
@@ -139,9 +115,5 @@ const { fields } = draft;
 }
 .problem {
 	color: var(--color-state-error);
-}
-.buttons {
-	display: flex;
-	gap: var(--spacing-2);
 }
 </style>

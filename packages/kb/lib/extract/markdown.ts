@@ -5,6 +5,8 @@ const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const FENCE = /^\s*(```|~~~)/;
 const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s+/;
 const TABLE_ROW = /^\s*\|/;
+// A table's line under its header row, such as `|---|:--:|`.
+const TABLE_RULE = /^\s*\|?[\s:|-]+\|?\s*$/;
 const FRONT_TITLE = /^title:\s*["']?(.*?)["']?\s*$/m;
 
 // Markdown by its lines: ATX headings, fenced code, tables, lists and
@@ -21,7 +23,8 @@ export const extractMarkdown = (source: string): Extracted => {
 	let run: { type: Block["type"]; lines: string[] } | undefined;
 	const flush = () => {
 		if (run !== undefined && run.lines.join("").trim() !== "") {
-			blocks.push(block(run.type, run.lines.join("\n").trim()));
+			const lines = run.type === "table" ? tableRows(run.lines) : run.lines;
+			blocks.push(block(run.type, lines.join("\n").trim()));
 		}
 		run = undefined;
 	};
@@ -66,3 +69,18 @@ export const extractMarkdown = (source: string): Extracted => {
 	title ??= blocks.find((b) => b.type === "heading")?.text ?? null;
 	return { blocks, title, pages: null, author: null, date: null };
 };
+
+// A table's rows as HTML's are kept: cells joined by " | ", without the outer
+// pipes or the rule under the header.
+const tableRows = (lines: readonly string[]): string[] =>
+	lines
+		.filter((line) => !TABLE_RULE.test(line))
+		.map((line) =>
+			line
+				.trim()
+				.replace(/^\|/, "")
+				.replace(/\|$/, "")
+				.split("|")
+				.map((cell) => cell.trim())
+				.join(" | "),
+		);

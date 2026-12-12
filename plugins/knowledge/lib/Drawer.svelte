@@ -11,6 +11,7 @@ import {
 	Search,
 } from "@lucide/svelte";
 import { IconButton } from "@yaa/ui";
+import { homePath, lastPart } from "../format.ts";
 import DrawerRow from "./DrawerRow.svelte";
 import type { Knowledge, Place } from "./knowledge.svelte.ts";
 import { spaceIcon } from "./space-icon.ts";
@@ -22,8 +23,6 @@ const at = (place: Place) =>
 	(place.kind !== "space" ||
 		(knowledge.place.kind === "space" &&
 			knowledge.place.space === place.space));
-const home = (path: string) =>
-	path.replace(/^\/home\/[^/]+|^\/Users\/[^/]+/, "~");
 </script>
 
 <div class="head">Knowledge</div>
@@ -83,10 +82,10 @@ const home = (path: string) =>
 	{#each knowledge.sources as source (source.id)}
 		<DrawerRow
 			icon={source.mode === "watch" ? FolderSync : Folder}
-			label={home(source.path)}
-			detail={source.mode}
-			mono
-			title={source.path}
+			label={lastPart(source.path)}
+			detail={knowledge.spaceName(source.space)}
+			title={homePath(source.path)}
+			onclick={() => knowledge.go({ kind: "space", space: source.space })}
 		/>
 	{:else}
 		<p class="empty">No folders yet. Add one to keep it in sync.</p>
@@ -99,48 +98,48 @@ const home = (path: string) =>
 {/if}
 
 <style>
-.head {
+.head,
+.heading {
 	display: flex;
 	flex: none;
 	align-items: center;
+	color: var(--color-text-muted);
+	font-size: var(--text-2xs);
+	font-weight: var(--font-weight-semibold);
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+.head {
 	height: var(--spacing-panel-header);
 	padding: 0 var(--spacing-3);
-	border-bottom: 1px solid var(--color-border);
-	font-weight: var(--font-weight-medium);
+	border-bottom: 1px solid
+		color-mix(in srgb, var(--color-border) 75%, transparent);
+}
+.heading {
+	justify-content: space-between;
+	height: var(--spacing-control);
+	margin-top: var(--spacing-2_5);
+	padding: 0 var(--spacing-1_5) 0 var(--spacing-3);
 }
 .list {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
 	min-height: 0;
-	padding: var(--spacing-2) 0;
+	padding: var(--spacing-1) 0 var(--spacing-2);
 	overflow: hidden auto;
-}
-.heading {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	height: var(--spacing-control);
-	margin-top: var(--spacing-3);
-	padding: 0 var(--spacing-1_5) 0 var(--spacing-3);
-	color: var(--color-text-muted);
-	font-size: var(--text-2xs);
-	font-weight: var(--font-weight-medium);
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
 }
 .empty,
 .foot {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-1_5);
 	margin: 0;
 	padding: var(--spacing-1) var(--spacing-3);
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
 }
 .foot {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: var(--spacing-1_5);
 	padding: var(--spacing-2) var(--spacing-3);
 	border-top: 1px solid var(--color-border);
 }

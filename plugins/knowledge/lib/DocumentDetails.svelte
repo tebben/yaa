@@ -61,11 +61,13 @@ const { fields, saveTitle, saveDate, saveTags } = untrack(() =>
 
 <style>
 .details {
+	position: sticky;
+	top: 0;
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-3);
-	padding: var(--spacing-4);
-	overflow-y: auto;
-	border-left: 1px solid var(--color-border);
+	padding: var(--spacing-3_5);
+	border-radius: var(--radius-panel);
+	background: var(--color-menu);
 }
 </style>

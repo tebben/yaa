@@ -26,7 +26,7 @@ let {
 	gap: var(--spacing-1);
 	height: var(--spacing-5);
 	padding: 0 var(--spacing-2);
-	border: 1px solid var(--color-border);
+	border: 1px solid var(--color-border-strong);
 	border-radius: var(--radius-control);
 	color: var(--color-text-soft);
 	font-size: var(--text-xs);

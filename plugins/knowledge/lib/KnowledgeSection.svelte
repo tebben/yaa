@@ -28,7 +28,7 @@ onDestroy(knowledge.dispose);
 	{:else if knowledge.place.kind === "facts"}
 		<FactsView {knowledge} {keys} />
 	{:else if knowledge.place.kind === "inbox"}
-		<InboxView {knowledge} />
+		<InboxView {knowledge} {keys} />
 	{:else if knowledge.place.kind === "activity"}
 		<ActivityView {knowledge} />
 	{:else if knowledge.place.kind === "space"}

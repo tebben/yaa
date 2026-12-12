@@ -42,7 +42,9 @@ let {
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-2_5);
-	min-height: var(--spacing-control);
+	min-height: var(--spacing-row);
+	padding: var(--spacing-1_5) var(--spacing-2) var(--spacing-1_5)
+		var(--spacing-3_5);
 	font-size: var(--text-sm);
 }
 .failed,

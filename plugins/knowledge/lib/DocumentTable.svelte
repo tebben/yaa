@@ -1,7 +1,7 @@
 <script lang="ts">
 import { CircleX, LoaderCircle } from "@lucide/svelte";
 import type { KbDocument } from "@yaa/contracts/kb";
-import { shortDate } from "../format.ts";
+import { homePath, lastPart, shortDate } from "../format.ts";
 import { kindIcon } from "./kind-icon.ts";
 
 // A space's documents, newest first: open one to read and edit it.
@@ -9,49 +9,49 @@ let {
 	documents,
 	onopen,
 }: { documents: readonly KbDocument[]; onopen(id: number): void } = $props();
-
-const home = (path: string) =>
-	path.replace(/^\/home\/[^/]+|^\/Users\/[^/]+/, "~");
-const where = (document: KbDocument) =>
-	document.sourceUri === null
-		? "pasted"
-		: home(document.sourceUri.replace(/^file:\/\//, ""));
 </script>
 
-<div class="table">
-	{#each documents as document (document.id)}
-		{@const Kind = kindIcon(document.kind)}
-		<button
-			type="button"
-			class="yaa-row row"
-			onclick={() => onopen(document.id)}
+{#if documents.length > 0}
+	<div class="row head" aria-hidden="true">
+		<span></span><span>Title</span><span>Source</span><span>Date</span
+		><span>Tags</span><span></span>
+	</div>
+{/if}
+{#each documents as document (document.id)}
+	{@const Kind = kindIcon(document.kind)}
+	<button type="button" class="yaa-row row" onclick={() => onopen(document.id)}>
+		<span class="icon"><Kind size={14} /></span>
+		<span class="title">{document.title}</span>
+		<span
+			class="where"
+			title={document.sourceUri === null
+				? undefined
+				: homePath(document.sourceUri)}
 		>
-			<Kind size={14} />
-			<span class="title">{document.title}</span>
-			<span class="where" title={where(document)}>{where(document)}</span>
-			<span class="date"
-				>{shortDate(document.date ?? document.addedAt, Date.now())}</span
-			>
-			<span class="tags"
-				>{#each document.tags as tag (tag)}
-					<span class="tag">{tag}</span>
-				{/each}</span
-			>
-			<span class="status">
-				{#if document.status === "processing"}
-					<LoaderCircle size={14} aria-label="processing" />
-				{/if}
-				{#if document.status === "failed"}
-					<CircleX size={14} class="failed" aria-label="failed" />
-				{/if}
-			</span>
-		</button>
-	{:else}
-		<p class="empty">
-			No documents yet. Drop files here, or add files or a folder above.
-		</p>
-	{/each}
-</div>
+			{document.sourceUri === null ? "pasted" : lastPart(document.sourceUri)}
+		</span>
+		<span class="date"
+			>{shortDate(document.date ?? document.addedAt, Date.now())}</span
+		>
+		<span class="tags"
+			>{#each document.tags as tag (tag)}
+				<span class="tag">{tag}</span>
+			{/each}</span
+		>
+		<span class="status">
+			{#if document.status === "processing"}
+				<LoaderCircle size={14} aria-label="processing" />
+			{/if}
+			{#if document.status === "failed"}
+				<span class="failed"><CircleX size={14} aria-label="failed" /></span>
+			{/if}
+		</span>
+	</button>
+{:else}
+	<p class="empty">
+		No documents yet. Drop files here, or add files or a folder above.
+	</p>
+{/each}
 
 <style>
 .row {
@@ -62,11 +62,17 @@ const where = (document: KbDocument) =>
 	align-items: center;
 	gap: var(--spacing-2_5);
 	width: 100%;
-	height: var(--spacing-control);
-	padding: 0 var(--spacing-4);
+	min-height: var(--spacing-row);
+	padding: var(--spacing-1_5) var(--spacing-3_5);
 	color: var(--color-text-muted);
 	font-size: var(--text-sm);
 	text-align: left;
+}
+.head {
+	font-size: var(--text-xs);
+}
+.icon {
+	display: flex;
 }
 .title {
 	overflow: hidden;
@@ -96,11 +102,13 @@ const where = (document: KbDocument) =>
 	background: var(--color-raised);
 	font-size: var(--text-2xs);
 }
-.status :global(.failed) {
+.failed {
+	display: flex;
 	color: var(--color-state-error);
 }
 .empty {
-	margin: var(--spacing-3) var(--spacing-4);
+	margin: 0;
+	padding: var(--spacing-3) var(--spacing-3_5);
 	color: var(--color-text-muted);
 	font-size: var(--text-sm);
 }

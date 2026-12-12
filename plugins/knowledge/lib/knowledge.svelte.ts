@@ -160,6 +160,7 @@ export const createKnowledge = (section: SectionContext) => {
 	const go = (next: Place) => {
 		place = next;
 		open = undefined;
+		editing = undefined;
 		void loadPlace();
 	};
 

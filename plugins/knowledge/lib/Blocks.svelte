@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Block } from "@yaa/contracts/kb";
+import { tableCells } from "../format.ts";
 
 // A document as the knowledge base keeps it: its blocks by type, with a mark
 // where each page starts.
@@ -18,9 +19,23 @@ let { blocks }: { blocks: readonly Block[] } = $props();
 				data-level={Math.min(block.level, 3)}
 				>{block.text}</svelte:element
 			>
-		{:else if block.type === "code" ||
-			block.type === "table" ||
-			block.type === "formula"}
+		{:else if block.type === "table"}
+			<table class="table">
+				<tbody>
+					{#each tableCells(block.text) as row, at (at)}
+						<tr>
+							{#each row as cell, column (column)}
+								{#if at === 0}
+									<th>{cell}</th>
+								{:else}
+									<td>{cell}</td>
+								{/if}
+							{/each}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{:else if block.type === "code" || block.type === "formula"}
 			<pre class="pre">{block.text}</pre>
 		{:else}
 			<p class="text" class:list={block.type === "list"}>{block.text}</p>
@@ -74,5 +89,21 @@ let { blocks }: { blocks: readonly Block[] } = $props();
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 	line-height: var(--leading-tight);
+}
+.table {
+	border-collapse: collapse;
+	font-size: var(--text-sm);
+	line-height: var(--leading-tight);
+}
+th,
+td {
+	padding: var(--spacing-1_5) var(--spacing-3) var(--spacing-1_5) 0;
+	border-bottom: 1px solid var(--color-border);
+	text-align: left;
+	vertical-align: top;
+}
+th {
+	color: var(--color-text);
+	font-weight: var(--font-weight-medium);
 }
 </style>

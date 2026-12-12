@@ -3,11 +3,15 @@ import {
 	bySpace,
 	factFields,
 	factFromFields,
+	homePath,
+	lastPart,
 	pageLabel,
 	parseDay,
 	parseTags,
+	plainMarked,
 	segments,
 	shortDate,
+	tableCells,
 } from "@yaa/plugin-knowledge/format";
 import { describe, expect, it } from "vitest";
 
@@ -130,6 +134,35 @@ describe("facts", () => {
 		).toEqual([
 			["personal", [2]],
 			["work", [1]],
+		]);
+	});
+});
+
+describe("paths", () => {
+	it("writes the home folder as ~ and finds a path's own name", () => {
+		expect(homePath("/home/teebs/Documents/work")).toBe("~/Documents/work");
+		expect(homePath("C:\\Users\\teebs\\Docs")).toBe("~\\Docs");
+		expect(lastPart("/home/teebs/Documents/work/")).toBe("work");
+		expect(lastPart("notes.md")).toBe("notes.md");
+	});
+});
+
+describe("plainMarked", () => {
+	it("drops bold and code marks and keeps the matches on their words", () => {
+		const text = "Tag `v*`; needs **two approvals** for production";
+		const from = text.indexOf("production");
+		expect(plainMarked({ text, marks: [[from, from + 10]] })).toEqual({
+			text: "Tag v*; needs two approvals for production",
+			marks: [[32, 42]],
+		});
+	});
+});
+
+describe("tableCells", () => {
+	it("splits a table block into rows and cells", () => {
+		expect(tableCells("Region | Who\neu-west-1 | the pipeline")).toEqual([
+			["Region", "Who"],
+			["eu-west-1", "the pipeline"],
 		]);
 	});
 });

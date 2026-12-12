@@ -169,3 +169,35 @@ export const factFromFields = (
 		},
 	};
 };
+
+// A path with the home folder as ~, as a person reads it.
+export const homePath = (path: string): string =>
+	path.replace(/^\/home\/[^/]+|^\/Users\/[^/]+|^[A-Z]:\\Users\\[^\\]+/, "~");
+
+// The last part of a path: a folder's or a file's own name.
+export const lastPart = (path: string): string =>
+	path
+		.replace(/[/\\]+$/, "")
+		.split(/[/\\]/)
+		.at(-1) ?? path;
+
+const INLINE_MARKUP = /\*\*|__|`/g;
+
+// A marked Markdown text without its inline markup (bold and code marks), as
+// a result's body reads, its marks moved to match.
+export const plainMarked = ({ text, marks }: Marked): Marked => {
+	const removed: number[] = [];
+	for (const match of text.matchAll(INLINE_MARKUP)) {
+		for (let at = 0; at < match[0].length; at += 1)
+			removed.push(match.index + at);
+	}
+	const shift = (at: number) => removed.filter((gone) => gone < at).length;
+	return {
+		text: text.replace(INLINE_MARKUP, ""),
+		marks: marks.map(([from, to]) => [from - shift(from), to - shift(to)]),
+	};
+};
+
+// A table block's text as rows of cells: one row a line, cells split at " | ".
+export const tableCells = (text: string): string[][] =>
+	text.split("\n").map((row) => row.split(" | ").map((cell) => cell.trim()));

@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Pin, Target, User } from "@lucide/svelte";
 import type { FactHit } from "@yaa/contracts/kb";
-import { appliesText, shortDate } from "../format.ts";
+import { appliesText, plainMarked, shortDate } from "../format.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import MarkedText from "./MarkedText.svelte";
 import MetaItem from "./MetaItem.svelte";
@@ -48,5 +48,5 @@ const open = () => {
 			<MetaItem icon={User} text={hit.fact.author} />
 		{/if}
 	{/snippet}
-	<MarkedText marked={hit.body} />
+	<MarkedText marked={plainMarked(hit.body)} />
 </ResultCard>

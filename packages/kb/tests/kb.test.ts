@@ -39,6 +39,7 @@ describe("extractMarkdown", () => {
 			["table", 0],
 			["code", 0],
 		]);
+		expect(blocks[3]?.text).toBe("a | b");
 		expect(blocks[4]?.text).toBe("# not a heading");
 	});
 });

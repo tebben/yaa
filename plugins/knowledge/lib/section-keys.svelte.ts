@@ -44,7 +44,10 @@ export const registerSectionKeys = (
 		if (place.kind === "document")
 			void knowledge.deleteDocument(place.document);
 		const editing = knowledge.editing;
-		if (place.kind === "facts" && typeof editing === "number") {
+		if (
+			(place.kind === "facts" || place.kind === "inbox") &&
+			typeof editing === "number"
+		) {
 			void knowledge.deleteFact(editing);
 			knowledge.edit(undefined);
 		}

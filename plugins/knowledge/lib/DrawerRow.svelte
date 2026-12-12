@@ -2,14 +2,13 @@
 import { Lock, type LucideIcon } from "@lucide/svelte";
 import { navPrimary, navRow } from "@yaa/ui/focus";
 
-// A row of the drawer: a place to go when it has `onclick`, a line of
-// information when not.
+// A place in the drawer, with a muted count or note at its end and a lock
+// when what it opens is local only.
 let {
 	icon: Icon,
 	label,
 	detail,
 	local = false,
-	mono = false,
 	selected = false,
 	title,
 	onclick,
@@ -18,39 +17,32 @@ let {
 	label: string;
 	detail?: string | undefined;
 	local?: boolean;
-	mono?: boolean;
 	selected?: boolean;
 	title?: string;
-	onclick?: () => void;
+	onclick: () => void;
 } = $props();
 </script>
 
-{#snippet content()}
+<button
+	type="button"
+	class="yaa-row row"
+	class:yaa-row-selected={selected}
+	class:selected
+	aria-current={selected ? "page" : undefined}
+	{title}
+	{onclick}
+	{@attach navRow}
+	{@attach navPrimary}
+>
 	<span class="icon"><Icon size={14} /></span>
-	<span class="label" class:mono>{label}</span>
+	<span class="label">{label}</span>
 	{#if local}
 		<span class="icon"><Lock size={12} aria-label="local only" /></span>
 	{/if}
 	{#if detail !== undefined}
 		<span class="detail">{detail}</span>
 	{/if}
-{/snippet}
-
-{#if onclick}
-	<button
-		type="button"
-		class="yaa-row row"
-		class:selected
-		aria-current={selected ? "page" : undefined}
-		{onclick}
-		{@attach navRow}
-		{@attach navPrimary}
-	>
-		{@render content()}
-	</button>
-{:else}
-	<div class="yaa-row row" {title}>{@render content()}</div>
-{/if}
+</button>
 
 <style>
 .row {
@@ -65,7 +57,6 @@ let {
 	text-align: left;
 }
 .row.selected {
-	background: var(--color-selection);
 	color: var(--color-text);
 }
 .icon {
@@ -79,10 +70,6 @@ let {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-.mono {
-	font-family: var(--font-mono);
-	font-size: var(--text-xs);
 }
 .detail {
 	color: var(--color-text-muted);
