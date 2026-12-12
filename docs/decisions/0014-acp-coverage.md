@@ -59,7 +59,8 @@ Checked 2026-12-12 with Pi 1.7.0 and `pi-acp` 0.0.36, bundled in the `pi` plugin
 | Modes | none besides the thinking levels: pi asks no permission for its tools |
 | Permission requests | only an extension's `ctx.ui.confirm` or `ctx.ui.select`, as `session/request_permission` |
 | Skills | `available_commands_update`: the adapter's own commands (`compact`, `session`, …), then pi's prompt templates, skills as `skill:<name>` and extension commands |
-| MCP servers passed in `session/new` | accepted and ignored (`mcpCapabilities` false); MCP comes from pi's own configuration |
+| MCP servers passed in `session/new` | accepted and dropped as released; yaa's patch registers them with pi through an extension (`0125-pi-adapter-bundled.md`). Tools are named `mcp__<server>__<tool>` and reached through pi's `codemode` |
+| Skill and MCP toggling | not over ACP; yaa's patch adds pi arguments (`--exclude-tools`, `--no-skills`, `--skill`) |
 | Usage | `usage_update` with context `used`/`size` and the session's cumulative `cost` in USD; no tokens in the prompt response. Pi's session file has each request's model and tokens (input without cache, reasoning inside output), which the provider reads (`0107-provider-reads-its-own-usage.md`) |
 | Cancel | `session/cancel`, turn ends `cancelled` within 10 ms |
 | Steering | `_meta.steering.supported` on `initialize`, `_session/steering` as Claude's adapter |

@@ -1,0 +1,103 @@
+diff --git a/dist/index.js b/dist/index.js
+index fe25fbbd344e746e360bdda7277982a87d4a0e12..a655ee0be3a3930074ead361926a4567368b992d 100755
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -71,6 +71,64 @@ function shouldUseShellForPiCommand(cmd) {
+   return normalized.endsWith(".cmd") || normalized.endsWith(".bat");
+ }
+ 
++// src/pi-rpc/session-args.ts (yaa patch)
++import { randomUUID } from "crypto";
++import { mkdtempSync, rmSync, writeFileSync as writeFileSyncArgs } from "fs";
++import { tmpdir } from "os";
++import { join as joinArgs } from "path";
++function getExtraPiArgs(env = process.env) {
++  const raw = env.PI_ACP_PI_ARGS;
++  if (!raw) return [];
++  const parsed = JSON.parse(raw);
++  if (!Array.isArray(parsed) || !parsed.every((arg) => typeof arg === "string")) {
++    throw new Error("PI_ACP_PI_ARGS must be a JSON array of strings");
++  }
++  return parsed;
++}
++function literalConfigValue(value) {
++  const escaped = value.replaceAll("$", () => "$$");
++  return escaped.startsWith("!") ? `$${escaped}` : escaped;
++}
++function literalPairs(pairs) {
++  return Object.fromEntries((pairs ?? []).map(({ name, value }) => [name, literalConfigValue(value)]));
++}
++function toPiMcpServers(servers) {
++  const entries = {};
++  for (const server of servers ?? []) {
++    if ("command" in server) {
++      entries[server.name] = { command: server.command, args: server.args ?? [], env: literalPairs(server.env) };
++    } else if (server.type === "http") {
++      entries[server.name] = { url: server.url, headers: literalPairs(server.headers) };
++    }
++  }
++  return entries;
++}
++var mcpExtensionDir;
++function writeMcpExtension(servers) {
++  const entries = toPiMcpServers(servers);
++  if (Object.keys(entries).length === 0) return void 0;
++  if (mcpExtensionDir === void 0) {
++    const dir = mkdtempSync(joinArgs(tmpdir(), "pi-acp-"));
++    mcpExtensionDir = dir;
++    process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
++  }
++  const file = joinArgs(mcpExtensionDir, `mcp-${randomUUID()}.mjs`);
++  writeFileSyncArgs(
++    file,
++    `const servers = ${JSON.stringify(entries)};
++export default function (pi) {
++  for (const [name, config] of Object.entries(servers)) pi.registerMcpServer(name, config);
++}
++`,
++    { mode: 384 }
++  );
++  return file;
++}
++function sessionPiArgs(mcpServers) {
++  const extension = writeMcpExtension(mcpServers);
++  return [...getExtraPiArgs(), ...extension === void 0 ? [] : ["-e", extension]];
++}
++
+ // src/pi-rpc/process.ts
+ var PiRpcSpawnError = class extends Error {
+   /** Underlying spawn error code, e.g. ENOENT, EACCES */
+@@ -205,7 +263,7 @@ ${this.stderrTail.join("\n")}` : "";
+   }
+   static async spawn(params) {
+     const cmd = getPiCommand(params.piCommand);
+-    const args = ["--mode", "rpc", "--no-themes"];
++    const args = ["--mode", "rpc", "--no-themes", ...sessionPiArgs(params.mcpServers)];
+     if (params.sessionPath) args.push("--session", params.sessionPath);
+     const start = shouldUseShellForPiCommand(cmd) ? crossSpawn : spawn;
+     const child = start(cmd, args, {
+@@ -791,6 +849,7 @@ var SessionManager = class {
+     try {
+       proc = await PiRpcProcess.spawn({
+         cwd: params.cwd,
++        mcpServers: params.mcpServers,
+         piCommand: params.piCommand
+       });
+     } catch (e) {
+@@ -2526,6 +2585,7 @@ var PiAcpAgent = class {
+         proc = await PiRpcProcess.spawn({
+           cwd,
+           sessionPath: stored.sessionFile,
++          mcpServers: opts?.mcpServers ?? [],
+           piCommand: process.env.PI_ACP_PI_COMMAND
+         });
+       } catch (e) {
+@@ -2572,7 +2632,7 @@ var PiAcpAgent = class {
+       _meta: { steering: { supported: true } },
+       agentCapabilities: {
+         loadSession: true,
+-        mcpCapabilities: { http: false, sse: false },
++        mcpCapabilities: { http: true, sse: false },
+         promptCapabilities: {
+           image: true,
+           audio: false,
