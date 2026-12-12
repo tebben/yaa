@@ -226,11 +226,17 @@ export class Yap implements AnticHost {
 	}
 
 	// Long enough to read, however short; never so long it hangs about,
-	// unless told how long.
+	// unless told how long. A line that only adds to the one up or cuts it
+	// short, as typing dots do, goes on typing from it rather than again.
 	say(lines: readonly string[], seconds?: number) {
 		const text = oneOf(this.random, lines);
 		const lasting = seconds ?? clamp(1.4 + text.length * 0.07, 2.6, 6);
-		this.bubble = { text, from: this.t, until: this.t + lasting };
+		const up = this.bubble;
+		const goesOn =
+			up !== undefined &&
+			(text.startsWith(up.text) || up.text.startsWith(text));
+		const from = goesOn ? up.from : this.t;
+		this.bubble = { text, from, until: this.t + lasting };
 	}
 
 	// What Yap looks like now: its form, or what an antic turned it into.
