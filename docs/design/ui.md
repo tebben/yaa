@@ -139,6 +139,7 @@ Laid out as the pull request panel is, in the worktree's issue panel and in the 
 - **The view, in order:** the summary (icon, title on up to two lines, the state as a pill, a close button in the modal; then key, author and age at `xs`); the facts, each under a muted uppercase label (`Facts` and `Fact` in `packages/ui`), whose values are menus that change them in place: assignee and labels, or status, assignee and priority, with a ticket's sprint and labels as text; the description and comments at `sm`, with the comment box under the last comment; the foot.
 - **Foot:** as the pull request panel's: one primary button across (Work on it in the panel; New worktree, or Open and the branch, in the modal), then icon buttons: close or reopen, edit, open in the browser.
 - **Modal:** `Modal` at its `medium` size, 720px wide and at most 80% of the window high; the header and the foot stay, the body scrolls.
+- **No linked issue:** when a worktree has no linked issue, the worktree panel folds to a `panelHeader`-high one-line bar (`space.3` inset, 14px muted icon and `xs` muted text) instead of a notice card.
 
 ## Reviews (proposed)
 Mockups `ReviewAgent.png` and `ReviewPanel.png`; behaviour in `docs/spec/14-review.md`.
