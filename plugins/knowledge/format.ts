@@ -60,7 +60,9 @@ export const byteSize = (bytes: number): string =>
 		? `${bytes} B`
 		: bytes < 1024 * 1024
 			? `${Math.round(bytes / 1024)} KB`
-			: `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+			: bytes < 1024 * 1024 * 1024
+				? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+				: `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 
 export const count = (n: number, one: string, many: string) =>
 	`${n.toLocaleString("en")} ${n === 1 ? one : many}`;
@@ -201,3 +203,23 @@ export const plainMarked = ({ text, marks }: Marked): Marked => {
 // A table block's text as rows of cells: one row a line, cells split at " | ".
 export const tableCells = (text: string): string[][] =>
 	text.split("\n").map((row) => row.split(" | ").map((cell) => cell.trim()));
+
+// What a model of each purpose is offered as, and what it does once on.
+export const modelCopy = (purpose: "embedding" | "ocr") =>
+	purpose === "ocr"
+		? {
+				title: "Read scans and photos",
+				offer:
+					"Reads scanned PDF pages and images into text you can search, in English, Dutch, French and more. Nothing leaves this computer.",
+				on: "On: scanned pages and images are read as they come in, one page at a time.",
+			}
+		: {
+				title: "Search by meaning",
+				offer:
+					"Finds passages that say what you mean in other words, in English, Dutch, French and more. Nothing you search or add leaves this computer.",
+				on: "On: search ranks passages by meaning and by keywords. New documents are embedded in the background.",
+			};
+
+// A pipeline stage as people read it.
+export const stageName = (stage: string): string =>
+	stage === "ocr" ? "OCR" : `${stage.charAt(0).toUpperCase()}${stage.slice(1)}`;

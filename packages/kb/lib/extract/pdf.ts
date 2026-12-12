@@ -86,15 +86,13 @@ export const linesToBlocks = (lines: readonly Line[]): Block[] => {
 };
 
 // A PDF's text layer with pdf.js: items on one baseline make a line. Pages
-// without text are counted; OCR reads them from K2.
-export const extractPdf = async (
-	data: Uint8Array,
-): Promise<Extracted & { emptyPages: number }> => {
+// without text are left for OCR.
+export const extractPdf = async (data: Uint8Array): Promise<Extracted> => {
 	const task = getDocument({ data, useSystemFonts: false, verbosity: 0 });
 	const pdf = await task.promise;
 	try {
 		const lines: Line[] = [];
-		let emptyPages = 0;
+		const scanned: number[] = [];
 		for (let number = 1; number <= pdf.numPages; number += 1) {
 			const page = await pdf.getPage(number);
 			const content = await page.getTextContent();
@@ -122,7 +120,7 @@ export const extractPdf = async (
 			if (current !== undefined && current.text.trim() !== "") {
 				lines.push(current);
 			}
-			if (!found) emptyPages += 1;
+			if (!found) scanned.push(number);
 			page.cleanup();
 		}
 		for (const line of lines) line.text = line.text.replace(/\s+/g, " ").trim();
@@ -140,7 +138,7 @@ export const extractPdf = async (
 			pages: pdf.numPages,
 			author: text(meta["Author"]),
 			date: parseDate(meta["CreationDate"]),
-			emptyPages,
+			scanned,
 		};
 	} finally {
 		await task.destroy();

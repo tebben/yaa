@@ -3,8 +3,8 @@ import type { Block } from "@yaa/contracts/kb";
 import { tableCells } from "../format.ts";
 
 // A document as the knowledge base keeps it: its blocks by type, with a mark
-// where each page starts.
-let { blocks }: { blocks: readonly Block[] } = $props();
+// where each page starts, or `empty` when it has none.
+let { blocks, empty }: { blocks: readonly Block[]; empty: string } = $props();
 </script>
 
 <div class="blocks">
@@ -41,7 +41,7 @@ let { blocks }: { blocks: readonly Block[] } = $props();
 			<p class="text" class:list={block.type === "list"}>{block.text}</p>
 		{/if}
 	{:else}
-		<p class="text muted">No text yet.</p>
+		<p class="text muted">{empty}</p>
 	{/each}
 </div>
 

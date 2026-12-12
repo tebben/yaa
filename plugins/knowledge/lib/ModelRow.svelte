@@ -1,26 +1,32 @@
 <script lang="ts">
-import { BrainCircuit } from "@lucide/svelte";
+import { BrainCircuit, ScanText } from "@lucide/svelte";
 import type { ModelState } from "@yaa/contracts/kb";
 import { Button } from "@yaa/ui";
-import { byteSize } from "../format.ts";
+import { byteSize, modelCopy } from "../format.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 
-// The embedding model: what it does and costs, how far its download is, and
-// the one action its state allows (docs/spec/16-knowledge-base.md, Model
-// runtime).
+// A model: what it does and costs, how far its download is, and the one
+// action its state allows (docs/spec/16-knowledge-base.md, Model runtime).
 let { knowledge, model }: { knowledge: Knowledge; model: ModelState } =
 	$props();
 
+const copy = $derived(modelCopy(model.purpose));
 const share = $derived(
 	model.bytes === 0 ? 0 : Math.min(100, (model.received / model.bytes) * 100),
 );
 </script>
 
 <div class="model">
-	<span class="icon"><BrainCircuit size={16} /></span>
+	<span class="icon">
+		{#if model.purpose === "ocr"}
+			<ScanText size={16} />
+		{:else}
+			<BrainCircuit size={16} />
+		{/if}
+	</span>
 	<div class="text">
 		<div class="head">
-			<span class="title">Search by meaning</span>
+			<span class="title">{copy.title}</span>
 			<span class="meta"
 				>{model.name} · {byteSize(model.bytes)} · runs on this computer</span
 			>
@@ -31,17 +37,11 @@ const share = $derived(
 			</div>
 			<p>Downloading: {byteSize(model.received)} of {byteSize(model.bytes)}</p>
 		{:else if model.state === "ready"}
-			<p>
-				On: search ranks passages by meaning and by keywords. New documents are
-				embedded in the background.
-			</p>
+			<p>{copy.on}</p>
 		{:else if model.state === "failed"}
 			<p class="error">{model.error}</p>
 		{:else}
-			<p>
-				Finds passages that say what you mean in other words, in English, Dutch,
-				French and more. Nothing you search or add leaves this computer.
-			</p>
+			<p>{copy.offer}</p>
 		{/if}
 	</div>
 	<span class="action">

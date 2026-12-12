@@ -19,7 +19,13 @@ export const space = z.object({
 	facts: z.number().int(),
 });
 
-export const documentKind = z.enum(["markdown", "text", "html", "pdf"]);
+export const documentKind = z.enum([
+	"markdown",
+	"text",
+	"html",
+	"pdf",
+	"image",
+]);
 
 export const documentStatus = z.enum(["processing", "ready", "failed"]);
 
@@ -44,6 +50,8 @@ export const kbDocument = z.object({
 	tags: z.array(z.string()),
 	status: documentStatus,
 	error: z.string().nullable(),
+	// Pages with no text yet, waiting for an OCR model.
+	waitingOcr: z.number().int(),
 });
 
 // DocLang's element types (docs/decisions/0131-knowledge-base.md).
@@ -199,7 +207,7 @@ export const documentPatch = z.object({
 export const modelState = z.object({
 	id: z.string(),
 	name: z.string(),
-	purpose: z.literal("embedding"),
+	purpose: z.enum(["embedding", "ocr"]),
 	bytes: z.number().int(),
 	state: z.enum(["absent", "downloading", "ready", "failed"]),
 	received: z.number().int(),

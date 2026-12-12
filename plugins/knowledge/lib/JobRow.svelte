@@ -2,6 +2,7 @@
 import { CircleX, LoaderCircle, RotateCcw } from "@lucide/svelte";
 import type { Job } from "@yaa/contracts/kb";
 import { IconButton } from "@yaa/ui";
+import { stageName } from "../format.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 
 // A document being processed, or one that failed with why and a retry.
@@ -25,7 +26,7 @@ let {
 	>
 		{entry.title}
 	</button>
-	<span class="stage">{entry.stage}</span>
+	<span class="stage">{stageName(entry.stage)}</span>
 	{#if failed}
 		<span class="error" title={entry.error}>{entry.error}</span>
 		<IconButton

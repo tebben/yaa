@@ -1,7 +1,7 @@
 <script lang="ts">
 import { ArrowLeft, RotateCcw, Trash } from "@lucide/svelte";
 import { IconButton } from "@yaa/ui";
-import { byteSize } from "../format.ts";
+import { byteSize, count } from "../format.ts";
 import Blocks from "./Blocks.svelte";
 import DocumentDetails from "./DocumentDetails.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
@@ -21,7 +21,7 @@ const description = $derived(
 				content.document.kind.toUpperCase(),
 				content.document.pages === null
 					? ""
-					: `${content.document.pages} pages`,
+					: count(content.document.pages, "page", "pages"),
 				byteSize(content.document.bytes),
 			]
 				.filter((part) => part !== "")
@@ -55,7 +55,14 @@ const description = $derived(
 	{/snippet}
 	{#if content !== undefined}
 		<div class="document">
-			<article class="reader"><Blocks blocks={content.blocks} /></article>
+			<article class="reader">
+				<Blocks
+					blocks={content.blocks}
+					empty={content.document.waitingOcr > 0
+						? "No text yet: an OCR model reads it once you download one from Search."
+						: "No text yet."}
+				/>
+			</article>
 			{#key content.document.id}
 				<DocumentDetails {knowledge} {content} />
 			{/key}

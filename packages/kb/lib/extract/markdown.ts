@@ -67,7 +67,14 @@ export const extractMarkdown = (source: string): Extracted => {
 	}
 	flush();
 	title ??= blocks.find((b) => b.type === "heading")?.text ?? null;
-	return { blocks, title, pages: null, author: null, date: null };
+	return {
+		blocks,
+		title,
+		pages: null,
+		author: null,
+		date: null,
+		scanned: [],
+	};
 };
 
 // A table's rows as HTML's are kept: cells joined by " | ", without the outer

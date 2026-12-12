@@ -1,4 +1,5 @@
 <script lang="ts">
+import { stageName } from "../format.ts";
 import Group from "./Group.svelte";
 import JobRow from "./JobRow.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
@@ -21,7 +22,8 @@ const stages = $derived(Object.entries(knowledge.activity.stages));
 	<div class="stages">
 		{#each stages as [stage, waiting] (stage)}
 			<div class="tile">
-				<span class="name">{stage}</span><span class="number">{waiting}</span>
+				<span class="name">{stageName(stage)}</span
+				><span class="number">{waiting}</span>
 			</div>
 		{/each}
 		<div class="tile" class:failed={knowledge.activity.failed.length > 0}>
@@ -73,7 +75,6 @@ const stages = $derived(Object.entries(knowledge.activity.stages));
 .name {
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
-	text-transform: capitalize;
 }
 .number {
 	font-size: var(--text-title);

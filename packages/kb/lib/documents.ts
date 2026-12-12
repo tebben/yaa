@@ -25,14 +25,17 @@ const documentRow = z.object({
 	changed_at: z.number().nullable(),
 	added_at: z.number(),
 	tags: z.string(),
+	ocr_pages: z.string(),
 	job_state: z.string().nullable(),
 	job_error: z.string().nullable(),
 });
 
+const pageList = z.array(z.number().int());
+
 // A document's status is its job's: none left means ready.
 export const SELECT_DOCUMENT = `SELECT d.id, d.space, d.source, d.title, d.kind,
 	d.source_uri, d.hash, d.bytes, d.pages, d.author, d.date, d.changed_at,
-	d.added_at, d.tags, j.state AS job_state, j.error AS job_error
+	d.added_at, d.tags, d.ocr_pages, j.state AS job_state, j.error AS job_error
 	FROM documents d LEFT JOIN jobs j ON j.document = d.id`;
 
 export const toDocument = (raw: unknown): KbDocument => {
@@ -59,6 +62,7 @@ export const toDocument = (raw: unknown): KbDocument => {
 					? "failed"
 					: "processing",
 		error: row.job_error,
+		waitingOcr: pageList.parse(JSON.parse(row.ocr_pages)).length,
 	};
 };
 
@@ -78,6 +82,7 @@ export type NewDocument = {
 const idRow = z.object({ id: z.number() });
 const hashRow = z.object({ hash: z.string() });
 const countRow = z.object({ n: z.number() });
+const ocrRow = z.object({ ocr_pages: z.string() });
 const blockRow = z.object({
 	type: z.string(),
 	level: z.number(),
@@ -90,6 +95,13 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 		const row = db.prepare(`${SELECT_DOCUMENT} WHERE d.id = ?`).get(id);
 		return row === undefined ? undefined : toDocument(row);
 	};
+	const readBlocks = (id: number): Block[] =>
+		db
+			.prepare(
+				"SELECT type, level, text, page FROM blocks WHERE document = ? ORDER BY ord",
+			)
+			.all(id)
+			.map((raw) => block.parse(blockRow.parse(raw)));
 	return {
 		get,
 		require(id: number): KbDocument {
@@ -154,6 +166,7 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				pages: number | null;
 				author: string | null;
 				date: number | null;
+				scanned: readonly number[];
 			},
 			blocks: readonly Block[],
 		) {
@@ -161,8 +174,15 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				db.prepare(
 					`UPDATE documents SET title = CASE WHEN named THEN title ELSE coalesce(?, title) END,
 					pages = ?, author = ?,
-					date = coalesce(date, ?) WHERE id = ?`,
-				).run(found.title, found.pages, found.author, found.date, id);
+					date = coalesce(date, ?), ocr_pages = ? WHERE id = ?`,
+				).run(
+					found.title,
+					found.pages,
+					found.author,
+					found.date,
+					JSON.stringify(found.scanned),
+					id,
+				);
 				db.prepare("DELETE FROM blocks WHERE document = ?").run(id);
 				const insert = db.prepare(
 					"INSERT INTO blocks (document, ord, type, level, text, page) VALUES (?, ?, ?, ?, ?, ?)",
@@ -172,14 +192,43 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				});
 			});
 		},
-		blocks(id: number): Block[] {
-			return db
-				.prepare(
-					"SELECT type, level, text, page FROM blocks WHERE document = ? ORDER BY ord",
-				)
-				.all(id)
-				.map((raw) => block.parse(blockRow.parse(raw)));
+		// The pages that wait for OCR.
+		ocrPages(id: number): number[] {
+			const row = ocrRow.parse(
+				db.prepare("SELECT ocr_pages FROM documents WHERE id = ?").get(id),
+			);
+			return pageList.parse(JSON.parse(row.ocr_pages));
 		},
+		// Documents with pages that wait for OCR.
+		waitingOcr(): number[] {
+			return db
+				.prepare("SELECT id FROM documents WHERE ocr_pages != '[]'")
+				.all()
+				.map((raw) => idRow.parse(raw).id);
+		},
+		// What OCR read on a page: its blocks join the document's in page
+		// order, and the page waits no longer.
+		addPage(id: number, page: number, blocks: readonly Block[]) {
+			const merged = [
+				...readBlocks(id).filter((b) => b.page !== page),
+				...blocks.map((b) => ({ ...b, page })),
+			].sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
+			inTransaction(db, () => {
+				db.prepare("DELETE FROM blocks WHERE document = ?").run(id);
+				const insert = db.prepare(
+					"INSERT INTO blocks (document, ord, type, level, text, page) VALUES (?, ?, ?, ?, ?, ?)",
+				);
+				merged.forEach((b, ord) => {
+					insert.run(id, ord, b.type, b.level, b.text, b.page);
+				});
+				db.prepare(
+					`UPDATE documents SET ocr_pages = (
+						SELECT coalesce(json_group_array(value), '[]') FROM json_each(ocr_pages) WHERE value != ?
+					) WHERE id = ?`,
+				).run(page, id);
+			});
+		},
+		blocks: readBlocks,
 		update(patch: DocumentPatch) {
 			inTransaction(db, () => {
 				if (patch.title !== undefined) {

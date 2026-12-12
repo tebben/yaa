@@ -1,6 +1,7 @@
 import {
 	appliesText,
 	bySpace,
+	byteSize,
 	factFields,
 	factFromFields,
 	homePath,
@@ -11,6 +12,7 @@ import {
 	plainMarked,
 	segments,
 	shortDate,
+	stageName,
 	tableCells,
 } from "@yaa/plugin-knowledge/format";
 import { describe, expect, it } from "vitest";
@@ -164,5 +166,19 @@ describe("tableCells", () => {
 			["Region", "Who"],
 			["eu-west-1", "the pipeline"],
 		]);
+	});
+});
+
+describe("stageName", () => {
+	it("writes OCR in capitals and other stages with a capital", () => {
+		expect(stageName("ocr")).toBe("OCR");
+		expect(stageName("embed")).toBe("Embed");
+	});
+});
+
+describe("byteSize", () => {
+	it("goes up to gigabytes", () => {
+		expect(byteSize(2048)).toBe("2 KB");
+		expect(byteSize(1_458_756_704)).toBe("1.36 GB");
 	});
 });

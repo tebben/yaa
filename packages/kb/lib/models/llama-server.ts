@@ -9,6 +9,10 @@ const POLL_MS = 250;
 // What is kept of its error output, to say why it stopped.
 const TAIL_LINES = 20;
 
+const completion = z.object({
+	choices: z.array(z.object({ message: z.object({ content: z.string() }) })),
+});
+
 const embeddings = z.object({
 	data: z.array(
 		z.object({ index: z.number(), embedding: z.array(z.number()) }),
@@ -34,8 +38,13 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export type LlamaServer = {
 	// The model's vectors for these texts, in their order, normalised.
 	embed(texts: readonly string[]): Promise<number[][]>;
+	// A vision model's answer about a PNG, with an optional prompt, greedy.
+	read(png: Uint8Array, prompt: string | null): Promise<string>;
 	stop(): void;
 };
+
+// A page of dense text can run long.
+const MAX_ANSWER_TOKENS = 4096;
 
 type Running = { child: ChildProcess; url: string; key: string };
 
@@ -45,12 +54,11 @@ type Running = { child: ChildProcess; url: string; key: string };
 // exits, the next request starts it again.
 export const createLlamaServer = ({
 	program,
-	model,
 	args,
 	idleMs,
 }: {
 	program: string;
-	model: string;
+	// What loads the model, from `ModelSpec.args`.
 	args: readonly string[];
 	idleMs: number;
 }): LlamaServer => {
@@ -63,8 +71,6 @@ export const createLlamaServer = ({
 		const child = spawn(
 			program,
 			[
-				"--model",
-				model,
 				...args,
 				"--host",
 				"127.0.0.1",
@@ -128,34 +134,66 @@ export const createLlamaServer = ({
 		);
 	};
 
+	// Posts to the server, starting it first if need be, and keeps it up
+	// for `idleMs` after.
+	const post = async (path: string, body: unknown): Promise<unknown> => {
+		clearTimeout(idle);
+		starting ??= start();
+		const { url, key } = await starting;
+		try {
+			const response = await fetch(`${url}${path}`, {
+				method: "POST",
+				headers: {
+					authorization: `Bearer ${key}`,
+					"content-type": "application/json",
+				},
+				body: JSON.stringify(body),
+			});
+			if (!response.ok) {
+				throw new Error(
+					`llama-server answered ${response.status}: ${await response.text()}`,
+				);
+			}
+			return await response.json();
+		} finally {
+			clearTimeout(idle);
+			idle = setTimeout(stop, idleMs);
+		}
+	};
+
 	return {
 		async embed(texts) {
 			if (texts.length === 0) return [];
-			clearTimeout(idle);
-			starting ??= start();
-			const { url, key } = await starting;
-			try {
-				const response = await fetch(`${url}/v1/embeddings`, {
-					method: "POST",
-					headers: {
-						authorization: `Bearer ${key}`,
-						"content-type": "application/json",
-					},
-					body: JSON.stringify({ input: texts }),
-				});
-				if (!response.ok) {
-					throw new Error(
-						`llama-server answered ${response.status}: ${await response.text()}`,
-					);
-				}
-				const { data } = embeddings.parse(await response.json());
-				return data
-					.toSorted((a, b) => a.index - b.index)
-					.map((item) => item.embedding);
-			} finally {
-				clearTimeout(idle);
-				idle = setTimeout(stop, idleMs);
-			}
+			const { data } = embeddings.parse(
+				await post("/v1/embeddings", { input: texts }),
+			);
+			return data
+				.toSorted((a, b) => a.index - b.index)
+				.map((item) => item.embedding);
+		},
+		async read(png, prompt) {
+			const image = {
+				type: "image_url",
+				image_url: {
+					url: `data:image/png;base64,${Buffer.from(png).toString("base64")}`,
+				},
+			};
+			const { choices } = completion.parse(
+				await post("/v1/chat/completions", {
+					messages: [
+						{
+							role: "user",
+							content:
+								prompt === null
+									? [image]
+									: [image, { type: "text", text: prompt }],
+						},
+					],
+					temperature: 0,
+					max_tokens: MAX_ANSWER_TOKENS,
+				}),
+			);
+			return choices[0]?.message.content ?? "";
 		},
 		stop,
 	};
