@@ -29,6 +29,7 @@
 		"electron-updater": "6.8.11",
 		"esbuild": "0.28.2",
 		"node-pty": "1.1.0",
+		"sqlite-vec": "0.1.9",
 		"svelte": "~5.59.1"
 	},
 	"devDependencies": {

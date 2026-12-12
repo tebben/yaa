@@ -31,6 +31,7 @@ export const spacesFor = (projects: readonly Project[]): SpaceSpec[] => [
 
 export type KnowledgeOptions = {
 	dataDir: string;
+	vecExtension: string;
 	request(id: number): void;
 	stop(): void;
 	write(record: LogRecord): void;
@@ -54,6 +55,7 @@ export type Knowledge = {
 // after a crash on the next use.
 export const createKnowledge = ({
 	dataDir,
+	vecExtension,
 	request,
 	stop,
 	write,
@@ -72,6 +74,7 @@ export const createKnowledge = ({
 			client
 				.request("kb.open", {
 					dir: join(dataDir, "kb"),
+					vecExtension,
 					spaces: spacesFor(projects()),
 				})
 				.catch((error: unknown) =>

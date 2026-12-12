@@ -1,8 +1,10 @@
+import { join } from "node:path";
 import { kbProtocol } from "@yaa/contracts/kb-protocol";
 import { createLogger, errorData } from "@yaa/contracts/log";
 import type { Port } from "@yaa/contracts/protocol";
 import { createServer } from "@yaa/contracts/server";
 import { type KnowledgeBase, openKnowledgeBase } from "./knowledge-base.ts";
+import { createModels } from "./models/models.ts";
 
 // A project's agents as a principal of a grant.
 const PROJECT = "project:";
@@ -18,9 +20,14 @@ export const serveKnowledgeBase = (port: Port) => {
 	const server = createServer(
 		kbProtocol,
 		{
-			"kb.open": ({ dir, spaces }) => {
+			"kb.open": ({ dir, spaces, vecExtension }) => {
 				kb ??= openKnowledgeBase({
 					dir,
+					vecExtension,
+					models: createModels({
+						dir: join(dir, "models"),
+						onChange: () => server.emit("kb.changed", { what: "models" }),
+					}),
 					spaces,
 					onChange: (change) => server.emit("kb.changed", change),
 					onError: (message, error) => log.error(message, errorData(error)),
@@ -109,6 +116,15 @@ export const serveKnowledgeBase = (port: Port) => {
 				return {};
 			},
 			"kb.activity": () => opened().activity(),
+			"kb.models": () => ({ models: opened().models() }),
+			"kb.model.download": ({ id }) => {
+				opened().downloadModel(id);
+				return {};
+			},
+			"kb.model.remove": async ({ id }) => {
+				await opened().removeModel(id);
+				return {};
+			},
 		},
 		{ onError: (error) => log.error("kb request failed", errorData(error)) },
 	);

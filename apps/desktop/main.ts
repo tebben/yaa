@@ -21,6 +21,7 @@ import {
 	shell,
 	type WebContents,
 } from "electron";
+import { getLoadablePath } from "sqlite-vec";
 import { registerSchemes, serveAppScheme } from "./lib/app-protocol.ts";
 import { serveArtifactScheme } from "./lib/artifact-protocol.ts";
 import { createChildProcess } from "./lib/child-process.ts";
@@ -68,6 +69,7 @@ const esbuildBinary = () => {
 	);
 };
 const ripgrepPath = unpacked(rgPath);
+const vecExtension = unpacked(getLoadablePath());
 
 // Dev mode keeps its own settings, database and logs, so a development
 // build never migrates the database the installed app uses. Each worktree of
@@ -166,6 +168,7 @@ app.whenReady().then(() => {
 			},
 			mcpBridge: join(here, "mcp-bridge.js"),
 			ripgrepPath,
+			vecExtension,
 			dev,
 		},
 		environment,

@@ -14,14 +14,19 @@ import { openKbDatabase } from "./database.ts";
 import { createDocumentStore } from "./documents.ts";
 import { createFactStore } from "./facts.ts";
 import { kindOf } from "./kinds.ts";
+import type { Models } from "./models/models.ts";
 import { createPipeline } from "./pipeline.ts";
-import { searchKeywords } from "./search.ts";
+import { type Semantic, search } from "./search.ts";
 import { createSources } from "./sources.ts";
 import { createSpaces, type SpaceSpec } from "./spaces.ts";
+import { openVectors } from "./vectors.ts";
 
 export type KnowledgeBaseOptions = {
 	// The KB's folder: kb.db and blobs/.
 	dir: string;
+	// sqlite-vec's loadable extension.
+	vecExtension: string;
+	models: Models;
 	spaces: readonly SpaceSpec[];
 	onChange(change: KbChange): void;
 	onError(message: string, error: unknown): void;
@@ -39,21 +44,25 @@ const historyRow = z.object({
 // caller: grants and privacy are checked by core before a request gets here.
 export const openKnowledgeBase = ({
 	dir,
+	vecExtension,
+	models,
 	spaces: initial,
 	onChange,
 	onError,
 	now = Date.now,
 }: KnowledgeBaseOptions) => {
-	const db = openKbDatabase(dir);
+	const db = openKbDatabase(dir, vecExtension);
 	const blobs = createBlobs(dir);
 	const spaces = createSpaces(db);
 	const documents = createDocumentStore(db, now);
 	const facts = createFactStore(db, now);
 	const changed = (what: KbChange["what"]) => onChange({ what });
+	let semantic: Semantic | undefined;
 	const pipeline = createPipeline({
 		db,
 		blobs,
 		documents,
+		semantic: () => semantic,
 		now,
 		onChange: () => {
 			changed("jobs");
@@ -79,7 +88,20 @@ export const openKnowledgeBase = ({
 		if (!spaces.has(id)) throw new Error(`No space ${id}`);
 	};
 
+	// Ranks by meaning once the embedding model is there, and embeds what
+	// has no vector yet.
+	const turnOnSemantic = () => {
+		const embedder = models.embedder();
+		if (embedder === undefined) return;
+		const vectors = openVectors(db, embedder.model, embedder.dimensions);
+		semantic = { embedder, vectors };
+		pipeline.queueEmbed(vectors.documentsMissing());
+		changed("jobs");
+		work();
+	};
+
 	spaces.ensure(initial);
+	turnOnSemantic();
 	sources.start();
 	work();
 
@@ -137,6 +159,12 @@ export const openKnowledgeBase = ({
 		updateDocument(patch: DocumentPatch) {
 			if (patch.space !== undefined) requireSpace(patch.space);
 			documents.update(patch);
+			// A moved document lost its vectors.
+			if (patch.space !== undefined && semantic !== undefined) {
+				pipeline.queueEmbed([patch.id]);
+				work();
+				changed("jobs");
+			}
 			changed("documents");
 		},
 		deleteDocument(id: number) {
@@ -216,11 +244,16 @@ export const openKnowledgeBase = ({
 		// Searches the given spaces, or all of them.
 		search(query: SearchQuery) {
 			const parsed = searchQuery.parse(query);
-			return searchKeywords(db, {
-				query: parsed.query,
-				spaces: parsed.spaces ?? spaces.list().map((space) => space.id),
-				kinds: parsed.kinds,
-				limit: parsed.limit,
+			return search({
+				db,
+				options: {
+					query: parsed.query,
+					spaces: parsed.spaces ?? spaces.list().map((space) => space.id),
+					kinds: parsed.kinds,
+					limit: parsed.limit,
+				},
+				semantic,
+				onError,
 			});
 		},
 		sources: () => sources.list(),
@@ -237,10 +270,27 @@ export const openKnowledgeBase = ({
 		},
 		syncSource: (id: number) => sources.sync(id),
 		activity: () => pipeline.activity(),
+		models: () => models.list(),
+		// Starts the download; search ranks by meaning once it is done.
+		downloadModel(id: string) {
+			models
+				.download(id)
+				.then(turnOnSemantic)
+				.catch((error: unknown) => onError(`downloading ${id} failed`, error));
+		},
+		// Its vectors go with it, and search goes back to keywords.
+		async removeModel(id: string) {
+			if (semantic?.embedder.model === id) {
+				semantic.vectors.drop();
+				semantic = undefined;
+			}
+			await models.remove(id);
+		},
 		// Settles once the queue is empty; for tests and the CLI.
 		idle: () => pipeline.run(),
 		close() {
 			sources.close();
+			models.close();
 			db.close();
 		},
 	};

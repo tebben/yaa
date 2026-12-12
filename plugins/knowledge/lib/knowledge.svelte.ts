@@ -7,6 +7,7 @@ import type {
 	FactInput,
 	KbDocument,
 	KbSource,
+	ModelState,
 	SearchResult,
 	Space,
 } from "@yaa/contracts/kb";
@@ -38,6 +39,7 @@ export const createKnowledge = (section: SectionContext) => {
 	let sources = $state<KbSource[]>([]);
 	let facts = $state<Fact[]>([]);
 	let activity = $state<Activity>({ stages: {}, running: [], failed: [] });
+	let models = $state<ModelState[]>([]);
 	let query = $state("");
 	let scope = $state<string | undefined>(undefined);
 	let result = $state<SearchResult | undefined>(undefined);
@@ -77,6 +79,10 @@ export const createKnowledge = (section: SectionContext) => {
 	const loadActivity = () =>
 		attempt(async () => {
 			activity = await kb.request("kb.activity", {});
+		});
+	const loadModels = () =>
+		attempt(async () => {
+			models = (await kb.request("kb.models", {})).models;
 		});
 	const loadPlace = () =>
 		attempt(async () => {
@@ -119,6 +125,7 @@ export const createKnowledge = (section: SectionContext) => {
 			void loadSpaces();
 		}
 		if (what === "jobs") void loadActivity();
+		if (what === "models") void loadModels();
 		if (what === "documents") {
 			void loadSpaces();
 			void loadPlace();
@@ -131,6 +138,7 @@ export const createKnowledge = (section: SectionContext) => {
 	void loadSources();
 	void loadFacts();
 	void loadActivity();
+	void loadModels();
 
 	const spaceName = (id: string) =>
 		spaces.find((space) => space.id === id)?.name ?? id;
@@ -182,6 +190,9 @@ export const createKnowledge = (section: SectionContext) => {
 		},
 		get activity() {
 			return activity;
+		},
+		get models() {
+			return models;
 		},
 		get busy() {
 			return Object.values(activity.stages).some((n) => n > 0);
@@ -272,6 +283,10 @@ export const createKnowledge = (section: SectionContext) => {
 				await kb.request("kb.document.delete", { id });
 				if (place.kind === "document" && place.document === id) go(place.back);
 			}),
+		downloadModel: (id: string) =>
+			attempt(() => kb.request("kb.model.download", { id })),
+		removeModel: (id: string) =>
+			attempt(() => kb.request("kb.model.remove", { id })),
 		retryDocument: (id: number) =>
 			attempt(() => kb.request("kb.document.retry", { id })),
 		addFiles: (space: string) =>

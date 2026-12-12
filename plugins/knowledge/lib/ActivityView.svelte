@@ -2,10 +2,11 @@
 import Group from "./Group.svelte";
 import JobRow from "./JobRow.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
+import ModelRow from "./ModelRow.svelte";
 import Page from "./Page.svelte";
 
 // The processing queue by stage, then what runs and what failed, with its
-// error and a retry.
+// error and a retry, and the models that process them.
 let { knowledge }: { knowledge: Knowledge } = $props();
 
 const stages = $derived(Object.entries(knowledge.activity.stages));
@@ -39,6 +40,13 @@ const stages = $derived(Object.entries(knowledge.activity.stages));
 		<Group title="Failed">
 			{#each knowledge.activity.failed as entry (entry.document)}
 				<JobRow {knowledge} {entry} failed />
+			{/each}
+		</Group>
+	{/if}
+	{#if knowledge.models.length > 0}
+		<Group title="Models">
+			{#each knowledge.models as model (model.id)}
+				<ModelRow {knowledge} {model} />
 			{/each}
 		</Group>
 	{/if}
