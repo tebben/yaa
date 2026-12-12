@@ -103,6 +103,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The dev-only plugins the smoke test uses; the packages do not have them.
+      - run: node apps/desktop/scripts/build-plugins.ts
       - uses: actions/download-artifact@v8
         with:
           name: linux-packages

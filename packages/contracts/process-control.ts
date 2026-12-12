@@ -31,6 +31,8 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 		dataDir: z.string(),
 		logDir: z.string(),
 		pluginsDir: z.string(),
+		// More built-in plugins, dev-only ones, in dev mode.
+		devPluginsDir: z.string().optional(),
 		// The user's own plugins, which core builds from source.
 		userPluginsDir: z.string(),
 		pluginBuild,

@@ -18,6 +18,10 @@ export type Absence =
 	| { kind: "signed-out" }
 	| { kind: "failed"; problem: string };
 
+// Content height in pixels of the one-line notice `IssueAbsence` renders when
+// no issue is linked, matching `--spacing-panel-header`.
+export const ISSUE_ABSENCE_BAR_HEIGHT = 36;
+
 // `match` is null while the project's tracker is being found, and undefined
 // when it has none. Nothing is missing once the cache has data, whatever it
 // reported after.

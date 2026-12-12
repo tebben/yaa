@@ -45,6 +45,13 @@
 	border-radius: var(--radius-panel);
 }
 
+/* A disabled sash (such as beside a folded fixed-height panel) never shows
+   the resize hover highlight or captures pointer events. */
+.yaa-dock .dv-split-view-container .dv-sash-container .dv-sash.dv-disabled {
+	pointer-events: none;
+	background-color: transparent;
+}
+
 /* A hairline between a panel's header and its content. */
 .yaa-dock .dv-tabs-and-actions-container {
 	box-sizing: border-box;

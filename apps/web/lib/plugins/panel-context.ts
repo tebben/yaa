@@ -65,6 +65,7 @@ export const createPanelContext = ({
 	// Stands for this panel, which takes back the file it shows as it closes.
 	const self = {};
 	track({ dispose: () => shownFiles.show(worktree.id, undefined, self) });
+	track({ dispose: () => frame.setFixedHeight(undefined) });
 
 	const context: PanelContext = {
 		...shared,
@@ -96,6 +97,7 @@ export const createPanelContext = ({
 		header: frame.header,
 		handleClose: (handler) => track({ dispose: frame.handleClose(handler) }),
 		close: frame.close,
+		setFixedHeight: frame.setFixedHeight,
 		handleShowTerminal: (handler) =>
 			track(shownTerminals.register(worktree.id, kind, handler)),
 		handleOpenDocument: (handler) =>

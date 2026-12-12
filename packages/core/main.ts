@@ -67,6 +67,7 @@ parent.on("message", (event) => {
 				dataDir: message.dataDir,
 				logDir: message.logDir,
 				pluginsDir: message.pluginsDir,
+				devPluginsDir: message.devPluginsDir,
 				userPluginsDir: message.userPluginsDir,
 				pluginBuild: message.pluginBuild,
 				mcpBridge: message.mcpBridge,
