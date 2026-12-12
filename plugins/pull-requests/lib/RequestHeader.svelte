@@ -16,17 +16,11 @@ import {
 } from "@yaa/contracts/change-requests";
 import type { ChangeRequest } from "@yaa/contracts/source-control";
 import { Icon, RequestIcon } from "@yaa/ui";
+import { stateWords } from "../requests.ts";
 
 // The request in one glance: its title, and three answers in words, one for
 // the checks, one for the review and one for merging.
 let { request }: { request: ChangeRequest } = $props();
-
-const pills = {
-	open: "Open",
-	draft: "Draft",
-	merged: "Merged",
-	closed: "Closed",
-} as const;
 
 const checks = $derived.by((): Answer & { icon: typeof Eye } => {
 	const tone = checksTone(request.checks);
@@ -60,7 +54,7 @@ const answers = $derived(
 	<div class="title">
 		<RequestIcon state={request.state} class="size-4" />
 		<span class="name">{request.title}</span>
-		<span class={["pill", request.state]}>{pills[request.state]}</span>
+		<span class={["pill", request.state]}>{stateWords[request.state]}</span>
 	</div>
 	<div class="meta">
 		<span class="mono">#{request.number}</span>

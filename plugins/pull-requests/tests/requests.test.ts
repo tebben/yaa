@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesRequest } from "../requests.ts";
+import { matchesRequest, requestSummary } from "../requests.ts";
 
 const request = {
 	number: 212,
@@ -19,5 +19,38 @@ describe("matchesRequest", () => {
 		expect(matchesRequest(request, "ann")).toBe(true);
 		expect(matchesRequest(request, "feat/par")).toBe(true);
 		expect(matchesRequest(request, "other")).toBe(false);
+	});
+});
+
+describe("requestSummary", () => {
+	const job = (id: string, status: "passed" | "failed") => ({
+		id,
+		name: id,
+		status,
+		hasLog: false,
+	});
+
+	it("names the request, its state and its checks, or why there is none", () => {
+		expect(requestSummary(undefined, false, "pull request")).toBeUndefined();
+		expect(requestSummary(null, true, "pull request")).toBe(
+			"No commits to request yet",
+		);
+		expect(requestSummary(null, false, "merge request")).toBe(
+			"No merge request yet",
+		);
+		expect(
+			requestSummary({ number: 362, state: "draft", checks: [] }, false, ""),
+		).toBe("#362 Draft");
+		expect(
+			requestSummary(
+				{
+					number: 12,
+					state: "open",
+					checks: [job("a", "passed"), job("b", "failed")],
+				},
+				false,
+				"",
+			),
+		).toBe("#12 Open · checks 1 failed");
 	});
 });

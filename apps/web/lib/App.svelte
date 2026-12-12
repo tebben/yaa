@@ -203,6 +203,8 @@ const sectionShortcut = (section: SectionItem) =>
 				notice={workbench.notice}
 				onholdnotice={workbench.holdNotice}
 				onaction={commands.run}
+				onpeek={(kind) =>
+					projects.worktree && views.peek(projects.worktree.id, kind)}
 				region={regions.region("footer", "horizontal")}
 			>
 				{#snippet failure()}

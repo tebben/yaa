@@ -4,13 +4,14 @@ import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
 import Info from "@lucide/svelte/icons/info";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import { Button, Icon, Switch } from "@yaa/ui";
-import LeadButton from "./LeadButton.svelte";
+import LeadLine from "./LeadLine.svelte";
 import PushStatus from "./PushStatus.svelte";
 import type { PullRequestPanel } from "./pull-request-panel.svelte.ts";
 import ReviewFirst from "./ReviewFirst.svelte";
 
-// The foot of the new request: the push, the review to run first, why it
-// cannot be created yet or what creating it pushes, and the button.
+// The foot of the new request: the push, the review to run first, what it
+// would leave out with the step that comes first, why it cannot be created
+// yet or what creating it pushes, and the button.
 let { pr }: { pr: PullRequestPanel } = $props();
 const primary = $derived(pr.primary);
 </script>
@@ -19,10 +20,7 @@ const primary = $derived(pr.primary);
 	<PushStatus {pr} />
 	<ReviewFirst {pr} />
 	{#if pr.lacking}
-		<p class="reason">
-			<Icon icon={Info} class="size-3.5" />
-			{pr.lacking}
-		</p>
+		<LeadLine {pr} />
 	{:else if primary?.blocked}
 		<p class="reason">
 			<Icon icon={Info} class="size-3.5" />
@@ -42,21 +40,7 @@ const primary = $derived(pr.primary);
 			when you create the {pr.source.terms.singular}.
 		</p>
 	{/if}
-	{#if pr.lead}
-		<div class="row">
-			<LeadButton {pr} />
-			{#if primary}
-				<Button
-					disabled={pr.busy || primary.blocked !== undefined}
-					onclick={pr.submit}
-					title={primary.blocked || primary.label}
-				>
-					<Icon icon={GitPullRequest} class="size-3.5" />
-					Create anyway
-				</Button>
-			{/if}
-		</div>
-	{:else if primary}
+	{#if primary}
 		<div class="row">
 			<label class="draft">
 				<Switch

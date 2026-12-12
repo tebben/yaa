@@ -845,11 +845,15 @@ export type PanelContext = ViewContext & {
 	handleClose(handler: () => boolean): Disposable;
 	// Closes the panel, without asking `handleClose`.
 	close(): void;
-	// Folds the panel to a fixed content height in pixels, locking vertical
-	// resizing and giving freed space to vertical neighbours without changing
-	// the view's stored height. Pass undefined to unfold back to the stored
-	// height.
-	setFixedHeight(height: number | undefined): void;
+	// While true, folds the panel to its header when it is stacked with
+	// another, as when it has nothing to show, whatever the user chose; its
+	// freed height goes to the panels above and below it. False leaves
+	// folding to the user, who folds a stacked panel from its header.
+	setFolded(folded: boolean): void;
+	// The short line the header shows after the title while the panel is
+	// folded, such as "4 changes" or "#12 Draft · checks 4/4"; undefined for
+	// none.
+	setSummary(text: string | undefined): void;
 	// For a panel whose manifest entry has `opensFiles`: takes the files to
 	// open, the latest one asked for before it was there included.
 	// For a panel whose manifest says it shows terminals: takes the ones to
@@ -1050,9 +1054,9 @@ export type SubscriptionLimits = {
 export type FooterItemContext = {
 	readonly worktree: Worktree;
 	readonly project: ViewProject;
-	// Brings the worktree's panel of this kind into view, in whichever of its
-	// views has it, or adds it when none does.
-	showPanel(panel: string): void;
+	// Shows the worktree's panel of this kind full screen for a look, the
+	// view on screen's own or one that leaves again with the full screen.
+	peekPanel(panel: string): void;
 	// The providers the loaded plugins contribute, as a panel's agents list
 	// them.
 	providers: PanelAgents["providers"];

@@ -10,7 +10,8 @@ import { untrack } from "svelte";
 import { createRequestSource } from "./request-source.svelte.ts";
 
 // The worktree's request in the footer: its number and how its checks stand.
-// Resting the pointer on it names the failed jobs; a click opens the panel.
+// Resting the pointer on it names the failed jobs; a click shows the panel
+// full screen.
 let { item }: FooterItemProps = $props();
 const context = untrack(() => item);
 const source = createRequestSource(context);
@@ -52,7 +53,7 @@ const failed = $derived(
 			shortcut={undefined}
 			side="top"
 			{detail}
-			onclick={() => context.showPanel("pull-requests.request")}
+			onclick={() => context.peekPanel("pull-requests.request")}
 		>
 			<RequestIcon state={request.state} />
 			<span>#{request.number}</span>

@@ -27,7 +27,7 @@ export type { IconSource } from "./lib/icon-source.ts";
 export {
 	type Absence,
 	absenceOf,
-	ISSUE_ABSENCE_BAR_HEIGHT,
+	issueSummary,
 } from "./lib/issue-absence.ts";
 export { age, ago, worktreeOfIssue } from "./lib/issue-lists.ts";
 export { default as Kbd } from "./lib/Kbd.svelte";

@@ -1,5 +1,5 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { ISSUE_ABSENCE_BAR_HEIGHT, registerCommands } from "@yaa/ui";
+import { issueSummary, registerCommands } from "@yaa/ui";
 import { createTicket } from "./ticket.svelte.ts";
 
 // The ticket the worktree was started from, with what only a worktree has:
@@ -19,11 +19,8 @@ export const createTicketPanel = (panel: PanelContext) => {
 	}, ticket.fail);
 
 	$effect(() => {
-		panel.setFixedHeight(
-			ticket.absence?.kind === "no-issue"
-				? ISSUE_ABSENCE_BAR_HEIGHT
-				: undefined,
-		);
+		panel.setFolded(ticket.absence?.kind === "no-issue");
+		panel.setSummary(issueSummary(ticket.absence, ticket.ticket));
 	});
 
 	const send = async () => {

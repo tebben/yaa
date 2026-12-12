@@ -358,4 +358,18 @@ export const appCommands = ({
 		enabled: () => dock()?.canToggleActiveFullScreen() ?? false,
 		run: () => dock()?.toggleActiveFullScreen(),
 	},
+	{
+		id: "panel.endPeek",
+		title: "Put back the panel shown for a look",
+		category: "Panel",
+		enabled: () => dock()?.peeking ?? false,
+		run: () => dock()?.exitFullScreen(),
+	},
+	{
+		id: "panel.fold",
+		title: "Fold or unfold panel",
+		category: "Panel",
+		enabled: () => dock()?.canToggleActiveFold() ?? false,
+		run: () => dock()?.toggleActiveFold(),
+	},
 ];

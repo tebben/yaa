@@ -47,6 +47,10 @@ let { dock, empty }: { dock: DockController; empty: Snippet } = $props();
 				header={dock.headerHost(slot.panelId)}
 				ownHeader={dock.hasOwnHeader(slot.panelId)}
 				fullScreen={dock.isFullScreen(slot.panelId)}
+				folded={dock.isFolded(slot.panelId)}
+				foldable={dock.canFold(slot.panelId)}
+				summary={dock.summaryOf(slot.panelId)}
+				ontogglefold={() => dock.toggleFold(slot.panelId)}
 				ontogglefullscreen={() => dock.toggleFullScreen(slot.panelId)}
 				onsplit={() => dock.requestSplit(slot.panelId)}
 				onclose={() => dock.close(slot.panelId)}
