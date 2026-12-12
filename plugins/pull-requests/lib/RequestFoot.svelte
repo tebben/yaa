@@ -7,17 +7,17 @@ import Info from "@lucide/svelte/icons/info";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import ScanSearch from "@lucide/svelte/icons/scan-search";
 import { Button, Icon, IconButton, Select } from "@yaa/ui";
-import LeadButton from "./LeadButton.svelte";
+import LeadLine from "./LeadLine.svelte";
 import PushStatus from "./PushStatus.svelte";
 import {
 	MERGE_METHODS,
 	type PullRequestPanel,
 } from "./pull-request-panel.svelte.ts";
 
-// One primary button, as the git panel has: the branch's next step. That is
-// marking ready, merging, or archiving or deleting the worktree, unless work
-// comes first: then committing or pushing leads, and the request's step
-// stays beside it. Merging asks in place, where the button was.
+// One primary button, the request's own step: marking ready, merging, or
+// archiving or deleting the worktree. Work the request lacks shows on one
+// line above it, with the commit, push or pull that comes first. Merging
+// asks in place, where the button was.
 let {
 	pr,
 	keys,
@@ -65,33 +65,9 @@ const merging = $derived(primary?.kind === "merge" && pr.confirming);
 		</div>
 	{:else}
 		<PushStatus {pr} />
-		{#if pr.lacking}
-			<p class="reason">
-				<Icon icon={Info} class="size-3.5" />
-				{pr.lacking}
-			</p>
-		{/if}
+		<LeadLine {pr} />
 		<div class="buttons">
-			{#if pr.lead}
-				<LeadButton {pr} />
-				{#if primary}
-					<Button
-						disabled={pr.busy || primary.blocked !== undefined}
-						onclick={pr.submit}
-						title={primary.blocked ?? primary.label}
-					>
-						<Icon
-							icon={primary.kind === "finish" ? Check : GitMerge}
-							class="size-3.5"
-						/>
-						{primary.kind === "ready"
-							? "Ready"
-							: primary.kind === "finish"
-								? "Archive or delete"
-								: "Merge"}
-					</Button>
-				{/if}
-			{:else if primary}
+			{#if primary}
 				<span class="grow">
 					<Button
 						variant="primary"
@@ -132,7 +108,7 @@ const merging = $derived(primary?.kind === "merge" && pr.confirming);
 				onclick={pr.open}
 			/>
 		</div>
-		{#if primary?.blocked && !pr.lead}
+		{#if primary?.blocked}
 			<p class="reason">
 				<Icon icon={Info} class="size-3.5" />
 				{primary.blocked}

@@ -56,6 +56,9 @@ const dockLayout = z
 		}),
 		panels: z.record(z.string(), panelState),
 		activeGroup: z.string().exactOptional(),
+		// The panels the user folded to their header; the dock's own field,
+		// which dockview ignores.
+		folded: z.array(z.string()).exactOptional(),
 	})
 	.refine(
 		(layout) => views(layout.grid.root).every((id) => id in layout.panels),

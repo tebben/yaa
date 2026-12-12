@@ -8,6 +8,8 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **View:** one of a project's named grids of panels, which its worktrees share.
 - **Panel:** a plugin's part of the grid, such as the editor; a worktree has at most one of a kind, shown by every view that has the kind.
 - **Preset:** a layout a view can start with.
+- **Folded panel:** a panel stacked with another that shows only its header and a summary line, by the user's choice or its own while it has nothing to show.
+- **Peek:** a look at a panel full screen from a footer chip, which leaves the view as it was.
 - **Default branch:** the project's main branch, shown as the trunk in the left menu.
 - **Main checkout:** the project's own folder, where the default branch is checked out; its first worktree, with index 0, which cannot be archived or deleted.
 - **Archive:** putting a worktree away while keeping its folder, branch and chats on disk, with nothing running in it, until it is restored or deleted. Such a worktree is an archived worktree.

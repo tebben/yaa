@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -237,6 +237,21 @@ describe("git service", () => {
 			"end /a gc",
 			"end /b fetch",
 		]);
+	});
+
+	it("counts the same changes in the status as in the list of changes", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "yaa-status-"));
+		try {
+			execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
+			mkdirSync(join(dir, "new"));
+			writeFileSync(join(dir, "new", "a.txt"), "a");
+			writeFileSync(join(dir, "new", "b.txt"), "b");
+			const service = createGitService({ machineAt: () => localMachine });
+			const status = await service.status(dir);
+			expect(status.changes).toBe(2);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	it("reads no history from a branch without a commit, then the first one", async () => {

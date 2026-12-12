@@ -66,6 +66,8 @@ type PluginsOptions = {
 	reveal(worktree: string, kind: string, takeOver: boolean): void;
 	// The same, and focuses it.
 	goToPanel(worktree: string, kind: string): void;
+	// Shows a panel of the worktree full screen for a look.
+	peekPanel(worktree: string, kind: string): void;
 	// A listed project, by id.
 	project(id: string): Project | undefined;
 	// The project a listed worktree belongs to.
@@ -141,6 +143,7 @@ export const createPlugins = ({
 	dock,
 	reveal,
 	goToPanel,
+	peekPanel,
 	project,
 	projectOf,
 	openSettings,
@@ -448,7 +451,7 @@ export const createPlugins = ({
 						worktree: listed(id),
 						project: listedProjectOf(id),
 						providers,
-						showPanel: (kind) => goToPanel(id, kind),
+						peekPanel: (kind) => peekPanel(id, kind),
 					}),
 				});
 			},

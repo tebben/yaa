@@ -64,6 +64,8 @@ export const defaultKeybindings: readonly Keybinding[] = [
 		command: "input.edit",
 		when: "focus.parked",
 	},
+	// A panel shown full screen for a look, from a footer chip, goes again.
+	{ key: "escape", command: "panel.endPeek" },
 	{
 		key: "escape",
 		command: "settings.focusMenu",

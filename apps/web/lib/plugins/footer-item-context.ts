@@ -8,7 +8,7 @@ import { createWorktreeUsage } from "./worktree-usage.ts";
 
 type FooterItemContextOptions = Pick<
 	FooterItemContext,
-	"worktree" | "project" | "providers" | "showPanel"
+	"worktree" | "project" | "providers" | "peekPanel"
 > & {
 	core: CoreConnection;
 	connectors: () => Promise<readonly PluginConnector[]>;
@@ -22,7 +22,7 @@ export const createFooterItemContext = ({
 	worktree,
 	project,
 	providers,
-	showPanel,
+	peekPanel,
 }: FooterItemContextOptions): {
 	context: FooterItemContext;
 	dispose(): void;
@@ -32,7 +32,7 @@ export const createFooterItemContext = ({
 		worktree,
 		project,
 		providers,
-		showPanel,
+		peekPanel,
 		usage: createWorktreeUsage({ core, worktree: worktree.id, track }),
 		quota: createSubscriptionLimits({ core, worktree: worktree.id, track }),
 		connectors: createViewConnectors({ core, connectors, track }),

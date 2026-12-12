@@ -63,7 +63,7 @@ describe("verticalFoldSlots", () => {
 		expect(verticalFoldSlots(layout, new Set(["issue"])).size).toBe(0);
 	});
 
-	it("skips groups when every visible vertical sibling wants to fold", () => {
+	it("keeps the last group open when every visible vertical sibling wants to fold", () => {
 		const layout = grid(
 			branch(
 				800,
@@ -71,9 +71,17 @@ describe("verticalFoldSlots", () => {
 				leaf("editor", 700),
 			),
 		);
-		expect(verticalFoldSlots(layout, new Set(["issue", "ticket"])).size).toBe(
-			0,
+		const slots = verticalFoldSlots(layout, new Set(["issue", "ticket"]));
+		expect([...slots.keys()]).toEqual(["issue"]);
+		expect(slots.get("issue")?.flexibleSiblings).toEqual([
+			{ groupId: "ticket", size: 500 },
+		]);
+		const insisting = verticalFoldSlots(
+			layout,
+			new Set(["issue", "ticket"]),
+			new Set(["ticket"]),
 		);
+		expect([...insisting.keys()]).toEqual(["ticket"]);
 	});
 
 	it("skips hidden siblings when checking for a flexible vertical neighbour", () => {

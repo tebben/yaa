@@ -199,6 +199,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		reveal: (worktree, kind, takeOver) =>
 			views.reveal(worktree, kind, takeOver),
 		goToPanel: (worktree, kind) => views.goTo(worktree, kind),
+		peekPanel: (worktree, kind) => views.peek(worktree, kind),
 		project: (id) => projects.project(id),
 		projectOf: (worktree) => projects.locate(worktree)?.project,
 		openSettings: (page) => {

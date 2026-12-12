@@ -4,8 +4,8 @@ import { IssueChip } from "@yaa/ui";
 import { untrack } from "svelte";
 
 // The issue the worktree was started from, in the footer, for every tracker:
-// a click opens the panel its connector names for the issue (`issuePanels`),
-// whether that is this plugin's or another's.
+// a click shows the panel its connector names for the issue (`issuePanels`)
+// full screen, whether that is this plugin's or another's.
 let { item }: FooterItemProps = $props();
 const context = untrack(() => item);
 const issue = context.worktree.issue;
@@ -14,7 +14,7 @@ const open = async () => {
 	const connectors = await context.connectors.list();
 	const panel = connectors.find(({ id }) => id === issue?.tracker)?.issuePanels
 		?.worktree;
-	if (panel !== undefined) context.showPanel(panel);
+	if (panel !== undefined) context.peekPanel(panel);
 };
 </script>
 

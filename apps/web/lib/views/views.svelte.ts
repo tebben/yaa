@@ -170,6 +170,11 @@ export const createViews = ({ client, kinds, fail, onSplit }: ViewsOptions) => {
 			showViewWith(worktree, kind);
 			docks.get(worktree)?.goTo(kind);
 		},
+		// Shows a panel full screen for a look, in the view on screen whether it
+		// has the panel or not (docs/spec/01-ui-layout-theming.md).
+		peek(worktree: string, kind: string) {
+			docks.get(worktree)?.peek(kind);
+		},
 		// Starts the view on screen over with a preset.
 		usePreset(worktree: string, preset: Preset) {
 			const list = listOf(worktree);

@@ -25,6 +25,7 @@ import { createRepo } from "./repo.svelte.ts";
 import { createRowFocus, type RowId } from "./row-focus.svelte.ts";
 import { createStage } from "./stage.svelte.ts";
 import { createStashes, stashFileKey } from "./stashes.svelte.ts";
+import { gitSummary } from "./summary.ts";
 
 const SECTIONS: readonly GitSection[] = ["staged", "unstaged"];
 
@@ -202,6 +203,9 @@ export const createGitPanel = (panel: PanelContext) => {
 	});
 	const watching = panel.files.watch(() => void refresh());
 	void refresh();
+	$effect(() => {
+		panel.setSummary(gitSummary(changes?.length, repo.state));
+	});
 
 	// Actions run one after another, each with the changes read anew after
 	// it: one asked for while another runs, such as by its key, waits for it.

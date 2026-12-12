@@ -1,6 +1,5 @@
 <script lang="ts">
 import type { PanelProps } from "@yaa/plugin-api/ui";
-import { StageLine } from "@yaa/ui";
 import { untrack } from "svelte";
 import AbsenceCard from "./AbsenceCard.svelte";
 import ChecksSection from "./ChecksSection.svelte";
@@ -10,7 +9,8 @@ import RequestFoot from "./RequestFoot.svelte";
 import RequestHeader from "./RequestHeader.svelte";
 
 // The pull or merge request of the worktree's branch: create it, follow its
-// checks, and merge it (docs/spec/06-git-review-pr.md).
+// checks, and merge it (docs/spec/06-git-review-pr.md). The git panel shows
+// the branch's steps; this one folds while there is nothing to request.
 let { panel }: PanelProps = $props();
 const context = untrack(() => panel);
 const pr = createPullRequestPanel(context);
@@ -19,9 +19,6 @@ const absence = $derived(pr.source.absence);
 </script>
 
 <section class="pr" aria-label={pr.source.terms.singular}>
-	{#if pr.stage}
-		<StageLine stage={pr.stage} short={pr.source.terms.short} />
-	{/if}
 	{#if request}
 		<RequestHeader {request} />
 		<ChecksSection {pr} checks={request.checks} />

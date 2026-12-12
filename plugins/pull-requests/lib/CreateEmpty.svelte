@@ -1,11 +1,11 @@
 <script lang="ts">
 import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
 import { Icon } from "@yaa/ui";
-import LeadButton from "./LeadButton.svelte";
 import type { PullRequestPanel } from "./pull-request-panel.svelte.ts";
 
 // Before the branch has commits beyond its target: nothing to propose yet,
-// and what to do first.
+// and what to do first, which the git panel offers. Stacked with another
+// panel, the request's panel folds to its header instead.
 let { pr }: { pr: PullRequestPanel } = $props();
 </script>
 
@@ -23,9 +23,6 @@ let { pr }: { pr: PullRequestPanel } = $props();
 		{/if}
 	</p>
 </div>
-{#if pr.lead}
-	<div class="foot"><LeadButton {pr} /></div>
-{/if}
 
 <style>
 .empty {
@@ -54,13 +51,5 @@ let { pr }: { pr: PullRequestPanel } = $props();
 }
 b {
 	font-weight: var(--font-weight-medium);
-}
-.foot {
-	display: flex;
-	flex: none;
-	flex-direction: column;
-	gap: var(--spacing-2);
-	padding: var(--spacing-3);
-	border-top: 1px solid var(--color-border);
 }
 </style>

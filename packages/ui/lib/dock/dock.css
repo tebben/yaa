@@ -133,6 +133,18 @@
 	opacity: 0;
 }
 
+/* A folded panel's header keeps its room for the summary: its other actions
+   take none until it is hovered. */
+.yaa-dock .yaa-folded-actions {
+	display: flex;
+}
+
+.yaa-dock
+	.dv-tabs-and-actions-container:not(:hover)
+	.yaa-folded-actions:not(:focus-within) {
+	display: none;
+}
+
 /* In a group of tabs they also show while a key has put focus in the panel. */
 [data-focus-highlight]
 	.yaa-dock

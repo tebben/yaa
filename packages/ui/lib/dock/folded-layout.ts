@@ -68,10 +68,14 @@ export const distributeSizes = (
 };
 
 // Finds which groups in `wanted` sit in a vertical branch alongside at least
-// one flexible sibling that can absorb their freed height.
+// one flexible sibling that can absorb their freed height. Where all of a
+// branch's groups are wanted, the last one not in `insisting`, such as a
+// panel the user folded rather than one with nothing to show, is the
+// flexible one.
 export const verticalFoldSlots = <T extends { id: string }>(
 	grid: FoldGrid<T>,
 	wanted: ReadonlySet<string>,
+	insisting: ReadonlySet<string> = new Set(),
 ): Map<string, VerticalFoldSlot> => {
 	const slots = new Map<string, VerticalFoldSlot>();
 	if (wanted.size === 0) return slots;
@@ -92,6 +96,18 @@ export const verticalFoldSlots = <T extends { id: string }>(
 						flexible.push({ groupId, size: child.size ?? 0 });
 					}
 				}
+			}
+			// When every one wants to fold, the last that does not insist stays
+			// open for the rest, else the last.
+			if (flexible.length === 0 && candidates.length > 0) {
+				const at = candidates.findLastIndex(
+					({ groupId }) => !insisting.has(groupId),
+				);
+				const [open] = candidates.splice(
+					at < 0 ? candidates.length - 1 : at,
+					1,
+				);
+				if (open !== undefined) flexible.push(open);
 			}
 			if (candidates.length > 0 && flexible.length > 0) {
 				for (const { groupId, size } of candidates) {

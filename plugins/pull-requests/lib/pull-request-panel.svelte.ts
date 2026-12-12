@@ -2,7 +2,7 @@ import {
 	type Annotation,
 	isOpen as stillOpen,
 } from "@yaa/contracts/annotations";
-import { branchStage, commitLabel } from "@yaa/contracts/branch-stage";
+import { branchStage } from "@yaa/contracts/branch-stage";
 import {
 	fixRequest,
 	logEnd,
@@ -23,6 +23,7 @@ import { onDestroy } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { SvelteMap } from "svelte/reactivity";
 import { prefill, withIssue } from "../prefill.ts";
+import { requestSummary } from "../requests.ts";
 import { createRequestSource } from "./request-source.svelte.ts";
 
 export const MERGE_METHODS: readonly { value: MergeMethod; label: string }[] = [
@@ -58,7 +59,6 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 	// Where the branch stands, and how many files have uncommitted changes.
 	let repo = $state.raw<RepoState>();
 	let uncommitted = $state.raw<number>();
-	let staged = $state.raw(0);
 	let generating = $state(false);
 	let busy = $state(false);
 	let confirming = $state(false);
@@ -169,9 +169,6 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		}
 		if (changesResult.status === "fulfilled") {
 			uncommitted = changesResult.value.length;
-			staged = changesResult.value.filter(
-				(change) => change.staged !== null && change.staged !== "unmerged",
-			).length;
 		}
 		if (!composing) {
 			if (stateResult.status === "fulfilled" && problemFromGit) {
@@ -376,7 +373,8 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		} as const;
 	});
 
-	// Where the branch stands, the same stage the git panel shows.
+	// Where the branch stands, the stage the git panel shows, for what comes
+	// before the request's own step.
 	const stage = $derived.by(() => {
 		const { request } = source;
 		if (repo === undefined || uncommitted === undefined) return undefined;
@@ -390,27 +388,19 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 					: { number: request.number, state: request.state },
 		});
 	});
-	// Work that comes before the request's own step, which then stays beside
-	// it: files to commit, or commits to push or pull.
+	// Work that comes before the request's own step, offered on one line
+	// above it: files to commit, or commits to push or pull.
 	const lead = $derived.by(() => {
 		if (stage === undefined) return undefined;
 		if (stage.next === "commit" && (uncommitted ?? 0) > 0) {
-			return {
-				kind: "commit",
-				label: commitLabel(staged, uncommitted ?? 0),
-				sync: undefined,
-			} as const;
+			return { kind: "commit", sync: undefined } as const;
 		}
 		if (stage.next === "sync" && stage.sync !== undefined) {
-			return {
-				kind: "sync",
-				label: stage.sync.label,
-				sync: stage.sync,
-			} as const;
+			return { kind: "sync", sync: stage.sync } as const;
 		}
 		return undefined;
 	});
-	// What the request lacks of the branch, said above the buttons.
+	// What the request lacks of the branch, on the lead's line.
 	const lacking = $derived.by(() => {
 		if (lead === undefined) return undefined;
 		const parts = [
@@ -420,8 +410,21 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		if (parts.length === 0) return undefined;
 		const { request } = source;
 		return request
-			? `#${request.number} lacks your latest work: ${parts.join(", ")}.`
-			: `${parts.join(", ")}: they stay out of the ${source.terms.singular}.`;
+			? `#${request.number} lacks ${parts.join(", ")}`
+			: `${parts.join(", ")} stay out`;
+	});
+	// Nothing to request: no request, and the branch has no commits of its
+	// own, or is the default branch. The panel folds to its header then.
+	const nothingToRequest = $derived(
+		source.request === null &&
+			repo !== undefined &&
+			(repo.base === null || repo.base.ahead === 0),
+	);
+	$effect(() => {
+		panel.setFolded(nothingToRequest);
+		panel.setSummary(
+			requestSummary(source.request, nothingToRequest, source.terms.singular),
+		);
 	});
 	const runLead = () => {
 		const step = lead;
@@ -643,9 +646,6 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		},
 		get primary() {
 			return primary;
-		},
-		get stage() {
-			return stage;
 		},
 		get lead() {
 			return lead;

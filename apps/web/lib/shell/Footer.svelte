@@ -14,7 +14,8 @@ import { stoppedText } from "./stopped-text.ts";
 
 // Laid out as VS Code's status bar is. At the left, what is being worked on:
 // the selected project's git status as one group (the branch checked out, how
-// far it is ahead of and behind its upstream, and the uncommitted changes),
+// far it is ahead of and behind its upstream, and the uncommitted changes,
+// which show the Git panel full screen),
 // then the plugins' items for that side. At the right, status: a failure,
 // such as an unreachable core or a command that failed, news, such as of an
 // update, the plugins' items, what waits on you elsewhere and the open
@@ -27,6 +28,7 @@ let {
 	notice,
 	onholdnotice,
 	onaction,
+	onpeek,
 	region,
 	items,
 }: {
@@ -39,6 +41,8 @@ let {
 	// The pointer or focus is on the notice, or has left it.
 	onholdnotice: (held: boolean) => void;
 	onaction: (command: string) => void;
+	// Shows the open worktree's panel of the kind full screen, for a look.
+	onpeek: (kind: string) => void;
 	region: Attachment<HTMLElement>;
 	items: Snippet<[FooterSide]>;
 } = $props();
@@ -61,11 +65,16 @@ let {
 					>↑{status.ahead} ↓{status.behind}</span
 				>
 			{/if}
-			<span class="shrink-0 tabular-nums">
+			<button
+				type="button"
+				class="shrink-0 cursor-pointer rounded-control tabular-nums outline-focus focus-visible:outline-1"
+				title="Show the Git panel full screen"
+				onclick={() => onpeek("git")}
+			>
 				{status.changes === 0
 					? "No changes"
 					: `${status.changes} ${status.changes === 1 ? "change" : "changes"}`}
-			</span>
+			</button>
 			{#if status.operation || status.conflicts > 0}
 				<span class="shrink-0 text-state-attention">{stoppedText(status)}</span>
 			{/if}
