@@ -5,9 +5,13 @@
 // antics' cues, which each antic writes as data, and an engine; they are
 // meant to tire.
 import { type Cue, midi, type Voice } from "../antics/cue.ts";
+import { GEM } from "../antics/noises.ts";
 import type { MoveEvent } from "../controller.ts";
 
+// A sound by name, or one written as data, as Yap's moves and what it plays
+// with make.
 export type Effect =
+	| Cue
 	| "jump"
 	| "airJump"
 	| "wallJump"
@@ -211,6 +215,10 @@ export class Sound {
 	}
 
 	play(effect: Effect) {
+		if (typeof effect !== "string") {
+			this.cue(effect);
+			return;
+		}
 		const mix = this.mix;
 		if (mix === undefined || !this.effects) return;
 		const now = mix.ctx.currentTime;
@@ -234,7 +242,9 @@ export class Sound {
 				t("pulse25", 700, 0.05, 0.07, 0.045, 1050);
 				break;
 			case "dash":
-				this.noise(mix, mix.effects, now, 0.14, 0.05, "bandpass", 900, 3200);
+				// A whoosh with a snap at its start.
+				this.noise(mix, mix.effects, now, 0.16, 0.06, "bandpass", 3200, 700);
+				t("pulse25", 1400, 0, 0.07, 0.035, 500);
 				break;
 			case "slam":
 				t("triangle", 520, 0, 0.12, 0.08, 900);
@@ -253,8 +263,7 @@ export class Sound {
 				t("triangle", 1319, 0.06, 0.12, 0.06);
 				break;
 			case "gem":
-				t("pulse12", 1175, 0, 0.06, 0.04);
-				t("pulse12", 1568, 0.05, 0.1, 0.04);
+				this.cue(GEM);
 				break;
 			case "hurt":
 				t("pulse", 420, 0, 0.2, 0.05, 140);

@@ -13,7 +13,7 @@ import {
 } from "./antics/antics.ts";
 import type { Cue } from "./antics/cue.ts";
 import { Mess } from "./antics/mess.ts";
-import { CLINK, CLONK, SPLAT } from "./antics/noises.ts";
+import { CHARGE, CLINK, CLONK, CRACK, OUCH, SPLAT } from "./antics/noises.ts";
 import {
 	ACTIVITIES,
 	type Activity,
@@ -22,15 +22,17 @@ import {
 	think,
 } from "./brain.ts";
 import {
+	bounce,
 	brake,
 	HALF_WIDTH,
-	HEIGHT,
 	type Input,
 	keepInside,
 	type MoveEvent,
 	type Mover,
 	mover,
 	NO_INPUT,
+	pressedSince,
+	SQUEEZED,
 	step,
 } from "./controller.ts";
 import { type EyeLook, eyePlaces, eyeRows, type Mood } from "./eyes.ts";
@@ -64,19 +66,30 @@ import {
 	type Act,
 	type ActKind,
 	CHARGE_TIME,
+	CHARGE_WIND,
 	COOLDOWN,
 	CURL_LENGTH,
 	CURL_ROOT,
 	CURL_TIP,
+	DASH_FREEZE,
+	ECHO_GAP,
+	ECHO_LIFE,
 	FAINT_TIME,
 	FIDGETS,
 	GHOST_LIFE,
 	type Ghost,
+	GUARD,
+	HITSTOP,
+	KNOCK,
+	LASH_CRACK,
+	LASH_HITS,
 	LASH_TIME,
 	lashAngle,
+	lashLean,
 	MAX_HEARTS,
 	RING_LIFE,
 	type Ring,
+	type Strike,
 	SWAY_SNAP,
 	swayAngle,
 	type ThrownAxe,
@@ -108,6 +121,9 @@ const BEFORE_ANTIC = [0.5, 0.9] as const;
 const AFTER_ANTIC = [0.8, 1.6] as const;
 // How much faster than its run the dino charges.
 const CHARGE_PACE = 2.5;
+// How long the thrown axe sticks before it flies back, and how fast it comes.
+const AXE_STUCK = 0.2;
+const AXE_BACK = 440;
 // Reading the chat: how long a page takes, and its lines.
 const READ_PAGE = 5;
 const READ_LINES = 9;
@@ -181,6 +197,8 @@ export class Yap implements AnticHost {
 	fainted = 0;
 	rings: Ring[] = [];
 	trail: Ghost[] = [];
+	// Where a dash left afterimages of Yap, newest first.
+	echoes: Ghost[] = [];
 	// What antics left about the window.
 	readonly mess = new Mess();
 	lean = 0;
@@ -199,9 +217,16 @@ export class Yap implements AnticHost {
 	// Seconds before the special move can go again.
 	private cooldown = 0;
 	private lash = 0;
+	// Where the whip's tip was the step before and is now, while it hits.
+	private swept: [Point, Point] | undefined;
 	private cracked = false;
 	private windUp = 0;
+	// The charge's seconds left, CHARGE_WIND of them planting its feet first.
 	private charge = 0;
+	// Seconds everything stops for a blow that landed, and the presses made
+	// meanwhile, kept for after.
+	private hitstop = 0;
+	private waiting: Input | undefined;
 	private stillFor = 0;
 	private plan: Plan = resting(1);
 	private morph: Morph | undefined;
@@ -211,6 +236,10 @@ export class Yap implements AnticHost {
 	private phase = 0;
 	private squash = 0;
 	private squashSpeed = 0;
+	// How flat the window's top presses Yap, 0 to 0.6.
+	private squeezed = 0;
+	// Seconds before a bug can bite Yap again; it blinks meanwhile.
+	private guard = 0;
 	private rot = 0;
 	private spin = 0;
 	private swing = 0;
@@ -334,7 +363,8 @@ export class Yap implements AnticHost {
 			link.y -= dy;
 			link.py -= dy;
 		}
-		for (const mark of [...this.rings, ...this.trail]) mark.y -= dy;
+		for (const mark of [...this.rings, ...this.trail, ...this.echoes])
+			mark.y -= dy;
 		if (this.thrownAxe !== undefined) this.thrownAxe.y -= dy;
 	}
 
@@ -393,18 +423,23 @@ export class Yap implements AnticHost {
 			case "drop":
 				this.lash = LASH_TIME;
 				this.cracked = false;
+				this.stretch(0.18);
 				break;
 			case "viking":
-				this.windUp = WIND_UP;
-				this.stretch(0.12);
+				// In the air the axe goes at once; on the ground the viking
+				// winds up first.
+				if (!m.grounded) this.throwAxe();
+				else {
+					this.windUp = WIND_UP;
+					this.stretch(0.12);
+				}
 				break;
 			case "dino":
 				// On its own, Yap charges the way with more room.
 				if (!this.controlled) m.facing = m.x < this.world.width / 2 ? 1 : -1;
-				this.charge = CHARGE_TIME;
+				this.charge = CHARGE_WIND + CHARGE_TIME;
 				this.feel("angry", 1);
-				this.shake = Math.max(this.shake, 2);
-				this.stretch(-0.2);
+				this.stretch(0.2);
 				break;
 		}
 	}
@@ -435,6 +470,109 @@ export class Yap implements AnticHost {
 		this.charge = 0;
 		this.feel("dizzy", FAINT_TIME);
 		this.say(LINES.fainted);
+	}
+
+	// Bitten by a bug at x: a heart, a knock away from it, and a moment in
+	// which nothing bites it again. Whether it was bitten.
+	bitten(x: number): boolean {
+		const m = this.mover;
+		// A dash goes through what bites.
+		if (
+			this.guard > 0 ||
+			this.fainted > 0 ||
+			this.state !== "normal" ||
+			m.dashTimer > 0
+		)
+			return false;
+		this.guard = GUARD;
+		this.act = undefined;
+		this.charge = 0;
+		m.slam = "none";
+		m.dashTimer = 0;
+		m.vx = (m.x < x ? -1 : 1) * KNOCK[0];
+		m.vy = -KNOCK[1];
+		m.grounded = false;
+		this.cue(OUCH);
+		this.hurt();
+		if (this.fainted > 0) return true;
+		this.feel("sad", 1);
+		this.say(LINES.bitten);
+		return true;
+	}
+
+	// Thrown up at `speed` off what it landed on: a bug or a trampoline.
+	bounceOff(speed: number) {
+		bounce(this.mover, speed);
+		this.stretch(-0.3);
+	}
+
+	// A blow landed at x, y: everything stops for `stop` seconds, the window
+	// shakes, and sparks burst there.
+	impact(x: number, y: number, stop: number) {
+		this.hitstop = Math.max(this.hitstop, stop);
+		this.shake = Math.max(this.shake, 2 + stop * 40);
+		this.particles.push(
+			...drops(this.random, x, y, 8, { x: [-110, 110], y: [-120, -10] }),
+		);
+	}
+
+	// Whether a blow that landed holds everything still.
+	get stopped() {
+		return this.hitstop > 0;
+	}
+
+	// A dash sets off along x, y: a beat of stillness, Yap stretched the way
+	// it goes, a jolt, goo sprayed out behind and dust kicked up off the
+	// ground.
+	private dashOff(x: number, y: number) {
+		const m = this.mover;
+		this.hitstop = Math.max(this.hitstop, DASH_FREEZE);
+		this.stretch(x === 0 ? -0.35 : 0.3);
+		this.shake = Math.max(this.shake, 2.5);
+		const spray = (along: number): [number, number] => [
+			-along * 140 - 35,
+			-along * 140 + 35,
+		];
+		const [px, py] = this.place([0, -8]);
+		this.particles.push(
+			...drops(this.random, px, py, 7, { x: spray(x), y: spray(y) }),
+		);
+		if (m.grounded || y > 0)
+			this.particles.push(...dust(this.random, m.x - x * 4, m.y, 5));
+	}
+
+	// The charge ends: run out, or cut short by a jump, which keeps its
+	// speed, or by turning, which digs in and stops.
+	private endCharge(turned: boolean) {
+		const m = this.mover;
+		this.charge = 0;
+		if (!m.grounded) return;
+		if (turned) m.vx *= 0.35;
+		this.stretch(0.22);
+		this.particles.push(...dust(this.random, m.x + m.facing * 3, m.y, 5));
+	}
+
+	// Where the special move hits now: the whip's tip while it lashes, the
+	// thrown axe while it flies, and the dino's jaw while it charges.
+	strikes(): Strike[] {
+		const m = this.mover;
+		const strikes: Strike[] = [];
+		// The whip hits all along the curl, and wherever its tip swept since
+		// the step before, however fast it moved.
+		const swept = this.swept;
+		if (swept !== undefined) {
+			const [from, tip] = swept;
+			strikes.push({ a: this.place(this.bend(CURL_ROOT)), b: tip, r: 4 });
+			strikes.push({ a: from, b: tip, r: 5 });
+		}
+		const a = this.thrownAxe;
+		if (a !== undefined && (a.phase === "fly" || a.phase === "back"))
+			strikes.push({ a: [a.x, a.y], b: [a.x, a.y], r: 6 });
+		if (this.charge > 0 && this.charge <= CHARGE_TIME) {
+			const jaw: Point = [m.x + m.facing * 6, m.y - 6];
+			strikes.push({ a: jaw, b: jaw, r: 7 });
+		}
+		return strikes;
 	}
 
 	transform(form: FormId) {
@@ -513,7 +651,16 @@ export class Yap implements AnticHost {
 
 	// One step of `dt` seconds; `input` is the player's while controlled.
 	// What Yap did on its own feet, for a game to score or sound.
-	update(dt: number, input: Input): readonly MoveEvent[] {
+	update(dt: number, given: Input): readonly MoveEvent[] {
+		if (this.hitstop > 0) {
+			this.hitstop -= dt;
+			this.waiting =
+				this.waiting === undefined ? given : pressedSince(this.waiting, given);
+			return [];
+		}
+		const input =
+			this.waiting === undefined ? given : pressedSince(this.waiting, given);
+		this.waiting = undefined;
 		this.t += dt;
 		if (
 			this.mood !== "idle" &&
@@ -606,21 +753,16 @@ export class Yap implements AnticHost {
 		if (this.act?.kind === "sleep" && moving) this.wake();
 		if (this.controlled && moving) this.act = undefined;
 		if (input.specialPressed) this.special();
-		// Fainted, or in the middle of an idle animation, Yap stays put; a
-		// charge runs on at CHARGE_PACE and takes no jumps.
+		// Fainted, or in the middle of an idle animation, Yap stays put.
 		if (this.fainted > 0 || this.act !== undefined) input = NO_INPUT;
-		if (this.charge > 0) {
-			this.charge -= dt;
-			input = { ...input, x: m.facing, jumpPressed: false, dashPressed: false };
-			pace *= CHARGE_PACE;
-			// On its own, Yap stops short of the window's side; the player's
-			// charge runs into it.
-			const ahead = m.facing > 0 ? this.world.width - m.x : m.x;
-			if (!this.controlled && ahead < HALF_WIDTH + brake(pace) + 2)
-				this.charge = 0;
-			if (m.grounded && this.random() < dt * 30)
-				this.particles.push(...dust(this.random, m.x - m.facing * 4, m.y, 1));
-		}
+		// The player cuts a charge short with a jump or by turning back.
+		if (
+			this.charge > 0 &&
+			this.controlled &&
+			(input.jumpPressed || input.x === -m.facing)
+		)
+			this.endCharge(!input.jumpPressed);
+		if (this.charge > 0) ({ input, pace } = this.charging(dt, input, pace));
 		const events = step(m, input, this.world, dt, pace);
 		for (const event of events) {
 			switch (event.kind) {
@@ -635,8 +777,7 @@ export class Yap implements AnticHost {
 					);
 					break;
 				case "dash":
-					this.stretch(event.x === 0 ? -0.3 : 0.25);
-					this.shake = Math.max(this.shake, 1.5);
+					this.dashOff(event.x, event.y);
 					break;
 				case "land":
 					this.land(event.speed);
@@ -697,6 +838,49 @@ export class Yap implements AnticHost {
 		else if (m.slam === "hang" && this.form === "dino")
 			this.rot += m.facing * 6 * dt;
 		return events;
+	}
+
+	// The charge: feet planted and head lowered, then off at CHARGE_PACE,
+	// head down and trailing light, taking no jumps, until it runs out.
+	private charging(dt: number, input: Input, pace: number) {
+		const m = this.mover;
+		const before = this.charge;
+		this.charge -= dt;
+		if (this.charge > CHARGE_TIME) {
+			m.vx = 0;
+			if (this.random() < dt * 40)
+				this.particles.push(...dust(this.random, m.x - m.facing * 4, m.y, 1));
+			return { input: NO_INPUT, pace };
+		}
+		if (before > CHARGE_TIME) this.burst();
+		const fast = pace * CHARGE_PACE;
+		// On its own, Yap stops short of the window's side; the player's
+		// charge runs into it.
+		const ahead = m.facing > 0 ? this.world.width - m.x : m.x;
+		if (
+			this.charge <= 0 ||
+			(!this.controlled && ahead < HALF_WIDTH + brake(fast) + 2)
+		)
+			this.endCharge(false);
+		if (m.grounded && this.random() < dt * 45)
+			this.particles.push(...dust(this.random, m.x - m.facing * 4, m.y, 1));
+		const [x, y] = this.place([5, -12]);
+		this.trail.push({ x, y, age: 0 });
+		return {
+			input: { ...input, x: m.facing, jumpPressed: false, dashPressed: false },
+			pace: fast,
+		};
+	}
+
+	// The charge goes: a stamp, a shockwave along the ground behind, dust
+	// thrown up.
+	private burst() {
+		const m = this.mover;
+		this.stretch(0.35);
+		this.shake = Math.max(this.shake, 3.5);
+		this.ring(m.x - m.facing * 5, m.y, 0, true, true);
+		this.particles.push(...dust(this.random, m.x - m.facing * 5, m.y, 8));
+		this.cue(CHARGE);
 	}
 
 	// What Yap starts on its own besides moving: an idle animation while it
@@ -794,6 +978,7 @@ export class Yap implements AnticHost {
 		this.rot = 0;
 		this.spin = 0;
 		this.shake = Math.max(this.shake, 4);
+		this.hitstop = Math.max(this.hitstop, HITSTOP);
 		this.ring(m.x, m.y, 0, true, true);
 		this.ring(m.x, m.y, -0.1, true, true);
 		this.particles.push(...dust(this.random, m.x - 6, m.y, 8));
@@ -843,10 +1028,16 @@ export class Yap implements AnticHost {
 	// leaves, a faint, an idle animation and the thrown axe.
 	private updateMoves(dt: number) {
 		this.cooldown = Math.max(0, this.cooldown - dt);
+		this.guard = Math.max(0, this.guard - dt);
 		this.updateLash(dt);
 		this.updateWindUp(dt);
 		for (const ghost of this.trail) ghost.age += dt;
 		this.trail = this.trail.filter((ghost) => ghost.age < GHOST_LIFE);
+		for (const echo of this.echoes) echo.age += dt;
+		this.echoes = this.echoes.filter((echo) => echo.age < ECHO_LIFE);
+		const m = this.mover;
+		if (m.dashTimer > 0 && (this.echoes[0]?.age ?? ECHO_GAP) >= ECHO_GAP)
+			this.echoes.unshift({ x: Math.round(m.x), y: Math.round(m.y), age: 0 });
 		for (const ring of this.rings) ring.age += dt;
 		this.rings = this.rings.filter((ring) => ring.age < RING_LIFE);
 		if (this.fainted > 0) {
@@ -874,21 +1065,33 @@ export class Yap implements AnticHost {
 	// The whip: the tip leaves a glowing trail, and where the lash snaps
 	// straight it cracks.
 	private updateLash(dt: number) {
-		if (this.lash <= 0) return;
+		if (this.lash <= 0) {
+			this.swept = undefined;
+			return;
+		}
 		this.lash = Math.max(0, this.lash - dt);
 		const elapsed = LASH_TIME - this.lash;
 		const [x, y] = this.place(this.bend(CURL_TIP));
-		if (elapsed > 0.12 && elapsed < 0.42) this.trail.push({ x, y, age: 0 });
-		if (!this.cracked && elapsed > 0.27) {
+		const hitting = elapsed > LASH_HITS[0] && elapsed < LASH_HITS[1];
+		this.swept = hitting ? [this.swept?.[1] ?? [x, y], [x, y]] : undefined;
+		if (hitting) this.trail.push({ x, y, age: 0 });
+		// The crack: a snap of light, sparks flung ahead, a jolt, and Yap
+		// stepping into it on the ground.
+		if (!this.cracked && elapsed > LASH_CRACK) {
+			const m = this.mover;
 			this.cracked = true;
-			this.shake = Math.max(this.shake, 2.5);
-			this.ring(x, y, 0.15, false, false);
+			this.shake = Math.max(this.shake, 3.5);
+			this.stretch(0.25);
+			this.ring(x, y, 0.1, false, false);
+			this.ring(x, y, 0.04, false, false);
 			this.particles.push(
-				...drops(this.random, x, y, 6, {
-					x: this.mover.facing > 0 ? [20, 120] : [-120, -20],
-					y: [-70, 10],
+				...drops(this.random, x, y, 10, {
+					x: m.facing > 0 ? [40, 180] : [-180, -40],
+					y: [-90, 20],
 				}),
 			);
+			if (m.grounded) m.vx += m.facing * 80;
+			this.cue(CRACK);
 		}
 	}
 
@@ -901,6 +1104,12 @@ export class Yap implements AnticHost {
 		if (this.windUp > 0) return;
 		this.windUp = 0;
 		this.rot = 0;
+		this.throwAxe();
+	}
+
+	// The axe leaves the hand: a heavy spin, a jolt and a step back.
+	private throwAxe() {
+		const m = this.mover;
 		const [x, y] = this.place([11, -10]);
 		this.thrownAxe = {
 			x,
@@ -918,7 +1127,8 @@ export class Yap implements AnticHost {
 		this.stretch(-0.22);
 		this.shake = Math.max(this.shake, 3);
 		m.vx -= m.facing * 60;
-		this.particles.push(...dust(this.random, m.x - m.facing * 3, m.y, 6));
+		if (m.grounded)
+			this.particles.push(...dust(this.random, m.x - m.facing * 3, m.y, 6));
 		this.feel("angry", 0.5);
 	}
 
@@ -1021,7 +1231,7 @@ export class Yap implements AnticHost {
 				}
 				break;
 			case "stuck":
-				if (a.t > 0.5) {
+				if (a.t > AXE_STUCK) {
 					a.phase = "back";
 					a.t = 0;
 				}
@@ -1031,13 +1241,13 @@ export class Yap implements AnticHost {
 				const dx = hx - a.x;
 				const dy = hy - a.y;
 				const distance = Math.hypot(dx, dy);
-				const speed = 300 * dt;
-				a.angle -= 16 * dt;
+				const speed = AXE_BACK * dt;
+				a.angle -= 22 * dt;
 				if (distance >= speed + 2) {
 					a.x += (dx / distance) * speed;
 					a.y += (dy / distance) * speed;
-				} else if (!a.missed && this.random() < 0.3) {
-					// A miss: it clangs off the helmet and drops.
+				} else if (!a.missed && !this.controlled && this.random() < 0.3) {
+					// A miss, on its own only: it clangs off the helmet and drops.
 					a.missed = true;
 					a.phase = "fall";
 					a.vy = -120;
@@ -1089,9 +1299,9 @@ export class Yap implements AnticHost {
 			angle = 0.55 * fade * Math.sin(32 * (act.t - h * 0.04)) * h;
 		}
 		if (this.lash > 0) {
-			const tau = LASH_TIME - this.lash - h * 0.07;
+			const tau = LASH_TIME - this.lash - h * 0.025;
 			angle += lashAngle(tau) * h ** 1.1;
-			stretch += 1.1 * h * Math.sin(Math.PI * clamp((tau - 0.1) / 0.34, 0, 1));
+			stretch += 1.1 * h * Math.sin(Math.PI * clamp(tau / 0.3, 0, 1));
 		}
 		if (angle === 0 && stretch === 1) return point;
 		const dx = (point[0] - CURL_ROOT[0]) * stretch;
@@ -1161,8 +1371,8 @@ export class Yap implements AnticHost {
 			this.spin *= -0.5;
 		}
 		let y = m.y + m.vy * dt;
-		if (y - HEIGHT < 0) {
-			y = HEIGHT;
+		if (y < SQUEEZED) {
+			y = SQUEEZED;
 			m.vy = Math.abs(m.vy) * 0.3;
 		}
 		const surface =
@@ -1381,6 +1591,9 @@ export class Yap implements AnticHost {
 
 	private updatePose(dt: number) {
 		const m = this.mover;
+		// Under the window's top, Yap squeezes flat to fit.
+		const tall = -Math.min(...this.outline.map(([, y]) => y));
+		this.squeezed = clamp(1 - m.y / tall, 0, 0.6);
 		const running = this.running();
 		this.phase += dt * (running ? Math.abs(m.vx) / 9 : 0);
 		if (this.state !== "stuck") {
@@ -1438,17 +1651,30 @@ export class Yap implements AnticHost {
 		return m.grounded && Math.abs(m.vx) > 15 && this.state === "normal";
 	}
 
+	// How far a move leans Yap: into a dash, the dino back as it plants its
+	// feet and head down as it charges, the drop with its whip.
+	private tilt() {
+		const { facing, dashTimer, dashX } = this.mover;
+		if (dashTimer > 0) return 0.25 * dashX;
+		if (this.charge > CHARGE_TIME) return -0.12 * facing;
+		if (this.charge > 0) return 0.18 * facing;
+		if (this.lash > 0) return lashLean(LASH_TIME - this.lash) * facing;
+		return 0;
+	}
+
 	// A point of the form, in the world: squashed, leaning into a run,
-	// bobbing, rotated while flying, and moved by `offset`.
+	// bobbing, rotated while flying, leaning into a special move, and moved
+	// by `offset`.
 	place(point: Point, offset: Point = [0, 0]): Point {
 		const m = this.mover;
-		let x = point[0] * m.facing * (1 + this.squash);
-		let y = point[1] * (1 - this.squash);
+		const squash = Math.max(this.squash, this.squeezed);
+		let x = point[0] * m.facing * (1 + squash);
+		let y = point[1] * (1 - squash);
 		x += clamp(m.vx / 300, -0.6, 0.6) * -y * 0.12;
 		if (this.running()) {
 			y += -Math.abs(Math.sin(this.phase)) * 0.96 * (y < -2 ? 1 : 0.3);
 		}
-		const turn = this.rot + this.lean;
+		const turn = this.rot + this.lean + this.tilt();
 		if (turn !== 0) {
 			const c = Math.cos(turn);
 			const s = Math.sin(turn);
@@ -1479,6 +1705,9 @@ export class Yap implements AnticHost {
 			...this.mess.polygons(),
 			...(this.antic?.scenery?.() ?? []),
 		];
+		// Just bitten, Yap blinks.
+		if (this.guard > 0 && Math.floor(this.guard * 12) % 2 === 1)
+			return { polygons, sprites: [] };
 		// The scarf's tail, behind everything, thinning to its end.
 		for (let i = 0; i + 1 < this.rope.length; i++) {
 			const a = item(this.rope, i);

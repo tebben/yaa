@@ -1,5 +1,32 @@
-// The noises more than one antic makes, or Yap makes about them.
-import { type Cue, hiss, tone } from "./cue.ts";
+// The noises more than one antic makes, or Yap makes about them, and the
+// ones its special moves and a bite make, which a game plays as its own.
+import { type Cue, hiss, midi, tone } from "./cue.ts";
+
+// The whip's snap: a bright click of noise over a quick zip up.
+export const CRACK: Cue = [
+	hiss(0, 0.05, 0.12, "highpass", 4000),
+	tone("triangle", 1200, 0, 0.06, 0.05, 2600),
+];
+
+// The dino's charge: a stamp and a snort, the low end of a stampede.
+export const CHARGE: Cue = [
+	tone("sine", 110, 0, 0.18, 0.18, 50),
+	hiss(0, 0.22, 0.08, "lowpass", 900, 250),
+	tone("pulse", 180, 0.02, 0.16, 0.035, 120),
+];
+
+export const OUCH: Cue = [tone("pulse", 520, 0, 0.18, 0.05, 160)];
+
+// A gem taken, here and in the tower: two bright pings.
+export const GEM: Cue = [
+	tone("pulse12", 1175, 0, 0.06, 0.04),
+	tone("pulse12", 1568, 0.05, 0.1, 0.04),
+];
+
+// A combo's multiplier going up: a quick rising run, brighter than a gem.
+export const COMBO: Cue = [76, 79, 83, 88].map((note, k) =>
+	tone("pulse25", midi(note), k * 0.04, 0.09, 0.04),
+);
 
 export const PSSHT: Cue = [hiss(0, 0.35, 0.09, "highpass", 3500, 6000)];
 

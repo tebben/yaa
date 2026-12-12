@@ -7,7 +7,7 @@ import { CRACK_LIFE, NOTE_LIFE } from "./antics/mess.ts";
 import type { Material } from "./forms.ts";
 import { advance, glyph } from "./glyphs.ts";
 import { clamp, item, mix, type Rgb, TAU, WHITE } from "./math.ts";
-import { GHOST_LIFE, RING_LIFE, shockwave } from "./moves.ts";
+import { ECHO_LIFE, GHOST_LIFE, RING_LIFE, shockwave } from "./moves.ts";
 import {
 	DUST,
 	EYE,
@@ -261,7 +261,10 @@ export const paint = (c: Canvas, yap: Yap, glow: Rgb): PixelBox => {
 	const body = emptyBox();
 	raster(polygons, c, body);
 	stamp(sprites, c, body);
-	if (body.right >= body.left) paintBody(c, box, body, yap, glow);
+	if (body.right >= body.left) {
+		paintBody(c, box, body, yap, glow);
+		paintEchoes(c, box, body, yap, glow);
+	}
 	paintParticles(c, box, yap, glow);
 	paintMarks(c, box, yap, glow);
 	return box;
@@ -344,6 +347,34 @@ const paintBody = (
 			}
 			put(c, box, i, j, colour);
 		}
+	}
+};
+
+// A dash's afterimages: Yap's shape as it is now, where it was, glowing,
+// near white when new and fading. Behind Yap, as what is painted first
+// stays, and the newest over the older.
+const paintEchoes = (
+	c: Canvas,
+	box: PixelBox,
+	body: PixelBox,
+	yap: Yap,
+	glow: Rgb,
+) => {
+	if (yap.echoes.length === 0) return;
+	const shape: [number, number][] = [];
+	for (let j = body.top; j <= body.bottom; j++)
+		for (let i = body.left; i <= body.right; i++)
+			if ((c.buffer[j * c.width + i] ?? 0) !== 0) shape.push([i, j]);
+	const x = Math.round(yap.mover.x);
+	const y = Math.round(yap.mover.y);
+	for (const echo of yap.echoes) {
+		const dx = echo.x - x;
+		const dy = echo.y - y;
+		if (dx === 0 && dy === 0) continue;
+		const fade = 1 - echo.age / ECHO_LIFE;
+		const colour = mix(glow, WHITE, 0.6 * fade);
+		for (const [i, j] of shape)
+			put(c, box, i + dx, j + dy, colour, 200 * fade, 0.7 * fade);
 	}
 };
 

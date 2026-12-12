@@ -106,7 +106,18 @@ describe("the controller", () => {
 		const [dash] = events;
 		expect(dash?.kind).toBe("dash");
 		expect(m.vx).toBeCloseTo(-m.vy);
-		expect(Math.hypot(m.vx, m.vy)).toBeCloseTo(TUNE.dashSpeed);
+	});
+
+	it("bursts out of a dash and eases off, going as far as at an even speed", () => {
+		const m = mover(40, world.floor);
+		const speeds: number[] = [];
+		run(m, Math.round(TUNE.dashTime * 60), (f) => {
+			speeds.push(m.vx);
+			return { x: 1, dashPressed: f === 0 };
+		});
+		expect(speeds[1]).toBeGreaterThan(1.2 * TUNE.dashSpeed);
+		expect(m.vx).toBeLessThan(0.8 * TUNE.dashSpeed);
+		expect(m.x - 40).toBeCloseTo(TUNE.dashSpeed * TUNE.dashTime, -1);
 	});
 
 	it("jumps up through a panel and lands on its top", () => {
@@ -123,18 +134,33 @@ describe("the controller", () => {
 		expect(m.y).toBe(world.floor);
 	});
 
-	it("slams: hangs a moment and falls straight down fast", () => {
+	it("slams: pops up and hangs a moment, then falls straight down fast", () => {
 		const m = mover(40, world.floor);
 		run(m, 20, (f) => ({ jumpPressed: f === 0, jumpHeld: true, x: 1 }));
 		const at = { x: m.x, y: m.y };
 		const hang = run(m, 4, (f) => ({ dropPressed: f === 0, x: 1 }));
 		expect(hang.events).toEqual([{ kind: "slam" }]);
-		expect({ x: m.x, y: m.y }).toEqual(at);
-		// Falling as fast as a slam does, the floor is a few frames away.
-		const frames = Math.ceil((world.floor - at.y) / (TUNE.slamSpeed * STEP));
-		const fall = run(m, frames + 1, () => ({ x: 1 }));
-		expect(kinds(fall.events)).toEqual(["slamLand"]);
-		expect([m.x, m.y, m.slam]).toEqual([at.x, world.floor, "none"]);
+		expect(m.x).toBe(at.x);
+		expect(m.y).toBeLessThan(at.y);
+		run(m, Math.ceil(TUNE.slamHang / STEP));
+		expect(m.slam).toBe("fall");
+		const fell: string[] = [];
+		for (let frame = 0; frame < 30 && m.slam !== "none"; frame++)
+			fell.push(...kinds(run(m, 1, () => ({ x: 1 })).events));
+		expect(fell).toEqual(["slamLand"]);
+		expect([m.x, m.y]).toEqual([at.x, world.floor]);
+	});
+
+	it("slams faster the longer it falls, up to its top speed", () => {
+		const m = mover(40, 20);
+		m.grounded = false;
+		run(m, Math.ceil(TUNE.slamHang / STEP) + 1, (f) => ({
+			dropPressed: f === 0,
+		}));
+		const early = m.vy;
+		run(m, 10);
+		expect(early).toBeLessThan(m.vy);
+		expect(m.vy).toBe(TUNE.slamSpeed);
 	});
 
 	it("lands a slam on a panel's top, and a dash cancels one", () => {

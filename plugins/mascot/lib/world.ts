@@ -15,8 +15,15 @@ type Surfaces = {
 	readonly floor: number;
 };
 
-// A solid platform holds even while Yap drops: rock in a game's cave.
-export type Platform = { x1: number; x2: number; y: number; solid?: boolean };
+// A solid platform holds even while Yap drops: rock in a game's cave. A
+// moving one is a lift, which nothing grows on.
+export type Platform = {
+	x1: number;
+	x2: number;
+	y: number;
+	solid?: boolean;
+	moving?: boolean;
+};
 
 export type Box = { x1: number; y1: number; x2: number; y2: number };
 

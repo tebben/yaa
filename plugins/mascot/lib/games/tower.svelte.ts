@@ -195,6 +195,7 @@ export class Tower implements Game {
 			const effect = moveSound(event);
 			if (effect !== undefined) sound(effect);
 		}
+		for (const cue of yap.takeCues()) sound(cue);
 		if (this.state === "ready") {
 			if (m.grounded) return;
 			this.state = "play";

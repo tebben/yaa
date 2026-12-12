@@ -152,6 +152,7 @@ export class Drip implements Game {
 			const effect = moveSound(event);
 			if (effect !== undefined) sound(effect);
 		}
+		for (const cue of yap.takeCues()) sound(cue);
 		// Holding up spreads the goo: Yap floats down slowly, to steer.
 		if (input.y === -1 && m.slam === "none" && m.vy > 60)
 			m.vy = Math.max(60, m.vy - 1400 * dt);

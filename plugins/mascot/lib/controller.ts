@@ -4,7 +4,7 @@
 // Coyote time, a jump buffer, a variable jump height and a hang at the apex
 // make it forgiving; moving one pixel at a time makes it stop exactly at
 // walls and floors. The player and Yap's own wandering press the same input.
-import { approach } from "./math.ts";
+import { approach, lerp } from "./math.ts";
 import { standsOn, type World } from "./world.ts";
 
 export type Direction = -1 | 0 | 1;
@@ -33,6 +33,15 @@ export const NO_INPUT: Input = {
 	specialPressed: false,
 };
 
+// `later` with the presses of `earlier` kept, for input that waited.
+export const pressedSince = (earlier: Input, later: Input): Input => ({
+	...later,
+	jumpPressed: earlier.jumpPressed || later.jumpPressed,
+	dashPressed: earlier.dashPressed || later.dashPressed,
+	dropPressed: earlier.dropPressed || later.dropPressed,
+	specialPressed: earlier.specialPressed || later.specialPressed,
+});
+
 // Speeds in art pixels a second, times in seconds.
 export const TUNE = {
 	runSpeed: 120,
@@ -43,7 +52,11 @@ export const TUNE = {
 	airJumpSpeed: 185,
 	gravity: 1000,
 	maxFall: 300,
+	// A dash bursts out at dashFrom times dashSpeed and eases off to dashTo
+	// times it, going as far as dashSpeed would in dashTime.
 	dashSpeed: 300,
+	dashFrom: 1.4,
+	dashTo: 0.6,
 	dashTime: 0.14,
 	dashCooldown: 0.2,
 	coyote: 0.1,
@@ -55,13 +68,20 @@ export const TUNE = {
 	wallJumpSpeed: 220,
 	wallPush: 150,
 	wallLock: 0.12,
-	// A slam hangs a moment in the air, then falls straight down this fast.
-	slamHang: 0.08,
-	slamSpeed: 480,
+	// A slam pops up a little and hangs a moment in the air, then falls
+	// straight down, from slamStart speeding up to slamSpeed, so a short
+	// slam still reads and a long one hits hard.
+	slamHang: 0.13,
+	slamPop: 70,
+	slamStart: 160,
+	slamAccel: 2600,
+	slamSpeed: 560,
 } as const;
 
 export const HALF_WIDTH = 4;
-export const HEIGHT = 18;
+// How flat Yap squeezes under the window's top: its feet go up to this far
+// below it, so it fits on the top panels too.
+export const SQUEEZED = 9;
 
 export type Mover = {
 	// Feet centre, in whole art pixels, and what is left of a pixel.
@@ -145,13 +165,17 @@ const jump = (m: Mover, speed: number) => {
 	m.dashTimer = 0;
 };
 
+// How fast a dash with `left` seconds to go is, against dashSpeed.
+const dashPace = (left: number) =>
+	lerp(TUNE.dashTo, TUNE.dashFrom, left / TUNE.dashTime);
+
 const dash = (m: Mover, input: Input): MoveEvent => {
 	const x = input.x === 0 && input.y === 0 ? m.facing : input.x;
 	const length = Math.hypot(x, input.y);
 	m.dashX = x / length;
 	m.dashY = input.y / length;
-	m.vx = m.dashX * TUNE.dashSpeed;
-	m.vy = m.dashY * TUNE.dashSpeed;
+	m.vx = m.dashX * TUNE.dashSpeed * TUNE.dashFrom;
+	m.vy = m.dashY * TUNE.dashSpeed * TUNE.dashFrom;
 	m.dashTimer = TUNE.dashTime;
 	m.dashCooldown = TUNE.dashCooldown;
 	m.dashBuffer = 0;
@@ -182,7 +206,8 @@ const moveX = (m: Mover, world: World, amount: number): boolean => {
 };
 
 // Moves one pixel at a time; lands on the floor and on a panel's top from
-// above, and stops at the window's top. The speed it landed at, if it did.
+// above, and stops squeezed flat under the window's top. The speed it landed
+// at, if it did.
 const moveY = (m: Mover, world: World, amount: number): number | undefined => {
 	m.ry += amount;
 	let move = Math.round(m.ry);
@@ -195,7 +220,7 @@ const moveY = (m: Mover, world: World, amount: number): number | undefined => {
 			m.vy = 0;
 			return speed;
 		}
-		if (step < 0 && m.y - HEIGHT <= 0) {
+		if (step < 0 && m.y <= SQUEEZED) {
 			m.vy = 0;
 			m.ry = 0;
 			return undefined;
@@ -229,17 +254,22 @@ export const step = (
 		m.dropTimer = 0.12;
 		m.grounded = false;
 	}
-	// Down in the air slams; so does holding down while dropping through a
-	// panel. Yap's own drop does not hold down, so it only drops.
+	// Down in the air slams, cutting a dash short; so does holding down while
+	// dropping through a panel. Yap's own drop does not hold down, so it
+	// only drops.
+	const inAir = airborne && input.dropPressed;
 	if (
 		m.slam === "none" &&
-		m.dashTimer <= 0 &&
-		((airborne && input.dropPressed) ||
-			(!m.grounded && input.y === 1 && m.dropTimer > 0))
+		(inAir || (!m.grounded && input.y === 1 && m.dropTimer > 0))
 	) {
 		m.slam = "hang";
 		m.slamTimer = TUNE.slamHang;
 		m.varJumpTimer = 0;
+		m.dashTimer = 0;
+		// Only a slam in the air pops up; through a panel, Yap keeps
+		// dropping through it while it hangs.
+		if (inAir) m.vy = -TUNE.slamPop;
+		else m.dropTimer = TUNE.slamHang + 0.05;
 		events.push({ kind: "slam" });
 	}
 	// A jump cancels a slam: Yap air jumps if it has one left, or else falls
@@ -253,17 +283,28 @@ export const step = (
 	}
 	if (m.slam === "hang") {
 		m.vx = 0;
-		m.vy = 0;
+		m.vy = approach(m.vy, 0, (TUNE.slamPop / TUNE.slamHang) * dt);
 		m.slamTimer -= dt;
-		if (m.slamTimer <= 0) m.slam = "fall";
+		if (m.slamTimer <= 0) {
+			m.slam = "fall";
+			m.vy = TUNE.slamStart;
+		}
 	} else if (m.slam === "fall") {
 		m.vx = 0;
-		m.vy = TUNE.slamSpeed;
+		m.vy = approach(m.vy, TUNE.slamSpeed, TUNE.slamAccel * dt);
 	} else if (m.dashTimer > 0) {
+		// Scaled, not set, so a dash stopped by a wall or the floor stays
+		// stopped.
+		const was = dashPace(m.dashTimer);
 		m.dashTimer -= dt;
-		if (m.dashTimer <= 0) {
-			m.vx *= 0.6;
-			if (m.dashY < 0) m.vy *= 0.5;
+		if (m.dashTimer > 0) {
+			const ease = dashPace(m.dashTimer) / was;
+			m.vx *= ease;
+			m.vy *= ease;
+		} else {
+			// What it carries on with: as fast as a dash at an even speed did.
+			m.vx *= 0.6 / was;
+			m.vy *= (m.dashY < 0 ? 0.5 : 1) / was;
 		}
 	} else {
 		if (Math.abs(m.vx) > max && Math.sign(m.vx) === input.x) {
@@ -348,6 +389,18 @@ export const step = (
 		m.coyote -= dt;
 	}
 	return events;
+};
+
+// Throws Yap up at `speed`, as off a bug it stomped or a trampoline: held,
+// jump keeps the speed a little longer, as for a jump, and the air jump and
+// the dash come back.
+export const bounce = (m: Mover, speed: number) => {
+	jump(m, speed);
+	m.slam = "none";
+	m.dropTimer = 0;
+	m.ry = 0;
+	m.airJumps = 1;
+	m.canDash = true;
 };
 
 // How far Yap on the ground runs on at full tilt at `pace` before it stops,
