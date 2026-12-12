@@ -2,31 +2,19 @@
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import ExternalLink from "@lucide/svelte/icons/external-link";
-import {
-	checksTone,
-	formatDuration,
-	groupChecks,
-	tallyChecks,
-} from "@yaa/contracts/change-requests";
+import { formatDuration, groupChecks } from "@yaa/contracts/change-requests";
 import type { CheckJob, CheckStatus } from "@yaa/contracts/source-control";
 import { CheckIcon, Icon } from "@yaa/ui";
 import FailedJob from "./FailedJob.svelte";
 import type { PullRequestPanel } from "./pull-request-panel.svelte.ts";
 
 // The jobs of a request, failed ones first and open, under a bar with one
-// segment for each.
+// segment for each. The summary's Checks answer heads them.
 let { pr, checks }: { pr: PullRequestPanel; checks: readonly CheckJob[] } =
 	$props();
 
 const groups = $derived(groupChecks(checks));
-const tally = $derived(tallyChecks(checks));
 const segments = $derived(groups.flatMap(({ jobs }) => jobs));
-const finished = $derived(
-	tally.passed + tally.skipped + tally.failed + tally.cancelled,
-);
-// The count takes the colour of the run as a whole, so a finished run with
-// skipped jobs reads as passed.
-const tone = $derived(checksTone(checks));
 // Jobs that did not run, or not yet, say so where a duration would be.
 const worded: ReadonlySet<CheckStatus> = new Set([
 	"queued",
@@ -37,10 +25,6 @@ const worded: ReadonlySet<CheckStatus> = new Set([
 
 {#if checks.length > 0}
 	<section class="checks" aria-label="Checks">
-		<h3>
-			<span>Checks</span>
-			<span class={["count", tone]}>{finished}/{tally.total}</span>
-		</h3>
 		<div class="bar" aria-hidden="true">
 			{#each segments as job (job.id)}
 				<span class={job.status}></span>
@@ -103,32 +87,8 @@ const worded: ReadonlySet<CheckStatus> = new Set([
 	flex: 1;
 	flex-direction: column;
 	min-height: 0;
-	padding-top: var(--spacing-1);
+	padding-top: var(--spacing-3);
 	overflow: hidden auto;
-}
-h3 {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	height: calc(var(--spacing-control) + var(--spacing-1));
-	padding: 0 var(--spacing-3);
-	color: var(--color-text-soft);
-	font-size: var(--text-xs);
-	font-weight: var(--font-weight-medium);
-	text-transform: uppercase;
-}
-.count {
-	color: var(--color-text-muted);
-	text-transform: none;
-}
-.count.passed {
-	color: var(--color-tone-green);
-}
-.count.failed {
-	color: var(--color-tone-red);
-}
-.count.running {
-	color: var(--color-tone-blue);
 }
 .bar {
 	display: flex;
