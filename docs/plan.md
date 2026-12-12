@@ -6,7 +6,7 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 Before M0, M0, M1, M2, M3 and M4 are done. M5 is under way: reviews and notifications are built; workflows remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
-Next: M5's workflow engine. SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 10 are done. The knowledge base is a track of its own, not started. The Pi provider was brought forward from Later (`docs/decisions/0125-pi-adapter-bundled.md`). Real agents (Claude Code, Copilot, Antigravity, Pi) are not yet tried on a host, only the fake agent.
+Next: M5's workflow engine. SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 10 are done. The knowledge base is a track of its own: its K0 spike is done. The Pi provider was brought forward from Later (`docs/decisions/0125-pi-adapter-bundled.md`). Real agents (Claude Code, Copilot, Antigravity, Pi) are not yet tried on a host, only the fake agent.
 
 ## Before M0: repo foundation (done)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -168,7 +168,7 @@ Exit: Yap is shown, played and hidden from the keyboard alone, reacts to a commi
 A local knowledge base that agents, plugins and later bots search, with a Knowledge section in the left rail (`docs/spec/16-knowledge-base.md`, `docs/decisions/0131-knowledge-base.md`), built beside the milestones at the user's request. Each step is a slice the user can use the day it lands.
 
 Build order, one pull request each unless a step says otherwise:
-1. K0 spike, half a day, a decision file only: `node:sqlite` in Electron loads sqlite-vec and has FTS5; `llama-server` with Qwen3-Embedding-0.6B on CPU (chunks per second, memory, download size); pdf.js text with positions in the KB process on real PDFs.
+1. K0 spike (done, `docs/decisions/0132-kb-spike.md`; the embedding figures move to step 4), half a day, a decision file only: `node:sqlite` in Electron loads sqlite-vec and has FTS5; `llama-server` with Qwen3-Embedding-0.6B on CPU (chunks per second, memory, download size); pdf.js text with positions in the KB process on real PDFs.
 2. K1: `@yaa/kb` with storage, the job queue and the API; the KB process under core's supervisor with its protocol in `contracts`; the demo project's documents and facts (`apps/desktop/demo/`).
 3. K1: extractors for Markdown, text, HTML and PDF with a text layer; structure-aware chunking; folder sources in Once and Watch; keyword search.
 4. K1: the model runtime with downloads from pinned revisions; embeddings; hybrid search with citations.

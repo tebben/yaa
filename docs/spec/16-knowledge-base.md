@@ -13,7 +13,7 @@ The knowledge base (KB) holds what agents cannot see in a worktree: documents, n
 
 - A KB is a folder outside the app's database: `kb.db`, a SQLite database in WAL mode, and `blobs/`, the original files named by their SHA-256.
 - Originals are the truth. Every derived row records the pipeline version and the model that made it, so a new embedding model is a background re-index, not a migration.
-- `kb.db` is opened with `node:sqlite` (`docs/decisions/0019-native-modules-node-sqlite.md`) with extensions allowed, for sqlite-vec. Whether Electron's `node:sqlite` loads extensions and has FTS5 is checked by the K0 spike (unverified).
+- `kb.db` is opened with `node:sqlite` (`docs/decisions/0019-native-modules-node-sqlite.md`) with extensions allowed, for sqlite-vec, which Electron's `node:sqlite` loads and whose FTS5 it has (`docs/decisions/0132-kb-spike.md`).
 - Tables: spaces, sources, documents (one space each), blocks (the structure: type, text, page, box, order), chunks (heading path, text, page range, context header), an FTS5 index over chunks, a sqlite-vec table per embedding model with int8 vectors, tags per space, jobs (the pipeline queue) and grants.
 - A document keeps three dates apart, when it is from, when it changed at its source and when it was ingested, plus its source URI, author or sender, language, page count, and what else its source knows as JSON that filters can read.
 - Block types are DocLang's element types: heading, paragraph, list, table, figure, formula and code, each with its page and box. The KB reads DocLang output itself and does not depend on its Python tooling.
