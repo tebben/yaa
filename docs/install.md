@@ -2,7 +2,7 @@
 
 yaa runs on x86-64 Linux with glibc 2.35 or later (Ubuntu 22.04 or newer, and current Fedora and Arch). Each [release](https://github.com/tebben/yaa/releases/latest) has an AppImage, a deb and an rpm.
 
-You also need `git`, and the agent you want to use: [Claude Code](https://code.claude.com/docs) (`claude`), GitHub Copilot CLI (`copilot`) or Antigravity CLI (`agy`), signed in. Claude chats need `npm` too: the first one downloads the Claude Code adapter, which yaa may not ship.
+You also need `git`, and the agent you want to use: [Claude Code](https://code.claude.com/docs) (`claude`), GitHub Copilot CLI (`copilot`), Antigravity CLI (`agy`) or Pi (`pi`), signed in. Claude chats need `npm` too: the first one downloads the Claude Code adapter, which yaa may not ship.
 
 ## AppImage (any distribution)
 ```sh

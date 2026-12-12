@@ -1,0 +1,13 @@
+# 0125 Pi runs through a bundled pi-acp
+
+Status: decided, 2026-12-12. Adds a provider to `0032-agent-providers.md`.
+
+Context: Pi (`@earendil-works/pi-coding-agent`) has no ACP mode of its own. It has an RPC mode (`pi --mode rpc`), and the community adapter `pi-acp` (MIT, by Sergii Kozak) bridges ACP over stdio to it, starting `pi --mode rpc` for each session. Pi's own RPC mode is a protocol of its own, which core would have to translate itself; `pi-acp` already does that. The question was how the `pi` plugin gets `pi-acp`: the user installs it and the provider runs the `pi-acp` command, the agent module downloads a pinned copy on first start as Claude's does (`0058-claude-adapter-download.md`), or the plugin bundles it.
+
+Decision: the plugin bundles `pi-acp` into its agent module (`plugins/pi/agent.ts`, `run: "module"`), pinned to an exact version in `plugins/pi/package.json`. Its MIT licence allows that, so neither a second install for the user nor a download on first start is needed: the reason Claude downloads its adapter is the Agent SDK's licence, which does not apply here. The provider still needs the user's own `pi`: `detect` and `spawn` find it on the PATH, and `spawn` passes its path as `PI_ACP_PI_COMMAND`, so the adapter starts the `pi` that was detected. It also sets `PI_SKIP_VERSION_CHECK`, which stops the adapter asking npm for a newer pi on every new session (up to about 1 s) and saying so in the chat; the settings screen shows the version.
+
+Rejected: a user-installed `pi-acp` command, which adds a second install and a version yaa never tested; a download on first start, which needs `npm` and the network for no licensing reason; core speaking Pi's RPC mode, which is a second agent protocol in core.
+
+Tried, 2026-12-12, with Pi 1.7.0 and `pi-acp` 0.0.36 bundled (630 KB): a raw ACP client and the dev app opened sessions in 0.5 s, streamed messages, thinking and a shell tool call with its output, cancelled a turn within 10 ms, switched model and effort, and loaded a session in a new process with its context. What `pi-acp` covers is in `0014-acp-coverage.md`.
+
+Consequences: updating the adapter is a version change in `plugins/pi/package.json` and a check of the Pi section of `0014-acp-coverage.md`. `pi-acp` sends an agent message at the start of each new chat with pi's version and its extensions, skills and prompts; Pi's own `quietStartup: true` setting turns it off. It can leave out no MCP servers or skills, because it starts pi with arguments of its own, so the provider declares no toggling. It also ignores the MCP servers a session is given, so Pi chats do not get yaa's own server and its tools (`0079-agent-tools-over-mcp.md`).

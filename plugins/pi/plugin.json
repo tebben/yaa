@@ -1,0 +1,17 @@
+{
+	"id": "pi",
+	"version": "0.1.0",
+	"main": "dist/main.js",
+	"agent": "dist/agent.js",
+	"contributes": {
+		"providers": [
+			{
+				"id": "pi",
+				"title": "Pi",
+				"icon": "icon.svg",
+				"login": "pi",
+				"capabilities": ["resume", "effort", "usage", "usage-log"]
+			}
+		]
+	}
+}
