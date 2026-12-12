@@ -2,13 +2,12 @@
 // with WebAudio: no samples or files, so all of it is the plugin's own. Soft
 // pulse and triangle voices through a low-pass and a short echo give a 16-bit
 // feel; effects are short and quiet so they do not tire. Asshole mode adds the
-// antics' noises, an engine and a street organ's waltz, which are meant to.
-import type { Cue } from "../antics/antic.ts";
-import { WALTZ_BEAT, WALTZ_BEATS, WALTZ_TOOTS } from "../antics/organ.ts";
+// antics' cues, which each antic writes as data, and an engine; they are
+// meant to tire.
+import { type Cue, midi, type Voice } from "../antics/cue.ts";
 import type { MoveEvent } from "../controller.ts";
 
 export type Effect =
-	| Cue
 	| "jump"
 	| "airJump"
 	| "wallJump"
@@ -39,43 +38,6 @@ export const moveSound = (event: MoveEvent): Effect | undefined =>
 		? event.kind
 		: undefined;
 
-const midi = (note: number) => 440 * 2 ** ((note - 69) / 12);
-
-// The street organ's waltz in F, a bar of three beats a chord, and its tune
-// as [beat, MIDI note, beats].
-const WALTZ_CHORDS: readonly (readonly number[])[] = [
-	[53, 57, 60],
-	[53, 57, 60],
-	[48, 52, 55, 58],
-	[48, 52, 55, 58],
-	[48, 52, 55, 58],
-	[48, 52, 55, 58],
-	[53, 57, 60],
-	[53, 57, 60],
-];
-// How sharp the shrill double is: about a third of a semitone.
-const WALTZ_SHARP = 2 ** (0.3 / 12);
-const WALTZ_TUNE: readonly (readonly [number, number, number])[] = [
-	[0, 69, 1],
-	[1, 72, 1],
-	[2, 77, 1],
-	[3, 76, 1],
-	[4, 77, 1],
-	[5, 81, 1],
-	[6, 79, 2],
-	[8, 76, 1],
-	[9, 72, 3],
-	[12, 70, 1],
-	[13, 72, 1],
-	[14, 76, 1],
-	[15, 79, 1],
-	[16, 77, 1],
-	[17, 76, 1],
-	[18, 77, 2],
-	[20, 72, 1],
-	[21, 77, 3],
-];
-
 // A running engine: a saw and a square an octave down through a low-pass,
 // its loudness chugging.
 type Motor = {
@@ -84,8 +46,6 @@ type Motor = {
 	chug: OscillatorNode;
 	gain: GainNode;
 };
-
-type Voice = "pulse" | "pulse25" | "pulse12" | "triangle" | "sine";
 
 // Notes as [sixteenth, MIDI note, length in sixteenths], over four bars.
 type Tune = readonly (readonly [number, number, number])[];
@@ -326,8 +286,39 @@ export class Sound {
 				t("pulse25", 620, 0, 0.06, 0.045, 940);
 				t("pulse25", 900, 0.055, 0.08, 0.04, 700);
 				break;
-			default:
-				this.antic(mix, effect, now);
+		}
+	}
+
+	// One of Yap's antics' sounds.
+	cue(cue: Cue) {
+		const mix = this.mix;
+		if (mix === undefined || !this.effects) return;
+		const now = mix.ctx.currentTime;
+		for (const part of cue) {
+			const bus = part.music === true ? mix.music : mix.effects;
+			if (part.kind === "tone")
+				this.tone(
+					mix,
+					bus,
+					part.voice,
+					part.freq,
+					now + part.at,
+					part.length,
+					part.volume,
+					part.to,
+					part.vibrato,
+				);
+			else
+				this.noise(
+					mix,
+					bus,
+					now + part.at,
+					part.length,
+					part.volume,
+					part.filter,
+					part.freq,
+					part.to,
+				);
 		}
 	}
 
@@ -358,176 +349,6 @@ export class Sound {
 		this.stopSong();
 		void this.mix?.ctx.close();
 		this.mix = undefined;
-	}
-
-	// The noises of Yap's antics.
-	private antic(mix: Graph, cue: Cue, now: number) {
-		const bus = mix.effects;
-		const t = (
-			voice: Voice,
-			freq: number,
-			at: number,
-			length: number,
-			volume: number,
-			to?: number,
-			vibrato = 0,
-		) =>
-			this.tone(mix, bus, voice, freq, now + at, length, volume, to, vibrato);
-		const n = (
-			at: number,
-			length: number,
-			volume: number,
-			filter: BiquadFilterType,
-			freq: number,
-			to?: number,
-		) => this.noise(mix, bus, now + at, length, volume, filter, freq, to);
-		switch (cue) {
-			case "pssht":
-				n(0, 0.35, 0.09, "highpass", 3500, 6000);
-				break;
-			case "gulp":
-				t("sine", 320, 0, 0.12, 0.14, 140);
-				break;
-			case "burp":
-				t("pulse", 120, 0, 0.65, 0.1, 70, 0.09);
-				n(0, 0.5, 0.05, "lowpass", 500, 200);
-				break;
-			case "crush":
-				n(0, 0.12, 0.08, "bandpass", 1600);
-				t("pulse12", 260, 0, 0.08, 0.03, 120);
-				break;
-			case "toss":
-				n(0, 0.2, 0.06, "bandpass", 700, 2600);
-				break;
-			case "yeet":
-				n(0, 0.45, 0.08, "bandpass", 500, 3500);
-				t("pulse25", 300, 0, 0.4, 0.06, 1400);
-				break;
-			case "clonk":
-				t("sine", 190, 0, 0.3, 0.26, 80);
-				t("triangle", 940, 0, 0.09, 0.08);
-				n(0, 0.25, 0.1, "lowpass", 1400, 300);
-				break;
-			case "clink":
-				t("triangle", 1800, 0, 0.05, 0.04);
-				t("triangle", 2500, 0.03, 0.05, 0.03);
-				break;
-			case "lighter":
-				n(0, 0.04, 0.08, "highpass", 6000);
-				n(0.03, 0.25, 0.02, "bandpass", 2000);
-				break;
-			case "puff":
-				n(0, 0.7, 0.06, "lowpass", 900, 250);
-				break;
-			case "flick":
-				t("pulse12", 1400, 0, 0.03, 0.03);
-				break;
-			case "munch":
-				n(0, 0.07, 0.08, "bandpass", 1300);
-				n(0.1, 0.07, 0.07, "bandpass", 1100);
-				break;
-			case "spit":
-				t("pulse25", 820, 0, 0.12, 0.05, 200);
-				n(0, 0.1, 0.06, "bandpass", 2600);
-				break;
-			case "rip":
-				n(0, 0.32, 0.1, "highpass", 2000, 7000);
-				break;
-			case "boing":
-				t("sine", 200, 0, 0.28, 0.12, 720, 0.04);
-				break;
-			case "vroom":
-				t("pulse", 70, 0, 0.7, 0.07, 230);
-				n(0, 0.6, 0.04, "lowpass", 400, 1200);
-				break;
-			case "backfire":
-				n(0, 0.16, 0.24, "lowpass", 1400, 200);
-				t("sine", 95, 0, 0.18, 0.2, 40);
-				break;
-			case "snicker":
-				for (const [k, note] of [700, 640, 700, 600].entries())
-					t("pulse25", note, k * 0.1, 0.06, 0.035);
-				break;
-			case "organ":
-				this.waltz(mix, now);
-				break;
-		}
-	}
-
-	// The street organ's waltz, all of it scheduled at once: oom on the
-	// bar's first beat, pa-pa on the others, and the tune over it in two
-	// octaves with a little vibrato, as pipes do.
-	private waltz(mix: Graph, now: number) {
-		const bus = mix.music;
-		for (let beat = 0; beat < WALTZ_BEATS; beat++) {
-			const at = now + beat * WALTZ_BEAT;
-			const chord = WALTZ_CHORDS[Math.floor(beat / 3)] ?? [];
-			const root = chord[0] ?? 53;
-			if (beat % 3 === 0) {
-				this.tone(
-					mix,
-					bus,
-					"triangle",
-					midi(root - 12),
-					at,
-					WALTZ_BEAT * 0.9,
-					0.2,
-				);
-				continue;
-			}
-			for (const note of chord)
-				this.tone(
-					mix,
-					bus,
-					"pulse12",
-					midi(note + 12),
-					at,
-					WALTZ_BEAT * 0.45,
-					0.034,
-				);
-		}
-		// A slide whistle tooting up, with each shout.
-		for (const beat of WALTZ_TOOTS)
-			this.tone(
-				mix,
-				bus,
-				"sine",
-				midi(79),
-				now + beat * WALTZ_BEAT,
-				0.24,
-				0.06,
-				midi(93),
-			);
-		for (const [beat, note, beats] of WALTZ_TUNE) {
-			const at = now + beat * WALTZ_BEAT;
-			const length = beats * WALTZ_BEAT * 0.92;
-			// The tune wobbles, and a shrill double an octave up is a little
-			// sharp, as an old organ's pipes are.
-			this.tone(
-				mix,
-				bus,
-				"pulse25",
-				midi(note),
-				at,
-				length,
-				0.08,
-				undefined,
-				0.03,
-			);
-			this.tone(
-				mix,
-				bus,
-				"pulse12",
-				midi(note + 12) * WALTZ_SHARP,
-				at,
-				length,
-				0.03,
-				undefined,
-				0.02,
-			);
-			this.tone(mix, bus, "triangle", midi(note - 12), at, length, 0.06);
-			this.tone(mix, bus, "triangle", midi(note + 24), at, 0.12, 0.02);
-		}
 	}
 
 	private startMotor(mix: Graph): Motor {
@@ -706,6 +527,8 @@ export class Sound {
 		const { ctx } = mix;
 		const source = ctx.createBufferSource();
 		source.buffer = mix.noise;
+		// A second of noise, looped for longer bursts.
+		source.loop = true;
 		const shape = ctx.createBiquadFilter();
 		shape.type = filter;
 		shape.frequency.setValueAtTime(freq, at);

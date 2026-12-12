@@ -4,6 +4,7 @@ import { NO_INPUT } from "../controller.ts";
 import { ROASTS } from "../lines.ts";
 import { clamp } from "../math.ts";
 import { type Antic, type AnticHost, passed } from "./antic.ts";
+import { SNICKER } from "./noises.ts";
 
 // How long a roast stays up, longer than other lines so it can be read
 // whole: typed out, then time to read it.
@@ -23,7 +24,7 @@ export const roast = (host: AnticHost): Antic => {
 			const before = t;
 			t += dt;
 			if (passed(before, t, lasting - 0.6)) {
-				host.cue("snicker");
+				host.cue(SNICKER);
 				host.feel("happy", 1);
 			}
 			return t < lasting ? { input: NO_INPUT } : undefined;

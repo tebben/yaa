@@ -56,10 +56,21 @@ export const SHADES: Readonly<
 	bread: [rgb("#8a5a2b"), rgb("#d39b55"), rgb("#f2cc8a")],
 	leaf: [rgb("#2c5a1e"), rgb("#4f9a33"), rgb("#8fd86a")],
 	wrapper: [rgb("#5e1a2a"), rgb("#b02e4a"), rgb("#f0708a")],
+	red: [rgb("#5a1010"), rgb("#c42a2a"), rgb("#ff6a5a")],
+	orange: [rgb("#6a3008"), rgb("#d8721e"), rgb("#ffb25a")],
+	yellow: [rgb("#6e5a0a"), rgb("#e0c22a"), rgb("#fff08a")],
+	pink: [rgb("#6a2048"), rgb("#e05a9e"), rgb("#ffa8d4")],
+	blue: [rgb("#0e2a5e"), rgb("#2a62c4"), rgb("#7ab0ff")],
+	plastic: [rgb("#16181e"), rgb("#2c3038"), rgb("#4e5462")],
+	cash: [rgb("#24401c"), rgb("#5a8a3c"), rgb("#a8d88a")],
 };
 
 // The smoke of Yap's cigarette, hanging over the window.
 export const SMOKE = rgb("#c9ced8");
+// A fart's cloud.
+export const GAS = rgb("#8fbf3a");
+// Dust blown up, and an engine's exhaust at its dirtiest.
+export const SOOT = rgb("#5a5e68");
 
 // Splats and drops, in the body's colours.
 export const GOO_DARK = shade(0);
