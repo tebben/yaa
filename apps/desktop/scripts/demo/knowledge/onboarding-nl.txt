@@ -1,0 +1,5 @@
+Inwerken op het platformteam
+
+Je eerste week: lees het platformhandboek, vraag toegang tot de cloud aan via de servicedesk en loop een dienst mee met de on-call lead.
+
+Deployen naar productie doe je nooit handmatig. De pipeline doet het, na twee goedkeuringen.

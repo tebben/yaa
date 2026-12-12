@@ -20,7 +20,7 @@ The knowledge base (KB) holds what agents cannot see in a worktree: documents, n
 
 ### Ingest
 
-- Ingest is a queue of stages kept in `jobs`: fetch, detect, extract, OCR, structure, chunk, enrich, embed and index. Each stage is idempotent and keyed by the content hash, so a quit resumes, an unchanged file costs nothing, and a document can be run again from any stage.
+- Ingest is a queue of stages kept in `jobs`: fetch, detect, extract, OCR, structure, chunk, enrich, embed and index. Each stage is idempotent and keyed by the content hash, so a quit resumes, an unchanged file costs nothing, and a document can be run again from any stage. K1 runs extract (which detects by extension) and chunk, which also indexes the chunks for keyword search; the other stages join with their milestones. A document's status (processing, ready, failed) is its job's: none left means ready.
 - **Extract:** Markdown, text, HTML and mail natively; PDF through pdf.js, its text layer with positions. A page without a usable text layer goes to OCR. Other formats are extractors that plugins contribute.
 - **OCR** only for scanned pages and images, by the engine the space allows: the user's agent through core's one-shot (`05-agents-chat.md`, Generated text), in a space that allows agents, or a local model through the model runtime. Which local model is the default is decided by a bake-off on English, Dutch and French pages in K2 (open, see `docs/decisions/open-questions.md`). Classic OCR such as Tesseract is not used.
 - **Chunk** along the structure: split at headings, keep tables and code blocks whole, about 300 to 500 tokens, each chunk with its heading path.
@@ -33,7 +33,7 @@ The knowledge base (KB) holds what agents cannot see in a worktree: documents, n
 - It takes about 50 results each from FTS5 (BM25) and from the vectors, and fuses them by reciprocal rank. A downloaded reranker rescores the top 30 to 50 (K2).
 - Matching facts come first, in a group of their own.
 - Each hit comes with its neighbouring chunks or its section, and a citation: document, space, source link, page, heading path and box.
-- Keyword search works with no model downloaded; vectors join once the embedding model is.
+- Keyword search works with no model downloaded; vectors join once the embedding model is. It quotes each word of the query, so nothing typed is FTS5 syntax, matches the last as a prefix, and requires every word, falling back to any word when that finds nothing. It ranks the chunk's title, heading path and text in that order of weight, and returns the matched ranges for highlighting.
 - Target: under 150 ms at p95 over 1 million chunks on a mid-range laptop, without rerank (proposed; measured from K1).
 - The API: `search`, `get`, `ingest`, `remember`, `forget` and `watch` for events. The same calls back the MCP tools, the plugin API and the CLI.
 
@@ -49,7 +49,7 @@ The knowledge base (KB) holds what agents cannot see in a worktree: documents, n
 | Plugin | a plugin, `plugin:<id>/<name>` | the plugin: write | as the plugin declares | with the plugin |
 | Scratch | a bot or a worktree | its owner: write | as its parent | with its owner |
 
-- A grant names a principal (an agent session, a bot, a plugin), spaces and rights: `read`, `propose` or `write`. A proposed write waits in the Knowledge section's inbox for the user. Agents get `propose`.
+- A grant names a principal (an agent session, a bot, a plugin), spaces and rights: `read`, `propose` or `write`. A proposed write waits in the Knowledge section's inbox for the user. Agents get `propose`. In K1 the principal is a project, `project:<id>`, for its worktrees' agents: each reads its own project's space, and the user grants it Work, or another space, from the space's header in the Knowledge section.
 - **Privacy follows where the reader's model runs.** A local-only space is read only by local code and local models: never by a cloud agent or bot, never by agent OCR or agent enrichment. There are no exceptions per bot; content a cloud bot may use goes in a space that allows agents.
 - Plugins have full user permissions (`docs/decisions/0004-plugin-trust.md`), so their grants state intent rather than enforce it. Agents and bots reach the KB only through core, where grants are enforced.
 - Short-term memory is a scratch space with an expiry. Long-term memory is notes and facts in spaces. There is no separate memory store.
@@ -59,11 +59,11 @@ The knowledge base (KB) holds what agents cannot see in a worktree: documents, n
 - A fact is a short statement an agent must get right, such as how to deploy to the company cloud: a title, Markdown up to about 2,000 characters, a space, tags, optionally what it applies to (projects, paths, keywords), who wrote it, and a review date.
 - Facts are written in the Knowledge section or proposed by an agent with `kb_remember`, which puts them in the inbox. They are not chunked.
 - After its review date, the Knowledge section asks whether a fact still holds.
-- A fact pinned to a project is offered to each new chat in that project's worktrees through the `yaa` MCP server (proposed; how it reaches each provider is checked in K1).
+- A fact pinned to a project is offered to that project's agents through the `yaa` MCP server: `kb_search` puts the facts pinned to the session's project first, whatever the query, and the server's instructions tell the agent to search before it plans. Whether a provider should get them without a search, in the instructions, a resource or the first prompt, is open (`docs/decisions/open-questions.md`).
 
 ### Agents and plugins
 
-- The `yaa` MCP server (`09-mcp-skills.md`) has `kb_search` (a query and optional filters; facts, then passages with citations, within the session's grant), `kb_get` (a document or a passage with more context) and `kb_remember` (a fact or note to propose). A worktree's session is granted its project's space and the spaces the user adds for that project. The tools are left out when the session has no grant.
+- The `yaa` MCP server (`09-mcp-skills.md`) has `kb_search` (a query and optional filters; facts, then passages with citations and their neighbouring text, within the session's grant), `kb_get` (a document's extracted text, or one page of it) and `kb_remember` (a fact to propose, in the project's space and pinned to the project unless the agent says otherwise). A worktree's session is granted its project's space and the spaces the user adds for that project, without the local-only ones. Every session has its project's space, so the tools are always there.
 - The plugin API gets a `kb` namespace (`03-plugins.md`): the same calls within the plugin's grant, `kbSpaces` in the manifest for spaces the plugin owns, `kb.requestAccess` for others, which the user approves once, and contribution points for sources, extractors and OCR engines (K3).
 - Core emits `kb.document.ingested` and `kb.source.synced`; workflows (`10-workflows.md`) get `kb.ingest` and `kb.search` steps (K3).
 

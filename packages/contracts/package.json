@@ -63,7 +63,9 @@
 		"./issue-tracker": "./issue-tracker.ts",
 		"./new-issue": "./new-issue.ts",
 		"./jira": "./jira.ts",
-		"./connector-protocol": "./connector-protocol.ts"
+		"./connector-protocol": "./connector-protocol.ts",
+		"./kb": "./kb.ts",
+		"./kb-protocol": "./kb-protocol.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

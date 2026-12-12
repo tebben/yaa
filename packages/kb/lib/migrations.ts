@@ -1,0 +1,137 @@
+import type { Migrations } from "@yaa/core/storage";
+
+// Append only (packages/core/lib/storage/migrate.ts). Tables:
+// docs/spec/16-knowledge-base.md, Storage.
+export const migrations: Migrations = [
+	`CREATE TABLE spaces (
+		id TEXT PRIMARY KEY,
+		kind TEXT NOT NULL,
+		name TEXT NOT NULL,
+		privacy TEXT NOT NULL
+	) STRICT;
+	CREATE TABLE sources (
+		id INTEGER PRIMARY KEY,
+		path TEXT NOT NULL UNIQUE,
+		space TEXT NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
+		mode TEXT NOT NULL,
+		synced_at INTEGER
+	) STRICT;
+	CREATE TABLE documents (
+		id INTEGER PRIMARY KEY,
+		space TEXT NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
+		source INTEGER REFERENCES sources (id) ON DELETE SET NULL,
+		title TEXT NOT NULL,
+		kind TEXT NOT NULL,
+		source_uri TEXT,
+		hash TEXT NOT NULL,
+		bytes INTEGER NOT NULL,
+		pages INTEGER,
+		author TEXT,
+		date INTEGER,
+		changed_at INTEGER,
+		added_at INTEGER NOT NULL,
+		meta TEXT NOT NULL DEFAULT '{}',
+		tags TEXT NOT NULL DEFAULT '[]',
+		pipeline INTEGER NOT NULL DEFAULT 0
+	) STRICT;
+	CREATE INDEX documents_by_space ON documents (space, added_at DESC);
+	CREATE INDEX documents_by_uri ON documents (source_uri);
+	CREATE TABLE blocks (
+		document INTEGER NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+		ord INTEGER NOT NULL,
+		type TEXT NOT NULL,
+		level INTEGER NOT NULL,
+		text TEXT NOT NULL,
+		page INTEGER,
+		PRIMARY KEY (document, ord)
+	) STRICT;
+	CREATE TABLE chunks (
+		id INTEGER PRIMARY KEY,
+		document INTEGER NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+		ord INTEGER NOT NULL,
+		heading_path TEXT NOT NULL,
+		text TEXT NOT NULL,
+		context TEXT NOT NULL,
+		page_from INTEGER,
+		page_to INTEGER,
+		pipeline INTEGER NOT NULL
+	) STRICT;
+	CREATE INDEX chunks_by_document ON chunks (document, ord);
+	CREATE VIRTUAL TABLE chunks_fts USING fts5 (
+		title, heading, text,
+		tokenize = 'unicode61 remove_diacritics 2'
+	);
+	CREATE TRIGGER chunks_indexed AFTER INSERT ON chunks BEGIN
+		INSERT INTO chunks_fts (rowid, title, heading, text) VALUES (
+			new.id,
+			(SELECT title FROM documents WHERE id = new.document),
+			(SELECT group_concat(value, ' ') FROM json_each(new.heading_path)),
+			new.text
+		);
+	END;
+	CREATE TRIGGER chunks_unindexed AFTER DELETE ON chunks BEGIN
+		DELETE FROM chunks_fts WHERE rowid = old.id;
+	END;
+	CREATE TRIGGER documents_retitled AFTER UPDATE OF title ON documents BEGIN
+		UPDATE chunks_fts SET title = new.title
+		WHERE rowid IN (SELECT id FROM chunks WHERE document = new.id);
+	END;
+	CREATE TABLE facts (
+		id INTEGER PRIMARY KEY,
+		space TEXT NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
+		title TEXT NOT NULL,
+		body TEXT NOT NULL,
+		tags TEXT NOT NULL,
+		applies_to TEXT NOT NULL,
+		status TEXT NOT NULL,
+		author TEXT NOT NULL,
+		review_at INTEGER,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	) STRICT;
+	CREATE VIRTUAL TABLE facts_fts USING fts5 (
+		title, body, keywords,
+		tokenize = 'unicode61 remove_diacritics 2'
+	);
+	CREATE TRIGGER facts_indexed AFTER INSERT ON facts BEGIN
+		INSERT INTO facts_fts (rowid, title, body, keywords) VALUES (
+			new.id, new.title, new.body,
+			(SELECT group_concat(value, ' ') FROM (
+				SELECT value FROM json_each(new.tags)
+				UNION ALL SELECT value FROM json_each(new.applies_to, '$.keywords')))
+		);
+	END;
+	CREATE TRIGGER facts_reindexed AFTER UPDATE ON facts BEGIN
+		DELETE FROM facts_fts WHERE rowid = old.id;
+		INSERT INTO facts_fts (rowid, title, body, keywords) VALUES (
+			new.id, new.title, new.body,
+			(SELECT group_concat(value, ' ') FROM (
+				SELECT value FROM json_each(new.tags)
+				UNION ALL SELECT value FROM json_each(new.applies_to, '$.keywords')))
+		);
+	END;
+	CREATE TRIGGER facts_unindexed AFTER DELETE ON facts BEGIN
+		DELETE FROM facts_fts WHERE rowid = old.id;
+	END;
+	CREATE TABLE jobs (
+		document INTEGER PRIMARY KEY REFERENCES documents (id) ON DELETE CASCADE,
+		stage TEXT NOT NULL,
+		state TEXT NOT NULL,
+		error TEXT,
+		at INTEGER NOT NULL
+	) STRICT;
+	CREATE TABLE history (
+		document INTEGER NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+		stage TEXT NOT NULL,
+		at INTEGER NOT NULL,
+		note TEXT NOT NULL,
+		ms REAL NOT NULL
+	) STRICT;
+	CREATE INDEX history_by_document ON history (document, at);
+	CREATE TABLE grants (
+		principal TEXT NOT NULL,
+		space TEXT NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
+		rights TEXT NOT NULL,
+		PRIMARY KEY (principal, space)
+	) STRICT;`,
+];

@@ -1,0 +1,162 @@
+import * as z from "zod";
+import {
+	activity,
+	documentContent,
+	documentPatch,
+	factInput,
+	factStatus,
+	kbChange,
+	kbDocument,
+	fact as kbFact,
+	kbSource,
+	searchQuery,
+	searchResult,
+	space,
+	spaceKind,
+	spacePrivacy,
+	syncMode,
+} from "./kb.ts";
+import { defineProtocol } from "./lib/define.ts";
+import { logRecord } from "./log.ts";
+
+const done = z.object({});
+const byId = z.object({ id: z.number().int() });
+
+// What the user may ask of the knowledge base: the Knowledge section sends
+// them to core, which passes them on to the KB process unchanged
+// (docs/spec/16-knowledge-base.md). Agents reach it only through core's
+// tools, within their grant.
+export const kbRequests = {
+	"kb.spaces": {
+		params: z.object({}),
+		result: z.object({ spaces: z.array(space) }),
+	},
+	// The projects whose agents may read a space beyond their own.
+	"kb.grants": {
+		params: z.object({ space: z.string() }),
+		result: z.object({ projects: z.array(z.string()) }),
+	},
+	"kb.grant": {
+		params: z.object({
+			space: z.string(),
+			project: z.string(),
+			granted: z.boolean(),
+		}),
+		result: done,
+	},
+	// A space's documents, newest first.
+	"kb.documents": {
+		params: z.object({
+			space: z.string(),
+			offset: z.number().int().min(0).default(0),
+			limit: z.number().int().min(1).max(500).default(200),
+		}),
+		result: z.object({
+			documents: z.array(kbDocument),
+			total: z.number().int(),
+		}),
+	},
+	"kb.document": { params: byId, result: documentContent },
+	"kb.document.update": { params: documentPatch, result: done },
+	// Its blob goes once no document uses it.
+	"kb.document.delete": { params: byId, result: done },
+	// Runs the document through every stage again.
+	"kb.document.retry": { params: byId, result: done },
+	// Copies files into the space; the originals stay where they are.
+	"kb.ingest.files": {
+		params: z.object({ space: z.string(), paths: z.array(z.string()) }),
+		result: z.object({ documents: z.array(z.number().int()) }),
+	},
+	"kb.ingest.text": {
+		params: z.object({
+			space: z.string(),
+			title: z.string().min(1),
+			text: z.string().min(1),
+		}),
+		result: z.object({ document: z.number().int() }),
+	},
+	"kb.facts": {
+		params: z.object({ status: factStatus.exactOptional() }),
+		result: z.object({ facts: z.array(kbFact) }),
+	},
+	// Creates a fact, or with `id` replaces one; the user's facts are active.
+	"kb.fact.save": {
+		params: z.object({ id: z.number().int().exactOptional(), fact: factInput }),
+		result: z.object({ fact: kbFact }),
+	},
+	"kb.fact.delete": { params: byId, result: done },
+	// Makes a proposed fact active.
+	"kb.fact.accept": { params: byId, result: done },
+	"kb.search": { params: searchQuery, result: searchResult },
+	"kb.sources": {
+		params: z.object({}),
+		result: z.object({ sources: z.array(kbSource) }),
+	},
+	// A folder: Once ingests what is in it now; Watch also what is added or
+	// changed later.
+	"kb.source.add": {
+		params: z.object({ path: z.string(), space: z.string(), mode: syncMode }),
+		result: z.object({ source: kbSource }),
+	},
+	// Its documents stay.
+	"kb.source.remove": { params: byId, result: done },
+	"kb.source.sync": { params: byId, result: done },
+	"kb.activity": { params: z.object({}), result: activity },
+} as const;
+
+export const kbEvents = {
+	"kb.changed": kbChange,
+} as const;
+
+export const spaceSpec = z.object({
+	id: z.string(),
+	kind: spaceKind,
+	name: z.string(),
+	privacy: spacePrivacy,
+});
+
+// Requests from core to the KB process, which serves them, its changes and
+// its log lines. Core checks every request against the caller's grant before
+// it gets here.
+export const kbProtocol = defineProtocol({
+	requests: {
+		...kbRequests,
+		// Opens the KB in `dir`, first of all, and makes sure these spaces exist.
+		"kb.open": {
+			params: z.object({ dir: z.string(), spaces: z.array(spaceSpec) }),
+			result: done,
+		},
+		// Makes sure these spaces exist, as projects come.
+		"kb.spaces.ensure": {
+			params: z.object({ spaces: z.array(spaceSpec) }),
+			result: done,
+		},
+		// A fact an agent proposes; it waits in the inbox.
+		"kb.fact.propose": {
+			params: z.object({ fact: factInput, author: z.string() }),
+			result: z.object({ fact: kbFact }),
+		},
+		// The spaces a project's agents were granted beyond its own.
+		"kb.granted": {
+			params: z.object({ project: z.string() }),
+			result: z.object({ spaces: z.array(z.string()) }),
+		},
+		// Active facts in these spaces that apply to the project.
+		"kb.facts.pinned": {
+			params: z.object({ spaces: z.array(z.string()), project: z.string() }),
+			result: z.object({ facts: z.array(kbFact) }),
+		},
+	},
+	events: { ...kbEvents, log: logRecord },
+});
+
+export type KbProtocol = typeof kbProtocol;
+
+// The part of core's protocol the Knowledge section speaks, which the plugin
+// API's `kb` namespace exposes.
+export const kbUserProtocol = defineProtocol({
+	requests: kbRequests,
+	events: kbEvents,
+});
+
+export type KbUserProtocol = typeof kbUserProtocol;

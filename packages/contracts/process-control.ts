@@ -20,7 +20,7 @@ export type PluginBuild = z.infer<typeof pluginBuild>;
 
 // The processes main forks at the core's request, beside the core itself
 // (docs/spec/00-overview.md).
-export const childProcess = z.enum(["plugin-host"]);
+export const childProcess = z.enum(["plugin-host", "kb"]);
 
 // Main to core. `start` comes first and says where the core keeps its data
 // and finds the plugins, what builds them and ripgrep; the core answers

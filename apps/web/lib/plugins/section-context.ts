@@ -120,6 +120,10 @@ export const createSectionContext = ({
 			openWorktree: projects.openWorktree,
 		},
 		connectors: createViewConnectors({ core, connectors, track }),
+		kb: {
+			request: client.request,
+			subscribe: (event, listener) => track(client.subscribe(event, listener)),
+		},
 	};
 
 	return { context, dispose };

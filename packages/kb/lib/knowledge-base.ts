@@ -1,0 +1,235 @@
+import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
+import type {
+	DocumentContent,
+	DocumentPatch,
+	FactInput,
+	KbChange,
+	SearchQuery,
+} from "@yaa/contracts/kb";
+import { searchQuery } from "@yaa/contracts/kb";
+import * as z from "zod";
+import { createBlobs } from "./blobs.ts";
+import { openKbDatabase } from "./database.ts";
+import { createDocumentStore } from "./documents.ts";
+import { createFactStore } from "./facts.ts";
+import { kindOf } from "./kinds.ts";
+import { createPipeline } from "./pipeline.ts";
+import { searchKeywords } from "./search.ts";
+import { createSources } from "./sources.ts";
+import { createSpaces, type SpaceSpec } from "./spaces.ts";
+
+export type KnowledgeBaseOptions = {
+	// The KB's folder: kb.db and blobs/.
+	dir: string;
+	spaces: readonly SpaceSpec[];
+	onChange(change: KbChange): void;
+	onError(message: string, error: unknown): void;
+	now?: () => number;
+};
+
+const historyRow = z.object({
+	stage: z.string(),
+	at: z.number(),
+	note: z.string(),
+	ms: z.number(),
+});
+
+// The knowledge base engine (docs/spec/16-knowledge-base.md). It trusts its
+// caller: grants and privacy are checked by core before a request gets here.
+export const openKnowledgeBase = ({
+	dir,
+	spaces: initial,
+	onChange,
+	onError,
+	now = Date.now,
+}: KnowledgeBaseOptions) => {
+	const db = openKbDatabase(dir);
+	const blobs = createBlobs(dir);
+	const spaces = createSpaces(db);
+	const documents = createDocumentStore(db, now);
+	const facts = createFactStore(db, now);
+	const changed = (what: KbChange["what"]) => onChange({ what });
+	const pipeline = createPipeline({
+		db,
+		blobs,
+		documents,
+		now,
+		onChange: () => {
+			changed("jobs");
+			changed("documents");
+		},
+	});
+	const work = () => {
+		pipeline.run().catch((error: unknown) => onError("ingest stopped", error));
+	};
+	const sources = createSources({
+		db,
+		blobs,
+		documents,
+		queue: (document) => {
+			pipeline.queue(document);
+			work();
+		},
+		now,
+		onChange: () => changed("sources"),
+		onError: (source, error) => onError(`syncing ${source.path} failed`, error),
+	});
+	const requireSpace = (id: string) => {
+		if (!spaces.has(id)) throw new Error(`No space ${id}`);
+	};
+
+	spaces.ensure(initial);
+	sources.start();
+	work();
+
+	const addFile = async (space: string, path: string): Promise<number> => {
+		const kind = kindOf(path);
+		if (kind === undefined) {
+			throw new Error(`No extractor for ${basename(path)} yet`);
+		}
+		const bytes = await readFile(path);
+		const id = documents.add({
+			space,
+			source: null,
+			title: basename(path),
+			kind,
+			sourceUri: path,
+			hash: blobs.put(bytes),
+			bytes: bytes.length,
+			changedAt: null,
+		});
+		pipeline.queue(id);
+		return id;
+	};
+
+	return {
+		spaces: () => spaces.list(),
+		ensureSpaces(list: readonly SpaceSpec[]) {
+			spaces.ensure(list);
+			changed("spaces");
+		},
+		granted: (principal: string) => spaces.granted(principal),
+		grantees: (space: string) => spaces.grantees(space),
+		grant(principal: string, space: string, granted: boolean) {
+			requireSpace(space);
+			spaces.grant(principal, space, granted);
+			changed("spaces");
+		},
+		documents: (space: string, offset: number, limit: number) =>
+			documents.list(space, offset, limit),
+		document(id: number): DocumentContent {
+			return {
+				document: documents.require(id),
+				blocks: documents.blocks(id),
+				history: db
+					.prepare(
+						"SELECT stage, at, note, ms FROM history WHERE document = ? ORDER BY at, rowid",
+					)
+					.all(id)
+					.map((raw) => historyRow.parse(raw)),
+			};
+		},
+		updateDocument(patch: DocumentPatch) {
+			if (patch.space !== undefined) requireSpace(patch.space);
+			documents.update(patch);
+			changed("documents");
+		},
+		deleteDocument(id: number) {
+			const unused = documents.remove(id);
+			if (unused !== undefined) blobs.remove(unused);
+			changed("documents");
+			changed("jobs");
+		},
+		retryDocument(id: number) {
+			documents.require(id);
+			pipeline.queue(id);
+			work();
+			changed("jobs");
+		},
+		async ingestFiles(space: string, paths: readonly string[]) {
+			requireSpace(space);
+			const ids: number[] = [];
+			for (const path of paths) ids.push(await addFile(space, path));
+			changed("documents");
+			work();
+			return ids;
+		},
+		ingestText(space: string, title: string, text: string): number {
+			requireSpace(space);
+			const bytes = new TextEncoder().encode(text);
+			const id = documents.add({
+				space,
+				source: null,
+				title,
+				kind: "text",
+				sourceUri: null,
+				hash: blobs.put(bytes),
+				bytes: bytes.length,
+				changedAt: null,
+			});
+			pipeline.queue(id);
+			changed("documents");
+			work();
+			return id;
+		},
+		facts: (status: "active" | "proposed" | undefined) => facts.list(status),
+		saveFact(id: number | undefined, input: FactInput) {
+			requireSpace(input.space);
+			const saved =
+				id === undefined
+					? facts.add(input, "active", "user")
+					: facts.replace(id, input);
+			changed("facts");
+			return saved;
+		},
+		proposeFact(input: FactInput, author: string) {
+			requireSpace(input.space);
+			const saved = facts.add(input, "proposed", author);
+			changed("facts");
+			return saved;
+		},
+		acceptFact(id: number) {
+			facts.accept(id);
+			changed("facts");
+		},
+		deleteFact(id: number) {
+			facts.remove(id);
+			changed("facts");
+		},
+		pinnedFacts: (spaceIds: readonly string[], project: string) =>
+			facts.pinned(spaceIds, project),
+		// Searches the given spaces, or all of them.
+		search(query: SearchQuery) {
+			const parsed = searchQuery.parse(query);
+			return searchKeywords(db, {
+				query: parsed.query,
+				spaces: parsed.spaces ?? spaces.list().map((space) => space.id),
+				kinds: parsed.kinds,
+				limit: parsed.limit,
+			});
+		},
+		sources: () => sources.list(),
+		async addSource(path: string, space: string, mode: "once" | "watch") {
+			requireSpace(space);
+			const source = sources.add(path, space, mode);
+			changed("sources");
+			await sources.sync(source.id);
+			return sources.list().find((s) => s.id === source.id) ?? source;
+		},
+		removeSource(id: number) {
+			sources.remove(id);
+			changed("sources");
+		},
+		syncSource: (id: number) => sources.sync(id),
+		activity: () => pipeline.activity(),
+		// Settles once the queue is empty; for tests and the CLI.
+		idle: () => pipeline.run(),
+		close() {
+			sources.close();
+			db.close();
+		},
+	};
+};
+
+export type KnowledgeBase = ReturnType<typeof openKnowledgeBase>;

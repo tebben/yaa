@@ -1,0 +1,226 @@
+import type { DatabaseSync } from "node:sqlite";
+import {
+	type Block,
+	block,
+	type DocumentKind,
+	type DocumentPatch,
+	documentKind,
+	type KbDocument,
+} from "@yaa/contracts/kb";
+import { inTransaction } from "@yaa/core/storage";
+import * as z from "zod";
+
+const documentRow = z.object({
+	id: z.number(),
+	space: z.string(),
+	source: z.number().nullable(),
+	title: z.string(),
+	kind: documentKind,
+	source_uri: z.string().nullable(),
+	hash: z.string(),
+	bytes: z.number(),
+	pages: z.number().nullable(),
+	author: z.string().nullable(),
+	date: z.number().nullable(),
+	changed_at: z.number().nullable(),
+	added_at: z.number(),
+	tags: z.string(),
+	job_state: z.string().nullable(),
+	job_error: z.string().nullable(),
+});
+
+// A document's status is its job's: none left means ready.
+export const SELECT_DOCUMENT = `SELECT d.id, d.space, d.source, d.title, d.kind,
+	d.source_uri, d.hash, d.bytes, d.pages, d.author, d.date, d.changed_at,
+	d.added_at, d.tags, j.state AS job_state, j.error AS job_error
+	FROM documents d LEFT JOIN jobs j ON j.document = d.id`;
+
+export const toDocument = (raw: unknown): KbDocument => {
+	const row = documentRow.parse(raw);
+	return {
+		id: row.id,
+		space: row.space,
+		source: row.source,
+		title: row.title,
+		kind: row.kind,
+		sourceUri: row.source_uri,
+		hash: row.hash,
+		bytes: row.bytes,
+		pages: row.pages,
+		author: row.author,
+		date: row.date,
+		changedAt: row.changed_at,
+		addedAt: row.added_at,
+		tags: z.array(z.string()).parse(JSON.parse(row.tags)),
+		status:
+			row.job_state === null
+				? "ready"
+				: row.job_state === "failed"
+					? "failed"
+					: "processing",
+		error: row.job_error,
+	};
+};
+
+export type NewDocument = {
+	space: string;
+	source: number | null;
+	title: string;
+	kind: DocumentKind;
+	sourceUri: string | null;
+	hash: string;
+	bytes: number;
+	changedAt: number | null;
+};
+
+const idRow = z.object({ id: z.number() });
+const hashRow = z.object({ hash: z.string() });
+const countRow = z.object({ n: z.number() });
+const blockRow = z.object({
+	type: z.string(),
+	level: z.number(),
+	text: z.string(),
+	page: z.number().nullable(),
+});
+
+export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
+	const get = (id: number): KbDocument | undefined => {
+		const row = db.prepare(`${SELECT_DOCUMENT} WHERE d.id = ?`).get(id);
+		return row === undefined ? undefined : toDocument(row);
+	};
+	return {
+		get,
+		require(id: number): KbDocument {
+			const found = get(id);
+			if (found === undefined) throw new Error(`No document ${id}`);
+			return found;
+		},
+		list(space: string, offset: number, limit: number) {
+			const documents = db
+				.prepare(
+					`${SELECT_DOCUMENT} WHERE d.space = ? ORDER BY d.added_at DESC, d.id DESC LIMIT ? OFFSET ?`,
+				)
+				.all(space, limit, offset)
+				.map(toDocument);
+			const { n } = countRow.parse(
+				db
+					.prepare("SELECT count(*) AS n FROM documents WHERE space = ?")
+					.get(space),
+			);
+			return { documents, total: n };
+		},
+		// The document a folder source keeps for this file, if any.
+		bySource(source: number, uri: string): KbDocument | undefined {
+			const row = db
+				.prepare(`${SELECT_DOCUMENT} WHERE d.source = ? AND d.source_uri = ?`)
+				.get(source, uri);
+			return row === undefined ? undefined : toDocument(row);
+		},
+		add(document: NewDocument): number {
+			const { id } = idRow.parse(
+				db
+					.prepare(
+						`INSERT INTO documents (space, source, title, kind, source_uri, hash, bytes, changed_at, added_at)
+						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+					)
+					.get(
+						document.space,
+						document.source,
+						document.title,
+						document.kind,
+						document.sourceUri,
+						document.hash,
+						document.bytes,
+						document.changedAt,
+						now(),
+					),
+			);
+			return id;
+		},
+		// A file of a source changed: its new content, run again.
+		replaceContent(id: number, hash: string, bytes: number, changedAt: number) {
+			db.prepare(
+				"UPDATE documents SET hash = ?, bytes = ?, changed_at = ? WHERE id = ?",
+			).run(hash, bytes, changedAt, id);
+		},
+		// What extraction found; a title the user set is kept.
+		setExtracted(
+			id: number,
+			found: {
+				title: string | null;
+				pages: number | null;
+				author: string | null;
+				date: number | null;
+			},
+			blocks: readonly Block[],
+		) {
+			inTransaction(db, () => {
+				db.prepare(
+					`UPDATE documents SET title = coalesce(?, title), pages = ?, author = ?,
+					date = coalesce(date, ?) WHERE id = ?`,
+				).run(found.title, found.pages, found.author, found.date, id);
+				db.prepare("DELETE FROM blocks WHERE document = ?").run(id);
+				const insert = db.prepare(
+					"INSERT INTO blocks (document, ord, type, level, text, page) VALUES (?, ?, ?, ?, ?, ?)",
+				);
+				blocks.forEach((b, ord) => {
+					insert.run(id, ord, b.type, b.level, b.text, b.page);
+				});
+			});
+		},
+		blocks(id: number): Block[] {
+			return db
+				.prepare(
+					"SELECT type, level, text, page FROM blocks WHERE document = ? ORDER BY ord",
+				)
+				.all(id)
+				.map((raw) => block.parse(blockRow.parse(raw)));
+		},
+		update(patch: DocumentPatch) {
+			inTransaction(db, () => {
+				if (patch.title !== undefined) {
+					db.prepare("UPDATE documents SET title = ? WHERE id = ?").run(
+						patch.title,
+						patch.id,
+					);
+				}
+				if (patch.date !== undefined) {
+					db.prepare("UPDATE documents SET date = ? WHERE id = ?").run(
+						patch.date,
+						patch.id,
+					);
+				}
+				if (patch.tags !== undefined) {
+					db.prepare("UPDATE documents SET tags = ? WHERE id = ?").run(
+						JSON.stringify(patch.tags),
+						patch.id,
+					);
+				}
+				if (patch.space !== undefined) {
+					db.prepare(
+						"UPDATE documents SET space = ?, source = NULL WHERE id = ?",
+					).run(patch.space, patch.id);
+				}
+			});
+		},
+		// Deletes the document; returns its hash when no other document uses
+		// the blob any more.
+		remove(id: number): string | undefined {
+			const found = get(id);
+			if (found === undefined) return undefined;
+			db.prepare("DELETE FROM documents WHERE id = ?").run(id);
+			const other = db
+				.prepare("SELECT hash FROM documents WHERE hash = ? LIMIT 1")
+				.get(found.hash);
+			return other === undefined ? found.hash : undefined;
+		},
+		hashUsed: (hash: string) =>
+			hashRow.safeParse(
+				db
+					.prepare("SELECT hash FROM documents WHERE hash = ? LIMIT 1")
+					.get(hash),
+			).success,
+	};
+};
+
+export type DocumentStore = ReturnType<typeof createDocumentStore>;

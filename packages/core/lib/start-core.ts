@@ -42,6 +42,8 @@ import { createWorktreeWatches } from "./files/worktree-watches.ts";
 import { createGeneratedText } from "./generate/generated-text.ts";
 import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
+import { kbTools } from "./kb/kb-tools.ts";
+import { createKnowledge } from "./kb/knowledge.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
 import {
@@ -481,6 +483,17 @@ export const startCore = ({
 		void sweepArtifacts();
 	};
 	projects.onChange(dropGone);
+	const knowledge = createKnowledge({
+		dataDir,
+		request: (id) => requestChild("kb", id),
+		stop: () => stopChild("kb"),
+		write,
+		log,
+		projects: () => projects.list(),
+		// Sent only once a client asked for the KB, when `server` exists.
+		onChange: (change) => server.emit("kb.changed", change),
+	});
+	projects.onChange(knowledge.projectsChanged);
 	worktrees.onChange(dropGone);
 	// There from the first start, so that it can be watched.
 	mkdirSync(userPluginsDir, { recursive: true });
@@ -749,6 +762,16 @@ export const startCore = ({
 				}),
 			}),
 			worktreeToolsHandle.tools,
+			kbTools({
+				knowledge,
+				locate: (id) => {
+					const { project, worktree } = projectOf(id);
+					return {
+						project: project.id,
+						author: `agent in ${project.name}/${worktree.branch}`,
+					};
+				},
+			}),
 		]),
 		log,
 	});
@@ -835,6 +858,7 @@ export const startCore = ({
 	projects.onChange(notifier.update);
 	worktrees.onChange(notifier.update);
 	const server = createCoreServer({
+		knowledge,
 		notifier,
 		artifacts,
 		updates,
@@ -902,6 +926,9 @@ export const startCore = ({
 			switch (child) {
 				case "plugin-host":
 					plugins.attachHost(port, id);
+					return;
+				case "kb":
+					knowledge.attach(port, id);
 					return;
 			}
 		},

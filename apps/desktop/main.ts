@@ -144,6 +144,7 @@ app.whenReady().then(() => {
 		});
 	const children: Record<ChildProcess, ReturnType<typeof forkChild>> = {
 		"plugin-host": forkChild("plugin-host"),
+		kb: forkChild("kb"),
 	};
 	const stopChildren = () => {
 		for (const child of Object.values(children)) child.stop();

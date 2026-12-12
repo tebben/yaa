@@ -21,6 +21,7 @@ import type {
 	AnnotationSource,
 } from "@yaa/contracts/annotations";
 import type { Client } from "@yaa/contracts/client";
+import type { KbUserProtocol } from "@yaa/contracts/kb-protocol";
 import type {
 	CachePriority,
 	ConnectorErrorKind,
@@ -1021,6 +1022,13 @@ export type SectionProjects = {
 
 // What one top-level section gets. One component mounts the main content and
 // portals its left-menu drawer and header-end controls into the shell.
+// The knowledge base, as the user may use it (docs/spec/16-knowledge-base.md):
+// the Knowledge section's requests, and `kb.changed` to read again after.
+export type KnowledgeBaseView = Pick<
+	Client<KbUserProtocol>,
+	"request" | "subscribe"
+>;
+
 export type SectionContext = PluginViewContext & {
 	// Portals the section's left-menu content into the shell's drawer.
 	readonly menu: Attachment<HTMLElement>;
@@ -1031,6 +1039,7 @@ export type SectionContext = PluginViewContext & {
 	pick(source: PickSource): void;
 	readonly storage: PluginStorage;
 	readonly projects: SectionProjects;
+	readonly kb: KnowledgeBaseView;
 };
 
 export type SectionProps = { section: SectionContext };
