@@ -66,7 +66,11 @@ import {
 	projectMenus,
 } from "./projects/index.ts";
 import { createRequests } from "./requests/index.ts";
-import { createScenes, watchSurfaces } from "./scenes/index.ts";
+import {
+	createSceneProps,
+	createScenes,
+	watchSurfaces,
+} from "./scenes/index.ts";
 import type { SectionItem } from "./sections/index.ts";
 import {
 	createSections,
@@ -127,6 +131,7 @@ export const createWorkbench = (core: CoreConnection) => {
 				);
 		},
 	});
+	const sceneProps = createSceneProps();
 	const overviewOnScreen = () =>
 		sections.activeId === "projects" && projects.view === "overview"
 			? projects.selected?.id
@@ -248,7 +253,8 @@ export const createWorkbench = (core: CoreConnection) => {
 			setCrumbs: sections.setPluginCrumbs,
 		},
 		scenes: { isOpen: scenes.isOpen, show: scenes.show },
-		watchSurfaces: watchSurfaces(() => dock()?.groupRects ?? []),
+		watchSurfaces: watchSurfaces(() => dock()?.groups ?? []),
+		propsForScene: sceneProps.forScene,
 		projects: {
 			watch: (listener) => projects.watch(listener),
 			openWorktree(projectId, worktreeId) {
@@ -902,6 +908,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		flash,
 		overlays,
 		scenes,
+		sceneProps,
 		switcher,
 		newIssue,
 		plugins,

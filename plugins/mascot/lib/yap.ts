@@ -1,7 +1,17 @@
 // Yap: the controller moves it, and everything else here is how it looks
 // doing so: squash and stretch, the goo, the face, a transformation's flow,
 // being picked up and thrown, splatting, slams, its idle animations and
-// special moves, and its hearts. Units are art pixels.
+// special moves, its hearts, and in asshole mode its antics and the mess they
+// leave. Units are art pixels.
+import type { Antic, AnticHost, Cue, Mischief, Step } from "./antics/antic.ts";
+import {
+	type AnticKind,
+	anticGap,
+	FIRST_ANTIC,
+	pickAntic,
+	startAntic,
+} from "./antics/antics.ts";
+import { Mess } from "./antics/mess.ts";
 import {
 	ACTIVITIES,
 	type Activity,
@@ -10,6 +20,7 @@ import {
 	think,
 } from "./brain.ts";
 import {
+	brake,
 	HALF_WIDTH,
 	HEIGHT,
 	type Input,
@@ -28,6 +39,7 @@ import {
 	type Draw,
 	axe as drawAxe,
 	FORMS,
+	type Form,
 	type FormId,
 	HOME_FORM,
 	type Material,
@@ -86,6 +98,17 @@ export type YapState = "normal" | "held" | "thrown" | "stuck";
 
 const MORPH_TIME = 0.42;
 const THROW_LIMIT = 600;
+// Thrown faster than this, Yap shouts about it.
+const THROWN = 250;
+// How long Yap rests before an antic, once done with what it was doing, and
+// after one, before it does the next thing.
+const BEFORE_ANTIC = [0.5, 0.9] as const;
+const AFTER_ANTIC = [0.8, 1.6] as const;
+// How much faster than its run the dino charges.
+const CHARGE_PACE = 2.5;
+// Reading the chat: how long a page takes, and its lines.
+const READ_PAGE = 5;
+const READ_LINES = 9;
 // The scarf's tail: how many links, and how far apart.
 const ROPE_LINKS = 11;
 const ROPE_GAP = 1.25;
@@ -96,7 +119,7 @@ type Morph = {
 	from: readonly Point[];
 	to: readonly Point[];
 	t: number;
-	was: FormId;
+	was: Form;
 };
 
 type Held = {
@@ -128,12 +151,14 @@ const thrown = (a: ThrownAxe): Polygon[] => {
 	];
 };
 
-export class Yap {
+export class Yap implements AnticHost {
 	world: World;
 	readonly random: Random;
 	readonly mover: Mover;
 	state: YapState = "normal";
 	form: FormId = HOME_FORM;
+	// What an antic turned Yap into for a while, over its form.
+	guise: Form | undefined;
 	mood: Mood = "idle";
 	moodUntil = 0;
 	// Seconds since Yap appeared.
@@ -152,6 +177,17 @@ export class Yap {
 	fainted = 0;
 	rings: Ring[] = [];
 	trail: Ghost[] = [];
+	// What antics left about the window.
+	readonly mess = new Mess();
+	lean = 0;
+	engine: number | undefined;
+	roll = 0;
+	// Asshole mode, with the page's grips, while it is on.
+	private mischief: Mischief | undefined;
+	private mischiefIn = 0;
+	private antic: Antic | undefined;
+	private lastAntic: AnticKind | undefined;
+	private cues: Cue[] = [];
 	private act: Act | undefined;
 	private thrownAxe: ThrownAxe | undefined;
 	// Seconds before the special move can go again.
@@ -183,11 +219,75 @@ export class Yap {
 		keepInside(this.mover, world);
 	}
 
-	// Long enough to read, however short; never so long it hangs about.
-	say(lines: readonly string[]) {
+	// Long enough to read, however short; never so long it hangs about,
+	// unless told how long.
+	say(lines: readonly string[], seconds?: number) {
 		const text = oneOf(this.random, lines);
-		const lasting = clamp(1.4 + text.length * 0.07, 2.6, 6);
+		const lasting = seconds ?? clamp(1.4 + text.length * 0.07, 2.6, 6);
 		this.bubble = { text, from: this.t, until: this.t + lasting };
+	}
+
+	// What Yap looks like now: its form, or what an antic turned it into.
+	get shape(): Form {
+		return this.guise ?? FORMS[this.form];
+	}
+
+	// Asshole mode on, with the page's grips, or off. Turned on, the first
+	// antic comes soon; turned off, one under way stops.
+	setMischief(mischief: Mischief | undefined) {
+		if (mischief !== undefined && this.mischief === undefined)
+			this.mischiefIn = FIRST_ANTIC;
+		this.mischief = mischief;
+		if (mischief === undefined) this.stopAntic();
+	}
+
+	// The antic under way, if any.
+	misbehaving(): AnticKind | undefined {
+		return this.antic === undefined ? undefined : this.lastAntic;
+	}
+
+	cue(cue: Cue) {
+		this.cues.push(cue);
+	}
+
+	// The sounds since the last call.
+	takeCues(): readonly Cue[] {
+		const taken = this.cues;
+		this.cues = [];
+		return taken;
+	}
+
+	// Flows into what an antic turns Yap into, or back into its form.
+	disguise(guise: Form | undefined) {
+		if (guise === this.guise) return;
+		const was = this.shape;
+		this.guise = guise;
+		this.reshape(was);
+		this.shake = Math.max(this.shake, 2);
+	}
+
+	// Ends the antic under way: it drops what Yap holds and puts back what it
+	// moved, and Yap stands as itself again.
+	private stopAntic() {
+		this.antic?.stop();
+		this.endAntic();
+	}
+
+	private endAntic() {
+		this.antic = undefined;
+		this.lean = 0;
+		this.engine = undefined;
+		this.disguise(undefined);
+		this.plan = resting(between(this.random, ...AFTER_ANTIC));
+	}
+
+	// Starts the flow from the outline shown now into the shape's.
+	private reshape(was: Form) {
+		const to = this.shape.outline;
+		this.morph = { from: this.outline, to, t: 0, was };
+		reweigh(this.skin, to);
+		pop(this.skin, this.outline, [0, -8], 40, this.mover.facing);
+		this.squash = -0.25;
 	}
 
 	feel(mood: Mood, seconds = 3) {
@@ -215,6 +315,7 @@ export class Yap {
 
 	// Takes the player's input, or gives control back to Yap.
 	setControlled(controlled: boolean) {
+		this.stopAntic();
 		this.controlled = controlled;
 		this.plan = resting(1.2);
 		this.wake();
@@ -273,6 +374,8 @@ export class Yap {
 				this.stretch(0.12);
 				break;
 			case "dino":
+				// On its own, Yap charges the way with more room.
+				if (!this.controlled) m.facing = m.x < this.world.width / 2 ? 1 : -1;
 				this.charge = CHARGE_TIME;
 				this.feel("angry", 1);
 				this.shake = Math.max(this.shake, 2);
@@ -311,17 +414,15 @@ export class Yap {
 
 	transform(form: FormId) {
 		if (this.morph !== undefined || form === this.form) return;
+		this.stopAntic();
 		this.act = undefined;
 		this.thrownAxe = undefined;
 		this.windUp = 0;
 		this.lash = 0;
 		this.charge = 0;
-		const to = FORMS[form].outline;
-		this.morph = { from: this.outline, to, t: 0, was: this.form };
+		const was = this.shape;
 		this.form = form;
-		reweigh(this.skin, to);
-		pop(this.skin, this.outline, [0, -8], 40, this.mover.facing);
-		this.squash = -0.25;
+		this.reshape(was);
 		this.shake = 3;
 		const [x, y] = this.place([0, -8]);
 		this.particles.push(
@@ -336,6 +437,7 @@ export class Yap {
 	}
 
 	pick(x: number, y: number, time: number) {
+		this.stopAntic();
 		this.wake();
 		this.act = undefined;
 		this.charge = 0;
@@ -381,6 +483,7 @@ export class Yap {
 		this.spin = clamp(vx / 18, -18, 18);
 		this.held = undefined;
 		this.state = "thrown";
+		if (Math.hypot(vx, vy) > THROWN) this.say(LINES.thrown);
 	}
 
 	// One step of `dt` seconds; `input` is the player's while controlled.
@@ -408,6 +511,14 @@ export class Yap {
 		this.updatePose(dt);
 		this.updateRope(dt);
 		this.particles = advance(this.particles, this.world, this.random, dt);
+		for (const event of this.mess.update(dt, this.world, this.random)) {
+			if (event.kind === "land") {
+				this.cue("clink");
+				continue;
+			}
+			this.cue("clonk");
+			this.shake = Math.max(this.shake, 5);
+		}
 		if (this.bubble !== undefined && this.t > this.bubble.until) {
 			this.bubble = undefined;
 		}
@@ -417,8 +528,27 @@ export class Yap {
 	private updateNormal(dt: number, player: Input) {
 		const m = this.mover;
 		let input = player;
-		let pace = FORMS[this.form].pace ?? 1;
-		if (!this.controlled) {
+		let pace = this.shape.pace ?? 1;
+		const antic = this.antic;
+		if (antic !== undefined) {
+			const step: Step | undefined = antic.update(dt);
+			if (step === "carried") return [];
+			if (step === undefined) this.endAntic();
+			else {
+				input = step.input;
+				pace *= step.pace ?? 1;
+			}
+		} else if (!this.controlled) {
+			// With an antic due, what Yap is doing ends in a short rest, from
+			// which the antic starts.
+			if (
+				this.mischief !== undefined &&
+				this.mischiefIn <= 0 &&
+				this.plan.kind !== "idle" &&
+				this.plan.left <= dt &&
+				m.grounded
+			)
+				this.plan = resting(between(this.random, ...BEFORE_ANTIC));
 			const thought = think(
 				this.plan,
 				m,
@@ -428,7 +558,15 @@ export class Yap {
 				this.t,
 				dt,
 			);
+			const was = this.plan;
 			this.plan = thought.plan;
+			if (
+				this.plan.kind === "read" &&
+				this.plan.since !== undefined &&
+				(was.kind !== "read" || was.since === undefined) &&
+				this.random() < 0.6
+			)
+				this.say(LINES.reading);
 			input = thought.input;
 			pace *= thought.pace;
 			this.decide(dt);
@@ -442,12 +580,17 @@ export class Yap {
 		if (this.controlled && moving) this.act = undefined;
 		if (input.specialPressed) this.special();
 		// Fainted, or in the middle of an idle animation, Yap stays put; a
-		// charge runs on at twice the pace and takes no jumps.
+		// charge runs on at CHARGE_PACE and takes no jumps.
 		if (this.fainted > 0 || this.act !== undefined) input = NO_INPUT;
 		if (this.charge > 0) {
 			this.charge -= dt;
 			input = { ...input, x: m.facing, jumpPressed: false, dashPressed: false };
-			pace *= 2.5;
+			pace *= CHARGE_PACE;
+			// On its own, Yap stops short of the window's side; the player's
+			// charge runs into it.
+			const ahead = m.facing > 0 ? this.world.width - m.x : m.x;
+			if (!this.controlled && ahead < HALF_WIDTH + brake(pace) + 2)
+				this.charge = 0;
 			if (m.grounded && this.random() < dt * 30)
 				this.particles.push(...dust(this.random, m.x - m.facing * 4, m.y, 1));
 		}
@@ -482,8 +625,12 @@ export class Yap {
 					break;
 				case "wall":
 					// Zoomies or a charge into a wall: bonk. The player's Yap
-					// running into it just stops.
-					if ((!this.controlled || this.charge > 0) && event.speed > 200) {
+					// running into it just stops, and so does a ride in an antic.
+					if (
+						(!this.controlled || this.charge > 0) &&
+						this.antic === undefined &&
+						event.speed > 200
+					) {
 						this.charge = 0;
 						this.wallSplat(event.side, event.speed);
 						this.feel("dizzy", 1.4);
@@ -531,6 +678,17 @@ export class Yap {
 		const m = this.mover;
 		const still = this.plan.kind === "idle" && m.grounded && m.vx === 0;
 		this.stillFor = still ? this.stillFor + dt : 0;
+		if (this.mischief !== undefined) this.mischiefIn -= dt;
+		// An antic waits for Yap to stand still between one thing and the
+		// next; it wakes Yap from a nap.
+		if (
+			this.mischief !== undefined &&
+			this.mischiefIn <= 0 &&
+			still &&
+			(this.act === undefined || this.act.kind === "sleep") &&
+			this.misbehave(this.mischief)
+		)
+			return;
 		if (this.act !== undefined) return;
 		if (!still) {
 			if (m.grounded && this.random() < dt * this.activity.special)
@@ -539,6 +697,32 @@ export class Yap {
 		}
 		if (this.stillFor > this.activity.sleepAfter) this.fidget("sleep");
 		else if (this.random() < dt * this.activity.fidget) this.fidget();
+	}
+
+	// Starts the next antic, when Yap is on its feet and free; whether it did.
+	private misbehave(mischief: Mischief) {
+		const m = this.mover;
+		if (
+			!m.grounded ||
+			this.state !== "normal" ||
+			this.fainted > 0 ||
+			this.morph !== undefined ||
+			this.charge > 0
+		)
+			return false;
+		const grips = mischief.grips();
+		const kind = pickAntic(this.random, this.lastAntic, grips.length > 0);
+		this.mischiefIn = anticGap(this.random, this.activity);
+		const antic = startAntic(kind, this, grips);
+		if (antic === undefined) return false;
+		if (this.act?.kind === "sleep") {
+			this.act = undefined;
+			this.stillFor = 0;
+		}
+		this.antic = antic;
+		this.lastAntic = kind;
+		m.vx = 0;
+		return true;
 	}
 
 	// Falling in a slam, each form its own way: the drop stretches into a
@@ -883,7 +1067,7 @@ export class Yap {
 		return side > 0 ? this.world.width - 1 : 0;
 	}
 
-	private stretch(amount: number) {
+	stretch(amount: number) {
 		this.squash = amount;
 		this.squashSpeed = 0;
 	}
@@ -1041,7 +1225,7 @@ export class Yap {
 	private updateMorph(dt: number) {
 		const morph = this.morph;
 		if (morph === undefined) {
-			this.outline = FORMS[this.form].outline;
+			this.outline = this.shape.outline;
 			return;
 		}
 		morph.t += dt;
@@ -1064,7 +1248,7 @@ export class Yap {
 	// The scarf's tail: a rope of links from the knot that hangs, streams back
 	// as Yap runs and ripples more the faster it goes.
 	private updateRope(dt: number) {
-		const scarf = FORMS[this.form].scarf;
+		const scarf = this.shape.scarf;
 		if (scarf === undefined || this.morph !== undefined) {
 			this.rope = [];
 			return;
@@ -1182,6 +1366,21 @@ export class Yap {
 		this.blink -= dt;
 		let lx = 0.5;
 		let ly = 0;
+		// Reading, the eyes run along each line of the chat, top to bottom,
+		// a page at a time.
+		const plan = this.plan;
+		if (
+			plan.kind === "read" &&
+			plan.since !== undefined &&
+			this.antic === undefined &&
+			this.act === undefined
+		) {
+			const page =
+				(((this.t - plan.since) % READ_PAGE) / READ_PAGE) * READ_LINES;
+			const line = Math.floor(page);
+			lx = 0.2 + 0.8 * (page - line);
+			ly = -1 + (1.4 * line) / (READ_LINES - 1);
+		}
 		if (this.pointer !== undefined) {
 			const dx = this.pointer[0] - m.x;
 			const dy = this.pointer[1] - (m.y - 10);
@@ -1210,25 +1409,33 @@ export class Yap {
 		if (this.running()) {
 			y += -Math.abs(Math.sin(this.phase)) * 0.96 * (y < -2 ? 1 : 0.3);
 		}
-		if (this.rot !== 0) {
-			const c = Math.cos(this.rot);
-			const s = Math.sin(this.rot);
+		const turn = this.rot + this.lean;
+		if (turn !== 0) {
+			const c = Math.cos(turn);
+			const s = Math.sin(turn);
 			const dy = y + 8;
 			[x, y] = [x * c - dy * s, -8 + x * s + dy * c];
 		}
 		return [Math.round(m.x) + x + offset[0], Math.round(m.y) + y + offset[1]];
 	}
 
-	// Yap's middle in the world, for its light and its speech.
+	// Yap's middle in the world, for its light.
 	middle(): Point {
 		return this.place([0, -9]);
 	}
 
+	// Just over Yap's head, however tall its shape, for its speech.
+	crown(): Point {
+		const top = Math.min(...this.outline.map(([, y]) => y));
+		return this.place([0, top - 3]);
+	}
+
 	// What to draw: polygons back to front, then the eyes.
 	picture(): { polygons: Polygon[]; sprites: Sprite[] } {
-		const form = FORMS[this.form];
+		const form = this.shape;
 		const m = this.mover;
-		const polygons: Polygon[] = [];
+		// What the antics left about, behind Yap.
+		const polygons: Polygon[] = this.mess.polygons();
 		// The scarf's tail, behind everything, thinning to its end.
 		for (let i = 0; i + 1 < this.rope.length; i++) {
 			const a = item(this.rope, i);
@@ -1318,7 +1525,7 @@ export class Yap {
 			// The face slides from the old form's place to the new one's, so
 			// Yap keeps looking out while it flows.
 			const k = ease(clamp(morph.t / MORPH_TIME, 0, 1));
-			const was = FORMS[morph.was].face;
+			const was = morph.was.face;
 			const hollow = was.hollow.map((n, i) =>
 				lerp(n, form.face.hollow[i] ?? n, k),
 			);
@@ -1362,7 +1569,9 @@ export class Yap {
 						: 0,
 			raise: this.raise(),
 			flail: this.flail(),
+			roll: this.roll,
 		});
+		this.antic?.draw(draw);
 		if (tossing) {
 			// Up and back down into the hand, spinning; a miss lands on the head.
 			const q = (act.t - 0.2) / 1.1;

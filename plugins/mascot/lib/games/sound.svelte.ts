@@ -1,10 +1,14 @@
-// The games' music and sounds, made as they play with WebAudio: no samples
-// or files, so all of it is the plugin's own. Soft pulse and triangle voices
-// through a low-pass and a short echo give a 16-bit feel; effects are short
-// and quiet so they do not tire.
+// Yap's music and sounds, in its games and over the window, made as they play
+// with WebAudio: no samples or files, so all of it is the plugin's own. Soft
+// pulse and triangle voices through a low-pass and a short echo give a 16-bit
+// feel; effects are short and quiet so they do not tire. Asshole mode adds the
+// antics' noises, an engine and a street organ's waltz, which are meant to.
+import type { Cue } from "../antics/antic.ts";
+import { WALTZ_BEAT, WALTZ_BEATS, WALTZ_TOOTS } from "../antics/organ.ts";
 import type { MoveEvent } from "../controller.ts";
 
 export type Effect =
+	| Cue
 	| "jump"
 	| "airJump"
 	| "wallJump"
@@ -36,6 +40,50 @@ export const moveSound = (event: MoveEvent): Effect | undefined =>
 		: undefined;
 
 const midi = (note: number) => 440 * 2 ** ((note - 69) / 12);
+
+// The street organ's waltz in F, a bar of three beats a chord, and its tune
+// as [beat, MIDI note, beats].
+const WALTZ_CHORDS: readonly (readonly number[])[] = [
+	[53, 57, 60],
+	[53, 57, 60],
+	[48, 52, 55, 58],
+	[48, 52, 55, 58],
+	[48, 52, 55, 58],
+	[48, 52, 55, 58],
+	[53, 57, 60],
+	[53, 57, 60],
+];
+// How sharp the shrill double is: about a third of a semitone.
+const WALTZ_SHARP = 2 ** (0.3 / 12);
+const WALTZ_TUNE: readonly (readonly [number, number, number])[] = [
+	[0, 69, 1],
+	[1, 72, 1],
+	[2, 77, 1],
+	[3, 76, 1],
+	[4, 77, 1],
+	[5, 81, 1],
+	[6, 79, 2],
+	[8, 76, 1],
+	[9, 72, 3],
+	[12, 70, 1],
+	[13, 72, 1],
+	[14, 76, 1],
+	[15, 79, 1],
+	[16, 77, 1],
+	[17, 76, 1],
+	[18, 77, 2],
+	[20, 72, 1],
+	[21, 77, 3],
+];
+
+// A running engine: a saw and a square an octave down through a low-pass,
+// its loudness chugging.
+type Motor = {
+	saw: OscillatorNode;
+	sub: OscillatorNode;
+	chug: OscillatorNode;
+	gain: GainNode;
+};
 
 type Voice = "pulse" | "pulse25" | "pulse12" | "triangle" | "sine";
 
@@ -185,6 +233,7 @@ export class Sound {
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private nextTime = 0;
 	private sixteenth = 0;
+	private running: Motor | undefined;
 
 	// Starts the audio; browsers allow it only after a key press or a click.
 	wake() {
@@ -277,13 +326,236 @@ export class Sound {
 				t("pulse25", 620, 0, 0.06, 0.045, 940);
 				t("pulse25", 900, 0.055, 0.08, 0.04, 700);
 				break;
+			default:
+				this.antic(mix, effect, now);
 		}
 	}
 
+	// An engine at `level`, 0 to 1, starting it if it is off, or stops it.
+	motor(level: number | undefined) {
+		const mix = this.mix;
+		if (mix === undefined) return;
+		const now = mix.ctx.currentTime;
+		const running = this.running;
+		if (level === undefined || !this.effects) {
+			if (running === undefined) return;
+			this.running = undefined;
+			running.gain.gain.setTargetAtTime(0.0001, now, 0.05);
+			for (const osc of [running.saw, running.sub, running.chug])
+				osc.stop(now + 0.3);
+			return;
+		}
+		const motor = running ?? this.startMotor(mix);
+		const freq = 42 + level * 110;
+		motor.saw.frequency.setTargetAtTime(freq, now, 0.06);
+		motor.sub.frequency.setTargetAtTime(freq / 2, now, 0.06);
+		motor.chug.frequency.setTargetAtTime(freq / 4, now, 0.06);
+		motor.gain.gain.setTargetAtTime(0.025 + level * 0.03, now, 0.06);
+	}
+
 	dispose() {
+		this.motor(undefined);
 		this.stopSong();
 		void this.mix?.ctx.close();
 		this.mix = undefined;
+	}
+
+	// The noises of Yap's antics.
+	private antic(mix: Graph, cue: Cue, now: number) {
+		const bus = mix.effects;
+		const t = (
+			voice: Voice,
+			freq: number,
+			at: number,
+			length: number,
+			volume: number,
+			to?: number,
+			vibrato = 0,
+		) =>
+			this.tone(mix, bus, voice, freq, now + at, length, volume, to, vibrato);
+		const n = (
+			at: number,
+			length: number,
+			volume: number,
+			filter: BiquadFilterType,
+			freq: number,
+			to?: number,
+		) => this.noise(mix, bus, now + at, length, volume, filter, freq, to);
+		switch (cue) {
+			case "pssht":
+				n(0, 0.35, 0.09, "highpass", 3500, 6000);
+				break;
+			case "gulp":
+				t("sine", 320, 0, 0.12, 0.14, 140);
+				break;
+			case "burp":
+				t("pulse", 120, 0, 0.65, 0.1, 70, 0.09);
+				n(0, 0.5, 0.05, "lowpass", 500, 200);
+				break;
+			case "crush":
+				n(0, 0.12, 0.08, "bandpass", 1600);
+				t("pulse12", 260, 0, 0.08, 0.03, 120);
+				break;
+			case "toss":
+				n(0, 0.2, 0.06, "bandpass", 700, 2600);
+				break;
+			case "yeet":
+				n(0, 0.45, 0.08, "bandpass", 500, 3500);
+				t("pulse25", 300, 0, 0.4, 0.06, 1400);
+				break;
+			case "clonk":
+				t("sine", 190, 0, 0.3, 0.26, 80);
+				t("triangle", 940, 0, 0.09, 0.08);
+				n(0, 0.25, 0.1, "lowpass", 1400, 300);
+				break;
+			case "clink":
+				t("triangle", 1800, 0, 0.05, 0.04);
+				t("triangle", 2500, 0.03, 0.05, 0.03);
+				break;
+			case "lighter":
+				n(0, 0.04, 0.08, "highpass", 6000);
+				n(0.03, 0.25, 0.02, "bandpass", 2000);
+				break;
+			case "puff":
+				n(0, 0.7, 0.06, "lowpass", 900, 250);
+				break;
+			case "flick":
+				t("pulse12", 1400, 0, 0.03, 0.03);
+				break;
+			case "munch":
+				n(0, 0.07, 0.08, "bandpass", 1300);
+				n(0.1, 0.07, 0.07, "bandpass", 1100);
+				break;
+			case "spit":
+				t("pulse25", 820, 0, 0.12, 0.05, 200);
+				n(0, 0.1, 0.06, "bandpass", 2600);
+				break;
+			case "rip":
+				n(0, 0.32, 0.1, "highpass", 2000, 7000);
+				break;
+			case "boing":
+				t("sine", 200, 0, 0.28, 0.12, 720, 0.04);
+				break;
+			case "vroom":
+				t("pulse", 70, 0, 0.7, 0.07, 230);
+				n(0, 0.6, 0.04, "lowpass", 400, 1200);
+				break;
+			case "backfire":
+				n(0, 0.16, 0.24, "lowpass", 1400, 200);
+				t("sine", 95, 0, 0.18, 0.2, 40);
+				break;
+			case "snicker":
+				for (const [k, note] of [700, 640, 700, 600].entries())
+					t("pulse25", note, k * 0.1, 0.06, 0.035);
+				break;
+			case "organ":
+				this.waltz(mix, now);
+				break;
+		}
+	}
+
+	// The street organ's waltz, all of it scheduled at once: oom on the
+	// bar's first beat, pa-pa on the others, and the tune over it in two
+	// octaves with a little vibrato, as pipes do.
+	private waltz(mix: Graph, now: number) {
+		const bus = mix.music;
+		for (let beat = 0; beat < WALTZ_BEATS; beat++) {
+			const at = now + beat * WALTZ_BEAT;
+			const chord = WALTZ_CHORDS[Math.floor(beat / 3)] ?? [];
+			const root = chord[0] ?? 53;
+			if (beat % 3 === 0) {
+				this.tone(
+					mix,
+					bus,
+					"triangle",
+					midi(root - 12),
+					at,
+					WALTZ_BEAT * 0.9,
+					0.2,
+				);
+				continue;
+			}
+			for (const note of chord)
+				this.tone(
+					mix,
+					bus,
+					"pulse12",
+					midi(note + 12),
+					at,
+					WALTZ_BEAT * 0.45,
+					0.034,
+				);
+		}
+		// A slide whistle tooting up, with each shout.
+		for (const beat of WALTZ_TOOTS)
+			this.tone(
+				mix,
+				bus,
+				"sine",
+				midi(79),
+				now + beat * WALTZ_BEAT,
+				0.24,
+				0.06,
+				midi(93),
+			);
+		for (const [beat, note, beats] of WALTZ_TUNE) {
+			const at = now + beat * WALTZ_BEAT;
+			const length = beats * WALTZ_BEAT * 0.92;
+			// The tune wobbles, and a shrill double an octave up is a little
+			// sharp, as an old organ's pipes are.
+			this.tone(
+				mix,
+				bus,
+				"pulse25",
+				midi(note),
+				at,
+				length,
+				0.08,
+				undefined,
+				0.03,
+			);
+			this.tone(
+				mix,
+				bus,
+				"pulse12",
+				midi(note + 12) * WALTZ_SHARP,
+				at,
+				length,
+				0.03,
+				undefined,
+				0.02,
+			);
+			this.tone(mix, bus, "triangle", midi(note - 12), at, length, 0.06);
+			this.tone(mix, bus, "triangle", midi(note + 24), at, 0.12, 0.02);
+		}
+	}
+
+	private startMotor(mix: Graph): Motor {
+		const { ctx } = mix;
+		const now = ctx.currentTime;
+		const saw = ctx.createOscillator();
+		saw.type = "sawtooth";
+		const sub = ctx.createOscillator();
+		sub.type = "square";
+		const tone = ctx.createBiquadFilter();
+		tone.type = "lowpass";
+		tone.frequency.value = 900;
+		const gain = ctx.createGain();
+		gain.gain.setValueAtTime(0.0001, now);
+		// The chug: the loudness swings with a slower square.
+		const chug = ctx.createOscillator();
+		chug.type = "square";
+		const depth = ctx.createGain();
+		depth.gain.value = 0.012;
+		chug.connect(depth);
+		depth.connect(gain.gain);
+		saw.connect(tone);
+		sub.connect(tone);
+		tone.connect(gain);
+		gain.connect(mix.effects);
+		for (const osc of [saw, sub, chug]) osc.start(now);
+		this.running = { saw, sub, chug, gain };
+		return this.running;
 	}
 
 	private startSong() {

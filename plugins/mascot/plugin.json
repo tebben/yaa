@@ -34,6 +34,19 @@
 				"reveal": true
 			},
 			{
+				"id": "mascot.asshole",
+				"title": "Turn Yap's asshole mode on or off",
+				"category": "Yap",
+				"scene": "mascot",
+				"reveal": true
+			},
+			{
+				"id": "mascot.mute",
+				"title": "Mute or unmute Yap",
+				"category": "Yap",
+				"scene": "mascot"
+			},
+			{
 				"id": "mascot.drop",
 				"title": "Turn Yap back into a drop",
 				"category": "Yap",
@@ -100,6 +113,18 @@
 							"title": "Decorations",
 							"description": "While playing as Yap, let things that fit its form grow on the panels' tops: goo and drips, grass and ferns, or snow and icicles.",
 							"default": true
+						},
+						"mascot.sound": {
+							"type": "boolean",
+							"title": "Sounds",
+							"description": "Let Yap make noise over the window. Its games keep their own music and sound switches.",
+							"default": true
+						},
+						"mascot.asshole": {
+							"type": "boolean",
+							"title": "Asshole mode",
+							"description": "Every so often Yap misbehaves on its own: it chugs a beer and throws the can, smokes, eats and litters, rides a motorbike, plays a street organ, swings on the app's icons and labels, and roasts you.",
+							"default": false
 						}
 					}
 				}
@@ -113,6 +138,8 @@
 			{ "key": "leader y h", "command": "mascot.hide" },
 			{ "key": "leader y c", "command": "mascot.control" },
 			{ "key": "leader y g", "command": "mascot.games" },
+			{ "key": "leader y a", "command": "mascot.asshole" },
+			{ "key": "leader y m", "command": "mascot.mute" },
 			{ "key": "leader y b", "command": "mascot.drop" },
 			{ "key": "leader y d", "command": "mascot.dino" },
 			{ "key": "leader y v", "command": "mascot.viking" }

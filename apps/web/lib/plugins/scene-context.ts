@@ -1,6 +1,7 @@
 import type {
 	PanelSettings,
 	SceneContext,
+	SceneProp,
 	SceneSurfaces,
 } from "@yaa/plugin-api/ui";
 import { captureKeys } from "../commands/index.ts";
@@ -25,6 +26,8 @@ export type SceneContextOptions = {
 	watchSurfaces(listener: (surfaces: SceneSurfaces) => void): {
 		dispose(): void;
 	};
+	// The props one scene finds, put back when it closes.
+	propsForScene(): { find(): readonly SceneProp[]; dispose(): void };
 	plugin: string;
 	scene: string;
 	declared: ReadonlySet<string>;
@@ -40,12 +43,15 @@ export const createSceneContext = ({
 	keysFor,
 	runCommand,
 	watchSurfaces,
+	propsForScene,
 	plugin,
 	scene,
 	declared,
 	close,
 }: SceneContextOptions): { context: SceneContext; dispose(): void } => {
 	const { track, dispose } = createTracking();
+	const props = propsForScene();
+	track(props);
 	const context: SceneContext = {
 		backend: createPluginBackend(core.client, plugin, track),
 		commands: {
@@ -63,6 +69,7 @@ export const createSceneContext = ({
 		settings: createPluginSettings(settings, plugin, track),
 		storage: createPluginStorage(core.client, plugin),
 		watchSurfaces: (listener) => track(watchSurfaces(listener)),
+		findProps: () => props.find(),
 		captureKeys: captureKeys("game"),
 		close,
 	};

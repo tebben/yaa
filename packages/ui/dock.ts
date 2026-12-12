@@ -7,6 +7,7 @@ export {
 	createDock,
 	type DockController,
 	type DockDirection,
+	type DockGroup,
 	type DockOptions,
 	type DockView,
 	type PanelFrame,

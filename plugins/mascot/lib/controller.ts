@@ -242,6 +242,9 @@ export const step = (
 		m.varJumpTimer = 0;
 		events.push({ kind: "slam" });
 	}
+	// A jump cancels a slam: Yap air jumps if it has one left, or else falls
+	// as it would.
+	if (m.slam !== "none" && input.jumpPressed) m.slam = "none";
 	m.dashCooldown -= dt;
 	if (m.dashBuffer > 0 && m.canDash && m.dashCooldown <= 0) {
 		// A dash cancels a slam.
@@ -346,6 +349,11 @@ export const step = (
 	}
 	return events;
 };
+
+// How far Yap on the ground runs on at full tilt at `pace` before it stops,
+// in art pixels.
+export const brake = (pace: number) =>
+	(TUNE.runSpeed ** 2 * pace) / (2 * TUNE.accel);
 
 // Puts Yap back inside a world that changed, such as after a resize.
 export const keepInside = (m: Mover, world: World) => {

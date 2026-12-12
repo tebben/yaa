@@ -5,18 +5,33 @@
 // meanwhile; a drag picks Yap up and a release throws it. While playing, 1,
 // 2 and 3 change the form, and G, or the games command, opens Yap's games
 // over the window. While played, what fits the form grows on the panels' tops.
-import type { SceneContext, SceneSurfaces } from "@yaa/plugin-api/ui";
+// In asshole mode Yap gets up to antics on its own, with the page's icons and
+// labels to grab, its smoke drawn over the window and its noises played
+// unless muted.
+import type {
+	SceneContext,
+	SceneProp,
+	SceneSurfaces,
+} from "@yaa/plugin-api/ui";
 import type { Attachment } from "svelte/attachments";
+import type { Grip, Mischief } from "./antics/antic.ts";
 import { NO_INPUT } from "./controller.ts";
 import { createDecorations, type Decorations } from "./decorations.svelte.ts";
 import type { FormId } from "./forms.ts";
+import { Sound } from "./games/sound.svelte.ts";
+import { createHaze, type Haze } from "./haze.svelte.ts";
 import { drawHud } from "./hud.svelte.ts";
 import { keyDown, keyUp, pad, plays, take } from "./keys.ts";
 import { LINES, TRANSFORMED } from "./lines.ts";
 import { clamp, mix, type Rgb } from "./math.ts";
 import { MOOD_TONES } from "./palette.ts";
 import { createRenderer, type Renderer } from "./renderer.svelte.ts";
-import { type MascotSettings, readSettings } from "./settings.ts";
+import {
+	ASSHOLE,
+	type MascotSettings,
+	readSettings,
+	SOUND,
+} from "./settings.ts";
 import { readTones, type Tones } from "./tones.svelte.ts";
 import { worldOf } from "./world.ts";
 import { Yap } from "./yap.ts";
@@ -54,10 +69,26 @@ const FORM_KEYS: Readonly<Record<string, FormId>> = {
 	Digit3: "dino",
 };
 
+// A prop of the page as Yap grabs it, in art pixels, `unit` CSS pixels each.
+const gripOf = (prop: SceneProp, unit: number): Grip => ({
+	x1: prop.box.left / unit,
+	y1: prop.box.top / unit,
+	x2: (prop.box.left + prop.box.width) / unit,
+	y2: (prop.box.top + prop.box.height) / unit,
+	move: (dx, dy, angle) => prop.move(dx * unit, dy * unit, angle),
+	putBack: prop.putBack,
+});
+
 export const createMascot = (scene: SceneContext) => {
 	let yap: Yap | undefined;
 	let renderer: Renderer | undefined;
 	let decorations: Decorations | undefined;
+	let haze: Haze | undefined;
+	// Yap's own noises, apart from its games'.
+	const voice = new Sound();
+	const mischief: Mischief = {
+		grips: () => scene.findProps().map((prop) => gripOf(prop, unit)),
+	};
 	let sprite: HTMLCanvasElement | undefined;
 	let light: HTMLCanvasElement | undefined;
 	let handleElement: HTMLElement | undefined;
@@ -90,10 +121,23 @@ export const createMascot = (scene: SceneContext) => {
 
 	const greet = () => yap?.say(LINES.hello);
 
+	// Asshole mode runs while it is on and the games are closed.
+	const misbehave = () =>
+		yap?.setMischief(settings?.asshole && !games ? mischief : undefined);
+
+	// What Yap's antics sound like this frame, if its sound is on.
+	const sound = (current: Yap) => {
+		const cues = current.takeCues();
+		if (settings?.sound !== true) return;
+		if (cues.length > 0 || current.engine !== undefined) voice.wake();
+		for (const cue of cues) voice.play(cue);
+		voice.motor(current.engine);
+	};
+
 	const turn = (form: FormId) => {
 		if (yap === undefined || yap.form === form) return;
 		yap.transform(form);
-		yap.say([TRANSFORMED[form]]);
+		yap.say(TRANSFORMED[form]);
 	};
 
 	const fit = () => {
@@ -110,6 +154,7 @@ export const createMascot = (scene: SceneContext) => {
 		) {
 			renderer.resize(width, height, unit, scale);
 			decorations?.resize(width, height, unit);
+			haze?.resize(width, height, unit);
 			size = { width, height, scale };
 		}
 		const world = worldOf(surfaces, width, unit);
@@ -120,13 +165,14 @@ export const createMascot = (scene: SceneContext) => {
 			yap.setWorld(world);
 		}
 		yap.activity = settings.activity;
+		misbehave();
 	};
 
 	// Where the bubble goes: over Yap, or under it where there is no room,
 	// and inside the window, with its tail at Yap. It is measured as last
 	// drawn, so a line that grows as it is typed settles a frame later.
 	const placeBubble = (current: Yap, text: string): SpeechBubble => {
-		const [hx, hy] = current.place([0, -24]);
+		const [hx, hy] = current.crown();
 		const anchor = hx * unit;
 		const width = bubbleElement?.offsetWidth ?? 0;
 		const height = bubbleElement?.offsetHeight ?? 0;
@@ -226,6 +272,8 @@ export const createMascot = (scene: SceneContext) => {
 		];
 		renderer.draw(current, shown);
 		decorations?.draw(current, shown);
+		haze?.draw(current.mess.puffs);
+		sound(current);
 		if (hudElement !== undefined && sprite !== undefined && light !== undefined)
 			drawHud(
 				hudElement,
@@ -282,10 +330,12 @@ export const createMascot = (scene: SceneContext) => {
 				? active
 				: undefined;
 		games = true;
+		misbehave();
 	};
 
 	const closeGames = () => {
 		games = false;
+		misbehave();
 		const target = afterGames;
 		afterGames = undefined;
 		// Once the arena has left the page, so focus can move.
@@ -315,7 +365,14 @@ export const createMascot = (scene: SceneContext) => {
 			fit();
 		}),
 		scene.settings.watch((values) => {
+			const was = settings;
 			settings = readSettings(values);
+			if (was !== undefined && was.asshole !== settings.asshole)
+				yap?.say(settings.asshole ? LINES.assholeOn : LINES.assholeOff);
+			if (was !== undefined && was.sound !== settings.sound)
+				yap?.say(settings.sound ? LINES.unmuted : LINES.muted);
+			// Muted, what is playing stops at once.
+			if (!settings.sound) voice.dispose();
 			decorationsOn = settings.decorations;
 			renderer?.setBrightness(settings.glow);
 			fit();
@@ -326,6 +383,12 @@ export const createMascot = (scene: SceneContext) => {
 		scene.commands.register("mascot.hide", () => scene.close()),
 		scene.commands.register("mascot.control", takeControl),
 		scene.commands.register("mascot.games", openGames),
+		scene.commands.register("mascot.asshole", () =>
+			scene.settings.set(ASSHOLE, settings?.asshole !== true),
+		),
+		scene.commands.register("mascot.mute", () =>
+			scene.settings.set(SOUND, settings?.sound !== true),
+		),
 		...Object.entries(FORM_COMMANDS).map(([command, form]) =>
 			scene.commands.register(command, () => turn(form)),
 		),
@@ -370,6 +433,14 @@ export const createMascot = (scene: SceneContext) => {
 			decorations.resize(window.innerWidth, window.innerHeight, unit);
 			return () => {
 				decorations = undefined;
+			};
+		}) satisfies Attachment<HTMLCanvasElement>,
+		// The smoke of Yap's cigarette over the window.
+		haze: ((element) => {
+			haze = createHaze(element);
+			haze.resize(window.innerWidth, window.innerHeight, unit);
+			return () => {
+				haze = undefined;
 			};
 		}) satisfies Attachment<HTMLCanvasElement>,
 		// The element over Yap that takes the pointer, and the keys while the
@@ -451,6 +522,8 @@ export const createMascot = (scene: SceneContext) => {
 			giveBack(false);
 		},
 		dispose() {
+			yap?.setMischief(undefined);
+			voice.dispose();
 			cancelAnimationFrame(frame);
 			window.removeEventListener("pointermove", watchPointer);
 			for (const registration of registrations) registration.dispose();

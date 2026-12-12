@@ -1,5 +1,9 @@
 // Yap's engine without the page: how it moves and decides, its goo and its
-// face, and the games' layouts and boards.
+// face, its antics, and the games' layouts and boards.
+export type { Grip } from "./lib/antics/antic.ts";
+export { ANTICS, type AnticKind, pickAntic } from "./lib/antics/antics.ts";
+export { pickGrip } from "./lib/antics/grab.ts";
+export { LITTER_TIME, Mess } from "./lib/antics/mess.ts";
 export { ACTIVITIES, type Plan, resting, think } from "./lib/brain.ts";
 export {
 	HALF_WIDTH,
@@ -50,3 +54,4 @@ export {
 export { keyDown, keyUp, pad, take } from "./lib/keys.ts";
 export { pop, settle, skin } from "./lib/skin.ts";
 export type { World } from "./lib/world.ts";
+export { Yap } from "./lib/yap.ts";

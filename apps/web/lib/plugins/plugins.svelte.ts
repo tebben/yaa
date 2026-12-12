@@ -14,6 +14,7 @@ import type {
 	PanelSettings,
 	PickSource,
 	ProjectSnapshot,
+	SceneProp,
 	SceneSurfaces,
 	SectionProjects,
 } from "@yaa/plugin-api/ui";
@@ -125,6 +126,8 @@ type PluginsOptions = {
 	scenes: { isOpen(id: string): boolean; show(id: string): void };
 	// What scenes stand on, as it is and after each change.
 	watchSurfaces(listener: (surfaces: SceneSurfaces) => void): Disposable;
+	// The icons and labels one scene may move, put back when it closes.
+	propsForScene(): { find(): readonly SceneProp[]; dispose(): void };
 	projects: SectionProjects;
 };
 
@@ -166,6 +169,7 @@ export const createPlugins = ({
 	sections,
 	scenes,
 	watchSurfaces,
+	propsForScene,
 	projects,
 }: PluginsOptions) => {
 	const registry = createPluginRegistry({ core, settings, report });
@@ -418,6 +422,7 @@ export const createPlugins = ({
 						keysFor,
 						runCommand,
 						watchSurfaces,
+						propsForScene,
 						plugin: manifest.id,
 						scene,
 						declared: commandIds,
