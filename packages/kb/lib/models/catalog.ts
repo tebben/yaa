@@ -71,35 +71,73 @@ export const runtimeFor = (platform: string, arch: string) => {
 	return runtime;
 };
 
-export type EmbeddingModel = {
+const huggingFace = (
+	repo: string,
+	revision: string,
+	name: string,
+	sha256: string,
+	bytes: number,
+): Artifact => ({
+	url: `https://huggingface.co/${repo}/resolve/${revision}/${name}`,
+	sha256,
+	bytes,
+	// Named by repository too, since a projector's name is often generic.
+	name: `${repo.replace("/", "--")}--${name}`,
+	archive: false,
+});
+
+// Where a model's files are on disk.
+export type ModelPaths = { weights: string; projector: string | null };
+
+// A model the KB can download and serve with llama-server: its weights, a
+// vision model's projector, and the arguments that load them.
+export type ModelSpec = {
 	id: string;
 	name: string;
-	file: Artifact;
+	purpose: "embedding" | "ocr";
+	licence: string;
+	weights: Artifact;
+	projector: Artifact | null;
+	args(paths: ModelPaths): string[];
+};
+
+export type EmbeddingModel = ModelSpec & {
+	purpose: "embedding";
 	dimensions: number;
 	// Prepended to a query, not to a passage: the model was trained so.
 	queryPrefix: string;
-	// llama-server's arguments for it.
-	args: readonly string[];
+};
+
+// What an OCR model is asked with each page, and what it answers in.
+export type OcrModel = ModelSpec & {
+	purpose: "ocr";
+	prompt: string | null;
+	output: "markdown" | "text" | "doctags";
 };
 
 const QWEN3_EMBEDDING = "370f27d7550e0def9b39c1f16d3fbaa13aa67728";
 
-// Qwen3-Embedding-0.6B (Apache 2.0), multilingual, at 8-bit.
+// Qwen3-Embedding-0.6B, multilingual, at 8-bit.
 export const EMBEDDING_MODEL: EmbeddingModel = {
 	id: "qwen3-embedding-0.6b",
 	name: "Qwen3-Embedding-0.6B",
-	file: {
-		url: `https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/${QWEN3_EMBEDDING}/Qwen3-Embedding-0.6B-Q8_0.gguf`,
-		sha256: "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
-		bytes: 639_150_592,
-		name: "Qwen3-Embedding-0.6B-Q8_0.gguf",
-		archive: false,
-	},
+	purpose: "embedding",
+	licence: "Apache-2.0",
+	weights: huggingFace(
+		"Qwen/Qwen3-Embedding-0.6B-GGUF",
+		QWEN3_EMBEDDING,
+		"Qwen3-Embedding-0.6B-Q8_0.gguf",
+		"06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+		639_150_592,
+	),
+	projector: null,
 	dimensions: 1024,
 	queryPrefix:
 		"Instruct: Given a search query, retrieve relevant passages that answer the query\nQuery:",
 	// Four slots of 2048 tokens; a chunk is at most about 800.
-	args: [
+	args: ({ weights }) => [
+		"--model",
+		weights,
 		"--embedding",
 		"--pooling",
 		"last",
@@ -113,3 +151,104 @@ export const EMBEDDING_MODEL: EmbeddingModel = {
 		"2048",
 	],
 };
+
+// A vision model with its projector, one page at a time.
+const visionArgs = ({ weights, projector }: ModelPaths) => [
+	"--model",
+	weights,
+	...(projector === null ? [] : ["--mmproj", projector]),
+	"--ctx-size",
+	"8192",
+	"--parallel",
+	"1",
+];
+
+// The OCR candidates of the bake-off (docs/decisions/open-questions.md).
+// LightOnOCR-2-1B, trained on European languages and answering in
+// Markdown, is offered until the bake-off picks the default; its GGUF is a
+// community conversion, pinned by revision and SHA-256.
+export const LIGHTON_OCR: OcrModel = {
+	id: "lightonocr-2-1b",
+	name: "LightOnOCR-2-1B",
+	purpose: "ocr",
+	licence: "Apache-2.0",
+	weights: huggingFace(
+		"noctrex/LightOnOCR-2-1B-GGUF",
+		"2c5eb6009ccfc10d7b12e99783d09b63a722405e",
+		"LightOnOCR-2-1B-Q8_0.gguf",
+		"062cc44af0b922f016b1f73672389087494a893a4cc6f716b672f5c45ffbf000",
+		639_443_680,
+	),
+	projector: huggingFace(
+		"noctrex/LightOnOCR-2-1B-GGUF",
+		"2c5eb6009ccfc10d7b12e99783d09b63a722405e",
+		"mmproj-F16.gguf",
+		"b016fb4fcfdefb61e128ddea069b1b3b1dec9d8a5f572bd1418189a37f4af2cb",
+		819_313_024,
+	),
+	args: visionArgs,
+	prompt: null,
+	output: "markdown",
+};
+
+// PaddleOCR-VL 1.5 (0.9B), from PaddlePaddle's own GGUF.
+export const PADDLE_OCR: OcrModel = {
+	id: "paddleocr-vl-1.5",
+	name: "PaddleOCR-VL-1.5",
+	purpose: "ocr",
+	licence: "Apache-2.0",
+	weights: huggingFace(
+		"PaddlePaddle/PaddleOCR-VL-1.5-GGUF",
+		"cc977c16989848c264d813ec1705cb181b7a21ee",
+		"PaddleOCR-VL-1.5.gguf",
+		"299051d54faa065abc505cc39b8383ea338fd3020c775ea3e0ba514a7022328c",
+		935_768_992,
+	),
+	projector: huggingFace(
+		"PaddlePaddle/PaddleOCR-VL-1.5-GGUF",
+		"cc977c16989848c264d813ec1705cb181b7a21ee",
+		"PaddleOCR-VL-1.5-mmproj.gguf",
+		"e7f1a72400fba517046f90d964e2fa0f4dac7781ee3b1bc5d2022f5f8cecbd87",
+		881_770_496,
+	),
+	args: visionArgs,
+	prompt: "OCR:",
+	output: "text",
+};
+
+// Granite Docling 258M, from IBM's own GGUF; it answers in DocTags.
+export const GRANITE_DOCLING: OcrModel = {
+	id: "granite-docling-258m",
+	name: "Granite Docling 258M",
+	purpose: "ocr",
+	licence: "Apache-2.0",
+	weights: huggingFace(
+		"ibm-granite/granite-docling-258M-GGUF",
+		"e1e344cb19bae46a1d5edb4f04a27ebe0c268f72",
+		"granite-docling-258M-BF16.gguf",
+		"fba182dea1c3adccbf2c5c22971fa7d4479587d83b20607405df1710a3683723",
+		331_641_120,
+	),
+	projector: huggingFace(
+		"ibm-granite/granite-docling-258M-GGUF",
+		"e1e344cb19bae46a1d5edb4f04a27ebe0c268f72",
+		"mmproj-model-f16.gguf",
+		"4b7b2c4ed3162bd9cb323668c188e2324838b8f8ca4f3f9767f16c4c600d43ad",
+		190_031_712,
+	),
+	args: visionArgs,
+	prompt: "Convert this page to docling.",
+	output: "doctags",
+};
+
+export const OCR_CANDIDATES: readonly OcrModel[] = [
+	LIGHTON_OCR,
+	PADDLE_OCR,
+	GRANITE_DOCLING,
+];
+
+// What the Knowledge section offers.
+export const OFFERED: readonly (EmbeddingModel | OcrModel)[] = [
+	EMBEDDING_MODEL,
+	LIGHTON_OCR,
+];

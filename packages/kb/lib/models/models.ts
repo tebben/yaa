@@ -1,9 +1,16 @@
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { ModelState } from "@yaa/contracts/kb";
+import type { Block, ModelState } from "@yaa/contracts/kb";
+import { ocrBlocks } from "../ocr.ts";
 import { toInt8 } from "../vectors.ts";
-import { EMBEDDING_MODEL, runtimeFor } from "./catalog.ts";
+import {
+	type EmbeddingModel,
+	type ModelSpec,
+	type OcrModel,
+	OFFERED,
+	runtimeFor,
+} from "./catalog.ts";
 import { download, type Fetch } from "./download.ts";
 import { createLlamaServer, type LlamaServer } from "./llama-server.ts";
 
@@ -20,6 +27,13 @@ export type Embedder = {
 	): Promise<Int8Array[]>;
 };
 
+// Reads a page drawn as a PNG into blocks.
+export type PageReader = {
+	model: string;
+	name: string;
+	read(png: Uint8Array): Promise<Block[]>;
+};
+
 export type Models = {
 	list(): ModelState[];
 	// Settles once the model and its runtime are downloaded and checked.
@@ -27,6 +41,8 @@ export type Models = {
 	remove(id: string): Promise<void>;
 	// The embedding model, once it is downloaded.
 	embedder(): Embedder | undefined;
+	// The OCR model, once it is downloaded.
+	reader(): PageReader | undefined;
 	close(): void;
 };
 
@@ -37,54 +53,74 @@ const PROGRESS_MS = 250;
 
 type Download = { received: number; abort: AbortController };
 
-// The models the KB downloads into `dir` and runs (docs/spec/16-knowledge-base.md,
-// Model runtime). In K1 that is the embedding model.
+type Entry = {
+	spec: ModelSpec;
+	downloading: (Download & { done: Promise<void> }) | undefined;
+	failed: string | undefined;
+	server: LlamaServer | undefined;
+};
+
+// The models the KB downloads into `dir` and runs, one llama-server each
+// (docs/spec/16-knowledge-base.md, Model runtime).
 export const createModels = ({
 	dir,
 	onChange,
 	fetch = globalThis.fetch,
 	platform = process.platform,
 	arch = process.arch,
+	offered = OFFERED,
 }: {
 	dir: string;
 	onChange(): void;
 	fetch?: Fetch;
 	platform?: string;
 	arch?: string;
+	offered?: readonly (EmbeddingModel | OcrModel)[];
 }): Models => {
 	const runtime = runtimeFor(platform, arch);
-	const model = EMBEDDING_MODEL;
 	const runtimePath = join(dir, runtime.name);
-	const modelPath = join(dir, model.file.name);
-	let downloading: (Download & { done: Promise<void> }) | undefined;
-	let failed: string | undefined;
-	let server: LlamaServer | undefined;
-	let embedder: Embedder | undefined;
-
-	const ready = () => existsSync(runtimePath) && existsSync(modelPath);
-	const requireModel = (id: string) => {
-		if (id !== model.id) throw new Error(`No model ${id}`);
+	const entries = new Map<string, Entry>(
+		offered.map((spec) => [
+			spec.id,
+			{ spec, downloading: undefined, failed: undefined, server: undefined },
+		]),
+	);
+	const files = (spec: ModelSpec) =>
+		spec.projector === null ? [spec.weights] : [spec.weights, spec.projector];
+	const pathOf = (name: string) => join(dir, name);
+	const ready = (spec: ModelSpec) =>
+		existsSync(runtimePath) &&
+		files(spec).every((file) => existsSync(pathOf(file.name)));
+	const entry = (id: string): Entry => {
+		const found = entries.get(id);
+		if (found === undefined) throw new Error(`No model ${id}`);
+		return found;
 	};
 
-	const state = (): ModelState => {
-		const runtimeBytes = existsSync(runtimePath) ? 0 : runtime.bytes;
+	const state = ({ spec, downloading, failed }: Entry): ModelState => {
+		const total = (all: boolean) =>
+			files(spec)
+				.filter((file) => all || !existsSync(pathOf(file.name)))
+				.reduce((sum, file) => sum + file.bytes, 0) +
+			(all || !existsSync(runtimePath) ? runtime.bytes : 0);
 		const base = {
-			id: model.id,
-			name: model.name,
-			purpose: "embedding" as const,
-			bytes: model.file.bytes + runtimeBytes,
+			id: spec.id,
+			name: spec.name,
+			purpose: spec.purpose,
+			bytes: total(false),
 		};
 		if (downloading !== undefined) {
+			// What is there already counts while the rest downloads.
 			return {
 				...base,
-				// The runtime counts while it downloads too.
-				bytes: model.file.bytes + runtime.bytes,
+				bytes: total(true),
 				state: "downloading",
 				received: downloading.received,
 				error: null,
 			};
 		}
-		if (ready()) return { ...base, state: "ready", received: 0, error: null };
+		if (ready(spec))
+			return { ...base, state: "ready", received: 0, error: null };
 		return {
 			...base,
 			state: failed === undefined ? "absent" : "failed",
@@ -93,91 +129,114 @@ export const createModels = ({
 		};
 	};
 
-	const fetchAll = async (current: Download) => {
+	const fetchAll = async (spec: ModelSpec, current: Download) => {
 		let last = 0;
+		let before = 0;
 		const report = (received: number) => {
-			current.received = received;
+			current.received = before + received;
 			if (Date.now() - last > PROGRESS_MS) {
 				last = Date.now();
 				onChange();
 			}
 		};
 		const signal = current.abort.signal;
-		await download({
-			artifact: runtime,
-			dir,
-			fetch,
-			signal,
-			onProgress: report,
+		for (const artifact of [runtime, ...files(spec)]) {
+			await download({ artifact, dir, fetch, signal, onProgress: report });
+			before += artifact.bytes;
+		}
+	};
+
+	const serve = (current: Entry): LlamaServer => {
+		current.server ??= createLlamaServer({
+			program: join(runtimePath, runtime.program),
+			args: current.spec.args({
+				weights: pathOf(current.spec.weights.name),
+				projector:
+					current.spec.projector === null
+						? null
+						: pathOf(current.spec.projector.name),
+			}),
+			idleMs: IDLE_MS,
 		});
-		await download({
-			artifact: model.file,
-			dir,
-			fetch,
-			signal,
-			onProgress: (received) => report(runtime.bytes + received),
-		});
+		return current.server;
 	};
 
 	return {
-		list: () => [state()],
+		list: () => [...entries.values()].map(state),
 		download(id) {
-			requireModel(id);
-			if (downloading !== undefined) return downloading.done;
-			failed = undefined;
-			const current: Download = { received: 0, abort: new AbortController() };
-			const done = fetchAll(current)
+			const current = entry(id);
+			if (current.downloading !== undefined) return current.downloading.done;
+			current.failed = undefined;
+			const progress: Download = { received: 0, abort: new AbortController() };
+			const done = fetchAll(current.spec, progress)
 				.catch((error: unknown) => {
-					if (!current.abort.signal.aborted) {
-						failed = error instanceof Error ? error.message : String(error);
+					if (!progress.abort.signal.aborted) {
+						current.failed =
+							error instanceof Error ? error.message : String(error);
 					}
 					throw error;
 				})
 				.finally(() => {
-					downloading = undefined;
+					current.downloading = undefined;
 					onChange();
 				});
-			downloading = Object.assign(current, { done });
+			current.downloading = Object.assign(progress, { done });
 			onChange();
 			return done;
 		},
 		async remove(id) {
-			requireModel(id);
-			downloading?.abort.abort();
-			server?.stop();
-			server = undefined;
-			embedder = undefined;
-			failed = undefined;
-			await rm(modelPath, { force: true });
-			await rm(runtimePath, { recursive: true, force: true });
+			const current = entry(id);
+			current.downloading?.abort.abort();
+			current.server?.stop();
+			current.server = undefined;
+			current.failed = undefined;
+			for (const file of files(current.spec)) {
+				await rm(pathOf(file.name), { force: true });
+			}
+			// The runtime goes with the last model that needs it.
+			if (![...entries.values()].some(({ spec }) => ready(spec))) {
+				await rm(runtimePath, { recursive: true, force: true });
+			}
 			onChange();
 		},
 		embedder() {
-			if (embedder !== undefined || !ready()) return embedder;
-			const running = createLlamaServer({
-				program: join(runtimePath, runtime.program),
-				model: modelPath,
-				args: model.args,
-				idleMs: IDLE_MS,
-			});
-			server = running;
-			embedder = {
-				model: model.id,
-				name: model.name,
-				dimensions: model.dimensions,
+			const spec = offered.find(
+				(model): model is EmbeddingModel =>
+					model.purpose === "embedding" && ready(model),
+			);
+			if (spec === undefined) return undefined;
+			const server = serve(entry(spec.id));
+			return {
+				model: spec.id,
+				name: spec.name,
+				dimensions: spec.dimensions,
 				embed: async (texts, as) => {
 					const input =
 						as === "query"
-							? texts.map((text) => `${model.queryPrefix}${text}`)
+							? texts.map((text) => `${spec.queryPrefix}${text}`)
 							: texts;
-					return (await running.embed(input)).map(toInt8);
+					return (await server.embed(input)).map(toInt8);
 				},
 			};
-			return embedder;
+		},
+		reader() {
+			const spec = offered.find(
+				(model): model is OcrModel => model.purpose === "ocr" && ready(model),
+			);
+			if (spec === undefined) return undefined;
+			const server = serve(entry(spec.id));
+			return {
+				model: spec.id,
+				name: spec.name,
+				read: async (png) =>
+					ocrBlocks(spec.output, await server.read(png, spec.prompt)),
+			};
 		},
 		close() {
-			downloading?.abort.abort();
-			server?.stop();
+			for (const current of entries.values()) {
+				current.downloading?.abort.abort();
+				current.server?.stop();
+			}
 		},
 	};
 };

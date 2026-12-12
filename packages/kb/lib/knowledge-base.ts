@@ -63,6 +63,7 @@ export const openKnowledgeBase = ({
 		blobs,
 		documents,
 		semantic: () => semantic,
+		reader: () => models.reader(),
 		now,
 		onChange: () => {
 			changed("jobs");
@@ -88,20 +89,24 @@ export const openKnowledgeBase = ({
 		if (!spaces.has(id)) throw new Error(`No space ${id}`);
 	};
 
-	// Ranks by meaning once the embedding model is there, and embeds what
-	// has no vector yet.
-	const turnOnSemantic = () => {
+	// Puts the models that are there to work: pages that wait are read, and
+	// search ranks by meaning once what has no vector yet is embedded.
+	const useModels = () => {
+		if (models.reader() !== undefined) {
+			pipeline.queueFrom("ocr", documents.waitingOcr());
+		}
 		const embedder = models.embedder();
-		if (embedder === undefined) return;
-		const vectors = openVectors(db, embedder.model, embedder.dimensions);
-		semantic = { embedder, vectors };
-		pipeline.queueEmbed(vectors.documentsMissing());
+		if (embedder !== undefined) {
+			const vectors = openVectors(db, embedder.model, embedder.dimensions);
+			semantic = { embedder, vectors };
+			pipeline.queueFrom("embed", vectors.documentsMissing());
+		}
 		changed("jobs");
 		work();
 	};
 
 	spaces.ensure(initial);
-	turnOnSemantic();
+	useModels();
 	sources.start();
 	work();
 
@@ -161,7 +166,7 @@ export const openKnowledgeBase = ({
 			documents.update(patch);
 			// A moved document lost its vectors.
 			if (patch.space !== undefined && semantic !== undefined) {
-				pipeline.queueEmbed([patch.id]);
+				pipeline.queueFrom("embed", [patch.id]);
 				work();
 				changed("jobs");
 			}
@@ -271,11 +276,11 @@ export const openKnowledgeBase = ({
 		syncSource: (id: number) => sources.sync(id),
 		activity: () => pipeline.activity(),
 		models: () => models.list(),
-		// Starts the download; search ranks by meaning once it is done.
+		// Starts the download; the model is put to work once it is done.
 		downloadModel(id: string) {
 			models
 				.download(id)
-				.then(turnOnSemantic)
+				.then(useModels)
 				.catch((error: unknown) => onError(`downloading ${id} failed`, error));
 		},
 		// Its vectors go with it, and search goes back to keywords.

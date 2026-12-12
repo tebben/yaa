@@ -5,12 +5,15 @@
 	"type": "module",
 	"exports": {
 		".": "./index.ts",
+		"./bakeoff": "./bakeoff.ts",
 		"./main": "./main.ts"
 	},
 	"scripts": {
-		"test": "vitest run --passWithNoTests"
+		"test": "vitest run --passWithNoTests",
+		"bakeoff": "node bakeoff.ts"
 	},
 	"dependencies": {
+		"@napi-rs/canvas": "1.2.1",
 		"@yaa/contracts": "workspace:*",
 		"@yaa/core": "workspace:*",
 		"pdfjs-dist": "6.5.438",

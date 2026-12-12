@@ -57,10 +57,13 @@ export const bundles: BuildOptions[] = [
 		format: "esm",
 		outdir: outDir,
 	},
-	// The knowledge base's process (docs/spec/16-knowledge-base.md).
+	// The knowledge base's process (docs/spec/16-knowledge-base.md). It loads
+	// @napi-rs/canvas, a native module, from node_modules to draw pages for
+	// OCR.
 	{
 		...common,
 		entryPoints: { kb: fileURLToPath(import.meta.resolve("@yaa/kb/main")) },
+		external: ["electron", "@napi-rs/canvas"],
 		format: "esm",
 		outdir: outDir,
 	},

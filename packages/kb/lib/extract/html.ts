@@ -107,5 +107,6 @@ export const extractHtml = (source: string): Extracted => {
 		pages: null,
 		author: null,
 		date: null,
+		scanned: [],
 	};
 };

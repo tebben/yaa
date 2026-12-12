@@ -8,17 +8,19 @@ import type { DocumentStore } from "./documents.ts";
 import type { Extracted } from "./extract/extracted.ts";
 import { extractHtml } from "./extract/html.ts";
 import { extractMarkdown } from "./extract/markdown.ts";
+import { pageImage } from "./extract/page-image.ts";
 import { extractPdf } from "./extract/pdf.ts";
 import { extractText } from "./extract/text.ts";
+import type { PageReader } from "./models/models.ts";
 import type { Semantic } from "./search.ts";
 import { passageText } from "./vectors.ts";
 
 // Chunks embedded in one request.
 const EMBED_BATCH = 16;
 
-// The stages a document goes through in K1, in order. OCR and enrichment
-// join in K2 (docs/spec/16-knowledge-base.md, Ingest).
-export const STAGES = ["extract", "chunk", "embed"] as const;
+// The stages a document goes through, in order. Enrichment joins later in
+// K2 (docs/spec/16-knowledge-base.md, Ingest).
+export const STAGES = ["extract", "ocr", "chunk", "embed"] as const;
 export type Stage = (typeof STAGES)[number];
 
 // Bumped when a stage's output changes, so derived rows say which made them.
@@ -62,28 +64,33 @@ const extract = async (
 		}
 		case "pdf": {
 			const found = await extractPdf(bytes);
-			if (found.blocks.length === 0) {
-				throw new Error(
-					`No text layer on any of ${found.pages ?? 0} pages; OCR comes later`,
-				);
-			}
-			const empty =
-				found.emptyPages > 0
-					? `, ${found.emptyPages} without text left for OCR`
+			const scanned =
+				found.scanned.length > 0
+					? `, ${found.scanned.length} without text left for OCR`
 					: "";
 			return {
 				...found,
-				note: `text layer, ${found.pages ?? 0} pages${empty}`,
+				note: `text layer, ${found.pages ?? 0} pages${scanned}`,
 			};
 		}
+		case "image":
+			return {
+				blocks: [],
+				title: null,
+				pages: 1,
+				author: null,
+				date: null,
+				scanned: [1],
+				note: "an image, left for OCR",
+			};
 	}
 };
 
 export type Pipeline = {
 	// Queues the document from the first stage.
 	queue(document: number): void;
-	// Queues these documents to be embedded, unless they wait already.
-	queueEmbed(documents: readonly number[]): void;
+	// Queues these documents from a later stage, unless they wait already.
+	queueFrom(stage: Stage, documents: readonly number[]): void;
 	// Runs queued jobs one at a time until none is left; one run at a time.
 	run(): Promise<void>;
 	activity(): Activity;
@@ -97,6 +104,7 @@ export const createPipeline = ({
 	blobs,
 	documents,
 	semantic,
+	reader,
 	now,
 	onChange,
 }: {
@@ -105,6 +113,8 @@ export const createPipeline = ({
 	documents: DocumentStore;
 	// The embedding model, while it is on.
 	semantic(): Semantic | undefined;
+	// The OCR model, once it is downloaded.
+	reader(): PageReader | undefined;
 	now: () => number;
 	onChange(): void;
 }): Pipeline => {
@@ -161,6 +171,26 @@ export const createPipeline = ({
 		return `${embedded} ${embedded === 1 ? "passage" : "passages"} embedded with ${name}`;
 	};
 
+	// Reads the pages with no text, one at a time, so a quit halfway keeps
+	// what was read. Without a model they wait for one.
+	const ocr = async (
+		document: number,
+		kind: DocumentKind,
+		hash: string,
+	): Promise<string> => {
+		const pages = documents.ocrPages(document);
+		if (pages.length === 0) return "no pages to read";
+		const engine = reader();
+		const waiting = `${pages.length} ${pages.length === 1 ? "page waits" : "pages wait"} for an OCR model`;
+		if (engine === undefined) return waiting;
+		const bytes = blobs.read(hash);
+		for (const page of pages) {
+			const blocks = await engine.read(await pageImage(kind, bytes, page));
+			documents.addPage(document, page, blocks);
+		}
+		return `${pages.length} ${pages.length === 1 ? "page" : "pages"} read with ${engine.name}`;
+	};
+
 	const runStage = async (job: z.infer<typeof nextRow>): Promise<string> => {
 		const kind = documents.require(job.document).kind;
 		switch (job.stage) {
@@ -193,6 +223,8 @@ export const createPipeline = ({
 				});
 				return `${chunks.length} ${chunks.length === 1 ? "passage" : "passages"}, indexed for keyword search`;
 			}
+			case "ocr":
+				return ocr(job.document, kind, job.hash);
 			case "embed":
 				return embed(job.document);
 		}
@@ -236,13 +268,13 @@ export const createPipeline = ({
 				ON CONFLICT (document) DO UPDATE SET stage = excluded.stage, state = 'queued', error = NULL, at = excluded.at`,
 			).run(document, STAGES[0], now());
 		},
-		queueEmbed(list) {
+		queueFrom(stage, list) {
 			const insert = db.prepare(
-				`INSERT INTO jobs (document, stage, state, error, at) VALUES (?, 'embed', 'queued', NULL, ?)
+				`INSERT INTO jobs (document, stage, state, error, at) VALUES (?, ?, 'queued', NULL, ?)
 				ON CONFLICT (document) DO NOTHING`,
 			);
 			inTransaction(db, () => {
-				for (const document of list) insert.run(document, now());
+				for (const document of list) insert.run(document, stage, now());
 			});
 		},
 		run() {

@@ -136,4 +136,7 @@ export const migrations: Migrations = [
 		rights TEXT NOT NULL,
 		PRIMARY KEY (principal, space)
 	) STRICT;`,
+	// The pages, as a JSON array of numbers, that have no text layer and
+	// wait for OCR.
+	`ALTER TABLE documents ADD COLUMN ocr_pages TEXT NOT NULL DEFAULT '[]';`,
 ];

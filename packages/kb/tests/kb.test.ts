@@ -10,10 +10,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createCanvas } from "@napi-rs/canvas";
 import type { Block } from "@yaa/contracts/kb";
 import {
+	characterErrorRate,
 	chunkBlocks,
 	cropMarked,
+	docTagsBlocks,
 	download,
 	type Embedder,
 	extractHtml,
@@ -22,6 +25,7 @@ import {
 	type Models,
 	matchExpression,
 	openKnowledgeBase,
+	type PageReader,
 	parseMarks,
 	toInt8,
 } from "@yaa/kb";
@@ -133,6 +137,25 @@ describe("toInt8", () => {
 	});
 });
 
+describe("OCR answers", () => {
+	it("reads DocTags into blocks without their locations", () => {
+		const blocks = docTagsBlocks(
+			"<doctag><section_header_level_1><loc_1><loc_2>Prijzen</section_header_level_1><text><loc_3>Alle bedragen in euro.</text><otsl><ched>Item<ched>Prijs<nl><fcel>Koffie<fcel>2,50<nl></otsl></doctag>",
+		);
+		expect(blocks.map((b) => [b.type, b.text])).toEqual([
+			["heading", "Prijzen"],
+			["paragraph", "Alle bedragen in euro."],
+			["table", "Item | Prijs\nKoffie | 2,50"],
+		]);
+	});
+
+	it("measures the character error rate, white space aside", () => {
+		expect(characterErrorRate("Total  due\n42", "Total due 42")).toBe(0);
+		expect(characterErrorRate("Tota1 due", "Total due")).toBeCloseTo(1 / 9);
+		expect(characterErrorRate("", "")).toBe(0);
+	});
+});
+
 describe("download", () => {
 	let dir = "";
 	afterEach(() => {
@@ -202,17 +225,28 @@ const fakeEmbedder: Embedder = {
 		}),
 };
 
-const fakeModels = (): Models & { on: boolean } => {
+// Reads every page as the same short note.
+const fakeReader: PageReader = {
+	model: "fake-ocr",
+	name: "Fake OCR",
+	read: async () => [
+		{ type: "heading", text: "Invoice", level: 1, page: null },
+		{ type: "paragraph", text: "Total due: 42 euro.", level: 0, page: null },
+	],
+};
+
+const fakeModels = (): Models & { on: Set<string> } => {
 	const models = {
-		on: false,
+		on: new Set<string>(),
 		list: () => [],
-		download: async () => {
-			models.on = true;
+		download: async (id: string) => {
+			models.on.add(id);
 		},
-		remove: async () => {
-			models.on = false;
+		remove: async (id: string) => {
+			models.on.delete(id);
 		},
-		embedder: () => (models.on ? fakeEmbedder : undefined),
+		embedder: () => (models.on.has("fake") ? fakeEmbedder : undefined),
+		reader: () => (models.on.has("fake-ocr") ? fakeReader : undefined),
 		close: () => undefined,
 	};
 	return models;
@@ -377,6 +411,31 @@ describe("openKnowledgeBase", () => {
 
 		await kb.removeModel("fake");
 		expect((await kb.search({ query: "automobile" })).semantic).toBe(false);
+		kb.close();
+	});
+
+	it("keeps an image waiting for OCR, then reads it once an OCR model is there", async () => {
+		const kb = open();
+		const canvas = createCanvas(40, 20);
+		const id = kb.ingestBytes("work", "scan.png", await canvas.encode("png"));
+		await kb.idle();
+		expect(kb.document(id).document).toMatchObject({
+			status: "ready",
+			waitingOcr: 1,
+		});
+		expect((await kb.search({ query: "invoice" })).passages).toEqual([]);
+
+		kb.downloadModel("fake-ocr");
+		await new Promise((resolve) => setImmediate(resolve));
+		await kb.idle();
+		const { document, blocks } = kb.document(id);
+		expect(document.waitingOcr).toBe(0);
+		expect(blocks.map((b) => [b.type, b.page])).toEqual([
+			["heading", 1],
+			["paragraph", 1],
+		]);
+		const [hit] = (await kb.search({ query: "invoice" })).passages;
+		expect(hit?.pageFrom).toBe(1);
 		kb.close();
 	});
 });

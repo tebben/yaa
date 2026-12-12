@@ -12,7 +12,7 @@ Each open question becomes a spike or a decision file in this folder. When one i
   - How much of the base diff `review_context` hands the agent itself, against the agent running `git diff` on its own, for agents that read slowly through tools.
 
 - **Knowledge base** (`docs/spec/16-knowledge-base.md`):
-  - The default local OCR model, from a bake-off of LightOnOCR-2, PaddleOCR-VL and Granite Docling V2 on English, Dutch and French pages in K2.
+  - The default local OCR model, from a bake-off of LightOnOCR-2, PaddleOCR-VL and Granite Docling on English, Dutch and French pages in K2. The candidates are pinned and the bake-off script runs them (`docs/spec/16-knowledge-base.md`, Model runtime); what is left is running it on real pages. LightOnOCR-2 is offered until then.
   - How a pinned fact reaches each provider's new chats: the `yaa` MCP server's instructions, a resource, or the first prompt.
 
 ## Closed

@@ -7,12 +7,19 @@ export {
 	type KnowledgeBaseOptions,
 	openKnowledgeBase,
 } from "./lib/knowledge-base.ts";
-export { EMBEDDING_MODEL, runtimeFor } from "./lib/models/catalog.ts";
+export {
+	EMBEDDING_MODEL,
+	OCR_CANDIDATES,
+	type OcrModel,
+	runtimeFor,
+} from "./lib/models/catalog.ts";
 export { download } from "./lib/models/download.ts";
 export {
 	createModels,
 	type Embedder,
 	type Models,
+	type PageReader,
 } from "./lib/models/models.ts";
+export { characterErrorRate, docTagsBlocks, ocrBlocks } from "./lib/ocr.ts";
 export { cropMarked, matchExpression, parseMarks } from "./lib/query.ts";
 export { toInt8 } from "./lib/vectors.ts";

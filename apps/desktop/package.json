@@ -25,6 +25,7 @@
 		"package": "node scripts/build.ts && node scripts/package.ts"
 	},
 	"dependencies": {
+		"@napi-rs/canvas": "1.2.1",
 		"@vscode/ripgrep": "1.18.0",
 		"electron-updater": "6.8.11",
 		"esbuild": "0.28.2",
