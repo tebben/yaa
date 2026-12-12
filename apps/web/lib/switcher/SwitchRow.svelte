@@ -1,12 +1,13 @@
 <script lang="ts">
 import Check from "@lucide/svelte/icons/check";
 import X from "@lucide/svelte/icons/x";
+import { isWaiting } from "@yaa/contracts/worktree-state";
 import { Highlight, Kbd } from "@yaa/ui";
 import { positionSpans } from "@yaa/ui/highlight";
 import type { Attachment } from "svelte/attachments";
 import StateGlyph from "../StateGlyph.svelte";
 import { stateBadges, stateHint } from "../worktree-state.ts";
-import { isWaiting, type MatchedRow } from "./switch-rows.ts";
+import type { MatchedRow } from "./switch-rows.ts";
 import type { PinTag } from "./switcher.svelte.ts";
 
 // One line of the switcher, in fixed columns: number as a key cap, state,

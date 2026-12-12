@@ -1,4 +1,5 @@
 import {
+	STATE_LABELS,
 	type WorktreeState,
 	worktreeState,
 } from "@yaa/contracts/worktree-state";
@@ -11,37 +12,37 @@ export const stateBadges: Record<
 	{ label: string; meaning: string; text: string; fill: string }
 > = {
 	attention: {
-		label: "Needs attention",
+		label: STATE_LABELS.attention,
 		meaning: "the agent waits for your answer",
 		text: "text-state-attention",
 		fill: "bg-state-attention",
 	},
 	error: {
-		label: "Error",
+		label: STATE_LABELS.error,
 		meaning: "the last turn or setup step failed",
 		text: "text-state-error",
 		fill: "bg-state-error",
 	},
 	running: {
-		label: "Running",
+		label: STATE_LABELS.running,
 		meaning: "an agent or a setup step is working",
 		text: "text-state-running",
 		fill: "bg-state-running",
 	},
 	unread: {
-		label: "Unread reply",
+		label: STATE_LABELS.unread,
 		meaning: "the agent answered while you were not looking",
 		text: "text-state-attention",
 		fill: "bg-state-attention",
 	},
 	done: {
-		label: "Ready to finish",
+		label: STATE_LABELS.done,
 		meaning: "marked done, or its pull request was merged",
 		text: "text-state-done",
 		fill: "bg-state-done",
 	},
 	idle: {
-		label: "Idle",
+		label: STATE_LABELS.idle,
 		meaning: "nothing is happening",
 		text: "text-state-idle",
 		fill: "bg-state-idle",

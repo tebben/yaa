@@ -8,7 +8,6 @@ import {
 	projectRows,
 	rowKey,
 	type SwitchSource,
-	waiting,
 	worktreeRows,
 } from "../switch-rows.ts";
 
@@ -190,25 +189,5 @@ describe("the switcher's filter", () => {
 
 	it("does not match the reason", () => {
 		expect(filterRows("Allow", worktreeRows(source, "here"))).toEqual([]);
-	});
-});
-
-describe("what waits on you", () => {
-	it("counts waiting worktrees but yours, with the most urgent state", () => {
-		const all = [...yaa.worktrees, ...api.worktrees];
-		expect(waiting(all, states, "here")).toEqual({
-			count: 3,
-			state: "attention",
-		});
-		expect(waiting(all, states, "token")).toEqual({
-			count: 2,
-			state: "attention",
-		});
-		expect(waiting(api.worktrees, { footer: "done" }, undefined)).toEqual({
-			count: 0,
-		});
-		expect(waiting(api.worktrees, { hooks: "running" }, undefined)).toEqual({
-			count: 0,
-		});
 	});
 });

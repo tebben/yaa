@@ -1,4 +1,5 @@
 import type { Place } from "@yaa/contracts/projects";
+import { waiting } from "@yaa/contracts/worktree-state";
 import { age, createClock } from "@yaa/ui";
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
@@ -12,7 +13,6 @@ import {
 	projectRows,
 	rowKey,
 	type SwitchRow,
-	waiting,
 	worktreeRows,
 } from "./switch-rows.ts";
 

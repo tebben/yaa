@@ -6,10 +6,9 @@ import {
 	requestLabel,
 } from "@yaa/contracts/change-requests";
 import { type IssueRef, issueLabel } from "@yaa/contracts/issue-tracker";
-import type { WorktreeState } from "@yaa/contracts/worktree-state";
+import { isWaiting, type WorktreeState } from "@yaa/contracts/worktree-state";
 import { RequestBadge } from "@yaa/ui";
 import type { Attachment } from "svelte/attachments";
-import { isWaiting } from "../switcher/switch-rows.ts";
 import { stateBadges, stateHint } from "../worktree-state.ts";
 import RowAction from "./RowAction.svelte";
 import TreeGutter from "./TreeGutter.svelte";
