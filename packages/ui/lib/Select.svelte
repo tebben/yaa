@@ -2,8 +2,8 @@
 import Check from "@lucide/svelte/icons/check";
 import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
 import { Select } from "bits-ui";
+import { arrowLikeKeys } from "./arrow-like-keys.ts";
 import Icon from "./Icon.svelte";
-import { arrowLikeKeys } from "./menu-keys.ts";
 import type { Option } from "./option.ts";
 import { portalTarget } from "./portal-target.ts";
 

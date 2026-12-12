@@ -23,6 +23,13 @@ export {
 	type Thing,
 } from "./lib/games/drip-map.ts";
 export {
+	type ArenaKeyEvent,
+	type MenuAction,
+	type MenuScreen,
+	menuAction,
+	menuRepeats,
+} from "./lib/games/menu-keys.ts";
+export {
 	addRun,
 	ago,
 	BOARD_SIZE,

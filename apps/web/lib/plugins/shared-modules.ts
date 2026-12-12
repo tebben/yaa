@@ -6,6 +6,7 @@ import * as ui from "@yaa/ui";
 import * as uiFocus from "@yaa/ui/focus";
 import * as uiImages from "@yaa/ui/images";
 import * as uiMarkdown from "@yaa/ui/markdown";
+import * as uiMenuKeys from "@yaa/ui/menu-keys";
 import * as uiScroll from "@yaa/ui/scroll";
 import * as svelte from "svelte";
 import * as animate from "svelte/animate";
@@ -43,6 +44,7 @@ const registry: Record<SharedModule, object> = {
 	"@yaa/ui/focus": uiFocus,
 	"@yaa/ui/images": uiImages,
 	"@yaa/ui/markdown": uiMarkdown,
+	"@yaa/ui/menu-keys": uiMenuKeys,
 	"@yaa/ui/scroll": uiScroll,
 	"@yaa/syntax/highlighter": highlighter,
 	"@yaa/syntax/line-tokenizer": lineTokenizer,

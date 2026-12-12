@@ -12,6 +12,7 @@ import {
 	type Entry,
 	GROUND,
 	type Ledge,
+	menuAction,
 	type Rock,
 	readBoards,
 	START_Y,
@@ -177,5 +178,49 @@ describe("the boards", () => {
 		expect(ago(new Date(2026, 11, 6, 12, 0).toISOString(), now)).toBe(
 			"5 days ago",
 		);
+	});
+});
+
+describe("the games menu keys", () => {
+	const press = (key: string, code: string, ctrlKey = false) => ({
+		key,
+		code,
+		ctrlKey,
+		altKey: false,
+		metaKey: false,
+	});
+
+	it("moves tabs with H, L and the arrows, and games with J, K, Ctrl N/P and the arrows", () => {
+		expect(menuAction("menu", press("h", "KeyH"))).toBe("prev-tab");
+		expect(menuAction("menu", press("l", "KeyL"))).toBe("next-tab");
+		expect(menuAction("menu", press("ArrowLeft", "ArrowLeft"))).toBe(
+			"prev-tab",
+		);
+		expect(menuAction("menu", press("ArrowRight", "ArrowRight"))).toBe(
+			"next-tab",
+		);
+		expect(menuAction("menu", press("j", "KeyJ"))).toBe("next-game");
+		expect(menuAction("menu", press("k", "KeyK"))).toBe("prev-game");
+		expect(menuAction("menu", press("n", "KeyN", true))).toBe("next-game");
+		expect(menuAction("menu", press("p", "KeyP", true))).toBe("prev-game");
+		expect(menuAction("menu", press("ArrowDown", "ArrowDown"))).toBe(
+			"next-game",
+		);
+		expect(menuAction("menu", press("ArrowUp", "ArrowUp"))).toBe("prev-game");
+	});
+
+	it("opens and leaves the hall of fame with B without clashing with H", () => {
+		expect(menuAction("menu", press("b", "KeyB"))).toBe("hall");
+		expect(menuAction("hall", press("b", "KeyB"))).toBe("menu");
+		expect(menuAction("hall", press("m", "KeyM"))).toBe("menu");
+		expect(menuAction("hall", press("h", "KeyH"))).toBeUndefined();
+	});
+
+	it("keeps form switching, playing and closing", () => {
+		expect(menuAction("menu", press("f", "KeyF"))).toBe("form");
+		expect(menuAction("menu", press("Enter", "Enter"))).toBe("play");
+		expect(menuAction("menu", press(" ", "Space"))).toBe("play");
+		expect(menuAction("menu", press("Escape", "Escape"))).toBe("close");
+		expect(menuAction("hall", press("g", "KeyG"))).toBe("close");
 	});
 });

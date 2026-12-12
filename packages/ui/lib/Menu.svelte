@@ -1,11 +1,11 @@
 <script lang="ts">
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import { DropdownMenu } from "bits-ui";
+import { arrowLikeKeys } from "./arrow-like-keys.ts";
 import Icon from "./Icon.svelte";
 import type { IconSource } from "./icon-source.ts";
 import MenuList from "./MenuList.svelte";
 import type { MenuItem, MenuSection } from "./menu-item.ts";
-import { arrowLikeKeys } from "./menu-keys.ts";
 import { portalTarget } from "./portal-target.ts";
 
 // A button with a menu that opens from it, such as a picker in a toolbar or

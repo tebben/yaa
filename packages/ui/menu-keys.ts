@@ -1,1 +1,5 @@
-export { menuArrow } from "./lib/menu-keys.ts";
+export {
+	type MenuKeyEvent,
+	menuArrow,
+	menuDirection,
+} from "./lib/menu-keys.ts";
