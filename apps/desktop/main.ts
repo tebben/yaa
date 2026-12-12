@@ -31,6 +31,7 @@ import { forkNode } from "./lib/fork-node.ts";
 import { routeFrameKeys } from "./lib/frame-keys.ts";
 import { styleFrames } from "./lib/frame-style.ts";
 import { createKeyring } from "./lib/keyring.ts";
+import { createNotifications } from "./lib/notifications.ts";
 import { createPluginHostProcess } from "./lib/plugin-host-process.ts";
 import { childEnvironment } from "./lib/shell-environment.ts";
 import { createUpdater } from "./lib/updater.ts";
@@ -122,6 +123,11 @@ app.whenReady().then(() => {
 		log: (record) => core.log(record),
 	});
 	const keyring = createKeyring();
+	const notifications = createNotifications({
+		icon: join(here, "icon.png"),
+		window: () => BrowserWindow.getAllWindows()[0],
+		onClick: (worktree) => core.notificationClicked(worktree),
+	});
 	const fork = forkNode(
 		join(here, "boot.js"),
 		join(app.getPath("userData"), "compile-cache"),
@@ -175,6 +181,8 @@ app.whenReady().then(() => {
 			else shell.showItemInFolder(path);
 		},
 		onCopy: (text) => clipboard.writeText(text),
+		onNotify: notifications.show,
+		onBadge: notifications.badge,
 		onSecretStatus: keyring.status,
 		onSecretEncrypt: keyring.encrypt,
 		onSecretDecrypt: keyring.decrypt,
@@ -219,6 +227,17 @@ app.whenReady().then(() => {
 	});
 	routeFrameKeys(window.webContents);
 	styleFrames(window.webContents);
+	// Core notifies only while the window is not in front; a new core is told
+	// again.
+	const focus = () => {
+		const focused = window.isFocused();
+		if (focused) window.flashFrame(false);
+		core.windowFocus(focused);
+	};
+	window.on("focus", focus);
+	window.on("blur", focus);
+	core.onRestart(focus);
+	focus();
 });
 
 app.on("window-all-closed", () => app.quit());

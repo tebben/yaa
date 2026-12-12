@@ -78,6 +78,8 @@ parent.on("message", (event) => {
 				pick,
 				reveal: (path, open) => send({ kind: "reveal", path, open }),
 				copy: (text) => send({ kind: "copy", text }),
+				notify: (notification) => send({ kind: "notify", notification }),
+				badge: (count) => send({ kind: "badge", count }),
 				secrets,
 				checkForUpdate: () => send({ kind: "check-for-update" }),
 				installUpdate: () => send({ kind: "install-update" }),
@@ -102,6 +104,12 @@ parent.on("message", (event) => {
 			return;
 		case "update":
 			started().reportUpdate(message.state);
+			return;
+		case "window-focus":
+			started().windowFocus(message.focused);
+			return;
+		case "notification-clicked":
+			started().notificationClicked(message.worktree);
 			return;
 		case "picked":
 			picks.get(message.id)?.(message.paths);

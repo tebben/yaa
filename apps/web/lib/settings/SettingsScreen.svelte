@@ -62,6 +62,7 @@ const defaults = $derived(generatedDefaults(settings.values));
 					connectors={settings.projectConnectors}
 					agents={settings.agents}
 					{defaults}
+					values={settings.values}
 				/>
 			{/if}
 		{:else}

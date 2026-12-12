@@ -54,6 +54,7 @@ const wide = $derived(
 			disabled={!enabled}
 			onchange={(next) => settings.set(key, next)}
 			onpreview={(next) => settings.preview(key, next)}
+			play={settings.playSound}
 		/>
 	</div>
 </div>

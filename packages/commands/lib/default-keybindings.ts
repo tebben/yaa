@@ -188,6 +188,8 @@ export const defaultKeybindings: readonly Keybinding[] = [
 			["leader u m", "menu.toggle"],
 			["leader u u", "updates.check"],
 			["leader u r", "updates.install"],
+			["leader n s", "notifications.snooze"],
+			["leader n r", "notifications.resume"],
 			["leader v 1", "view.show.1"],
 			["leader v 2", "view.show.2"],
 			["leader v 3", "view.show.3"],

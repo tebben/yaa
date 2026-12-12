@@ -3,6 +3,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { coreEvent } from "@yaa/contracts/core-events";
 import { createLogger, errorData, type LogRecord } from "@yaa/contracts/log";
+import {
+	type Notification,
+	readNotifyOverrides,
+} from "@yaa/contracts/notifications";
 import { pluginSettingDefinitions } from "@yaa/contracts/plugin-manifest";
 import type { PickTarget, PluginBuild } from "@yaa/contracts/process-control";
 import type { Port } from "@yaa/contracts/protocol";
@@ -44,6 +48,7 @@ import { localMachine } from "./machine/local-machine.ts";
 import { createMachines } from "./machine/machines.ts";
 import { createIssueDrafts } from "./new-issue/issue-drafts.ts";
 import { createDraftTrackers, issueTools } from "./new-issue/issue-tools.ts";
+import { createNotifier } from "./notifications/notifier.ts";
 import { createHostRequests } from "./plugins/host-requests.ts";
 import { createPluginManager } from "./plugins/plugins.ts";
 import { createProjects } from "./projects/projects.ts";
@@ -112,6 +117,10 @@ export type CoreOptions = {
 	reveal(path: string, open: boolean): void;
 	// Puts text on the system's clipboard through main.
 	copy(text: string): void;
+	// Shows a notification through main, replacing the worktree's last, and
+	// sets the app's badge.
+	notify(notification: Notification): void;
+	badge(count: number): void;
 	// Encrypts and decrypts secrets via Electron's safeStorage keyring in main.
 	secrets: SecretCipher;
 	// Ask main to look for a release of the app, and to restart into it.
@@ -126,6 +135,10 @@ export type Core = {
 	reportUpdate(state: UpdateState): void;
 	// A line logged by another process.
 	log(record: LogRecord): void;
+	// How main says whether the window is in front.
+	windowFocus(focused: boolean): void;
+	// How main says a worktree's notification was clicked.
+	notificationClicked(worktree: string): void;
 };
 
 export const startCore = ({
@@ -143,6 +156,8 @@ export const startCore = ({
 	pick,
 	reveal,
 	copy,
+	notify,
+	badge,
 	secrets,
 	checkForUpdate,
 	installUpdate,
@@ -580,6 +595,8 @@ export const startCore = ({
 					log.warn("Could not fetch after a merge", errorData(error)),
 				);
 		},
+		// Read only after the first list, which comes once `notifier` exists.
+		listed: (project, requests) => notifier.listed(project, requests),
 	});
 	const connectors = createConnectorsService({
 		plugins,
@@ -786,7 +803,32 @@ export const startCore = ({
 			machines.hostAt(folder) === undefined ? ripgrepPath : "rg",
 		log,
 	});
+	const notifier = createNotifier({
+		projects: () => projects.list(),
+		states: states.states,
+		details: states.details,
+		enabled: (event, project) =>
+			readNotifyOverrides(connectors.projectConfig(project).config)[event] ??
+			settings.current().values[`notifications.${event}`],
+		sound: (event) => {
+			const { values } = settings.current();
+			return {
+				sound: values[`notifications.${event}Sound`],
+				volume: values["notifications.volume"],
+			};
+		},
+		show: notify,
+		// Notifications show only after a state changes, and the snooze only
+		// changes at a client's request, once `server` exists.
+		shown: (sound) => server.emit("notifications.shown", sound),
+		badge,
+		changed: (state) => server.emit("notifications.changed", state),
+	});
+	states.onChange(notifier.update);
+	projects.onChange(notifier.update);
+	worktrees.onChange(notifier.update);
 	const server = createCoreServer({
+		notifier,
 		artifacts,
 		updates,
 		connectors,
@@ -852,5 +894,8 @@ export const startCore = ({
 		attachPluginHost: plugins.attachHost,
 		reportUpdate: updates.report,
 		log: write,
+		windowFocus: notifier.focus,
+		notificationClicked: (worktree) =>
+			server.emit("notifications.opened", { worktree }),
 	};
 };

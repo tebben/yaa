@@ -1,3 +1,4 @@
+import Bell from "@lucide/svelte/icons/bell";
 import Bot from "@lucide/svelte/icons/bot";
 import Download from "@lucide/svelte/icons/download";
 import Folder from "@lucide/svelte/icons/folder";
@@ -10,6 +11,7 @@ import Settings from "@lucide/svelte/icons/settings";
 import Sparkles from "@lucide/svelte/icons/sparkles";
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
 import { errorMessage } from "@yaa/contracts/errors";
+import type { NotificationSound } from "@yaa/contracts/notifications";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
@@ -54,6 +56,8 @@ type SettingsOptions = {
 	// The listed projects, which each have a page.
 	projects(): readonly Project[];
 	projectConnectors: ProjectConnectors;
+	// Plays a notification's sound, at a volume from 0 to 100.
+	playSound(sound: NotificationSound, volume: number): void;
 };
 
 const appearance = z.object(coreSettings).pick({
@@ -75,6 +79,7 @@ const coreIcons: Record<string, IconSource> = {
 	connectors: Plug,
 	appearance: Palette,
 	worktrees: FolderGit2,
+	notifications: Bell,
 	keyboard: Keyboard,
 	updates: Download,
 	generate: Sparkles,
@@ -94,6 +99,7 @@ export const createSettings = ({
 	openTerminal,
 	projects,
 	projectConnectors,
+	playSound,
 }: SettingsOptions) => {
 	let state = $state<SettingsState>();
 	// Changes sent to core, shown until core has written them.
@@ -295,6 +301,15 @@ export const createSettings = ({
 		},
 		endPreview(key: string) {
 			if (previews.delete(key)) apply();
+		},
+		// Plays a sound as a notification would, at the chosen volume.
+		playSound(sound: NotificationSound) {
+			playSound(
+				sound,
+				coreSettings["notifications.volume"].parse(
+					values?.["notifications.volume"],
+				),
+			);
 		},
 		// Calls `listener` with every setting's value, now when they are read
 		// and after each change.

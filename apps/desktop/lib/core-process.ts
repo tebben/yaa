@@ -2,6 +2,7 @@ import type { KeyringStatus } from "@yaa/contracts/connectors";
 import { CRASH_LIMIT, recordCrash } from "@yaa/contracts/crash-budget";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { LogRecord } from "@yaa/contracts/log";
+import type { Notification } from "@yaa/contracts/notifications";
 import {
 	fromCoreMessage,
 	type PickTarget,
@@ -21,6 +22,10 @@ export type CoreProcess = {
 	update(state: UpdateState): void;
 	// A line main logs; it reaches the core once it is ready.
 	log(record: LogRecord): void;
+	// Whether the window is in front; it reaches the core once it is ready.
+	windowFocus(focused: boolean): void;
+	// A worktree's notification was clicked.
+	notificationClicked(worktree: string): void;
 	// Called after the core exited and a new one was forked, so every open
 	// page can be given a port to it.
 	onRestart(listener: () => void): void;
@@ -52,6 +57,9 @@ type StartOptions = {
 	onReveal(path: string, open: boolean): void;
 	// The core asked to put text on the clipboard.
 	onCopy(text: string): void;
+	// The core asked to show a notification, or to set the app's badge.
+	onNotify(notification: Notification): void;
+	onBadge(count: number): void;
 	// The core asked main to check or use the OS keyring.
 	onSecretStatus(): Promise<KeyringStatus>;
 	onSecretEncrypt(plain: string): Promise<string>;
@@ -74,6 +82,8 @@ export const startCoreProcess = ({
 	onPick,
 	onReveal,
 	onCopy,
+	onNotify,
+	onBadge,
 	onSecretStatus,
 	onSecretEncrypt,
 	onSecretDecrypt,
@@ -133,6 +143,12 @@ export const startCoreProcess = ({
 					return;
 				case "copy":
 					onCopy(message.text);
+					return;
+				case "notify":
+					onNotify(message.notification);
+					return;
+				case "badge":
+					onBadge(message.count);
 					return;
 				case "reveal":
 					onReveal(message.path, message.open);
@@ -231,6 +247,12 @@ export const startCoreProcess = ({
 		},
 		log(record) {
 			send({ kind: "log", record });
+		},
+		windowFocus(focused) {
+			send({ kind: "window-focus", focused });
+		},
+		notificationClicked(worktree) {
+			send({ kind: "notification-clicked", worktree });
 		},
 		onRestart(listener) {
 			restartListeners.add(listener);

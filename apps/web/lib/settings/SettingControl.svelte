@@ -1,5 +1,6 @@
 <script lang="ts">
 import { singleKey } from "@yaa/contracts/keybindings";
+import type { NotificationSound } from "@yaa/contracts/notifications";
 import type { SettingSpec } from "@yaa/contracts/settings";
 import {
 	ColorField,
@@ -13,6 +14,7 @@ import {
 import type { AgentsController } from "./agents.svelte.ts";
 import ListControl from "./ListControl.svelte";
 import ModelControl from "./ModelControl.svelte";
+import SoundControl from "./SoundControl.svelte";
 
 // The control for a setting's type. A choice of up to three options shows
 // them side by side; more go in a list.
@@ -23,9 +25,12 @@ let {
 	disabled,
 	onchange,
 	onpreview,
+	play,
 }: {
 	// The agents a model setting picks from.
 	agents: AgentsController;
+	// Plays a sound setting's choice.
+	play: (sound: NotificationSound) => void;
 	spec: SettingSpec;
 	value: unknown;
 	disabled: boolean;
@@ -79,6 +84,14 @@ const text = (fallback: string) =>
 	/>
 {:else if spec.type === "model"}
 	<ModelControl {agents} {value} label={spec.title} {disabled} {onchange} />
+{:else if spec.type === "sound"}
+	<SoundControl
+		value={text(spec.default)}
+		label={spec.title}
+		{disabled}
+		{onchange}
+		{play}
+	/>
 {:else if spec.type === "text" && spec.multiline}
 	<div class={[spec.mono && "font-mono"]}>
 		<TextArea

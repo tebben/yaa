@@ -32,7 +32,7 @@ export const projectPages = (
 		id: `project:${id}`,
 		title: name,
 		description:
-			"The project's default agent, its issue tracker, how New issue drafts, and how its requests are merged.",
+			"The project's default agent, its issue tracker, how New issue drafts, how its requests are merged, and which events notify.",
 		view: "project",
 		project: id,
 		groups: [],

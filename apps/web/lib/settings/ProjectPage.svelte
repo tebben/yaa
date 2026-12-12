@@ -14,22 +14,27 @@ import type { GeneratedDefault } from "./generated-defaults.ts";
 import ProjectBranchNaming from "./ProjectBranchNaming.svelte";
 import ProjectDefaultAgent from "./ProjectDefaultAgent.svelte";
 import ProjectIssueDrafting from "./ProjectIssueDrafting.svelte";
+import ProjectNotifications from "./ProjectNotifications.svelte";
+import type { SettingsValues } from "./settings.svelte.ts";
 
 // What one project chooses for itself: the agent its new chats start with,
 // where its issues are, how its
 // pull or merge requests are merged and against which branch, whether
-// worktrees from issues auto-generate branch names, and how New issue drafts
-// (docs/spec/04-connectors.md).
+// worktrees from issues auto-generate branch names, how New issue drafts
+// (docs/spec/04-connectors.md), and which events notify.
 let {
 	project,
 	connectors,
 	agents,
 	defaults,
+	values,
 }: {
 	project: string;
 	connectors: ProjectConnectors;
 	agents: AgentsController;
 	defaults: Record<GenerateTask, GeneratedDefault>;
+	// The app's settings, which a project's choices stand in for.
+	values: SettingsValues | undefined;
 } = $props();
 
 const config = $derived(connectors.config(project));
@@ -171,6 +176,12 @@ const targets = $derived<Option[]>([
 		{agents}
 		branchName={choices.branchName}
 		defaults={defaults.branchName}
+	/>
+	<ProjectNotifications
+		{project}
+		{connectors}
+		chosen={choices.notify}
+		{values}
 	/>
 {:else}
 	<p class="text-text-muted">Reading the project's settings…</p>

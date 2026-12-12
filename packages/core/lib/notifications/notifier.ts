@@ -1,0 +1,159 @@
+import type {
+	Notification,
+	NotificationEvent,
+	NotificationSound,
+	NotificationsState,
+} from "@yaa/contracts/notifications";
+import type { Project } from "@yaa/contracts/projects";
+import type { ChangeRequest } from "@yaa/contracts/source-control";
+import {
+	type StateDetail,
+	type WorktreeState,
+	waiting,
+} from "@yaa/contracts/worktree-state";
+import { finishedChecks, type SeenChecks } from "./finished-checks.ts";
+import {
+	checksNotice,
+	type Notice,
+	type NoticePlace,
+	STATE_EVENTS,
+	stateNotice,
+} from "./notices.ts";
+
+export type NotificationSoundChoice = {
+	sound: NotificationSound;
+	volume: number;
+};
+
+type NotifierOptions = {
+	projects(): readonly Project[];
+	// Those of worktrees that are not idle.
+	states(): Partial<Record<string, WorktreeState>>;
+	details(): Partial<Record<string, StateDetail>>;
+	// Whether the event notifies in the project: the project's own choice,
+	// or the app's setting.
+	enabled(event: NotificationEvent, project: string): boolean;
+	sound(event: NotificationEvent): NotificationSoundChoice;
+	// Has main show it, replacing the worktree's last.
+	show(notification: Notification): void;
+	// Tells the window, which plays the sound.
+	shown(sound: NotificationSoundChoice): void;
+	// Sets the app's badge to the worktrees waiting on you.
+	badge(count: number): void;
+	// The snooze began or ended.
+	changed(state: NotificationsState): void;
+	now?: () => number;
+};
+
+const MINUTE_MS = 60_000;
+
+// Decides what notifies (docs/spec/11-platform-services.md): a worktree
+// entering Needs attention, Error, Unread reply or Ready to finish, or its
+// request's checks finishing, while the window is not in front and
+// notifications are not snoozed. States at the start, and changes while
+// quiet, never notify later.
+export const createNotifier = ({
+	projects,
+	states,
+	details,
+	enabled,
+	sound,
+	show,
+	shown,
+	badge,
+	changed,
+	now = Date.now,
+}: NotifierOptions) => {
+	// Until main says otherwise, so that nothing shows before it does.
+	let focused = true;
+	let snoozed: NotificationsState["snoozed"] = null;
+	let wake: ReturnType<typeof setTimeout> | undefined;
+	let before = states();
+	let checks = new Map<string, SeenChecks>();
+	let count: number | undefined;
+
+	const place = (worktree: string) => {
+		for (const project of projects()) {
+			const found = project.worktrees.find(({ id }) => id === worktree);
+			if (found !== undefined) return { project, worktree: found };
+		}
+		return undefined;
+	};
+
+	const notify = (
+		event: NotificationEvent,
+		worktree: string,
+		notice: (place: NoticePlace) => Notice,
+	) => {
+		if (focused || snoozed !== null) return;
+		const found = place(worktree);
+		if (found === undefined || found.worktree.archived) return;
+		if (!enabled(event, found.project.id)) return;
+		show({
+			worktree,
+			...notice({ project: found.project.name, branch: found.worktree.branch }),
+		});
+		shown(sound(event));
+	};
+
+	const updateBadge = (all: Partial<Record<string, WorktreeState>>) => {
+		const worktrees = projects().flatMap((project) => project.worktrees);
+		const next = waiting(worktrees, all, undefined).count;
+		if (next === count) return;
+		count = next;
+		badge(next);
+	};
+
+	const setSnooze = (next: NotificationsState["snoozed"]) => {
+		clearTimeout(wake);
+		snoozed = next;
+		if (next?.until !== undefined) {
+			wake = setTimeout(() => setSnooze(null), next.until - now());
+		}
+		changed({ snoozed });
+	};
+
+	updateBadge(before);
+
+	return {
+		// Main says whether the window is in front.
+		focus(next: boolean) {
+			focused = next;
+		},
+		// The states, or the projects and worktrees, changed.
+		update() {
+			const after = states();
+			const why = details();
+			for (const [worktree, state] of Object.entries(after)) {
+				if (state === undefined || before[worktree] === state) continue;
+				const event = STATE_EVENTS[state];
+				if (event === undefined) continue;
+				notify(event, worktree, (where) =>
+					stateNotice(where, state, why[worktree]),
+				);
+			}
+			before = after;
+			updateBadge(after);
+		},
+		// A project's requests, as core just listed them.
+		listed(project: Project, requests: readonly ChangeRequest[]) {
+			const next = finishedChecks(checks, project, requests);
+			checks = next.seen;
+			for (const { worktree, checks: jobs } of next.finished) {
+				notify("checks", worktree, (where) => checksNotice(where, jobs));
+			}
+		},
+		// For so many minutes, or without them until resumed.
+		snooze(minutes: number | undefined) {
+			setSnooze(
+				minutes === undefined ? {} : { until: now() + minutes * MINUTE_MS },
+			);
+		},
+		resume() {
+			setSnooze(null);
+		},
+		state: (): NotificationsState => ({ snoozed }),
+	};
+};
+
+export type Notifier = ReturnType<typeof createNotifier>;

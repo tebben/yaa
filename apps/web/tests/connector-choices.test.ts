@@ -55,7 +55,22 @@ describe("choices", () => {
 			branchName: { auto: false, model: undefined, prompt: undefined },
 			issueDrafting: { model: undefined, prompt: undefined, templates: true },
 			defaultAgent: undefined,
+			notify: {},
 		});
+	});
+
+	it("turns an event's notifications on or off, or leaves it to the app", () => {
+		const off = withChoice(config, {
+			kind: "notify",
+			event: "unread",
+			on: false,
+		});
+		expect(off.config).toEqual({ "notify.unread": false });
+		expect(readChoices(off).notify).toEqual({ unread: false });
+		expect(
+			withChoice(off, { kind: "notify", event: "unread", on: undefined })
+				.config,
+		).toEqual({});
 	});
 
 	it("stores the default agent, and asks again once it is taken away", () => {
@@ -82,6 +97,7 @@ describe("choices", () => {
 			branchName: { auto: false, model: undefined, prompt: undefined },
 			issueDrafting: { model: undefined, prompt: undefined, templates: true },
 			defaultAgent: undefined,
+			notify: {},
 		});
 		expect(
 			readChoices(withChoice(chosen, { kind: "target", branch: undefined }))

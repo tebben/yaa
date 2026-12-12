@@ -8,6 +8,7 @@ import { defineProtocol } from "./lib/define.ts";
 import { logLevel, numberedLogRecord } from "./log.ts";
 import { menuWidth } from "./menu.ts";
 import { newIssueRequests } from "./new-issue.ts";
+import { notificationEvents, notificationRequests } from "./notifications.ts";
 import { pluginEvent } from "./plugin-host-protocol.ts";
 import { pluginId } from "./plugin-manifest.ts";
 import { pluginsState } from "./plugins.ts";
@@ -37,6 +38,7 @@ export const coreProtocol = defineProtocol({
 		...usageRequests,
 		...connectorRequests,
 		...newIssueRequests,
+		...notificationRequests,
 		// The lines core keeps, of every process and level, oldest first;
 		// `logs.added` carries each line from `next` on.
 		"logs.recent": {
@@ -199,6 +201,7 @@ export const coreProtocol = defineProtocol({
 		...updateEvents,
 		...usageEvents,
 		...connectorEvents,
+		...notificationEvents,
 		"logs.added": numberedLogRecord,
 		"plugins.event": pluginEvent,
 		// The plugin list, revision, errors or host status changed.

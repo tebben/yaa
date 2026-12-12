@@ -1,0 +1,22 @@
+# 0126 OS notifications for worktrees that need you
+
+Status: decided, 2026-12-12. Issue #362. Builds on `0101-unread-replies.md` and `0113-worktree-switcher.md`.
+
+Context: M5 promises notifications (`docs/spec/11-platform-services.md`), but yaa said nothing while its window was in the background. A question, a failed setup step, an ended turn or a CI result went unnoticed until you looked. The spec named the events but not when a notification shows, what it says, what a click does, or what Linux desktops allow.
+
+Decision:
+- Core decides, main shows, the window plays the sound. Main tells core when the window gains and loses focus; core watches the worktree states and the change requests it polls, and asks main to show a notification; main tells core when one is clicked. Core says each one it showed to the window, which plays its sound. Core has no audio device, and main could play one only through a hidden page.
+- A notification shows only while the window is not in front and notifications are not snoozed. The events: a worktree entering Needs attention, Error, Unread reply or Ready to finish, and the checks of a worktree's request finishing, passed or failed. A request seen for the first time since core started does not count as finishing. A workflow run waiting for approval joins when workflows land, and the workflows' Notify step uses the same path.
+- At most one notification per worktree: a new one closes the worktree's last before it shows.
+- The title is `<project> · <branch>`. The body is the state's name, then the switcher's reason line when there is one: `Needs attention: Run pnpm test?`. Checks say `Checks failed: 1 failed · 4 passed`.
+- A click focuses yaa and opens the worktree, as picking it in the switcher does. On Wayland a window takes the focus only with an activation token, which Electron does not take from the notification server, so `focus()` alone leaves it behind. Main hides the window and shows it again, which the compositor treats as a new window and focuses. Tried on Hyprland 0.57.2 with dunst 1.13.2 and Electron 45.5: `focus()` and minimize-then-restore left the window behind, and hide-then-show brought it to the front.
+- No action buttons. Electron 45 sends them to the notification server on Linux (seen on D-Bus as `0`/`Open`, `1`/`Snooze` beside `default`), but dunst shows them only in its context menu, and the click already opens the worktree.
+- The icon is the app icon with its ring in the state's colour, the yaa theme's (`docs/design/tokens.json`): Needs attention and Unread reply amber, Error red, Ready to finish green, checks green when passed and red when failed. Main recolours the ring from the icon's own pixels. The icon is the brand's, so it does not follow the user's theme.
+- Sounds are made in code with WebAudio: Chime, Pop, Blip, Yap and None. Each event has its own, the volume is a setting, and a button beside each choice plays it. A sound plays only when a notification shows.
+- With each notification main flashes the window frame (`flashFrame`), until the window is focused. The badge counts the worktrees waiting on you (Needs attention, Error and Unread reply, as the rail's badge does) with `app.setBadgeCount`, which shows on docks that read the LauncherEntry D-Bus API. No tray icon.
+- Settings: a Notifications page with a switch and a sound per event, and the volume. A project's settings page can turn each event on or off for itself, or leave it to the app's setting; the choice is kept in the project's config, as its other choices are.
+- Snooze notifications, from the palette or `leader n s`, offers 30 minutes, 1 hour, 4 hours, or until notifications are resumed (`leader n r`). Core keeps the snooze in memory, so a restart ends it.
+
+Rejected: Yap's portrait as the icon, for now, which needs a plugin API addition in the mascot plugin; the active theme's colours for the icon; action buttons; a tray icon; notifying while the window is in front but on another worktree, which the left menu and the rail's badge already show; a notification per event rather than per worktree, which piles up for a busy worktree; keeping the snooze across restarts, which a deliberate restart does not need.
+
+Consequences: a desktop without a notification server shows nothing, and the badge shows only where the dock reads LauncherEntry and the app's `.desktop` file is installed (the packages; not dev mode). Hiding and showing the window on a click re-maps it, so a tiling compositor may place it again.

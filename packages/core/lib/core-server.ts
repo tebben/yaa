@@ -22,6 +22,7 @@ import type { GitRequestHandlers } from "./git/git-requests.ts";
 import type { RecentLogs } from "./log/recent-logs.ts";
 import type { IssueDrafts } from "./new-issue/issue-drafts.ts";
 import { createNewIssueRequests } from "./new-issue/new-issue-requests.ts";
+import type { Notifier } from "./notifications/notifier.ts";
 import type { PluginManager } from "./plugins/plugins.ts";
 import { createProjectRequests } from "./projects/project-requests.ts";
 import type { Projects } from "./projects/projects.ts";
@@ -90,6 +91,7 @@ export type CoreServerOptions = {
 	watches: WorktreeWatches;
 	search: TextSearch;
 	updates: Updates;
+	notifier: Notifier;
 	connectors: ConnectorsService;
 	providerStatuses: ProviderStatuses;
 };
@@ -131,6 +133,7 @@ export const createCoreServer = ({
 	watches,
 	search,
 	updates,
+	notifier,
 	connectors,
 	providerStatuses,
 }: CoreServerOptions): Server<typeof coreProtocol> => {
@@ -201,6 +204,15 @@ export const createCoreServer = ({
 			},
 			"updates.install": () => {
 				updates.install();
+				return {};
+			},
+			"notifications.get": () => notifier.state(),
+			"notifications.snooze": ({ minutes }) => {
+				notifier.snooze(minutes);
+				return {};
+			},
+			"notifications.resume": () => {
+				notifier.resume();
 				return {};
 			},
 			"settings.get": () => settings.current(),

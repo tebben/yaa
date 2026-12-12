@@ -28,6 +28,7 @@
 		"./core-events": "./core-events.ts",
 		"./file-problem": "./file-problem.ts",
 		"./settings": "./settings.ts",
+		"./notifications": "./notifications.ts",
 		"./keybindings": "./keybindings.ts",
 		"./menu": "./menu.ts",
 		"./plugin-manifest": "./plugin-manifest.ts",

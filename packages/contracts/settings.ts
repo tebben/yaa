@@ -8,8 +8,10 @@ import {
 	listSetting,
 	modelSetting,
 	numberSetting,
+	soundSetting,
 	textSetting,
 } from "./lib/settings/setting-spec.ts";
+import { EVENT_LABELS } from "./notifications.ts";
 import { PERMISSION_MODE_LABELS, permissionMode } from "./permission-modes.ts";
 
 export {
@@ -519,6 +521,68 @@ export const coreSettings = {
 		description:
 			"Looks for a new release after the start and every four hours, and downloads it. Installing waits until you restart or quit.",
 		default: true,
+	}),
+	// Which events notify while the window is not in front, and their sounds
+	// (docs/spec/11-platform-services.md). A project can turn an event on or
+	// off for itself.
+	"notifications.attention": booleanSetting({
+		title: EVENT_LABELS.attention,
+		description: "An agent asks a question or for permission.",
+		default: true,
+	}),
+	"notifications.attentionSound": soundSetting({
+		title: "Sound",
+		default: "chime",
+		enabledBy: "notifications.attention",
+	}),
+	"notifications.error": booleanSetting({
+		title: EVENT_LABELS.error,
+		description: "A turn or a setup step fails.",
+		default: true,
+	}),
+	"notifications.errorSound": soundSetting({
+		title: "Sound",
+		default: "blip",
+		enabledBy: "notifications.error",
+	}),
+	"notifications.unread": booleanSetting({
+		title: EVENT_LABELS.unread,
+		description: "An agent ends its turn.",
+		default: true,
+	}),
+	"notifications.unreadSound": soundSetting({
+		title: "Sound",
+		default: "pop",
+		enabledBy: "notifications.unread",
+	}),
+	"notifications.done": booleanSetting({
+		title: EVENT_LABELS.done,
+		description: "A worktree's request is merged.",
+		default: true,
+	}),
+	"notifications.doneSound": soundSetting({
+		title: "Sound",
+		default: "chime",
+		enabledBy: "notifications.done",
+	}),
+	"notifications.checks": booleanSetting({
+		title: EVENT_LABELS.checks,
+		description: "The checks of a worktree's request pass or fail.",
+		default: true,
+	}),
+	"notifications.checksSound": soundSetting({
+		title: "Sound",
+		default: "pop",
+		enabledBy: "notifications.checks",
+	}),
+	"notifications.volume": numberSetting({
+		title: "Volume",
+		description: "How loud the sounds play.",
+		default: 60,
+		min: 0,
+		max: 100,
+		step: 10,
+		unit: "%",
 	}),
 } satisfies SettingDefinitions;
 
