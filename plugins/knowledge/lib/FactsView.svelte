@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Plus } from "@lucide/svelte";
-import { Button } from "@yaa/ui";
+import { IconButton } from "@yaa/ui";
 import { bySpace, count } from "../format.ts";
 import FactEditor from "./FactEditor.svelte";
 import FactRow from "./FactRow.svelte";
@@ -23,16 +23,15 @@ const groups = $derived(
 
 <Page
 	title="Facts"
-	description="Short rules agents must get right. Pinned to a project, they come first in its agents' searches."
+	description={`${count(knowledge.facts.length, "fact", "facts")} · rules agents must get right; pinned ones come first in a project's searches`}
 >
 	{#snippet actions()}
-		<Button
-			variant="primary"
-			title={`New fact (${keys.keys("knowledge.newFact").join(" ")})`}
+		<IconButton
+			icon={Plus}
+			label="New fact"
+			shortcut={keys.keys("knowledge.newFact")}
 			onclick={() => knowledge.edit("new")}
-		>
-			<Plus size={14} /> New fact
-		</Button>
+		/>
 	{/snippet}
 	{#if knowledge.editing === "new"}
 		<Group title="New fact"
@@ -42,7 +41,7 @@ const groups = $derived(
 	{#each groups as group (group.space)}
 		<Group
 			title={knowledge.spaceName(group.space)}
-			detail={count(group.facts.length, "fact", "facts")}
+			detail={String(group.facts.length)}
 		>
 			{#each group.facts as fact (fact.id)}
 				{#if knowledge.editing === fact.id}

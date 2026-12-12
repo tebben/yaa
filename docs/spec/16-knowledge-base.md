@@ -87,7 +87,7 @@ Lands in: Knowledge base track, K1 at a basic level, completed in K2.
 
 A section in the left rail (`01-ui-layout-theming.md`), from the built-in `knowledge` plugin over the plugin API's `kb` namespace, where the user sees and controls everything in the KB. It follows `docs/design/ui.md` and is built after a mockup in `docs/design/mockups/`.
 
-Each view is a page laid out as Settings lays one out: a title with one line under it and the view's actions beside it, then titled groups on quiet cards. Search results follow `docs/design/mockups/Knowledge.png`, layout B ("Reading room"): one column of evidence in dense cards, each a one-line head (icon, title, where it is from, date) over its text cut to two lines; the selected card shows the whole passage with its neighbours dimmed.
+Each view follows the mockup: a header bar with its title, a muted line and its actions, then a centred column of small headed groups on bordered cards. Search results follow `docs/design/mockups/Knowledge.png`, layout B ("Reading room"): one column of evidence in dense cards, each a one-line head (icon, title, where it is from, date) over its text cut to two lines; the selected card shows the whole passage with its neighbours dimmed.
 
 - **Drawer:** Search, Facts, Inbox with its count, Activity, Spaces (each with its document count and a lock when local only) and Sources (each folder with its space, which it opens). Models joins in K2.
 - **Search:** the query (`/` focuses it), chips for the spaces to search, then facts, then passages, each with highlighted terms, space, page and heading path. Up and Down move through the results, also from the search field; Enter opens one. A toggle shows each result's keyword rank, vector rank and fused score (K2).

@@ -1,8 +1,8 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 
-// A titled group of rows on a quiet card, as Settings groups its settings.
-// `detail` sits muted after the title, `actions` at the title row's end.
+// A titled group of rows on one card, as the mockup groups results: a small
+// heading with its count, then the rows. `actions` sit at the heading's end.
 let {
 	title,
 	detail = "",
@@ -33,24 +33,24 @@ let {
 .group {
 	display: flex;
 	flex-direction: column;
-	gap: var(--spacing-2);
+	gap: var(--spacing-1);
 }
 .head {
 	display: flex;
 	align-items: center;
-	gap: var(--spacing-2);
+	gap: var(--spacing-1_5);
 	min-height: var(--spacing-control);
-	padding: 0 var(--spacing-1) 0 var(--spacing-3);
+	color: var(--color-text-muted);
+	font-size: var(--text-2xs);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
 }
 .title {
 	margin: 0;
-	color: var(--color-text);
-	font-size: var(--text-base);
-	font-weight: var(--font-weight-medium);
+	font: inherit;
 }
 .detail {
-	color: var(--color-text-muted);
-	font-size: var(--text-xs);
 	font-variant-numeric: tabular-nums;
 }
 .actions {
@@ -62,7 +62,8 @@ let {
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	border-radius: var(--radius-panel);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-control);
 	background: var(--color-menu);
 }
 .card > :global(* + *) {

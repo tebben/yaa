@@ -5,7 +5,7 @@ import {
 	FolderInput,
 	FolderSync,
 } from "@lucide/svelte";
-import { Button, IconButton } from "@yaa/ui";
+import { IconButton } from "@yaa/ui";
 import { count } from "../format.ts";
 import DocumentTable from "./DocumentTable.svelte";
 import DropHint from "./DropHint.svelte";
@@ -36,13 +36,15 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 >
 	<Page
 		title={name}
-		description={`${count(knowledge.total, "document", "documents")}${info?.privacy === "local" ? ", local only" : ""}. Drop files here to add them.`}
+		description={`${count(knowledge.total, "document", "documents")}${info?.privacy === "local" ? " · local only" : ""} · drop files here to add them`}
 		wide
 	>
 		{#snippet actions()}
-			<Button onclick={() => void knowledge.addFiles(space)}
-				><FilePlus size={14} /> Add files</Button
-			>
+			<IconButton
+				icon={FilePlus}
+				label="Add files"
+				onclick={() => void knowledge.addFiles(space)}
+			/>
 			<IconButton
 				icon={FolderInput}
 				label="Add a folder once"

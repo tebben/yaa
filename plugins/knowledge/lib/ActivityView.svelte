@@ -14,8 +14,8 @@ const stages = $derived(Object.entries(knowledge.activity.stages));
 <Page
 	title="Activity"
 	description={knowledge.busy
-		? "Processing documents in the background."
-		: "Idle: every document is processed."}
+		? "processing documents in the background"
+		: "idle: every document is processed"}
 >
 	<div class="stages">
 		{#each stages as [stage, waiting] (stage)}
@@ -58,7 +58,8 @@ const stages = $derived(Object.entries(knowledge.activity.stages));
 	flex-direction: column;
 	gap: var(--spacing-1);
 	padding: var(--spacing-2_5) var(--spacing-3_5);
-	border-radius: var(--radius-panel);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-control);
 	background: var(--color-menu);
 }
 .name {

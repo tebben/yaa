@@ -15,7 +15,7 @@ let { knowledge, keys }: { knowledge: Knowledge; keys: SectionKeys } = $props();
 
 <Page
 	title="Inbox"
-	description="Facts agents asked to remember. None reaches an agent until you accept it."
+	description="what agents asked to remember; none reaches an agent until you accept it"
 >
 	{#if knowledge.inbox.length > 0}
 		<Group title="Proposed" detail={String(knowledge.inbox.length)}>

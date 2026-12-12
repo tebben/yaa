@@ -24,7 +24,7 @@ const totals = $derived(
 );
 const detail = $derived(
 	result === undefined
-		? `Across ${totals}.`
+		? `across ${totals}`
 		: `${count(result.facts.length, "fact", "facts")} · ${count(result.passages.length, "passage", "passages")} · ${Math.round(result.tookMs)} ms`,
 );
 </script>
@@ -132,7 +132,8 @@ const detail = $derived(
 	gap: var(--spacing-1);
 	margin: 0;
 	padding: var(--spacing-3) var(--spacing-3_5);
-	border-radius: var(--radius-panel);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-control);
 	background: var(--color-menu);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);

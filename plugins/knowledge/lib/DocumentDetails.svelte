@@ -67,7 +67,8 @@ const { fields, saveTitle, saveDate, saveTags } = untrack(() =>
 	flex-direction: column;
 	gap: var(--spacing-3);
 	padding: var(--spacing-3_5);
-	border-radius: var(--radius-panel);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-control);
 	background: var(--color-menu);
 }
 </style>
