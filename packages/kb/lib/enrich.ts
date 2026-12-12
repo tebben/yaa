@@ -1,4 +1,5 @@
 import type { Block } from "@yaa/contracts/kb";
+import * as z from "zod";
 
 // What the rules find out about a document (docs/spec/16-knowledge-base.md,
 // Ingest, Enrich). Null where they found nothing.
@@ -216,7 +217,7 @@ const firstSentence = (text: string): string => {
 // Rules first: a title from the first heading or a short first line, a
 // summary from the first paragraph's first sentence, the date from the
 // file's name or the top of the text, and the language. The store keeps a
-// title or date the user or the file gave.
+// title the user set and a date the document has.
 export const enrich = ({
 	fileName,
 	blocks,
@@ -241,5 +242,57 @@ export const enrich = ({
 		summary: paragraph === undefined ? null : firstSentence(paragraph.text),
 		date: findDate(fileName) ?? findDate(text.slice(0, DATE_SAMPLE)),
 		language: detectLanguage(text),
+	};
+};
+
+// How much of a document a summary model reads: its start says most of
+// what it is, and keeps the answer quick on a CPU.
+const MODEL_SAMPLE = 6000;
+
+// What a summary model answers, as JSON its server is held to.
+export const description = z.object({
+	title: z.string(),
+	summary: z.string(),
+	language: z.string(),
+});
+export type Description = z.infer<typeof description>;
+
+export const DESCRIPTION_SCHEMA = z.toJSONSchema(description);
+
+// What a summary model is asked about a document.
+export const describePrompt = (blocks: readonly Block[]): string =>
+	[
+		"Describe the document below for a search index. Answer in JSON with:",
+		"- title: a short title, at most 8 words, in the document's language",
+		"- summary: one sentence of at most 30 words on what it is and what it is for, in the document's language",
+		'- language: the document\'s main language as an ISO 639-1 code, such as "en", "nl" or "fr"',
+		"",
+		"<document>",
+		blocks
+			.map((block) => block.text)
+			.join("\n\n")
+			.slice(0, MODEL_SAMPLE),
+		"</document>",
+	].join("\n");
+
+const clean = (text: string, max: number): string | null => {
+	const flat = text.replace(/\s+/g, " ").trim();
+	if (flat === "") return null;
+	return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`;
+};
+
+// A summary model's answer over the rules' findings: its title, summary and
+// language where it gave them, the rules' where it did not. The date stays
+// the rules', which read it as written.
+export const withDescription = (
+	rules: Enrichment,
+	answer: Description,
+): Enrichment => {
+	const language = answer.language.trim().toLowerCase();
+	return {
+		title: clean(answer.title, MAX_TITLE) ?? rules.title,
+		summary: clean(answer.summary, MAX_SUMMARY) ?? rules.summary,
+		date: rules.date,
+		language: /^[a-z]{2}$/.test(language) ? language : rules.language,
 	};
 };

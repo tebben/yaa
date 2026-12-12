@@ -1,5 +1,5 @@
 <script lang="ts">
-import { BrainCircuit, ScanText } from "@lucide/svelte";
+import { BrainCircuit, ScanText, TextQuote } from "@lucide/svelte";
 import type { ModelState } from "@yaa/contracts/kb";
 import { Button } from "@yaa/ui";
 import { byteSize, modelCopy } from "../format.ts";
@@ -20,6 +20,8 @@ const share = $derived(
 	<span class="icon">
 		{#if model.purpose === "ocr"}
 			<ScanText size={16} />
+		{:else if model.purpose === "text"}
+			<TextQuote size={16} />
 		{:else}
 			<BrainCircuit size={16} />
 		{/if}

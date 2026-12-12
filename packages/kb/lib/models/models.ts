@@ -2,6 +2,12 @@ import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Block, ModelState } from "@yaa/contracts/kb";
+import {
+	DESCRIPTION_SCHEMA,
+	type Description,
+	describePrompt,
+	description,
+} from "../enrich.ts";
 import { ocrBlocks } from "../ocr.ts";
 import { toInt8 } from "../vectors.ts";
 import {
@@ -9,7 +15,9 @@ import {
 	type ModelSpec,
 	type OcrModel,
 	OFFERED,
+	type OfferedModel,
 	runtimeFor,
+	type TextModel,
 } from "./catalog.ts";
 import { download, type Fetch } from "./download.ts";
 import { createLlamaServer, type LlamaServer } from "./llama-server.ts";
@@ -34,6 +42,13 @@ export type PageReader = {
 	read(png: Uint8Array): Promise<Block[]>;
 };
 
+// Reads a document's blocks and says its title, summary and language.
+export type Describer = {
+	model: string;
+	name: string;
+	describe(blocks: readonly Block[]): Promise<Description>;
+};
+
 export type Models = {
 	list(): ModelState[];
 	// Settles once the model and its runtime are downloaded and checked.
@@ -43,6 +58,8 @@ export type Models = {
 	embedder(): Embedder | undefined;
 	// The OCR model, once it is downloaded.
 	reader(): PageReader | undefined;
+	// The summary model, once it is downloaded.
+	describer(): Describer | undefined;
 	close(): void;
 };
 
@@ -75,7 +92,7 @@ export const createModels = ({
 	fetch?: Fetch;
 	platform?: string;
 	arch?: string;
-	offered?: readonly (EmbeddingModel | OcrModel)[];
+	offered?: readonly OfferedModel[];
 }): Models => {
 	const runtime = runtimeFor(platform, arch);
 	const runtimePath = join(dir, runtime.name);
@@ -230,6 +247,23 @@ export const createModels = ({
 				name: spec.name,
 				read: async (png) =>
 					ocrBlocks(spec.output, await server.read(png, spec.prompt)),
+			};
+		},
+		describer() {
+			const spec = offered.find(
+				(model): model is TextModel => model.purpose === "text" && ready(model),
+			);
+			if (spec === undefined) return undefined;
+			const server = serve(entry(spec.id));
+			return {
+				model: spec.id,
+				name: spec.name,
+				describe: async (blocks) =>
+					description.parse(
+						JSON.parse(
+							await server.write(describePrompt(blocks), DESCRIPTION_SCHEMA),
+						),
+					),
 			};
 		},
 		close() {

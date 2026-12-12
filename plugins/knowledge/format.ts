@@ -4,6 +4,7 @@ import {
 	type Fact,
 	type FactInput,
 	type Marked,
+	type ModelState,
 } from "@yaa/contracts/kb";
 
 export type Segment = { text: string; marked: boolean };
@@ -205,27 +206,37 @@ export const tableCells = (text: string): string[][] =>
 	text.split("\n").map((row) => row.split(" | ").map((cell) => cell.trim()));
 
 // What a model of each purpose is offered as, and what it does once on.
-export const modelCopy = (purpose: "embedding" | "ocr") =>
-	purpose === "ocr"
-		? {
-				title: "Read scans and photos",
-				offer:
-					"Reads scanned PDF pages and images into text you can search, in English, Dutch, French and more. Nothing leaves this computer.",
-				on: "On: scanned pages and images are read as they come in, one page at a time.",
-			}
-		: {
-				title: "Search by meaning",
-				offer:
-					"Finds passages that say what you mean in other words, in English, Dutch, French and more. Nothing you search or add leaves this computer.",
-				on: "On: search ranks passages by meaning and by keywords. New documents are embedded in the background.",
-			};
+const MODEL_COPY = {
+	embedding: {
+		title: "Search by meaning",
+		offer:
+			"Finds passages that say what you mean in other words, in English, Dutch, French and more. Nothing you search or add leaves this computer.",
+		on: "On: search ranks passages by meaning and by keywords. New documents are embedded in the background.",
+	},
+	ocr: {
+		title: "Read scans and photos",
+		offer:
+			"Reads scanned PDF pages and images into text you can search, in English, Dutch, French and more. Nothing leaves this computer.",
+		on: "On: scanned pages and images are read as they come in, one page at a time.",
+	},
+	text: {
+		title: "Summarise documents",
+		offer:
+			"Writes a title and a one-line summary for each document and tells its language, in most languages. Without it, simple rules do this. Nothing leaves this computer.",
+		on: "On: each document is summarised as it comes in; the ones you had are done in the background.",
+	},
+} satisfies Record<ModelState["purpose"], unknown>;
 
-// A pipeline stage as people read it.
+export const modelCopy = (purpose: ModelState["purpose"]) =>
+	MODEL_COPY[purpose];
+
 const languages = new Intl.DisplayNames(["en"], { type: "language" });
 
 // A language's ISO 639-1 code by its English name.
 export const languageName = (code: string): string =>
 	languages.of(code) ?? code;
+
+// A pipeline stage as people read it.
 
 export const stageName = (stage: string): string =>
 	stage === "ocr" ? "OCR" : `${stage.charAt(0).toUpperCase()}${stage.slice(1)}`;

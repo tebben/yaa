@@ -1,5 +1,11 @@
 export { chunkBlocks } from "./lib/chunk.ts";
-export { detectLanguage, enrich, findDate } from "./lib/enrich.ts";
+export {
+	describePrompt,
+	detectLanguage,
+	enrich,
+	findDate,
+	withDescription,
+} from "./lib/enrich.ts";
 export { extractHtml } from "./lib/extract/html.ts";
 export { extractMarkdown } from "./lib/extract/markdown.ts";
 export { fuseRanks } from "./lib/fuse.ts";
@@ -17,6 +23,7 @@ export {
 export { download } from "./lib/models/download.ts";
 export {
 	createModels,
+	type Describer,
 	type Embedder,
 	type Models,
 	type PageReader,

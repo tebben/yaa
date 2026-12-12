@@ -40,11 +40,15 @@ export type LlamaServer = {
 	embed(texts: readonly string[]): Promise<number[][]>;
 	// A vision model's answer about a PNG, with an optional prompt, greedy.
 	read(png: Uint8Array, prompt: string | null): Promise<string>;
+	// A text model's answer to a prompt, held to a JSON schema.
+	write(prompt: string, schema: unknown): Promise<string>;
 	stop(): void;
 };
 
 // A page of dense text can run long.
 const MAX_ANSWER_TOKENS = 4096;
+// What a written answer, such as a summary, may take.
+const MAX_WRITTEN_TOKENS = 512;
 
 type Running = { child: ChildProcess; url: string; key: string };
 
@@ -191,6 +195,24 @@ export const createLlamaServer = ({
 					],
 					temperature: 0,
 					max_tokens: MAX_ANSWER_TOKENS,
+				}),
+			);
+			return choices[0]?.message.content ?? "";
+		},
+		async write(prompt, schema) {
+			const { choices } = completion.parse(
+				await post("/v1/chat/completions", {
+					messages: [{ role: "user", content: prompt }],
+					response_format: {
+						type: "json_schema",
+						json_schema: { schema },
+					},
+					// Qwen's sampling for answers without thinking.
+					temperature: 0.7,
+					top_p: 0.8,
+					top_k: 20,
+					chat_template_kwargs: { enable_thinking: false },
+					max_tokens: MAX_WRITTEN_TOKENS,
 				}),
 			);
 			return choices[0]?.message.content ?? "";

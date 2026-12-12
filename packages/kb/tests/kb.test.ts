@@ -16,6 +16,8 @@ import {
 	characterErrorRate,
 	chunkBlocks,
 	cropMarked,
+	type Describer,
+	describePrompt,
 	detectLanguage,
 	docTagsBlocks,
 	download,
@@ -31,6 +33,7 @@ import {
 	type PageReader,
 	parseMarks,
 	toInt8,
+	withDescription,
 } from "@yaa/kb";
 import { getLoadablePath } from "sqlite-vec";
 import { afterEach, describe, expect, it } from "vitest";
@@ -182,6 +185,32 @@ describe("enrich", () => {
 	});
 });
 
+describe("model enrichment", () => {
+	it("asks about the start of the document and takes the answer over the rules, but not a bad language or the date", () => {
+		const prompt = describePrompt([paragraph("x".repeat(10_000))]);
+		expect(prompt.length).toBeLessThan(7000);
+		expect(prompt).toContain("ISO 639-1");
+		const rules = {
+			title: "Notes",
+			summary: "First sentence.",
+			date: 5,
+			language: "en",
+		};
+		expect(
+			withDescription(rules, {
+				title: "  Parking hours ",
+				summary: "",
+				language: "Dutch",
+			}),
+		).toEqual({
+			title: "Parking hours",
+			summary: "First sentence.",
+			date: 5,
+			language: "en",
+		});
+	});
+});
+
 describe("toInt8", () => {
 	it("scales a vector by its largest value, which keeps its direction", () => {
 		expect([...toInt8([0.02, -0.04, 0.01])]).toEqual([64, -127, 32]);
@@ -287,6 +316,22 @@ const fakeReader: PageReader = {
 	],
 };
 
+// Describes in Spanish, and fails on a document about failing.
+const fakeDescriber: Describer = {
+	model: "fake-text",
+	name: "Fake writer",
+	describe: async (blocks) => {
+		if (blocks.some((block) => block.text.includes("fail"))) {
+			throw new Error("out of memory");
+		}
+		return {
+			title: "Horario del aparcamiento",
+			summary: "Cuándo cierra el aparcamiento.",
+			language: "es",
+		};
+	},
+};
+
 const fakeModels = (): Models & { on: Set<string> } => {
 	const models = {
 		on: new Set<string>(),
@@ -299,6 +344,7 @@ const fakeModels = (): Models & { on: Set<string> } => {
 		},
 		embedder: () => (models.on.has("fake") ? fakeEmbedder : undefined),
 		reader: () => (models.on.has("fake-ocr") ? fakeReader : undefined),
+		describer: () => (models.on.has("fake-text") ? fakeDescriber : undefined),
 		close: () => undefined,
 	};
 	return models;
@@ -489,6 +535,45 @@ describe("openKnowledgeBase", () => {
 
 		await kb.removeModel("fake");
 		expect((await kb.search({ query: "automobile" })).semantic).toBe(false);
+		kb.close();
+	});
+
+	it("describes what came before once a summary model is there, and keeps the rules when it fails", async () => {
+		const models = fakeModels();
+		const kb = open(models);
+		const parking = kb.ingestBytes(
+			"work",
+			"parking.txt",
+			new TextEncoder().encode(
+				"El aparcamiento cierra por la noche y abre a las siete.",
+			),
+		);
+		const failing = kb.ingestBytes(
+			"work",
+			"failing.txt",
+			new TextEncoder().encode("This note makes the model fail every time."),
+		);
+		await kb.idle();
+		expect(kb.document(parking).document.summary).toBe(
+			"El aparcamiento cierra por la noche y abre a las siete.",
+		);
+
+		kb.downloadModel("fake-text");
+		await new Promise((resolve) => setImmediate(resolve));
+		await kb.idle();
+		expect(kb.document(parking).document).toMatchObject({
+			title: "Horario del aparcamiento",
+			summary: "Cuándo cierra el aparcamiento.",
+			language: "es",
+		});
+		const failed = kb.document(failing);
+		expect(failed.document).toMatchObject({
+			status: "ready",
+			summary: "This note makes the model fail every time.",
+		});
+		expect(failed.history.map((step) => step.note)).toContain(
+			"a summary, by rules, as Fake writer failed: out of memory",
+		);
 		kb.close();
 	});
 

@@ -211,7 +211,7 @@ export const documentPatch = z.object({
 export const modelState = z.object({
 	id: z.string(),
 	name: z.string(),
-	purpose: z.enum(["embedding", "ocr"]),
+	purpose: z.enum(["embedding", "ocr", "text"]),
 	bytes: z.number().int(),
 	state: z.enum(["absent", "downloading", "ready", "failed"]),
 	received: z.number().int(),

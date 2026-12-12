@@ -6,14 +6,14 @@ import * as z from "zod";
 import type { Blobs } from "./blobs.ts";
 import { chunkBlocks, contextHeader } from "./chunk.ts";
 import type { DocumentStore } from "./documents.ts";
-import { enrich } from "./enrich.ts";
+import { enrich, withDescription } from "./enrich.ts";
 import type { Extracted } from "./extract/extracted.ts";
 import { extractHtml } from "./extract/html.ts";
 import { extractMarkdown } from "./extract/markdown.ts";
 import { pageImage } from "./extract/page-image.ts";
 import { extractPdf } from "./extract/pdf.ts";
 import { extractText } from "./extract/text.ts";
-import type { PageReader } from "./models/models.ts";
+import type { Describer, PageReader } from "./models/models.ts";
 import type { Semantic } from "./search.ts";
 import { passageText } from "./vectors.ts";
 
@@ -110,6 +110,7 @@ export const createPipeline = ({
 	documents,
 	semantic,
 	reader,
+	describer,
 	now,
 	onChange,
 }: {
@@ -120,6 +121,8 @@ export const createPipeline = ({
 	semantic(): Semantic | undefined;
 	// The OCR model, once it is downloaded.
 	reader(): PageReader | undefined;
+	// The summary model, once it is downloaded.
+	describer(): Describer | undefined;
 	now: () => number;
 	onChange(): void;
 }): Pipeline => {
@@ -196,6 +199,42 @@ export const createPipeline = ({
 		return `${pages.length} ${pages.length === 1 ? "page" : "pages"} read with ${engine.name}`;
 	};
 
+	// Rules first; a summary model, once there, writes the title, summary
+	// and language over them. If it fails, the rules' stand, the history
+	// says why, and the model tries again when the KB next opens.
+	const enrichDocument = async (id: number): Promise<string> => {
+		const document = documents.require(id);
+		const fileName =
+			document.sourceUri === null
+				? document.title
+				: basename(document.sourceUri);
+		const blocks = documents.blocks(id);
+		const rules = enrich({ fileName, blocks });
+		const model = describer();
+		let found = rules;
+		let by = "by rules";
+		let described: string | null = null;
+		if (model !== undefined && blocks.length > 0) {
+			try {
+				found = withDescription(rules, await model.describe(blocks));
+				by = `by ${model.name}`;
+				described = model.model;
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				by = `by rules, as ${model.name} failed: ${message}`;
+			}
+		} else if (model !== undefined) {
+			described = model.model;
+		}
+		documents.setEnriched(id, found, described);
+		const what = [
+			found.summary !== null && "a summary",
+			found.language !== null && `language ${found.language}`,
+			found.date !== null && "a date",
+		].filter((part) => part !== false);
+		return what.length === 0 ? "nothing found" : `${what.join(", ")}, ${by}`;
+	};
+
 	const runStage = async (job: z.infer<typeof nextRow>): Promise<string> => {
 		const kind = documents.require(job.document).kind;
 		switch (job.stage) {
@@ -204,26 +243,8 @@ export const createPipeline = ({
 				documents.setExtracted(job.document, found, found.blocks);
 				return found.note;
 			}
-			case "enrich": {
-				const document = documents.require(job.document);
-				const fileName =
-					document.sourceUri === null
-						? document.title
-						: basename(document.sourceUri);
-				const found = enrich({
-					fileName,
-					blocks: documents.blocks(job.document),
-				});
-				documents.setEnriched(job.document, fileName, found);
-				const what = [
-					found.summary !== null && "a summary",
-					found.language !== null && `language ${found.language}`,
-					found.date !== null && "a date",
-				].filter((part) => part !== false);
-				return what.length === 0
-					? "nothing found by the rules"
-					: `${what.join(", ")}, by rules`;
-			}
+			case "enrich":
+				return enrichDocument(job.document);
 			case "chunk": {
 				const document = documents.require(job.document);
 				const chunks = chunkBlocks(documents.blocks(job.document));
