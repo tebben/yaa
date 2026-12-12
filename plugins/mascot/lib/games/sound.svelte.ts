@@ -29,7 +29,7 @@ export type Effect =
 	| "select"
 	| "yap";
 
-export type Song = "drip" | "tower";
+export type Song = "drip" | "tower" | "warp";
 
 // The sound of a move Yap made in a game, if it has one.
 export const moveSound = (event: MoveEvent): Effect | undefined =>
@@ -129,6 +129,44 @@ const SONGS: Readonly<Record<Song, Score>> = {
 		],
 		leadVoice: "pulse",
 		drums: { kick: [0, 8, 10], snare: [4, 12], hat: 2 },
+	},
+	// E minor and driving, four to the floor: Em, C, G, D.
+	warp: {
+		bpm: 148,
+		chords: [
+			[52, 55, 59],
+			[48, 52, 55],
+			[55, 59, 62],
+			[50, 54, 57],
+		],
+		bass: (root, sixteenth) =>
+			sixteenth % 2 === 0 ? root - (sixteenth % 4 === 0 ? 24 : 12) : undefined,
+		arp: 1,
+		lead: [
+			[0, 76, 3],
+			[3, 79, 3],
+			[6, 83, 2],
+			[8, 81, 4],
+			[12, 79, 2],
+			[14, 78, 2],
+			[16, 76, 3],
+			[19, 72, 3],
+			[22, 76, 2],
+			[24, 79, 6],
+			[30, 76, 2],
+			[32, 74, 3],
+			[35, 79, 3],
+			[38, 83, 2],
+			[40, 86, 4],
+			[44, 83, 2],
+			[46, 81, 2],
+			[48, 78, 4],
+			[52, 79, 2],
+			[54, 81, 2],
+			[56, 83, 8],
+		],
+		leadVoice: "pulse",
+		drums: { kick: [0, 4, 8, 12], snare: [4, 12], hat: 2 },
 	},
 };
 

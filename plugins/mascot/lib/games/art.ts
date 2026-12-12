@@ -66,6 +66,115 @@ export const CAVE = {
 	goo: [18, 10, 28],
 } as const;
 
+// A colour as red, green and blue, 0 to 255, for the shaders.
+type Channels = readonly [number, number, number];
+
+// Warp's zones, each a kind of tunnel. `tunnel` is the shader's: the walls,
+// their lines, an accent, the haze far down and the light at the end.
+// `block`, `edge` and `hot` draw the hazards, in colours that stand out from
+// the tunnel; `accent` the zone's name and the warp meter.
+export type WarpZone = {
+	name: string;
+	hint: string;
+	tunnel: readonly [Channels, Channels, Channels, Channels, Channels];
+	block: string;
+	edge: string;
+	hot: string;
+	accent: string;
+};
+
+export const WARP_ZONES: readonly WarpZone[] = [
+	{
+		name: "NEON GRID",
+		hint: "RIDE THE LINES",
+		tunnel: [
+			[14, 6, 34],
+			[255, 64, 210],
+			[70, 226, 255],
+			[46, 12, 82],
+			[255, 196, 250],
+		],
+		block: "rgba(16, 6, 30, 0.93)",
+		edge: "#ff3b5c",
+		hot: "#ffd0d8",
+		accent: "#46e2ff",
+	},
+	{
+		name: "MAGMA",
+		hint: "JUMP THE LAVA",
+		tunnel: [
+			[26, 10, 8],
+			[255, 112, 28],
+			[255, 214, 92],
+			[70, 18, 8],
+			[255, 236, 170],
+		],
+		block: "rgba(14, 8, 10, 0.94)",
+		edge: "#7fe6ff",
+		hot: "#e8fbff",
+		accent: "#ffb23a",
+	},
+	{
+		name: "CRYSTAL",
+		hint: "DASH THROUGH CRYSTAL",
+		tunnel: [
+			[12, 26, 48],
+			[150, 236, 255],
+			[156, 255, 196],
+			[22, 54, 92],
+			[230, 250, 255],
+		],
+		block: "rgba(10, 12, 28, 0.93)",
+		edge: "#ff5c8a",
+		hot: "#ffd6e2",
+		accent: "#9cffc4",
+	},
+	{
+		name: "THE VOID",
+		hint: "ALL OF IT",
+		tunnel: [
+			[3, 2, 8],
+			[255, 230, 170],
+			[176, 120, 255],
+			[8, 4, 18],
+			[255, 150, 60],
+		],
+		block: "rgba(12, 6, 20, 0.94)",
+		edge: "#ff4d4d",
+		hot: "#ffd0c0",
+		accent: "#b078ff",
+	},
+];
+
+// What Warp draws the same in every zone.
+export const WARP = {
+	ring: ["#ffd23f", "#fff3b0", "#b8861a"],
+	heart: ["#ff4d6d", "#ffd0da"],
+	crystal: [
+		"rgba(120, 230, 255, 0.38)",
+		"#bff4ff",
+		"#ffffff",
+		"rgba(60, 150, 220, 0.55)",
+	],
+	lava: ["#ff5a1a", "#ffb02e", "#fff1a8", "#8a1d08"],
+	pad: ["#3cff9e", "#d8ffe9", "rgba(60, 255, 158, 0.25)"],
+	board: ["#20e0ff", "#e6fbff", "#0a4a66"],
+	shadow: "rgba(0, 0, 0, 0.45)",
+	spark: ["#ffffff", "#fff3b0", "#ffd23f"],
+	dust: ["#ffffff", "#bfe9ff"],
+	flash: [255, 255, 255],
+	hurt: [255, 60, 80],
+	hyper: [255, 255, 255],
+} as const;
+
+// A colour from its channels, `alpha` see-through.
+export const tint = (rgb: Channels, alpha: number) =>
+	`rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+
+// A colour of the rainbow, `turn` of the way round, for hyperspace.
+export const rainbow = (turn: number, light = 62) =>
+	`hsl(${Math.round((((turn % 1) + 1) % 1) * 360)}, 100%, ${light}%)`;
+
 // The tower's night sky in a band of ten rows, 0 at the top to 14 at the
 // bottom, lighter towards the bottom and darker towards `space`, 0 to 1.
 export const skyColour = (band: number, space: number) => {

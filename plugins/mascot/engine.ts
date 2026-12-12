@@ -54,6 +54,22 @@ export {
 	type Piece,
 	topOf,
 } from "./lib/games/tower-map.ts";
+export {
+	barOf,
+	boxOf,
+	clearance,
+	cruise,
+	FLOOR,
+	type Hazard,
+	lay,
+	layer,
+	middleOf,
+	type Piece as WarpPiece,
+	RING_REACH,
+	spacing,
+	ZONE_LENGTH,
+	zoneAt,
+} from "./lib/games/warp-map.ts";
 export { keyDown, keyUp, pad, take } from "./lib/keys.ts";
 export {
 	type BugKind,
