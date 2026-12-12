@@ -10,7 +10,7 @@ import RequestHeader from "./RequestHeader.svelte";
 
 // The pull or merge request of the worktree's branch: create it, follow its
 // checks, and merge it (docs/spec/06-git-review-pr.md). The git panel shows
-// the branch's steps; this one folds while there is nothing to request.
+// the branch's steps.
 let { panel }: PanelProps = $props();
 const context = untrack(() => panel);
 const pr = createPullRequestPanel(context);

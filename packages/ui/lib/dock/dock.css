@@ -45,13 +45,6 @@
 	border-radius: var(--radius-panel);
 }
 
-/* A disabled sash (such as beside a folded fixed-height panel) never shows
-   the resize hover highlight or captures pointer events. */
-.yaa-dock .dv-split-view-container .dv-sash-container .dv-sash.dv-disabled {
-	pointer-events: none;
-	background-color: transparent;
-}
-
 /* A hairline between a panel's header and its content. */
 .yaa-dock .dv-tabs-and-actions-container {
 	box-sizing: border-box;
@@ -131,18 +124,6 @@
 	.dv-tab.dv-active-tab
 	.yaa-tab-actions:not(:focus-within):not(:has([data-state="open"])) {
 	opacity: 0;
-}
-
-/* A folded panel's header keeps its room for the summary: its other actions
-   take none until it is hovered. */
-.yaa-dock .yaa-folded-actions {
-	display: flex;
-}
-
-.yaa-dock
-	.dv-tabs-and-actions-container:not(:hover)
-	.yaa-folded-actions:not(:focus-within) {
-	display: none;
 }
 
 /* In a group of tabs they also show while a key has put focus in the panel. */

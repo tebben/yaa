@@ -365,11 +365,4 @@ export const appCommands = ({
 		enabled: () => dock()?.peeking ?? false,
 		run: () => dock()?.exitFullScreen(),
 	},
-	{
-		id: "panel.fold",
-		title: "Fold or unfold panel",
-		category: "Panel",
-		enabled: () => dock()?.canToggleActiveFold() ?? false,
-		run: () => dock()?.toggleActiveFold(),
-	},
 ];

@@ -1,18 +1,23 @@
-# 0127 Folded panels and peeks, for a worktree view on a laptop screen
+# 0127 Peeks and no folded panels, for a worktree view on a laptop screen
 
-Status: decided, 2026-12-12. Issue #367. Changes `0116-branch-stage.md`; replaces the fixed content height of #359.
+Status: decided, 2026-12-12. Issue #367. Changes `0116-branch-stage.md`. Folding, first decided here and in #359, was taken out again the same day.
 
 Context: on a 1440x900 screen the Code view's left column, with Files, Git, Pull request and the issue stacked, gives each panel too little height to show anything, and the issue panel does not fit. Git and Pull request both drew the Commit, Push, PR, Merge, Finish line and a "Stage and commit" button. The footer counted 37 changes where the git panel counted 42: core's status read collapsed a new folder's files into one entry. An agent reviewed the issue's proposal as a UX designer, on screenshots of the running app at 1440x900, before any code. It agreed with showing the steps once and with folding, and argued against popovers above the footer chips: a changes popover with a commit box would be a third commit form to keep in step with the git panel's message, generation and conflicts. The user settled the chips on a full-screen panel.
 
 Decision:
 - **The steps show once,** in the git panel (`0116-branch-stage.md`). The pull request panel's main button is always the request's own step; work that comes first is one line saying what the request lacks, with Commit, Push or Pull as a plain button at its end.
-- **A stacked panel folds to its header,** which shows a summary the panel writes (`setSummary`): "4 changes · ↑2", "#12 Open · checks 1 failed", "DEMO-1 · Support case-insensitive search". The user folds and unfolds by the chevron in the header or the palette, and the view saves the panels the user folded inside its layout. Going to a panel unfolds it, so a step that brings a panel into view shows it.
-- **A panel folds itself while it has nothing to show** (`setFolded`): the issue panel without an issue, the pull request panel with no request and no commits beyond the default branch, or on the default branch. The user cannot unfold it then. `setFolded` and `setSummary` replace `setFixedHeight`.
-- **A column keeps one panel open:** when every panel of a column would fold, the lowest one the user folded stays open, else the lowest, so a panel folding itself never leaves a column of headers.
+- **Panels do not fold.** A stacked panel keeps the height the user gives it, and a panel with nothing to show says so at that height.
 - **Footer chips peek:** the change count, the request's chip and the issue's chip show their panel full screen for a look, whether the view on screen has it or not. Escape, a click beside it or its button puts it back; a panel the view lacked leaves the grid again and is never saved with the view. `FooterItemContext.peekPanel` replaces `showPanel`.
 - **Full screen restores the view's sizes:** dockview does not put the grid back exactly after a full screen, which shifted the saved column widths a little each time. The grid now goes back to the view's layout, unless a panel was closed or added meanwhile, and a grid with a group full screen is never saved.
 - **The footer and the git panel count the same files:** core's status lists untracked files one by one (`--untracked-files=all`), as the git panel and the status over SSH already did.
+- **No panel is narrower than one tab** (`panelMin`), and the pull request panel has one Checks heading, both from the review.
 
-Rejected: popovers above the footer chips with a commit box, the request's checks and action, or the issue with Send to chat, which would copy the panels' controls; read-only popovers with a button to open the panel, one more step than the full-screen panel; going to the panel, which on a laptop has no room for it; folding by a user's choice that a panel's wish clears, which hid why a panel opened or closed by itself. Of the review's other suggestions for laptops, a minimum width (`panelMin`, for every panel) and one Checks heading in the pull request panel followed; the change list before a one-line commit box waits to see whether folding leaves the git panel enough height, and Pull request and Issue as tabs in the default view at 1366 wide waits to see whether folding and the minimum width fit that screen.
+Rejected:
+- **Folding stacked panels to their header** with a summary line, by a chevron or the palette, saved with the view, panels folding themselves while they had nothing to show (the issue panel without an issue, the pull request panel with nothing to request, and #359's one-line bar before it), and one panel of a column kept open. In use it was annoying: it was hard to tell which panels were open, a panel folding itself could not be opened, and a column could not have two panels open at once.
+- Popovers above the footer chips with a commit box, the request's checks and action, or the issue with Send to chat, which would copy the panels' controls.
+- Read-only popovers with a button to open the panel, one more step than the full-screen panel.
+- Going to the panel, which on a laptop has no room for it.
 
-Consequences: a folded panel's header hides its own header, such as the git panel's branch, in favour of icon, title and summary, and its other buttons take no room until it is pointed at. A group never scrolls (`overflow: clip`), so focus in a folded panel cannot push its content over its header. The mockup `BranchStage.png` still draws the stage line in both panels.
+The review's other suggestions for laptops wait: the change list before a one-line commit box, and Pull request and Issue as tabs in the default view at 1366 wide.
+
+Consequences: the Code view's left column on a laptop is again as tall as the user sizes its panels; a footer chip is the quick way to see one panel whole. The mockup `BranchStage.png` still draws the stage line in both panels.

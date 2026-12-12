@@ -23,7 +23,6 @@ import { onDestroy } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { SvelteMap } from "svelte/reactivity";
 import { prefill, withIssue } from "../prefill.ts";
-import { requestSummary } from "../requests.ts";
 import { createRequestSource } from "./request-source.svelte.ts";
 
 export const MERGE_METHODS: readonly { value: MergeMethod; label: string }[] = [
@@ -412,19 +411,6 @@ export const createPullRequestPanel = (panel: PanelContext) => {
 		return request
 			? `#${request.number} lacks ${parts.join(", ")}`
 			: `${parts.join(", ")} stay out`;
-	});
-	// Nothing to request: no request, and the branch has no commits of its
-	// own, or is the default branch. The panel folds to its header then.
-	const nothingToRequest = $derived(
-		source.request === null &&
-			repo !== undefined &&
-			(repo.base === null || repo.base.ahead === 0),
-	);
-	$effect(() => {
-		panel.setFolded(nothingToRequest);
-		panel.setSummary(
-			requestSummary(source.request, nothingToRequest, source.terms.singular),
-		);
 	});
 	const runLead = () => {
 		const step = lead;

@@ -4,8 +4,7 @@ import { Icon } from "@yaa/ui";
 import type { PullRequestPanel } from "./pull-request-panel.svelte.ts";
 
 // Before the branch has commits beyond its target: nothing to propose yet,
-// and what to do first, which the git panel offers. Stacked with another
-// panel, the request's panel folds to its header instead.
+// and what to do first, which the git panel offers.
 let { pr }: { pr: PullRequestPanel } = $props();
 </script>
 

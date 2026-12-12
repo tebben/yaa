@@ -1,5 +1,5 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
-import { issueSummary, registerCommands } from "@yaa/ui";
+import { registerCommands } from "@yaa/ui";
 import { createTicket } from "./ticket.svelte.ts";
 
 // The ticket the worktree was started from, with what only a worktree has:
@@ -17,11 +17,6 @@ export const createTicketPanel = (panel: PanelContext) => {
 	panel.agents.watchActive((sessionId) => {
 		chat = sessionId;
 	}, ticket.fail);
-
-	$effect(() => {
-		panel.setFolded(ticket.absence?.kind === "no-issue");
-		panel.setSummary(issueSummary(ticket.absence, ticket.ticket));
-	});
 
 	const send = async () => {
 		const detail = ticket.ticket;
