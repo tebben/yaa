@@ -90,8 +90,10 @@ import { createUsageRecorder } from "./usage/usage-recorder.ts";
 export type CoreOptions = {
 	dataDir: string;
 	logDir: string;
-	// The built-in plugins, and the user's own.
+	// The built-in plugins, the dev-only ones built apart in dev mode, and
+	// the user's own.
 	pluginsDir: string;
+	devPluginsDir: string | undefined;
 	userPluginsDir: string;
 	pluginBuild: PluginBuild;
 	// The program an agent starts to reach yaa's tools.
@@ -129,6 +131,7 @@ export const startCore = ({
 	dataDir,
 	logDir,
 	pluginsDir,
+	devPluginsDir,
 	userPluginsDir,
 	pluginBuild,
 	mcpBridge,
@@ -467,6 +470,9 @@ export const startCore = ({
 		roots: [
 			// Built with the app; only dev mode has their sources.
 			{ dir: pluginsDir, watch: dev, buildAtStart: false },
+			...(devPluginsDir === undefined
+				? []
+				: [{ dir: devPluginsDir, watch: false, buildAtStart: false }]),
 			{ dir: userPluginsDir, watch: true, buildAtStart: true },
 		],
 		dev,

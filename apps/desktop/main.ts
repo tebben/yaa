@@ -53,6 +53,9 @@ const resources = app.isPackaged ? process.resourcesPath : here;
 const pluginsDir = app.isPackaged
 	? join(resources, "plugins")
 	: (process.env["YAA_PLUGINS_DIR"] ?? join(here, "plugins"));
+// The dev-only plugins, built apart so that the packages leave them out; the
+// smoke test names them, a package never has them.
+const devPluginsDir = dev ? process.env["YAA_DEV_PLUGINS_DIR"] : undefined;
 const unpacked = (path: string) =>
 	path.replace("app.asar", "app.asar.unpacked");
 // esbuild looks for its program beside itself, inside the archive.
@@ -98,7 +101,11 @@ app.whenReady().then(() => {
 	);
 	serveAppScheme({
 		renderer: devServerUrl === undefined ? join(here, "renderer") : undefined,
-		plugins: [pluginsDir, userPluginsDir],
+		plugins: [
+			pluginsDir,
+			...(devPluginsDir === undefined ? [] : [devPluginsDir]),
+			userPluginsDir,
+		],
 	});
 	// Core keeps them there (packages/core/lib/start-core.ts).
 	serveArtifactScheme(join(app.getPath("userData"), "artifacts"), page);
@@ -134,6 +141,7 @@ app.whenReady().then(() => {
 			dataDir: app.getPath("userData"),
 			logDir: app.getPath("logs"),
 			pluginsDir,
+			devPluginsDir,
 			userPluginsDir,
 			pluginBuild: {
 				watcher: join(here, "plugin-watcher.js"),
