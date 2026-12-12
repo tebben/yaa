@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/design/brand/banner.png" alt="yaa: the coding agent IDE you set up your way" width="100%"></p>
+<p align="center"><img src="docs/design/brand/banner.png" alt="yaa: the agent workspace you set up your way" width="100%"></p>
 
 <p align="center">
   <a href="https://github.com/tebben/yaa/actions/workflows/check.yml"><img src="https://github.com/tebben/yaa/actions/workflows/check.yml/badge.svg?branch=main" alt="Check status"></a>
@@ -17,7 +17,7 @@
   <a href="docs/README.md">Docs</a>
 </p>
 
-yaa is a local, keyboard-centric desktop IDE for running coding agents in parallel git worktrees. It drives the agent CLIs you already use over the [Agent Client Protocol](https://agentclientprotocol.com) and puts the editor, git tools, code review, terminals, issue trackers and pull requests in one window. It runs on your machine with no hosted service, no telemetry and no paid tier.
+yaa is a local, keyboard-first agent workspace for your desktop. It runs coding agents in parallel git worktrees, drives the agent CLIs you already use over the [Agent Client Protocol](https://agentclientprotocol.com) and puts the editor, git tools, code review, terminals, issue trackers and pull requests in one window. It runs on your machine with no hosted service, no telemetry and no paid tier.
 
 ![A worktree in yaa with its files and git changes, a staged diff, a terminal and a chat in which the agent has changed a file and asks a question](docs/screenshot.png)
 
