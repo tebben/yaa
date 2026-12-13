@@ -168,6 +168,7 @@ describe("enrich", () => {
 		expect(
 			enrich({
 				fileName: "notes-20260301.txt",
+				vocabulary: ["Onboarding", "Laptop", "Payroll"],
 				blocks: [
 					paragraph("Short"),
 					{ type: "heading", text: "Onboarding", level: 1, page: null },
@@ -181,32 +182,41 @@ describe("enrich", () => {
 			summary: "New people get a laptop on their first day.",
 			date: Date.UTC(2026, 2, 1),
 			language: null,
+			tags: ["Onboarding", "Laptop"],
 		});
 	});
 });
 
 describe("model enrichment", () => {
 	it("asks about the start of the document and takes the answer over the rules, but not a bad language or the date", () => {
-		const prompt = describePrompt([paragraph("x".repeat(10_000))]);
+		const prompt = describePrompt([paragraph("x".repeat(10_000))], ["Café"]);
 		expect(prompt.length).toBeLessThan(7000);
 		expect(prompt).toContain("ISO 639-1");
+		expect(prompt).toContain(": Café");
 		const rules = {
 			title: "Notes",
 			summary: "First sentence.",
 			date: 5,
 			language: "en",
+			tags: ["Parking"],
 		};
 		expect(
-			withDescription(rules, {
-				title: "  Parking hours ",
-				summary: "",
-				language: "Dutch",
-			}),
+			withDescription(
+				rules,
+				{
+					title: "  Parking hours ",
+					summary: "",
+					language: "Dutch",
+					tags: ["café", "Invented"],
+				},
+				["Parking", "Café"],
+			),
 		).toEqual({
 			title: "Parking hours",
 			summary: "First sentence.",
 			date: 5,
 			language: "en",
+			tags: ["Parking", "Café"],
 		});
 	});
 });
@@ -328,6 +338,7 @@ const fakeDescriber: Describer = {
 			title: "Horario del aparcamiento",
 			summary: "Cuándo cierra el aparcamiento.",
 			language: "es",
+			tags: ["parking", "made up"],
 		};
 	},
 };
@@ -343,8 +354,12 @@ const fakeModels = (): Models & { on: Set<string> } => {
 			models.on.delete(id);
 		},
 		embedder: () => (models.on.has("fake") ? fakeEmbedder : undefined),
-		reader: () => (models.on.has("fake-ocr") ? fakeReader : undefined),
-		describer: () => (models.on.has("fake-text") ? fakeDescriber : undefined),
+		reader: (choice: string) =>
+			models.on.has("fake-ocr") && choice !== "off" ? fakeReader : undefined,
+		describer: (choice: string) =>
+			models.on.has("fake-text") && choice !== "off"
+				? fakeDescriber
+				: undefined,
 		close: () => undefined,
 	};
 	return models;
@@ -574,6 +589,65 @@ describe("openKnowledgeBase", () => {
 		expect(failed.history.map((step) => step.note)).toContain(
 			"a summary, by rules, as Fake writer failed: out of memory",
 		);
+		kb.close();
+	});
+
+	it("follows each space's settings: OCR and summaries off until picked, tags from its vocabulary", async () => {
+		const models = fakeModels();
+		models.on.add("fake-ocr");
+		models.on.add("fake-text");
+		const kb = open(models);
+		kb.updateSpace("work", {
+			ocr: "off",
+			summary: "off",
+			vocabulary: ["Parking", "Invoice"],
+		});
+		const scan = kb.ingestBytes(
+			"work",
+			"scan.png",
+			await createCanvas(40, 20).encode("png"),
+		);
+		const note = kb.ingestText(
+			"work",
+			"Parking",
+			"The parking closes at night and opens at seven.",
+		);
+		await kb.idle();
+		expect(kb.document(scan).document.waitingOcr).toBe(1);
+		expect(kb.document(scan).history.map((step) => step.note)).toContain(
+			"1 page waits while OCR is off for this space",
+		);
+		expect(kb.document(note).document).toMatchObject({
+			summary: "The parking closes at night and opens at seven.",
+			tags: ["Parking"],
+		});
+		expect(kb.spaces().find((space) => space.id === "work")?.settings).toEqual({
+			ocr: "off",
+			summary: "off",
+			vocabulary: ["Parking", "Invoice"],
+		});
+
+		const handbook = kb.ingestText(
+			"work",
+			"Onboarding handbook",
+			"New people get a laptop on their first day.",
+		);
+		await kb.idle();
+		kb.updateSpace("work", {
+			vocabulary: ["Parking", "Invoice", "onboarding"],
+		});
+		expect(kb.document(handbook).document.tags).toEqual(["onboarding"]);
+
+		kb.updateSpace("work", { ocr: "default", summary: "default" });
+		await kb.idle();
+		expect(kb.document(scan).document).toMatchObject({
+			waitingOcr: 0,
+			tags: ["Invoice", "Parking"],
+		});
+		expect(kb.document(note).document).toMatchObject({
+			summary: "Cuándo cierra el aparcamiento.",
+			tags: ["Parking"],
+		});
 		kb.close();
 	});
 

@@ -2,6 +2,7 @@ import {
 	appliesText,
 	bySpace,
 	byteSize,
+	engineOptions,
 	factFields,
 	factFromFields,
 	homePath,
@@ -167,6 +168,27 @@ describe("tableCells", () => {
 			["Region", "Who"],
 			["eu-west-1", "the pipeline"],
 		]);
+	});
+});
+
+describe("engineOptions", () => {
+	it("names what the default stands for, and offers each downloaded model", () => {
+		const model = {
+			id: "lighton",
+			name: "LightOnOCR-2-1B",
+			purpose: "ocr" as const,
+			bytes: 1,
+			received: 0,
+			error: null,
+		};
+		expect(
+			engineOptions([{ ...model, state: "ready" }], "ocr").map((o) => o.label),
+		).toEqual(["Default: LightOnOCR-2-1B", "Off", "LightOnOCR-2-1B"]);
+		expect(
+			engineOptions([{ ...model, state: "absent" }], "text").map(
+				(o) => o.label,
+			),
+		).toEqual(["Default: none downloaded", "Off: rules only"]);
 	});
 });
 

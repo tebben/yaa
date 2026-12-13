@@ -152,4 +152,9 @@ export const migrations: Migrations = [
 		WHEN source_uri IS NULL OR source_uri LIKE '%' || title THEN 'name'
 		ELSE 'file' END;
 	ALTER TABLE documents DROP COLUMN named;`,
+	// A space's settings: what reads its scans, what summarises it ("default",
+	// "off" or a model's id) and its tag vocabulary as a JSON array.
+	`ALTER TABLE spaces ADD COLUMN ocr TEXT NOT NULL DEFAULT 'default';
+	ALTER TABLE spaces ADD COLUMN summary TEXT NOT NULL DEFAULT 'default';
+	ALTER TABLE spaces ADD COLUMN vocabulary TEXT NOT NULL DEFAULT '[]';`,
 ];

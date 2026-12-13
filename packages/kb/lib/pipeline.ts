@@ -1,6 +1,11 @@
 import { basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import type { Activity, DocumentKind, Job } from "@yaa/contracts/kb";
+import type {
+	Activity,
+	DocumentKind,
+	Job,
+	SpaceSettings,
+} from "@yaa/contracts/kb";
 import { inTransaction } from "@yaa/core/storage";
 import * as z from "zod";
 import type { Blobs } from "./blobs.ts";
@@ -89,6 +94,13 @@ const extract = async (
 	}
 };
 
+// A space's settings and the models they name, where downloaded.
+export type Engines = {
+	settings: SpaceSettings;
+	reader: PageReader | undefined;
+	describer: Describer | undefined;
+};
+
 export type Pipeline = {
 	// Queues the document from the first stage.
 	queue(document: number): void;
@@ -109,8 +121,7 @@ export const createPipeline = ({
 	blobs,
 	documents,
 	semantic,
-	reader,
-	describer,
+	engines,
 	now,
 	onChange,
 }: {
@@ -119,10 +130,8 @@ export const createPipeline = ({
 	documents: DocumentStore;
 	// The embedding model, while it is on.
 	semantic(): Semantic | undefined;
-	// The OCR model, once it is downloaded.
-	reader(): PageReader | undefined;
-	// The summary model, once it is downloaded.
-	describer(): Describer | undefined;
+	// What processes a space's documents, by its settings.
+	engines(space: string): Engines;
 	now: () => number;
 	onChange(): void;
 }): Pipeline => {
@@ -180,16 +189,18 @@ export const createPipeline = ({
 	};
 
 	// Reads the pages with no text, one at a time, so a quit halfway keeps
-	// what was read. Without a model they wait for one.
+	// what was read. Without a model, or with OCR off for the space, they
+	// wait.
 	const ocr = async (
 		document: number,
+		space: string,
 		kind: DocumentKind,
 		hash: string,
 	): Promise<string> => {
 		const pages = documents.ocrPages(document);
 		if (pages.length === 0) return "no pages to read";
-		const engine = reader();
-		const waiting = `${pages.length} ${pages.length === 1 ? "page waits" : "pages wait"} for an OCR model`;
+		const { settings, reader: engine } = engines(space);
+		const waiting = `${pages.length} ${pages.length === 1 ? "page waits" : "pages wait"} ${settings.ocr === "off" ? "while OCR is off for this space" : "for an OCR model"}`;
 		if (engine === undefined) return waiting;
 		const bytes = blobs.read(hash);
 		for (const page of pages) {
@@ -199,8 +210,8 @@ export const createPipeline = ({
 		return `${pages.length} ${pages.length === 1 ? "page" : "pages"} read with ${engine.name}`;
 	};
 
-	// Rules first; a summary model, once there, writes the title, summary
-	// and language over them. If it fails, the rules' stand, the history
+	// Rules first; the space's summary model, if it has one, writes the
+	// title, summary and language over them and adds tags. If it fails, the rules' stand, the history
 	// says why, and the model tries again when the KB next opens.
 	const enrichDocument = async (id: number): Promise<string> => {
 		const document = documents.require(id);
@@ -209,14 +220,19 @@ export const createPipeline = ({
 				? document.title
 				: basename(document.sourceUri);
 		const blocks = documents.blocks(id);
-		const rules = enrich({ fileName, blocks });
-		const model = describer();
+		const { settings, describer: model } = engines(document.space);
+		const { vocabulary } = settings;
+		const rules = enrich({ fileName, blocks, vocabulary });
 		let found = rules;
 		let by = "by rules";
 		let described: string | null = null;
 		if (model !== undefined && blocks.length > 0) {
 			try {
-				found = withDescription(rules, await model.describe(blocks));
+				found = withDescription(
+					rules,
+					await model.describe(blocks, vocabulary),
+					vocabulary,
+				);
 				by = `by ${model.name}`;
 				described = model.model;
 			} catch (error) {
@@ -231,12 +247,13 @@ export const createPipeline = ({
 			found.summary !== null && "a summary",
 			found.language !== null && `language ${found.language}`,
 			found.date !== null && "a date",
+			found.tags.length > 0 && `tags ${found.tags.join(", ")}`,
 		].filter((part) => part !== false);
 		return what.length === 0 ? "nothing found" : `${what.join(", ")}, ${by}`;
 	};
 
 	const runStage = async (job: z.infer<typeof nextRow>): Promise<string> => {
-		const kind = documents.require(job.document).kind;
+		const { kind, space } = documents.require(job.document);
 		switch (job.stage) {
 			case "extract": {
 				const found = await extract(kind, blobs.read(job.hash));
@@ -274,7 +291,7 @@ export const createPipeline = ({
 				return `${chunks.length} ${chunks.length === 1 ? "passage" : "passages"}, indexed for keyword search`;
 			}
 			case "ocr":
-				return ocr(job.document, kind, job.hash);
+				return ocr(job.document, space, kind, job.hash);
 			case "embed":
 				return embed(job.document);
 		}

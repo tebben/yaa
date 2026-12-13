@@ -6,12 +6,14 @@ import type {
 	FactInput,
 	KbChange,
 	SearchQuery,
+	SpacePatch,
 } from "@yaa/contracts/kb";
 import { searchQuery } from "@yaa/contracts/kb";
 import * as z from "zod";
 import { createBlobs } from "./blobs.ts";
 import { openKbDatabase } from "./database.ts";
 import { createDocumentStore } from "./documents.ts";
+import { ruleTags } from "./enrich.ts";
 import { createFactStore } from "./facts.ts";
 import { kindOf } from "./kinds.ts";
 import type { Models } from "./models/models.ts";
@@ -63,8 +65,14 @@ export const openKnowledgeBase = ({
 		blobs,
 		documents,
 		semantic: () => semantic,
-		reader: () => models.reader(),
-		describer: () => models.describer(),
+		engines: (space) => {
+			const settings = spaces.settings(space);
+			return {
+				settings,
+				reader: models.reader(settings.ocr),
+				describer: models.describer(settings.summary),
+			};
+		},
 		now,
 		onChange: () => {
 			changed("jobs");
@@ -90,16 +98,22 @@ export const openKnowledgeBase = ({
 		if (!spaces.has(id)) throw new Error(`No space ${id}`);
 	};
 
-	// Puts the models that are there to work: pages that wait are read, what
-	// the summary model has not described is, and search ranks by meaning
-	// once what has no vector yet is embedded.
+	// Puts the models that are there to work, each where a space's settings
+	// pick it: pages that wait are read, what the summary model has not
+	// described is, and search ranks by meaning once what has no vector yet
+	// is embedded.
 	const useModels = () => {
-		if (models.reader() !== undefined) {
-			pipeline.queueFrom("ocr", documents.waitingOcr());
-		}
-		const describer = models.describer();
-		if (describer !== undefined) {
-			pipeline.queueFrom("enrich", documents.undescribed(describer.model));
+		for (const { id, settings } of spaces.list()) {
+			if (models.reader(settings.ocr) !== undefined) {
+				pipeline.queueFrom("ocr", documents.waitingOcr(id));
+			}
+			const describer = models.describer(settings.summary);
+			if (describer !== undefined) {
+				pipeline.queueFrom(
+					"enrich",
+					documents.undescribed(describer.model, id),
+				);
+			}
 		}
 		const embedder = models.embedder();
 		if (embedder !== undefined) {
@@ -148,6 +162,29 @@ export const openKnowledgeBase = ({
 		ensureSpaces(list: readonly SpaceSpec[]) {
 			spaces.ensure(list);
 			changed("spaces");
+		},
+		// Picks what processes the space; what it now picks gets to work. A
+		// new vocabulary tags the documents there whose title, headings or
+		// summary name one of its tags.
+		updateSpace(space: string, settings: SpacePatch) {
+			requireSpace(space);
+			spaces.update(space, settings);
+			const { vocabulary } = settings;
+			if (vocabulary !== undefined) {
+				for (const id of documents.inSpace(space)) {
+					const { title, summary } = documents.require(id);
+					documents.addTags(
+						id,
+						ruleTags(
+							{ title, summary, blocks: documents.blocks(id) },
+							vocabulary,
+						),
+					);
+				}
+				changed("documents");
+			}
+			changed("spaces");
+			useModels();
 		},
 		granted: (principal: string) => spaces.granted(principal),
 		grantees: (space: string) => spaces.grantees(space),

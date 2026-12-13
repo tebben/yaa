@@ -14,6 +14,7 @@ import {
 	searchResult,
 	space,
 	spaceKind,
+	spacePatch,
 	spacePrivacy,
 	syncMode,
 } from "./kb.ts";
@@ -45,6 +46,12 @@ export const kbRequests = {
 			project: z.string(),
 			granted: z.boolean(),
 		}),
+		result: done,
+	},
+	// Changes what reads a space's scans and summarises its documents, or
+	// its tag vocabulary.
+	"kb.space.update": {
+		params: spacePatch.extend({ space: z.string() }),
 		result: done,
 	},
 	// A space's documents, newest first.

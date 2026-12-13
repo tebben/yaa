@@ -8,6 +8,8 @@ export type Enrichment = {
 	summary: string | null;
 	date: number | null;
 	language: string | null;
+	// From the space's vocabulary; added to the tags the document has.
+	tags: string[];
 };
 
 const MAX_TITLE = 80;
@@ -216,14 +218,17 @@ const firstSentence = (text: string): string => {
 
 // Rules first: a title from the first heading or a short first line, a
 // summary from the first paragraph's first sentence, the date from the
-// file's name or the top of the text, and the language. The store keeps a
-// title the user set and a date the document has.
+// file's name or the top of the text, the language, and the vocabulary's
+// tags that the title, headings or summary name. The store keeps a title
+// the user set and a date the document has.
 export const enrich = ({
 	fileName,
 	blocks,
+	vocabulary,
 }: {
 	fileName: string;
 	blocks: readonly Block[];
+	vocabulary: readonly string[];
 }): Enrichment => {
 	const text = blocks.map((block) => block.text).join("\n");
 	const first = blocks[0];
@@ -237,35 +242,99 @@ export const enrich = ({
 	const paragraph = blocks.find(
 		(block) => block.type === "paragraph" && block.text.length >= MIN_SUMMARY,
 	);
+	const summary =
+		paragraph === undefined ? null : firstSentence(paragraph.text);
 	return {
 		title: title === "" ? null : title.slice(0, MAX_TITLE),
-		summary: paragraph === undefined ? null : firstSentence(paragraph.text),
+		summary,
 		date: findDate(fileName) ?? findDate(text.slice(0, DATE_SAMPLE)),
 		language: detectLanguage(text),
+		tags: ruleTags({ title, summary, blocks }, vocabulary),
 	};
+};
+
+// The vocabulary's tags that a document's title, headings or summary name.
+export const ruleTags = (
+	{
+		title,
+		summary,
+		blocks,
+	}: { title: string; summary: string | null; blocks: readonly Block[] },
+	vocabulary: readonly string[],
+): string[] =>
+	tagsIn(
+		[
+			title,
+			summary ?? "",
+			...blocks
+				.filter((block) => block.type === "heading")
+				.map((block) => block.text),
+		].join("\n"),
+		vocabulary,
+	);
+
+// The vocabulary's tags written as words in the text, ignoring case and
+// accents.
+export const tagsIn = (
+	text: string,
+	vocabulary: readonly string[],
+): string[] => {
+	const fold = (value: string) =>
+		value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+	const words = ` ${fold(text).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+	return vocabulary.filter((tag) => {
+		const phrase = fold(tag)
+			.replace(/[^\p{L}\p{N}]+/gu, " ")
+			.trim();
+		return phrase !== "" && words.includes(` ${phrase} `);
+	});
 };
 
 // How much of a document a summary model reads: its start says most of
 // what it is, and keeps the answer quick on a CPU.
 const MODEL_SAMPLE = 6000;
 
-// What a summary model answers, as JSON its server is held to.
+// What a summary model answers.
 export const description = z.object({
 	title: z.string(),
 	summary: z.string(),
 	language: z.string(),
+	tags: z.array(z.string()),
 });
 export type Description = z.infer<typeof description>;
 
-export const DESCRIPTION_SCHEMA = z.toJSONSchema(description);
+// The JSON Schema its server holds the answer to: tags only from the
+// vocabulary, at most five.
+export const descriptionSchema = (vocabulary: readonly string[]) => ({
+	type: "object",
+	properties: {
+		title: { type: "string" },
+		summary: { type: "string" },
+		language: { type: "string" },
+		tags: {
+			type: "array",
+			items:
+				vocabulary.length === 0 ? { type: "string" } : { enum: vocabulary },
+			maxItems: vocabulary.length === 0 ? 0 : 5,
+		},
+	},
+	required: ["title", "summary", "language", "tags"],
+	additionalProperties: false,
+});
 
 // What a summary model is asked about a document.
-export const describePrompt = (blocks: readonly Block[]): string =>
+export const describePrompt = (
+	blocks: readonly Block[],
+	vocabulary: readonly string[],
+): string =>
 	[
 		"Describe the document below for a search index. Answer in JSON with:",
 		"- title: a short title, at most 8 words, in the document's language",
 		"- summary: one sentence of at most 30 words on what it is and what it is for, in the document's language",
 		'- language: the document\'s main language as an ISO 639-1 code, such as "en", "nl" or "fr"',
+		vocabulary.length === 0
+			? "- tags: an empty list"
+			: `- tags: those of these that fit the document, if any: ${vocabulary.join(", ")}`,
 		"",
 		"<document>",
 		blocks
@@ -282,11 +351,12 @@ const clean = (text: string, max: number): string | null => {
 };
 
 // A summary model's answer over the rules' findings: its title, summary and
-// language where it gave them, the rules' where it did not. The date stays
-// the rules', which read it as written.
+// language where it gave them, the rules' where it did not, and the tags of
+// both. The date stays the rules', which read it as written.
 export const withDescription = (
 	rules: Enrichment,
 	answer: Description,
+	vocabulary: readonly string[],
 ): Enrichment => {
 	const language = answer.language.trim().toLowerCase();
 	return {
@@ -294,5 +364,15 @@ export const withDescription = (
 		summary: clean(answer.summary, MAX_SUMMARY) ?? rules.summary,
 		date: rules.date,
 		language: /^[a-z]{2}$/.test(language) ? language : rules.language,
+		tags: [
+			...new Set([
+				...rules.tags,
+				...vocabulary.filter((tag) =>
+					answer.tags.some(
+						(given) => given.toLowerCase() === tag.toLowerCase(),
+					),
+				),
+			]),
+		],
 	};
 };
