@@ -1,16 +1,9 @@
-import {
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	watch,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, watch } from "node:fs";
 import { join } from "node:path";
 import type { Logger } from "@yaa/contracts/log";
 import type { LayerState, SettingDefinitions } from "@yaa/contracts/settings";
 import { editSettingsText } from "./edit-settings-text.ts";
+import { replaceFile } from "./replace-file.ts";
 import { checkSettings } from "./resolve-settings.ts";
 
 export type LayerFiles = {
@@ -109,9 +102,7 @@ export const createLayerFiles = ({
 			if (text.trim() === "{}") {
 				rmSync(path, { force: true });
 			} else {
-				const temporary = `${path}.${process.pid}.tmp`;
-				writeFileSync(temporary, text);
-				renameSync(temporary, path);
+				replaceFile(path, text);
 			}
 			clearTimeout(timer);
 			reload();
