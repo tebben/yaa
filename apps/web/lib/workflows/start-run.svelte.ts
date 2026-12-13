@@ -298,6 +298,7 @@ export const createWorkflowStart = ({
 					const runnable = workflows.filter(
 						(entry) =>
 							entry.errors.length === 0 &&
+							!entry.offIn.includes(projectId) &&
 							(item === undefined ||
 								Object.values(entry.inputs).some((input) =>
 									takes(input, item),

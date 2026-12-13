@@ -1,5 +1,7 @@
 <script lang="ts">
+import type { WorkflowCatalog } from "@yaa/contracts/workflow";
 import type { WorkflowRun } from "@yaa/contracts/workflow-run";
+import type { ViewWorkflows } from "@yaa/plugin-api/ui";
 import { Segmented } from "@yaa/ui";
 import { editableStep, runStateLabel, runSubject, runTone } from "../runs.ts";
 import AskForm from "./AskForm.svelte";
@@ -18,8 +20,17 @@ import Timeline from "./Timeline.svelte";
 let {
 	run,
 	now,
+	catalog,
+	view,
 	handlers,
-}: { run: WorkflowRun; now: number; handlers: RunHandlers } = $props();
+}: {
+	run: WorkflowRun;
+	now: number;
+	catalog: WorkflowCatalog;
+	// Draws a plugin's view of a step's output.
+	view: ViewWorkflows["view"];
+	handlers: RunHandlers;
+} = $props();
 const { onopen, onrun, onact, onanswer, onedit, readUsage } =
 	$derived(handlers);
 
@@ -68,7 +79,13 @@ const tabs = [
 			<div class="detail">
 				{#if run.waiting?.ask}
 					{#key `${run.waiting.step}-${run.steps.length}`}
-						<AskForm ask={run.waiting.ask} send={onanswer} />
+						<AskForm
+							ask={run.waiting.ask}
+							{run}
+							{view}
+							{onopen}
+							send={onanswer}
+						/>
 					{/key}
 				{/if}
 				<RunActions {run} {onopen} {onact} />
@@ -78,7 +95,7 @@ const tabs = [
 					{/key}
 				{/if}
 				{#if step}
-					<StepDetail {run} {step} />
+					<StepDetail {run} {step} {catalog} {view} />
 				{/if}
 			</div>
 		</div>

@@ -49,8 +49,86 @@ describe("plugin manifest schema", () => {
 				kbExtractors: [],
 				kbOcrEngines: [],
 				kbSources: [],
+				workflowSteps: [],
+				workflowEvents: [],
+				workflowViews: [],
+				workflowTemplates: [],
 			},
 		});
+	});
+
+	it("takes workflow steps, events, views and templates, each the plugin's own", () => {
+		const workflows = (contributes: object) =>
+			messages({
+				...hello,
+				contributes: { ...hello.contributes, ...contributes },
+			});
+		expect(
+			workflows({
+				workflowSteps: [
+					{
+						id: "hello.shout",
+						title: "Shout",
+						settings: {
+							text: { type: "text", label: "Text" },
+							tone: {
+								type: "choice",
+								label: "Tone",
+								options: ["loud", "soft"],
+								default: "loud",
+							},
+						},
+						outputs: { text: { type: "string" } },
+						view: "hello.card",
+					},
+				],
+				workflowEvents: [{ name: "hello.greeted", title: "Greeted" }],
+				workflowViews: [{ id: "hello.card", title: "Card" }],
+				workflowTemplates: ["workflows/shout.json"],
+			}),
+		).toEqual([]);
+		expect(
+			workflows({
+				workflowSteps: [
+					{
+						id: "other.shout",
+						title: "Shout",
+						settings: {
+							tone: { type: "choice", label: "Tone", default: "x" },
+							times: { type: "number", label: "Times", default: "1" },
+						},
+						view: "hello.missing",
+					},
+				],
+				workflowEvents: [
+					{ name: "hello.greeted", title: "Greeted" },
+					{ name: "hello.greeted", title: "Again" },
+				],
+				workflowTemplates: ["../outside.json"],
+			}),
+		).toEqual(
+			expect.arrayContaining([
+				"A choice has options, and only a choice",
+				"Expected a number",
+				"Expected hello.<name>",
+				"hello.greeted is listed twice",
+				"Expected a view of workflowViews",
+				"Expected a path inside the plugin folder",
+			]),
+		);
+		const { main: _main, ui: _ui, styles: _styles, ...bare } = hello;
+		expect(
+			messages({
+				...bare,
+				contributes: {
+					workflowEvents: [{ name: "hello.greeted", title: "Greeted" }],
+					workflowViews: [{ id: "hello.card", title: "Card" }],
+				},
+			}),
+		).toEqual([
+			"Workflow steps and events need a backend module",
+			"Workflow views need a UI module",
+		]);
 	});
 
 	it("takes knowledge base spaces, extractors, OCR engines and sources, each the plugin's own", () => {

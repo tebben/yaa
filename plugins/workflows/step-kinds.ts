@@ -16,6 +16,7 @@ import {
 	ListOrdered,
 	type LucideIcon,
 	MessageSquare,
+	Puzzle,
 	Repeat,
 	ScanSearch,
 	Search,
@@ -25,8 +26,12 @@ import {
 	ThumbsUp,
 	Workflow,
 } from "@lucide/svelte";
-import { type WorkflowStep, workflowStep } from "@yaa/contracts/workflow";
-import type { StepType } from "./editing.ts";
+import {
+	builtInSteps,
+	type WorkflowCatalog,
+	type WorkflowStep,
+} from "@yaa/contracts/workflow";
+import { type BuiltInType, pluginPick, type StepPick } from "./editing.ts";
 
 // How the editor shows each step type: its name in the picker, what it
 // does, its icon, and its group, whose colour edges the node
@@ -39,7 +44,8 @@ export type StepGroup =
 	| "ask"
 	| "shell"
 	| "tracker"
-	| "knowledge";
+	| "knowledge"
+	| "plugin";
 
 export type StepKind = {
 	label: string;
@@ -48,7 +54,7 @@ export type StepKind = {
 	group: StepGroup;
 };
 
-export const STEP_KINDS: Record<StepType, StepKind> = {
+export const STEP_KINDS: Record<BuiltInType, StepKind> = {
 	"worktree.create": {
 		label: "Create worktree",
 		description:
@@ -196,16 +202,53 @@ export const STEP_KINDS: Record<StepType, StepKind> = {
 	},
 };
 
-// The step types in the schema's order, as the Add a step picker lists them.
-export const STEP_TYPES: readonly StepType[] = workflowStep.options.map(
-	(option) => option.shape.type.value,
-);
+// A plugin's step type as the editor shows it; one no loaded plugin
+// contributes keeps its id.
+const pluginKind = (uses: string, catalog: WorkflowCatalog): StepKind => {
+	const type = catalog.steps.find(({ id }) => id === uses);
+	return {
+		label: type?.title ?? uses,
+		description:
+			type === undefined
+				? "No loaded plugin contributes this step type"
+				: type.description || `A step of the ${type.plugin} plugin`,
+		icon: Puzzle,
+		group: "plugin",
+	};
+};
+
+// How the editor shows the step.
+export const stepKind = (
+	step: WorkflowStep,
+	catalog: WorkflowCatalog,
+): StepKind =>
+	step.type === "plugin"
+		? pluginKind(step.uses, catalog)
+		: STEP_KINDS[step.type];
+
+// What the Add a step picker lists: core's step types in the schema's
+// order, then the loaded plugins'.
+export const stepPicks = (
+	catalog: WorkflowCatalog,
+): { id: string; pick: StepPick; kind: StepKind }[] => [
+	...builtInSteps.map((option) => {
+		const type = option.shape.type.value;
+		return { id: type, pick: { type }, kind: STEP_KINDS[type] };
+	}),
+	...catalog.steps.map((type) => ({
+		id: type.id,
+		pick: pluginPick(type),
+		kind: pluginKind(type.id, catalog),
+	})),
+];
 
 const firstLine = (text: string) => text.trim().split("\n")[0] ?? "";
 
 // The line under a node's title: what the step does in short.
 export const stepSummary = (step: WorkflowStep): string => {
 	switch (step.type) {
+		case "plugin":
+			return step.uses;
 		case "worktree.create":
 			return `from ${step.with.from}`;
 		case "agent.prompt":

@@ -4,6 +4,11 @@ import {
 	workflowDefinition,
 } from "@yaa/contracts/workflow";
 import { describe, expect, it } from "vitest";
+
+// No plugin is loaded.
+const check = (data: unknown) =>
+	checkDefinition(data, { steps: [], events: [], views: [] });
+
 import {
 	checkDefinition,
 	inputsFromText,
@@ -109,7 +114,7 @@ describe("event triggers", () => {
 	});
 
 	it("are checked: inputs they cannot fill, defaults, and what `when` reads", () => {
-		const messages = checkDefinition({
+		const messages = check({
 			id: "bad",
 			name: "Bad",
 			inputs: {

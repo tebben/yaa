@@ -46,8 +46,9 @@ import { createSectionContext, SECTION_SCOPE } from "./section-context.ts";
 import { createSelectedAnnotations } from "./selected-annotations.ts";
 import { createShownFiles } from "./shown-files.ts";
 import type { NewIssueHost } from "./view-context.ts";
-import type { WorkflowsHost } from "./view-workflows.ts";
+import type { WorkflowStarter, WorkflowsHost } from "./view-workflows.ts";
 import { createViewWorktrees } from "./view-worktree.ts";
+import { createWorkflowViews } from "./workflow-views.svelte.ts";
 
 type PluginsOptions = {
 	core: CoreConnection;
@@ -91,7 +92,7 @@ type PluginsOptions = {
 	chooseConnectors(project: string): void;
 	newIssue: NewIssueHost;
 	// The app's Run workflow picker.
-	workflows: WorkflowsHost;
+	workflows: WorkflowStarter;
 	// The project whose overview is on screen, if one is.
 	openOverview(): string | undefined;
 	// A project's overview dock, once it is there.
@@ -158,7 +159,7 @@ export const createPlugins = ({
 	createWorktreeFromIssue,
 	chooseConnectors,
 	newIssue,
-	workflows,
+	workflows: starter,
 	openOverview,
 	overviewDock,
 	watchProject,
@@ -178,6 +179,10 @@ export const createPlugins = ({
 }: PluginsOptions) => {
 	const registry = createPluginRegistry({ core, settings, report });
 	const { views, providers, connectors } = registry;
+	const workflows: WorkflowsHost = {
+		start: starter.start,
+		view: createWorkflowViews({ registry, client: core.client }),
+	};
 	const worktrees = createViewWorktrees(core);
 	const viewCommands = createPanelHandlers<void>();
 	const panelFiles = createPanelHandlers<OpenDocument>();

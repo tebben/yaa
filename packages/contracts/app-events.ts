@@ -5,6 +5,15 @@ import { issueRef } from "./issue-tracker.ts";
 // features and its sensors publish, which event triggers start workflows on
 // and the Triggers page lists. An event names its project where it has one.
 
+// An event a plugin publishes, `<plugin>.<name>`, as its manifest's
+// `workflowEvents` declares it.
+export const pluginEventName = z
+	.string()
+	.regex(
+		/^[a-z][a-z0-9-]*\.[A-Za-z][A-Za-z0-9.-]*$/,
+		"Expected <plugin>.<name>",
+	);
+
 export const appEvent = z.discriminatedUnion("type", [
 	// A worktree was made, by the user or a run; `issue` when made from one.
 	z.object({
@@ -57,6 +66,15 @@ export const appEvent = z.discriminatedUnion("type", [
 		source: z.number().int(),
 		queued: z.number().int(),
 	}),
+	// What a plugin published (W5); without a project it reaches the
+	// workflows armed in every project.
+	z.object({
+		type: z.literal("plugin"),
+		plugin: z.string(),
+		name: pluginEventName,
+		project: z.string().nullable(),
+		data: z.record(z.string(), z.unknown()),
+	}),
 ]);
 
 export const appEventType = z.enum([
@@ -67,6 +85,14 @@ export const appEventType = z.enum([
 	"kb.document.ingested",
 	"kb.source.synced",
 ]);
+
+// What a trigger or a wait step listens for: one of core's events, or a
+// plugin's by its name.
+export const eventName = z.union([appEventType, pluginEventName]);
+
+// The name a trigger or wait step knows the event by.
+export const nameOf = (event: AppEvent): string =>
+	event.type === "plugin" ? event.name : event.type;
 
 // The events a sensor polls for rather than core seeing them happen.
 export const SENSOR_EVENTS: ReadonlySet<AppEventType> = new Set([
@@ -92,5 +118,6 @@ export const loggedEvent = z.object({
 
 export type AppEvent = z.infer<typeof appEvent>;
 export type AppEventType = z.infer<typeof appEventType>;
+export type EventName = z.infer<typeof eventName>;
 export type TriggerOutcome = z.infer<typeof triggerOutcome>;
 export type LoggedEvent = z.infer<typeof loggedEvent>;

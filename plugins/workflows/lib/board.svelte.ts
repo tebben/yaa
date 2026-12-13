@@ -25,7 +25,10 @@ export const createBoard = (panel: ProjectPanelContext) => {
 	});
 
 	const workflows = $derived(
-		feed.workflows.filter(({ errors, draft }) => errors.length === 0 && !draft),
+		feed.workflows.filter(
+			({ errors, draft, offIn }) =>
+				errors.length === 0 && !draft && !offIn.includes(panel.project.id),
+		),
 	);
 	const shown = $derived(
 		workflows.find(({ id }) => id === tab.value) ??

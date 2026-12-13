@@ -73,6 +73,9 @@ const can = $derived(
 					{#key `${run.waiting.step}-${run.steps.length}`}
 						<AskForm
 							ask={run.waiting.ask}
+							{run}
+							view={panel.workflows.view}
+							onopen={undefined}
 							send={(values, reply) => view.feed.answer(run, values, reply)}
 						/>
 					{/key}

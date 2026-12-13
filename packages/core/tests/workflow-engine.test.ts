@@ -13,6 +13,7 @@ import { openDatabase } from "../storage.ts";
 import {
 	createTriggers,
 	createWorkflowArmingStore,
+	createWorkflowOffStore,
 	createWorkflowRunStore,
 	createWorkflows,
 	type WorkflowPorts,
@@ -46,7 +47,11 @@ const asking = (
 // An engine over a project folder holding the workflows.
 const setup = (
 	files: WorkflowDefinitionIn[],
-	options: { maxTriggeredRuns?: number; fetch?: WorkflowPorts["fetch"] } = {},
+	options: {
+		maxTriggeredRuns?: number;
+		fetch?: WorkflowPorts["fetch"];
+		plugins?: Partial<WorkflowPorts["plugins"]>;
+	} = {},
 ) => {
 	const dir = mkdtempSync(join(tmpdir(), "yaa-workflows-"));
 	mkdirSync(join(dir, ".yaa", "workflows"), { recursive: true });
@@ -106,11 +111,19 @@ const setup = (
 		shell: unused,
 		notify: unused,
 		fetch: options.fetch ?? unused,
+		plugins: {
+			catalog: () => ({ steps: [], events: [], views: [] }),
+			templates: async () => [],
+			run: unused,
+			cancel: () => {},
+			...options.plugins,
+		},
 	};
 	const runs = new Map<string, WorkflowRun>();
 	const bus = createEventBus({ changed: () => {}, failed: () => {} });
 	const workflows = createWorkflows({
 		store: createWorkflowRunStore(db),
+		off: createWorkflowOffStore(db),
 		ports,
 		appDir: join(dir, "app-workflows"),
 		appFiles: localMachine.files,
@@ -124,7 +137,14 @@ const setup = (
 		usage: () => ({ inputTokens: 0, outputTokens: 0, agentMs: 0 }),
 		log: noLog,
 	});
-	return { workflows, runs, db, write, project, bus };
+	const writeApp = (definition: WorkflowDefinitionIn) => {
+		mkdirSync(join(dir, "app-workflows"), { recursive: true });
+		writeFileSync(
+			join(dir, "app-workflows", `${definition.id}.json`),
+			JSON.stringify(definition),
+		);
+	};
+	return { workflows, runs, db, write, writeApp, project, bus };
 };
 
 const until = (check: () => void) => vi.waitFor(check, { timeout: 2000 });
@@ -823,5 +843,195 @@ describe("stepping in", () => {
 		expect(entry?.definition?.steps["get"]).toMatchObject({
 			with: { url: "https://x.test/a" },
 		});
+	});
+});
+
+describe("plugins", () => {
+	const catalog = {
+		steps: [
+			{
+				id: "hello.shout",
+				plugin: "hello",
+				title: "Shout",
+				description: "",
+				settings: {
+					text: { type: "text" as const, label: "Text" },
+					times: { type: "number" as const, label: "Times", default: 1 },
+				},
+				outputs: { text: { type: "string" as const } },
+			},
+		],
+		events: [
+			{
+				name: "hello.greeted",
+				plugin: "hello",
+				title: "Greeted",
+				description: "",
+			},
+		],
+		views: [{ id: "hello.card", plugin: "hello", title: "Card" }],
+	};
+	const shouting: WorkflowDefinitionIn = {
+		id: "shouting",
+		name: "Shouting",
+		start: "shout",
+		steps: {
+			shout: {
+				type: "plugin",
+				uses: "hello.shout",
+				with: { text: "hi {{ run.workflow }}" },
+				next: "look",
+			},
+			look: {
+				type: "ask",
+				with: {
+					title: "{{ steps.shout.text }}",
+					show: [{ view: "hello.card", step: "shout" }],
+				},
+			},
+		},
+	};
+
+	it("runs a plugin step with its settings rendered, defaults filled in, and its output checked", async () => {
+		const calls: unknown[] = [];
+		const { workflows, runs } = setup([shouting], {
+			plugins: {
+				catalog: () => catalog,
+				run: async (params) => {
+					calls.push(params.settings);
+					return {
+						output: { text: String(params.settings["text"]).toUpperCase() },
+					};
+				},
+			},
+		});
+		expect((await workflows.list("p"))[0]?.errors).toEqual([]);
+		const run = await workflows.start({
+			project: "p",
+			scope: "project",
+			workflow: "shouting",
+			inputs: {},
+		});
+		await until(() => expect(runs.get(run)?.state).toBe("waiting"));
+		expect(calls).toEqual([{ text: "hi Shouting", times: 1 }]);
+		expect(runs.get(run)?.waiting?.ask?.title).toBe("HI SHOUTING");
+	});
+
+	it("fails a plugin step whose output is not what the plugin declares", async () => {
+		const { workflows, runs } = setup([shouting], {
+			plugins: {
+				catalog: () => catalog,
+				run: async () => ({ output: { text: 3 } }),
+			},
+		});
+		const run = await workflows.start({
+			project: "p",
+			scope: "project",
+			workflow: "shouting",
+			inputs: {},
+		});
+		await until(() => expect(runs.get(run)?.state).toBe("failed"));
+		expect(runs.get(run)?.error).toMatch(/text must be a string/);
+	});
+
+	it("lists what no loaded plugin contributes as problems", async () => {
+		const { workflows } = setup([
+			{
+				...shouting,
+				triggers: [{ type: "event", event: "hello.greeted" }],
+			},
+		]);
+		const messages = (await workflows.list("p"))[0]?.errors.map(
+			({ message }) => message,
+		);
+		expect(messages).toEqual(
+			expect.arrayContaining([
+				expect.stringMatching(/neither core nor a loaded plugin publishes/),
+				expect.stringMatching(/uses hello.shout, which no loaded plugin/),
+				expect.stringMatching(/view hello.card, which no loaded plugin/),
+			]),
+		);
+	});
+
+	it("starts an armed workflow on a plugin's event", async () => {
+		const engine = setup(
+			[
+				asking("on-greet", {
+					triggers: [{ type: "event", event: "hello.greeted" }],
+				}),
+			],
+			{ plugins: { catalog: () => catalog } },
+		);
+		const triggers = createTriggers({
+			workflows: engine.workflows,
+			store: createWorkflowArmingStore(engine.db),
+			bus: engine.bus,
+			projects: () => [engine.project],
+			assigned: async () => [],
+			changed: () => {},
+			log: noLog,
+		});
+		await triggers.arm({
+			project: "p",
+			scope: "project",
+			workflow: "on-greet",
+			armed: true,
+			pushWithoutAsking: false,
+		});
+		engine.bus.publish({
+			type: "plugin",
+			plugin: "hello",
+			name: "hello.greeted",
+			project: null,
+			data: { who: "you" },
+		});
+		await until(() =>
+			expect(engine.bus.recent()[0]?.outcomes[0]?.run).toBeTruthy(),
+		);
+	});
+
+	it("offers a plugin's templates beside core's and adds one", async () => {
+		const { workflows } = setup([], {
+			plugins: {
+				catalog: () => catalog,
+				templates: async () => [
+					{ plugin: "hello", data: shouting },
+					{ plugin: "hello", data: { id: "broken" } },
+				],
+			},
+		});
+		const offered = await workflows.templates();
+		expect(offered.find(({ plugin }) => plugin === "hello")).toEqual({
+			id: "hello/shouting",
+			name: "Shouting",
+			description: "",
+			plugin: "hello",
+		});
+		expect(offered.filter(({ plugin }) => plugin === "hello")).toHaveLength(1);
+		await workflows.addTemplate("hello/shouting", "project", "p");
+		expect((await workflows.list("p"))[0]).toMatchObject({
+			id: "shouting",
+			errors: [],
+		});
+	});
+
+	it("keeps an app workflow turned off in a project from starting there", async () => {
+		const { workflows, writeApp } = setup([]);
+		writeApp(asking("everywhere"));
+		workflows.setOff("p", "everywhere", true);
+		expect((await workflows.list("p"))[0]).toMatchObject({
+			id: "everywhere",
+			offIn: ["p"],
+		});
+		await expect(
+			workflows.start({
+				project: "p",
+				scope: "app",
+				workflow: "everywhere",
+				inputs: {},
+			}),
+		).rejects.toThrow(/turned off in demo/);
+		workflows.setOff("p", "everywhere", false);
+		expect((await workflows.list("p"))[0]?.offIn).toEqual([]);
 	});
 });

@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { appEventType } from "./app-events.ts";
 import { connectorCategory } from "./connectors.ts";
 import { spacePrivacy } from "./kb.ts";
 import { keybinding, leaderSequence } from "./keybindings.ts";
@@ -12,6 +13,11 @@ import {
 } from "./settings.ts";
 import { changeRequestTerms } from "./source-control.ts";
 import { tokenReport } from "./usage-protocol.ts";
+import {
+	pluginStepType,
+	pluginWorkflowEvent,
+	pluginWorkflowView,
+} from "./workflow.ts";
 
 // plugin.json (docs/spec/03-plugins.md). Core reads it from disk and sends it
 // to the renderer, so both ends parse it with this schema.
@@ -312,6 +318,13 @@ const contributions = z.strictObject({
 	kbExtractors: z.array(pluginKbExtractor).default([]),
 	kbOcrEngines: z.array(pluginKbOcrEngine).default([]),
 	kbSources: z.array(pluginKbSource).default([]),
+	// Workflow step types, the events the plugin publishes, the views it
+	// draws of a step's output, and workflow files offered as templates
+	// (docs/spec/10-workflows.md, Plugins).
+	workflowSteps: z.array(pluginStepType).default([]),
+	workflowEvents: z.array(pluginWorkflowEvent).default([]),
+	workflowViews: z.array(pluginWorkflowView).default([]),
+	workflowTemplates: z.array(pluginPath).default([]),
 	settings: pluginSettings.exactOptional(),
 });
 
@@ -522,6 +535,43 @@ export const pluginManifest = z
 				ids.add(id);
 			});
 		}
+		for (const [field, ids] of [
+			["workflowSteps", manifest.contributes.workflowSteps.map(({ id }) => id)],
+			[
+				"workflowEvents",
+				manifest.contributes.workflowEvents.map(({ name }) => name),
+			],
+			["workflowViews", manifest.contributes.workflowViews.map(({ id }) => id)],
+		] as const) {
+			const seen = new Set<string>();
+			ids.forEach((id, index) => {
+				const path = [
+					"contributes",
+					field,
+					index,
+					field === "workflowEvents" ? "name" : "id",
+				];
+				if (!id.startsWith(`${manifest.id}.`)) {
+					issue(path, `Expected ${manifest.id}.<name>`);
+				}
+				if (field === "workflowEvents" && appEventType.safeParse(id).success) {
+					issue(path, `${id} is one of core's events`);
+				}
+				if (seen.has(id)) issue(path, `${id} is listed twice`);
+				seen.add(id);
+			});
+		}
+		const views = new Set(
+			manifest.contributes.workflowViews.map(({ id }) => id),
+		);
+		manifest.contributes.workflowSteps.forEach(({ view }, index) => {
+			if (view !== undefined && !views.has(view)) {
+				issue(
+					["contributes", "workflowSteps", index, "view"],
+					`Expected a view of workflowViews`,
+				);
+			}
+		});
 		const settingKeys = new Set<string>();
 		manifest.contributes.settings?.groups.forEach(({ settings }, group) => {
 			for (const [key, spec] of Object.entries(settings)) {
@@ -626,6 +676,19 @@ export const pluginManifest = z
 		}
 		if (connectors.length > 0 && manifest.main === undefined) {
 			issue(["main"], "Connectors need a backend module");
+		}
+		if (
+			(manifest.contributes.workflowSteps.length > 0 ||
+				manifest.contributes.workflowEvents.length > 0) &&
+			manifest.main === undefined
+		) {
+			issue(["main"], "Workflow steps and events need a backend module");
+		}
+		if (
+			manifest.contributes.workflowViews.length > 0 &&
+			manifest.ui === undefined
+		) {
+			issue(["ui"], "Workflow views need a UI module");
 		}
 		if (manifest.agent !== undefined && providers.length === 0) {
 			issue(["agent"], "An agent module belongs to a provider");

@@ -37,6 +37,7 @@ const CONTRIBUTED = {
 	section: "section",
 	footerItem: "footer item",
 	scene: "scene",
+	workflowView: "workflow view",
 } as const;
 export type Contributed = keyof typeof CONTRIBUTED;
 
@@ -105,6 +106,7 @@ export const createPluginRegistry = ({
 		section: new Map(),
 		footerItem: new Map(),
 		scene: new Map(),
+		workflowView: new Map(),
 	};
 	// The panel kind that opens files: the first a plugin declares.
 	let opener: string | undefined;
@@ -141,6 +143,9 @@ export const createPluginRegistry = ({
 				owners.footerItem.set(id, plugin);
 			}
 			for (const { id } of contributes.scenes) owners.scene.set(id, plugin);
+			for (const { id } of contributes.workflowViews) {
+				owners.workflowView.set(id, plugin);
+			}
 		}
 		const items = current().flatMap(
 			({ contributes }) => contributes.footerItems,

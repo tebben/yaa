@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { KbPluginEvent } from "@yaa/contracts/kb";
@@ -5,6 +6,7 @@ import { errorData, type Logger, type LogRecord } from "@yaa/contracts/log";
 import type {
 	PluginCoreProtocol,
 	PluginEvent,
+	PluginHostProtocol,
 } from "@yaa/contracts/plugin-host-protocol";
 import {
 	type PluginManifest,
@@ -20,9 +22,11 @@ import type {
 	PluginWatcher,
 } from "@yaa/contracts/plugins";
 import type { PluginBuild } from "@yaa/contracts/process-control";
+import type { ParamsIn } from "@yaa/contracts/protocol";
 import type { SwitchedOff } from "@yaa/contracts/providers";
 import type { Caller, Handlers } from "@yaa/contracts/server";
 import { tokenReport } from "@yaa/contracts/usage-protocol";
+import type { WorkflowCatalog } from "@yaa/contracts/workflow";
 import {
 	type AgentLaunch,
 	type NodeLaunch,
@@ -138,6 +142,8 @@ export const createPluginManager = ({
 	const connectors = new Map<string, PluginManifest>();
 	// By the id of a knowledge base extractor, OCR engine or source.
 	const kbContributors = new Map<string, PluginManifest>();
+	// By the id of a workflow step type.
+	const stepOwners = new Map<string, PluginManifest>();
 	const changeListeners = new Set<(state: PluginsState) => void>();
 	const manifestListeners = new Set<
 		(plugins: readonly PluginManifest[]) => void
@@ -160,7 +166,11 @@ export const createPluginManager = ({
 		providers.clear();
 		connectors.clear();
 		kbContributors.clear();
+		stepOwners.clear();
 		for (const plugin of currentManifests()) {
+			for (const { id } of plugin.contributes.workflowSteps) {
+				stepOwners.set(id, plugin);
+			}
 			const { kbExtractors, kbOcrEngines, kbSources } = plugin.contributes;
 			for (const { id } of [...kbExtractors, ...kbOcrEngines, ...kbSources]) {
 				kbContributors.set(id, plugin);
@@ -250,6 +260,7 @@ export const createPluginManager = ({
 					kbExtractors: plugin.contributes.kbExtractors.map(({ id }) => id),
 					kbOcrEngines: plugin.contributes.kbOcrEngines.map(({ id }) => id),
 					kbSources: plugin.contributes.kbSources.map(({ id }) => id),
+					workflowSteps: plugin.contributes.workflowSteps.map(({ id }) => id),
 				});
 				const entry = loaded.get(plugin.id);
 				if (entry !== undefined) {
@@ -723,6 +734,62 @@ export const createPluginManager = ({
 		kbEvent(plugin: string, event: KbPluginEvent) {
 			return host.client().request("kb.event", { plugin, event });
 		},
+		// What the loaded plugins add to workflows.
+		workflowCatalog: (): WorkflowCatalog => {
+			const all = currentManifests();
+			return {
+				steps: all.flatMap(({ id, contributes }) =>
+					contributes.workflowSteps.map((step) => ({ ...step, plugin: id })),
+				),
+				events: all.flatMap(({ id, contributes }) =>
+					contributes.workflowEvents.map((event) => ({ ...event, plugin: id })),
+				),
+				views: all.flatMap(({ id, contributes }) =>
+					contributes.workflowViews.map((view) => ({ ...view, plugin: id })),
+				),
+			};
+		},
+		// The workflow files the plugins offer as templates, as their files
+		// hold them; a file that cannot be read is skipped with a warning.
+		async workflowTemplates(): Promise<{ plugin: string; data: unknown }[]> {
+			const read = await Promise.all(
+				currentManifests().flatMap(({ id, contributes }) =>
+					contributes.workflowTemplates.map(async (path) => {
+						try {
+							const text = await readFile(join(folderOf(id), path), "utf8");
+							return [{ plugin: id, data: JSON.parse(text) }];
+						} catch (error) {
+							log.warn(`plugin ${id} template ${path} is unreadable`, {
+								error: errorMessage(error),
+							});
+							return [];
+						}
+					}),
+				),
+			);
+			return read.flat();
+		},
+		// Runs a step of a plugin's step type in the plugin host.
+		async runWorkflowStep(
+			params: ParamsIn<PluginHostProtocol, "workflow.step.run">,
+		) {
+			const owner = stepOwners.get(params.step);
+			if (owner === undefined) {
+				throw new Error(`No plugin contributes the step type ${params.step}`);
+			}
+			await activate(owner);
+			return host.client().request("workflow.step.run", params);
+		},
+		cancelWorkflowStep(call: string) {
+			return host.client().request("workflow.step.cancel", { call });
+		},
+		// Whether the plugin's manifest declares the event.
+		publishes: (plugin: string, name: string) =>
+			loaded
+				.get(plugin)
+				?.manifest.contributes.workflowEvents.some(
+					(event) => event.name === name,
+				) === true,
 		async runCommand(command: string) {
 			const owner = owners.get(command);
 			if (owner === undefined) {

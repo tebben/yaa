@@ -45,6 +45,7 @@ import type {
 	KnowledgeSource,
 	PluginContext,
 	ProviderMachine,
+	WorkflowStepRunner,
 } from "@yaa/plugin-api";
 import { backendModule } from "./backend-module.ts";
 import { connectorStatusOf, toConnectorReport } from "./connector-status.ts";
@@ -107,6 +108,9 @@ export const startPluginHost = (port: Port) => {
 	const extractors = new Map<string, KnowledgeExtractor>();
 	const ocrEngines = new Map<string, KnowledgeOcrEngine>();
 	const kbSources = new Map<string, KnowledgeSource>();
+	const workflowSteps = new Map<string, WorkflowStepRunner>();
+	// The workflow steps under way, by call, to cancel them.
+	const stepCalls = new Map<string, AbortController>();
 	// By plugin: what hears the knowledge base's events.
 	const kbListeners = new Map<string, Set<(event: KbPluginEvent) => void>>();
 	const registeredAs = <T>(kind: string, into: Map<string, T>, id: string) => {
@@ -333,6 +337,34 @@ export const startPluginHost = (port: Port) => {
 				}
 				return {};
 			},
+			"workflow.step.run": async ({ step, call, ...given }) => {
+				const runner = registeredAs("workflow step", workflowSteps, step);
+				const abort = new AbortController();
+				stepCalls.set(call, abort);
+				try {
+					const output = await runner.run({
+						...given,
+						signal: abort.signal,
+						log: (text) => {
+							coreClient
+								.request("workflow.step.log", { call, text })
+								.catch((error: unknown) =>
+									log.warn(
+										"a workflow step log line was lost",
+										errorData(error),
+									),
+								);
+						},
+					});
+					return { output };
+				} finally {
+					stepCalls.delete(call);
+				}
+			},
+			"workflow.step.cancel": ({ call }) => {
+				stepCalls.get(call)?.abort();
+				return {};
+			},
 			"plugin.call": async ({ id, method, params }) => {
 				const service = services.get(id);
 				if (service === undefined) {
@@ -382,6 +414,7 @@ export const startPluginHost = (port: Port) => {
 			kbExtractors: string[];
 			kbOcrEngines: string[];
 			kbSources: string[];
+			workflowSteps: string[];
 		},
 		registered: Set<Disposable>,
 	): PluginContext => {
@@ -513,6 +546,22 @@ export const startPluginHost = (port: Port) => {
 					kbSources,
 					registered,
 				),
+			},
+			workflows: {
+				registerStep: registrar(
+					id,
+					declared.workflowSteps,
+					workflowSteps,
+					registered,
+				),
+				async publish(name, event) {
+					await coreClient.request("events.publish", {
+						plugin: id,
+						name,
+						project: event.project ?? null,
+						data: event.data ?? {},
+					});
+				},
 			},
 			secrets: {
 				status: () => coreClient.request("secrets.status", {}),

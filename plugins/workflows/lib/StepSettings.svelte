@@ -3,7 +3,7 @@ import { Trash2 } from "@lucide/svelte";
 import type { WorkflowDefinition, WorkflowStep } from "@yaa/contracts/workflow";
 import { IconButton, Select, TextField } from "@yaa/ui";
 import { settingOf, settingsFields, withSetting } from "../step-fields.ts";
-import { STEP_KINDS } from "../step-kinds.ts";
+import { stepKind } from "../step-kinds.ts";
 import type { Editor } from "./editor.svelte.ts";
 import SettingField from "./SettingField.svelte";
 import StepPorts from "./StepPorts.svelte";
@@ -21,8 +21,8 @@ let {
 	step: WorkflowStep;
 	definition: WorkflowDefinition;
 } = $props();
-const kind = $derived(STEP_KINDS[step.type]);
-const fields = $derived(settingsFields(definition, step.type));
+const kind = $derived(stepKind(step, editor.catalog));
+const fields = $derived(settingsFields(definition, step, editor.catalog));
 let first = $state<HTMLElement>();
 $effect(() => {
 	editor.onFocusSettings(() =>
@@ -87,7 +87,9 @@ $effect(() => {
 			{field}
 			value={settingOf(step, field.key)}
 			onchange={(value) =>
-				editor.updateStep(id, (one) => withSetting(one, field, value))}
+				editor.updateStep(id, (one) =>
+					withSetting(one, field, value, editor.catalog),
+				)}
 		/>
 	{/each}
 	<StepPorts {editor} {id} {step} {definition} />

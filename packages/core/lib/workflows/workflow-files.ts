@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { WorkflowScope } from "@yaa/contracts/workflow";
+import type { WorkflowCatalog, WorkflowScope } from "@yaa/contracts/workflow";
 import type { WorkflowEntry } from "@yaa/contracts/workflow-run";
 import type { MachineFiles } from "../machine/machine.ts";
 import { parseJson } from "../settings/parse-json.ts";
@@ -21,9 +21,10 @@ export type WorkflowFolder = {
 
 const entry = (
 	folder: WorkflowFolder,
+	catalog: WorkflowCatalog,
 	name: string,
 	text: string | undefined,
-): WorkflowEntry => {
+): Omit<WorkflowEntry, "offIn"> => {
 	const draft = name.endsWith(DRAFT);
 	const id = name.slice(0, -(draft ? DRAFT.length : ".json".length));
 	const file = join(folder.dir, name);
@@ -54,7 +55,7 @@ const entry = (
 			definition: null,
 		};
 	}
-	const { definition, problems } = checkDefinition(parsed.data);
+	const { definition, problems } = checkDefinition(parsed.data, catalog);
 	const errors = [
 		...problems,
 		...(definition !== null && definition.id !== id
@@ -81,7 +82,8 @@ const entry = (
 // The workflows in a folder, by file name; none when there is no folder.
 export const readWorkflows = async (
 	folder: WorkflowFolder,
-): Promise<WorkflowEntry[]> => {
+	catalog: WorkflowCatalog,
+): Promise<Omit<WorkflowEntry, "offIn">[]> => {
 	const listed = (await folder.files.list(folder.dir)) ?? [];
 	const names = listed
 		.filter(({ name, kind }) => kind === "file" && name.endsWith(".json"))
@@ -91,6 +93,7 @@ export const readWorkflows = async (
 		names.map(async (name) =>
 			entry(
 				folder,
+				catalog,
 				name,
 				(await folder.files.read(join(folder.dir, name)))?.toString(),
 			),

@@ -46,6 +46,8 @@ const inInbox = $derived(section.place.kind === "inbox");
 				<RunPage
 					{run}
 					now={section.now}
+					catalog={section.feed.catalog}
+					view={section.view}
 					handlers={{
 						onopen: section.openWorktree,
 						onrun: section.openRun,

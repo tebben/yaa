@@ -56,6 +56,7 @@ export const pluginHostProtocol = defineProtocol({
 				kbExtractors: z.array(z.string()).default([]),
 				kbOcrEngines: z.array(z.string()).default([]),
 				kbSources: z.array(z.string()).default([]),
+				workflowSteps: z.array(z.string()).default([]),
 			}),
 			result: z.object({}),
 		},
@@ -171,6 +172,31 @@ export const pluginHostProtocol = defineProtocol({
 		// What a plugin that watches the knowledge base hears.
 		"kb.event": {
 			params: z.object({ plugin: pluginId, event: kbPluginEvent }),
+			result: z.object({}),
+		},
+		// Runs a step of a plugin's step type for a workflow run
+		// (docs/spec/10-workflows.md, Plugins), its text settings rendered;
+		// `call` names this run of it, for its log lines and to cancel it.
+		"workflow.step.run": {
+			params: z.object({
+				step: z.string(),
+				call: z.string(),
+				settings: z.record(z.string(), z.unknown()),
+				run: z.object({
+					id: z.string(),
+					workflow: z.string(),
+					step: z.string(),
+				}),
+				project: z.object({ id: z.string(), path: z.string() }),
+				worktree: z
+					.object({ id: z.string(), path: z.string(), branch: z.string() })
+					.nullable(),
+			}),
+			result: z.object({ output: z.record(z.string(), z.unknown()) }),
+		},
+		// The run stopped: the step's signal aborts.
+		"workflow.step.cancel": {
+			params: z.object({ call: z.string() }),
 			result: z.object({}),
 		},
 		// A request from a plugin's UI to what its backend serves. The
@@ -303,6 +329,22 @@ export const pluginCoreProtocol = defineProtocol({
 		// Whether the plugin hears the knowledge base's events.
 		"kb.watch": {
 			params: z.object({ plugin: pluginId, watching: z.boolean() }),
+			result: z.object({}),
+		},
+		// An event the plugin's manifest declares in `workflowEvents`, onto the
+		// app's event bus; without a project it reaches every project.
+		"events.publish": {
+			params: z.object({
+				plugin: pluginId,
+				name: z.string(),
+				project: z.string().nullable(),
+				data: z.record(z.string(), z.unknown()),
+			}),
+			result: z.object({}),
+		},
+		// A line for the log of the workflow step the plugin runs.
+		"workflow.step.log": {
+			params: z.object({ call: z.string(), text: z.string() }),
 			result: z.object({}),
 		},
 		// What a plugin asks of the SSH host of a listed project, where a

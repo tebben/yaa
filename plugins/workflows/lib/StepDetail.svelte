@@ -1,11 +1,30 @@
 <script lang="ts">
+import type { WorkflowCatalog } from "@yaa/contracts/workflow";
 import type { StepRun, WorkflowRun } from "@yaa/contracts/workflow-run";
+import type { ViewWorkflows } from "@yaa/plugin-api/ui";
 import { showValue } from "../runs.ts";
 
 // One step as it ran: why it failed, its settings as the run's definition
-// has them, its output and its log.
-let { run, step }: { run: WorkflowRun; step: StepRun } = $props();
-const settings = $derived(run.definition.steps[step.step]?.with);
+// has them, its output, drawn by its plugin's view when it has one, and its
+// log.
+let {
+	run,
+	step,
+	catalog,
+	view,
+}: {
+	run: WorkflowRun;
+	step: StepRun;
+	catalog: WorkflowCatalog;
+	view: ViewWorkflows["view"];
+} = $props();
+const definition = $derived(run.definition.steps[step.step]);
+const settings = $derived(definition?.with);
+const drawnBy = $derived(
+	definition?.type === "plugin"
+		? catalog.steps.find(({ id }) => id === definition.uses)?.view
+		: undefined,
+);
 </script>
 
 {#if step.error !== null}
@@ -17,7 +36,17 @@ const settings = $derived(run.definition.steps[step.step]?.with);
 {/if}
 {#if step.output !== null}
 	<h3 class="heading">Output</h3>
-	<pre class="block">{showValue(step.output)}</pre>
+	{#if drawnBy}
+		<div
+			{@attach view(drawnBy, {
+				run: { id: run.id, workflow: run.workflow.id, project: run.project },
+				step: step.step,
+				output: step.output,
+			})}
+		></div>
+	{:else}
+		<pre class="block">{showValue(step.output)}</pre>
+	{/if}
 {/if}
 {#if step.log !== ""}
 	<h3 class="heading">Log</h3>

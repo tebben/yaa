@@ -2,19 +2,18 @@
 import { CircleAlert } from "@lucide/svelte";
 import { Handle, type NodeProps, Position } from "@xyflow/svelte";
 import type { StepNode } from "../canvas-model.ts";
-import { STEP_KINDS } from "../step-kinds.ts";
 
 // A step on the canvas: a raised card edged in its group's colour, a handle
 // in at the top, one out per port at the foot, and on the right the way
 // into a loop's body or a parallel step's branches, and a loop's way back.
 let { data, selected }: NodeProps<StepNode> = $props();
-const kind = $derived(STEP_KINDS[data.type]);
+const kind = $derived(data.kind);
 const spread = (index: number) =>
 	`left: ${((index + 1) * 100) / (data.ports.length + 1)}%`;
 </script>
 
 <div
-	class="node {data.group}"
+	class="node {data.kind.group}"
 	class:selected
 	class:added={data.drafted === "added"}
 	class:changed={data.drafted === "changed"}

@@ -1,18 +1,27 @@
 <script lang="ts">
 import { Hand } from "@lucide/svelte";
-import type { AskView } from "@yaa/contracts/workflow-run";
+import type { AskView, WorkflowRun } from "@yaa/contracts/workflow-run";
+import type { ViewWorkflows } from "@yaa/plugin-api/ui";
 import { Button, Markdown, TextArea } from "@yaa/ui";
 import { untrack } from "svelte";
 import AskField from "./AskField.svelte";
+import AskShown from "./AskShown.svelte";
 import { createAskForm } from "./ask-form.svelte.ts";
 
-// An Ask on `raised` with a strong line: its title and text, its fields,
-// then Approve and Reject, which opens the note field in place, or Submit.
+// An Ask on `raised` with a strong line: its title and text, what it shows,
+// its fields, then Approve and Reject, which opens the note field in place,
+// or Submit.
 let {
 	ask,
+	run,
+	view,
+	onopen,
 	send,
 }: {
 	ask: AskView;
+	run: WorkflowRun;
+	view: ViewWorkflows["view"];
+	onopen: (() => void) | undefined;
 	send: Parameters<typeof createAskForm>[1];
 } = $props();
 const form = createAskForm(
@@ -33,6 +42,7 @@ const form = createAskForm(
 	{#if ask.body !== ""}
 		<div class="body yaa-prose"><Markdown text={ask.body} /></div>
 	{/if}
+	<AskShown {run} {view} {onopen} />
 	{#each ask.fields as field (field.id)}
 		<AskField
 			{field}

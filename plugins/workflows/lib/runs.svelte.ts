@@ -1,5 +1,5 @@
 import { errorMessage } from "@yaa/contracts/errors";
-import type { WorkflowStep } from "@yaa/contracts/workflow";
+import type { WorkflowCatalog, WorkflowStep } from "@yaa/contracts/workflow";
 import type {
 	RunAction,
 	WorkflowEntry,
@@ -13,6 +13,12 @@ import type { ViewWorkflows } from "@yaa/plugin-api/ui";
 export const createRunFeed = (workflows: ViewWorkflows, project?: string) => {
 	let runs = $state.raw<WorkflowRun[]>([]);
 	let entries = $state.raw<WorkflowEntry[]>([]);
+	// What the loaded plugins add: step types, events and views.
+	let catalog = $state.raw<WorkflowCatalog>({
+		steps: [],
+		events: [],
+		views: [],
+	});
 	let problem = $state<string>();
 	let loaded = $state(false);
 
@@ -25,8 +31,12 @@ export const createRunFeed = (workflows: ViewWorkflows, project?: string) => {
 			loaded = true;
 		}, fail);
 	const readWorkflows = () =>
-		workflows.request("workflows.list", { project }).then((result) => {
-			entries = result.workflows;
+		Promise.all([
+			workflows.request("workflows.list", { project }),
+			workflows.request("workflows.catalog", {}),
+		]).then(([listed, added]) => {
+			entries = listed.workflows;
+			catalog = added;
 		}, fail);
 
 	const subscriptions = [
@@ -52,6 +62,9 @@ export const createRunFeed = (workflows: ViewWorkflows, project?: string) => {
 		},
 		get workflows() {
 			return entries;
+		},
+		get catalog() {
+			return catalog;
 		},
 		get loaded() {
 			return loaded;

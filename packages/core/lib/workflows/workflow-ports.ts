@@ -9,6 +9,7 @@ import type {
 } from "@yaa/contracts/projects";
 import type { ReviewReference, ReviewView } from "@yaa/contracts/review";
 import type { ChangeRequest } from "@yaa/contracts/source-control";
+import type { WorkflowCatalog } from "@yaa/contracts/workflow";
 import type { MachineProcess } from "../machine/machine.ts";
 
 // What workflows need from the rest of core, each as a run sees it.
@@ -117,6 +118,23 @@ export type WorkflowKnowledge = {
 	): Promise<number>;
 };
 
+// What plugins add to workflows (docs/spec/10-workflows.md, Plugins): their
+// step types, events and views, the templates they offer, and running their
+// steps in the plugin host.
+export type WorkflowPlugins = {
+	catalog(): WorkflowCatalog;
+	templates(): Promise<{ plugin: string; data: unknown }[]>;
+	run(params: {
+		step: string;
+		call: string;
+		settings: Record<string, unknown>;
+		run: { id: string; workflow: string; step: string };
+		project: { id: string; path: string };
+		worktree: WorkflowWorktree | null;
+	}): Promise<{ output: Record<string, unknown> }>;
+	cancel(call: string): void;
+};
+
 export type WorkflowPorts = {
 	projects(): readonly Project[];
 	createWorktree(params: {
@@ -148,6 +166,7 @@ export type WorkflowPorts = {
 	notify(worktree: string, title: string, body: string): void;
 	// A web request, for the HTTP step.
 	fetch(url: string, init: RequestInit): Promise<Response>;
+	plugins: WorkflowPlugins;
 };
 
 export type WorkflowWorktree = Pick<Worktree, "id" | "path" | "branch">;

@@ -128,6 +128,7 @@ export const createTriggers = ({
 			entries.flatMap((entry) => {
 				const { definition } = entry;
 				if (definition === null || entry.draft) return [];
+				if (entry.offIn.includes(project)) return [];
 				if (definition.triggers.length === 0) return [];
 				const arming = armings.find(sameArming(project, entry.scope, entry.id));
 				return [

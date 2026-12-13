@@ -55,14 +55,18 @@ const workflow = (): WorkflowDefinition =>
 
 describe("editing a workflow", () => {
 	it("adds a step between a port and the step it led to", () => {
-		const { definition, id } = addStep(workflow(), "shell", {
-			step: "make",
-			port: "next",
-		});
+		const { definition, id } = addStep(
+			workflow(),
+			{ type: "shell" },
+			{
+				step: "make",
+				port: "next",
+			},
+		);
 		expect(id).toBe("shell");
 		expect(definition.steps["make"]?.next).toBe("shell");
 		expect(definition.steps["shell"]?.next).toBe("ok");
-		expect(addStep(definition, "shell", null).id).toBe("shell-2");
+		expect(addStep(definition, { type: "shell" }, null).id).toBe("shell-2");
 		const plain = workflow();
 		const make = plain.steps["make"];
 		if (make === undefined) throw new Error();
@@ -70,13 +74,17 @@ describe("editing a workflow", () => {
 			...plain,
 			steps: { ...plain.steps, make: { ...make, stage: "plan" } },
 		};
-		const after = addStep(staged, "notify", { step: "make", port: "next" });
+		const after = addStep(
+			staged,
+			{ type: "notify" },
+			{ step: "make", port: "next" },
+		);
 		expect(after.definition.steps["notify"]?.stage).toBe("plan");
 	});
 
 	it("starts an empty workflow at its first step, naming its inputs", () => {
 		const empty = { ...workflow(), steps: {}, start: "none" };
-		const { definition, id } = addStep(empty, "agent.prompt", null);
+		const { definition, id } = addStep(empty, { type: "agent.prompt" }, null);
 		expect(definition.start).toBe(id);
 		expect(definition.steps[id]).toMatchObject({ with: { agent: "agent" } });
 	});
@@ -130,7 +138,11 @@ describe("editing a workflow", () => {
 		const before = workflow();
 		const moved = placeStep(before, "make", { x: 10.4, y: 20 });
 		expect(moved.steps["make"]?.at).toEqual({ x: 10, y: 20 });
-		const after = addStep(removeStep(moved, "tell"), "notify", null).definition;
+		const after = addStep(
+			removeStep(moved, "tell"),
+			{ type: "notify" },
+			null,
+		).definition;
 		expect(graphChange(before, after)).toEqual({
 			added: ["notify"],
 			removed: ["tell"],
@@ -170,7 +182,7 @@ describe("the canvas", () => {
 
 describe("flow steps", () => {
 	const split = () => {
-		const added = addStep(workflow(), "parallel", null).definition;
+		const added = addStep(workflow(), { type: "parallel" }, null).definition;
 		return setInside(
 			setInside(
 				{
@@ -216,40 +228,43 @@ describe("flow steps", () => {
 	});
 
 	it("gives a switch a port per case and default", () => {
-		const { definition, id } = addStep(workflow(), "switch", null);
+		const { definition, id } = addStep(workflow(), { type: "switch" }, null);
 		const step = definition.steps[id];
 		if (step === undefined) throw new Error("The switch was not added");
 		expect(portsOf(step).map(({ port }) => port)).toEqual(["yes", "default"]);
 	});
 });
 
+// No plugin is loaded.
+const NONE = { steps: [], events: [], views: [] };
+
 describe("step settings", () => {
 	it("reads the form from the step's schema", () => {
-		const fields = settingsFields(workflow(), "shell");
+		const fields = settingsFields(workflow(), { type: "shell" }, NONE);
 		expect(fields.map(({ key, kind }) => `${key}:${kind}`)).toEqual([
 			"command:text",
 			"output:choice",
 			"allowFailure:boolean",
 			"timeoutMinutes:number",
 		]);
-		const agent = settingsFields(workflow(), "agent.prompt")[0];
+		const agent = settingsFields(workflow(), { type: "agent.prompt" }, NONE)[0];
 		expect(agent).toMatchObject({
 			key: "agent",
 			kind: "name",
 			options: ["agent"],
 		});
-		expect(settingsFields(workflow(), "if").map(({ kind }) => kind)).toEqual([
-			"json",
-		]);
+		expect(
+			settingsFields(workflow(), { type: "if" }, NONE).map(({ kind }) => kind),
+		).toEqual(["json"]);
 	});
 
 	it("checks a changed setting against the schema", () => {
 		const shell = workflow().steps["check"];
-		const fields = settingsFields(workflow(), "shell");
+		const fields = settingsFields(workflow(), { type: "shell" }, NONE);
 		const timeout = fields.find(({ key }) => key === "timeoutMinutes");
 		if (shell === undefined || timeout === undefined) throw new Error();
-		expect(withSetting(shell, timeout, 500)).toHaveProperty("problem");
-		expect(withSetting(shell, timeout, 5)).toMatchObject({
+		expect(withSetting(shell, timeout, 500, NONE)).toHaveProperty("problem");
+		expect(withSetting(shell, timeout, 5, NONE)).toMatchObject({
 			with: { timeoutMinutes: 5 },
 		});
 	});

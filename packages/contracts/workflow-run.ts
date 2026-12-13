@@ -5,6 +5,7 @@ import {
 	agentChoice,
 	askField,
 	askShow,
+	workflowCatalog,
 	workflowDefinition,
 	workflowInput,
 	workflowScope,
@@ -193,6 +194,7 @@ export const runState = z.enum([
 // show one after the other.
 export const stepRun = z.object({
 	step: z.string(),
+	// The step's type, or a plugin step's `uses`, such as "hello.shout".
 	type: z.string(),
 	title: z.string(),
 	stage: z.string().nullable(),
@@ -272,6 +274,9 @@ export const workflowEntry = z.object({
 	),
 	// Saved by an agent and not yet opened by the user.
 	draft: z.boolean(),
+	// The projects an app workflow is turned off in: not offered there, and
+	// its triggers do not fire there (W5).
+	offIn: z.array(z.string()),
 	definition: workflowDefinition.nullable(),
 });
 
@@ -279,6 +284,8 @@ export const workflowTemplate = z.object({
 	id: z.string(),
 	name: z.string(),
 	description: z.string(),
+	// The plugin that offers it; null for one of core's.
+	plugin: z.string().nullable(),
 });
 
 // A workflow's triggers in one project, and whether they are armed there.
@@ -333,7 +340,7 @@ export const workflowRequests = {
 		params: z.object({}),
 		result: z.object({ templates: z.array(workflowTemplate) }),
 	},
-	// Copies a built-in template into the project or the app.
+	// Copies a template, core's or a plugin's, into the project or the app.
 	"workflows.addTemplate": {
 		params: z.object({
 			template: z.string(),
@@ -354,6 +361,21 @@ export const workflowRequests = {
 			definition: z.unknown(),
 		}),
 		result: z.object({ file: z.string() }),
+	},
+	// What the loaded plugins add to workflows: step types, events, views.
+	"workflows.catalog": {
+		params: z.object({}),
+		result: workflowCatalog,
+	},
+	// Turns an app workflow off in one project, or on again; turning it off
+	// disarms its triggers there.
+	"workflows.setOff": {
+		params: z.object({
+			project: z.string(),
+			workflow: z.string(),
+			off: z.boolean(),
+		}),
+		result: z.object({}),
 	},
 	// The problems of a workflow as it would be saved.
 	"workflows.check": {

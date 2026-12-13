@@ -1,17 +1,20 @@
 import type { Edge, Node } from "@xyflow/svelte";
-import { stepPorts, type WorkflowDefinition } from "@yaa/contracts/workflow";
-import { type GraphChange, hasInside, type StepType } from "./editing.ts";
+import {
+	stepPorts,
+	type WorkflowCatalog,
+	type WorkflowDefinition,
+} from "@yaa/contracts/workflow";
+import { type GraphChange, hasInside } from "./editing.ts";
 import { canvasEdges, layoutSteps } from "./layout.ts";
-import { STEP_KINDS, type StepGroup, stepSummary } from "./step-kinds.ts";
+import { type StepKind, stepKind, stepSummary } from "./step-kinds.ts";
 
 // What the editor's canvas draws (docs/spec/10-workflows.md, The editor):
 // a node per step, placed by the layout, and a line per link.
 
 export type StepNodeData = {
 	title: string;
-	type: StepType;
+	kind: StepKind;
 	summary: string;
-	group: StepGroup;
 	ports: readonly string[];
 	// Leads into its inside: a loop's body or a parallel step's branches.
 	inside: boolean;
@@ -32,6 +35,7 @@ export const canvasNodes = (
 		change: GraphChange | null;
 		// A drafted change is looked at, not edited.
 		locked: boolean;
+		catalog: WorkflowCatalog;
 	},
 ): StepNode[] => {
 	const placed = layoutSteps(definition);
@@ -43,10 +47,9 @@ export const canvasNodes = (
 		draggable: !options.locked,
 		connectable: !options.locked,
 		data: {
-			title: step.title ?? STEP_KINDS[step.type].label,
-			type: step.type,
+			title: step.title ?? stepKind(step, options.catalog).label,
+			kind: stepKind(step, options.catalog),
 			summary: stepSummary(step),
-			group: STEP_KINDS[step.type].group,
 			ports: stepPorts(step),
 			inside: hasInside(step.type),
 			loop: step.type === "repeat" || step.type === "forEach",

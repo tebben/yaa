@@ -1,6 +1,5 @@
 import * as z from "zod";
 import { type ToolPart, text } from "../agent-tools/yaa-tools.ts";
-import { checkDefinition } from "./validate.ts";
 import { workflowGuide } from "./workflow-guide.ts";
 import type { Workflows } from "./workflows.ts";
 
@@ -22,7 +21,7 @@ export const workflowTools = (
 				inputSchema: z.object({}),
 				annotations: { readOnlyHint: true },
 			},
-			async () => text(workflowGuide()),
+			async () => text(workflowGuide(workflows.catalog())),
 		);
 		server.registerTool(
 			"workflow_validate",
@@ -32,7 +31,7 @@ export const workflowTools = (
 				annotations: { readOnlyHint: true },
 			},
 			async ({ workflow }) => {
-				const { problems } = checkDefinition(workflow);
+				const { problems } = workflows.check(workflow);
 				return text(
 					problems.length === 0
 						? "The workflow is valid."
@@ -48,7 +47,7 @@ export const workflowTools = (
 				inputSchema: z.object({ workflow: z.record(z.string(), z.unknown()) }),
 			},
 			async ({ workflow }) => {
-				const { definition, problems } = checkDefinition(workflow);
+				const { definition, problems } = workflows.check(workflow);
 				if (definition === null || problems.length > 0) {
 					throw new Error(problems.map(({ message }) => message).join("; "));
 				}

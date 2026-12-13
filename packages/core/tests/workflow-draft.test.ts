@@ -29,6 +29,7 @@ describe("workflow drafts", () => {
 				sent = facts;
 				return JSON.stringify({ ...workflow, id: "renamed", name: "Hey" });
 			},
+			{ steps: [], events: [], views: [] },
 			replyWorkflow(JSON.stringify(workflow)),
 			"Call it Hey",
 		);

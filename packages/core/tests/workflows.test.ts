@@ -19,6 +19,10 @@ import {
 } from "@yaa/core/workflows";
 import { describe, expect, it } from "vitest";
 
+// No plugin is loaded.
+const check = (data: unknown) =>
+	checkDefinition(data, { steps: [], events: [], views: [] });
+
 const context = {
 	inputs: {
 		issue: { key: "PROJ-1", title: "Snap", description: "Do it\n\nnow" },
@@ -161,12 +165,12 @@ describe("conditions", () => {
 describe("validation", () => {
 	it("passes the built-in templates", () => {
 		for (const template of TEMPLATES) {
-			expect(checkDefinition(template).problems).toEqual([]);
+			expect(check(template).problems).toEqual([]);
 		}
 	});
 
 	it("finds cycles, unreachable steps, wrong ports, unknown paths and agents", () => {
-		const { problems } = checkDefinition({
+		const { problems } = check({
 			id: "bad",
 			name: "Bad",
 			start: "a",
@@ -195,7 +199,7 @@ describe("validation", () => {
 	});
 
 	it("checks the flow steps' settings, retries and timeouts", () => {
-		const { problems } = checkDefinition({
+		const { problems } = check({
 			id: "flow",
 			name: "Flow",
 			start: "pick",
@@ -240,7 +244,7 @@ describe("validation", () => {
 	});
 
 	it("names the step of a setting that does not parse", () => {
-		const { definition, problems } = checkDefinition({
+		const { definition, problems } = check({
 			id: "x",
 			name: "X",
 			start: "a",

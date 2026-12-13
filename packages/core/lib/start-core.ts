@@ -103,6 +103,7 @@ import {
 import { createUsageStore } from "./storage/usage-store.ts";
 import { createViewStore } from "./storage/view-store.ts";
 import { createWorkflowArmingStore } from "./storage/workflow-arming-store.ts";
+import { createWorkflowOffStore } from "./storage/workflow-off-store.ts";
 import { createWorkflowRunStore } from "./storage/workflow-run-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
 import { createUpdates } from "./updates/updates.ts";
@@ -639,6 +640,26 @@ export const startCore = ({
 			"connector.call": ({ connector, method, params }) =>
 				connectors.rawCall(connector, method, params),
 			...pluginKb.handlers,
+			"events.publish": ({ plugin, name, project, data }) => {
+				if (!plugins.publishes(plugin, name)) {
+					throw new Error(
+						`Plugin ${plugin} does not declare the event ${name} in workflowEvents`,
+					);
+				}
+				if (
+					project !== null &&
+					!projects.list().some(({ id }) => id === project)
+				) {
+					throw new Error(`There is no project ${project}`);
+				}
+				bus.publish({ type: "plugin", plugin, name, project, data });
+				return {};
+			},
+			// Steps run only once workflows exist.
+			"workflow.step.log": ({ call, text }) => {
+				workflows.stepLog(call, text);
+				return {};
+			},
 			...createHostRequests((host) => {
 				if (!projects.list().some((project) => project.ssh?.host === host)) {
 					throw new Error(`No project is on ${host}`);
@@ -817,6 +838,7 @@ export const startCore = ({
 	const workflowHost = createWorkflowHost({ connectors });
 	const workflows = createWorkflows({
 		store: createWorkflowRunStore(db),
+		off: createWorkflowOffStore(db),
 		appDir: join(dataDir, "workflows"),
 		appFiles: localMachine.files,
 		filesAt,
@@ -906,6 +928,21 @@ export const startCore = ({
 			notify: (worktree, title, body) =>
 				notifier.message(worktree, title, body),
 			fetch: (url, init) => fetch(url, init),
+			plugins: {
+				catalog: () => plugins.workflowCatalog(),
+				templates: () => plugins.workflowTemplates(),
+				run: (params) => plugins.runWorkflowStep(params),
+				cancel: (call) => {
+					plugins
+						.cancelWorkflowStep(call)
+						.catch((error: unknown) =>
+							log.warn(
+								"a plugin step could not be cancelled",
+								errorData(error),
+							),
+						);
+				},
+			},
 		},
 		events: bus,
 		usage: (chats, since, until) => usage.chats(chats, since, until),
@@ -925,6 +962,8 @@ export const startCore = ({
 		log,
 	});
 	process.on("exit", workflows.shutdown);
+	// Plugin step types and events change what a workflow file may hold.
+	plugins.onManifestsChanged(() => server.emit("workflows.changed", {}));
 	const triggers = createTriggers({
 		workflows,
 		store: createWorkflowArmingStore(db),
