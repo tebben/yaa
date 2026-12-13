@@ -21,7 +21,7 @@ packages/
   ui/             design tokens and Bits UI wrappers
 plugins/          built-in plugins, one folder each; GitHub, Jira and PR plugins arrive in M4
 docs/             architecture notes and rules
-AGENTS.md  README.md
+AGENTS.md  CONTRIBUTING.md  README.md
 ```
 
 ### Deep modules
@@ -65,15 +65,16 @@ worktree-switcher/
 
 The repo's `setup-svelte-structure` skill produced `docs/rules/svelte.md`, `lint:svelte-size` and dependency-cruiser rules. It proves the boundary checks with deliberate violations; the Svelte rules list what the checks enforce.
 
-## README, AGENTS.md and rules
+## README, CONTRIBUTING.md, AGENTS.md and rules
 
 Lands in: before M0 (repo foundation).
 
-Three kinds of file, each with one job and no overlap.
+Four kinds of file, each with one job and no overlap.
 
 | File | Audience | Holds | Limit |
 | --- | --- | --- | --- |
-| `README.md` | people | what it is, requirements, run in dev, build and package for Linux, where the docs are, plugin quick start, license | about 60 lines |
+| `README.md` | people | what it is, a screenshot, one line per feature that ships on main, install, status, where to read next, licence | about 60 lines |
+| `CONTRIBUTING.md` | people | build from source, run in dev, the checks, the pre-push hook, package for Linux, where the docs are | one screen |
 | `AGENTS.md` | agents | commands, architecture pointers, the rules agents break, links to rules | under 100 lines |
 | `docs/rules/*.md` | agents and people | one topic per file, imperative and specific | one screen each |
 
