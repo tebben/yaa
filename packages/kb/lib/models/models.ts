@@ -3,10 +3,10 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Block, ModelState } from "@yaa/contracts/kb";
 import {
-	DESCRIPTION_SCHEMA,
 	type Description,
 	describePrompt,
 	description,
+	descriptionSchema,
 } from "../enrich.ts";
 import { ocrBlocks } from "../ocr.ts";
 import { toInt8 } from "../vectors.ts";
@@ -46,7 +46,11 @@ export type PageReader = {
 export type Describer = {
 	model: string;
 	name: string;
-	describe(blocks: readonly Block[]): Promise<Description>;
+	// Tags are picked from the vocabulary only.
+	describe(
+		blocks: readonly Block[],
+		vocabulary: readonly string[],
+	): Promise<Description>;
 };
 
 export type Models = {
@@ -56,12 +60,17 @@ export type Models = {
 	remove(id: string): Promise<void>;
 	// The embedding model, once it is downloaded.
 	embedder(): Embedder | undefined;
-	// The OCR model, once it is downloaded.
-	reader(): PageReader | undefined;
-	// The summary model, once it is downloaded.
-	describer(): Describer | undefined;
+	// The OCR model a space's choice names, if it is downloaded: "default"
+	// for the first one that is, "off" for none, or a model's id.
+	reader(choice: string): PageReader | undefined;
+	// The summary model a space's choice names, the same way.
+	describer(choice: string): Describer | undefined;
 	close(): void;
 };
+
+// Whether a space's engine choice names this model.
+const chosen = (model: ModelSpec, choice: string) =>
+	choice === "default" || choice === model.id;
 
 // How long a model stays loaded without a request.
 const IDLE_MS = 5 * 60_000;
@@ -236,9 +245,10 @@ export const createModels = ({
 				},
 			};
 		},
-		reader() {
+		reader(choice) {
 			const spec = offered.find(
-				(model): model is OcrModel => model.purpose === "ocr" && ready(model),
+				(model): model is OcrModel =>
+					model.purpose === "ocr" && chosen(model, choice) && ready(model),
 			);
 			if (spec === undefined) return undefined;
 			const server = serve(entry(spec.id));
@@ -249,19 +259,23 @@ export const createModels = ({
 					ocrBlocks(spec.output, await server.read(png, spec.prompt)),
 			};
 		},
-		describer() {
+		describer(choice) {
 			const spec = offered.find(
-				(model): model is TextModel => model.purpose === "text" && ready(model),
+				(model): model is TextModel =>
+					model.purpose === "text" && chosen(model, choice) && ready(model),
 			);
 			if (spec === undefined) return undefined;
 			const server = serve(entry(spec.id));
 			return {
 				model: spec.id,
 				name: spec.name,
-				describe: async (blocks) =>
+				describe: async (blocks, vocabulary) =>
 					description.parse(
 						JSON.parse(
-							await server.write(describePrompt(blocks), DESCRIPTION_SCHEMA),
+							await server.write(
+								describePrompt(blocks, vocabulary),
+								descriptionSchema(vocabulary),
+							),
 						),
 					),
 			};

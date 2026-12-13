@@ -53,6 +53,10 @@ export const serveKnowledgeBase = (port: Port) => {
 				opened().grant(`${PROJECT}${project}`, space, granted);
 				return {};
 			},
+			"kb.space.update": ({ space, ...settings }) => {
+				opened().updateSpace(space, settings);
+				return {};
+			},
 			"kb.granted": ({ project }) => ({
 				spaces: opened().granted(`${PROJECT}${project}`),
 			}),

@@ -10,6 +10,7 @@ import type {
 	ModelState,
 	SearchResult,
 	Space,
+	SpacePatch,
 } from "@yaa/contracts/kb";
 import type { Project } from "@yaa/contracts/projects";
 import type { SectionContext } from "@yaa/plugin-api/ui";
@@ -297,6 +298,8 @@ export const createKnowledge = (section: SectionContext) => {
 			attempt(() => kb.request("kb.source.remove", { id })),
 		syncSource: (id: number) =>
 			attempt(() => kb.request("kb.source.sync", { id })),
+		updateSpace: (space: string, patch: SpacePatch) =>
+			attempt(() => kb.request("kb.space.update", { space, ...patch })),
 		grant: (space: string, project: string, granted: boolean) =>
 			attempt(async () => {
 				await kb.request("kb.grant", { space, project, granted });

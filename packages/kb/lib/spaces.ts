@@ -1,5 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
-import { type Space, spaceKind, spacePrivacy } from "@yaa/contracts/kb";
+import {
+	type Space,
+	type SpacePatch,
+	type SpaceSettings,
+	spaceKind,
+	spacePrivacy,
+} from "@yaa/contracts/kb";
 import * as z from "zod";
 
 const spaceRow = z.object({
@@ -9,7 +15,30 @@ const spaceRow = z.object({
 	privacy: spacePrivacy,
 	documents: z.number(),
 	facts: z.number(),
+	ocr: z.string(),
+	summary: z.string(),
+	vocabulary: z.string(),
 });
+
+const settingsRow = spaceRow.pick({
+	ocr: true,
+	summary: true,
+	vocabulary: true,
+});
+
+const toSettings = (row: z.infer<typeof settingsRow>): SpaceSettings => ({
+	ocr: row.ocr,
+	summary: row.summary,
+	vocabulary: z.array(z.string()).parse(JSON.parse(row.vocabulary)),
+});
+
+const readSettings = (db: DatabaseSync, id: string): SpaceSettings => {
+	const raw = db
+		.prepare("SELECT ocr, summary, vocabulary FROM spaces WHERE id = ?")
+		.get(id);
+	if (raw === undefined) throw new Error(`No space ${id}`);
+	return toSettings(settingsRow.parse(raw));
+};
 
 export type SpaceSpec = Pick<Space, "id" | "kind" | "name" | "privacy">;
 
@@ -19,14 +48,32 @@ export const createSpaces = (db: DatabaseSync) => ({
 	list(): Space[] {
 		return db
 			.prepare(
-				`SELECT s.id, s.kind, s.name, s.privacy,
+				`SELECT s.id, s.kind, s.name, s.privacy, s.ocr, s.summary, s.vocabulary,
 				(SELECT count(*) FROM documents d WHERE d.space = s.id) AS documents,
 				(SELECT count(*) FROM facts f WHERE f.space = s.id AND f.status = 'active') AS facts
 				FROM spaces s
 				ORDER BY CASE s.kind WHEN 'personal' THEN 0 WHEN 'work' THEN 1 ELSE 2 END, s.name`,
 			)
 			.all()
-			.map((raw) => spaceRow.parse(raw));
+			.map((raw) => {
+				const row = spaceRow.parse(raw);
+				return {
+					id: row.id,
+					kind: row.kind,
+					name: row.name,
+					privacy: row.privacy,
+					documents: row.documents,
+					facts: row.facts,
+					settings: toSettings(row),
+				};
+			});
+	},
+	settings: (id: string) => readSettings(db, id),
+	update(id: string, settings: SpacePatch) {
+		const next = { ...readSettings(db, id), ...settings };
+		db.prepare(
+			"UPDATE spaces SET ocr = ?, summary = ?, vocabulary = ? WHERE id = ?",
+		).run(next.ocr, next.summary, JSON.stringify(next.vocabulary), id);
 	},
 	// Adds the spaces missing, and renames those whose name changed; the
 	// privacy the user set is kept.

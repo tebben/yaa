@@ -16,9 +16,10 @@ import Page from "./Page.svelte";
 import PasteForm from "./PasteForm.svelte";
 import SpaceAccess from "./SpaceAccess.svelte";
 import SpaceFolders from "./SpaceFolders.svelte";
+import SpaceProcessing from "./SpaceProcessing.svelte";
 
-// A space: who reads it, the folders that feed it and its documents, with
-// ways to add more. Files dropped anywhere on it are added to it.
+// A space: who reads it, the folders that feed it, what processes its
+// documents and its documents, with ways to add more. Files dropped anywhere on it are added to it.
 let { knowledge, space }: { knowledge: Knowledge; space: string } = $props();
 
 const info = $derived(knowledge.spaces.find((s) => s.id === space));
@@ -81,6 +82,11 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 			<SpaceAccess {knowledge} space={info} />
 		{/if}
 		<SpaceFolders {knowledge} {space} />
+		{#if info !== undefined}
+			{#key info.id}
+				<SpaceProcessing {knowledge} space={info} />
+			{/key}
+		{/if}
 		<Group title="Documents" detail={knowledge.total.toLocaleString("en")}>
 			<DocumentTable
 				documents={knowledge.documents}

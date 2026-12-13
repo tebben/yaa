@@ -9,6 +9,24 @@ export const spaceKind = z.enum(["personal", "work", "project"]);
 // local models, never by a cloud agent; `agents` also by agents.
 export const spacePrivacy = z.enum(["local", "agents"]);
 
+// What reads a space's scans or summarises its documents: "default", the
+// model of that purpose that is downloaded; "off"; or a model's id.
+export const engineChoice = z.string().min(1);
+
+export const spaceSettings = z.object({
+	ocr: engineChoice,
+	summary: engineChoice,
+	// The tags its documents may get from enrichment.
+	vocabulary: z.array(z.string()),
+});
+
+// What the user changes of a space's settings.
+export const spacePatch = z.object({
+	ocr: engineChoice.exactOptional(),
+	summary: engineChoice.exactOptional(),
+	vocabulary: z.array(z.string()).exactOptional(),
+});
+
 export const space = z.object({
 	// "personal", "work", or "project:<project id>".
 	id: z.string(),
@@ -17,6 +35,7 @@ export const space = z.object({
 	privacy: spacePrivacy,
 	documents: z.number().int(),
 	facts: z.number().int(),
+	settings: spaceSettings,
 });
 
 export const documentKind = z.enum([
@@ -226,6 +245,8 @@ export const kbChange = z.object({
 export type SpaceKind = z.infer<typeof spaceKind>;
 export type SpacePrivacy = z.infer<typeof spacePrivacy>;
 export type Space = z.infer<typeof space>;
+export type SpaceSettings = z.infer<typeof spaceSettings>;
+export type SpacePatch = z.infer<typeof spacePatch>;
 export type DocumentKind = z.infer<typeof documentKind>;
 export type KbDocument = z.infer<typeof kbDocument>;
 export type BlockType = z.infer<typeof blockType>;

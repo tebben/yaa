@@ -201,24 +201,51 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 		},
 		// What enrichment found. The rules' title is taken over the file's name
 		// or an earlier enrichment's, a summary model's over any but the
-		// user's; a date only when the document has none.
-		// `model` is the summary model that took part, if one did.
+		// user's; a date only when the document has none; tags join those it
+		// has. `model` is the summary model that took part, if one did.
 		setEnriched(id: number, found: Enrichment, model: string | null) {
+			const current = get(id);
+			if (current === undefined) throw new Error(`No document ${id}`);
+			const tags = [...new Set([...current.tags, ...found.tags])];
 			db.prepare(
 				`UPDATE documents SET
 				title_by = CASE WHEN ?1 IS NOT NULL AND (title_by IN ('name', 'enrich') OR (?5 IS NOT NULL AND title_by = 'file')) THEN 'enrich' ELSE title_by END,
 				title = CASE WHEN title_by IN ('name', 'enrich') OR (?5 IS NOT NULL AND title_by = 'file') THEN coalesce(?1, title) ELSE title END,
-				summary = ?2, language = ?3, date = coalesce(date, ?4), described_by = ?5
-				WHERE id = ?6`,
-			).run(found.title, found.summary, found.language, found.date, model, id);
+				summary = ?2, language = ?3, date = coalesce(date, ?4), described_by = ?5,
+				tags = ?7 WHERE id = ?6`,
+			).run(
+				found.title,
+				found.summary,
+				found.language,
+				found.date,
+				model,
+				id,
+				JSON.stringify(tags),
+			);
 		},
-		// Documents this summary model has not described yet.
-		undescribed(model: string): number[] {
+		// Adds tags to those the document has.
+		addTags(id: number, tags: readonly string[]) {
+			const current = get(id);
+			if (current === undefined) throw new Error(`No document ${id}`);
+			db.prepare("UPDATE documents SET tags = ? WHERE id = ?").run(
+				JSON.stringify([...new Set([...current.tags, ...tags])]),
+				id,
+			);
+		},
+		// The ids of a space's documents.
+		inSpace(space: string): number[] {
+			return db
+				.prepare("SELECT id FROM documents WHERE space = ? ORDER BY id")
+				.all(space)
+				.map((raw) => idRow.parse(raw).id);
+		},
+		// A space's documents this summary model has not described yet.
+		undescribed(model: string, space: string): number[] {
 			return db
 				.prepare(
-					"SELECT id FROM documents WHERE described_by IS NOT ? ORDER BY id",
+					"SELECT id FROM documents WHERE space = ? AND described_by IS NOT ? ORDER BY id",
 				)
-				.all(model)
+				.all(space, model)
 				.map((raw) => idRow.parse(raw).id);
 		},
 		// The pages that wait for OCR.
@@ -228,11 +255,13 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			);
 			return pageList.parse(JSON.parse(row.ocr_pages));
 		},
-		// Documents with pages that wait for OCR.
-		waitingOcr(): number[] {
+		// A space's documents with pages that wait for OCR.
+		waitingOcr(space: string): number[] {
 			return db
-				.prepare("SELECT id FROM documents WHERE ocr_pages != '[]'")
-				.all()
+				.prepare(
+					"SELECT id FROM documents WHERE space = ? AND ocr_pages != '[]'",
+				)
+				.all(space)
 				.map((raw) => idRow.parse(raw).id);
 		},
 		// What OCR read on a page: its blocks join the document's in page

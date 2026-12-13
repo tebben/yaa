@@ -227,6 +227,30 @@ const MODEL_COPY = {
 	},
 } satisfies Record<ModelState["purpose"], unknown>;
 
+// A space's choices for what reads its scans or summarises it: the default,
+// which names the downloaded model it stands for, off, and each downloaded
+// model by name.
+export const engineOptions = (
+	models: readonly ModelState[],
+	purpose: "ocr" | "text",
+) => {
+	const ready = models.filter(
+		(model) => model.purpose === purpose && model.state === "ready",
+	);
+	const first = ready[0];
+	return [
+		{
+			value: "default",
+			label:
+				first === undefined
+					? "Default: none downloaded"
+					: `Default: ${first.name}`,
+		},
+		{ value: "off", label: purpose === "ocr" ? "Off" : "Off: rules only" },
+		...ready.map((model) => ({ value: model.id, label: model.name })),
+	];
+};
+
 export const modelCopy = (purpose: ModelState["purpose"]) =>
 	MODEL_COPY[purpose];
 
