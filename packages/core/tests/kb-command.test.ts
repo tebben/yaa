@@ -8,6 +8,7 @@ describe("kbCommandScript", () => {
 			script: "/home/me/.config/yaa/bin/yaa-kb.js",
 			dataDir: "/home/me/.config/yaa",
 			app: ["/home/me/yaa.AppImage"],
+			platform: "linux",
 		});
 		expect(script.split("\n")).toEqual([
 			"#!/bin/sh",
@@ -27,7 +28,29 @@ describe("kbCommandScript", () => {
 				script: "/s.js",
 				dataDir: "/d",
 				app: ["/opt/it's/yaa"],
+				platform: "linux",
 			}),
 		).toContain(`exec '/opt/it'\\''s/yaa' '/s.js'`);
+	});
+
+	it("is a batch file on Windows, its values escaped for cmd", () => {
+		const script = kbCommandScript({
+			program: "C:\\Users\\a&b\\yaa\\yaa.exe",
+			script: "C:\\Users\\a&b\\yaa-kb.js",
+			dataDir: "C:\\Users\\a&b\\AppData\\Roaming\\yaa",
+			app: ["C:\\Users\\a&b\\yaa\\yaa.exe"],
+			platform: "win32",
+		});
+		expect(script.split("\r\n")).toEqual([
+			"@echo off",
+			"rem yaa-kb: yaa's knowledge base from the command line. Written by yaa;",
+			"rem installing it again from yaa replaces it.",
+			"setlocal",
+			"set YAA_DATA_DIR=C:\\Users\\a^&b\\AppData\\Roaming\\yaa",
+			'set YAA_APP=["C:\\\\Users\\\\a^&b\\\\yaa\\\\yaa.exe"]',
+			"set ELECTRON_RUN_AS_NODE=1",
+			'"C:\\Users\\a&b\\yaa\\yaa.exe" "C:\\Users\\a&b\\yaa-kb.js" %*',
+			"",
+		]);
 	});
 });

@@ -70,7 +70,9 @@ type TerminalsOptions = {
 	worktree(id: string): Worktree;
 	log: Logger;
 	// The machine a worktree's folder is on.
-	machineAt(dir: string): Pick<Machine, "pty" | "shell" | "files">;
+	machineAt(
+		dir: string,
+	): Pick<Machine, "pty" | "shell" | "files" | "commandLine">;
 	newId?: () => string;
 };
 
@@ -241,10 +243,11 @@ export const createTerminals = ({
 			})),
 		task(of, title) {
 			const { path, index } = worktree(of);
-			const { pty: spawn, shell } = machineAt(path);
+			const { pty: spawn, shell, commandLine } = machineAt(path);
 			const id = newId();
 			const taskPty = createTaskPty({
 				spawn,
+				commandLine,
 				cwd: path,
 				env: shellEnv(index),
 				...TASK_SIZE,

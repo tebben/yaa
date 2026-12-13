@@ -969,8 +969,10 @@ export const startCore = ({
 				name: (bot) => bots.name(bot),
 			},
 			shell: (dir, command) => {
-				const machine = machineAt(dir);
-				return machine.start(machine.shell, ["-lc", command], { cwd: dir });
+				const { program, args } = machineAt(dir).commandLine(command, {
+					login: true,
+				});
+				return machineAt(dir).start(program, args, { cwd: dir });
 			},
 			notify: (worktree, title, body) =>
 				notifier.message(worktree, title, body),

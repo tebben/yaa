@@ -74,6 +74,9 @@ export type SpawnPty = (
 	},
 ) => Pty;
 
+// A program and its arguments.
+export type CommandLine = { program: string; args: string[] };
+
 export type TreeWatcher = { close(): void };
 
 export type TreeWatcherOptions = {
@@ -139,9 +142,15 @@ export type Machine = {
 	// Starts a program in a pseudo-terminal; rejects by throwing when it
 	// cannot run.
 	pty: SpawnPty;
-	// The user's shell and home folder there.
+	// The user's shell, which terminals run, and home folder there.
 	shell: string;
 	home: string;
+	// What runs a command line in a POSIX shell: setup and teardown steps,
+	// tasks and workflow steps, so that one written for one system runs on
+	// another. A login shell, the user's own where it is POSIX, reads the
+	// startup files a terminal would. Throws when the machine has no such
+	// shell.
+	commandLine(command: string, options: { login: boolean }): CommandLine;
 	// Reports changes to the files of a checkout that git does not ignore,
 	// and to what git says of them, until closed. On an SSH host that is not
 	// connected it watches from the next connection on, and reports a change

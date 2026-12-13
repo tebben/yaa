@@ -1,6 +1,7 @@
 import { accessSync, constants, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
+import { programNames } from "@yaa/contracts/program-names";
 import type { Machine } from "./machine.ts";
 import { createSshMachine, type SshMachine } from "./ssh-machine.ts";
 
@@ -42,10 +43,11 @@ const runnable = (path: string) => {
 };
 
 const findSsh = (env: NodeJS.ProcessEnv) => {
+	const names = programNames("ssh", process.platform, env["PATHEXT"]);
 	const found = (env["PATH"] ?? "")
 		.split(delimiter)
 		.filter((folder) => isAbsolute(folder))
-		.map((folder) => join(folder, "ssh"))
+		.flatMap((folder) => names.map((name) => join(folder, name)))
 		.find(runnable);
 	if (found === undefined) throw new Error("ssh is not installed");
 	return found;

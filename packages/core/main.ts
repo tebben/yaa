@@ -145,7 +145,10 @@ const notifyWithoutApp = (notification: Notification) => {
 		notification.body ?? "",
 	);
 	if (command === undefined) return;
-	const shown = spawn(command.program, command.args, { stdio: "ignore" });
+	const shown = spawn(command.program, command.args, {
+		stdio: "ignore",
+		windowsHide: true,
+	});
 	shown.on("error", () => undefined);
 };
 

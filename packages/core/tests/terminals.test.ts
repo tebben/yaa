@@ -107,6 +107,7 @@ const setup = async () => {
 				pty: spawn,
 				shell: "/bin/sh",
 				files: localMachine.files,
+				commandLine: localMachine.commandLine,
 			}),
 		});
 	const terminals = open();

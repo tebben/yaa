@@ -54,10 +54,11 @@ export const spawnLocalPty: SpawnPty = ({
 		kill: () => child.kill(),
 		// A program in a pseudo-terminal leads a process group of its own, but
 		// not at once: just after spawn the group may not be there yet, so the
-		// program is signalled by itself too.
+		// program is signalled by itself too. Windows has no signals: there the
+		// program and what it started end at once.
 		signal(name) {
 			signalGroup(child.pid, name);
-			child.kill(name);
+			if (process.platform !== "win32") child.kill(name);
 		},
 		onData: (listener) => {
 			child.onData((data) => {

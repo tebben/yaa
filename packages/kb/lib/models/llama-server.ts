@@ -97,6 +97,8 @@ export const createLlamaServer = ({
 				"--no-webui",
 			],
 			{
+				// Without a console window of its own on Windows.
+				windowsHide: true,
 				stdio: ["ignore", "ignore", "pipe"],
 				// The Linux builds look for their libraries beside the program.
 				env: {

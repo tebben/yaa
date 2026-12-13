@@ -50,8 +50,15 @@ const npmCi = (cwd: string) =>
 		const child = spawn(
 			"npm",
 			["ci", "--omit=optional", "--ignore-scripts", "--no-audit", "--no-fund"],
-			// stdout carries the agent protocol, so npm writes to stderr.
-			{ cwd, stdio: ["ignore", process.stderr, process.stderr] },
+			{
+				cwd,
+				// stdout carries the agent protocol, so npm writes to stderr.
+				stdio: ["ignore", process.stderr, process.stderr],
+				// npm is a batch file on Windows, which only cmd runs; the
+				// arguments are fixed, so cmd reads nothing it should not.
+				shell: process.platform === "win32",
+				windowsHide: true,
+			},
 		);
 		child.on("error", (error) => {
 			reject(

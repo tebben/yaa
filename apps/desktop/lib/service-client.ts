@@ -52,6 +52,7 @@ export const ensureService = async ({
 				[SERVICE_START]: JSON.stringify(start),
 			},
 			detached: !dev,
+			windowsHide: true,
 			stdio: dev ? "inherit" : "ignore",
 		},
 	);

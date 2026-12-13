@@ -16,6 +16,7 @@ const untar = (archive: string, into: string) =>
 	new Promise<void>((resolve, reject) => {
 		// bsdtar, which Windows ships as tar.exe, reads zip too.
 		const tar = spawn("tar", ["-xf", archive, "-C", into], {
+			windowsHide: true,
 			stdio: ["ignore", "ignore", "pipe"],
 		});
 		let errors = "";

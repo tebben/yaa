@@ -47,8 +47,11 @@ export const checkTypes = async (
 			filter: (source) => !["node_modules", "dist"].includes(basename(source)),
 		});
 		const own = join(dir, "node_modules");
-		if (existsSync(own)) await symlink(own, join(copy, "node_modules"));
-		await symlink(modulesDir, join(workspace, "node_modules"));
+		// Junctions on Windows, which, unlike its links, need no privilege.
+		if (existsSync(own)) {
+			await symlink(own, join(copy, "node_modules"), "junction");
+		}
+		await symlink(modulesDir, join(workspace, "node_modules"), "junction");
 		const config = join(workspace, "tsconfig.json");
 		await writeFile(config, JSON.stringify(tsconfig));
 		const { command, args, env } = nodeLaunch(
@@ -67,6 +70,7 @@ export const checkTypes = async (
 					env: { ...process.env, ...env },
 					timeout: TIMEOUT_MS,
 					maxBuffer: 16 * 1024 * 1024,
+					windowsHide: true,
 				},
 				(error, stdout, stderr) => {
 					// It exits with 1 when it finds errors. What it says on stderr
