@@ -551,6 +551,7 @@ export const createPlugins = ({
 					const next = createSectionContext({
 						core,
 						workflows,
+						providers,
 						settings,
 						connectors,
 						commands: viewCommands,

@@ -1,6 +1,6 @@
-# 0018 Core transport: utilityProcess and MessagePort, no WebSocket
+# 0018 Core transport: a headless core on a user-only socket, a MessagePort per page
 
-Status: decided, 2026-11-26. M0 spike, branch `spike/transport` (code in `spikes/transport/`, kept for reference, not merged).
+Status: decided, 2026-11-26. M0 spike, branch `spike/transport` (code in `spikes/transport/`, kept for reference, not merged). Changed 2026-12-13 for K4: the core became a headless user service (Decision below).
 
 Context: the renderer and plugin host need a fast core channel inaccessible to other local processes and web pages, surviving page reloads and core crashes (`docs/spec/00-overview.md`). The spike forked core as an Electron `utilityProcess`, opened a hardened window (context isolation, sandbox, CSP) and compared five transports: a page `MessagePort`, that port with JSON strings, a preload port via `contextBridge`, `ipcRenderer` relayed through main, and a core WebSocket with token and `Origin` checks.
 
@@ -30,16 +30,21 @@ Versions: Electron 45.5.0 (Node 24.22.3 inside), `ws` 8.23.0, Linux on Wayland. 
 
 ## Decision
 
-- The core runs as an Electron `utilityProcess` forked by main. Every page load gets its own `MessagePort` to the core, created by main on the preload's request and passed into the page. The page's typed client from `contracts` talks over that port. The preload does nothing else.
+K4 needs bots, source syncs and workflow triggers to go on while yaa's window is closed, and the `yaa-kb` CLI and MCP server to reach the knowledge base through core, the only door that checks grants (`16-knowledge-base.md`). The user chose a headless core over keeping Electron running without a window.
+
+- The core is a user service: Electron's binary run as Node (`ELECTRON_RUN_AS_NODE`), the runtime a `utilityProcess` gets. The app starts it detached when none runs; it can start at login. It listens on a Unix socket in a `0700` folder under `XDG_RUNTIME_DIR` or the temp folder (a named pipe on Windows), and writes the socket, a random token and its pid to `service.json` (mode `0600`) in the data folder. A connection's first line carries the token, compared in constant time, and a role (`app`, `window`, `kb`, `mcp`). Messages are JSON lines. Still no network port and no WebSocket.
+- Every page load gets its own `MessagePort`, created by main on the preload's request and passed into the page. Main relays it to its own `window` connection on the socket. The page's typed client from `contracts` talks over that port.
+- The core forks the plugin host and the knowledge base as Node children over Node IPC (`fromIpc` in `contracts`), which the spike measured faster than a brokered port (11 µs against 15 µs median). The preload does nothing else.
 - Messages are plain objects sent by structured clone, validated by the core with the Zod schemas; no JSON encoding on top. Terminal output goes as strings or copied `ArrayBuffer`s.
 - No WebSocket and no network port. Dev mode loads the Vite dev server in the Electron window with the same preload (`0015-plugin-ui-loading.md`), and a second window gets its own port, so nothing needs one. A plain browser tab cannot reach the core. If one is ever needed, the checks above (loopback, per-launch token, `Origin`) are the minimum, in a new decision.
-- Rejected: the relay through main, which is slower and stalls whenever main is busy; keeping the port in the preload, which costs 20 % on event streams and buys nothing, since any page script could call the bridge as well.
-- The plugin host is a second `utilityProcess`. Main forks it when the core asks and brokers a port between them; the core's supervisor decides when to start and restart it, main only carries it out. This keeps Electron's `runAsNode` fuse available to turn off, which forking the host as Electron-as-Node would need.
-- Main forks a new core when it exits and hands every open page a new port.
+- Accepted cost: the relay through main and JSON encoding put main back in the data path, which the spike measured at 55 µs a round trip against 20 µs, stalling while main is busy. Main now holds no business logic and no windows' state, so it is rarely busy; a page's events are coalesced per frame either way. Not measured yet: the socket relay's throughput on a 200k-event burst.
+- Electron's `runAsNode` fuse stays on, since the core, the plugin host and the knowledge base all run as Electron-as-Node.
+- Main reconnects when the core's connection drops, starting a core again within the crash budget, and hands every open page a new port.
+- Rejected: keeping the port in the preload, which costs 20 % on event streams and buys nothing, since any page script could call the bridge as well. The core as a `utilityProcess` forked by main (the choice until K4): it dies with main, so nothing runs while the window is closed. Electron kept running without a window: it holds a Chromium process all day and still cannot start at login without the app. A relay in a utility process to keep main off the data path: one more process for a cost not shown to matter.
 
 ## Consequences for M1
 
-- `apps/desktop` main: fork the core and, on the core's request, the plugin host; broker ports; restart the core on exit. No business logic.
+- `apps/desktop` main: start or connect to the core, relay page ports, restart the core when its connection drops. No business logic.
 - The protocol client and server in `contracts` work over a port-like interface (`postMessage` plus a message listener), so the same code runs in the page, the core and the plugin host.
 - The core coalesces high-frequency events (chat deltas, terminal output) per frame-sized window instead of one message per token or read, and flow control lives in the protocol.
 - The core rebuilds its state from SQLite after a restart; pages treat port `close` as "core restarting" and resubscribe on the new port.

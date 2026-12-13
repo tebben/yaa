@@ -2,12 +2,13 @@
 import { Lock } from "@lucide/svelte";
 import type { Space } from "@yaa/contracts/kb";
 import { Switch } from "@yaa/ui";
+import { readerNote } from "../format.ts";
 import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 
-// Who reads a space: whether agents may at all, then for Work and plugins'
-// spaces a switch per project whose agents may; for the others, what their
-// privacy says.
+// Who reads a space: whether agents may at all, then a switch per reader
+// that may be granted it: each project's agents (but in a project's own
+// space, which its agents read), each bot, and yaa-kb's MCP clients.
 let { knowledge, space }: { knowledge: Knowledge; space: Space } = $props();
 </script>
 
@@ -34,26 +35,23 @@ let { knowledge, space }: { knowledge: Knowledge; space: Space } = $props();
 			<Lock size={14} /> Only you and local models read {space.name}. Agents
 			never do.
 		</p>
-	{:else if space.kind === "project"}
-		<p class="row note">
-			The agents of this project's worktrees read it. Other projects never do.
-		</p>
 	{:else}
-		{#each knowledge.projects as project (project.id)}
-			{@const granted = knowledge.grants.includes(project.id)}
+		{#if space.kind === "project"}
+			<p class="row note">
+				The agents of this project's worktrees read it. Other projects never do.
+			</p>
+		{/if}
+		{#each knowledge.readers as reader (reader.principal)}
 			<div class="row">
 				<span class="text">
-					<span class="name">{project.name}</span>
-					<span class="note"
-						>{granted
-							? `Its agents read ${space.name}.`
-							: `Its agents do not read ${space.name}.`}</span
-					>
+					<span class="name">{reader.name}</span>
+					<span class="note">{readerNote(reader, space.name)}</span>
 				</span>
 				<Switch
-					checked={granted}
-					label={`${project.name} may read ${space.name}`}
-					onchange={(on) => void knowledge.grant(space.id, project.id, on)}
+					checked={reader.granted}
+					label={`${reader.name} may read ${space.name}`}
+					onchange={(on) =>
+						void knowledge.grant(space.id, reader.principal, on)}
 				/>
 			</div>
 		{:else}

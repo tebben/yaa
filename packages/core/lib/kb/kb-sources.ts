@@ -5,18 +5,32 @@ import type {
 	SourcePage,
 	SourceTarget,
 } from "@yaa/contracts/kb";
+import {
+	channelRef,
+	messagesProtocol,
+	parseChannelRef,
+} from "@yaa/contracts/messages";
 import type { Project } from "@yaa/contracts/projects";
 import { sourceControlProtocol } from "@yaa/contracts/source-control";
 import type { ConnectorsService } from "../connectors/connectors-service.ts";
 import { projectSpace } from "./knowledge.ts";
-import { changedRequests, issueItem, requestItem } from "./source-items.ts";
+import {
+	changedRequests,
+	issueItem,
+	requestItem,
+	threadItem,
+} from "./source-items.ts";
 
 // Items asked of a connector in one page.
 const PAGE = 25;
 
 type Connectors = Pick<
 	ConnectorsService,
-	"resolveIssueTracker" | "resolveSourceControl" | "call" | "projectAnswers"
+	| "resolveIssueTracker"
+	| "resolveSourceControl"
+	| "call"
+	| "projectAnswers"
+	| "ofCategory"
 >;
 
 const option = (kind: SourceKind, ref: string, name: string) => ({
@@ -120,6 +134,59 @@ export const createKbSources = ({
 		};
 	};
 
+	// A channel's threads changed since the cursor, the connector's own.
+	const messages = async (
+		ref: string,
+		cursor: string | null,
+	): Promise<SourcePage> => {
+		const { connector, channel } = parseChannelRef(ref);
+		const page = messagesProtocol.requests["messages.threads"].result.parse(
+			(
+				await connectors.call({
+					connector,
+					method: "messages.threads",
+					params: { channel, cursor, limit: PAGE, recent: false },
+				})
+			).result,
+		);
+		return {
+			items: page.threads.map(threadItem),
+			cursor: page.cursor,
+			more: page.more,
+		};
+	};
+
+	// The channels of every messages connector that can list them now.
+	const channels = async () => {
+		const found = await Promise.all(
+			connectors.ofCategory("messages").map(async ({ id, title }) => {
+				try {
+					const { channels: listed } = messagesProtocol.requests[
+						"messages.channels"
+					].result.parse(
+						(
+							await connectors.call({
+								connector: id,
+								method: "messages.channels",
+								params: {},
+							})
+						).result,
+					);
+					return listed.map((channel) =>
+						option(
+							"messages",
+							channelRef(id, channel.id),
+							`${title}: ${channel.name}`,
+						),
+					);
+				} catch {
+					return [];
+				}
+			}),
+		);
+		return found.flat();
+	};
+
 	return {
 		fetch(target: SourceTarget, cursor: string | null): Promise<SourcePage> {
 			switch (target.kind) {
@@ -127,6 +194,8 @@ export const createKbSources = ({
 					return issues(target.ref, cursor);
 				case "requests":
 					return requests(target.ref, cursor);
+				case "messages":
+					return messages(target.ref, cursor);
 				case "plugin":
 					return fetchPlugin(target.ref, cursor);
 				case "folder":
@@ -134,8 +203,9 @@ export const createKbSources = ({
 			}
 		},
 		// What a space can follow besides folders: the issues and change
-		// requests of its project, or of every project for another space, and
-		// the sources plugins contribute.
+		// requests of its project, or of every project for another space, the
+		// channels of messages connectors that are signed in, and the sources
+		// plugins contribute.
 		async options(space: string) {
 			const listed = projects().filter(
 				(project) =>
@@ -166,6 +236,7 @@ export const createKbSources = ({
 			);
 			return [
 				...found.flat(),
+				...(await channels()),
 				...contributions().sources.map(({ id, title }) =>
 					option("plugin", id, title),
 				),

@@ -3,7 +3,19 @@ import * as z from "zod";
 // What a connector contributes and reports across core, the plugin host and the
 // renderer (docs/spec/04-connectors.md).
 
-export const connectorCategory = z.enum(["source-control", "issue-tracker"]);
+export const connectorCategory = z.enum([
+	"source-control",
+	"issue-tracker",
+	"messages",
+]);
+
+// A sign-in waiting on the user at the service's page, as Microsoft's
+// device code flow does: the code to enter there, until `expiresAt`.
+export const deviceSignIn = z.object({
+	code: z.string().min(1),
+	url: z.string().min(1),
+	expiresAt: z.number(),
+});
 
 // One host configured in a CLI connector such as `gh` or `glab`.
 export const connectorHost = z.strictObject({
@@ -26,6 +38,7 @@ export const connectorAuthStatus = z.discriminatedUnion("state", [
 		how: z.string().optional(),
 		hosts: z.array(connectorHost).optional(),
 		details: z.record(z.string(), z.string()).optional(),
+		device: deviceSignIn.optional(),
 	}),
 ]);
 
@@ -38,6 +51,7 @@ export const connectorReport = z.discriminatedUnion("state", [
 		how: z.string(),
 		hosts: z.array(connectorHost).optional(),
 		details: z.record(z.string(), z.string()).optional(),
+		device: deviceSignIn.optional(),
 	}),
 	z.object({
 		state: z.literal("connected"),
@@ -135,6 +149,7 @@ export const projectConnectorConfig = z.object({
 });
 
 export type ConnectorCategory = z.infer<typeof connectorCategory>;
+export type DeviceSignIn = z.infer<typeof deviceSignIn>;
 export type ConnectorHost = z.infer<typeof connectorHost>;
 export type ConnectorAuthStatus = z.infer<typeof connectorAuthStatus>;
 export type ConnectorReport = z.infer<typeof connectorReport>;

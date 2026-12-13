@@ -5,6 +5,7 @@ import type {
 } from "@yaa/contracts/workflow-run";
 import type { PickItem, SectionContext } from "@yaa/plugin-api/ui";
 import { createClock, registerCommands } from "@yaa/ui";
+import { BOT_TEMPLATE, blankBot } from "../bots.ts";
 import {
 	ANY_RUN,
 	groupWorkflows,
@@ -13,6 +14,7 @@ import {
 	type RunQuery,
 	withoutBranches,
 } from "../runs.ts";
+import { createBots } from "./bots.svelte.ts";
 import { createEditor, type Editor } from "./editor.svelte.ts";
 import { createRunFeed } from "./runs.svelte.ts";
 import { createTriggerFeed } from "./triggers.svelte.ts";
@@ -22,6 +24,9 @@ export type Place =
 	| { kind: "inbox"; run?: string | undefined }
 	| { kind: "runs"; run?: string | undefined }
 	| { kind: "triggers" }
+	| { kind: "bots" }
+	// A bot's page; a new bot without an id.
+	| { kind: "bot"; id?: string | undefined }
 	| { kind: "workflow"; file: string };
 
 const matches = (item: PickItem, query: string) =>
@@ -34,6 +39,7 @@ const matches = (item: PickItem, query: string) =>
 export const createWorkflowsSection = (section: SectionContext) => {
 	const feed = createRunFeed(section.workflows);
 	const triggers = createTriggerFeed(section.workflows, feed.fail);
+	const bots = createBots(section, feed.fail);
 	const clock = createClock();
 	let place = $state<Place>({ kind: "inbox" });
 	let query = $state<RunQuery>(ANY_RUN);
@@ -72,7 +78,11 @@ export const createWorkflowsSection = (section: SectionContext) => {
 							? "Runs"
 							: place.kind === "triggers"
 								? "Triggers"
-								: (workflow?.name ?? "Workflow"),
+								: place.kind === "bots"
+									? "Bots"
+									: place.kind === "bot"
+										? (bots.bot(place.id)?.name ?? "New bot")
+										: (workflow?.name ?? "Workflow"),
 			},
 		]);
 	});
@@ -175,13 +185,47 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		"workflows.triggers": () => {
 			place = { kind: "triggers" };
 		},
+		"workflows.bots": () => {
+			place = { kind: "bots" };
+		},
+		"workflows.newBot": () => openBot(),
 		"workflows.addTemplate": addTemplate,
 		"workflows.openWorktree": openWorktree,
 	});
 
+	// A bot's page, or a new bot's in the first project.
+	const openBot = (id?: string) => {
+		const bot = bots.bot(id);
+		bots.edit(bot, blankBot(projects[0]?.id ?? ""));
+		place = { kind: "bot", id: bot?.id };
+	};
+
 	return {
 		feed,
 		triggers,
+		bots,
+		openBot,
+		// After a save, the page is the saved bot's.
+		async saveBot() {
+			const id = await bots.save();
+			if (id !== undefined) place = { kind: "bot", id };
+		},
+		revertBot() {
+			bots.revert(blankBot(projects[0]?.id ?? ""));
+		},
+		async removeBot(id: string) {
+			await bots.remove(id);
+			place = { kind: "bots" };
+		},
+		// Adds Answer as a bot to the project and picks it for the bot.
+		async addBotWorkflow(project: string) {
+			try {
+				await bots.addWorkflow(project);
+				bots.change({ workflow: { scope: "project", id: BOT_TEMPLATE } });
+			} catch (reason) {
+				feed.fail(reason);
+			}
+		},
 		get now() {
 			return clock.now;
 		},
@@ -260,6 +304,7 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		dispose() {
 			feed.dispose();
 			triggers.dispose();
+			bots.dispose();
 			for (const editor of editors.values()) editor.dispose();
 			watching.dispose();
 		},

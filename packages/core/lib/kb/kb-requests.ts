@@ -1,12 +1,16 @@
 import { basename } from "node:path";
 import type { CoreProtocol } from "@yaa/contracts/core-protocol";
+import { type GrantableReader, projectPrincipal } from "@yaa/contracts/kb";
 import type { kbAppRequests, kbRequests } from "@yaa/contracts/kb-protocol";
 import type { PickTarget } from "@yaa/contracts/process-control";
 import type { Handlers } from "@yaa/contracts/server";
 import type { KbSources } from "./kb-sources.ts";
-import type { Knowledge } from "./knowledge.ts";
+import { type Knowledge, spaceProject } from "./knowledge.ts";
 
-type KbHandlers = Pick<
+// A reader a space may be granted to.
+export type KbReaderOption = Omit<GrantableReader, "granted">;
+
+export type KbHandlers = Pick<
 	Handlers<CoreProtocol>,
 	keyof typeof kbRequests | keyof typeof kbAppRequests
 >;
@@ -19,12 +23,43 @@ export const createKbRequests = (
 	knowledge: Knowledge,
 	pick: (target: PickTarget) => Promise<string[]>,
 	sources: Pick<KbSources, "options">,
+	// Everyone a space may be granted to, but a project's own agents.
+	readers: () => readonly KbReaderOption[],
 ): KbHandlers => {
 	const kb = () => knowledge.client();
 	return {
 		"kb.spaces": (params) => kb().request("kb.spaces", params),
 		"kb.grants": (params) => kb().request("kb.grants", params),
-		"kb.grant": (params) => kb().request("kb.grant", params),
+		// Privacy follows where the reader's model runs: every reader but the
+		// user is a cloud reader, so a local-only space is granted to none.
+		"kb.grant": async (params) => {
+			if (params.granted) {
+				const { spaces } = await kb().request("kb.spaces", {});
+				const space = spaces.find(({ id }) => id === params.space);
+				if (space?.privacy !== "agents") {
+					throw new Error(
+						`${space?.name ?? params.space} is local only: no agent, bot or MCP client reads it`,
+					);
+				}
+			}
+			return kb().request("kb.grant", params);
+		},
+		"kb.readers": async ({ space }) => {
+			const { readers: granted } = await kb().request("kb.grants", { space });
+			const own = spaceProject(space);
+			return {
+				readers: readers()
+					.filter(
+						(reader) =>
+							own === null || reader.principal !== projectPrincipal(own),
+					)
+					.filter((reader) => own === null || reader.kind !== "project")
+					.map((reader) => ({
+						...reader,
+						granted: granted.includes(reader.principal),
+					})),
+			};
+		},
 		"kb.grant.revoke": (params) => kb().request("kb.grant.revoke", params),
 		"kb.access.requests": (params) =>
 			kb().request("kb.access.requests", params),

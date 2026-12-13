@@ -66,6 +66,21 @@ export const appEvent = z.discriminatedUnion("type", [
 		source: z.number().int(),
 		queued: z.number().int(),
 	}),
+	// A bot heard a new message on one of its channels; the bot starts its
+	// workflow with it. Its text is untrusted.
+	z.object({
+		type: z.literal("message.received"),
+		project: z.string(),
+		bot: z.string(),
+		connector: z.string(),
+		channel: z.string(),
+		thread: z.string(),
+		subject: z.string().nullable(),
+		message: z.string(),
+		author: z.string(),
+		text: z.string(),
+		url: z.string().nullable(),
+	}),
 	// What a plugin published (W5); without a project it reaches the
 	// workflows armed in every project.
 	z.object({
@@ -84,6 +99,7 @@ export const appEventType = z.enum([
 	"issue.assigned",
 	"kb.document.ingested",
 	"kb.source.synced",
+	"message.received",
 ]);
 
 // What a trigger or a wait step listens for: one of core's events, or a
@@ -97,6 +113,7 @@ export const nameOf = (event: AppEvent): string =>
 // The events a sensor polls for rather than core seeing them happen.
 export const SENSOR_EVENTS: ReadonlySet<AppEventType> = new Set([
 	"issue.assigned",
+	"message.received",
 ]);
 
 // What an event did to a workflow with a trigger on it.

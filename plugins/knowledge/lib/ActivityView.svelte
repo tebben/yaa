@@ -1,9 +1,9 @@
 <script lang="ts">
+import { Page } from "@yaa/ui";
 import { stageName } from "../format.ts";
 import Group from "./Group.svelte";
 import JobRow from "./JobRow.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
-import Page from "./Page.svelte";
 
 // The processing queue by stage, then what runs and what failed, with its
 // error and a retry.

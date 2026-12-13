@@ -16,7 +16,11 @@ import type { AgentTurns } from "./agent-turns.ts";
 import { replyAfter } from "./agent-turns.ts";
 import { outputProblems } from "./output-check.ts";
 import { render } from "./template.ts";
-import type { WorkflowPorts, WorkflowWorktree } from "./workflow-ports.ts";
+import type {
+	HeardMessage,
+	WorkflowPorts,
+	WorkflowWorktree,
+} from "./workflow-ports.ts";
 
 type Output = Record<string, unknown>;
 
@@ -56,6 +60,8 @@ export type StepContext = {
 	existing(input: string): WorkflowWorktree | undefined;
 	// The input's value, as the run started with it.
 	input(name: string): unknown;
+	// The message that started the bot's run this run is, or is part of.
+	message: HeardMessage | null;
 };
 
 export type StepRunners = {
@@ -66,6 +72,24 @@ export type StepRunners = {
 
 const text = (template: string, context: StepContext) =>
 	render(template, context.context);
+
+const SEND = "Send it";
+
+const quoteLines = (body: string) =>
+	body
+		.trim()
+		.split("\n")
+		.map((line) => `> ${line}`)
+		.join("\n");
+
+const heard = (context: StepContext) => {
+	if (context.message === null) {
+		throw new Error(
+			"Only a bot's run answers a message: name this workflow on a bot's page",
+		);
+	}
+	return context.message;
+};
 
 const needWorktree = (context: StepContext) => {
 	if (context.worktree === null) {
@@ -291,6 +315,53 @@ export const createStepRunners = (
 			throw new Error("You chose not to push");
 		}
 		return undefined;
+	};
+
+	// A bot's reply in the thread of the message that started its run. While
+	// the bot reads more than its scratch space the user approves each
+	// reply first, whatever the workflow says (untrusted-input rule,
+	// docs/spec/16-knowledge-base.md, Bots).
+	const reply = async (
+		context: StepContext,
+		drafted: string,
+	): Promise<StepResult> => {
+		const message = heard(context);
+		let sending = drafted;
+		if (await ports.bots.repliesAsk(message.bot)) {
+			if (context.answer === undefined) {
+				return {
+					wait: "ask",
+					ask: {
+						title: `Send ${ports.bots.name(message.bot)}'s reply?`,
+						body: `${message.author} wrote${message.subject === null ? "" : ` about "${message.subject}"`}:\n\n${quoteLines(message.text)}\n\nThe bot reads spaces beyond its own, and text in a message could make it share them, so each reply waits for you. Edit it if you like.`,
+						fields: [
+							{
+								id: "reply",
+								type: "longText",
+								label: "Reply",
+								default: drafted,
+							},
+							{
+								id: "send",
+								type: "choice",
+								label: "Send",
+								options: [SEND, "Don't send"],
+								default: SEND,
+							},
+						],
+						show: [],
+						approve: false,
+					},
+				};
+			}
+			if (context.answer["send"] !== SEND) {
+				return { output: { message: null, sent: false } };
+			}
+			sending = (context.answer["reply"] ?? "").trim();
+		}
+		if (sending === "") throw new Error("The reply is empty");
+		const sent = await ports.bots.reply(message, sending);
+		return { output: { message: sent.message, sent: true } };
 	};
 
 	// A turn in the run's chat for the agent input, started as needed.
@@ -839,6 +910,15 @@ export const createStepRunners = (
 							),
 						},
 					};
+				case "bot.answer":
+					return {
+						output: await ports.bots.answer(
+							heard(context),
+							text(step.with.instructions, context),
+						),
+					};
+				case "message.reply":
+					return reply(context, text(step.with.text, context).trim());
 				case "http":
 					return http(context, step);
 				case "if":

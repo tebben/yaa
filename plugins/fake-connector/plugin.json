@@ -22,6 +22,16 @@
 				}
 			},
 			{
+				"id": "fake-connector.teams",
+				"title": "Fake Teams",
+				"description": "Scripted channels and a mailbox for bots and knowledge sources in dev mode; a new question arrives two minutes after start.",
+				"icon": "icon.svg",
+				"categories": ["messages"],
+				"auth": {
+					"kind": "none"
+				}
+			},
+			{
 				"id": "fake-connector.jira",
 				"title": "Fake Jira",
 				"description": "Scripted Jira tickets, with statuses, comments and people, for the demo project in dev mode.",

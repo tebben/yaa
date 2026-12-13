@@ -1,5 +1,8 @@
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
-import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
+import type {
+	PluginConnector,
+	PluginProvider,
+} from "@yaa/contracts/plugin-manifest";
 import type {
 	PanelSettings,
 	PickSource,
@@ -44,6 +47,7 @@ export type SectionContextOptions = {
 	slots: SectionSlots;
 	onCrumbs(crumbs: readonly Crumb[]): void;
 	workflows: WorkflowsHost;
+	providers(): Promise<readonly PluginProvider[]>;
 };
 
 // Portals an element rendered inside a plugin section into a shell target
@@ -79,6 +83,7 @@ export const createSectionContext = ({
 	slots,
 	onCrumbs,
 	workflows,
+	providers,
 }: SectionContextOptions): { context: SectionContext; dispose(): void } => {
 	const { client } = core;
 	const { track, dispose } = createTracking();
@@ -130,6 +135,28 @@ export const createSectionContext = ({
 		kb: {
 			request: client.request,
 			subscribe: (event, listener) => track(client.subscribe(event, listener)),
+		},
+		models: {
+			async list() {
+				const reports = await Promise.all(
+					(await providers()).map(async ({ id, title }) => ({
+						id,
+						title,
+						report: await client
+							.request("providers.inspect", { provider: id })
+							.catch(() => undefined),
+					})),
+				);
+				return reports.flatMap(({ id, title, report }) =>
+					report?.state === "connected"
+						? report.models.map(({ value, label }) => ({
+								provider: id,
+								model: value,
+								label: `${title} · ${label}`,
+							}))
+						: [],
+				);
+			},
 		},
 	};
 

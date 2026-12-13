@@ -1,7 +1,10 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { coreEvent } from "@yaa/contracts/core-events";
+import { KB_CLIENT_PRINCIPAL, projectPrincipal } from "@yaa/contracts/kb";
+import { kbUserProtocol } from "@yaa/contracts/kb-protocol";
 import { createLogger, errorData, type LogRecord } from "@yaa/contracts/log";
 import {
 	type Notification,
@@ -14,6 +17,7 @@ import type {
 	PluginBuild,
 } from "@yaa/contracts/process-control";
 import type { Port } from "@yaa/contracts/protocol";
+import { createServer } from "@yaa/contracts/server";
 import { coreSettings } from "@yaa/contracts/settings";
 import type { UpdateState } from "@yaa/contracts/updates";
 import { readBranchNaming } from "@yaa/contracts/worktree-name";
@@ -33,6 +37,7 @@ import { createAnnotations } from "./annotations/annotations.ts";
 import { createArtifactStore } from "./artifacts/artifact-store.ts";
 import { artifactTools } from "./artifacts/artifact-tools.ts";
 import { createArtifacts } from "./artifacts/artifacts.ts";
+import { createBots } from "./bots/bots.ts";
 import { createConnectorsService } from "./connectors/connectors-service.ts";
 import { createMergeWatcher } from "./connectors/merge-watcher.ts";
 import { createRequestSync } from "./connectors/request-sync.ts";
@@ -45,8 +50,14 @@ import { createWorktreeWatches } from "./files/worktree-watches.ts";
 import { createGeneratedText } from "./generate/generated-text.ts";
 import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
+import { createKbRequests } from "./kb/kb-requests.ts";
 import { createKbSources } from "./kb/kb-sources.ts";
-import { kbTools, projectKnowledge } from "./kb/kb-tools.ts";
+import {
+	kbClientServer,
+	kbTools,
+	projectReader,
+	readerKnowledge,
+} from "./kb/kb-tools.ts";
 import {
 	contributionsOf,
 	createKnowledge,
@@ -74,6 +85,7 @@ import { hasReviewSkillIn } from "./review/review-skill.ts";
 import { reviewTools } from "./review/review-tools.ts";
 import { createReviews } from "./review/reviews.ts";
 import { createTextSearch } from "./search/text-search.ts";
+import { createKbCommand } from "./service/kb-command.ts";
 import { createAppSettings } from "./settings/app-settings.ts";
 import { resolveKeybindings } from "./settings/resolve-keybindings.ts";
 import { watchSettingsFile } from "./settings/watch-settings-file.ts";
@@ -82,6 +94,7 @@ import { copyFilesOn } from "./steps/copy-files.ts";
 import { readStepsOn } from "./steps/read-steps.ts";
 import { createStepsRunner } from "./steps/worktree-steps.ts";
 import { createAnnotationStore } from "./storage/annotation-store.ts";
+import { createBotStore } from "./storage/bot-store.ts";
 import { createChatStore } from "./storage/chat-store.ts";
 import { createContextStore } from "./storage/context-store.ts";
 import { openDatabase } from "./storage/database.ts";
@@ -96,10 +109,7 @@ import { createPluginStore } from "./storage/plugin-store.ts";
 import { createProjectConnectorStore } from "./storage/project-connector-store.ts";
 import { createReviewStore } from "./storage/review-store.ts";
 import { createSceneStore } from "./storage/scene-store.ts";
-import {
-	createSecretStore,
-	type SecretCipher,
-} from "./storage/secret-store.ts";
+import { createSecretStore, type Keyring } from "./storage/secret-store.ts";
 import { createUsageStore } from "./storage/usage-store.ts";
 import { createViewStore } from "./storage/view-store.ts";
 import { createWorkflowArmingStore } from "./storage/workflow-arming-store.ts";
@@ -110,6 +120,7 @@ import { createUpdates } from "./updates/updates.ts";
 import { createPriceSource } from "./usage/price-source.ts";
 import { createQuotas } from "./usage/quotas.ts";
 import { createUsageRecorder } from "./usage/usage-recorder.ts";
+import { triggeredInputs } from "./workflows/trigger-match.ts";
 import { createTriggers } from "./workflows/triggers.ts";
 import { createWorkflowHost } from "./workflows/workflow-host.ts";
 import { workflowTools } from "./workflows/workflow-tools.ts";
@@ -145,11 +156,21 @@ export type CoreOptions = {
 	// flashing the window if asked, and sets the app's badge.
 	notify(notification: Notification, flash: boolean): void;
 	badge(count: number): void;
-	// Encrypts and decrypts secrets via Electron's safeStorage keyring in main.
-	secrets: SecretCipher;
+	// The operating system's keyring, and the app's decryption of a secret
+	// Electron's safeStorage kept before the core ran on its own.
+	keyring: Keyring;
+	legacySecret(ciphertext: string): Promise<string>;
 	// Ask main to look for a release of the app, and to restart into it.
 	checkForUpdate(): void;
 	installUpdate(): void;
+	// yaa-kb's bundle, and the command that starts yaa without a window,
+	// which an installed yaa-kb runs when the core does not.
+	kbCommand: { bundle: string; app: readonly string[] };
+	// Whether the core runs on without the app and starts at login, at
+	// start and on each change of the settings.
+	background(keepRunning: boolean, startAtLogin: boolean): void;
+	// Quits the app and stops the core.
+	quit(): void;
 };
 
 export type Core = {
@@ -163,6 +184,9 @@ export type Core = {
 	windowFocus(focused: boolean): void;
 	// How main says a worktree's notification was clicked.
 	notificationClicked(worktree: string): void;
+	// yaa-kb's commands, and the MCP server `yaa-kb mcp` serves.
+	connectKb(port: Port): void;
+	kbMcp(): McpServer;
 };
 
 export const startCore = ({
@@ -183,9 +207,13 @@ export const startCore = ({
 	copy,
 	notify,
 	badge,
-	secrets,
+	keyring,
+	legacySecret,
 	checkForUpdate,
 	installUpdate,
+	kbCommand,
+	background,
+	quit,
 }: CoreOptions): Core => {
 	const logFile = openLogFile({
 		dir: logDir,
@@ -527,6 +555,8 @@ export const startCore = ({
 		write,
 		log,
 		projects: () => projects.list(),
+		// Read only once the KB opens, after `bots` exists.
+		bots: () => bots.spaces(),
 		// The agent reads scans and summarises documents on the model picked
 		// under Generated text (docs/spec/16-knowledge-base.md, Ingest).
 		agent(prompt, images) {
@@ -588,7 +618,7 @@ export const startCore = ({
 					),
 				),
 	});
-	projects.onChange(knowledge.projectsChanged);
+	projects.onChange(knowledge.spacesChanged);
 	const pluginKb = createPluginKb({
 		knowledge,
 		manifests: () => plugins.plugins,
@@ -598,7 +628,7 @@ export const startCore = ({
 	// There from the first start, so that it can be watched.
 	mkdirSync(userPluginsDir, { recursive: true });
 	const pluginAppStore = createPluginAppStore(db);
-	const secretStore = createSecretStore(db, secrets);
+	const secretStore = createSecretStore(db, keyring, legacySecret);
 	const plugins = createPluginManager({
 		roots: [
 			// Built with the app; only dev mode has their sources.
@@ -626,8 +656,8 @@ export const startCore = ({
 				await secretStore.set(plugin, key, value);
 				return {};
 			},
-			"secrets.delete": ({ plugin, key }) => {
-				secretStore.delete(plugin, key);
+			"secrets.delete": async ({ plugin, key }) => {
+				await secretStore.delete(plugin, key);
 				return {};
 			},
 			"storage.get": ({ plugin, key }) => ({
@@ -910,16 +940,28 @@ export const startCore = ({
 			sourceControl: workflowHost,
 			knowledge: {
 				search: (project, query, limit) =>
-					projectKnowledge(knowledge, project).search(query, limit),
+					readerKnowledge(knowledge, projectReader(project, "workflow")).search(
+						query,
+						limit,
+					),
 				ingest: (project, title, text) =>
-					projectKnowledge(knowledge, project).ingest(title, text),
+					readerKnowledge(knowledge, projectReader(project, "workflow")).ingest(
+						title,
+						text,
+					),
 				remember: (project, title, body, author) =>
-					projectKnowledge(knowledge, project).remember({
+					readerKnowledge(knowledge, projectReader(project, author)).remember({
 						title,
 						body,
-						author,
 						forThisProject: true,
 					}),
+			},
+			// Read only once a bot's run gets to its steps, after `bots` exists.
+			bots: {
+				answer: (message, instructions) => bots.answer(message, instructions),
+				repliesAsk: (bot) => bots.repliesAsk(bot),
+				reply: (message, text) => bots.reply(message, text),
+				name: (bot) => bots.name(bot),
 			},
 			shell: (dir, command) => {
 				const machine = machineAt(dir);
@@ -974,6 +1016,20 @@ export const startCore = ({
 		log,
 	});
 	process.on("exit", triggers.stop);
+	const bots = createBots({
+		store: createBotStore(db),
+		projects: () => projects.list(),
+		connectors,
+		knowledge,
+		workflows,
+		triggeredInputs,
+		publish: (event) => bus.publish(event),
+		complete: (choice, prompt) => oneShot(choice, prompt, []),
+		// Sent only once bots changed, after `server` exists.
+		onChange: () => server.emit("bots.changed", {}),
+		log,
+	});
+	process.on("exit", bots.stop);
 	const worktreeToolsHandle = createWorktreeTools({
 		projectOf,
 		states: states.states,
@@ -1129,11 +1185,41 @@ export const startCore = ({
 	});
 	states.onChange(notifier.update);
 	settings.onChange(notifier.update);
+	let told: string | undefined;
+	const tellBackground = () => {
+		const { values } = settings.current();
+		const keepRunning = coreSettings["service.keepRunning"].parse(
+			values["service.keepRunning"],
+		);
+		const startAtLogin = coreSettings["service.startAtLogin"].parse(
+			values["service.startAtLogin"],
+		);
+		const state = `${keepRunning} ${startAtLogin}`;
+		if (state === told) return;
+		told = state;
+		background(keepRunning, startAtLogin);
+	};
+	tellBackground();
+	settings.onChange(tellBackground);
 	projects.onChange(notifier.update);
 	worktrees.onChange(notifier.update);
+	const kbCli = createKbCommand({ dataDir, ...kbCommand });
+	kbCli
+		.refresh()
+		.catch((error: unknown) =>
+			log.warn("updating the yaa-kb command failed", errorData(error)),
+		);
+	const kbRequests = createKbRequests(knowledge, pick, kbSources, () => [
+		...projects.list().map((project) => ({
+			principal: projectPrincipal(project.id),
+			kind: "project" as const,
+			name: project.name,
+		})),
+		...bots.readers(),
+		{ principal: KB_CLIENT_PRINCIPAL, kind: "client" as const, name: "yaa-kb" },
+	]);
 	const server = createCoreServer({
-		knowledge,
-		kbSources,
+		kbRequests,
 		notifier,
 		artifacts,
 		updates,
@@ -1144,6 +1230,7 @@ export const startCore = ({
 		reviews,
 		workflows,
 		triggers,
+		bots,
 		generate,
 		newIssues,
 		issueDrafts,
@@ -1167,6 +1254,14 @@ export const startCore = ({
 		agents,
 		pick,
 		copy,
+		quit,
+		service: {
+			state: async () => ({
+				pid: process.pid,
+				kbCommand: await kbCli.state(),
+			}),
+			installKbCommand: () => kbCli.install(),
+		},
 		projects,
 		worktrees,
 		states,
@@ -1199,8 +1294,15 @@ export const startCore = ({
 	providerStatuses.refresh(undefined);
 	log.info("core started", { pid: process.pid, dataDir });
 
+	// yaa-kb's own requests: the user's, as the Knowledge section makes them.
+	const kbCliServer = createServer(kbUserProtocol, kbRequests, {
+		onError: (error) => log.debug("a yaa-kb request failed", errorData(error)),
+	});
+
 	return {
 		connect: server.connect,
+		connectKb: kbCliServer.connect,
+		kbMcp: () => kbClientServer(knowledge),
 		attachChild: (child, port, id) => {
 			switch (child) {
 				case "plugin-host":

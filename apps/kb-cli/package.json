@@ -1,0 +1,20 @@
+{
+	"name": "@yaa/kb-cli",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./main": "./main.ts",
+		"./command": "./command.ts",
+		"./format": "./format.ts"
+	},
+	"scripts": {
+		"start": "node main.ts",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@yaa/contracts": "workspace:*",
+		"@yaa/service-client": "workspace:*",
+		"zod": "^4.6.7"
+	}
+}

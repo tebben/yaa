@@ -1,0 +1,44 @@
+{
+	"id": "imap",
+	"version": "0.1.0",
+	"main": "dist/main.js",
+	"contributes": {
+		"connectors": [
+			{
+				"id": "imap",
+				"title": "IMAP mail",
+				"description": "Any mailbox over IMAP, read only, for knowledge sources and bots that listen without replying.",
+				"icon": "icon.svg",
+				"categories": ["messages"],
+				"auth": {
+					"kind": "form",
+					"submitLabel": "Connect",
+					"fields": [
+						{
+							"key": "server",
+							"label": "Server",
+							"kind": "text",
+							"placeholder": "imap.example.com:993",
+							"description": "Port 993 uses TLS; another port starts with STARTTLS when the server offers it.",
+							"required": true
+						},
+						{
+							"key": "user",
+							"label": "Account",
+							"kind": "text",
+							"placeholder": "you@example.com",
+							"required": true
+						},
+						{
+							"key": "password",
+							"label": "Password",
+							"kind": "secret",
+							"description": "An app password where your provider asks for one. Stored in your operating system keyring.",
+							"required": true
+						}
+					]
+				}
+			}
+		]
+	}
+}

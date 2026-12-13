@@ -11,7 +11,7 @@ Choices and their status:
 | Dock grid | `dockview-core` behind our own Svelte adapter (`docs/decisions/0016-dock-grid-dockview.md`) | decided |
 | Editor | CodeMirror 6 | decided |
 | Chat transcript | virtua for virtualization, marked parsing into Svelte elements, Shiki highlighting lazily (grammars shared with the editor, `docs/decisions/0056-textmate-highlighting.md`), jsdiff for inline diffs (`docs/decisions/0034-chat-plugin.md`) | decided |
-| Backend | TypeScript on Electron's Node in a `utilityProcess`, typed protocol over `MessagePort` (`docs/decisions/0018-core-transport-messageport.md`) | decided |
+| Backend | TypeScript on Electron's Node run as a headless user service, typed protocol over a user-only socket, relayed to each page's `MessagePort` (`docs/decisions/0018-core-transport-messageport.md`) | decided |
 | Agents | ACP first, provider-specific fallback | proposed |
 | Storage | JSON settings files (`docs/decisions/0020-settings-files-json.md`); one SQLite database for the event log, transcripts, runs, annotations, views and the usage table, with migrations | decided |
 | Runtime validation | Zod 4 in `contracts` for protocol messages, manifests and settings (`docs/decisions/0013-zod-schemas.md`) | decided |

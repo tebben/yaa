@@ -2,46 +2,57 @@ import type { DatabaseSync } from "node:sqlite";
 import type { KeyringStatus } from "@yaa/contracts/connectors";
 import * as z from "zod";
 
-export type SecretCipher = {
+// The operating system's keyring, as the core reaches it itself
+// (docs/decisions/0088-os-keyring.md): entries by account, none when it
+// has no such entry. It throws where no keyring is there to keep them.
+export type Keyring = {
 	status(): Promise<KeyringStatus>;
-	encrypt(plain: string): Promise<string>;
-	decrypt(cipher: string): Promise<string>;
+	get(account: string): Promise<string | null>;
+	set(account: string, value: string): Promise<void>;
+	delete(account: string): Promise<void>;
 };
 
 export type SecretStore = {
 	status(): Promise<KeyringStatus>;
 	get(plugin: string, key: string): Promise<string | undefined>;
 	set(plugin: string, key: string, value: string): Promise<void>;
-	delete(plugin: string, key: string): void;
+	delete(plugin: string, key: string): Promise<void>;
 };
 
 const row = z.object({ ciphertext: z.string() });
 
-// Stores encrypted plugin secrets in SQLite; encryption/decryption always
-// delegates to Electron's safeStorage keyring in main.
+const account = (plugin: string, key: string) => `${plugin}/${key}`;
+
+// Plugins' secrets, in the keyring. Before the core ran on its own,
+// Electron's safeStorage encrypted them into the database: such a secret
+// is decrypted through the app (`legacy`), moved into the keyring and
+// dropped from the database the first time it is read.
 export const createSecretStore = (
 	db: DatabaseSync,
-	cipher: SecretCipher,
+	keyring: Keyring,
+	legacy: (ciphertext: string) => Promise<string>,
 ): SecretStore => {
 	const where = "plugin = ? AND key = ?";
 	const select = db.prepare(`SELECT ciphertext FROM secrets WHERE ${where}`);
 	const remove = db.prepare(`DELETE FROM secrets WHERE ${where}`);
-	const upsert = db.prepare(
-		`INSERT INTO secrets (plugin, key, ciphertext) VALUES (?, ?, ?)
-		ON CONFLICT (plugin, key) DO UPDATE SET ciphertext = excluded.ciphertext`,
-	);
 	return {
-		status: () => cipher.status(),
+		status: () => keyring.status(),
 		async get(plugin, key) {
+			const kept = await keyring.get(account(plugin, key));
+			if (kept !== null) return kept;
 			const found = select.get(plugin, key);
 			if (found === undefined) return undefined;
-			return cipher.decrypt(row.parse(found).ciphertext);
+			const value = await legacy(row.parse(found).ciphertext);
+			await keyring.set(account(plugin, key), value);
+			remove.run(plugin, key);
+			return value;
 		},
 		async set(plugin, key, value) {
-			const ciphertext = await cipher.encrypt(value);
-			upsert.run(plugin, key, ciphertext);
+			await keyring.set(account(plugin, key), value);
+			remove.run(plugin, key);
 		},
-		delete(plugin, key) {
+		async delete(plugin, key) {
+			await keyring.delete(account(plugin, key));
 			remove.run(plugin, key);
 		},
 	};

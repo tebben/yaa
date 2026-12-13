@@ -1,6 +1,7 @@
 import type { IssueDetail } from "@yaa/contracts/issue-tracker";
 import { issueLabel } from "@yaa/contracts/issue-tracker";
 import type { SourceItem } from "@yaa/contracts/kb";
+import { type MessageThread, threadMarkdown } from "@yaa/contracts/messages";
 import type {
 	ChangeRequest,
 	ChangeRequestTerms,
@@ -117,4 +118,24 @@ export const changedRequests = (
 		.filter(({ updatedAt }) => since === null || updatedAt >= since)
 		.sort((a, b) => a.updatedAt - b.updatedAt);
 	return { requests: changed.slice(0, limit), more: changed.length > limit };
+};
+
+// A chat thread or a mail as the knowledge base keeps it: its subject, or
+// the start of its first message, then each message under who wrote it.
+export const threadItem = (thread: MessageThread): SourceItem => {
+	const [first] = thread.messages;
+	const opening = first?.text.trim().split("\n")[0]?.slice(0, 80) ?? "";
+	return {
+		key: thread.id,
+		title:
+			thread.subject?.trim() ||
+			opening ||
+			`Message from ${first?.author ?? "someone"}`,
+		url: thread.url ?? null,
+		author: first?.author ?? null,
+		date: first?.sentAt ?? null,
+		changedAt: thread.changedAt,
+		tags: [],
+		content: { type: "markdown", text: threadMarkdown(thread) },
+	};
 };

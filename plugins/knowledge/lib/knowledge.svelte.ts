@@ -8,6 +8,7 @@ import type {
 	FacetValue,
 	Fact,
 	FactInput,
+	GrantableReader,
 	KbContributions,
 	KbDocument,
 	KbRights,
@@ -74,7 +75,7 @@ export const createKnowledge = (section: SectionContext) => {
 	let selected = $state(0);
 	let documents = $state<KbDocument[]>([]);
 	let total = $state(0);
-	let grants = $state<string[]>([]);
+	let readers = $state<GrantableReader[]>([]);
 	let pluginGrants = $state<{ plugin: string; rights: KbRights }[]>([]);
 	let access = $state<AccessRequest[]>([]);
 	let contributions = $state<KbContributions>(NO_CONTRIBUTIONS);
@@ -130,7 +131,7 @@ export const createKnowledge = (section: SectionContext) => {
 		attempt(async () => {
 			if (place.kind === "space") {
 				const space = place.space;
-				const [listed, granted, found, suggested] = await Promise.all([
+				const [listed, granted, offered, found, suggested] = await Promise.all([
 					kb.request("kb.documents", {
 						space,
 						...spaceFilters.filter(),
@@ -141,12 +142,13 @@ export const createKnowledge = (section: SectionContext) => {
 						),
 					}),
 					kb.request("kb.grants", { space }),
+					kb.request("kb.readers", { space }),
 					kb.request("kb.facets", { spaces: [space] }),
 					kb.request("kb.suggestions", { space }),
 				]);
 				documents = listed.documents;
 				total = listed.total;
-				grants = granted.projects;
+				readers = offered.readers;
 				pluginGrants = granted.plugins;
 				facets = found;
 				suggestions = suggested.tags;
@@ -345,8 +347,9 @@ export const createKnowledge = (section: SectionContext) => {
 		toggleRanks() {
 			showRanks = !showRanks;
 		},
-		get grants() {
-			return grants;
+		// Who may be granted the space, and whether they are.
+		get readers() {
+			return readers;
 		},
 		get pluginGrants() {
 			return pluginGrants;
@@ -458,9 +461,9 @@ export const createKnowledge = (section: SectionContext) => {
 			(await kb.request("kb.document.chunks", { id })).chunks,
 		pageImage: async (id: number, page: number) =>
 			`data:image/png;base64,${(await kb.request("kb.document.page", { id, page })).png}`,
-		grant: (space: string, project: string, granted: boolean) =>
+		grant: (space: string, reader: string, granted: boolean) =>
 			attempt(async () => {
-				await kb.request("kb.grant", { space, project, granted });
+				await kb.request("kb.grant", { space, reader, granted });
 				await loadPlace();
 			}),
 		revoke: (space: string, plugin: string) =>

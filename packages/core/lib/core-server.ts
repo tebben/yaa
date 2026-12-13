@@ -1,7 +1,11 @@
 import { coreProtocol } from "@yaa/contracts/core-protocol";
 import type { KeybindingsState } from "@yaa/contracts/keybindings";
 import { errorData, type Logger } from "@yaa/contracts/log";
-import type { PickTarget } from "@yaa/contracts/process-control";
+import type {
+	KbCommandState,
+	PickTarget,
+	ServiceState,
+} from "@yaa/contracts/process-control";
 import { readDefaultAgent } from "@yaa/contracts/providers";
 import { createServer, type Server } from "@yaa/contracts/server";
 import type { AgentContext } from "./agents/agent-context.ts";
@@ -13,15 +17,14 @@ import { createSignIn } from "./agents/sign-in.ts";
 import { createAnnotationRequests } from "./annotations/annotation-requests.ts";
 import type { Annotations } from "./annotations/annotations.ts";
 import type { Artifacts } from "./artifacts/artifacts.ts";
+import type { Bots } from "./bots/bots.ts";
 import { createConnectorRequests } from "./connectors/connector-requests.ts";
 import type { ConnectorsService } from "./connectors/connectors-service.ts";
 import type { WorktreeRequestHandlers } from "./files/worktree-requests.ts";
 import type { WorktreeWatches } from "./files/worktree-watches.ts";
 import type { GeneratedText } from "./generate/generated-text.ts";
 import type { GitRequestHandlers } from "./git/git-requests.ts";
-import { createKbRequests } from "./kb/kb-requests.ts";
-import type { KbSources } from "./kb/kb-sources.ts";
-import type { Knowledge } from "./kb/knowledge.ts";
+import type { KbHandlers } from "./kb/kb-requests.ts";
 import type { RecentLogs } from "./log/recent-logs.ts";
 import type { IssueDrafts } from "./new-issue/issue-drafts.ts";
 import { createNewIssueRequests } from "./new-issue/new-issue-requests.ts";
@@ -57,8 +60,8 @@ import { createWorkflowRequests } from "./workflows/workflow-requests.ts";
 import type { Workflows } from "./workflows/workflows.ts";
 
 export type CoreServerOptions = {
-	knowledge: Knowledge;
-	kbSources: Pick<KbSources, "options">;
+	// The Knowledge section's requests, which yaa-kb makes too.
+	kbRequests: KbHandlers;
 	log: Logger;
 	rendererLog: Logger;
 	recentLogs: RecentLogs;
@@ -83,6 +86,7 @@ export type CoreServerOptions = {
 	reviews: Reviews;
 	workflows: Workflows;
 	triggers: Triggers;
+	bots: Bots;
 	generate: Pick<
 		GeneratedText,
 		"worktreeName" | "reviewSummary" | "issueDraft" | "workflowChange"
@@ -96,6 +100,13 @@ export type CoreServerOptions = {
 	pick(target: PickTarget): Promise<string[]>;
 	// Puts text on the system's clipboard through main.
 	copy(text: string): void;
+	// Quits the app and stops the core, background or not.
+	quit(): void;
+	// How the core runs, and the yaa-kb command.
+	service: {
+		state(): Promise<ServiceState>;
+		installKbCommand(): Promise<KbCommandState>;
+	};
 	worktreeRequests: WorktreeRequestHandlers;
 	gitRequests: GitRequestHandlers;
 	watches: WorktreeWatches;
@@ -107,8 +118,7 @@ export type CoreServerOptions = {
 };
 
 export const createCoreServer = ({
-	knowledge,
-	kbSources,
+	kbRequests,
 	log,
 	rendererLog,
 	settings,
@@ -132,6 +142,7 @@ export const createCoreServer = ({
 	reviews,
 	workflows,
 	triggers,
+	bots,
 	generate,
 	newIssues,
 	issueDrafts,
@@ -141,6 +152,8 @@ export const createCoreServer = ({
 	terminals,
 	pick,
 	copy,
+	quit,
+	service,
 	recentLogs,
 	worktreeRequests,
 	gitRequests,
@@ -188,6 +201,13 @@ export const createCoreServer = ({
 			...createAnnotationRequests(annotations),
 			...createReviewRequests(reviews, generate),
 			...createWorkflowRequests(workflows, triggers, generate),
+			"bots.list": async () => ({ bots: await bots.list() }),
+			"bots.save": async ({ id, bot }) => ({ bot: await bots.save(id, bot) }),
+			"bots.remove": ({ id }) => {
+				bots.remove(id);
+				return {};
+			},
+			"bots.channels": async () => ({ connectors: await bots.channels() }),
 			...worktreeRequests,
 			...gitRequests,
 			...createUsageRequests(usage, prices),
@@ -207,7 +227,7 @@ export const createCoreServer = ({
 			}),
 			...createConnectorRequests(connectors),
 			...createNewIssueRequests(newIssues, generate),
-			...createKbRequests(knowledge, pick, kbSources),
+			...kbRequests,
 			"logs.recent": () => recentLogs.list(),
 			"logs.write": ({ level, message }) => {
 				rendererLog[level](message);
@@ -284,6 +304,12 @@ export const createCoreServer = ({
 				copy(text);
 				return {};
 			},
+			"app.quit": () => {
+				quit();
+				return {};
+			},
+			"service.state": () => service.state(),
+			"service.installKbCommand": () => service.installKbCommand(),
 			"plugins.list": () => plugins.state(),
 			"plugins.runCommand": async ({ command }) => {
 				await plugins.runCommand(command);

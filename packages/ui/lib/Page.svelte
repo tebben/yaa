@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 
-// A view of the section, as the mockup draws one
+// A page of a section, as the Knowledge mockup draws one
 // (docs/design/mockups/Knowledge.png): a header bar with its title, a muted
 // line after it and its actions at the end, then its content in a centred
 // column that scrolls, which `scroller` is. `foot` stays under the

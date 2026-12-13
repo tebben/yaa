@@ -129,6 +129,10 @@ const startingSettings = (
 				title: "",
 				...(type === "kb.ingest" ? { text: "" } : { body: "" }),
 			};
+		case "bot.answer":
+			return {};
+		case "message.reply":
+			return { text: "" };
 		case "workflow.run":
 			return { workflow: definition.id };
 		case "if":

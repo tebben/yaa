@@ -800,6 +800,22 @@ export const createWorkbench = (core: CoreConnection) => {
 	});
 	commands.register({ commands: updateCommands(updates), keybindings: [] });
 	commands.register({
+		commands: [
+			{
+				id: "app.quit",
+				title: "Quit yaa",
+				category: "App",
+				// Also when the core keeps running in the background.
+				run: () => {
+					client
+						.request("app.quit", {})
+						.catch((reason: unknown) => report(errorMessage(reason)));
+				},
+			},
+		],
+		keybindings: [],
+	});
+	commands.register({
 		commands: notificationCommands(notifications, palette.pick),
 		keybindings: [],
 	});

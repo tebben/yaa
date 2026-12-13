@@ -18,10 +18,10 @@ import {
 	createSecretStore,
 	createUsageStore,
 	createViewStore,
+	type Keyring,
 	migrate,
 	migrations,
 	openDatabase,
-	type SecretCipher,
 	schemaVersion,
 } from "../storage.ts";
 
@@ -412,50 +412,75 @@ describe("plugin app store", () => {
 });
 
 describe("secret store", () => {
-	it("stores encrypted ciphertext only and refuses writes when keyring is unavailable", async () => {
-		const db = openDatabase(":memory:");
+	const memoryKeyring = () => {
+		const kept = new Map<string, string>();
 		let available = true;
-		const cipher: SecretCipher = {
-			status: async () => ({
-				available,
-				backend: available ? "gnome_libsecret" : "basic_text",
-			}),
-			encrypt: async (plain) => {
+		const keyring: Keyring = {
+			status: async () => ({ available, backend: "secret-service" }),
+			get: async (account) => {
 				if (!available) throw new Error("No keyring");
-				return `enc:${Buffer.from(plain, "utf8").toString("base64")}`;
+				return kept.get(account) ?? null;
 			},
-			decrypt: async (ciphertext) => {
+			set: async (account, value) => {
 				if (!available) throw new Error("No keyring");
-				return Buffer.from(ciphertext.slice(4), "base64").toString("utf8");
+				kept.set(account, value);
+			},
+			delete: async (account) => {
+				kept.delete(account);
 			},
 		};
-		const store = createSecretStore(db, cipher);
-		expect(await store.status()).toEqual({
-			available: true,
-			backend: "gnome_libsecret",
-		});
-		await store.set("jira", "apiToken", "super-secret");
-		const raw = z
-			.object({ ciphertext: z.string() })
-			.parse(
-				db
-					.prepare("SELECT ciphertext FROM secrets WHERE plugin = 'jira'")
-					.get(),
-			);
-		expect(raw.ciphertext).not.toContain("super-secret");
-		expect(await store.get("jira", "apiToken")).toBe("super-secret");
+		return {
+			keyring,
+			kept,
+			off: () => {
+				available = false;
+			},
+		};
+	};
+	const noLegacy = async () => {
+		throw new Error("Open yaa to move it");
+	};
 
-		available = false;
+	it("keeps secrets in the keyring, never in the database", async () => {
+		const db = openDatabase(":memory:");
+		const { keyring, kept, off } = memoryKeyring();
+		const store = createSecretStore(db, keyring, noLegacy);
+		await store.set("jira", "apiToken", "super-secret");
+		expect(kept.get("jira/apiToken")).toBe("super-secret");
+		expect(db.prepare("SELECT * FROM secrets").all()).toEqual([]);
+		expect(await store.get("jira", "apiToken")).toBe("super-secret");
+		await store.delete("jira", "apiToken");
+		expect(await store.get("jira", "apiToken")).toBeUndefined();
+		off();
 		await expect(store.set("jira", "other", "val")).rejects.toThrow(
 			"No keyring",
 		);
-		expect(
-			db.prepare("SELECT ciphertext FROM secrets WHERE key = 'other'").get(),
-		).toBeUndefined();
+	});
 
-		store.delete("jira", "apiToken");
-		available = true;
-		expect(await store.get("jira", "apiToken")).toBeUndefined();
+	it("moves a secret safeStorage encrypted into the keyring when it is read", async () => {
+		const db = openDatabase(":memory:");
+		db.prepare(
+			"INSERT INTO secrets (plugin, key, ciphertext) VALUES ('jira', 'apiToken', 'enc:abc')",
+		).run();
+		const { keyring, kept } = memoryKeyring();
+		const store = createSecretStore(db, keyring, async (cipher) =>
+			cipher === "enc:abc" ? "super-secret" : "",
+		);
+		expect(await store.get("jira", "apiToken")).toBe("super-secret");
+		expect(kept.get("jira/apiToken")).toBe("super-secret");
+		expect(db.prepare("SELECT * FROM secrets").all()).toEqual([]);
+	});
+
+	it("leaves a secret where it is while the app cannot decrypt it", async () => {
+		const db = openDatabase(":memory:");
+		db.prepare(
+			"INSERT INTO secrets (plugin, key, ciphertext) VALUES ('jira', 'apiToken', 'enc:abc')",
+		).run();
+		const store = createSecretStore(db, memoryKeyring().keyring, noLegacy);
+		await expect(store.get("jira", "apiToken")).rejects.toThrow(
+			"Open yaa to move it",
+		);
+		expect(db.prepare("SELECT * FROM secrets").all()).toHaveLength(1);
 	});
 });
 

@@ -15,7 +15,7 @@ export type RunMeta = {
 };
 
 // What the run is about: its issue or change request, else its worktree's
-// branch, else the workflow.
+// branch, else the message it answers, else the workflow.
 const subjectOf = (run: RunCore, definition: WorkflowDefinition) => {
 	for (const value of Object.values(run.values)) {
 		if (typeof value !== "object" || value === null) continue;
@@ -44,6 +44,13 @@ const subjectOf = (run: RunCore, definition: WorkflowDefinition) => {
 		typeof worktree.branch === "string"
 	) {
 		return { key: null, title: worktree.branch };
+	}
+	if (
+		run.trigger.kind === "event" &&
+		run.trigger.event.type === "message.received"
+	) {
+		const { author, subject, text } = run.trigger.event;
+		return { key: null, title: `${author}: ${subject ?? text.split("\n")[0]}` };
 	}
 	return { key: null, title: definition.name };
 };

@@ -22,6 +22,7 @@ export const connectorStateLabels: Record<ConnectorReport["state"], string> = {
 export const connectorCategoryLabels: Record<ConnectorCategory, string> = {
 	"source-control": "Source control",
 	"issue-tracker": "Issue trackers",
+	messages: "Messages",
 };
 
 export const connectorAccountLine = (

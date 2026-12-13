@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { gitIssuesProtocol } from "@yaa/contracts/issue-tracker";
 import { jiraProtocol } from "@yaa/contracts/jira";
+import { messagesProtocol } from "@yaa/contracts/messages";
 import { defineProtocol } from "@yaa/contracts/protocol";
 import { sourceControlProtocol } from "@yaa/contracts/source-control";
 import {
@@ -11,6 +12,7 @@ import {
 	type PluginBackend,
 } from "@yaa/plugin-api";
 import { createScriptedJira } from "./lib/scripted-jira.ts";
+import { createScriptedMessages } from "./lib/scripted-messages.ts";
 import {
 	ACCOUNT,
 	createScriptedStore,
@@ -127,6 +129,17 @@ export const activate: PluginBackend["activate"] = ({
 			"jira.priorities": wrap(jira["jira.priorities"]),
 			"jira.searchUsers": wrap(jira["jira.searchUsers"]),
 			"jira.listProjects": wrap(jira["jira.listProjects"]),
+		},
+	});
+
+	const messages = createScriptedMessages(Date.now);
+	connectors.register("fake-connector.teams", {
+		...access,
+		protocol: messagesProtocol,
+		handlers: {
+			"messages.channels": wrap(messages["messages.channels"]),
+			"messages.threads": wrap(messages["messages.threads"]),
+			"messages.reply": wrap(messages["messages.reply"]),
 		},
 	});
 

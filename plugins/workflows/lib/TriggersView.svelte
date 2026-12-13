@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ago } from "@yaa/ui";
+import { ago, Page } from "@yaa/ui";
 import { navPrimary, navRow } from "@yaa/ui/focus";
 import {
 	describeTrigger,
@@ -17,8 +17,7 @@ let { section }: { section: WorkflowsSection } = $props();
 const feed = $derived(section.triggers);
 </script>
 
-<section class="triggers" aria-label="Triggers">
-	<header class="head"><h1 class="title">Triggers</h1></header>
+<Page title="Triggers">
 	<div class="body">
 		<p class="text">
 			A trigger starts its workflow only in the projects you arm it in. Runs
@@ -110,40 +109,13 @@ const feed = $derived(section.triggers);
 			<p class="text muted">No events since yaa started.</p>
 		{/each}
 	</div>
-</section>
+</Page>
 
 <style>
-.triggers {
-	display: flex;
-	flex-direction: column;
-	height: 100%;
-	min-height: 0;
-}
-.head {
-	display: flex;
-	flex: none;
-	align-items: center;
-	height: var(--spacing-panel-header);
-	padding: 0 var(--spacing-4);
-	border-bottom: 1px solid var(--color-border);
-	background: var(--color-panel-header);
-}
-.title {
-	margin: 0;
-	font-size: var(--text-base);
-	font-weight: var(--font-weight-medium);
-}
 .body {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
 	gap: var(--spacing-2);
-	width: var(--spacing-settings-page);
-	max-width: 100%;
-	min-height: 0;
-	margin: 0 auto;
-	padding: var(--spacing-4);
-	overflow-y: auto;
 }
 .heading {
 	margin: var(--spacing-3) 0 0;

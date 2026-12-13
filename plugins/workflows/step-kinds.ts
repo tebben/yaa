@@ -16,6 +16,7 @@ import {
 	ListOrdered,
 	type LucideIcon,
 	MessageSquare,
+	MessageSquareReply,
 	Puzzle,
 	Repeat,
 	ScanSearch,
@@ -152,6 +153,20 @@ export const STEP_KINDS: Record<BuiltInType, StepKind> = {
 		icon: Bookmark,
 		group: "knowledge",
 	},
+	"bot.answer": {
+		label: "Bot answers",
+		description:
+			"Answers the message that started a bot's run, from the spaces it reads",
+		icon: Bot,
+		group: "knowledge",
+	},
+	"message.reply": {
+		label: "Reply in thread",
+		description:
+			"Posts a bot's reply in the message's thread, asking you first while it reads private spaces",
+		icon: MessageSquareReply,
+		group: "ask",
+	},
 	"workflow.run": {
 		label: "Run workflow",
 		description: "Runs another workflow and waits for it",
@@ -275,6 +290,10 @@ export const stepSummary = (step: WorkflowStep): string => {
 			return `to ${step.with.to}`;
 		case "kb.search":
 			return firstLine(step.with.query);
+		case "bot.answer":
+			return firstLine(step.with.instructions) || "the message";
+		case "message.reply":
+			return firstLine(step.with.text);
 		case "workflow.run":
 			return step.with.workflow;
 		case "if":

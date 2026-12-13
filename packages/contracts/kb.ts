@@ -3,7 +3,13 @@ import * as z from "zod";
 // The knowledge base's data as the KB process, core and the Knowledge
 // section see it (docs/spec/16-knowledge-base.md).
 
-export const spaceKind = z.enum(["personal", "work", "project", "plugin"]);
+export const spaceKind = z.enum([
+	"personal",
+	"work",
+	"project",
+	"plugin",
+	"bot",
+]);
 
 // Where a space's readers may run: `local` is read only by local code and
 // local models, never by a cloud agent; `agents` also by agents.
@@ -41,12 +47,36 @@ export const spacePatch = z.object({
 // A plugin as the principal of a grant.
 export const pluginPrincipal = (plugin: string) => `plugin:${plugin}`;
 
+// The readers the user grants spaces to on a space's page or a bot's: a
+// project's worktree agents, who propose there; a bot; and yaa-kb's MCP
+// server, for MCP clients outside yaa. A reader never reads a local-only
+// space.
+export const projectPrincipal = (project: string) => `project:${project}`;
+export const botPrincipal = (bot: string) => `bot:${bot}`;
+export const KB_CLIENT_PRINCIPAL = "client:yaa-kb";
+
+// A reader a space may be granted to, and whether it is.
+export const grantableReader = z.object({
+	principal: z.string(),
+	kind: z.enum(["project", "bot", "client"]),
+	name: z.string(),
+	granted: z.boolean(),
+});
+
+// What a reader may do in a space granted to it: a project's agents
+// propose facts there, the others only read.
+export const readerRights = (principal: string): "read" | "propose" =>
+	principal.startsWith("project:") ? "propose" : "read";
+
+// A bot's scratch space, where it keeps what it learns.
+export const botSpace = (bot: string) => `bot:${bot}`;
+
 // The id of a space a plugin owns.
 export const pluginSpaceId = (plugin: string, name: string) =>
 	`plugin:${plugin}/${name}`;
 
 export const space = z.object({
-	// "personal", "work", "project:<project id>" or
+	// "personal", "work", "project:<project id>", "bot:<bot id>" or
 	// "plugin:<plugin id>/<name>".
 	id: z.string(),
 	kind: spaceKind,
@@ -58,7 +88,8 @@ export const space = z.object({
 });
 
 // `issue` and `request` come from a project's issue tracker and its change
-// requests; `file` is a format a plugin's extractor reads.
+// requests; `message` is a chat thread or a mail from a messages
+// connector; `file` is a format a plugin's extractor reads.
 export const documentKind = z.enum([
 	"markdown",
 	"text",
@@ -67,6 +98,7 @@ export const documentKind = z.enum([
 	"image",
 	"issue",
 	"request",
+	"message",
 	"file",
 ]);
 
@@ -271,11 +303,18 @@ export const searchResult = z.object({
 export const syncMode = z.enum(["once", "watch"]);
 
 // Where a source reads: a folder; a project's issues or change requests,
-// through its connectors; or a source a plugin contributes.
-export const sourceKind = z.enum(["folder", "issues", "requests", "plugin"]);
+// through its connectors; a channel of a messages connector; or a source a
+// plugin contributes.
+export const sourceKind = z.enum([
+	"folder",
+	"issues",
+	"requests",
+	"messages",
+	"plugin",
+]);
 
 // What a source reads besides its kind: the folder's path, the project's
-// id, or the plugin source's id.
+// id, `<connector>/<channel>`, or the plugin source's id.
 export const sourceTarget = z.object({
 	kind: sourceKind,
 	ref: z.string().min(1),
@@ -480,6 +519,7 @@ export type SearchQuery = z.input<typeof searchQuery>;
 export type SearchResult = z.infer<typeof searchResult>;
 export type SyncMode = z.infer<typeof syncMode>;
 export type KbSource = z.infer<typeof kbSource>;
+export type GrantableReader = z.infer<typeof grantableReader>;
 export type SourceKind = z.infer<typeof sourceKind>;
 export type SourceTarget = z.infer<typeof sourceTarget>;
 export type SourceItem = z.infer<typeof sourceItem>;

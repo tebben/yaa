@@ -24,6 +24,7 @@ export const EVENT_FILLS: Record<
 	"issue.assigned": ["issue"],
 	"kb.document.ingested": [],
 	"kb.source.synced": [],
+	"message.received": [],
 };
 
 // The inputs an event fills besides the project: a plugin's, none.

@@ -1,11 +1,11 @@
 <script lang="ts">
 import { Lock } from "@lucide/svelte";
+import { Page } from "@yaa/ui";
 import { byteSize } from "../format.ts";
 import EngineSelect from "./EngineSelect.svelte";
 import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import ModelRow from "./ModelRow.svelte";
-import Page from "./Page.svelte";
 
 // Every model the knowledge base can run, with its size, state, download
 // and removal, and what reads and summarises each space

@@ -1,5 +1,6 @@
 import {
 	type ConnectorCallResult,
+	type ConnectorCategory,
 	ConnectorError,
 	type ConnectorReport,
 	type ProjectConnectorConfig,
@@ -24,6 +25,7 @@ import { matchSourceControlConnector, parseRemoteUrl } from "./remote.ts";
 
 export type ConnectorPlugins = {
 	connectorDef(id: string): PluginConnector | undefined;
+	connectorDefs(): PluginConnector[];
 	connectorStatus(id: string): Promise<ConnectorReport>;
 	connectorSignIn(
 		id: string,
@@ -237,6 +239,11 @@ export const createConnectorsService = ({
 			}
 			return { result: reply.result };
 		},
+		// The connectors of a category the loaded plugins contribute.
+		ofCategory: (category: ConnectorCategory): PluginConnector[] =>
+			plugins
+				.connectorDefs()
+				.filter(({ categories }) => categories.includes(category)),
 		rawCall: (connector: string, method: string, params: unknown) =>
 			plugins.connectorCall(connector, method, params),
 		projectConfig: (projectId: string): ProjectConnectorConfig =>

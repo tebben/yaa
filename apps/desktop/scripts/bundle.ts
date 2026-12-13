@@ -1,7 +1,7 @@
 // esbuild settings for the Node-side bundles: Electron main, the preload
 // (CommonJS, because sandboxed preloads cannot be ES modules) and the
-// utilityProcess entries of the core, the plugin host and the knowledge base. Shared by build.ts
-// and dev.ts.
+// entries of the core, the plugin host and the knowledge base, which run
+// in Node mode. Shared by build.ts and dev.ts.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +31,8 @@ export const bundles: BuildOptions[] = [
 		// electron-updater is CommonJS.
 		external: ["electron", "@vscode/ripgrep", "sqlite-vec", "electron-updater"],
 	},
-	// Forks the core and the plugin host with Node's compile cache on.
+	// Runs the core, the plugin host and the knowledge base with Node's
+	// compile cache on.
 	{
 		...common,
 		entryPoints: { boot: join(desktop, "boot.ts") },
@@ -41,9 +42,9 @@ export const bundles: BuildOptions[] = [
 	{
 		...common,
 		entryPoints: { core: fileURLToPath(import.meta.resolve("@yaa/core/main")) },
-		// Loaded from node_modules at run time: node-pty is a native module
-		// (docs/decisions/0019-native-modules-node-sqlite.md).
-		external: ["electron", "node-pty"],
+		// Loaded from node_modules at run time: node-pty and the keyring are
+		// native modules (docs/decisions/0019-native-modules-node-sqlite.md).
+		external: ["electron", "node-pty", "@napi-rs/keyring"],
 		format: "esm",
 		outdir: outDir,
 	},
@@ -72,6 +73,16 @@ export const bundles: BuildOptions[] = [
 		...common,
 		entryPoints: {
 			"mcp-bridge": fileURLToPath(import.meta.resolve("@yaa/core/mcp-bridge")),
+		},
+		format: "esm",
+		outdir: outDir,
+	},
+	// yaa-kb, the knowledge base's command line, which the app installs
+	// (docs/spec/16-knowledge-base.md, Without yaa).
+	{
+		...common,
+		entryPoints: {
+			"yaa-kb": fileURLToPath(import.meta.resolve("@yaa/kb-cli/main")),
 		},
 		format: "esm",
 		outdir: outDir,

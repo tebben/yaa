@@ -10,6 +10,7 @@
 	"main": "dist/main.js",
 	"desktopName": "yaa.desktop",
 	"exports": {
+		"./autostart": "./autostart.ts",
 		"./environment": "./environment.ts",
 		"./glibc": "./glibc.ts",
 		"./password-store": "./password-store.ts",
@@ -26,6 +27,7 @@
 	},
 	"dependencies": {
 		"@napi-rs/canvas": "1.2.1",
+		"@napi-rs/keyring": "2.1.2",
 		"@vscode/ripgrep": "1.18.0",
 		"electron-updater": "6.8.11",
 		"esbuild": "0.28.2",
@@ -38,8 +40,10 @@
 		"@yaa/contracts": "workspace:*",
 		"@yaa/core": "workspace:*",
 		"@yaa/kb": "workspace:*",
+		"@yaa/kb-cli": "workspace:*",
 		"@yaa/plugin-build": "workspace:*",
 		"@yaa/plugin-host": "workspace:*",
+		"@yaa/service-client": "workspace:*",
 		"@yaa/ui": "workspace:*",
 		"electron": "45.5.0",
 		"electron-builder": "26.18.1",

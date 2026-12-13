@@ -32,6 +32,7 @@ const EVENT_NAMES: Record<AppEventType, string> = {
 	"issue.assigned": "an issue is assigned to you",
 	"kb.document.ingested": "a document is added to the knowledge base",
 	"kb.source.synced": "a knowledge source syncs",
+	"message.received": "a bot hears a message",
 };
 
 // An event as a trigger names it: core's in words, a plugin's by the title
@@ -105,6 +106,8 @@ export const eventLine = (event: AppEvent): string => {
 			return event.title;
 		case "kb.source.synced":
 			return `${event.queued} new in ${event.space}`;
+		case "message.received":
+			return `${event.author}: ${event.text.split("\n")[0]?.slice(0, 80) ?? ""}`;
 		case "plugin":
 			return event.name;
 	}

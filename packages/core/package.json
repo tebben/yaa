@@ -29,7 +29,9 @@
 		"./artifacts": "./artifacts.ts",
 		"./kb": "./kb.ts",
 		"./workflows": "./workflows.ts",
-		"./events": "./events.ts"
+		"./events": "./events.ts",
+		"./service": "./service.ts",
+		"./bots": "./bots.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"
@@ -37,11 +39,13 @@
 	"dependencies": {
 		"@agentclientprotocol/sdk": "^2.12.0",
 		"@modelcontextprotocol/server": "2.4.0",
+		"@napi-rs/keyring": "2.1.2",
 		"@xterm/addon-serialize": "0.14.0",
 		"@xterm/addon-unicode11": "0.9.0",
 		"@xterm/headless": "6.0.0",
 		"@yaa/commands": "workspace:*",
 		"@yaa/contracts": "workspace:*",
+		"@yaa/service-client": "workspace:*",
 		"node-pty": "1.1.0",
 		"zod": "^4.6.7"
 	},
