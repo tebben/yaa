@@ -30,6 +30,7 @@ let {
 	onaction,
 	onpeek,
 	region,
+	floor,
 	items,
 }: {
 	status: BranchStatus | undefined;
@@ -44,12 +45,15 @@ let {
 	// Shows the open worktree's panel of the kind full screen, for a look.
 	onpeek: (kind: string) => void;
 	region: Attachment<HTMLElement>;
+	// Keeps the floor scenes stand on at the footer's top.
+	floor: Attachment<HTMLElement>;
 	items: Snippet<[FooterSide]>;
 } = $props();
 </script>
 
 <footer
 	{@attach region}
+	{@attach floor}
 	class="yaa-focus-region col-span-2 col-start-1 row-start-3 flex h-footer min-w-0 items-center gap-4 overflow-hidden border-t border-border/70 bg-chrome px-3 text-xs text-text-muted"
 >
 	{#if status}

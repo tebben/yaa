@@ -10,4 +10,7 @@ export {
 	type MountedScene,
 	type ScenesController,
 } from "./scenes.svelte.ts";
-export { watchSurfaces } from "./surfaces.svelte.ts";
+export {
+	createFloor,
+	watchSurfaces,
+} from "./surfaces.svelte.ts";

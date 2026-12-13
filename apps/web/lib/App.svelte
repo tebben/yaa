@@ -209,6 +209,7 @@ const sectionShortcut = (section: SectionItem) =>
 				onpeek={(kind) =>
 					projects.worktree && views.peek(projects.worktree.id, kind)}
 				region={regions.region("footer", "horizontal")}
+				floor={workbench.floor.attach}
 			>
 				{#snippet failure()}
 					{@const { failures } = workbench}

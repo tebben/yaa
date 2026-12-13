@@ -518,11 +518,17 @@ export const createDock = ({
 			});
 			api = dock;
 			root = element;
-			// Measured once the grid has laid out, at most once a frame.
-			let measuring = 0;
+			// Measured once the grid has laid out, which dockview does at once,
+			// so at the end of the change: before the next frame, and once
+			// however many changes it made.
+			let measuring = false;
+			let attached = true;
 			const measure = () => {
-				cancelAnimationFrame(measuring);
-				measuring = requestAnimationFrame(() => {
+				if (measuring) return;
+				measuring = true;
+				queueMicrotask(() => {
+					measuring = false;
+					if (!attached) return;
 					groups = dock.groups
 						.filter(({ id }) => fullScreen === undefined || id === fullScreen)
 						.map((group) => ({
@@ -565,6 +571,7 @@ export const createDock = ({
 				setGroupHeight(group, group.api.height);
 				const dimensions = group.api.onDidDimensionsChange(({ height }) => {
 					setGroupHeight(group, height);
+					measure();
 				});
 				const activePanel = group.api.onDidActivePanelChange(measure);
 				groupHeights.set(group.id, {
@@ -610,7 +617,7 @@ export const createDock = ({
 				changes.dispose();
 				activeChanges.dispose();
 				fullScreenChanges.dispose();
-				cancelAnimationFrame(measuring);
+				attached = false;
 				groups = [];
 				dock.dispose();
 				api = undefined;
