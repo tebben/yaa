@@ -5,7 +5,7 @@ Read `docs/README.md` first; it says which doc wins and where each topic lives.
 ## Commands
 - Install: `pnpm install` (Node 24, pnpm from `packageManager`)
 - Full check, run before finishing: `pnpm run check` (lint, typecheck, boundaries, Svelte size, docs, tokens, key bindings, tests of changed packages; `git add` new files first)
-- Before pushing: install the repo hook as described in `README.md`; it runs `pnpm run prepush`: the static checks, then the tests and smoke test the change needs, as CI picks them (`scripts/changes.ts`).
+- Before pushing: install the repo hook as described in `CONTRIBUTING.md`; it runs `pnpm run prepush`: the static checks, then the tests and smoke test the change needs, as CI picks them (`scripts/changes.ts`).
 - One package's tests: `pnpm --filter @yaa/<name> test`
 - Format: `pnpm run format`
 - After editing `docs/design/tokens.json`: `pnpm run tokens` regenerates the CSS variables and token types in `packages/ui`
