@@ -1,5 +1,7 @@
 import {
 	type AppliesTo,
+	type DocumentFilter,
+	type DocumentKind,
 	FACT_MAX_LENGTH,
 	type Fact,
 	type FactInput,
@@ -264,3 +266,60 @@ export const languageName = (code: string): string =>
 
 export const stageName = (stage: string): string =>
 	stage === "ocr" ? "OCR" : `${stage.charAt(0).toUpperCase()}${stage.slice(1)}`;
+
+const KIND_NAMES: Record<DocumentKind, string> = {
+	markdown: "Markdown",
+	text: "Text",
+	html: "Web page",
+	pdf: "PDF",
+	image: "Image",
+};
+
+export const kindName = (kind: DocumentKind): string => KIND_NAMES[kind];
+
+// How far back a filter looks by the document's date.
+export const SINCE = ["any", "month", "year"] as const;
+export type Since = (typeof SINCE)[number];
+
+export const sinceName = (since: Since): string =>
+	({ any: "Any date", month: "Past 30 days", year: "Past year" })[since];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// What the user picked to narrow documents: values of each kind of filter,
+// and how far back to look.
+export type Selection = {
+	kinds: DocumentKind[];
+	languages: string[];
+	tags: string[];
+	since: Since;
+};
+
+export const NO_SELECTION: Selection = {
+	kinds: [],
+	languages: [],
+	tags: [],
+	since: "any",
+};
+
+// The filter a selection asks for, leaving out what it does not narrow;
+// its lists are copies, so they can be sent.
+export const selectionFilter = (
+	selection: Selection,
+	now: number,
+): DocumentFilter => ({
+	...(selection.kinds.length > 0 ? { kinds: [...selection.kinds] } : {}),
+	...(selection.languages.length > 0
+		? { languages: [...selection.languages] }
+		: {}),
+	...(selection.tags.length > 0 ? { tags: [...selection.tags] } : {}),
+	...(selection.since === "any"
+		? {}
+		: { from: now - (selection.since === "month" ? 30 : 365) * DAY_MS }),
+});
+
+// A list with the value added, or taken out when it was there.
+export const toggled = <T>(list: readonly T[], value: T): T[] =>
+	list.includes(value)
+		? list.filter((item) => item !== value)
+		: [...list, value];

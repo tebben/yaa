@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type {
-	DocumentKind,
+	DocumentFilter,
 	FactHit,
 	Passage,
 	SearchResult,
@@ -8,6 +8,7 @@ import type {
 import { documentKind } from "@yaa/contracts/kb";
 import * as z from "zod";
 import { FACT_COLUMNS, toFact } from "./facts.ts";
+import { filterSql } from "./filter.ts";
 import { fuseRanks } from "./fuse.ts";
 import type { Embedder } from "./models/models.ts";
 import {
@@ -25,6 +26,9 @@ const NEIGHBOUR_LENGTH = 240;
 const FACT_LIMIT = 5;
 // How many hits each ranking gives the fusion.
 const CANDIDATES = 50;
+// How many more neighbours are asked for when a filter that the vectors
+// cannot apply themselves will drop some.
+const OVERSAMPLE = 4;
 
 const passageRow = z.object({
 	chunk: z.number(),
@@ -50,6 +54,8 @@ const factHitRow = z.object({
 
 const textRow = z.object({ text: z.string() });
 
+const chunkRow = z.object({ chunk: z.number() });
+
 const placeholders = (values: readonly unknown[]) =>
 	values.map(() => "?").join(", ");
 
@@ -64,18 +70,20 @@ export type Semantic = { embedder: Embedder; vectors: Vectors };
 export type SearchOptions = {
 	query: string;
 	spaces: readonly string[];
-	kinds: readonly DocumentKind[] | undefined;
+	filter: DocumentFilter;
 	limit: number;
 };
 
 // Facts by keyword, and passages that match by BM25 over the chunks' title,
 // heading path and text, or are near the query by meaning, fused by
-// reciprocal rank. Space and kind filter in SQL before ranking
-// (docs/spec/16-knowledge-base.md, Search). All words must match; when none
+// reciprocal rank. The spaces and the filter apply in SQL before the
+// ranks are fused (docs/spec/16-knowledge-base.md, Search); the vectors
+// filter by space and kind themselves, and the rest after, from more
+// neighbours. Facts are narrowed by tags only, the one filter they have. All words must match; when none
 // does, any may. Without `semantic`, or when it fails, keywords rank alone.
 export const search = async ({
 	db,
-	options: { query, spaces, kinds, limit },
+	options: { query, spaces, filter, limit },
 	semantic,
 	onError,
 }: {
@@ -89,10 +97,12 @@ export const search = async ({
 	if (terms.length === 0 || spaces.length === 0) {
 		return { facts: [], passages: [], semantic: false, tookMs: 0 };
 	}
-	const kindFilter =
-		kinds === undefined || kinds.length === 0
+	const narrowed = filterSql(filter);
+	const factTags = filter.tags ?? [];
+	const factFilter =
+		factTags.length === 0
 			? ""
-			: `AND d.kind IN (${placeholders(kinds)})`;
+			: `AND EXISTS (SELECT 1 FROM json_each(f.tags) WHERE value IN (${placeholders(factTags)}))`;
 	const run = (join: "and" | "or") => {
 		const match = matchExpression(terms, join);
 		if (match === null) return { facts: [], keywords: [] };
@@ -103,10 +113,10 @@ export const search = async ({
 				highlight(facts_fts, 1, '${MARK_OPEN}', '${MARK_CLOSE}') AS body_marked
 				FROM facts_fts JOIN facts f ON f.id = facts_fts.rowid
 				WHERE facts_fts MATCH ? AND f.status = 'active'
-				AND f.space IN (${placeholders(spaces)})
+				AND f.space IN (${placeholders(spaces)}) ${factFilter}
 				ORDER BY bm25(facts_fts, 3, 1, 2) LIMIT ${FACT_LIMIT}`,
 			)
-			.all(match, ...spaces)
+			.all(match, ...spaces, ...factTags)
 			.map((raw) => {
 				const row = factHitRow.parse(raw);
 				return {
@@ -123,10 +133,10 @@ export const search = async ({
 				JOIN chunks c ON c.id = chunks_fts.rowid
 				JOIN documents d ON d.id = c.document
 				WHERE chunks_fts MATCH ? AND d.space IN (${placeholders(spaces)})
-				${kindFilter}
+				${narrowed.sql}
 				ORDER BY bm25(chunks_fts, 3, 2, 1) LIMIT ${CANDIDATES}`,
 			)
-			.all(match, ...spaces, ...(kinds ?? []))
+			.all(match, ...spaces, ...narrowed.params)
 			.map((raw) => keywordRow.parse(raw));
 		return { facts, keywords };
 	};
@@ -136,15 +146,35 @@ export const search = async ({
 			? all
 			: run("or");
 
+	// The chunks of these that the filter keeps, in their order.
+	const keep = (chunks: number[]): number[] => {
+		if (narrowed.sql === "" || chunks.length === 0) return chunks;
+		const kept = new Set(
+			db
+				.prepare(
+					`SELECT c.id AS chunk FROM chunks c JOIN documents d ON d.id = c.document
+					WHERE c.id IN (${placeholders(chunks)}) ${narrowed.sql}`,
+				)
+				.all(...chunks, ...narrowed.params)
+				.map((raw) => chunkRow.parse(raw).chunk),
+		);
+		return chunks.filter((chunk) => kept.has(chunk));
+	};
 	let near: number[] = [];
 	let byMeaning = false;
 	if (semantic !== undefined) {
 		try {
 			const [vector] = await semantic.embedder.embed([query], "query");
 			if (vector !== undefined) {
-				near = semantic.vectors
-					.nearest(vector, spaces, kinds, CANDIDATES)
+				const found = semantic.vectors
+					.nearest(
+						vector,
+						spaces,
+						filter.kinds,
+						narrowed.sql === "" ? CANDIDATES : CANDIDATES * OVERSAMPLE,
+					)
 					.map((hit) => hit.chunk);
+				near = keep(found).slice(0, CANDIDATES);
 				byMeaning = true;
 			}
 		} catch (error) {

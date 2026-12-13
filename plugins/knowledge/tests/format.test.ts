@@ -8,14 +8,17 @@ import {
 	homePath,
 	languageName,
 	lastPart,
+	NO_SELECTION,
 	pageLabel,
 	parseDay,
 	parseTags,
 	plainMarked,
 	segments,
+	selectionFilter,
 	shortDate,
 	stageName,
 	tableCells,
+	toggled,
 } from "@yaa/plugin-knowledge/format";
 import { describe, expect, it } from "vitest";
 
@@ -189,6 +192,20 @@ describe("engineOptions", () => {
 				(o) => o.label,
 			),
 		).toEqual(["Default: none downloaded", "Off: rules only"]);
+	});
+});
+
+describe("selectionFilter", () => {
+	it("sends only what narrows, and turns a date preset into a bound", () => {
+		expect(selectionFilter(NO_SELECTION, 0)).toEqual({});
+		const now = Date.UTC(2026, 11, 13);
+		expect(
+			selectionFilter(
+				{ ...NO_SELECTION, tags: ["deploy"], since: "month" },
+				now,
+			),
+		).toEqual({ tags: ["deploy"], from: now - 30 * 24 * 60 * 60 * 1000 });
+		expect(toggled(toggled(["a"], "b"), "a")).toEqual(["b"]);
 	});
 });
 

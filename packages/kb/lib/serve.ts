@@ -60,8 +60,9 @@ export const serveKnowledgeBase = (port: Port) => {
 			"kb.granted": ({ project }) => ({
 				spaces: opened().granted(`${PROJECT}${project}`),
 			}),
-			"kb.documents": ({ space, offset, limit }) =>
-				opened().documents(space, offset, limit),
+			"kb.documents": ({ space, offset, limit, ...filter }) =>
+				opened().documents(space, filter, offset, limit),
+			"kb.facets": ({ spaces }) => opened().facets(spaces),
 			"kb.document": ({ id }) => opened().document(id),
 			"kb.document.update": (patch) => {
 				opened().updateDocument(patch);

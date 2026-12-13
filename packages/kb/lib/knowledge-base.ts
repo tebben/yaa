@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import type {
 	DocumentContent,
+	DocumentFilter,
 	DocumentPatch,
 	FactInput,
 	KbChange,
@@ -193,8 +194,13 @@ export const openKnowledgeBase = ({
 			spaces.grant(principal, space, granted);
 			changed("spaces");
 		},
-		documents: (space: string, offset: number, limit: number) =>
-			documents.list(space, offset, limit),
+		documents: (
+			space: string,
+			filter: DocumentFilter,
+			offset: number,
+			limit: number,
+		) => documents.list(space, filter, offset, limit),
+		facets: (spaces: readonly string[]) => documents.facets(spaces),
 		document(id: number): DocumentContent {
 			return {
 				document: documents.require(id),
@@ -294,14 +300,19 @@ export const openKnowledgeBase = ({
 			facts.pinned(spaceIds, project),
 		// Searches the given spaces, or all of them.
 		search(query: SearchQuery) {
-			const parsed = searchQuery.parse(query);
+			const {
+				query: text,
+				spaces: asked,
+				limit,
+				...filter
+			} = searchQuery.parse(query);
 			return search({
 				db,
 				options: {
-					query: parsed.query,
-					spaces: parsed.spaces ?? spaces.list().map((space) => space.id),
-					kinds: parsed.kinds,
-					limit: parsed.limit,
+					query: text,
+					spaces: asked ?? spaces.list().map((space) => space.id),
+					filter,
+					limit,
 				},
 				semantic,
 				onError,
