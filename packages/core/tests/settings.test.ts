@@ -1,8 +1,11 @@
+import { coreSettings } from "@yaa/contracts/settings";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import {
+	checkSettings,
 	editSettingsText,
 	migrateSettingsText,
+	projectConfigSettings,
 	resolveKeybindings,
 	resolveSettings,
 } from "../settings.ts";
@@ -57,32 +60,39 @@ describe("resolveSettings", () => {
 		expect(resolveSettings(definitions, undefined)).toEqual({
 			values: defaults,
 			problems: [],
+			set: [],
 		});
 		expect(resolveSettings(definitions, "  \n").values).toEqual(defaults);
 	});
 
 	it("is what the settings page writes, keeping the rest of the file", () => {
 		const text = JSON.stringify({ "editor.wrap": true, "old.key": 1 });
-		expect(JSON.parse(editSettingsText(text, "editor.fontSize", 15))).toEqual({
+		expect(
+			JSON.parse(
+				editSettingsText("settings.json", text, "editor.fontSize", 15),
+			),
+		).toEqual({
 			"editor.wrap": true,
 			"old.key": 1,
 			"editor.fontSize": 15,
 		});
-		expect(editSettingsText(text, "editor.wrap", undefined)).toBe(
-			'{\n\t"old.key": 1\n}\n',
-		);
 		expect(
-			JSON.parse(editSettingsText(undefined, "editor.wrap", true)),
+			editSettingsText("settings.json", text, "editor.wrap", undefined),
+		).toBe('{\n\t"old.key": 1\n}\n');
+		expect(
+			JSON.parse(
+				editSettingsText("settings.json", undefined, "editor.wrap", true),
+			),
 		).toEqual({ "editor.wrap": true });
 	});
 
 	it("refuses to write over a file that does not parse or is not an object", () => {
-		expect(() => editSettingsText("{", "editor.wrap", true)).toThrow(
-			/does not parse/,
-		);
-		expect(() => editSettingsText("[]", "editor.wrap", true)).toThrow(
-			/not a JSON object/,
-		);
+		expect(() =>
+			editSettingsText("settings.json", "{", "editor.wrap", true),
+		).toThrow(/does not parse/);
+		expect(() =>
+			editSettingsText("settings.json", "[]", "editor.wrap", true),
+		).toThrow(/not a JSON object/);
 	});
 
 	it("applies valid values", () => {
@@ -165,5 +175,64 @@ describe("resolveKeybindings", () => {
 			expect(result.bindings).toEqual([]);
 			expect(result.problems).toHaveLength(1);
 		}
+	});
+});
+
+describe("a project's or worktree's settings file", () => {
+	const layered = {
+		...definitions,
+		"service.keepRunning": coreSettings["service.keepRunning"],
+	};
+
+	it("sets only what it names, without defaults, and none of the app's own", () => {
+		expect(
+			checkSettings(
+				layered,
+				JSON.stringify({
+					"editor.wrap": true,
+					"service.keepRunning": true,
+					"editor.fontSize": 2,
+				}),
+				true,
+			),
+		).toEqual({
+			values: { "editor.wrap": true },
+			problems: [
+				{
+					path: ["service.keepRunning"],
+					message: "Set for the whole app only, in settings.json",
+				},
+				expect.objectContaining({ path: ["editor.fontSize"] }),
+			],
+		});
+	});
+
+	it("lets settings.json set the app's own", () => {
+		expect(
+			checkSettings(layered, JSON.stringify({ "service.keepRunning": true }))
+				.values,
+		).toEqual({ "service.keepRunning": true });
+	});
+});
+
+describe("a project's earlier choices", () => {
+	it("move to its settings, blank prompts dropped, the rest of its config kept", () => {
+		expect(
+			projectConfigSettings({
+				"notify.error": false,
+				"branchName.auto": true,
+				"branchName.model": { provider: "claude", model: "haiku" },
+				"branchName.prompt": "  ",
+				"issue.prompt": "Short titles",
+				"issue.templates": false,
+			}),
+		).toEqual({
+			settings: {
+				"notifications.error": false,
+				"generate.branchModel": { provider: "claude", model: "haiku" },
+				"generate.issuePrompt": "Short titles",
+			},
+			rest: { "branchName.auto": true, "issue.templates": false },
+		});
 	});
 });

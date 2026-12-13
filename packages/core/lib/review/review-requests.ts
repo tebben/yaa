@@ -11,7 +11,7 @@ export const createReviewRequests = (
 	generate: Pick<GeneratedText, "reviewSummary">,
 ): Pick<Handlers<CoreProtocol>, keyof typeof reviewRequests> => ({
 	"review.generateSummary": async ({ worktree, ids }) => ({
-		text: await generate.reviewSummary(reviews.report(worktree, ids)),
+		text: await generate.reviewSummary(worktree, reviews.report(worktree, ids)),
 	}),
 	"review.get": async ({ worktree }) => ({ review: reviews.get(worktree) }),
 	"review.prepare": ({ worktree }) => reviews.prepare(worktree),

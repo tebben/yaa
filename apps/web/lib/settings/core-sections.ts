@@ -90,6 +90,8 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 					"notifications.doneSound",
 					"notifications.checks",
 					"notifications.checksSound",
+					"notifications.plugin",
+					"notifications.pluginSound",
 				],
 			},
 			{ title: "Sound", keys: ["notifications.volume"] },

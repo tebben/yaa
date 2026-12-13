@@ -29,8 +29,8 @@ export type SettingsPage = Omit<SettingsSection, "groups" | "view"> & {
 	groups: readonly SettingsPageGroup[];
 };
 
-// One page per project, in the order projects were added: what the project
-// chooses for itself (docs/spec/11-platform-services.md).
+// One page per project, in the order projects were added: what only a
+// project chooses (docs/spec/11-platform-services.md).
 export const projectPages = (
 	projects: readonly Pick<Project, "id" | "name">[],
 ): SettingsPage[] =>
@@ -38,7 +38,7 @@ export const projectPages = (
 		id: `project:${id}`,
 		title: name,
 		description:
-			"The project's default agent, its issue tracker, how New issue drafts, how its requests are merged, and which events notify.",
+			"The project's default agent, its issue tracker, how its requests are merged, and its branch names.",
 		view: "project",
 		project: id,
 		groups: [],
@@ -118,6 +118,32 @@ const haystack = (page: SettingsPage, group: string, setting: ListedSetting) =>
 		.join(" ")
 		.toLowerCase();
 
+// Whether a page has nothing a project or a worktree can set: one of the
+// app's own views, or only settings that are the app's alone.
+export const pageAppOnly = (page: SettingsPage) =>
+	page.view === "agents" ||
+	page.view === "connectors" ||
+	page.view === "background" ||
+	(page.view === undefined &&
+		page.groups.length > 0 &&
+		page.groups.every(({ settings }) =>
+			settings.every(({ spec }) => spec.scope === "app"),
+		));
+
+// The pages with only the settings `keep` holds, and without their views;
+// pages and groups left with none go.
+export const keepSettings = (
+	pages: readonly SettingsPage[],
+	keep: (setting: ListedSetting, page: SettingsPage, group: string) => boolean,
+): SettingsPage[] =>
+	pages.flatMap(({ view, ...page }) => {
+		const groups = page.groups.flatMap(({ title, settings }) => {
+			const found = settings.filter((setting) => keep(setting, page, title));
+			return found.length === 0 ? [] : [{ title, settings: found }];
+		});
+		return groups.length === 0 ? [] : [{ ...page, groups }];
+	});
+
 // The settings whose page, group, key, title or description hold every
 // word of the query, in their pages and groups; pages and groups with none
 // are left out, and so is a page's own view.
@@ -126,18 +152,8 @@ export const searchSettings = (
 	query: string,
 ): SettingsPage[] => {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-	return pages.flatMap(({ view, ...page }) => {
-		const groups = page.groups.flatMap(({ title, settings }) => {
-			const found = settings.filter((setting) => {
-				const text = haystack(page, title, setting);
-				return words.every((word) => text.includes(word));
-			});
-			return found.length === 0 ? [] : [{ title, settings: found }];
-		});
-		return groups.length === 0 ? [] : [{ ...page, groups }];
+	return keepSettings(pages, (setting, page, group) => {
+		const text = haystack(page, group, setting);
+		return words.every((word) => text.includes(word));
 	});
 };
-
-// Whether a value is the setting's default, so there is nothing to reset.
-export const isDefault = (spec: SettingSpec, value: unknown) =>
-	JSON.stringify(value) === JSON.stringify(spec.default);

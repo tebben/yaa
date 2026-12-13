@@ -180,7 +180,8 @@ export type WorkflowPorts = {
 	bots: WorkflowBots;
 	// Starts a shell command in the folder, on the folder's machine.
 	shell(dir: string, command: string): MachineProcess;
-	notify(worktree: string, title: string, body: string): void;
+	// Notifies of the run's worktree; a click opens the run.
+	notify(run: string, worktree: string, title: string, body: string): void;
 	// A web request, for the HTTP step.
 	fetch(url: string, init: RequestInit): Promise<Response>;
 	plugins: WorkflowPlugins;

@@ -52,25 +52,10 @@ describe("choices", () => {
 			tracker: null,
 			method: "merge",
 			target: undefined,
-			branchName: { auto: false, model: undefined, prompt: undefined },
-			issueDrafting: { model: undefined, prompt: undefined, templates: true },
+			branchName: { auto: false },
+			issueDrafting: { templates: true },
 			defaultAgent: undefined,
-			notify: {},
 		});
-	});
-
-	it("turns an event's notifications on or off, or leaves it to the app", () => {
-		const off = withChoice(config, {
-			kind: "notify",
-			event: "unread",
-			on: false,
-		});
-		expect(off.config).toEqual({ "notify.unread": false });
-		expect(readChoices(off).notify).toEqual({ unread: false });
-		expect(
-			withChoice(off, { kind: "notify", event: "unread", on: undefined })
-				.config,
-		).toEqual({});
 	});
 
 	it("stores the default agent, and asks again once it is taken away", () => {
@@ -94,10 +79,9 @@ describe("choices", () => {
 			tracker: null,
 			method: "squash",
 			target: "develop",
-			branchName: { auto: false, model: undefined, prompt: undefined },
-			issueDrafting: { model: undefined, prompt: undefined, templates: true },
+			branchName: { auto: false },
+			issueDrafting: { templates: true },
 			defaultAgent: undefined,
-			notify: {},
 		});
 		expect(
 			readChoices(withChoice(chosen, { kind: "target", branch: undefined }))
@@ -108,49 +92,18 @@ describe("choices", () => {
 		).toBe("jira");
 	});
 
-	it("stores per-project auto branch naming and model or prompt overrides", () => {
-		const enabled = withChoice(
-			withChoice(withChoice(config, { kind: "branchAuto", enabled: true }), {
-				kind: "model",
-				task: "branchName",
-				model: { provider: "claude", model: "sonnet" },
-			}),
-			{ kind: "prompt", task: "branchName", text: "Use feat/<key>-<slug>" },
-		);
-		expect(readChoices(enabled).branchName).toEqual({
-			auto: true,
-			model: { provider: "claude", model: "sonnet" },
-			prompt: "Use feat/<key>-<slug>",
-		});
-		const reset = withChoice(
-			withChoice(withChoice(enabled, { kind: "branchAuto", enabled: false }), {
-				kind: "model",
-				task: "branchName",
-				model: null,
-			}),
-			{ kind: "prompt", task: "branchName", text: "   " },
-		);
-		expect(reset.config).toEqual({});
-	});
-
-	it("stores the issue drafting overrides, with templates on unless switched off", () => {
-		expect(readChoices(config).issueDrafting).toEqual({
-			model: undefined,
-			prompt: undefined,
-			templates: true,
-		});
-		const off = withChoice(
-			withChoice(config, { kind: "issueTemplates", enabled: false }),
-			{ kind: "prompt", task: "issue", text: "Short issues" },
-		);
-		expect(off.config).toEqual({
-			"issue.templates": false,
-			"issue.prompt": "Short issues",
-		});
+	it("stores branch naming from issues, and templates on unless switched off", () => {
+		const enabled = withChoice(config, { kind: "branchAuto", enabled: true });
+		expect(readChoices(enabled).branchName).toEqual({ auto: true });
+		expect(
+			withChoice(enabled, { kind: "branchAuto", enabled: false }).config,
+		).toEqual({});
+		const off = withChoice(config, { kind: "issueTemplates", enabled: false });
+		expect(off.config).toEqual({ "issue.templates": false });
 		expect(readChoices(off).issueDrafting.templates).toBe(false);
 		expect(
 			withChoice(off, { kind: "issueTemplates", enabled: true }).config,
-		).toEqual({ "issue.prompt": "Short issues" });
+		).toEqual({});
 	});
 
 	it("keeps what a tracker asks of the project under its id, and drops blank text", () => {

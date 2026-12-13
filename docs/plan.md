@@ -4,7 +4,7 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 ## Where we stand
 
-Before M0, M0, M1, M2, M3, M4 and M5 are done: reviews, notifications and workflows (the Workflows track, W0 to W5) are built. M6 is under way: packaging and releases (brought forward by M3 step 15), flash jump, the doctor, following the system's light or dark mode, themes from folders and plugins, and the licence allow-list are built; yaa's light theme, the project and worktree settings layers (with the Settings page's redesign) and the URL scheme handler wait on a design round.
+Before M0, M0, M1, M2, M3, M4 and M5 are done: reviews, notifications and workflows (the Workflows track, W0 to W5) are built. M6 is under way: packaging and releases (brought forward by M3 step 15), flash jump, the doctor, following the system's light or dark mode, themes from folders and plugins, the licence allow-list, yaa Light, the project and worktree settings layers with the Settings screen's redesign, and yaa links with the `yaa-open://` scheme are built.
 
 Next: the OCR bake-off and trying K4 against real services, now that K4 is built. SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 10 are done. The knowledge base is a track of its own: K0, K1, K3 and K4 are built, and K2 is built but for the OCR bake-off; waiting on a real machine: embedding speed and memory, search at p95, the OCR bake-off on real English, Dutch and French pages, the summary model's speed and quality, the reranker's time on 40 passages (and whether llama-server b12939 loads Qwen3.5). The Pi provider was brought forward from Later (`docs/decisions/0125-pi-adapter-bundled.md`). Real agents (Claude Code, Copilot, Antigravity, Pi) are not yet tried on a host, only the fake agent.
 
@@ -128,7 +128,7 @@ Exit: review a pull request from the overview with an agent against its issue, g
 yaa's light theme, following the operating system and user themes, first-run doctor, project and worktree settings layers, the URL scheme handler, and the licence allow-list in CI. Flash jump (`docs/spec/01-ui-layout-theming.md`, `docs/decisions/0117-flash-jump.md`) is done, brought forward at the user's request.
 
 1. **Done.** The doctor and its first run (`docs/spec/11-platform-services.md`, First run and environment check); following the system's light or dark mode, themes from the app's folder, a project's `.yaa/themes` and the `themes` contribution point (`docs/spec/01-ui-layout-theming.md`, Theming); the licence allow-list in `check:static`.
-2. After a design round with the user: yaa's light theme; the project and worktree settings layers together with the Settings page's redesign; the URL scheme handler.
+2. **Done.** After a design round with the user (`docs/decisions/0134-settings-layers.md`, `0135-yaa-links.md`): yaa Light; the project and worktree settings layers, kept in yaa's config folder, with the Settings screen's scopes, layer tags and Details panel; yaa links for notifications, plugins' notifications and the `yaa-open://` scheme (`docs/spec/11-platform-services.md`).
 
 Exit: the AppImage starts on Wayland and X11 on a recent Ubuntu, and the doctor reports every missing tool.
 

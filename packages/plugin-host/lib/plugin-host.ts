@@ -14,6 +14,7 @@ import {
 	type SourcePage,
 	sourcePage,
 } from "@yaa/contracts/kb";
+import { linkText } from "@yaa/contracts/links";
 import { createLogger, errorData } from "@yaa/contracts/log";
 import {
 	pluginCoreProtocol,
@@ -581,6 +582,15 @@ export const startPluginHost = (port: Port) => {
 				},
 				async delete(key) {
 					await coreClient.request("secrets.delete", { plugin: id, key });
+				},
+			},
+			notifications: {
+				async post({ link, ...notification }) {
+					await coreClient.request("notifications.post", {
+						plugin: id,
+						...notification,
+						...(link === undefined ? {} : { link: linkText(link) }),
+					});
 				},
 			},
 			storage: {

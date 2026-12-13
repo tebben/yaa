@@ -37,6 +37,7 @@ import { createRegions } from "./focus/index.ts";
 import { createLeaderMenu, keyGroups, leaderCommands } from "./leader/index.ts";
 import { createContextMenus } from "./menus/index.ts";
 import {
+	createLinkRouter,
 	createNavigation,
 	type NavigationLocation,
 	navigationCommands,
@@ -175,15 +176,22 @@ export const createWorkbench = (core: CoreConnection) => {
 		connectorTitle: async (id) =>
 			(await plugins.connectors()).find((connector) => connector.id === id)
 				?.title ?? id,
-		globalModel: () => {
+		modelOf: (project) => {
 			const parsed = modelChoice.safeParse(
-				settings.values?.["generate.issueModel"],
+				settings.valuesAt({ project })?.["generate.issueModel"],
 			);
 			return parsed.success ? parsed.data : null;
 		},
-		setGlobalModel: (model) => settings.set("generate.issueModel", model),
-		setProjectModel: (project, model) =>
-			projectConnectors.setModel(project, "issue", model),
+		setModelOf: (project, model) =>
+			settings.write(
+				settings.originAt("generate.issueModel", { project }) === "project"
+					? {
+							key: "generate.issueModel",
+							value: model,
+							layer: { kind: "project", id: project },
+						}
+					: { key: "generate.issueModel", value: model },
+			),
 		createWorktreeFromIssue: (project, issue) =>
 			worktrees.createFromIssue(project, issue),
 		report,
@@ -392,10 +400,20 @@ export const createWorkbench = (core: CoreConnection) => {
 		core,
 		player,
 		report,
-		open: (worktree) => {
-			const project = projects.locate(worktree)?.project;
-			if (project !== undefined) go({ project: project.id, worktree });
+		openLink: (link) => links.open(link),
+	});
+	const links = createLinkRouter({
+		projectOf: (worktree) => projects.locate(worktree)?.project.id,
+		hasProject: (project) => projects.project(project) !== undefined,
+		go,
+		goToPanel: (project, worktree, panel) => {
+			prepareWorktree(project, worktree).then(
+				() => views.goTo(worktree, panel),
+				(reason: unknown) => report(errorMessage(reason)),
+			);
 		},
+		openSection: (section, path) => plugins.openSectionLink(section, path),
+		report,
 	});
 	const updates = createUpdates({
 		core,

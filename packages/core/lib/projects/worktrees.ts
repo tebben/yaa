@@ -82,10 +82,13 @@ type WorktreesOptions = {
 		| "upstream"
 		| "commitOf"
 	>;
-	settings(): Pick<CoreSettings, "worktree.directory">;
+	// The settings in use at the project.
+	settings(project: string): Pick<CoreSettings, "worktree.directory">;
 	steps: Pick<StepsRunner, "setup" | "teardown" | "stop">;
 	// A worktree was made in the project, as its setup starts.
 	onCreated(project: string, worktree: Worktree): void;
+	// A worktree's folder is gone and it left the list.
+	onRemoved(worktree: string): void;
 	// The machine a project's or worktree's folder is on: its files, and
 	// what a leading ~ in a path stands for there.
 	machineAt(dir: string): { home: string; files: Pick<MachineFiles, "stat"> };
@@ -113,6 +116,7 @@ export const createWorktrees = ({
 	settings,
 	steps,
 	onCreated,
+	onRemoved,
 	machineAt,
 	claim,
 	newId = randomUUID,
@@ -237,6 +241,7 @@ export const createWorktrees = ({
 		}
 		leaving.delete(found.id);
 		removed.worktree(found.id);
+		onRemoved(found.id);
 		changed();
 		return {};
 	};
@@ -289,7 +294,7 @@ export const createWorktrees = ({
 		issue?: IssueRef,
 	): Promise<CreateWorktreeResult> => {
 		const directory = expandHome(
-			settings()["worktree.directory"],
+			settings(repo.id)["worktree.directory"],
 			machineAt(repo.path).home,
 		);
 		const path = join(

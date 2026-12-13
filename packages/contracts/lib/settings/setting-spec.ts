@@ -13,6 +13,9 @@ const shared = {
 	// A boolean setting that has to be on for this one to apply, such as the
 	// switch that turns a custom colour on.
 	enabledBy: z.string().min(1).exactOptional(),
+	// Set for the whole app only: a project or a worktree cannot set its own,
+	// such as key bindings or what runs in the background.
+	scope: z.literal("app").exactOptional(),
 };
 
 const choiceOption = z.strictObject({
@@ -106,6 +109,8 @@ export type ModelChoice = z.infer<typeof modelChoice>;
 const themeSpec = z.strictObject({
 	type: z.literal("theme"),
 	default: z.string().min(1),
+	// Offers only the themes of this kind, such as for the light theme.
+	kind: z.enum(["dark", "light"]).exactOptional(),
 	...shared,
 });
 

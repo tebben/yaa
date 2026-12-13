@@ -2,10 +2,6 @@
 // each project and the draft it has a model write. Part of the core protocol.
 import * as z from "zod";
 import { createFieldValues } from "./issue-tracker.ts";
-import {
-	type GenerateOverride,
-	readGenerateOverride,
-} from "./lib/generate-override.ts";
 
 // The field values a project's last created issue used, offered "as last
 // time" on the next one: chosen labels, the assignee's id and the tracker's
@@ -50,13 +46,12 @@ export const newIssueRequests = {
 	},
 };
 
-export type IssueDrafting = GenerateOverride & { templates: boolean };
+export type IssueDrafting = { templates: boolean };
 
-// A project's issue model and prompt, and whether its repository's issue
-// templates go with the prompt, which they do unless switched off.
+// Whether a project's repository's issue templates go with the issue
+// prompt, which they do unless switched off.
 export const readIssueDrafting = (
 	config: Readonly<Record<string, unknown>>,
 ): IssueDrafting => ({
-	...readGenerateOverride(config, "issue"),
 	templates: config["issue.templates"] !== false,
 });

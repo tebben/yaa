@@ -22,6 +22,7 @@ const silent: Handlers<typeof pluginCoreProtocol> = {
 	"secrets.delete": () => ({}),
 	"storage.get": () => ({ value: null }),
 	"storage.set": () => ({}),
+	"notifications.post": () => ({}),
 	"connector.call": (): ConnectorCallResult => ({
 		ok: false,
 		kind: "error",

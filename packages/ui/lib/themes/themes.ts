@@ -13,6 +13,7 @@ import oneDarkPro from "./one-dark-pro.json" with { type: "json" };
 import rosePine from "./rose-pine.json" with { type: "json" };
 import { parseTheme, type Theme } from "./theme-file.ts";
 import tokyoNight from "./tokyo-night.json" with { type: "json" };
+import yaaLight from "./yaa-light.json" with { type: "json" };
 
 export type { Theme } from "./theme-file.ts";
 
@@ -20,6 +21,7 @@ export type { Theme } from "./theme-file.ts";
 // yaa theme is the tokens themselves, so it overrides none.
 export const themes = {
 	yaa: { kind: "dark", variables: {} },
+	"yaa-light": parseTheme(yaaLight),
 	"ayu-dark": parseTheme(ayuDark),
 	"tokyo-night": parseTheme(tokyoNight),
 	"catppuccin-latte": parseTheme(catppuccinLatte),

@@ -43,6 +43,7 @@ import {
 } from "./project-panel-context.ts";
 import { createSceneContext, sceneScope } from "./scene-context.ts";
 import { createSectionContext, SECTION_SCOPE } from "./section-context.ts";
+import { createSectionLinks } from "./section-links.ts";
 import { createSelectedAnnotations } from "./selected-annotations.ts";
 import { createShownFiles } from "./shown-files.ts";
 import type { NewIssueHost } from "./view-context.ts";
@@ -179,6 +180,7 @@ export const createPlugins = ({
 }: PluginsOptions) => {
 	const registry = createPluginRegistry({ core, settings, report });
 	const { views, providers, connectors } = registry;
+	const sectionLinks = createSectionLinks();
 	const workflows: WorkflowsHost = {
 		start: starter.start,
 		view: createWorkflowViews({ registry, client: core.client }),
@@ -576,6 +578,7 @@ export const createPlugins = ({
 						declared: commandIds,
 						slots,
 						onCrumbs: (crumbs) => sections.setCrumbs(sectionId, crumbs),
+						links: sectionLinks,
 					});
 					return {
 						component,
@@ -609,6 +612,11 @@ export const createPlugins = ({
 		panels,
 		mountOverlay,
 		mountSection,
+		// A yaa link to a plugin's section: shows it, which gets the path.
+		openSectionLink(section: string, path: string) {
+			sectionLinks.send(section, path);
+			sections.show(section);
+		},
 		mountScene,
 		showTerminal,
 		get footerItems() {

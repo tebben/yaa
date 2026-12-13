@@ -1,6 +1,10 @@
 import type { ProjectConnectorConfig } from "@yaa/contracts/connectors";
 import { readIssueDrafting } from "@yaa/contracts/new-issue";
-import { coreSettings, type ModelChoice } from "@yaa/contracts/settings";
+import {
+	coreSettings,
+	type ModelChoice,
+	type SettingsAt,
+} from "@yaa/contracts/settings";
 import { readBranchNaming } from "@yaa/contracts/worktree-name";
 import * as z from "zod";
 import type { GitService } from "../git/git-service.ts";
@@ -36,7 +40,8 @@ const settings = z.object(coreSettings).pick({
 });
 
 type Options = {
-	settings(): Record<string, unknown>;
+	// The settings in use at a project or a worktree of it.
+	settings(at: SettingsAt): Readonly<Record<string, unknown>>;
 	projectConfig?: (project: string) => ProjectConnectorConfig;
 	// The project's main checkout, where its issue templates are read.
 	projectPath(project: string): string;
@@ -82,8 +87,8 @@ export const createGeneratedText = ({
 	};
 
 	return {
-		async commitMessage(dir: string, hint: string) {
-			const read = settings.parse(values());
+		async commitMessage(worktree: string, dir: string, hint: string) {
+			const read = settings.parse(values({ worktree }));
 			const choice = read["generate.commitModel"];
 			if (choice === null) throw unpicked("commit messages");
 			const prompt = commitPrompt(read["generate.commitPrompt"], {
@@ -93,8 +98,13 @@ export const createGeneratedText = ({
 			});
 			return unwrapReply(await complete(choice, prompt));
 		},
-		async changeRequest(dir: string, target: string, hint: string) {
-			const read = settings.parse(values());
+		async changeRequest(
+			worktree: string,
+			dir: string,
+			target: string,
+			hint: string,
+		) {
+			const read = settings.parse(values({ worktree }));
 			const choice = read["generate.requestModel"];
 			if (choice === null) throw unpicked("change requests");
 			const work = await git.branchWork(dir, target);
@@ -109,38 +119,33 @@ export const createGeneratedText = ({
 			return requestText(await complete(choice, prompt));
 		},
 		// By the change requests' model, which writes for the same reader.
-		async reviewSummary(report: string) {
-			const choice = settings.parse(values())["generate.requestModel"];
+		async reviewSummary(worktree: string, report: string) {
+			const choice = settings.parse(values({ worktree }))[
+				"generate.requestModel"
+			];
 			if (choice === null) throw unpicked("change requests");
 			return unwrapReply(await complete(choice, reviewSummaryPrompt(report)));
 		},
-		// The project's issue prompt, else Generated text's.
 		issuePrompt: (project: string) =>
-			readIssueDrafting(projectConfig?.(project).config ?? {}).prompt ??
-			settings.parse(values())["generate.issuePrompt"],
-		// With the project's issue model and prompt, else Generated text's.
+			settings.parse(values({ project }))["generate.issuePrompt"],
 		async issueDraft(project: string, input: Omit<IssueInput, "templates">) {
 			const drafting = readIssueDrafting(projectConfig?.(project).config ?? {});
-			const read = settings.parse(values());
-			const choice = drafting.model ?? read["generate.issueModel"];
-			if (choice === null) {
-				throw new Error(
-					"Pick a model for issues in project settings or Settings, under Generated text",
-				);
-			}
+			const read = settings.parse(values({ project }));
+			const choice = read["generate.issueModel"];
+			if (choice === null) throw unpicked("issues");
 			const templates = drafting.templates
 				? await readIssueTemplates(files, projectPath(project))
 				: [];
-			const prompt = issuePrompt(
-				drafting.prompt ?? read["generate.issuePrompt"],
-				{ ...input, templates },
-			);
+			const prompt = issuePrompt(read["generate.issuePrompt"], {
+				...input,
+				templates,
+			});
 			return issueText(await complete(choice, prompt), input.labels);
 		},
 		// The workflow model's reply to its instructions and `facts`: the
 		// workflow, its guide and what the user asked.
 		async workflowChange(facts: string) {
-			const read = settings.parse(values());
+			const read = settings.parse(values({}));
 			const choice = read["generate.workflowModel"];
 			if (choice === null) throw unpicked("workflows");
 			return unwrapReply(
@@ -157,15 +162,10 @@ export const createGeneratedText = ({
 					"Automatic branch naming is not enabled for this project",
 				);
 			}
-			const read = settings.parse(values());
-			const choice = naming.model ?? read["generate.branchModel"];
-			if (choice === null) {
-				throw new Error(
-					"Pick a model for branch names in project settings or Settings, under Generated text",
-				);
-			}
-			const instructions = naming.prompt ?? read["generate.branchPrompt"];
-			const prompt = branchPrompt(instructions, issue, hint);
+			const read = settings.parse(values({ project }));
+			const choice = read["generate.branchModel"];
+			if (choice === null) throw unpicked("branch names");
+			const prompt = branchPrompt(read["generate.branchPrompt"], issue, hint);
 			return generatedName(await complete(choice, prompt));
 		},
 	};

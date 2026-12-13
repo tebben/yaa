@@ -176,7 +176,7 @@ const sectionShortcut = (section: SectionItem) =>
 				]}
 			>
 				{#if sections.activeId === "settings"}
-					<SettingsScreen {settings} />
+					<SettingsScreen {settings} {shortcut} />
 				{:else if sections.active.kind === "plugin"}
 					{#key sections.activeId}
 						<PluginSection

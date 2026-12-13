@@ -74,7 +74,8 @@ export type AgentSessionsOptions = {
 	// A listed worktree, where its agents start; throws for one that is gone.
 	worktree(id: string): Pick<Worktree, "path" | "index" | "permissionMode">;
 	// The mode of a worktree without one of its own.
-	defaultPermissionMode(): PermissionMode;
+	// The permission mode in use at the worktree, for a chat that has none.
+	defaultPermissionMode(worktree: string): PermissionMode;
 	// Keeps a mode the user picked in a chat of the worktree.
 	savePermissionMode(worktree: string, mode: PermissionMode): void;
 	store: ChatStore;
@@ -297,7 +298,8 @@ export const createAgentSessions = ({
 		const mapping = permissionModes(chat.provider);
 		if (mapping === undefined) return;
 		const mode =
-			listed(chat.worktree).permissionMode ?? defaultPermissionMode();
+			listed(chat.worktree).permissionMode ??
+			defaultPermissionMode(chat.worktree);
 		// A resumed agent that reports no options may have reset the mode, so
 		// the options the chat kept last run only say what it offers.
 		const applied = applyPermissionMode(
