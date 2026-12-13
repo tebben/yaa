@@ -1,4 +1,4 @@
-import type { AgentEvent } from "@yaa/contracts/agent-events";
+import type { AgentEvent, PromptAttachment } from "@yaa/contracts/agent-events";
 import {
 	applyPermissionMode,
 	type PermissionModeMapping,
@@ -38,12 +38,17 @@ const configure = async (
 	}
 };
 
-// A one-shot call to a model through its agent: one session, one prompt,
-// deleted afterwards (docs/spec/05-agents-chat.md). Anything the agent asks
-// permission for is refused: the reply is all that is wanted.
+// A one-shot call to a model through its agent: one session, one prompt
+// with its attachments, deleted afterwards (docs/spec/05-agents-chat.md).
+// Anything the agent asks permission for is refused: the reply is all that
+// is wanted.
 export const createOneShot =
 	({ agents, permissionModes }: Options) =>
-	async (choice: ModelChoice, prompt: string): Promise<string> => {
+	async (
+		choice: ModelChoice,
+		prompt: string,
+		attachments: readonly PromptAttachment[],
+	): Promise<string> => {
 		let config: Config = [];
 		let reply = "";
 		let handle: (event: AgentEvent) => void = () => {};
@@ -83,7 +88,7 @@ export const createOneShot =
 							}
 						}
 					};
-					session.prompt(prompt, []);
+					session.prompt(prompt, attachments);
 				});
 				await session.delete();
 			},

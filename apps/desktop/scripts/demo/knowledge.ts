@@ -23,6 +23,10 @@ export const seedKnowledge = async (
 			dir: join(dir, "models"),
 			onChange: () => undefined,
 		}),
+		// The demo's spaces start on local models; none asks the agent.
+		agent: {
+			complete: () => Promise.reject(new Error("No agent while seeding")),
+		},
 		spaces: spacesFor(projects),
 		onChange: () => undefined,
 		onError: (message, error) => {

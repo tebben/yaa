@@ -10,6 +10,9 @@ export type Enrichment = {
 	language: string | null;
 	// From the space's vocabulary; added to the tags the document has.
 	tags: string[];
+	// New tags a summary model suggested, outside the vocabulary; the rules
+	// suggest none.
+	suggested: string[];
 };
 
 const MAX_TITLE = 80;
@@ -250,6 +253,7 @@ export const enrich = ({
 		date: findDate(fileName) ?? findDate(text.slice(0, DATE_SAMPLE)),
 		language: detectLanguage(text),
 		tags: ruleTags({ title, summary, blocks }, vocabulary),
+		suggested: [],
 	};
 };
 
@@ -300,8 +304,13 @@ export const description = z.object({
 	summary: z.string(),
 	language: z.string(),
 	tags: z.array(z.string()),
+	suggested: z.array(z.string()),
 });
 export type Description = z.infer<typeof description>;
+
+// How many new tags a model may suggest, and how long each may be.
+const MAX_SUGGESTED = 3;
+const MAX_TAG = 30;
 
 // The JSON Schema its server holds the answer to: tags only from the
 // vocabulary, at most five.
@@ -317,8 +326,13 @@ export const descriptionSchema = (vocabulary: readonly string[]) => ({
 				vocabulary.length === 0 ? { type: "string" } : { enum: vocabulary },
 			maxItems: vocabulary.length === 0 ? 0 : 5,
 		},
+		suggested: {
+			type: "array",
+			items: { type: "string", maxLength: MAX_TAG },
+			maxItems: MAX_SUGGESTED,
+		},
 	},
-	required: ["title", "summary", "language", "tags"],
+	required: ["title", "summary", "language", "tags", "suggested"],
 	additionalProperties: false,
 });
 
@@ -335,6 +349,7 @@ export const describePrompt = (
 		vocabulary.length === 0
 			? "- tags: an empty list"
 			: `- tags: those of these that fit the document, if any: ${vocabulary.join(", ")}`,
+		`- suggested: up to ${MAX_SUGGESTED} short new tags, not in that list, that would help find this document and others like it; an empty list when none would`,
 		"",
 		"<document>",
 		blocks
@@ -350,14 +365,40 @@ const clean = (text: string, max: number): string | null => {
 	return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`;
 };
 
+// An agent's answer, which no schema holds: the JSON object in its reply,
+// with or without a code fence around it.
+export const parseDescription = (reply: string): Description => {
+	const start = reply.indexOf("{");
+	const end = reply.lastIndexOf("}");
+	if (start === -1 || end < start) {
+		throw new Error("The reply holds no JSON object");
+	}
+	return description.parse(JSON.parse(reply.slice(start, end + 1)));
+};
+
+const fold = (tag: string) => tag.trim().toLowerCase();
+
 // A summary model's answer over the rules' findings: its title, summary and
 // language where it gave them, the rules' where it did not, and the tags of
-// both. The date stays the rules', which read it as written.
+// both. The date stays the rules', which read it as written. The new tags
+// it suggests are kept unless the vocabulary has them or the user
+// dismissed them.
 export const withDescription = (
 	rules: Enrichment,
 	answer: Description,
-	vocabulary: readonly string[],
+	{
+		vocabulary,
+		dismissed,
+	}: { vocabulary: readonly string[]; dismissed: readonly string[] },
 ): Enrichment => {
+	const known = new Set([...vocabulary, ...dismissed].map(fold));
+	const suggested = new Map<string, string>();
+	for (const tag of answer.suggested) {
+		const name = clean(tag, MAX_TAG);
+		if (name !== null && !known.has(fold(name)) && !suggested.has(fold(name))) {
+			suggested.set(fold(name), name);
+		}
+	}
 	const language = answer.language.trim().toLowerCase();
 	return {
 		title: clean(answer.title, MAX_TITLE) ?? rules.title,
@@ -368,11 +409,10 @@ export const withDescription = (
 			...new Set([
 				...rules.tags,
 				...vocabulary.filter((tag) =>
-					answer.tags.some(
-						(given) => given.toLowerCase() === tag.toLowerCase(),
-					),
+					answer.tags.some((given) => fold(given) === fold(tag)),
 				),
 			]),
 		],
+		suggested: [...suggested.values()].slice(0, MAX_SUGGESTED),
 	};
 };

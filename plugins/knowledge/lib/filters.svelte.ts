@@ -25,7 +25,8 @@ export const createFilters = (onChange: () => void) => {
 			return (
 				selection.kinds.length +
 					selection.languages.length +
-					selection.tags.length >
+					selection.tags.length +
+					selection.sources.length >
 					0 || selection.since !== "any"
 			);
 		},
@@ -38,6 +39,8 @@ export const createFilters = (onChange: () => void) => {
 			}),
 		toggleTag: (tag: string) =>
 			pick({ ...selection, tags: toggled(selection.tags, tag) }),
+		toggleSource: (source: number) =>
+			pick({ ...selection, sources: toggled(selection.sources, source) }),
 		setSince: (since: Since) => pick({ ...selection, since }),
 		clear: () => pick({ ...NO_SELECTION }),
 		// Forgets the picks without running `onChange`, as when the list

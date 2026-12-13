@@ -5,12 +5,29 @@ import { Switch } from "@yaa/ui";
 import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 
-// Who reads a space: for Work, a switch per project whose agents may; for
-// the others, what their privacy says.
+// Who reads a space: whether agents may at all, then for Work a switch per
+// project whose agents may; for the others, what their privacy says.
 let { knowledge, space }: { knowledge: Knowledge; space: Space } = $props();
 </script>
 
 <Group title="Access">
+	<div class="row">
+		<span class="text">
+			<span class="name">Agents may read it</span>
+			<span class="note"
+				>Off keeps it local only: no cloud agent, agent OCR or agent summary
+				ever reads it.</span
+			>
+		</span>
+		<Switch
+			checked={space.privacy === "agents"}
+			label={`Agents may read ${space.name}`}
+			onchange={(on) =>
+				void knowledge.updateSpace(space.id, {
+					privacy: on ? "agents" : "local",
+				})}
+		/>
+	</div>
 	{#if space.privacy === "local"}
 		<p class="row note">
 			<Lock size={14} /> Only you and local models read {space.name}. Agents

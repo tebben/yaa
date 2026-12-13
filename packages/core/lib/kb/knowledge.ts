@@ -3,12 +3,15 @@ import type { Client } from "@yaa/contracts/client";
 import type { KbChange } from "@yaa/contracts/kb";
 import {
 	type KbProtocol,
+	kbChannels,
+	kbCoreProtocol,
 	kbProtocol,
 	type spaceSpec,
 } from "@yaa/contracts/kb-protocol";
 import { errorData, type Logger, type LogRecord } from "@yaa/contracts/log";
 import type { Project } from "@yaa/contracts/projects";
 import type { Port } from "@yaa/contracts/protocol";
+import { createServer } from "@yaa/contracts/server";
 import type * as z from "zod";
 import { createChildSupervisor } from "../child-supervisor.ts";
 
@@ -37,6 +40,9 @@ export type KnowledgeOptions = {
 	write(record: LogRecord): void;
 	log: Logger;
 	projects(): readonly Project[];
+	// A one-shot on the agent's model for the knowledge base, with PNGs in
+	// base64.
+	agent(prompt: string, images: readonly string[]): Promise<string>;
 	onChange(change: KbChange): void;
 };
 
@@ -61,8 +67,27 @@ export const createKnowledge = ({
 	write,
 	log,
 	projects,
+	agent,
 	onChange,
 }: KnowledgeOptions): Knowledge => {
+	// The KB's own requests: the agent reads only spaces that allow agents.
+	const coreServer = createServer(
+		kbCoreProtocol,
+		{
+			"kb.agent.complete": async ({ space, prompt, images }) => {
+				const { spaces } = await supervisor.client().request("kb.spaces", {});
+				const found = spaces.find(({ id }) => id === space);
+				if (found?.privacy !== "agents") {
+					throw new Error(`The space ${space} does not allow agents`);
+				}
+				return { text: await agent(prompt, images) };
+			},
+		},
+		{
+			onError: (error) =>
+				log.error("a knowledge base request failed", errorData(error)),
+		},
+	);
 	const supervisor = createChildSupervisor({
 		name: "knowledge base",
 		protocol: kbProtocol,
@@ -81,7 +106,11 @@ export const createKnowledge = ({
 					log.error("opening the knowledge base failed", errorData(error)),
 				);
 		},
-		connect: (port) => port,
+		connect: (port) => {
+			const { kb, core } = kbChannels(port);
+			coreServer.connect(core);
+			return kb;
+		},
 		log,
 		onLost: () => onChange({ what: "spaces" }),
 	});

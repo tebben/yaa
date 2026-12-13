@@ -421,7 +421,7 @@ describe("createOneShot", () => {
 				option: "mode",
 				values: { ask: ["default"], risky: ["auto"], allow: ["all"] },
 			}),
-		})({ provider: "fake", model }, prompt);
+		})({ provider: "fake", model }, prompt, []);
 
 	it("gives the whole reply of one turn on the chosen model", async () => {
 		await expect(complete("fake-small", "/reply\n\nmore")).resolves.toBe(

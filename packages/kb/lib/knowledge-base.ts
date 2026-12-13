@@ -1,28 +1,36 @@
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
-import type {
-	DocumentContent,
-	DocumentFilter,
-	DocumentPatch,
-	FactInput,
-	KbChange,
-	SearchQuery,
-	SpacePatch,
+import {
+	AGENT_ENGINE,
+	type DocumentChunk,
+	type DocumentContent,
+	type DocumentFilter,
+	type DocumentPatch,
+	type FactInput,
+	type KbChange,
+	type SearchQuery,
+	type SpacePatch,
+	searchQuery,
 } from "@yaa/contracts/kb";
-import { searchQuery } from "@yaa/contracts/kb";
 import * as z from "zod";
+import { type Agent, agentDescriber, agentReader } from "./agent.ts";
 import { createBlobs } from "./blobs.ts";
 import { openKbDatabase } from "./database.ts";
 import { createDocumentStore } from "./documents.ts";
 import { ruleTags } from "./enrich.ts";
+import { pageImage } from "./extract/page-image.ts";
 import { createFactStore } from "./facts.ts";
 import { kindOf } from "./kinds.ts";
 import type { Models } from "./models/models.ts";
-import { createPipeline } from "./pipeline.ts";
+import { createPipeline, type Engines } from "./pipeline.ts";
 import { type Semantic, search } from "./search.ts";
 import { createSources } from "./sources.ts";
 import { createSpaces, type SpaceSpec } from "./spaces.ts";
 import { openVectors } from "./vectors.ts";
+
+// How often documents past their space's expiry are looked for.
+const EXPIRY_CHECK_MS = 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
 
 export type KnowledgeBaseOptions = {
 	// The KB's folder: kb.db and blobs/.
@@ -30,6 +38,8 @@ export type KnowledgeBaseOptions = {
 	// sqlite-vec's loadable extension.
 	vecExtension: string;
 	models: Models;
+	// Reads scans and summarises documents in spaces that pick it.
+	agent: Agent;
 	spaces: readonly SpaceSpec[];
 	onChange(change: KbChange): void;
 	onError(message: string, error: unknown): void;
@@ -49,6 +59,7 @@ export const openKnowledgeBase = ({
 	dir,
 	vecExtension,
 	models,
+	agent,
 	spaces: initial,
 	onChange,
 	onError,
@@ -61,19 +72,29 @@ export const openKnowledgeBase = ({
 	const facts = createFactStore(db, now);
 	const changed = (what: KbChange["what"]) => onChange({ what });
 	let semantic: Semantic | undefined;
+	// The agent where the space picks it and allows agents; else the model
+	// the choice names, if it is downloaded.
+	const engines = (space: string): Engines => {
+		const settings = spaces.settings(space);
+		const byAgent = (choice: string) =>
+			choice === AGENT_ENGINE && spaces.privacy(space) === "agents";
+		return {
+			settings,
+			dismissed: spaces.dismissed(space),
+			reader: byAgent(settings.ocr)
+				? agentReader(agent, space)
+				: models.reader(settings.ocr),
+			describer: byAgent(settings.summary)
+				? agentDescriber(agent, space)
+				: models.describer(settings.summary),
+		};
+	};
 	const pipeline = createPipeline({
 		db,
 		blobs,
 		documents,
 		semantic: () => semantic,
-		engines: (space) => {
-			const settings = spaces.settings(space);
-			return {
-				settings,
-				reader: models.reader(settings.ocr),
-				describer: models.describer(settings.summary),
-			};
-		},
+		engines,
 		now,
 		onChange: () => {
 			changed("jobs");
@@ -99,16 +120,16 @@ export const openKnowledgeBase = ({
 		if (!spaces.has(id)) throw new Error(`No space ${id}`);
 	};
 
-	// Puts the models that are there to work, each where a space's settings
-	// pick it: pages that wait are read, what the summary model has not
-	// described is, and search ranks by meaning once what has no vector yet
-	// is embedded.
+	// Puts the models that are there, and the agent, to work where a
+	// space's settings pick them: pages that wait are read, what the summary
+	// engine has not described is, and search ranks by meaning once what
+	// has no vector yet is embedded.
 	const useModels = () => {
-		for (const { id, settings } of spaces.list()) {
-			if (models.reader(settings.ocr) !== undefined) {
+		for (const { id } of spaces.list()) {
+			const { reader, describer } = engines(id);
+			if (reader !== undefined) {
 				pipeline.queueFrom("ocr", documents.waitingOcr(id));
 			}
-			const describer = models.describer(settings.summary);
 			if (describer !== undefined) {
 				pipeline.queueFrom(
 					"enrich",
@@ -126,7 +147,34 @@ export const openKnowledgeBase = ({
 		work();
 	};
 
+	// A document goes, and its blob once no document uses it.
+	const remove = (id: number) => {
+		const unused = documents.remove(id);
+		if (unused !== undefined) blobs.remove(unused);
+	};
+	// Deletes the documents added by hand longer ago than their space keeps
+	// them.
+	const expire = () => {
+		let removed = 0;
+		for (const { id, settings } of spaces.list()) {
+			if (settings.expiryDays === null) continue;
+			const old = documents.addedBefore(
+				id,
+				now() - settings.expiryDays * DAY_MS,
+			);
+			for (const document of old) remove(document);
+			removed += old.length;
+		}
+		if (removed > 0) {
+			changed("documents");
+			changed("spaces");
+		}
+	};
+
 	spaces.ensure(initial);
+	expire();
+	const expiring = setInterval(expire, EXPIRY_CHECK_MS);
+	expiring.unref();
 	// Documents chunked before the pipeline changed are run again from
 	// enrich, which chunks and embeds them anew.
 	pipeline.queueFrom("enrich", pipeline.outdated());
@@ -158,34 +206,56 @@ export const openKnowledgeBase = ({
 		return id;
 	};
 
+	// Picks what processes the space, who may read it and how long it
+	// keeps documents added by hand; what it now picks gets to work. A
+	// new vocabulary tags the documents there whose title, headings or
+	// summary name one of its tags.
+	const updateSpace = (space: string, settings: SpacePatch) => {
+		requireSpace(space);
+		spaces.update(space, settings);
+		if (settings.expiryDays !== undefined) expire();
+		const { vocabulary } = settings;
+		if (vocabulary !== undefined) {
+			for (const id of documents.inSpace(space)) {
+				const { title, summary } = documents.require(id);
+				documents.addTags(
+					id,
+					ruleTags(
+						{ title, summary, blocks: documents.blocks(id) },
+						vocabulary,
+					),
+				);
+			}
+			changed("documents");
+		}
+		changed("spaces");
+		useModels();
+	};
+
 	return {
 		spaces: () => spaces.list(),
 		ensureSpaces(list: readonly SpaceSpec[]) {
 			spaces.ensure(list);
 			changed("spaces");
 		},
-		// Picks what processes the space; what it now picks gets to work. A
-		// new vocabulary tags the documents there whose title, headings or
-		// summary name one of its tags.
-		updateSpace(space: string, settings: SpacePatch) {
+		updateSpace,
+		suggestions(space: string) {
 			requireSpace(space);
-			spaces.update(space, settings);
-			const { vocabulary } = settings;
-			if (vocabulary !== undefined) {
-				for (const id of documents.inSpace(space)) {
-					const { title, summary } = documents.require(id);
-					documents.addTags(
-						id,
-						ruleTags(
-							{ title, summary, blocks: documents.blocks(id) },
-							vocabulary,
-						),
-					);
-				}
-				changed("documents");
-			}
+			return documents.suggestions(space);
+		},
+		// The tag joins the space's vocabulary, so enrichment and the rules
+		// apply it from now on, and the documents it was suggested for get it.
+		acceptSuggestion(space: string, tag: string) {
+			const { vocabulary } = spaces.settings(space);
+			documents.settleSuggestion(space, tag, true);
+			updateSpace(space, { vocabulary: [...new Set([...vocabulary, tag])] });
+		},
+		dismissSuggestion(space: string, tag: string) {
+			requireSpace(space);
+			spaces.dismiss(space, tag);
+			documents.settleSuggestion(space, tag, false);
+			changed("documents");
 			changed("spaces");
-			useModels();
 		},
 		granted: (principal: string) => spaces.granted(principal),
 		grantees: (space: string) => spaces.grantees(space),
@@ -224,9 +294,27 @@ export const openKnowledgeBase = ({
 			}
 			changed("documents");
 		},
+		// Its passages, each saying whether the embedding model that is on
+		// has its vector.
+		chunks(id: number): DocumentChunk[] {
+			documents.require(id);
+			const missing = new Set(
+				semantic === undefined
+					? []
+					: semantic.vectors.missing(id).map((chunk) => chunk.id),
+			);
+			return documents.chunks(id).map(({ id: chunk, ...rest }) => ({
+				...rest,
+				embedded: semantic !== undefined && !missing.has(chunk),
+			}));
+		},
+		// A page of the original as a PNG.
+		page(id: number, page: number): Promise<Uint8Array> {
+			const { kind, hash } = documents.require(id);
+			return pageImage(kind, blobs.read(hash), page);
+		},
 		deleteDocument(id: number) {
-			const unused = documents.remove(id);
-			if (unused !== undefined) blobs.remove(unused);
+			remove(id);
 			changed("documents");
 			changed("jobs");
 		},
@@ -352,6 +440,7 @@ export const openKnowledgeBase = ({
 		// Settles once the queue is empty; for tests and the CLI.
 		idle: () => pipeline.run(),
 		close() {
+			clearInterval(expiring);
 			sources.close();
 			models.close();
 			db.close();

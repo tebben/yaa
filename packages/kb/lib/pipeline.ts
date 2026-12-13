@@ -1,10 +1,11 @@
 import { basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import type {
-	Activity,
-	DocumentKind,
-	Job,
-	SpaceSettings,
+import {
+	type Activity,
+	AGENT_ENGINE,
+	type DocumentKind,
+	type Job,
+	type SpaceSettings,
 } from "@yaa/contracts/kb";
 import { inTransaction } from "@yaa/core/storage";
 import * as z from "zod";
@@ -94,11 +95,22 @@ const extract = async (
 	}
 };
 
-// A space's settings and the models they name, where downloaded.
+// A space's settings, the tags dismissed there, and the engines they name:
+// a model that is downloaded, or the agent where the space allows agents.
 export type Engines = {
 	settings: SpaceSettings;
+	dismissed: string[];
 	reader: PageReader | undefined;
 	describer: Describer | undefined;
+};
+
+// Why a space's scans wait, when nothing reads them.
+const waitingFor = (choice: string) => {
+	if (choice === "off") return "while OCR is off for this space";
+	if (choice === AGENT_ENGINE) {
+		return "for an agent, which this local-only space does not allow";
+	}
+	return "for an OCR model";
 };
 
 export type Pipeline = {
@@ -200,7 +212,7 @@ export const createPipeline = ({
 		const pages = documents.ocrPages(document);
 		if (pages.length === 0) return "no pages to read";
 		const { settings, reader: engine } = engines(space);
-		const waiting = `${pages.length} ${pages.length === 1 ? "page waits" : "pages wait"} ${settings.ocr === "off" ? "while OCR is off for this space" : "for an OCR model"}`;
+		const waiting = `${pages.length} ${pages.length === 1 ? "page waits" : "pages wait"} ${waitingFor(settings.ocr)}`;
 		if (engine === undefined) return waiting;
 		const bytes = blobs.read(hash);
 		for (const page of pages) {
@@ -220,8 +232,11 @@ export const createPipeline = ({
 				? document.title
 				: basename(document.sourceUri);
 		const blocks = documents.blocks(id);
-		const { settings, describer: model } = engines(document.space);
-		const { vocabulary } = settings;
+		const {
+			settings: { vocabulary },
+			dismissed,
+			describer: model,
+		} = engines(document.space);
 		const rules = enrich({ fileName, blocks, vocabulary });
 		let found = rules;
 		let by = "by rules";
@@ -231,7 +246,7 @@ export const createPipeline = ({
 				found = withDescription(
 					rules,
 					await model.describe(blocks, vocabulary),
-					vocabulary,
+					{ vocabulary, dismissed },
 				);
 				by = `by ${model.name}`;
 				described = model.model;
@@ -248,6 +263,8 @@ export const createPipeline = ({
 			found.language !== null && `language ${found.language}`,
 			found.date !== null && "a date",
 			found.tags.length > 0 && `tags ${found.tags.join(", ")}`,
+			found.suggested.length > 0 &&
+				`suggested tags ${found.suggested.join(", ")}`,
 		].filter((part) => part !== false);
 		return what.length === 0 ? "nothing found" : `${what.join(", ")}, ${by}`;
 	};

@@ -4,6 +4,7 @@ import type {
 	DocumentContent,
 	DocumentPatch,
 	Facets,
+	FacetValue,
 	Fact,
 	FactInput,
 	KbDocument,
@@ -15,6 +16,7 @@ import type {
 } from "@yaa/contracts/kb";
 import type { Project } from "@yaa/contracts/projects";
 import type { SectionContext } from "@yaa/plugin-api/ui";
+import { lastPart } from "../format.ts";
 import { createFilters } from "./filters.svelte.ts";
 
 // Where the section is: a drawer entry, or a document opened from one.
@@ -23,6 +25,7 @@ export type Place =
 	| { kind: "facts" }
 	| { kind: "inbox" }
 	| { kind: "activity" }
+	| { kind: "models" }
 	| { kind: "space"; space: string }
 	| {
 			kind: "document";
@@ -31,6 +34,13 @@ export type Place =
 	  };
 
 const SEARCH_DELAY_MS = 120;
+// How many of a space's documents are read at a time, as the list scrolls.
+const DOCUMENT_PAGE = 200;
+// The most a space's list reads again when it changes; scrolling on reads
+// the rest.
+const DOCUMENT_RELOAD = 1000;
+
+const NO_FACETS: Facets = { kinds: [], languages: [], tags: [], sources: [] };
 
 // The Knowledge section's state (docs/spec/16-knowledge-base.md, Knowledge
 // section): what the drawer lists, the open place and what it shows. It
@@ -55,7 +65,10 @@ export const createKnowledge = (section: SectionContext) => {
 	// The fact open in the facts view: one of them, a new one, or none.
 	let editing = $state<number | "new" | undefined>(undefined);
 	let projects = $state<readonly Project[]>([]);
-	let facets = $state<Facets>({ kinds: [], languages: [], tags: [] });
+	let facets = $state<Facets>(NO_FACETS);
+	let suggestions = $state<FacetValue[]>([]);
+	// Whether each passage says where it ranked.
+	let showRanks = $state(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let searched = 0;
 
@@ -92,15 +105,25 @@ export const createKnowledge = (section: SectionContext) => {
 		attempt(async () => {
 			if (place.kind === "space") {
 				const space = place.space;
-				const [listed, granted, found] = await Promise.all([
-					kb.request("kb.documents", { space, ...spaceFilters.filter() }),
+				const [listed, granted, found, suggested] = await Promise.all([
+					kb.request("kb.documents", {
+						space,
+						...spaceFilters.filter(),
+						// What was shown stays shown when the list is read again.
+						limit: Math.min(
+							DOCUMENT_RELOAD,
+							Math.max(DOCUMENT_PAGE, documents.length),
+						),
+					}),
 					kb.request("kb.grants", { space }),
 					kb.request("kb.facets", { spaces: [space] }),
+					kb.request("kb.suggestions", { space }),
 				]);
 				documents = listed.documents;
 				total = listed.total;
 				grants = granted.projects;
 				facets = found;
+				suggestions = suggested.tags;
 			} else if (place.kind === "search") {
 				facets = await kb.request("kb.facets", {
 					spaces: scope === undefined ? spaces.map((s) => s.id) : [scope],
@@ -110,7 +133,30 @@ export const createKnowledge = (section: SectionContext) => {
 			}
 		});
 	const searchFilters = createFilters(() => void runSearch());
-	const spaceFilters = createFilters(() => void loadPlace());
+	const spaceFilters = createFilters(() => {
+		documents = [];
+		void loadPlace();
+	});
+	// The next documents of the space, once the list scrolls to its end.
+	let loadingMore = false;
+	const loadMore = async () => {
+		if (place.kind !== "space" || loadingMore || documents.length >= total)
+			return;
+		const space = place.space;
+		loadingMore = true;
+		await attempt(async () => {
+			const listed = await kb.request("kb.documents", {
+				space,
+				...spaceFilters.filter(),
+				offset: documents.length,
+				limit: DOCUMENT_PAGE,
+			});
+			if (place.kind !== "space" || place.space !== space) return;
+			documents = [...documents, ...listed.documents];
+			total = listed.total;
+		});
+		loadingMore = false;
+	};
 	let filteredSpace: string | undefined;
 	const runSearch = async () => {
 		const asked = ++searched;
@@ -166,6 +212,8 @@ export const createKnowledge = (section: SectionContext) => {
 				return ["Inbox"];
 			case "activity":
 				return ["Activity"];
+			case "models":
+				return ["Models"];
 			case "space":
 				return [spaceName(place.space)];
 			case "document":
@@ -184,6 +232,8 @@ export const createKnowledge = (section: SectionContext) => {
 		if (next.kind === "space" && next.space !== filteredSpace) {
 			spaceFilters.reset();
 			filteredSpace = next.space;
+			documents = [];
+			suggestions = [];
 		}
 		place = next;
 		open = undefined;
@@ -213,6 +263,9 @@ export const createKnowledge = (section: SectionContext) => {
 		get models() {
 			return models;
 		},
+		get readyModels() {
+			return models.filter((model) => model.state === "ready").length;
+		},
 		get busy() {
 			return Object.values(activity.stages).some((n) => n > 0);
 		},
@@ -234,6 +287,16 @@ export const createKnowledge = (section: SectionContext) => {
 		get total() {
 			return total;
 		},
+		loadMore,
+		get suggestions() {
+			return suggestions;
+		},
+		get showRanks() {
+			return showRanks;
+		},
+		toggleRanks() {
+			showRanks = !showRanks;
+		},
 		get grants() {
 			return grants;
 		},
@@ -253,7 +316,17 @@ export const createKnowledge = (section: SectionContext) => {
 			editing = fact;
 		},
 		go,
+		// Whether the drawer entry for this place is the one open.
+		isAt: (at: Place) =>
+			place.kind === at.kind &&
+			(at.kind !== "space" ||
+				(place.kind === "space" && place.space === at.space)),
 		spaceName,
+		// A folder source by its folder's own name.
+		sourceName: (id: number) => {
+			const found = sources.find((source) => source.id === id);
+			return found === undefined ? `folder ${id}` : lastPart(found.path);
+		},
 		// The spaces as a choice offers them.
 		get spaceOptions() {
 			return spaces.map((space) => ({ value: space.id, label: space.name }));
@@ -325,6 +398,15 @@ export const createKnowledge = (section: SectionContext) => {
 			attempt(() => kb.request("kb.source.sync", { id })),
 		updateSpace: (space: string, patch: SpacePatch) =>
 			attempt(() => kb.request("kb.space.update", { space, ...patch })),
+		acceptSuggestion: (space: string, tag: string) =>
+			attempt(() => kb.request("kb.suggestion.accept", { space, tag })),
+		dismissSuggestion: (space: string, tag: string) =>
+			attempt(() => kb.request("kb.suggestion.dismiss", { space, tag })),
+		// A document's passages, and a page of its original as an image.
+		chunks: async (id: number) =>
+			(await kb.request("kb.document.chunks", { id })).chunks,
+		pageImage: async (id: number, page: number) =>
+			`data:image/png;base64,${(await kb.request("kb.document.page", { id, page })).png}`,
 		grant: (space: string, project: string, granted: boolean) =>
 			attempt(async () => {
 				await kb.request("kb.grant", { space, project, granted });

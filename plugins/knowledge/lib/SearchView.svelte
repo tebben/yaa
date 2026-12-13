@@ -1,13 +1,12 @@
 <script lang="ts">
-import { Search } from "@lucide/svelte";
-import { TextField } from "@yaa/ui";
+import { ListOrdered, Search } from "@lucide/svelte";
+import { IconButton, TextField } from "@yaa/ui";
 import { count } from "../format.ts";
 import Chip from "./Chip.svelte";
 import FactResult from "./FactResult.svelte";
 import FilterBar from "./FilterBar.svelte";
 import KeysBar from "./KeysBar.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
-
 import Page from "./Page.svelte";
 import PassageResult from "./PassageResult.svelte";
 import SearchHint from "./SearchHint.svelte";
@@ -33,6 +32,14 @@ const detail = $derived(
 </script>
 
 <Page title="Search" description={detail} wide>
+	{#snippet actions()}
+		<IconButton
+			icon={ListOrdered}
+			label="Show where each passage ranked"
+			pressed={knowledge.showRanks}
+			onclick={knowledge.toggleRanks}
+		/>
+	{/snippet}
 	<div class="query">
 		<TextField
 			icon={Search}
@@ -57,7 +64,11 @@ const detail = $derived(
 				>
 			{/each}
 		</fieldset>
-		<FilterBar facets={knowledge.facets} filters={knowledge.searchFilters} />
+		<FilterBar
+			facets={knowledge.facets}
+			filters={knowledge.searchFilters}
+			sourceName={knowledge.sourceName}
+		/>
 	</div>
 	<div class="results" data-results>
 		{#if result === undefined}

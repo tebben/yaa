@@ -26,6 +26,7 @@ let { knowledge, space }: { knowledge: Knowledge; space: string } = $props();
 const info = $derived(knowledge.spaces.find((s) => s.id === space));
 const name = $derived(info?.name ?? space);
 let pasting = $state(false);
+let scroller = $state<HTMLElement>();
 const zone = createDropZone((files) => void knowledge.drop(space, files));
 </script>
 
@@ -40,6 +41,7 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 		title={name}
 		description={`${count(info?.documents ?? 0, "document", "documents")}${info?.privacy === "local" ? " · local only" : ""} · drop files here to add them`}
 		wide
+		bind:scroller
 	>
 		{#snippet actions()}
 			<IconButton
@@ -88,12 +90,15 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 				<SpaceProcessing {knowledge} space={info} />
 			{/key}
 		{/if}
-		<FilterBar facets={knowledge.facets} filters={knowledge.spaceFilters} />
+		<FilterBar
+			facets={knowledge.facets}
+			filters={knowledge.spaceFilters}
+			sourceName={knowledge.sourceName}
+		/>
 		<Group title="Documents" detail={knowledge.total.toLocaleString("en")}>
-			<DocumentTable
-				documents={knowledge.documents}
-				onopen={(id) => knowledge.openDocument(id)}
-			/>
+			{#if scroller}
+				<DocumentTable {knowledge} {scroller} />
+			{/if}
 		</Group>
 	</Page>
 	{#if zone.dragging}

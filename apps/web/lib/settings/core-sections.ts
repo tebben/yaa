@@ -97,7 +97,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		id: "generate",
 		title: "Generated text",
 		description:
-			"Commit messages, branch names, pull request text and issues, written by a model of one of your agents.",
+			"Commit messages, branch names, pull request text, issues and knowledge base summaries, written by a model of one of your agents.",
 		groups: [
 			{
 				title: "Commit message",
@@ -115,6 +115,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 				title: "Issue",
 				keys: ["generate.issueModel", "generate.issuePrompt"],
 			},
+			{ title: "Knowledge base", keys: ["generate.knowledgeModel"] },
 		],
 	},
 	{

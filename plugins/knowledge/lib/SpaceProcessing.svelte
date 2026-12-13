@@ -2,13 +2,21 @@
 import type { Space } from "@yaa/contracts/kb";
 import { Select, TextField } from "@yaa/ui";
 import { untrack } from "svelte";
-import { engineOptions, parseTags } from "../format.ts";
+import {
+	EXPIRY_OPTIONS,
+	expiryDays,
+	expiryValue,
+	parseTags,
+} from "../format.ts";
 import { leaveOnEnter } from "./document-fields.svelte.ts";
+import EngineSelect from "./EngineSelect.svelte";
 import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
+import SuggestedTags from "./SuggestedTags.svelte";
 
-// What processes a space's documents: the model that reads its scans, the
-// one that summarises it, and the tags its documents may get.
+// What processes a space's documents: what reads its scans, what
+// summarises it, the tags its documents may get and those suggested, and
+// how long it keeps what was added by hand.
 let { knowledge, space }: { knowledge: Knowledge; space: Space } = $props();
 
 let vocabulary = $state(untrack(() => space.settings.vocabulary.join(", ")));
@@ -25,12 +33,7 @@ const saveVocabulary = () => {
 			<span class="name">Read scans and photos</span>
 			<span class="note">Pages without text wait while this is off.</span>
 		</span>
-		<Select
-			value={space.settings.ocr}
-			options={engineOptions(knowledge.models, "ocr")}
-			label="Model that reads scans and photos"
-			onchange={(ocr) => void knowledge.updateSpace(space.id, { ocr })}
-		/>
+		<EngineSelect {knowledge} {space} purpose="ocr" />
 	</div>
 	<div class="row">
 		<span class="text">
@@ -40,12 +43,7 @@ const saveVocabulary = () => {
 				simple rules.</span
 			>
 		</span>
-		<Select
-			value={space.settings.summary}
-			options={engineOptions(knowledge.models, "text")}
-			label="Model that summarises documents"
-			onchange={(summary) => void knowledge.updateSpace(space.id, { summary })}
-		/>
+		<EngineSelect {knowledge} {space} purpose="text" />
 	</div>
 	<div class="row">
 		<span class="text">
@@ -64,6 +62,23 @@ const saveVocabulary = () => {
 				onkeydown={leaveOnEnter}
 			/>
 		</span>
+	</div>
+	<SuggestedTags {knowledge} {space} />
+	<div class="row">
+		<span class="text">
+			<span class="name">Keep documents</span>
+			<span class="note"
+				>Files and text added by hand. A folder keeps its own as long as you
+				follow it.</span
+			>
+		</span>
+		<Select
+			value={expiryValue(space.settings.expiryDays)}
+			options={EXPIRY_OPTIONS}
+			label={`How long ${space.name} keeps documents added by hand`}
+			onchange={(value) =>
+				void knowledge.updateSpace(space.id, { expiryDays: expiryDays(value) })}
+		/>
 	</div>
 </Group>
 

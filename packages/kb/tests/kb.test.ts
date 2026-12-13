@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
 import type { Block } from "@yaa/contracts/kb";
 import {
+	type Agent,
 	characterErrorRate,
 	chunkBlocks,
 	cropMarked,
@@ -31,9 +32,11 @@ import {
 	matchExpression,
 	openKnowledgeBase,
 	type PageReader,
+	parseDescription,
 	parseMarks,
 	type Reranker,
 	toInt8,
+	unfenced,
 	withDescription,
 } from "@yaa/kb";
 import { getLoadablePath } from "sqlite-vec";
@@ -184,6 +187,7 @@ describe("enrich", () => {
 			date: Date.UTC(2026, 2, 1),
 			language: null,
 			tags: ["Onboarding", "Laptop"],
+			suggested: [],
 		});
 	});
 });
@@ -200,6 +204,7 @@ describe("model enrichment", () => {
 			date: 5,
 			language: "en",
 			tags: ["Parking"],
+			suggested: [],
 		};
 		expect(
 			withDescription(
@@ -209,8 +214,16 @@ describe("model enrichment", () => {
 					summary: "",
 					language: "Dutch",
 					tags: ["café", "Invented"],
+					suggested: [
+						"Opening hours",
+						"parking",
+						" Car park ",
+						"car park",
+						"Fees",
+						"Extra",
+					],
 				},
-				["Parking", "Café"],
+				{ vocabulary: ["Parking", "Café"], dismissed: ["opening hours"] },
 			),
 		).toEqual({
 			title: "Parking hours",
@@ -218,6 +231,7 @@ describe("model enrichment", () => {
 			date: 5,
 			language: "en",
 			tags: ["Parking", "Café"],
+			suggested: ["Car park", "Fees", "Extra"],
 		});
 	});
 });
@@ -340,6 +354,7 @@ const fakeDescriber: Describer = {
 			summary: "Cuándo cierra el aparcamiento.",
 			language: "es",
 			tags: ["parking", "made up"],
+			suggested: ["Opening hours"],
 		};
 	},
 };
@@ -375,19 +390,51 @@ const fakeModels = (): Models & { on: Set<string> } => {
 	return models;
 };
 
+// The agent: reads every page as a receipt and describes every document
+// the same way, saying which space asked and whether it sent an image.
+const fakeAgent = (): Agent & { calls: string[] } => {
+	const calls: string[] = [];
+	return {
+		calls,
+		complete: async (space, _prompt, images) => {
+			calls.push(`${space}:${images.length > 0 ? "page" : "text"}`);
+			return images.length > 0
+				? "```markdown\n# Receipt\n\nPaid by card.\n```"
+				: 'Here it is:\n```json\n{"title": "Agent title", "summary": "What the agent says.", "language": "en", "tags": ["parking"], "suggested": ["Receipts"]}\n```';
+		},
+	};
+};
+
+const DAY = 24 * 60 * 60_000;
+
+describe("agent answers", () => {
+	it("takes the text out of a code fence and the JSON out of the reply", () => {
+		expect(unfenced("```md\n# A\n\nB\n```\n")).toBe("# A\n\nB");
+		expect(unfenced("# A")).toBe("# A");
+		expect(
+			parseDescription(
+				'Sure. {"title": "T", "summary": "S", "language": "nl", "tags": [], "suggested": []} Done.',
+			).language,
+		).toBe("nl");
+		expect(() => parseDescription("No idea.")).toThrow("no JSON object");
+	});
+});
+
 describe("openKnowledgeBase", () => {
 	let dir = "";
+	let at = 1000;
 	afterEach(() => {
 		if (dir !== "") rmSync(dir, { recursive: true, force: true });
 	});
 
-	const open = (models: Models = fakeModels()) => {
+	const open = (models: Models = fakeModels(), agent: Agent = fakeAgent()) => {
 		dir = mkdtempSync(join(tmpdir(), "yaa-kb-"));
-		let at = 1000;
+		at = 1000;
 		return openKnowledgeBase({
 			dir: join(dir, "kb"),
 			vecExtension: getLoadablePath(),
 			models,
+			agent,
 			spaces: [
 				{
 					id: "personal",
@@ -642,6 +689,7 @@ describe("openKnowledgeBase", () => {
 			ocr: "off",
 			summary: "off",
 			vocabulary: ["Parking", "Invoice"],
+			expiryDays: null,
 		});
 
 		const handbook = kb.ingestText(
@@ -724,8 +772,14 @@ describe("openKnowledgeBase", () => {
 				{ value: "Deploy", documents: 2 },
 				{ value: "Budget", documents: 1 },
 			],
+			sources: [],
 		});
-		expect(kb.facets([])).toEqual({ kinds: [], languages: [], tags: [] });
+		expect(kb.facets([])).toEqual({
+			kinds: [],
+			languages: [],
+			tags: [],
+			sources: [],
+		});
 		kb.close();
 	});
 
@@ -777,6 +831,136 @@ describe("openKnowledgeBase", () => {
 		]);
 		const [hit] = (await kb.search({ query: "invoice" })).passages;
 		expect(hit?.pageFrom).toBe(1);
+		kb.close();
+	});
+	it("hands scans and summaries to the agent only in spaces that allow agents, as their privacy says", async () => {
+		const agent = fakeAgent();
+		const kb = open(fakeModels(), agent);
+		const png = await createCanvas(40, 20).encode("png");
+		for (const space of ["work", "personal"]) {
+			kb.updateSpace(space, {
+				ocr: "agent",
+				summary: "agent",
+				vocabulary: ["Parking"],
+			});
+		}
+		const work = kb.ingestBytes("work", "scan.png", png);
+		const personal = kb.ingestBytes("personal", "scan.png", png);
+		await kb.idle();
+		expect(agent.calls).toEqual(["work:page", "work:text"]);
+		expect(kb.document(work).document).toMatchObject({
+			title: "Agent title",
+			summary: "What the agent says.",
+			tags: ["Parking"],
+			suggestedTags: ["Receipts"],
+			waitingOcr: 0,
+		});
+		expect(kb.document(work).blocks.map((b) => b.text)).toEqual([
+			"Receipt",
+			"Paid by card.",
+		]);
+		expect(kb.document(personal).history.map((step) => step.note)).toContain(
+			"1 page waits for an agent, which this local-only space does not allow",
+		);
+
+		kb.updateSpace("personal", { privacy: "agents" });
+		await kb.idle();
+		expect(kb.document(personal).document.waitingOcr).toBe(0);
+		expect(kb.spaces().find((space) => space.id === "personal")?.privacy).toBe(
+			"agents",
+		);
+		kb.close();
+	});
+
+	it("adds a suggested tag to the vocabulary and its documents once accepted, and never suggests a dismissed one again", async () => {
+		const models = fakeModels();
+		models.on.add("fake-text");
+		const kb = open(models, {
+			complete: async () =>
+				'{"title": "Pay", "summary": "Pay.", "language": "en", "tags": [], "suggested": ["Receipts", "Cards"]}',
+		});
+		kb.updateSpace("work", { summary: "agent" });
+		const first = kb.ingestText("work", "One", "Paid at the desk.");
+		const second = kb.ingestText("work", "Two", "Paid by card.");
+		const other = kb.ingestText("personal", "Mine", "Opening hours.");
+		await kb.idle();
+		expect(kb.document(other).document.suggestedTags).toEqual([
+			"Opening hours",
+		]);
+		expect(kb.suggestions("work")).toEqual([
+			{ value: "Cards", documents: 2 },
+			{ value: "Receipts", documents: 2 },
+		]);
+
+		kb.acceptSuggestion("work", "Receipts");
+		kb.dismissSuggestion("work", "Cards");
+		expect(kb.suggestions("work")).toEqual([]);
+		expect(kb.document(first).document.tags).toEqual(["Receipts"]);
+		expect(
+			kb.spaces().find((space) => space.id === "work")?.settings.vocabulary,
+		).toEqual(["Receipts"]);
+
+		kb.retryDocument(second);
+		await kb.idle();
+		expect(kb.document(second).document).toMatchObject({
+			tags: ["Receipts"],
+			suggestedTags: [],
+		});
+		kb.close();
+	});
+
+	it("forgets documents added by hand after the space's expiry, but keeps those a folder keeps", async () => {
+		const kb = open();
+		const folder = join(dir, "docs");
+		mkdirSync(folder);
+		writeFileSync(join(folder, "kept.txt"), "Kept by the folder.");
+		await kb.addSource(folder, "work", "watch");
+		const note = kb.ingestText("work", "Scratch", "A note for this week.");
+		await kb.idle();
+		at += 10 * DAY;
+		kb.updateSpace("work", { expiryDays: 30 });
+		expect(kb.documents("work", {}, 0, 10).total).toBe(2);
+		at += 30 * DAY;
+		kb.updateSpace("work", { expiryDays: 30 });
+		expect(
+			kb.documents("work", {}, 0, 10).documents.map((d) => d.title),
+		).toEqual(["Kept by the folder."]);
+		expect(() => kb.document(note)).toThrow();
+		await kb.idle();
+		kb.close();
+	});
+
+	it("filters by source, lists a document's passages with their vectors, and says where each hit ranked", async () => {
+		const models = fakeModels();
+		const kb = open(models);
+		const folder = join(dir, "docs");
+		mkdirSync(folder);
+		writeFileSync(join(folder, "a.txt"), "Deploy rules\n\nDeploy from main.");
+		const source = await kb.addSource(folder, "work", "once");
+		kb.ingestText("work", "Deploy by hand", "Deploy on Friday.");
+		await kb.idle();
+		expect(
+			kb.documents("work", { sources: [source.id] }, 0, 10).documents,
+		).toHaveLength(1);
+		expect(kb.facets(["work"]).sources).toEqual([
+			{ value: source.id, documents: 1 },
+		]);
+		const hits = (await kb.search({ query: "deploy" })).passages;
+		expect(hits.map((hit) => hit.ranks)).toEqual([
+			{ keyword: 1, vector: null },
+			{ keyword: 2, vector: null },
+		]);
+
+		const id = hits[0]?.document.id ?? 0;
+		expect(kb.chunks(id).map((chunk) => chunk.embedded)).toEqual([false]);
+		kb.downloadModel("fake");
+		await new Promise((resolve) => setImmediate(resolve));
+		await kb.idle();
+		const [chunk] = kb.chunks(id);
+		expect(chunk).toMatchObject({ ord: 0, embedded: true });
+		expect(chunk?.context).toContain(hits[0]?.document.title);
+		const [ranked] = (await kb.search({ query: "deploy" })).passages;
+		expect(ranked?.ranks.vector).not.toBeNull();
 		kb.close();
 	});
 });

@@ -10,21 +10,32 @@ export const spaceKind = z.enum(["personal", "work", "project"]);
 export const spacePrivacy = z.enum(["local", "agents"]);
 
 // What reads a space's scans or summarises its documents: "default", the
-// model of that purpose that is downloaded; "off"; or a model's id.
+// model of that purpose that is downloaded; "off"; AGENT_ENGINE; or a
+// model's id.
 export const engineChoice = z.string().min(1);
+
+// The user's agent, on the model picked in Settings under Generated text:
+// only in a space that allows agents.
+export const AGENT_ENGINE = "agent";
+
+// How many days a document added by hand stays; null for ever.
+export const expiryDays = z.number().int().positive().nullable();
 
 export const spaceSettings = z.object({
 	ocr: engineChoice,
 	summary: engineChoice,
 	// The tags its documents may get from enrichment.
 	vocabulary: z.array(z.string()),
+	expiryDays,
 });
 
-// What the user changes of a space's settings.
+// What the user changes of a space's settings, and its privacy.
 export const spacePatch = z.object({
 	ocr: engineChoice.exactOptional(),
 	summary: engineChoice.exactOptional(),
 	vocabulary: z.array(z.string()).exactOptional(),
+	expiryDays: expiryDays.exactOptional(),
+	privacy: spacePrivacy.exactOptional(),
 });
 
 export const space = z.object({
@@ -71,6 +82,9 @@ export const kbDocument = z.object({
 	changedAt: z.number().nullable(),
 	addedAt: z.number(),
 	tags: z.array(z.string()),
+	// New tags a summary model suggested, outside the space's vocabulary,
+	// waiting for the user to confirm them.
+	suggestedTags: z.array(z.string()),
 	status: documentStatus,
 	error: z.string().nullable(),
 	// Pages with no text yet, waiting for an OCR model.
@@ -109,6 +123,20 @@ export const documentContent = z.object({
 			ms: z.number(),
 		}),
 	),
+});
+
+// A passage of a document as the KB stores it: what is indexed and what is
+// embedded.
+export const documentChunk = z.object({
+	ord: z.number().int(),
+	headingPath: z.array(z.string()),
+	text: z.string(),
+	// What goes before its text when it is embedded.
+	context: z.string(),
+	pageFrom: z.number().int().nullable(),
+	pageTo: z.number().int().nullable(),
+	// Whether the embedding model that is on has its vector.
+	embedded: z.boolean(),
 });
 
 export const factStatus = z.enum(["active", "proposed"]);
@@ -165,6 +193,12 @@ export const passage = z.object({
 	// 1 when one took part.
 	score: z.number(),
 	relevance: z.number().nullable(),
+	// Its place, from 1, in the keyword and the vector ranking it was fused
+	// from; null where it was not in one.
+	ranks: z.object({
+		keyword: z.number().int().nullable(),
+		vector: z.number().int().nullable(),
+	}),
 });
 
 export const factHit = z.object({
@@ -180,6 +214,8 @@ export const documentFilter = z.object({
 	kinds: z.array(documentKind).exactOptional(),
 	languages: z.array(z.string()).exactOptional(),
 	tags: z.array(z.string()).exactOptional(),
+	// The folder sources it came from, by id.
+	sources: z.array(z.number().int()).exactOptional(),
 	// The document's date: from this time on, and before that one.
 	from: z.number().exactOptional(),
 	to: z.number().exactOptional(),
@@ -203,6 +239,7 @@ export const facets = z.object({
 	kinds: z.array(facetValue.extend({ value: documentKind })),
 	languages: z.array(facetValue),
 	tags: z.array(facetValue),
+	sources: z.array(facetValue.extend({ value: z.number().int() })),
 });
 
 export const searchResult = z.object({
@@ -276,8 +313,10 @@ export type SpacePrivacy = z.infer<typeof spacePrivacy>;
 export type Space = z.infer<typeof space>;
 export type SpaceSettings = z.infer<typeof spaceSettings>;
 export type SpacePatch = z.infer<typeof spacePatch>;
+export type DocumentChunk = z.infer<typeof documentChunk>;
 export type DocumentFilter = z.infer<typeof documentFilter>;
 export type Facets = z.infer<typeof facets>;
+export type FacetValue = z.infer<typeof facetValue>;
 export type DocumentKind = z.infer<typeof documentKind>;
 export type KbDocument = z.infer<typeof kbDocument>;
 export type BlockType = z.infer<typeof blockType>;

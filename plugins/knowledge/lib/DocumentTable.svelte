@@ -1,57 +1,78 @@
 <script lang="ts">
 import { CircleX, LoaderCircle } from "@lucide/svelte";
-import type { KbDocument } from "@yaa/contracts/kb";
+import { VirtualRows } from "@yaa/ui/scroll";
 import { homePath, lastPart, shortDate } from "../format.ts";
 import { kindIcon } from "./kind-icon.ts";
+import type { Knowledge } from "./knowledge.svelte.ts";
+import { loadOnSight } from "./load-on-sight.svelte.ts";
 
-// A space's documents, newest first: open one to read and edit it.
-let {
-	documents,
-	onopen,
-}: { documents: readonly KbDocument[]; onopen(id: number): void } = $props();
+// A space's documents, newest first, drawn only near the view as `scroller`
+// scrolls, and read further as it nears their end: open one to read and
+// edit it.
+let { knowledge, scroller }: { knowledge: Knowledge; scroller: HTMLElement } =
+	$props();
 </script>
 
-{#if documents.length > 0}
+{#if knowledge.documents.length > 0}
 	<div class="row head" aria-hidden="true">
 		<span></span><span>Title</span><span>Source</span><span>Date</span
 		><span>Tags</span><span></span>
 	</div>
-{/if}
-{#each documents as document (document.id)}
-	{@const Kind = kindIcon(document.kind)}
-	<button type="button" class="yaa-row row" onclick={() => onopen(document.id)}>
-		<span class="icon"><Kind size={14} /></span>
-		<span class="title">{document.title}</span>
-		<span
-			class="where"
-			title={document.sourceUri === null
-				? undefined
-				: homePath(document.sourceUri)}
-		>
-			{document.sourceUri === null ? "pasted" : lastPart(document.sourceUri)}
-		</span>
-		<span class="date"
-			>{shortDate(document.date ?? document.addedAt, Date.now())}</span
-		>
-		<span class="tags"
-			>{#each document.tags as tag (tag)}
-				<span class="tag">{tag}</span>
-			{/each}</span
-		>
-		<span class="status">
-			{#if document.status === "processing"}
-				<LoaderCircle size={14} aria-label="processing" />
-			{/if}
-			{#if document.status === "failed"}
-				<span class="failed"><CircleX size={14} aria-label="failed" /></span>
-			{/if}
-		</span>
-	</button>
+	<VirtualRows
+		rows={knowledge.documents}
+		key={(document) => String(document.id)}
+		{scroller}
+	>
+		{#snippet row(document)}
+			{@const Kind = kindIcon(document.kind)}
+			<button
+				type="button"
+				class="yaa-row row"
+				onclick={() => knowledge.openDocument(document.id)}
+			>
+				<span class="icon"><Kind size={14} /></span>
+				<span class="title">{document.title}</span>
+				<span
+					class="where"
+					title={document.sourceUri === null
+						? undefined
+						: homePath(document.sourceUri)}
+				>
+					{document.sourceUri === null
+						? "pasted"
+						: lastPart(document.sourceUri)}
+				</span>
+				<span class="date"
+					>{shortDate(document.date ?? document.addedAt, Date.now())}</span
+				>
+				<span class="tags"
+					>{#each document.tags as tag (tag)}
+						<span class="tag">{tag}</span>
+					{/each}</span
+				>
+				<span class="status">
+					{#if document.status === "processing"}
+						<LoaderCircle size={14} aria-label="processing" />
+					{/if}
+					{#if document.status === "failed"}
+						<span class="failed"
+							><CircleX size={14} aria-label="failed" /></span
+						>
+					{/if}
+				</span>
+			</button>
+		{/snippet}
+	</VirtualRows>
+	{#if knowledge.documents.length < knowledge.total}
+		<p class="empty" {@attach loadOnSight(knowledge.loadMore)}>
+			Reading more documents…
+		</p>
+	{/if}
 {:else}
 	<p class="empty">
 		No documents yet. Drop files here, or add files or a folder above.
 	</p>
-{/each}
+{/if}
 
 <style>
 .row {

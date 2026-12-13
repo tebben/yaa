@@ -1,6 +1,7 @@
 <script lang="ts">
 import {
 	Activity,
+	Boxes,
 	Folder,
 	FolderPlus,
 	FolderSync,
@@ -11,18 +12,12 @@ import {
 	Search,
 } from "@lucide/svelte";
 import { IconButton } from "@yaa/ui";
-import { homePath, lastPart } from "../format.ts";
+import { homePath, lastPart, localNote } from "../format.ts";
 import DrawerRow from "./DrawerRow.svelte";
-import type { Knowledge, Place } from "./knowledge.svelte.ts";
+import type { Knowledge } from "./knowledge.svelte.ts";
 import { spaceIcon } from "./space-icon.ts";
 
 let { knowledge }: { knowledge: Knowledge } = $props();
-
-const at = (place: Place) =>
-	knowledge.place.kind === place.kind &&
-	(place.kind !== "space" ||
-		(knowledge.place.kind === "space" &&
-			knowledge.place.space === place.space));
 </script>
 
 <div class="head">Knowledge</div>
@@ -30,14 +25,14 @@ const at = (place: Place) =>
 	<DrawerRow
 		icon={Search}
 		label="Search"
-		selected={at({ kind: "search" })}
+		selected={knowledge.isAt({ kind: "search" })}
 		onclick={() => knowledge.go({ kind: "search" })}
 	/>
 	<DrawerRow
 		icon={Pin}
 		label="Facts"
 		detail={String(knowledge.facts.length)}
-		selected={at({ kind: "facts" })}
+		selected={knowledge.isAt({ kind: "facts" })}
 		onclick={() => knowledge.go({ kind: "facts" })}
 	/>
 	<DrawerRow
@@ -46,7 +41,7 @@ const at = (place: Place) =>
 		detail={knowledge.inbox.length > 0
 			? String(knowledge.inbox.length)
 			: undefined}
-		selected={at({ kind: "inbox" })}
+		selected={knowledge.isAt({ kind: "inbox" })}
 		onclick={() => knowledge.go({ kind: "inbox" })}
 	/>
 	<DrawerRow
@@ -55,8 +50,15 @@ const at = (place: Place) =>
 		detail={knowledge.activity.failed.length > 0
 			? `${knowledge.activity.failed.length} failed`
 			: undefined}
-		selected={at({ kind: "activity" })}
+		selected={knowledge.isAt({ kind: "activity" })}
 		onclick={() => knowledge.go({ kind: "activity" })}
+	/>
+	<DrawerRow
+		icon={Boxes}
+		label="Models"
+		detail={`${knowledge.readyModels} of ${knowledge.models.length}`}
+		selected={knowledge.isAt({ kind: "models" })}
+		onclick={() => knowledge.go({ kind: "models" })}
 	/>
 
 	<div class="heading">Spaces</div>
@@ -66,7 +68,7 @@ const at = (place: Place) =>
 			label={space.name}
 			detail={space.documents.toLocaleString("en")}
 			local={space.privacy === "local"}
-			selected={at({ kind: "space", space: space.id })}
+			selected={knowledge.isAt({ kind: "space", space: space.id })}
 			onclick={() => knowledge.go({ kind: "space", space: space.id })}
 		/>
 	{/each}
@@ -91,10 +93,8 @@ const at = (place: Place) =>
 		<p class="empty">No folders yet. Add one to keep it in sync.</p>
 	{/each}
 </nav>
-{#if knowledge.spaces.some((space) => space.privacy === "local")}
-	<p class="foot">
-		<Lock size={12} /> Personal is local only: agents never read it.
-	</p>
+{#if localNote(knowledge.spaces) !== ""}
+	<p class="foot"><Lock size={12} /> {localNote(knowledge.spaces)}</p>
 {/if}
 
 <style>
