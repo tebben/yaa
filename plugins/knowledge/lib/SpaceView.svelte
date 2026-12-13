@@ -18,10 +18,15 @@ import PasteForm from "./PasteForm.svelte";
 import SpaceAccess from "./SpaceAccess.svelte";
 import SpaceFolders from "./SpaceFolders.svelte";
 import SpaceProcessing from "./SpaceProcessing.svelte";
+import type { SectionKeys } from "./section-keys.svelte.ts";
 
 // A space: who reads it, the folders that feed it, what processes its
 // documents and its documents, with ways to add more. Files dropped anywhere on it are added to it.
-let { knowledge, space }: { knowledge: Knowledge; space: string } = $props();
+let {
+	knowledge,
+	keys,
+	space,
+}: { knowledge: Knowledge; keys: SectionKeys; space: string } = $props();
 
 const info = $derived(knowledge.spaces.find((s) => s.id === space));
 const name = $derived(info?.name ?? space);
@@ -97,7 +102,7 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 		/>
 		<Group title="Documents" detail={knowledge.total.toLocaleString("en")}>
 			{#if scroller}
-				<DocumentTable {knowledge} {scroller} />
+				<DocumentTable {knowledge} {keys} {scroller} />
 			{/if}
 		</Group>
 	</Page>

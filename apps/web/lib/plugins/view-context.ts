@@ -7,6 +7,7 @@ import type {
 	CreatedIssue,
 	OpenDocument,
 	PanelSettings,
+	PluginViewContext,
 	ProjectNewIssue,
 	ViewContext,
 	ViewNewIssue,
@@ -32,7 +33,7 @@ export type CheckoutContextOptions = {
 	// What views registered for their commands.
 	commands: PanelHandlers<void>;
 	keysFor(command: string): readonly string[];
-	contextMenu: CheckoutContext["contextMenu"];
+	contextMenu: PluginViewContext["contextMenu"];
 	runCommand(command: string): void;
 	openDocument(document: OpenDocument): void;
 	openSettings(page: string): void;
