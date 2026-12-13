@@ -179,3 +179,12 @@ export const detailLayers = ({
 	);
 	return rows;
 };
+
+// The layer whose value applies once the one in use is reset: the next that
+// sets one, else the default.
+export const layerBelow = (
+	rows: readonly DetailLayer[],
+): DetailLayer | undefined =>
+	rows
+		.slice(rows.findIndex(({ inUse }) => inUse) + 1)
+		.find(({ layer, value }) => layer === "default" || value !== undefined);

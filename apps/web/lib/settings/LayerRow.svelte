@@ -41,10 +41,11 @@ let { row, value }: { row: DetailLayer; value: string | undefined } = $props();
 				<span class="sr-only">, in use</span>
 			{/if}
 		</span>
+		<!-- Cut from the start, so that the file's name shows. -->
 		<span
-			class="block truncate font-mono text-2xs text-text-soft"
+			class="block truncate text-left font-mono text-2xs text-text-soft [direction:rtl]"
 			title={row.where}
-			>{row.where}</span
+			><bdi>{row.where}</bdi></span
 		>
 	</span>
 	<span

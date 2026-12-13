@@ -5,6 +5,7 @@ import {
 	coreSettingsSections,
 	describeValue,
 	detailLayers,
+	layerBelow,
 	pageAppOnly,
 	placeOf,
 	scopeAt,
@@ -98,6 +99,24 @@ describe("the settings screen's scope", () => {
 			["app", "/config/settings.json", false],
 			["default", "Built into yaa", false],
 		]);
+		expect(layerBelow(rows)?.layer).toBe("default");
+		expect(
+			layerBelow(
+				detailLayers({
+					scope: "worktree",
+					place,
+					dir: "/config",
+					values: {
+						worktree: { value: 110 },
+						project: undefined,
+						app: { value: 90 },
+					},
+					fallback: 100,
+					origin: "worktree",
+					appOnly: false,
+				}),
+			)?.layer,
+		).toBe("app");
 		expect(
 			detailLayers({
 				scope: "worktree",

@@ -10,6 +10,7 @@ export { describeValue } from "./lib/settings/describe-value.ts";
 export { modelOptions } from "./lib/settings/model-options.ts";
 export {
 	detailLayers,
+	layerBelow,
 	placeOf,
 	scopeAt,
 	scopeLayer,

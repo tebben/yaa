@@ -5,7 +5,7 @@ import { Button, Icon } from "@yaa/ui";
 import { describeValue } from "./describe-value.ts";
 import LayerRow from "./LayerRow.svelte";
 import type { SettingsController } from "./settings.svelte.ts";
-import { detailLayers } from "./settings-layers.ts";
+import { detailLayers, layerBelow } from "./settings-layers.ts";
 
 // The selected setting: what it does, and the value each layer has, from
 // the screen's scope down to the default, the one in use marked; with the
@@ -27,6 +27,7 @@ const rows = $derived(
 			appOnly: setting.spec.scope === "app",
 		}),
 );
+const below = $derived(rows && layerBelow(rows));
 </script>
 
 <aside
@@ -67,9 +68,7 @@ const rows = $derived(
 				<div class="pt-3">
 					<Button onclick={() => settings.resetSelected()}>
 						<Icon icon={RotateCcw} class="size-3.5" />
-						{settings.scope === "app"
-							? "Reset to default"
-							: "Reset to the layer below"}
+						Reset to {below?.title.toLowerCase() ?? "the layer below"}
 					</Button>
 				</div>
 			{/if}
