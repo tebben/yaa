@@ -13,8 +13,6 @@ export const ripgrepArguments = ({
 }: TextQuery): string[] => [
 	"--json",
 	"--no-config",
-	// Paths in a worktree are written with `/`, on Windows too.
-	"--path-separator=/",
 	matchCase ? "--case-sensitive" : "--smart-case",
 	...(wholeWord ? ["--word-regexp"] : []),
 	...(regex ? [] : ["--fixed-strings"]),
