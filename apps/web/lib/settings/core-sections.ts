@@ -128,8 +128,12 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 	{
 		id: "workflows",
 		title: "Workflows",
-		description: "How long yaa keeps the runs of workflows.",
-		groups: [{ title: "History", keys: ["workflows.historyDays"] }],
+		description:
+			"How many runs triggers may start at once, and how long yaa keeps runs.",
+		groups: [
+			{ title: "Triggers", keys: ["workflows.maxTriggeredRuns"] },
+			{ title: "History", keys: ["workflows.historyDays"] },
+		],
 	},
 	{
 		id: "keyboard",

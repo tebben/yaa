@@ -51,6 +51,7 @@
 		"./worktree-state": "./worktree-state.ts",
 		"./workflow": "./workflow.ts",
 		"./workflow-run": "./workflow-run.ts",
+		"./app-events": "./app-events.ts",
 		"./worktree-steps": "./worktree-steps.ts",
 		"./worktree-files": "./worktree-files.ts",
 		"./text-search": "./text-search.ts",

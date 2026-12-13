@@ -52,6 +52,7 @@ import type { PriceSource } from "./usage/price-source.ts";
 import { createQuotaRequests } from "./usage/quota-requests.ts";
 import type { Quotas } from "./usage/quotas.ts";
 import { createUsageRequests } from "./usage/usage-requests.ts";
+import type { Triggers } from "./workflows/triggers.ts";
 import { createWorkflowRequests } from "./workflows/workflow-requests.ts";
 import type { Workflows } from "./workflows/workflows.ts";
 
@@ -81,6 +82,7 @@ export type CoreServerOptions = {
 	annotations: Annotations;
 	reviews: Reviews;
 	workflows: Workflows;
+	triggers: Triggers;
 	generate: Pick<
 		GeneratedText,
 		"worktreeName" | "reviewSummary" | "issueDraft"
@@ -129,6 +131,7 @@ export const createCoreServer = ({
 	annotations,
 	reviews,
 	workflows,
+	triggers,
 	generate,
 	newIssues,
 	issueDrafts,
@@ -184,7 +187,7 @@ export const createCoreServer = ({
 			}),
 			...createAnnotationRequests(annotations),
 			...createReviewRequests(reviews, generate),
-			...createWorkflowRequests(workflows),
+			...createWorkflowRequests(workflows, triggers),
 			...worktreeRequests,
 			...gitRequests,
 			...createUsageRequests(usage, prices),

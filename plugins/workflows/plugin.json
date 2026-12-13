@@ -44,6 +44,13 @@
 				"reveal": true
 			},
 			{
+				"id": "workflows.triggers",
+				"title": "Show the workflow triggers",
+				"category": "Workflow",
+				"section": "workflows",
+				"reveal": true
+			},
+			{
 				"id": "workflows.addTemplate",
 				"title": "Add a workflow from a template",
 				"category": "Workflow",

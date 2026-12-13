@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { appEvent, loggedEvent } from "./app-events.ts";
 import { defineProtocol } from "./lib/define.ts";
 import {
 	agentChoice,
@@ -8,6 +9,7 @@ import {
 	workflowInput,
 	workflowScope,
 	workflowStage,
+	workflowTrigger,
 } from "./workflow.ts";
 
 // Runs of workflows (docs/spec/10-workflows.md, Runs): what core logs of each,
@@ -41,14 +43,39 @@ export const askView = z.object({
 });
 
 // Why a run waits. `ask`, `interrupted`, `paused` and `takenOver` wait on
-// the user; `checks` waits on the change request's checks.
+// the user; `checks` waits on the change request's checks; `run` on a
+// child run a workflow.run step started.
 export const waitReason = z.enum([
 	"ask",
 	"interrupted",
 	"paused",
 	"takenOver",
 	"checks",
+	"run",
 ]);
+
+// Who or what started a run: a person, an agent through `workflow_run`, a
+// schedule, an app event, or another run's workflow.run step.
+export const runTrigger = z.discriminatedUnion("kind", [
+	z.object({ kind: z.literal("manual") }),
+	z.object({ kind: z.literal("agent") }),
+	z.object({ kind: z.literal("schedule"), at: z.number() }),
+	z.object({ kind: z.literal("event"), event: appEvent }),
+	z.object({
+		kind: z.literal("workflow"),
+		run: z.string(),
+		step: z.string(),
+	}),
+]);
+
+// What a run nobody watches may not do on its own
+// (docs/spec/10-workflows.md, Guardrails): null for a run a person started.
+export const runGuard = z
+	.object({
+		// Push and open change requests without an Ask first.
+		pushWithoutAsking: z.boolean(),
+	})
+	.nullable();
 
 export const stepRunState = z.enum([
 	"running",
@@ -68,9 +95,12 @@ export const runEvent = z.discriminatedUnion("type", [
 		// The inputs as templates read them, such as an issue with its
 		// description, read once as the run starts.
 		values: z.record(z.string(), z.unknown()),
-		// Who or what started it; the user, until triggers come (W2).
-		trigger: z.object({ kind: z.literal("manual") }),
+		trigger: runTrigger,
+		guard: runGuard.default(null),
+		// Over a limit of runs at once: it waits for run.released.
+		queued: z.boolean().default(false),
 	}),
+	z.object({ type: z.literal("run.released") }),
 	z.object({ type: z.literal("run.worktree"), worktree: z.string() }),
 	z.object({
 		type: z.literal("run.chat"),
@@ -83,6 +113,8 @@ export const runEvent = z.discriminatedUnion("type", [
 		step: z.string(),
 		reason: waitReason,
 		ask: askView.optional(),
+		// The child run a `run` wait is for.
+		child: z.string().optional(),
 	}),
 	// The user answered the step's Ask.
 	z.object({
@@ -122,6 +154,7 @@ export const runEvent = z.discriminatedUnion("type", [
 ]);
 
 export const runState = z.enum([
+	"queued",
 	"running",
 	"waiting",
 	"failed",
@@ -163,8 +196,15 @@ export const workflowRun = z.object({
 	subject: z.object({ key: z.string().nullable(), title: z.string() }),
 	state: runState,
 	waiting: z
-		.object({ reason: waitReason, step: z.string(), ask: askView.nullable() })
+		.object({
+			reason: waitReason,
+			step: z.string(),
+			ask: askView.nullable(),
+			child: z.string().nullable(),
+		})
 		.nullable(),
+	trigger: runTrigger,
+	guard: runGuard,
 	// The step running, waiting or failed.
 	current: z.string().nullable(),
 	stage: workflowStage.nullable(),
@@ -209,6 +249,34 @@ export const workflowTemplate = z.object({
 	id: z.string(),
 	name: z.string(),
 	description: z.string(),
+});
+
+// A workflow's triggers in one project, and whether they are armed there.
+export const triggerEntry = z.object({
+	project: z.string(),
+	scope: workflowScope,
+	workflow: z.string(),
+	name: z.string(),
+	triggers: z.array(workflowTrigger),
+	armed: z.boolean(),
+	pushWithoutAsking: z.boolean(),
+	// Armed once, then disarmed because its file changed.
+	disarmedByChange: z.boolean(),
+	// Why it cannot be armed, such as a problem in the file.
+	blocked: z.string().nullable(),
+	// The next time a schedule fires; null without one or when not armed.
+	next: z.number().nullable(),
+	lastFired: z.number().nullable(),
+});
+
+// A source of events yaa polls, such as the issues assigned to the user,
+// for as long as an armed trigger listens to it.
+export const sensorEntry = z.object({
+	project: z.string(),
+	event: z.string(),
+	lastPoll: z.number().nullable(),
+	nextPoll: z.number().nullable(),
+	error: z.string().nullable(),
 });
 
 export const runAction = z.enum([
@@ -266,6 +334,26 @@ export const workflowRequests = {
 		}),
 		result: z.object({ run: z.string() }),
 	},
+	// Every workflow with triggers, per project; the sensors polling, and
+	// the latest app events with what each started.
+	"workflows.triggers": {
+		params: z.object({ project: z.string().optional() }),
+		result: z.object({
+			triggers: z.array(triggerEntry),
+			sensors: z.array(sensorEntry),
+			events: z.array(loggedEvent),
+		}),
+	},
+	"workflows.arm": {
+		params: z.object({
+			project: z.string(),
+			scope: workflowScope,
+			workflow: z.string(),
+			armed: z.boolean(),
+			pushWithoutAsking: z.boolean().default(false),
+		}),
+		result: z.object({}),
+	},
 	// The user's answer to the run's Ask. `approved` is for an Approve;
 	// `note` goes with a Reject.
 	"workflows.answer": {
@@ -290,6 +378,7 @@ export const workflowRequests = {
 export const workflowEvents = {
 	"workflows.changed": z.object({}),
 	"workflows.runChanged": z.object({ run: workflowRun }),
+	"workflows.triggersChanged": z.object({}),
 } as const;
 
 // The part of core's protocol the workflows plugin and the app's start flow
@@ -304,6 +393,10 @@ export type AskView = z.infer<typeof askView>;
 export type WaitReason = z.infer<typeof waitReason>;
 export type StepRunState = z.infer<typeof stepRunState>;
 export type RunEvent = z.infer<typeof runEvent>;
+export type RunTrigger = z.infer<typeof runTrigger>;
+export type RunGuard = z.infer<typeof runGuard>;
+export type TriggerEntry = z.infer<typeof triggerEntry>;
+export type SensorEntry = z.infer<typeof sensorEntry>;
 export type RunState = z.infer<typeof runState>;
 export type StepRun = z.infer<typeof stepRun>;
 export type WorkflowRun = z.infer<typeof workflowRun>;

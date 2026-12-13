@@ -37,6 +37,8 @@ import { createConnectorsService } from "./connectors/connectors-service.ts";
 import { createMergeWatcher } from "./connectors/merge-watcher.ts";
 import { createRequestSync } from "./connectors/request-sync.ts";
 import { createCoreServer } from "./core-server.ts";
+import { createEventBus } from "./events/event-bus.ts";
+import { noRequestsSeen, requestEvents } from "./events/request-events.ts";
 import { createWorktreeFiles } from "./files/file-operations.ts";
 import { createWorktreeRequests } from "./files/worktree-requests.ts";
 import { createWorktreeWatches } from "./files/worktree-watches.ts";
@@ -44,8 +46,12 @@ import { createGeneratedText } from "./generate/generated-text.ts";
 import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
 import { createKbSources } from "./kb/kb-sources.ts";
-import { kbTools } from "./kb/kb-tools.ts";
-import { contributionsOf, createKnowledge } from "./kb/knowledge.ts";
+import { kbTools, projectKnowledge } from "./kb/kb-tools.ts";
+import {
+	contributionsOf,
+	createKnowledge,
+	spaceProject,
+} from "./kb/knowledge.ts";
 import { createPluginKb } from "./kb/plugin-kb.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
@@ -96,12 +102,14 @@ import {
 } from "./storage/secret-store.ts";
 import { createUsageStore } from "./storage/usage-store.ts";
 import { createViewStore } from "./storage/view-store.ts";
+import { createWorkflowArmingStore } from "./storage/workflow-arming-store.ts";
 import { createWorkflowRunStore } from "./storage/workflow-run-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
 import { createUpdates } from "./updates/updates.ts";
 import { createPriceSource } from "./usage/price-source.ts";
 import { createQuotas } from "./usage/quotas.ts";
 import { createUsageRecorder } from "./usage/usage-recorder.ts";
+import { createTriggers } from "./workflows/triggers.ts";
 import { createWorkflowHost } from "./workflows/workflow-host.ts";
 import { workflowTools } from "./workflows/workflow-tools.ts";
 import { createWorkflows } from "./workflows/workflows.ts";
@@ -235,9 +243,24 @@ export const startCore = ({
 		read: readStepsOn(filesAt),
 		copy: copyFilesOn(filesAt),
 	});
+	// Events only come once a client is there, after `server` exists.
+	const bus = createEventBus({
+		changed: () => server.emit("workflows.triggersChanged", {}),
+		failed: (event, error) =>
+			log.warn(`handling ${event.type} failed`, errorData(error)),
+	});
+	let seenRequests = noRequestsSeen();
 	const worktrees = createWorktrees({
 		db,
 		git,
+		onCreated: (project, worktree) =>
+			bus.publish({
+				type: "worktree.created",
+				project,
+				worktree: worktree.id,
+				branch: worktree.branch,
+				issue: worktree.issue ?? null,
+			}),
 		machineAt,
 		claim: (dir, of) => machines.claim(dir, machines.hostAt(of)),
 		// Read only once a worktree is made, after `settings` exists.
@@ -530,18 +553,30 @@ export const startCore = ({
 		fetch: (target, cursor) => kbSources.fetch(target, cursor),
 		// Sent only once a client asked for the KB, when `server` exists.
 		onChange: (change) => server.emit("kb.changed", change),
-		onIngested: (event) =>
+		onIngested: (event) => {
+			bus.publish({
+				type: "kb.document.ingested",
+				project: spaceProject(event.space),
+				...event,
+			});
 			pluginKb
 				.ingested(event)
 				.catch((error: unknown) =>
 					log.error("telling plugins of a document failed", errorData(error)),
-				),
-		onSynced: (event) =>
+				);
+		},
+		onSynced: (event) => {
+			bus.publish({
+				type: "kb.source.synced",
+				project: spaceProject(event.space),
+				...event,
+			});
 			pluginKb
 				.synced(event)
 				.catch((error: unknown) =>
 					log.error("telling plugins of a sync failed", errorData(error)),
-				),
+				);
+		},
 		onAccessAnswered: (event) =>
 			pluginKb
 				.accessAnswered(event)
@@ -680,7 +715,12 @@ export const startCore = ({
 				);
 		},
 		// Read only after the first list, which comes once `notifier` exists.
-		listed: (project, requests) => notifier.listed(project, requests),
+		listed: (project, requests) => {
+			notifier.listed(project, requests);
+			const next = requestEvents(seenRequests, project, requests, Date.now());
+			seenRequests = next.seen;
+			for (const event of next.events) bus.publish(event);
+		},
 	});
 	const connectors = createConnectorsService({
 		plugins,
@@ -774,6 +814,7 @@ export const startCore = ({
 		failed: (id, what, error) =>
 			log.forWorktree(id).warn(`${what} failed`, errorData(error)),
 	});
+	const workflowHost = createWorkflowHost({ connectors });
 	const workflows = createWorkflows({
 		store: createWorkflowRunStore(db),
 		appDir: join(dataDir, "workflows"),
@@ -844,7 +885,20 @@ export const startCore = ({
 				},
 				head: (dir) => git.commitOf(dir, "HEAD"),
 			},
-			sourceControl: createWorkflowHost({ connectors }),
+			sourceControl: workflowHost,
+			knowledge: {
+				search: (project, query, limit) =>
+					projectKnowledge(knowledge, project).search(query, limit),
+				ingest: (project, title, text) =>
+					projectKnowledge(knowledge, project).ingest(title, text),
+				remember: (project, title, body, author) =>
+					projectKnowledge(knowledge, project).remember({
+						title,
+						body,
+						author,
+						forThisProject: true,
+					}),
+			},
 			shell: (dir, command) => {
 				const machine = machineAt(dir);
 				return machine.start(machine.shell, ["-lc", command], { cwd: dir });
@@ -861,9 +915,23 @@ export const startCore = ({
 			coreSettings["workflows.historyDays"].parse(
 				settings.current().values["workflows.historyDays"],
 			),
+		maxTriggeredRuns: () =>
+			coreSettings["workflows.maxTriggeredRuns"].parse(
+				settings.current().values["workflows.maxTriggeredRuns"],
+			),
 		log,
 	});
 	process.on("exit", workflows.shutdown);
+	const triggers = createTriggers({
+		workflows,
+		store: createWorkflowArmingStore(db),
+		bus,
+		projects: () => projects.list(),
+		assigned: (project) => workflowHost.assigned(project),
+		changed: () => server.emit("workflows.triggersChanged", {}),
+		log,
+	});
+	process.on("exit", triggers.stop);
 	const worktreeToolsHandle = createWorktreeTools({
 		projectOf,
 		states: states.states,
@@ -1033,6 +1101,7 @@ export const startCore = ({
 		annotations,
 		reviews,
 		workflows,
+		triggers,
 		generate,
 		newIssues,
 		issueDrafts,
@@ -1083,6 +1152,7 @@ export const startCore = ({
 		}),
 	});
 	workflows.recover();
+	triggers.start();
 	// The agents on this machine are known before a chat asks.
 	providerStatuses.refresh(undefined);
 	log.info("core started", { pid: process.pid, dataDir });

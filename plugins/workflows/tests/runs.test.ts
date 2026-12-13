@@ -48,6 +48,8 @@ const run = (over: Partial<WorkflowRun> = {}): WorkflowRun => ({
 	subject: { key: "PROJ-1", title: "Fix it" },
 	state: "running",
 	waiting: null,
+	trigger: { kind: "manual" },
+	guard: null,
 	current: "build",
 	stage: { id: "build", title: "Build" },
 	stages: definition.stages,
@@ -110,13 +112,14 @@ const asking = run({
 			show: [],
 			approve: true,
 		},
+		child: null,
 	},
 });
 const failed = run({ id: "r3", state: "failed", error: "make: no rule" });
 const checks = run({
 	id: "r4",
 	state: "waiting",
-	waiting: { reason: "checks", step: "build", ask: null },
+	waiting: { reason: "checks", step: "build", ask: null, child: null },
 });
 const merged = run({
 	id: "r5",

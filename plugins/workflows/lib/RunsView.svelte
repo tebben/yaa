@@ -55,6 +55,7 @@ const inInbox = $derived(section.place.kind === "inbox");
 					{run}
 					now={section.now}
 					onopen={section.openWorktree}
+					onrun={section.openRun}
 					onact={(action, from) => section.feed.act(run.id, action, from)}
 					onanswer={(values, reply) => section.feed.answer(run, values, reply)}
 				/>

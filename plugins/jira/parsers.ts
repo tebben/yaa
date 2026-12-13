@@ -11,6 +11,7 @@ export {
 	similarJql,
 } from "./lib/create-fields.ts";
 export {
+	assignedJql,
 	buildJql,
 	mapStatusCategory,
 	normalizeSiteUrl,
@@ -22,4 +23,5 @@ export {
 	parseJiraUsers,
 	plainTextToAdf,
 	resolveJiraKey,
+	transitionTo,
 } from "./lib/parsers.ts";

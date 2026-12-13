@@ -95,6 +95,29 @@ export const changedJql = (
 	return `(${condition})${since} ORDER BY updated ASC`;
 };
 
+// The scope's open tickets assigned to the signed-in user, newest first.
+export const assignedJql = (
+	scope: Parameters<typeof buildJql>[0],
+): string | undefined => {
+	const jql = buildJql(scope);
+	if (jql === undefined) return undefined;
+	const condition = jql.replace(/\s+ORDER\s+BY\s[\s\S]*$/i, "");
+	return `(${condition}) AND assignee = currentUser() AND statusCategory != Done ORDER BY created DESC`;
+};
+
+// The transition `issues.move` takes to the status named, by the status it
+// leads to or its own name, case ignored.
+export const transitionTo = <T extends { name: string; toStatus: string }>(
+	transitions: readonly T[],
+	to: string,
+): T | undefined => {
+	const wanted = to.trim().toLowerCase();
+	return (
+		transitions.find(({ toStatus }) => toStatus.toLowerCase() === wanted) ??
+		transitions.find(({ name }) => name.toLowerCase() === wanted)
+	);
+};
+
 export const plainTextToAdf = (text: string) => {
 	const paragraphs = text
 		.split(/\n{2,}/)

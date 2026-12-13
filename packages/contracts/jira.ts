@@ -60,13 +60,6 @@ export const jiraProtocol = defineProtocol({
 			params: jiraScope,
 			result: z.object({ issues: z.array(jiraIssueSummary) }),
 		},
-		"jira.comment": {
-			params: z.object({
-				key: z.string().min(1),
-				body: z.string().min(1),
-			}),
-			result: z.object({ comment: issueComment }),
-		},
 		"jira.transition": {
 			params: z.object({
 				key: z.string().min(1),

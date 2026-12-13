@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { appEventType } from "./app-events.ts";
 import { permissionMode } from "./permission-modes.ts";
 
 // A workflow file (docs/spec/10-workflows.md, Definition): inputs, stages
@@ -165,6 +166,24 @@ export const workflowStep = z.discriminatedUnion("type", [
 	step("ask", askSettings),
 	step("approve", askSettings),
 	step("notify", { title: template, body: template.default("") }),
+	// The tracker issue `key` names (`#12`, `PROJ-7`, or a template over an
+	// issue input): read it, comment on it, or move it to a status.
+	step("issue.read", { key: template }),
+	step("issue.comment", { key: template, body: template }),
+	step("issue.move", { key: template, to: template }),
+	// The project's knowledge: what the project may read, its own space, and
+	// facts proposed for review.
+	step("kb.search", {
+		query: template,
+		limit: z.number().int().min(1).max(20).default(5),
+	}),
+	step("kb.ingest", { title: template, text: template }),
+	step("kb.remember", { title: template, body: template }),
+	// Another workflow as a child run; this run waits for it.
+	step("workflow.run", {
+		workflow: name,
+		inputs: z.record(name, template).default({}),
+	}),
 	step("if", { condition }),
 	step("repeat", {
 		// The first step of the loop's body; the body ends where a step has no
@@ -172,6 +191,31 @@ export const workflowStep = z.discriminatedUnion("type", [
 		body: name,
 		until: condition,
 		limit: z.number().int().min(1).max(20),
+	}),
+]);
+
+const weekday = z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+
+// What starts a workflow besides a person: a time, or an app event. A
+// trigger does nothing until a person arms the workflow for a project.
+export const workflowTrigger = z.discriminatedUnion("type", [
+	z.strictObject({
+		type: z.literal("schedule"),
+		// Local time, `HH:MM`, on the given days (every day when left out).
+		at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM"),
+		days: z.array(weekday).min(1).optional(),
+		// Run once after start-up when a time passed while yaa was closed.
+		catchUp: z.boolean().default(false),
+	}),
+	z.strictObject({
+		type: z.literal("interval"),
+		minutes: z.number().int().min(5).max(10080),
+	}),
+	z.strictObject({
+		type: z.literal("event"),
+		event: appEventType,
+		// Checked against `{ event }`; the run starts only when it holds.
+		when: condition.optional(),
 	}),
 ]);
 
@@ -186,6 +230,9 @@ export const workflowDefinition = z.strictObject({
 	description: z.string().default(""),
 	inputs: z.record(name, workflowInput).default({}),
 	stages: z.array(workflowStage).default([]),
+	triggers: z.array(workflowTrigger).default([]),
+	// How many runs of this workflow may be active in one project at once.
+	concurrency: z.number().int().min(1).max(10).default(1),
 	start: name,
 	steps: z.record(name, workflowStep),
 });
@@ -202,12 +249,17 @@ export const STEP_PORTS: Record<WorkflowStep["type"], readonly string[]> = {
 	ask: ["next"],
 	approve: ["approved", "rejected"],
 	notify: ["next"],
+	"issue.read": ["next"],
+	"issue.comment": ["next"],
+	"issue.move": ["next"],
+	"kb.search": ["next"],
+	"kb.ingest": ["next"],
+	"kb.remember": ["next"],
+	"workflow.run": ["next"],
 	if: ["true", "false"],
 	repeat: ["next"],
 };
 
-// Where a workflow comes from: a project's `.yaa/workflows/`, or the app's
-// data folder.
 // The next step of each port the step names.
 export const stepEdges = (
 	step: WorkflowStep,
@@ -219,6 +271,8 @@ export const stepEdges = (
 	return Object.entries(next);
 };
 
+// Where a workflow comes from: a project's `.yaa/workflows/`, or the app's
+// data folder.
 export const workflowScope = z.enum(["project", "app"]);
 
 export type WorkflowInputType = z.infer<typeof workflowInputType>;
@@ -229,6 +283,7 @@ export type AskField = z.infer<typeof askField>;
 export type AskShow = z.infer<typeof askShow>;
 export type WorkflowStep = z.infer<typeof workflowStep>;
 export type WorkflowStepIn = z.input<typeof workflowStep>;
+export type WorkflowTrigger = z.infer<typeof workflowTrigger>;
 export type WorkflowStage = z.infer<typeof workflowStage>;
 export type WorkflowDefinition = z.infer<typeof workflowDefinition>;
 export type WorkflowDefinitionIn = z.input<typeof workflowDefinition>;

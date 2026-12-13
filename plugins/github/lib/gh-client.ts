@@ -1,6 +1,7 @@
 import {
 	createdIssueNumber,
 	type GitIssuesProtocol,
+	openOrClosed,
 } from "@yaa/contracts/issue-tracker";
 import type { Handlers } from "@yaa/contracts/server";
 import type {
@@ -370,6 +371,22 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 		return repo;
 	};
 
+	const setState = async (
+		repo: RepoTarget,
+		key: string,
+		state: "open" | "closed",
+	) => {
+		const resolved = resolveGhIssueId(key);
+		await runGh([
+			"issue",
+			state === "closed" ? "close" : "reopen",
+			resolved,
+			"-R",
+			ghRepoArg(repo),
+		]);
+		return getIssue(repo, resolved);
+	};
+
 	const issues: Handlers<GitIssuesProtocol> = {
 		"issues.resolveId": ({ input }) => ({ key: resolveGhIssueId(input) }),
 		"issues.createFields": async ({ repo }) => {
@@ -489,7 +506,8 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 				counts: parseGhIssueCounts(countsOut),
 			};
 		},
-		"issues.comment": async ({ repo, key, body }) => {
+		"issues.comment": async ({ repo: given, key, body }) => {
+			const repo = target(given);
 			const resolved = resolveGhIssueId(key);
 			await runGh(
 				[
@@ -513,17 +531,37 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 			}
 			return { comment };
 		},
-		"issues.setState": async ({ repo, key, state }) => {
-			const resolved = resolveGhIssueId(key);
-			await runGh([
-				"issue",
-				state === "closed" ? "close" : "reopen",
-				resolved,
-				"-R",
-				ghRepoArg(repo),
-			]);
-			return { issue: await getIssue(repo, resolved) };
+		"issues.setState": async ({ repo, key, state }) => ({
+			issue: await setState(repo, key, state),
+		}),
+		"issues.move": async ({ repo, key, to }) => {
+			const state = openOrClosed(to);
+			if (state === undefined) {
+				throw new ConnectorError(
+					"error",
+					`A GitHub issue is open or closed, not ${to}`,
+				);
+			}
+			return { issue: await setState(target(repo), key, state) };
 		},
+		"issues.assigned": async ({ repo }) => ({
+			issues: parseGhIssueList(
+				await runGh([
+					"issue",
+					"list",
+					"-R",
+					ghRepoArg(target(repo)),
+					"--state",
+					"open",
+					"--assignee",
+					"@me",
+					"--limit",
+					"50",
+					"--json",
+					ISSUE_LIST_FIELDS,
+				]),
+			),
+		}),
 		"issues.assign": async ({ repo, key, assignee }) => {
 			const resolved = resolveGhIssueId(key);
 			const current = await getIssue(repo, resolved);

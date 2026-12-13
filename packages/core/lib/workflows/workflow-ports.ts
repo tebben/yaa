@@ -77,12 +77,44 @@ export type WorkflowSourceControl = {
 		},
 	): Promise<ChangeRequest>;
 	jobLog(project: string, number: number, job: string): Promise<string>;
-	issue(
-		project: string,
-		key: string,
-	): Promise<{ title: string; description: string; url: string }>;
+	// The issue of the project's tracker, `tracker` naming its connector.
+	issue(project: string, key: string): Promise<WorkflowIssue>;
+	comment(project: string, key: string, body: string): Promise<{ url: string }>;
+	// The open issues assigned to the signed-in user.
+	assigned(project: string): Promise<IssueRef[]>;
+	// The status the issue moved to.
+	move(project: string, key: string, to: string): Promise<string>;
 	// The project's issue lists and requests are read again.
 	refresh(project: string): void;
+};
+
+export type WorkflowIssue = {
+	tracker: string;
+	key: string;
+	title: string;
+	description: string;
+	state: string;
+	url: string;
+	labels: string[];
+	assignee: string | null;
+	comments: { author: string; body: string }[];
+};
+
+// The project's knowledge (docs/spec/16-knowledge-base.md): what the
+// project may read, its own space, and facts proposed for review.
+export type WorkflowKnowledge = {
+	search(
+		project: string,
+		query: string,
+		limit: number,
+	): Promise<{ text: string; found: number }>;
+	ingest(project: string, title: string, text: string): Promise<number>;
+	remember(
+		project: string,
+		title: string,
+		body: string,
+		author: string,
+	): Promise<number>;
 };
 
 export type WorkflowPorts = {
@@ -110,6 +142,7 @@ export type WorkflowPorts = {
 	reviews: WorkflowReviews;
 	git: WorkflowGit;
 	sourceControl: WorkflowSourceControl;
+	knowledge: WorkflowKnowledge;
 	// Starts a shell command in the folder, on the folder's machine.
 	shell(dir: string, command: string): MachineProcess;
 	notify(worktree: string, title: string, body: string): void;

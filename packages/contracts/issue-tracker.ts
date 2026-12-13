@@ -55,6 +55,13 @@ export const issueTrackerMatch = z.object({
 export const issueLabel = (key: string): string =>
 	/^\d+$/.test(key) ? `#${key}` : key;
 
+// The state `issues.move` names on a tracker whose issues are only open or
+// closed, as GitHub's and GitLab's are; undefined for any other.
+export const openOrClosed = (to: string): "open" | "closed" | undefined => {
+	const state = to.trim().toLowerCase();
+	return state === "open" || state === "closed" ? state : undefined;
+};
+
 // The number of the issue `gh issue create` or `glab issue create` made,
 // from the link to it each prints last.
 export const createdIssueNumber = (output: string): string | undefined =>
@@ -181,6 +188,36 @@ export const issueTrackerProtocol = defineProtocol({
 			}),
 			result: z.object({ issues: z.array(issueDetail) }),
 		},
+		// Comments on the issue; the body is markdown.
+		"issues.comment": {
+			params: z.object({
+				repo: repoTarget.optional(),
+				key: z.string().min(1),
+				body: z.string().min(1),
+			}),
+			result: z.object({ comment: issueComment }),
+		},
+		// Moves the issue to the status named, case ignored: `open` or
+		// `closed` on GitHub and GitLab; on Jira the status a transition leads
+		// to, or the transition's name. An unknown one fails with the
+		// statuses the issue can move to.
+		"issues.move": {
+			params: z.object({
+				repo: repoTarget.optional(),
+				key: z.string().min(1),
+				to: z.string().trim().min(1),
+			}),
+			result: z.object({ issue: issueSummary }),
+		},
+		// At most 50 open issues assigned to the signed-in user, newest first,
+		// within the project's answers to `projectFields`.
+		"issues.assigned": {
+			params: z.object({
+				repo: repoTarget.optional(),
+				project: z.record(z.string(), z.string()).default({}),
+			}),
+			result: z.object({ issues: z.array(issueSummary) }),
+		},
 	},
 	events: {},
 });
@@ -205,14 +242,6 @@ export const gitIssuesProtocol = defineProtocol({
 					closed: z.number().int().nonnegative(),
 				}),
 			}),
-		},
-		"issues.comment": {
-			params: z.object({
-				repo: repoTarget,
-				key: z.string().min(1),
-				body: z.string().min(1),
-			}),
-			result: z.object({ comment: issueComment }),
 		},
 		"issues.setState": {
 			params: z.object({

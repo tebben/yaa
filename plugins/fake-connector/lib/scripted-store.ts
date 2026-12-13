@@ -1,8 +1,9 @@
-import type {
-	GitIssuesProtocol,
-	IssueComment,
-	IssueDetail,
-	IssueSummary,
+import {
+	type GitIssuesProtocol,
+	type IssueComment,
+	type IssueDetail,
+	type IssueSummary,
+	openOrClosed,
 } from "@yaa/contracts/issue-tracker";
 import type { Handlers } from "@yaa/contracts/server";
 import type {
@@ -372,6 +373,14 @@ export const createScriptedStore = (
 		return found;
 	};
 
+	const setState = (key: string, state: "open" | "closed") => {
+		const found = findIssue(key);
+		found.state = state;
+		found.stateCategory = state === "closed" ? "done" : "todo";
+		found.updatedAt = now();
+		return found;
+	};
+
 	const hydrate = (stored: StoredRequest): ChangeRequest => {
 		const { mode, ...rest } = stored;
 		return {
@@ -605,13 +614,23 @@ export const createScriptedStore = (
 			found.updatedAt = current;
 			return { comment };
 		},
-		"issues.setState": ({ key, state }) => {
-			const found = findIssue(key);
-			found.state = state;
-			found.stateCategory = state === "closed" ? "done" : "todo";
-			found.updatedAt = now();
-			return { issue: found };
+		"issues.setState": ({ key, state }) => ({ issue: setState(key, state) }),
+		"issues.move": ({ key, to }) => {
+			const state = openOrClosed(to);
+			if (state === undefined) {
+				throw new ConnectorError(
+					"error",
+					`An issue is open or closed, not ${to}`,
+				);
+			}
+			return { issue: setState(key, state) };
 		},
+		"issues.assigned": () => ({
+			issues: [...issues.values()]
+				.filter((item) => item.assignee === ACCOUNT && item.state === "open")
+				.sort((a, b) => b.createdAt - a.createdAt)
+				.slice(0, 50),
+		}),
 		"issues.assign": ({ key, assignee }) => {
 			const found = findIssue(key);
 			found.assignee = assignee;

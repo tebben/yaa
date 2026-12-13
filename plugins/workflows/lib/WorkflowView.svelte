@@ -1,16 +1,20 @@
 <script lang="ts">
 import type { WorkflowEntry } from "@yaa/contracts/workflow-run";
 import { Button } from "@yaa/ui";
+import { describeTrigger } from "../triggers.ts";
+import ArmRow from "./ArmRow.svelte";
 import RunRow from "./RunRow.svelte";
 import type { WorkflowsSection } from "./section.svelte.ts";
 
-// A workflow: its file, what it asks for as it starts, its stages, the
-// problems that keep it from running, Keep draft for an agent's draft, and
-// its runs.
+// A workflow: its file, what it asks for as it starts, its stages, its
+// triggers and where they are armed, the problems that keep it from
+// running, Keep draft for an agent's draft, and its runs.
 let {
 	section,
 	workflow,
 }: { section: WorkflowsSection; workflow: WorkflowEntry } = $props();
+const triggers = $derived(workflow.definition?.triggers ?? []);
+const armings = $derived(section.triggers.of(workflow));
 const runs = $derived(
 	section.feed.runs.filter(
 		(run) =>
@@ -75,6 +79,23 @@ const runs = $derived(
 			<p class="text">
 				{workflow.stages.map(({ title }) => title).join(" → ")}
 			</p>
+		{/if}
+		{#if triggers.length > 0}
+			<h2 class="heading">Triggers</h2>
+			<ul class="facts">
+				{#each triggers as trigger, index (index)}
+					<li>{describeTrigger(trigger)}</li>
+				{/each}
+			</ul>
+			<div class="armings">
+				{#each armings as entry (entry.project)}
+					<ArmRow
+						{entry}
+						label={section.projectName(entry.project)}
+						onarm={(armed, push) => section.triggers.arm(entry, armed, push)}
+					/>
+				{/each}
+			</div>
 		{/if}
 		<h2 class="heading">Runs</h2>
 		<div class="runs">
@@ -160,6 +181,11 @@ const runs = $derived(
 }
 .problems {
 	color: var(--color-state-error);
+}
+.armings {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-1_5);
 }
 .muted {
 	color: var(--color-text-muted);

@@ -95,6 +95,7 @@ const setup = ({
 		db,
 		git,
 		settings,
+		onCreated: () => {},
 		steps: {
 			async setup({ worktree, index, path, checkout }) {
 				ran.push(`setup ${worktree} ${index} ${path} from ${checkout}`);
@@ -359,6 +360,7 @@ describe("worktrees", () => {
 		let firstAdd = true;
 		const worktrees = createWorktrees({
 			db,
+			onCreated: () => {},
 			git: {
 				branches: async () => ({
 					local: ["main", "feature"],
@@ -478,6 +480,7 @@ describe("worktrees", () => {
 			const worktrees = createWorktrees({
 				db,
 				git,
+				onCreated: () => {},
 				settings: () => ({
 					"worktree.directory": wtRoot,
 				}),

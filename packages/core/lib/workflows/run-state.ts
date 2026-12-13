@@ -3,7 +3,9 @@ import type {
 	AskView,
 	InputValue,
 	RunEvent,
+	RunGuard,
 	RunState,
+	RunTrigger,
 	StepRun,
 	WaitReason,
 } from "@yaa/contracts/workflow-run";
@@ -17,6 +19,8 @@ export type RunCore = {
 	state: RunState;
 	inputs: Record<string, InputValue>;
 	values: Record<string, unknown>;
+	trigger: RunTrigger;
+	guard: RunGuard;
 	worktree: string | null;
 	// The chat of each agent input.
 	chats: Record<string, string>;
@@ -27,7 +31,13 @@ export type RunCore = {
 	loops: Loop[];
 	// The step running, waiting or failed.
 	current: string | null;
-	waiting: { reason: WaitReason; step: string; ask: AskView | null } | null;
+	waiting: {
+		reason: WaitReason;
+		step: string;
+		ask: AskView | null;
+		// The child run a `run` wait is for.
+		child: string | null;
+	} | null;
 	error: string | null;
 	pauseRequested: boolean;
 	startedAt: number;
@@ -40,6 +50,8 @@ export const emptyRun = (at: number): RunCore => ({
 	state: "running",
 	inputs: {},
 	values: {},
+	trigger: { kind: "manual" },
+	guard: null,
 	worktree: null,
 	chats: {},
 	outputs: {},
@@ -126,7 +138,16 @@ export const reduceRun = (
 ): RunCore => {
 	switch (event.type) {
 		case "run.started":
-			return { ...emptyRun(at), inputs: event.inputs, values: event.values };
+			return {
+				...emptyRun(at),
+				state: event.queued ? "queued" : "running",
+				inputs: event.inputs,
+				values: event.values,
+				trigger: event.trigger,
+				guard: event.guard,
+			};
+		case "run.released":
+			return { ...run, state: "running" };
 		case "run.worktree":
 			return { ...run, worktree: event.worktree };
 		case "run.chat":
@@ -194,6 +215,7 @@ export const reduceRun = (
 					reason: event.reason,
 					step: event.step,
 					ask: event.ask ?? null,
+					child: event.child ?? null,
 				},
 				timeline,
 				pauseRequested: event.reason === "paused" ? false : run.pauseRequested,
@@ -286,4 +308,7 @@ export const replayRun = (
 
 // Whether the run still goes on or waits: one such run per worktree.
 export const isActive = (state: RunState) =>
-	state === "running" || state === "waiting" || state === "failed";
+	state === "queued" ||
+	state === "running" ||
+	state === "waiting" ||
+	state === "failed";

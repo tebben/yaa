@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	adfToMarkdown,
+	assignedJql,
 	buildJql,
 	normalizeSiteUrl,
 	parseJiraError,
@@ -8,6 +9,7 @@ import {
 	parseJiraPriorities,
 	plainTextToAdf,
 	resolveJiraKey,
+	transitionTo,
 } from "../parsers.ts";
 
 describe("jira parsers", () => {
@@ -228,5 +230,24 @@ describe("jira parsers", () => {
 			}),
 		).toEqual(["High", "Low"]);
 		expect(parseJiraPriorities({ fields: {} })).toEqual([]);
+	});
+});
+
+describe("workflow requests", () => {
+	it("asks for the scope's open tickets assigned to the user", () => {
+		expect(assignedJql({ projectKeys: ["app"] })).toBe(
+			'(project in ("APP")) AND assignee = currentUser() AND statusCategory != Done ORDER BY created DESC',
+		);
+		expect(assignedJql({})).toBeUndefined();
+	});
+
+	it("moves to a status by where a transition leads, then by its name", () => {
+		const transitions = [
+			{ id: "1", name: "Start work", toStatus: "In Progress" },
+			{ id: "2", name: "Done", toStatus: "Closed" },
+		];
+		expect(transitionTo(transitions, "in progress")?.id).toBe("1");
+		expect(transitionTo(transitions, "done")?.id).toBe("2");
+		expect(transitionTo(transitions, "Blocked")).toBeUndefined();
 	});
 });

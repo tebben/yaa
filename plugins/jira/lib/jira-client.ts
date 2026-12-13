@@ -24,6 +24,7 @@ import {
 	similarJql,
 } from "./create-fields.ts";
 import {
+	assignedJql,
 	buildJql,
 	changedJql,
 	normalizeSiteUrl,
@@ -35,6 +36,7 @@ import {
 	parseJiraUsers,
 	plainTextToAdf,
 	resolveJiraKey,
+	transitionTo,
 } from "./parsers.ts";
 
 const CONFIG_KEY = "config";
@@ -419,6 +421,21 @@ export const createJiraClient = ({
 		};
 	};
 
+	const applyTransition = async (key: string, transitionId: string) => {
+		const { apiBaseUrl, email, token } = await credentials();
+		await requestJson(
+			apiBaseUrl,
+			email,
+			token,
+			`/rest/api/3/issue/${encodeURIComponent(key)}/transitions`,
+			{
+				method: "POST",
+				body: { transition: { id: transitionId } },
+			},
+		);
+		return fetchIssue(key);
+	};
+
 	const handlers: Handlers<JiraProtocol> = {
 		"issues.createFields": async ({ values }) => {
 			const found = await createMeta(values);
@@ -532,7 +549,7 @@ export const createJiraClient = ({
 			}
 			return { issues: await searchIssues(jql, 100) };
 		},
-		"jira.comment": async ({ key, body }) => {
+		"issues.comment": async ({ key, body }) => {
 			const { apiBaseUrl, email, token } = await credentials();
 			const raw = await requestJson(
 				apiBaseUrl,
@@ -546,20 +563,34 @@ export const createJiraClient = ({
 			);
 			return { comment: parseJiraComment(raw) };
 		},
-		"jira.transition": async ({ key, transitionId }) => {
-			const { apiBaseUrl, email, token } = await credentials();
-			await requestJson(
-				apiBaseUrl,
-				email,
-				token,
-				`/rest/api/3/issue/${encodeURIComponent(key)}/transitions`,
-				{
-					method: "POST",
-					body: { transition: { id: transitionId } },
-				},
-			);
-			return { issue: await fetchIssue(key) };
+		"issues.move": async ({ key, to }) => {
+			const issue = await fetchIssue(key.trim().toUpperCase());
+			if (issue.state.toLowerCase() === to.trim().toLowerCase()) {
+				return { issue };
+			}
+			const transition = transitionTo(issue.transitions, to);
+			if (transition === undefined) {
+				const options = issue.transitions.map(({ toStatus }) => toStatus);
+				throw new ConnectorError(
+					"error",
+					`${issue.key} cannot move to ${to} from ${issue.state}${options.length === 0 ? "" : `: it can move to ${options.join(", ")}`}`,
+				);
+			}
+			return { issue: await applyTransition(issue.key, transition.id) };
 		},
+		"issues.assigned": async ({ project }) => {
+			const jql = assignedJql(scopeFrom((key) => project[key]));
+			if (jql === undefined) {
+				throw new ConnectorError(
+					"error",
+					"Choose project keys, a parent or JQL for the project",
+				);
+			}
+			return { issues: await searchIssues(jql, 50) };
+		},
+		"jira.transition": async ({ key, transitionId }) => ({
+			issue: await applyTransition(key, transitionId),
+		}),
 		"jira.assign": async ({ key, accountId }) => {
 			const { apiBaseUrl, email, token } = await credentials();
 			await requestJson(

@@ -10,7 +10,7 @@ Lands in: W1, apart from what names a later slice.
 
 - **A workflow is one JSON file** with an id, a name, inputs, triggers, stages, steps and the edges between them, validated by a Zod schema in `contracts`.
 - **Scopes.** A project workflow lives in `.yaa/workflows/*.json`, read from the main checkout as `.yaa/worktree.json` is (`docs/decisions/0027-worktree-steps-file.md`), so it may be committed. An app workflow lives in yaa's data folder; one with a `project` input is offered in every project. Turning an app workflow off for one project comes in W5. Sharing workflows with a team is out of scope (`docs/decisions/0012-no-team-sharing.md`).
-- **Templates.** yaa ships Pick up an issue and Review a PR as built-in templates; Add workflow from template (palette) copies one into the project or the app scope. In W5 a plugin can ship templates too. A copy is the user's, so an update never changes a workflow in use.
+- **Templates.** yaa ships Pick up an issue, Review a PR and Keep the ticket's status as built-in templates; Add workflow from template (palette) copies one into the project or the app scope. In W5 a plugin can ship templates too. A copy is the user's, so an update never changes a workflow in use.
 - **Validation** on load and on save: an unknown step type, an unreachable step, a template path that does not resolve against the declared inputs and outputs, and an agent step without a permission mode are errors. An invalid workflow shows in the Workflows list with its errors and never runs.
 - **Versions.** A run copies the definition it started with and keeps it, for Retry and Resume too. Editing a workflow changes new runs only; the run page says when the file has moved on.
 - **Stages** name groups of steps (Plan, Build, Review, Ship, CI) for display. The engine runs steps; stages only label them.
@@ -30,9 +30,10 @@ Each step has an id, a type and typed settings. A step type declares its setting
 | Code | `shell` (with `output: "json"` to parse stdout as its output), `git` (stage, commit, push; never a force-push), `change.create`, `change.waitChecks` | W1 |
 | People | `ask` (a form), `approve` (an Ask with Approve and Reject), `notify` | W1 |
 | Flow | `if`, `repeat` (until a condition, with a required limit) | W1 |
-| Flow | `switch`, `forEach` (with a limit), `parallel` and `join`, `wait` (a time or an event), `workflow.run` (a sub-run that waits for the called workflow's outputs) | W2 for `workflow.run`, W4 for the rest |
-| Issues | read, comment, move status, through the project's tracker | W2 |
-| Knowledge | `kb.search`, `kb.ingest`, `kb.remember` (proposes to the KB inbox) | W2 |
+| Flow | `workflow.run`: a child run of another workflow the project offers (its own before the app's), which the step waits for with the reason Running another workflow. Its `inputs` are templates giving an issue key, a change request's number, a worktree id, text or a choice; inputs left out take the parent's worktree, its issue and its agents of the same name, then the defaults. The child may work in the parent's worktree. It succeeds with `run` and `state`; a cancelled child fails the step; a failed child keeps the parent waiting until the child is retried or cancelled; cancelling the parent cancels the child | W2 |
+| Flow | `switch`, `forEach` (with a limit), `parallel` and `join`, `wait` (a time or an event) | W4 |
+| Issues | `issue.read` (key, title, description, state, url, labels, assignee, comments), `issue.comment`, `issue.move` (to a status by name), through the project's tracker (`04-connectors.md`) | W2 |
+| Knowledge | `kb.search` (the spaces the project may read, facts first; `text` and `found`), `kb.ingest` (text into the project's space), `kb.remember` (proposes a fact to the KB inbox) | W2 |
 | Escape hatch | HTTP request, plugin step | W4, W5 |
 
 The graph has no cycles: loops are `repeat` and `forEach` steps with a limit, so a run always ends.
@@ -59,7 +60,7 @@ Lands in: W1.
 
 Lands in: W1.
 
-- **Run states:** Running, Waiting, Succeeded, Failed, Cancelled, and Queued for triggered runs (W2). Waiting has a reason: an Ask, Interrupted, Paused, Taken over, or a time or event (checks running). Step states: Pending, Running, Waiting, Succeeded, Failed, Skipped, Cancelled.
+- **Run states:** Queued (a triggered run over its limits, which only Cancel acts on), Running, Waiting, Succeeded, Failed, Cancelled. Waiting has a reason: an Ask, Interrupted, Paused, Taken over, a time or event (checks running), or a child run. A run page says what started it: the user, an agent, a schedule, an event, or another run, with a link to that run and to the child run it waits for. Step states: Pending, Running, Waiting, Succeeded, Failed, Skipped, Cancelled.
 - **Durable.** Core appends every step event to a run log in its database and derives the run from it, as worktree states are derived (`02-worktrees.md`). After a restart it replays the log, re-arms waits and goes on. A step cut off mid-flight (an agent turn, a shell command) becomes Interrupted and waits for the user; nothing re-runs on its own unless its step type says it is safe to repeat.
 - **A run sets its worktree's state**, as one of the worktree's state sources (`02-worktrees.md`):
 
@@ -128,8 +129,8 @@ A rail section (`docs/decisions/0082-sections-and-left-rail.md`) for what crosse
 
 - **Inbox,** with its count: the runs waiting on the user (an Ask, Interrupted, Paused, Taken over) and failed runs, across projects, oldest first, each opening on the run page. The KB keeps its own inbox (`16-knowledge-base.md`).
 - **Runs:** newest first, filtered All, Waiting or Failed. A run page shows the step timeline with state, duration, round and attempt, and beside it the Ask, the run's actions and the selected step's settings, output and log, then when it started, its change request and whether its file changed since; a read-only graph is its second tab. Its actions: Open worktree, Retry step, Mark done, Take over, Resume (at the next step or one picked), Pause after step, Cancel. Agent time and tokens per run come with the usage filters in W4.
-- **Workflows,** grouped by App and by project; an invalid or agent-drafted workflow carries a badge. A workflow's page shows its file, inputs, stages, problems by step, its runs, Run, and Keep draft for a draft. Armed triggers join it in W2. The drawer's + (and Add a workflow from a template in the palette) copies a built-in template into a project's `.yaa/workflows` or the app's folder.
-- **Triggers** (W2): schedules with their next time, sensors with their last poll and error, and the recent events with what each started or why it was skipped.
+- **Workflows,** grouped by App and by project; an invalid or agent-drafted workflow carries a badge. A workflow's page shows its file, inputs, stages, its triggers in words with an Arm switch and a Push without asking switch per project, problems by step, its runs, Run, and Keep draft for a draft. The drawer's + (and Add a workflow from a template in the palette) copies a built-in template into a project's `.yaa/workflows` or the app's folder.
+- **Triggers** (W2), with the number armed in the drawer: each workflow with triggers in each project, armed or not (or why it cannot be: a problem in its file, Bypass, a file changed since it was armed), with the next and last schedule time; the sensors with their last poll and error; and the latest events with the runs each started, which open on click, or why it started none.
 
 ### In the project
 
@@ -150,18 +151,19 @@ A workflow opens as a page with its step outline, a canvas (Svelte Flow, `@xyflo
 
 Lands in: W1.
 
-The `yaa` MCP server offers `workflow_schema` (the file schema and the installed step types with their settings), `workflow_validate` (errors by step), `workflow_draft` (saves a disarmed draft, shown with a badge in the Workflows list) and `workflow_runs` (recent runs and their errors). `workflow_run` (W2) starts a manual run only where the user allowed that tool. An agent never arms a trigger. A workflow file changed on disk, by an agent or a pull, is re-validated and its triggers disarmed until the user arms them again.
+The `yaa` MCP server offers `workflow_schema` (the file schema, the step types with their ports, and the triggers), `workflow_validate` (errors by step), `workflow_draft` (saves a disarmed draft, shown with a badge in the Workflows list), `workflow_runs` (recent runs and their errors) and `workflow_run` (W2: starts a workflow the project offers, from the agent's worktree, with inputs given as text as `workflow.run` takes them; the agent's permission prompt for the tool is the user's say, and the run asks before it pushes). An agent never arms a trigger. A workflow file changed on disk, by an agent or a pull, is re-validated and its triggers disarmed until the user arms them again.
 
 ### Triggers
 
 Lands in: W2.
 
 - **Manual** (W1): as in Starting a run.
-- **Schedule:** a time of day on chosen weekdays, or every N minutes or hours. It runs while yaa (from K4 the background service) runs; a missed run runs once at start only when the workflow says `catchUp`.
-- **Event:** core's event bus, a new part of core: typed events in `contracts` published by core's features and by plugins, such as `worktree.created`, `change.opened`, `checks.finished`, `issue.assigned`, `kb.document.ingested` and `kb.source.synced`, with a filter on the payload (project, space, label, state). The bus keeps a short log for the Triggers page. Yap's event feed uses the same bus.
-- **Sensor:** a connector that polls with backoff and emits events, such as `issue.assigned` for Jira, GitHub and GitLab. There are no webhooks for a local app. A sensor is off until a project turns it on.
-- **Arming.** A trigger other than Manual fires only once armed, per project for project triggers. A run started by a trigger on a worktree with an active run is skipped and logged.
-- **Limits.** Triggered runs have a limit per workflow and per project and queue past it, so a burst of assigned issues does not start twenty agents.
+- **In the file,** `triggers` lists `{"type": "schedule", "at": "HH:MM", "days": [...], "catchUp": false}` (local time, every day without `days`), `{"type": "interval", "minutes": N}` (5 or more), and `{"type": "event", "event": ..., "when": condition}`, where `when` reads only `event.*`. A triggered run fills the project input, and the issue, change request and worktree its event names; agents, text and choices take their defaults. Validation names an input a trigger cannot fill and a text or choice without a default.
+- **Schedule:** runs while yaa (from K4 the background service) runs, checked every 30 seconds. A time missed by more than 5 minutes, such as while yaa was closed, is skipped unless the trigger says `catchUp`, which runs it once.
+- **Event:** core's event bus (`core/lib/events`): typed events in `contracts` (`app-events.ts`) that core's features publish: `worktree.created` (with the worktree's issue), `change.opened` and `checks.finished` (seen as core lists a project's requests, the first list after start only remembered; with the worktree's issue), `issue.assigned` (from a sensor), `kb.document.ingested` and `kb.source.synced` (with the project of a project space, none for another space, which reaches every project). Plugins publish events in W5. `when` filters on the payload. The bus keeps the latest 200 events with what each did, for the Triggers page. Yap's event feed uses the same bus.
+- **Sensor:** a poll that emits events where yaa cannot see them happen: `issue.assigned` reads the open issues assigned to the signed-in user (`issues.assigned`, `04-connectors.md`) every 5 minutes, backing off to an hour on errors. It polls a project only while a workflow armed there listens to its event, so arming turns it on. The first poll after start only remembers; there are no webhooks for a local app.
+- **Arming.** A trigger fires only once armed for a project, an app workflow per project too. Core keeps the arming with a hash of the definition; a changed file disarms it until the user arms it again. A workflow with an agent input whose default is Bypass cannot be armed. A run a trigger would start on a worktree with an active run is skipped, and the event's log says why.
+- **Limits.** Runs started by schedules and events wait as Queued past the workflow's `concurrency` (default 1) or the project's `workflows.maxTriggeredRuns` setting (default 2), counting running and waiting runs, and start the oldest first as slots free. Runs a person, an agent or another run starts do not queue.
 
 ### Guardrails for unattended runs
 
@@ -169,9 +171,9 @@ Lands in: W2.
 
 - Sensors and trigger arming are opt-in per project and per workflow.
 - A workflow that writes code names its permission mode; there is no hidden default.
-- Push and change request steps touch only branches the run created, and never force-push.
-- Text from a ticket, pull request, review comment or CI log is untrusted: anyone who can edit a ticket can write instructions into a prompt. A run started by an event or sensor never uses the Bypass permission mode; its agent steps run in Auto or stricter. `quote()` marks such text as data, but the permission mode is the real control.
-- A run started by a sensor stops at an Ask before its first push, unless the project opts out for that workflow.
+- A run nobody started by hand (a schedule, an event, an agent's `workflow_run`, and the child runs of these) pushes and opens change requests only on a branch its own `worktree.create` made, and never force-pushes.
+- Text from a ticket, pull request, review comment or CI log is untrusted: anyone who can edit a ticket can write instructions into a prompt. A run nobody started by hand never uses the Bypass permission mode: arming refuses it and its agent steps fail on it, so they run in Auto or stricter. `quote()` marks such text as data, but the permission mode is the real control.
+- Such a run stops at an Ask (Push, or Stop here) before its first push or change request, unless the user armed the workflow with Push without asking for that project; an agent's run always asks.
 
 ### Plugins
 
@@ -183,7 +185,7 @@ A plugin contributes step types (settings schema, output schema, ports and a fun
 
 Lands in: W2 for the KB steps and events; Knowledge base track, K4, for the rest.
 
-- KB events join the event bus as they are, filtered by space and source. A run reads the spaces its project may read, and a run whose agent step uses a cloud model never gets local-only spaces in its context (`16-knowledge-base.md`).
+- KB events join the event bus as they are, filtered by space and source through `when`. A run reads the spaces its project may read, and a run whose agent step uses a cloud model never gets local-only spaces in its context (`16-knowledge-base.md`).
 - A bot (K4) is an identity: a name, a grant, a scratch space, a provider and its channels. What it does with a message is a workflow triggered by that channel's event; the untrusted-input rule is an Ask the bot cannot remove.
 - The background service (K4) also runs the scheduler and sensors, so schedules and bots go on while the window is closed. Steps that need the window wait until it opens. Whether core itself moves into the service is decided in K4.
 
@@ -191,4 +193,4 @@ Lands in: W2 for the KB steps and events; Knowledge base track, K4, for the rest
 
 - **Pick up an issue** (W1 template), manual on an issue, in five stages. Plan: `worktree.create`; the agent writes a plan with structured output (plan, steps, risk); Ask to approve it, editable. Build: the agent works from the plan; `repeat` until the project check passes, at most 3 rounds, the agent fixing the failed output. Review: `agent.review`; while open Must findings remain, the review's Fix all then Review again, at most 3 rounds; Could findings stay for the user. Ship: the push Ask, commit, push, `change.create` with the plan in its description. CI: `change.waitChecks`; on red the agent fixes it from the failed job's log and pushes, at most 2 rounds, then asks the user. Green ends the run.
 - **Review a PR** (W1 template), manual on a change request: `worktree.create` from its branch, `agent.review`, an Ask while the user goes through the findings; the user publishes from the review panel, since only the user publishes.
-- **Keep the ticket's status** (W2): event triggers move a worktree's Jira ticket to In progress when the worktree is created from it, and to In review when its change request opens (`04-connectors.md`).
+- **Keep the ticket's status** (W2 template): `worktree.created` and `change.opened` triggers, each only when the worktree has an issue, move it to the status named by its text inputs (In Progress, then In Review, as Jira names them; open or closed on GitHub and GitLab) with `issue.move` (`04-connectors.md`).

@@ -290,6 +290,18 @@ export const coreSettings = {
 		step: 1,
 		unit: "days",
 	}),
+	// How many runs schedules and events may have going at once in a
+	// project; more wait as Queued (docs/spec/10-workflows.md, Triggers).
+	"workflows.maxTriggeredRuns": numberSetting({
+		title: "Triggered runs at once",
+		description:
+			"Runs that schedules and events start in one project beyond this many wait as Queued.",
+		default: 2,
+		min: 1,
+		max: 20,
+		step: 1,
+		unit: "runs",
+	}),
 	// The key `leader` stands for in keybindings
 	// (docs/spec/01-ui-layout-theming.md, Leader menu).
 	"keyboard.leader": keySetting({

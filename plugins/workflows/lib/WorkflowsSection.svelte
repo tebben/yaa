@@ -4,6 +4,7 @@ import { onDestroy, untrack } from "svelte";
 import Drawer from "./Drawer.svelte";
 import RunsView from "./RunsView.svelte";
 import { createWorkflowsSection } from "./section.svelte.ts";
+import TriggersView from "./TriggersView.svelte";
 import WorkflowView from "./WorkflowView.svelte";
 
 let { section: context }: SectionProps = $props();
@@ -22,6 +23,8 @@ onDestroy(section.dispose);
 		{:else}
 			<p class="note">This workflow is gone.</p>
 		{/if}
+	{:else if section.place.kind === "triggers"}
+		<TriggersView {section} />
 	{:else}
 		<RunsView {section} />
 	{/if}

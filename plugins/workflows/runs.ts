@@ -23,15 +23,18 @@ export const needsYou = (run: WorkflowRun): boolean =>
 	run.state === "failed" ||
 	(run.waiting !== null && USER_WAITS.has(run.waiting.reason));
 
-// Whether the run still goes on.
+// Whether the run still goes on, or waits for its turn.
 export const isActive = (run: WorkflowRun): boolean =>
-	run.state === "running" || run.state === "waiting" || run.state === "failed";
+	run.state === "queued" ||
+	run.state === "running" ||
+	run.state === "waiting" ||
+	run.state === "failed";
 
 // The colour and glyph of a run, as its worktree's state would show it.
 export const runTone = (run: WorkflowRun): WorktreeState => {
 	if (run.state === "failed") return "error";
 	if (run.state === "succeeded") return "done";
-	if (run.state === "cancelled") return "idle";
+	if (run.state === "cancelled" || run.state === "queued") return "idle";
 	if (run.waiting === null) return "running";
 	return USER_WAITS.has(run.waiting.reason) ? "attention" : "idle";
 };
@@ -58,12 +61,31 @@ const WAIT_LABELS: Record<WaitReason, string> = {
 	paused: "Paused",
 	takenOver: "Taken over",
 	checks: "Waiting for checks",
+	run: "Running another workflow",
+};
+
+// What started the run, such as "Schedule" or "Event worktree.created".
+export const triggerLabel = (run: WorkflowRun): string => {
+	switch (run.trigger.kind) {
+		case "manual":
+			return "Started by you";
+		case "agent":
+			return "Started by an agent";
+		case "schedule":
+			return "Schedule";
+		case "event":
+			return `Event ${run.trigger.event.type}`;
+		case "workflow":
+			return "Started by another run";
+	}
 };
 
 // The run's state in words, such as "Interrupted" or "Failed".
 export const runStateLabel = (run: WorkflowRun): string => {
 	if (run.waiting !== null) return WAIT_LABELS[run.waiting.reason];
 	switch (run.state) {
+		case "queued":
+			return "Queued";
 		case "running":
 			return "Running";
 		case "failed":
@@ -92,6 +114,7 @@ export const runLine = (run: WorkflowRun): string => {
 		return run.change === null ? "Done" : `#${run.change.number} green`;
 	}
 	if (run.state === "cancelled") return "Cancelled";
+	if (run.state === "queued") return "Queued: starts when a slot frees up";
 	const title = currentTitle(run);
 	const waiting =
 		run.waiting === null ? undefined : WAIT_LABELS[run.waiting.reason];
@@ -290,6 +313,7 @@ export const runActions = (
 	const resume = { action: "resume", label: "Resume" } as const;
 	const cancel = { action: "cancel", label: "Cancel run" } as const;
 	if (run.state === "failed") return [retry, markDone, takeOver, cancel];
+	if (run.state === "queued") return [cancel];
 	if (run.state === "running") {
 		return [
 			run.pauseRequested
@@ -308,6 +332,8 @@ export const runActions = (
 		case "ask":
 		case "checks":
 			return [takeOver, cancel];
+		case "run":
+			return [cancel];
 		default:
 			return [];
 	}

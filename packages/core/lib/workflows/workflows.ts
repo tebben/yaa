@@ -16,6 +16,8 @@ import type {
 	InputValue,
 	RunAction,
 	RunEvent,
+	RunGuard,
+	RunTrigger,
 	WorkflowEntry,
 	WorkflowRun,
 } from "@yaa/contracts/workflow-run";
@@ -24,6 +26,7 @@ import type { WorkflowRunStore } from "../storage/workflow-run-store.ts";
 import { advance } from "./advance.ts";
 import { createAgentTurns } from "./agent-turns.ts";
 import { holds } from "./condition.ts";
+import { type InputSource, inputsFromText } from "./given-inputs.ts";
 import {
 	isActive,
 	type LoggedRunEvent,
@@ -33,6 +36,7 @@ import {
 } from "./run-state.ts";
 import { type RunMeta, runView, worktreeRunState } from "./run-view.ts";
 import { createStepRunners, type StepResult } from "./step-runners.ts";
+import { render } from "./template.ts";
 import { TEMPLATES } from "./templates.ts";
 import {
 	keepDraft,
@@ -57,6 +61,8 @@ export type WorkflowsOptions = {
 	listChanged(): void;
 	// How many days ended runs are kept.
 	historyDays(): number;
+	// How many runs triggers may have going at once in a project.
+	maxTriggeredRuns(): number;
 	log: Logger;
 	now?: () => number;
 };
@@ -86,6 +92,7 @@ export const createWorkflows = ({
 	changed,
 	listChanged,
 	historyDays,
+	maxTriggeredRuns,
 	log,
 	now = Date.now,
 }: WorkflowsOptions) => {
@@ -165,7 +172,7 @@ export const createWorkflows = ({
 		steps: core.outputs,
 		worktree: worktreeOf(core.worktree),
 		run: { id: entry.meta.id, workflow: entry.meta.definition.name },
-		trigger: { kind: "manual" },
+		trigger: core.trigger,
 	});
 
 	const syncWorktree = (entry: Entry) => {
@@ -186,6 +193,8 @@ export const createWorkflows = ({
 	};
 
 	const append = (entry: Entry, ...events: RunEvent[]) => {
+		let ended = false;
+		let freed = false;
 		for (const event of events) {
 			const at = now();
 			store.append(entry.meta.id, entry.events.length, at, event);
@@ -193,10 +202,14 @@ export const createWorkflows = ({
 			entry.core = reduceRun(entry.meta.definition, entry.core, { at, event });
 			if (event.type === "run.succeeded" || event.type === "run.cancelled") {
 				store.ended(entry.meta.id, at);
+				ended = true;
 			}
+			freed ||= ended || event.type === "step.failed";
 		}
 		syncWorktree(entry);
 		changed(view(entry));
+		if (ended) childEnded(entry);
+		if (freed) release(entry.meta.project);
 	};
 
 	const found = (id: string) => {
@@ -274,6 +287,34 @@ export const createWorkflows = ({
 			: { id: found.id, path: found.path, branch: found.branch };
 	};
 
+	// A run and the child run one of its steps started.
+	const related = (one: Entry, other: Entry) =>
+		parentOf(one) === other.meta.id || parentOf(other) === one.meta.id;
+	const parentOf = (entry: Entry) =>
+		entry.core.trigger.kind === "workflow" ? entry.core.trigger.run : null;
+
+	// The run made the worktree it works in, rather than reusing one.
+	const madeWorktree = (core: RunCore) =>
+		core.timeline.some(
+			(one) =>
+				one.type === "worktree.create" &&
+				one.state === "succeeded" &&
+				one.output?.["created"] === true &&
+				one.output["id"] === core.worktree,
+		);
+
+	// The run may push without asking: a person started it, its arming
+	// allows it, or the user allowed it once already in this run.
+	const pushAllowed = (core: RunCore) =>
+		core.guard === null ||
+		core.guard.pushWithoutAsking ||
+		core.timeline.some(
+			(one) =>
+				one.state === "succeeded" &&
+				((one.type === "git" && one.output?.["pushed"] === true) ||
+					one.type === "change.create"),
+		);
+
 	const runStep = (
 		entry: Entry,
 		id: string,
@@ -301,6 +342,9 @@ export const createWorkflows = ({
 			project,
 			worktree: worktreeOf(entry.core.worktree),
 			context: contextOf(entry)(entry.core),
+			guard: entry.core.guard,
+			madeWorktree: madeWorktree(entry.core),
+			pushAllowed: pushAllowed(entry.core),
 			agents: agentsOf(entry.core, entry.meta.definition),
 			chats: entry.core.chats,
 			answer,
@@ -317,6 +361,7 @@ export const createWorkflows = ({
 				const busy = [...runs.values()].some(
 					(other) =>
 						other !== entry &&
+						!related(entry, other) &&
 						other.core.worktree === worktree.id &&
 						isActive(other.core.state),
 				);
@@ -409,6 +454,10 @@ export const createWorkflows = ({
 			execute(entry);
 			return;
 		}
+		if (step.type === "workflow.run") {
+			startChild(entry, id, step.with);
+			return;
+		}
 		runStep(entry, id, step, answer);
 	};
 
@@ -426,12 +475,17 @@ export const createWorkflows = ({
 						throw new Error(`Pick an issue for ${input.title}`);
 					const detail = await ports.sourceControl
 						.issue(project.id, given.key)
-						.catch(() => ({
-							title: given.title,
-							description: "",
-							url: given.url,
-						}));
-					values[name] = { ...given, description: detail.description };
+						.catch(() => undefined);
+					values[name] =
+						detail === undefined
+							? { ...given, description: "" }
+							: {
+									...given,
+									tracker: detail.tracker,
+									title: detail.title,
+									url: detail.url,
+									description: detail.description,
+								};
 					break;
 				}
 				case "change": {
@@ -502,6 +556,226 @@ export const createWorkflows = ({
 			(entry) => entry.core.worktree === worktree && isActive(entry.core.state),
 		);
 
+	// The workflow the project offers by the id: the project's own before
+	// the app's when no scope is named, a kept one before a draft.
+	const findWorkflow = async (
+		project: Project,
+		workflow: string,
+		scope?: WorkflowScope,
+	) => {
+		const found = (await list(project.id))
+			.filter(
+				(one) =>
+					one.id === workflow &&
+					(scope === undefined || one.scope === scope) &&
+					!(one.scope === "project" && one.project !== project.id),
+			)
+			.sort(
+				(a, b) =>
+					Number(a.scope === "app") - Number(b.scope === "app") ||
+					Number(a.draft) - Number(b.draft),
+			);
+		const entry = found[0];
+		if (entry === undefined)
+			throw new Error(`There is no workflow ${workflow}`);
+		if (entry.definition === null || entry.errors.length > 0) {
+			throw new Error(
+				`${entry.name} has problems: ${entry.errors.map(({ message }) => message).join("; ")}`,
+			);
+		}
+		return { definition: entry.definition, scope: entry.scope };
+	};
+
+	const triggered = (core: RunCore) =>
+		core.trigger.kind === "schedule" || core.trigger.kind === "event";
+
+	// Whether a triggered run of the workflow in the project is over the
+	// limits: the project's runs at once, the workflow's concurrency, or a
+	// run queued before it.
+	const overLimit = (
+		project: string,
+		definition: WorkflowDefinition,
+		scope: WorkflowScope,
+		self?: Entry,
+	) => {
+		const others = [...runs.values()].filter(
+			(one) =>
+				one !== self && one.meta.project === project && triggered(one.core),
+		);
+		const going = others.filter(
+			({ core }) => core.state === "running" || core.state === "waiting",
+		);
+		const same = going.filter(
+			({ meta }) => meta.workflow === definition.id && meta.scope === scope,
+		);
+		const ahead = others.some(
+			(one) =>
+				one.core.state === "queued" &&
+				(self === undefined || one.core.startedAt < self.core.startedAt),
+		);
+		return (
+			ahead ||
+			going.length >= maxTriggeredRuns() ||
+			same.length >= definition.concurrency
+		);
+	};
+
+	// Starts the project's queued runs the limits now allow, the oldest first.
+	const release = (project: string) => {
+		const queued = [...runs.values()]
+			.filter(
+				(one) => one.meta.project === project && one.core.state === "queued",
+			)
+			.sort((a, b) => a.core.startedAt - b.core.startedAt);
+		for (const entry of queued) {
+			if (overLimit(project, entry.meta.definition, entry.meta.scope, entry))
+				return;
+			append(
+				entry,
+				{ type: "run.released" },
+				{ type: "step.started", step: entry.meta.definition.start },
+			);
+			execute(entry);
+		}
+	};
+
+	const begin = async (params: {
+		id: string;
+		project: Project;
+		scope: WorkflowScope;
+		definition: WorkflowDefinition;
+		inputs: Record<string, InputValue>;
+		trigger: RunTrigger;
+		guard: RunGuard;
+	}) => {
+		const { id, project, scope, definition, trigger, guard } = params;
+		const values = await valuesOf(project, definition, params.inputs);
+		const worktreeInput = Object.values(values).find(
+			(value): value is { kind: "worktree"; id: string } =>
+				typeof value === "object" &&
+				value !== null &&
+				"kind" in value &&
+				value.kind === "worktree",
+		);
+		const holder =
+			worktreeInput === undefined ? undefined : activeOn(worktreeInput.id);
+		const parent = trigger.kind === "workflow" ? trigger.run : null;
+		if (holder !== undefined && holder.meta.id !== parent) {
+			throw new Error("That worktree already has a run going on");
+		}
+		const queued =
+			(trigger.kind === "schedule" || trigger.kind === "event") &&
+			overLimit(project.id, definition, scope);
+		const meta: RunMeta = {
+			id,
+			project: project.id,
+			workflow: definition.id,
+			scope,
+			definition,
+		};
+		store.create(meta, now());
+		const run = add(meta, []);
+		append(run, {
+			type: "run.started",
+			inputs: params.inputs,
+			values,
+			trigger,
+			guard,
+			queued,
+		});
+		if (worktreeInput !== undefined) {
+			append(run, { type: "run.worktree", worktree: worktreeInput.id });
+		}
+		if (!queued) {
+			append(run, { type: "step.started", step: definition.start });
+			execute(run);
+		}
+		return { run: id, queued };
+	};
+
+	// What a run started by this one has besides the text it was given.
+	const sourceOf = (parent: Entry, project: string): InputSource => {
+		const named: Record<string, InputValue> = { ...parent.core.inputs };
+		for (const [name, value] of Object.entries(
+			agentsOf(parent.core, parent.meta.definition),
+		))
+			named[name] = { kind: "agent", agent: value };
+		return {
+			project,
+			worktree: parent.core.worktree,
+			inputs: Object.values(parent.core.inputs),
+			named,
+		};
+	};
+
+	// A workflow.run step: the parent waits for the child run it starts.
+	const startChild = (
+		entry: Entry,
+		step: string,
+		settings: Extract<WorkflowStep, { type: "workflow.run" }>["with"],
+	) => {
+		const child = randomUUID();
+		append(entry, { type: "step.waiting", step, reason: "run", child });
+		const project = projectOf(entry.meta.project);
+		const context = contextOf(entry)(entry.core);
+		(async () => {
+			const given = Object.fromEntries(
+				Object.entries(settings.inputs).map(([name, template]) => [
+					name,
+					render(template, context),
+				]),
+			);
+			const { definition, scope } = await findWorkflow(
+				project,
+				settings.workflow,
+			);
+			await begin({
+				id: child,
+				project,
+				scope,
+				definition,
+				inputs: inputsFromText(definition, given, sourceOf(entry, project.id)),
+				trigger: { kind: "workflow", run: entry.meta.id, step },
+				guard: entry.core.guard,
+			});
+		})().catch((error: unknown) => {
+			if (entry.core.waiting?.child !== child) return;
+			append(entry, {
+				type: "step.failed",
+				step,
+				reason: `Could not start ${settings.workflow}: ${errorMessage(error)}`,
+			});
+		});
+	};
+
+	// A child run ended: its parent goes on, or fails when it was cancelled.
+	const childEnded = (entry: Entry) => {
+		const parentId = parentOf(entry);
+		const parent = parentId === null ? undefined : runs.get(parentId);
+		const waiting = parent?.core.waiting;
+		if (
+			parent === undefined ||
+			waiting?.reason !== "run" ||
+			waiting.child !== entry.meta.id
+		) {
+			return;
+		}
+		if (entry.core.state === "succeeded") {
+			succeed(
+				parent,
+				waiting.step,
+				{ run: entry.meta.id, state: "succeeded" },
+				"next",
+			);
+		} else {
+			append(parent, {
+				type: "step.failed",
+				step: waiting.step,
+				reason: `${entry.meta.definition.name} was cancelled${entry.core.error === null ? "" : `: ${entry.core.error}`}`,
+			});
+		}
+	};
+
 	const add = (meta: RunMeta, events: LoggedRunEvent[]): Entry => {
 		const entry: Entry = {
 			meta,
@@ -518,8 +792,8 @@ export const createWorkflows = ({
 	// on.
 	const recover = () => {
 		store.prune(now() - historyDays() * DAY_MS);
-		for (const stored of store.all()) {
-			const entry = add(
+		const entries = store.all().map((stored) =>
+			add(
 				{
 					id: stored.id,
 					project: stored.project,
@@ -528,7 +802,9 @@ export const createWorkflows = ({
 					definition: stored.definition,
 				},
 				stored.events,
-			);
+			),
+		);
+		for (const entry of entries) {
 			const { core } = entry;
 			if (core.worktree !== null) {
 				entry.worktreeState = JSON.stringify(worktreeRunState(view(entry)));
@@ -537,11 +813,22 @@ export const createWorkflows = ({
 				core.current === null
 					? undefined
 					: entry.meta.definition.steps[core.current];
-			const checks =
-				core.state === "waiting" && core.waiting?.reason === "checks";
+			const waiting = core.state === "waiting" ? core.waiting : null;
 			if (core.current === null || step === undefined) continue;
-			if (
-				checks ||
+			if (waiting?.reason === "run") {
+				const child =
+					waiting.child === null ? undefined : runs.get(waiting.child);
+				if (child === undefined) {
+					append(entry, {
+						type: "step.failed",
+						step: core.current,
+						reason: "The run it started is gone",
+					});
+				} else if (!isActive(child.core.state)) {
+					childEnded(child);
+				}
+			} else if (
+				waiting?.reason === "checks" ||
 				(core.state === "running" &&
 					(step.type === "if" || step.type === "repeat"))
 			) {
@@ -554,6 +841,8 @@ export const createWorkflows = ({
 				});
 			}
 		}
+		for (const project of new Set(entries.map(({ meta }) => meta.project)))
+			release(project);
 	};
 
 	const answer = (
@@ -607,6 +896,9 @@ export const createWorkflows = ({
 		const current = core.current;
 		const open = isActive(core.state);
 		if (!open) throw new Error("The run has ended");
+		if (core.state === "queued" && action !== "cancel") {
+			throw new Error("The run is queued: it starts when a slot frees up");
+		}
 		switch (action) {
 			case "pause":
 			case "unpause":
@@ -657,10 +949,18 @@ export const createWorkflows = ({
 				succeed(entry, current, {}, port, true);
 				return;
 			}
-			case "cancel":
+			case "cancel": {
 				stop(entry);
+				const child =
+					core.waiting?.child === null || core.waiting?.child === undefined
+						? undefined
+						: runs.get(core.waiting.child);
 				append(entry, { type: "run.cancelled", reason: "Cancelled" });
+				if (child !== undefined && isActive(child.core.state)) {
+					act(child.meta.id, "cancel", undefined);
+				}
 				return;
+			}
 		}
 	};
 
@@ -713,6 +1013,7 @@ export const createWorkflows = ({
 				.map(view)
 				.sort((a, b) => b.startedAt - a.startedAt),
 		run: (id: string) => view(found(id)),
+		// A run a person starts.
 		async start(params: {
 			project: string;
 			scope: WorkflowScope;
@@ -720,65 +1021,68 @@ export const createWorkflows = ({
 			inputs: Record<string, InputValue>;
 		}) {
 			const project = projectOf(params.project);
-			const entry = (await list(project.id)).find(
-				(one) =>
-					one.id === params.workflow &&
-					one.scope === params.scope &&
-					!(one.scope === "project" && one.project !== project.id),
+			const { definition } = await findWorkflow(
+				project,
+				params.workflow,
+				params.scope,
 			);
-			if (entry === undefined) throw new Error("There is no such workflow");
-			if (entry.definition === null || entry.errors.length > 0) {
-				throw new Error(
-					`${entry.name} has problems: ${entry.errors.map(({ message }) => message).join("; ")}`,
-				);
-			}
-			const definition = entry.definition;
-			const values = await valuesOf(project, definition, params.inputs);
-			const worktreeInput = Object.values(values).find(
-				(value): value is { kind: "worktree"; id: string } =>
-					typeof value === "object" &&
-					value !== null &&
-					"kind" in value &&
-					value.kind === "worktree",
-			);
-			if (
-				worktreeInput !== undefined &&
-				activeOn(worktreeInput.id) !== undefined
-			) {
-				throw new Error("That worktree already has a run going on");
-			}
-			const id = randomUUID();
-			const meta: RunMeta = {
-				id,
-				project: project.id,
-				workflow: definition.id,
+			const { run } = await begin({
+				id: randomUUID(),
+				project,
 				scope: params.scope,
 				definition,
-			};
-			store.create(
-				{
-					id,
-					project: project.id,
-					workflow: definition.id,
-					scope: params.scope,
-					definition,
-				},
-				now(),
-			);
-			const run = add(meta, []);
-			append(run, {
-				type: "run.started",
 				inputs: params.inputs,
-				values,
 				trigger: { kind: "manual" },
+				guard: null,
 			});
-			if (worktreeInput !== undefined) {
-				append(run, { type: "run.worktree", worktree: worktreeInput.id });
-			}
-			append(run, { type: "step.started", step: definition.start });
-			execute(run);
-			return id;
+			return run;
 		},
+		// A run an agent starts through `workflow_run`, from its worktree: it
+		// asks before it pushes, as a triggered run does.
+		async startByAgent(params: {
+			worktree: string;
+			workflow: string;
+			inputs: Record<string, string>;
+		}) {
+			const project = ports
+				.projects()
+				.find(({ worktrees }) =>
+					worktrees.some(({ id }) => id === params.worktree),
+				);
+			if (project === undefined) throw new Error("The worktree is gone");
+			const { definition, scope } = await findWorkflow(
+				project,
+				params.workflow,
+			);
+			return begin({
+				id: randomUUID(),
+				project,
+				scope,
+				definition,
+				inputs: inputsFromText(definition, params.inputs, {
+					project: project.id,
+					worktree: params.worktree,
+					inputs: [],
+					named: {},
+				}),
+				trigger: { kind: "agent" },
+				guard: { pushWithoutAsking: false },
+			});
+		},
+		// A run a schedule or event starts; it may wait as Queued.
+		startTriggered: (params: {
+			project: string;
+			scope: WorkflowScope;
+			definition: WorkflowDefinition;
+			inputs: Record<string, InputValue>;
+			trigger: RunTrigger;
+			guard: RunGuard;
+		}) =>
+			begin({
+				...params,
+				project: projectOf(params.project),
+				id: randomUUID(),
+			}),
 		answer,
 		act,
 		sessionEvent: turns.event,

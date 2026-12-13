@@ -49,6 +49,56 @@ export const formatSearch = (result: SearchResult, pinned: readonly Fact[]) => {
 
 const MAX_DOCUMENT_CHARS = 30_000;
 
+// What a project's agents and workflow runs do with the knowledge base: read
+// what the project may read, never a local-only space; add to its own space;
+// propose facts the user reviews first.
+export const projectKnowledge = (knowledge: Knowledge, project: string) => {
+	const kb = () => knowledge.client();
+	return {
+		async search(query: string, limit: number) {
+			const spaces = await knowledge.readable(project);
+			const [result, { facts: pinned }] = await Promise.all([
+				kb().request("kb.search", { query, spaces, limit }),
+				kb().request("kb.facts.pinned", { spaces, project }),
+			]);
+			return {
+				text: formatSearch(result, pinned),
+				found: result.passages.length + result.facts.length + pinned.length,
+			};
+		},
+		async ingest(title: string, text: string) {
+			const { document } = await kb().request("kb.ingest.text", {
+				space: projectSpace(project),
+				title,
+				text,
+			});
+			return document;
+		},
+		async remember(fact: {
+			title: string;
+			body: string;
+			author: string;
+			forThisProject: boolean;
+		}) {
+			const { fact: added } = await kb().request("kb.fact.add", {
+				fact: {
+					space: projectSpace(project),
+					title: fact.title,
+					body: fact.body,
+					appliesTo: {
+						projects: fact.forThisProject ? [project] : [],
+						paths: [],
+						keywords: [],
+					},
+				},
+				author: fact.author,
+				status: "proposed",
+			});
+			return added.id;
+		},
+	};
+};
+
 // The knowledge base's tools on yaa's MCP server
 // (docs/spec/16-knowledge-base.md, Agents and plugins). A worktree's agent
 // reads its project's space and the spaces granted to the project, never a
@@ -65,6 +115,7 @@ export const kbTools = ({
 	register(server, { worktree }) {
 		const { project, author } = locate(worktree);
 		const kb = () => knowledge.client();
+		const ours = projectKnowledge(knowledge, project);
 		server.registerTool(
 			"kb_search",
 			{
@@ -76,14 +127,8 @@ export const kbTools = ({
 				}),
 				annotations: { readOnlyHint: true },
 			},
-			async ({ query, limit }) => {
-				const spaces = await knowledge.readable(project);
-				const [result, { facts: pinned }] = await Promise.all([
-					kb().request("kb.search", { query, spaces, limit: limit ?? 8 }),
-					kb().request("kb.facts.pinned", { spaces, project }),
-				]);
-				return text(formatSearch(result, pinned));
-			},
+			async ({ query, limit }) =>
+				text((await ours.search(query, limit ?? 8)).text),
 		);
 		server.registerTool(
 			"kb_get",
@@ -132,22 +177,14 @@ export const kbTools = ({
 				}),
 			},
 			async ({ title, body, forThisProject }) => {
-				const { fact } = await kb().request("kb.fact.add", {
-					fact: {
-						space: projectSpace(project),
-						title,
-						body,
-						appliesTo: {
-							projects: forThisProject === false ? [] : [project],
-							paths: [],
-							keywords: [],
-						},
-					},
+				const fact = await ours.remember({
+					title,
+					body,
 					author,
-					status: "proposed",
+					forThisProject: forThisProject !== false,
 				});
 				return text(
-					`Proposed fact ${fact.id}. It waits in the user's inbox until they accept it.`,
+					`Proposed fact ${fact}. It waits in the user's inbox until they accept it.`,
 				);
 			},
 		);

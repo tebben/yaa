@@ -37,6 +37,9 @@ A tracker's panels are its own plugin's: Jira's and GitHub's issues differ too m
 | `create(draft)` | create an issue from a title, a markdown body, labels, an assignee and the tracker's own fields; returns the new issue |
 | `search(query)` | at most 10 open issues matching the text, newest first |
 | `changed(since)` | for the knowledge base (`16-knowledge-base.md`, Sources): up to 25 issues, open or closed, changed after a time (all from the start when none is given), least recently changed first, each with its description and comments, within the project's scope (for Jira, its keys, parent or JQL) |
+| `comment(id, body)` | comments on the issue: markdown, plain text on Jira; the panels and workflows' `issue.comment` use it (W2) |
+| `move(id, to)` | moves the issue to the status named, case ignored: `open` or `closed` on GitHub and GitLab; on Jira the status a transition leads to, or the transition's name, a no-op when it is there already; an unknown status fails naming those it can move to. For workflows' `issue.move` (`10-workflows.md`, W2) |
+| `assigned()` | at most 50 open issues assigned to the signed-in user, newest first, within the project's scope: the `issue.assigned` sensor reads it (`10-workflows.md`, W2) |
 
 ### Issue on a worktree
 

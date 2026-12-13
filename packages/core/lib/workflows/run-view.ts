@@ -14,6 +14,8 @@ export type RunMeta = {
 	definition: WorkflowDefinition;
 };
 
+// What the run is about: its issue or change request, else its worktree's
+// branch, else the workflow.
 const subjectOf = (run: RunCore, definition: WorkflowDefinition) => {
 	for (const value of Object.values(run.values)) {
 		if (typeof value !== "object" || value === null) continue;
@@ -27,6 +29,21 @@ const subjectOf = (run: RunCore, definition: WorkflowDefinition) => {
 				"title" in value && typeof value.title === "string" ? value.title : "";
 			return { key: `#${value.number}`, title };
 		}
+	}
+	const worktree = Object.values(run.values).find(
+		(value) =>
+			typeof value === "object" &&
+			value !== null &&
+			"kind" in value &&
+			value.kind === "worktree",
+	);
+	if (
+		typeof worktree === "object" &&
+		worktree !== null &&
+		"branch" in worktree &&
+		typeof worktree.branch === "string"
+	) {
+		return { key: null, title: worktree.branch };
 	}
 	return { key: null, title: definition.name };
 };
@@ -65,6 +82,8 @@ export const runView = (
 		subject: subjectOf(run, definition),
 		state: run.state,
 		waiting: run.waiting,
+		trigger: run.trigger,
+		guard: run.guard,
 		current: run.current,
 		stage: definition.stages.find(({ id }) => id === stageId) ?? null,
 		stages: definition.stages,
@@ -90,6 +109,7 @@ const REASONS = {
 	paused: "Paused",
 	takenOver: "Taken over",
 	checks: "Waiting for checks",
+	run: "",
 } as const;
 
 // What a run makes of its worktree's state (docs/spec/10-workflows.md, Runs),
@@ -101,6 +121,8 @@ export const worktreeRunState = (
 		.filter((part) => part !== null)
 		.join(" ");
 	switch (run.state) {
+		case "queued":
+			return { state: "idle", reason: "Queued", label };
 		case "running":
 			return { state: "running", reason: run.steps.at(-1)?.title ?? "", label };
 		case "waiting": {
@@ -108,6 +130,14 @@ export const worktreeRunState = (
 			if (waiting === null) return { state: "attention", reason: "", label };
 			if (waiting.reason === "checks") {
 				return { state: "idle", reason: REASONS.checks, label };
+			}
+			// The child run says what goes on in the worktree.
+			if (waiting.reason === "run") {
+				return {
+					state: "running",
+					reason: run.steps.at(-1)?.title ?? "",
+					label,
+				};
 			}
 			return {
 				state: "attention",

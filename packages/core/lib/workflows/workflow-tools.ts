@@ -5,12 +5,13 @@ import { checkDefinition } from "./validate.ts";
 import type { Workflows } from "./workflows.ts";
 
 const INSTRUCTIONS =
-	"The workflow_ tools write and check yaa workflows: JSON files of steps in the project's .yaa/workflows folder. Read workflow_schema before writing one, check it with workflow_validate, and save it with workflow_draft; the user keeps a draft or drops it. When a workflow step asks for an output, hand it over with workflow_output before the turn ends.";
+	"The workflow_ tools write, check and start yaa workflows: JSON files of steps in the project's .yaa/workflows folder. Read workflow_schema before writing one, check it with workflow_validate, and save it with workflow_draft; the user keeps a draft or drops it. Start one with workflow_run when the user asks for it. When a workflow step asks for an output, hand it over with workflow_output before the turn ends.";
 
 const GUIDE = `A workflow is one JSON object: id (the file's name), name, description, inputs, stages, start (the first step's id) and steps by id.
 Each step has type, title, stage (a stage id), with (its settings) and next: a step id, or an object from port to step id (approve: approved, rejected; if: true, false). A step without next ends its chain: the run ends, or a repeat's body ends its round.
 The graph has no cycles: loop with a repeat step (with.body, the first step of the loop; with.until, a condition; with.limit).
 Settings are templates over the run context: {{ inputs.<name> }}, {{ steps.<id>.<output> }}, {{ worktree.branch }}, with quote(x) for text from outside (issues, CI logs), json(x), default(x, "fallback") and join(list, ", ").
+Triggers start a run besides a person, once the user arms the workflow in a project: {"type": "schedule", "at": "09:00", "days": ["mon"]}, {"type": "interval", "minutes": 60}, or {"type": "event", "event": "worktree.created", "when": {"path": "event.issue", "op": "truthy"}}; events: worktree.created, change.opened, checks.finished, issue.assigned, kb.document.ingested, kb.source.synced. Templates read the trigger as {{ trigger.kind }} and {{ trigger.event.<field> }}.
 Conditions compare paths: {"path": "steps.check.ok", "op": "truthy"}; ops eq, ne, gt, gte, lt, lte, contains (with value), truthy, falsy; and all, any, not.
 Ports by step type: ${Object.entries(STEP_PORTS)
 	.map(([type, ports]) => `${type}: ${ports.join(", ")}`)
@@ -93,6 +94,27 @@ export const workflowTools = (
 										`- ${run.workflow.name} (${run.subject.key ?? run.subject.title}): ${run.state}${run.current === null ? "" : ` at ${run.current}`}${run.error === null ? "" : `: ${run.error}`}`,
 								)
 								.join("\n"),
+				);
+			},
+		);
+		server.registerTool(
+			"workflow_run",
+			{
+				description:
+					"Starts a workflow of the project by its id. Give inputs as text: an issue key, a change request's number, a worktree id (this worktree when left out), or the text or choice. Agents take the workflow's defaults. The run asks the user before it pushes.",
+				inputSchema: z.object({
+					workflow: z.string().min(1),
+					inputs: z.record(z.string(), z.string()).optional(),
+				}),
+			},
+			async ({ workflow, inputs }) => {
+				const { run, queued } = await workflows.startByAgent({
+					worktree,
+					workflow,
+					inputs: inputs ?? {},
+				});
+				return text(
+					`Started run ${run}${queued ? " (queued)" : ""}. Follow it with workflow_runs.`,
 				);
 			},
 		);

@@ -320,4 +320,17 @@ export const migrations: Migrations = [
 		event TEXT NOT NULL,
 		PRIMARY KEY (run_id, seq)
 	) STRICT;`,
+	// 31: the workflows armed in a project, with the definition they were
+	// armed with and when a schedule last fired (docs/spec/10-workflows.md,
+	// Triggers).
+	`CREATE TABLE workflow_arming (
+		project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+		scope TEXT NOT NULL,
+		workflow_id TEXT NOT NULL,
+		definition_hash TEXT NOT NULL,
+		push_without_asking INTEGER NOT NULL,
+		armed_at INTEGER NOT NULL,
+		last_fired INTEGER,
+		PRIMARY KEY (project_id, scope, workflow_id)
+	) STRICT;`,
 ];

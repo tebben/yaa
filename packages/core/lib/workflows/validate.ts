@@ -7,6 +7,7 @@ import {
 } from "@yaa/contracts/workflow";
 import { conditionPaths } from "./condition.ts";
 import { templatePaths } from "./template.ts";
+import { unfilled } from "./trigger-match.ts";
 
 export type WorkflowProblem = { step: string | null; message: string };
 
@@ -21,7 +22,7 @@ const successors = (step: WorkflowStep) => [
 const outputsOf = (step: WorkflowStep): readonly string[] | null => {
 	switch (step.type) {
 		case "worktree.create":
-			return ["id", "path", "branch"];
+			return ["id", "path", "branch", "created"];
 		case "agent.prompt":
 			return ["text", ...Object.keys(step.with.output ?? {})];
 		case "agent.review":
@@ -40,6 +41,29 @@ const outputsOf = (step: WorkflowStep): readonly string[] | null => {
 			return ["approved", "note", ...step.with.fields.map(({ id }) => id)];
 		case "repeat":
 			return ["rounds"];
+		case "issue.read":
+			return [
+				"key",
+				"title",
+				"description",
+				"state",
+				"url",
+				"labels",
+				"assignee",
+				"comments",
+			];
+		case "issue.comment":
+			return ["url"];
+		case "issue.move":
+			return ["state"];
+		case "kb.search":
+			return ["text", "found"];
+		case "kb.ingest":
+			return ["document"];
+		case "kb.remember":
+			return ["fact"];
+		case "workflow.run":
+			return ["run", "state"];
 		case "notify":
 		case "if":
 			return [];
@@ -73,6 +97,20 @@ const templatesOf = (step: WorkflowStep): string[] => {
 			];
 		case "notify":
 			return [step.with.title, step.with.body];
+		case "issue.read":
+			return [step.with.key];
+		case "issue.comment":
+			return [step.with.key, step.with.body];
+		case "issue.move":
+			return [step.with.key, step.with.to];
+		case "kb.search":
+			return [step.with.query];
+		case "kb.ingest":
+			return [step.with.title, step.with.text];
+		case "kb.remember":
+			return [step.with.title, step.with.body];
+		case "workflow.run":
+			return Object.values(step.with.inputs);
 		default:
 			return [];
 	}
@@ -170,6 +208,39 @@ const stepProblems = (
 	return problems.map((problem) => `Step ${id} ${problem}`);
 };
 
+// What keeps a trigger from starting a run: an input it cannot fill, or a
+// `when` that reads something other than the event.
+const triggerProblems = (definition: WorkflowDefinition): WorkflowProblem[] =>
+	definition.triggers.flatMap((trigger, index) => {
+		const which =
+			trigger.type === "event"
+				? `Trigger ${index + 1} (${trigger.event})`
+				: `Trigger ${index + 1} (${trigger.type})`;
+		const problems: string[] = [];
+		for (const input of Object.values(definition.inputs)) {
+			if (unfilled(trigger, input.type)) {
+				problems.push(`cannot fill the ${input.type} input ${input.title}`);
+			}
+			if (
+				(input.type === "text" || input.type === "choice") &&
+				input.default === undefined
+			) {
+				problems.push(`needs a default for ${input.title}`);
+			}
+		}
+		if (trigger.type === "event" && trigger.when !== undefined) {
+			for (const path of conditionPaths(trigger.when)) {
+				if (path !== "event" && !path.startsWith("event.")) {
+					problems.push(`reads ${path}; its condition reads only event`);
+				}
+			}
+		}
+		return problems.map((problem) => ({
+			step: null,
+			message: `${which} ${problem}`,
+		}));
+	});
+
 const graphProblems = (definition: WorkflowDefinition): WorkflowProblem[] => {
 	const problems: WorkflowProblem[] = [];
 	if (definition.steps[definition.start] === undefined) {
@@ -237,6 +308,7 @@ export const checkDefinition = (
 		definition,
 		problems: [
 			...graphProblems(definition),
+			...triggerProblems(definition),
 			...Object.entries(definition.steps).flatMap(([id, step]) =>
 				stepProblems(definition, id, step).map((message) => ({
 					step: id,
