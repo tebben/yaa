@@ -1,13 +1,8 @@
-import {
-	mkdirSync,
-	readFileSync,
-	renameSync,
-	watch,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, watch } from "node:fs";
 import { join } from "node:path";
 import type { FileProblem } from "@yaa/contracts/file-problem";
 import type { Logger } from "@yaa/contracts/log";
+import { replaceFile } from "./replace-file.ts";
 
 export type SettingsFile<T> = {
 	current(): T;
@@ -95,12 +90,8 @@ export const watchSettingsFile = <T extends { problems: FileProblem[] }>({
 			listeners.add(listener);
 		},
 		text: () => readText(path),
-		// Renamed over the old file, so an editor that has it open, or the
-		// core's next read, never sees half of it.
 		write: (text) => {
-			const temporary = `${path}.${process.pid}.tmp`;
-			writeFileSync(temporary, text);
-			renameSync(temporary, path);
+			replaceFile(path, text);
 			clearTimeout(timer);
 			reload();
 		},

@@ -133,7 +133,10 @@ export const useGit = async (page: Connection, repo: string) => {
 	execFileSync("git", ["-C", repo, "add", "deleted-smoke.txt"]);
 	execFileSync("git", ["-C", repo, "commit", "-m", "Deleted diff fixture"]);
 	await rm(deleted);
-	const deletedRow = `${section("Changes")}.querySelector('button[title="deleted-smoke.txt"]')`;
+	// The file shows as untracked between the write and the commit, so wait
+	// for the row of its deletion; a slow git (Windows) leaves time to click
+	// the untracked row before it goes.
+	const deletedRow = `${section("Changes")}.querySelector('.deleted > button[title="deleted-smoke.txt"]')`;
 	await waitFor(page, deletedRow);
 	await clickElement(page, deletedRow);
 	await waitFor(

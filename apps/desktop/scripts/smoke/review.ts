@@ -5,7 +5,8 @@
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Connection } from "../cdp.ts";
+import { z } from "zod";
+import { type Connection, evaluate } from "../cdp.ts";
 import { CHAT, FOOTER, SETTLED } from "./chat.ts";
 import { editorTab } from "./editor.ts";
 import {
@@ -53,7 +54,12 @@ const menuItem = (name: string) =>
 	`[...document.querySelectorAll('[role^="menuitem"]')].find((item) => item.textContent.includes(${JSON.stringify(name)}))`;
 
 const pickFakeAgentAndStart = async (page: Connection) => {
-	await waitFor(page, `${REVIEW}?.textContent.includes("Check against")`);
+	// The references the branch read adds go above the picker and move it,
+	// which would close its menu before the click on an option lands.
+	await waitFor(
+		page,
+		`${REVIEW}?.textContent.includes("Check against") && !${REVIEW}.textContent.includes("Reading the branch")`,
+	);
 	await clickElement(
 		page,
 		`${REVIEW}.querySelector('button[aria-label="Agent"]')`,
@@ -63,7 +69,14 @@ const pickFakeAgentAndStart = async (page: Connection) => {
 	await waitFor(
 		page,
 		`${REVIEW}.querySelector('button[aria-label="Agent"]').textContent.includes("Fake agent")`,
-	);
+	).catch(async (error: unknown) => {
+		const state = await evaluate(
+			page,
+			`"The picker shows " + ${REVIEW}.querySelector('button[aria-label="Agent"]').textContent.trim() + "; options: " + [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent.trim() + (option.getAttribute("aria-selected") === "true" ? " (selected)" : "")).join(", ")`,
+			z.string(),
+		);
+		throw new Error(`${String(error)}\n${state}`);
+	});
 	await clickElement(page, reviewButton("Start review"));
 	await waitFor(
 		page,

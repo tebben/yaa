@@ -122,9 +122,15 @@ export const clickElement = async (page: Connection, element: string) => {
 		`void (${element}).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" })`,
 		z.undefined(),
 	);
-	// Where to click, measured as the target is seen clickable: one drawn
-	// again a moment later, as a list does when it updates, is clicked where
-	// it is, and one gone a moment waits.
+	// Where to click, measured as the target is seen clickable and in the
+	// same place as a frame before: one drawn again a moment later, as a list
+	// does when it updates, is clicked where it is, one gone a moment waits,
+	// and one still moving, as a menu that places itself, is not missed.
+	await evaluate(
+		page,
+		"void (globalThis.smokeClickAt = undefined)",
+		z.undefined(),
+	);
 	const { x, y } = await evaluate(
 		page,
 		until(`(() => {
@@ -133,7 +139,9 @@ export const clickElement = async (page: Connection, element: string) => {
 			const rect = target.getBoundingClientRect();
 			const x = rect.left + rect.width / 2;
 			const y = rect.top + rect.height / 2;
-			return target.contains(document.elementFromPoint(x, y)) && { x, y };
+			const before = globalThis.smokeClickAt;
+			globalThis.smokeClickAt = { x, y };
+			return before?.x === x && before?.y === y && target.contains(document.elementFromPoint(x, y)) && { x, y };
 		})()`),
 		z.object({ x: z.number(), y: z.number() }),
 	).catch(async (error: unknown) => {
