@@ -47,5 +47,15 @@ try {
 		running.kill();
 		await exited;
 	}
-	await rm(dataDir, { recursive: true, force: true });
+	// On Windows a file still open, as the core that outlives a killed app
+	// keeps its worktrees' folders, cannot be removed: retried a while, and
+	// left behind after that, so a failure's own error is what the run says.
+	await rm(dataDir, {
+		recursive: true,
+		force: true,
+		maxRetries: 10,
+		retryDelay: 500,
+	}).catch((error: unknown) =>
+		console.error(`Could not remove ${dataDir}: ${String(error)}`),
+	);
 }

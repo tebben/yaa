@@ -115,6 +115,9 @@ if (!app.requestSingleInstanceLock()) {
 
 function start() {
 	const data = app.getPath("userData");
+	// The logs beside the settings and the database on every system, as Linux
+	// and Windows keep them; macOS would put them in ~/Library/Logs.
+	app.setAppLogsPath(join(data, "logs"));
 	// Beside the settings, in the data folder.
 	const userPluginsDir = join(data, "plugins");
 	setAppMenu();

@@ -27,6 +27,7 @@ import {
 import type { Port } from "@yaa/contracts/protocol";
 import { fromIpc, fromSocket } from "@yaa/contracts/service-port";
 import { runningService } from "@yaa/service-client";
+import { localSocketPath } from "./lib/local-socket.ts";
 import { type Core, startCore } from "./lib/start-core.ts";
 import { createOsKeyring } from "./lib/storage/os-keyring.ts";
 
@@ -55,10 +56,7 @@ if ((await runningService(options.dataDir)) !== undefined) process.exit(0);
 const socketDir = mkdtempSync(
 	join(process.env["XDG_RUNTIME_DIR"] ?? tmpdir(), "yaa-"),
 );
-const socketPath =
-	process.platform === "win32"
-		? `\\\\.\\pipe\\${basename(socketDir)}`
-		: join(socketDir, "core.sock");
+const socketPath = localSocketPath(socketDir, "core.sock");
 const token = randomBytes(24).toString("hex");
 
 type App = { send(message: FromCoreMessage): void };
