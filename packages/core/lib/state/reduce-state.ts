@@ -55,12 +55,21 @@ type Steps = {
 
 type Done = { done: boolean; reason: string; since: number };
 
+// A workflow run as its worktree sees it (docs/spec/10-workflows.md, Runs).
+type Run = {
+	state: WorktreeState;
+	reason: string;
+	label: string;
+	since: number;
+};
+
 // What a worktree's state comes from: each chat, its setup or teardown
-// steps, and the done mark.
+// steps, the done mark, and the workflow runs going on in it.
 export type Sources = {
 	chats: ReadonlyMap<string, Chat>;
 	steps: Steps;
 	done: Done;
+	runs: ReadonlyMap<string, Run>;
 };
 
 export type StateSources = ReadonlyMap<string, Sources>;
@@ -74,6 +83,7 @@ const noSources: Sources = {
 	chats: new Map(),
 	steps: { state: "idle", phase: "setup", failure: "", since: 0 },
 	done: { done: false, reason: "", since: 0 },
+	runs: new Map(),
 };
 
 const idleChat: Chat = {
@@ -140,11 +150,23 @@ const doneSource = ({ done, reason: text, since }: Done): Source => {
 	return { state: done ? "done" : "idle", since, ...(why && { reason: why }) };
 };
 
-const sourcesOf = ({ chats, steps, done }: Sources): Source[] => [
+const runSource = ({ state, reason: text, since }: Run): Source => {
+	const why = state === "idle" ? undefined : reason("workflow", text);
+	return { state, since, ...(why && { reason: why }) };
+};
+
+const sourcesOf = ({ chats, steps, done, runs }: Sources): Source[] => [
 	...[...chats.values()].map(chatSource),
 	stepsSource(steps),
 	doneSource(done),
+	...[...runs.values()].map(runSource),
 ];
+
+// The label of the worktree's run, if one goes on.
+export const runLabelOf = ({ runs }: Sources) => {
+	const [run] = runs.values();
+	return run === undefined ? undefined : { label: run.label, state: run.state };
+};
 
 // Whether the chat has a reply nobody has seen.
 export const isUnread = (worktrees: StateSources, chat: string): boolean =>
@@ -342,6 +364,21 @@ const reduceWorktree = (
 			});
 		case "worktree.done.set":
 			return withDone(sources, at, event.done, event.reason);
+		case "workflow.run.state": {
+			const runs = new Map(sources.runs);
+			const before = runs.get(event.run);
+			if (event.state === null) {
+				runs.delete(event.run);
+			} else {
+				runs.set(event.run, {
+					state: event.state,
+					reason: event.reason,
+					label: event.label,
+					since: before?.state === event.state ? before.since : at,
+				});
+			}
+			return { ...sources, runs };
+		}
 		case "worktree.error.dismissed": {
 			const stepsCleared =
 				sources.steps.state === "error"
@@ -353,6 +390,12 @@ const reduceWorktree = (
 					: sources;
 			return {
 				...stepsCleared,
+				runs: new Map(
+					[...stepsCleared.runs].map(([id, run]) => [
+						id,
+						run.state === "error" ? { ...run, state: "idle", since: at } : run,
+					]),
+				),
 				chats: new Map(
 					[...stepsCleared.chats].map(([id, chat]) => [
 						id,

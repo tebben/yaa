@@ -6,6 +6,7 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { BranchStatus, Place, Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
 import {
+	type RunLabel,
 	type StateDetail,
 	type WorktreeState,
 	waiting,
@@ -56,6 +57,8 @@ export const createProjects = ({
 	// The worktrees that are not idle, and when and why their state began.
 	let states = $state.raw<Partial<Record<string, WorktreeState>>>({});
 	let details = $state.raw<Partial<Record<string, StateDetail>>>({});
+	// The workflow run going on in each worktree that has one.
+	let runs = $state.raw<Partial<Record<string, RunLabel>>>({});
 	const clock = createClock();
 	// When the user last opened each worktree.
 	let visits = $state.raw<Partial<Record<string, number>>>({});
@@ -186,6 +189,7 @@ export const createProjects = ({
 	client.subscribe("worktrees.statesChanged", (changed) => {
 		states = changed.states;
 		details = changed.details;
+		runs = changed.runs;
 		notifyProjectWatchers();
 	});
 	client.subscribe("projects.changed", (changed) => update(changed.projects));
@@ -196,6 +200,7 @@ export const createProjects = ({
 		client.request("worktrees.states", {}).then((current) => {
 			states = current.states;
 			details = current.details;
+			runs = current.runs;
 			notifyProjectWatchers();
 		}, fail);
 		client.request("place.visits", {}).then((saved) => {
@@ -300,6 +305,10 @@ export const createProjects = ({
 		},
 		get details() {
 			return details;
+		},
+		// The stage of the workflow run going on in a worktree, if one is.
+		runOf(worktree: string): RunLabel | undefined {
+			return runs[worktree];
 		},
 		// How long a worktree that is not idle has been in its state, such as
 		// "4m"; undefined while idle or under a minute.

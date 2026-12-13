@@ -182,16 +182,25 @@ export const promptReview = z.object({
 	note: z.string().optional(),
 });
 
+// The workflow run step a prompt is sent for (docs/spec/10-workflows.md,
+// Chats and the user).
+export const promptWorkflow = z.object({
+	run: z.string(),
+	step: z.string(),
+});
+
 export const queuedPrompt = z.object({
 	id: z.string(),
 	text: z.string(),
 	attachments: z.array(promptAttachment),
 	label: z.string().optional(),
 	review: promptReview.optional(),
+	workflow: promptWorkflow.optional(),
 });
 
 export type QueuedPrompt = z.infer<typeof queuedPrompt>;
 export type PromptReview = z.infer<typeof promptReview>;
+export type PromptWorkflow = z.infer<typeof promptWorkflow>;
 
 // An issue the agent drafted with yaa's `issue_draft` tool, which the chat
 // shows as a card for the user to decide (docs/spec/05-agents-chat.md, Issue
@@ -257,6 +266,7 @@ const events = z.discriminatedUnion("type", [
 		// Sent into a turn that was running, not as the start of one.
 		steered: z.boolean().optional(),
 		review: promptReview.optional(),
+		workflow: promptWorkflow.optional(),
 	}),
 	// A run of chunks is stored as one, with when its last chunk came.
 	z.object({

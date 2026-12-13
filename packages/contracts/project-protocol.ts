@@ -9,13 +9,15 @@ import {
 	deleteCheck,
 	project,
 } from "./projects.ts";
-import { stateDetail, worktreeState } from "./worktree-state.ts";
+import { runLabel, stateDetail, worktreeState } from "./worktree-state.ts";
 
 // The state of each worktree by its id, and when it began and why; one that
 // is not listed is idle.
+// `runs` has the label of each worktree's run.
 const worktreeStates = z.object({
 	states: z.record(z.string(), worktreeState),
 	details: z.record(z.string(), stateDetail),
+	runs: z.record(z.string(), runLabel),
 });
 
 export const projectRequests = {

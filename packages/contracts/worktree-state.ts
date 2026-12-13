@@ -73,6 +73,7 @@ export const stateReason = z.object({
 		"reply",
 		"tool",
 		"done",
+		"workflow",
 	]),
 	text: z.string(),
 });
@@ -83,5 +84,13 @@ export const stateDetail = z.object({
 	reason: stateReason.exactOptional(),
 });
 
+// The workflow run going on in a worktree, which the left menu shows beside
+// it: its stage and loop round, in the colour of the run's own state.
+export const runLabel = z.object({
+	label: z.string(),
+	state: worktreeState,
+});
+
 export type StateReason = z.infer<typeof stateReason>;
+export type RunLabel = z.infer<typeof runLabel>;
 export type StateDetail = z.infer<typeof stateDetail>;

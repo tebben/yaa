@@ -1,0 +1,602 @@
+import type { Project } from "@yaa/contracts/projects";
+import type {
+	AgentChoice,
+	OutputField,
+	WorkflowStep,
+} from "@yaa/contracts/workflow";
+import type { AskView, WaitReason } from "@yaa/contracts/workflow-run";
+import { branchName } from "@yaa/contracts/worktree-name";
+import type { AgentTurns } from "./agent-turns.ts";
+import { replyAfter } from "./agent-turns.ts";
+import { render } from "./template.ts";
+import type { WorkflowPorts, WorkflowWorktree } from "./workflow-ports.ts";
+
+type Output = Record<string, unknown>;
+
+export type StepResult =
+	| { output: Output; port?: string }
+	| { wait: "ask"; ask: AskView };
+
+// What a step runs with (docs/spec/10-workflows.md, Steps).
+export type StepContext = {
+	run: string;
+	id: string;
+	project: Project;
+	worktree: WorkflowWorktree | null;
+	// The run's context, as templates read it.
+	context: unknown;
+	// The agent input values, by input name.
+	agents: Record<string, AgentChoice>;
+	chats: Record<string, string>;
+	// The user's answer to an Ask the step put, when it runs again with it.
+	answer: Record<string, string> | undefined;
+	signal: AbortSignal;
+	log(text: string): void;
+	waiting(reason: WaitReason): void;
+	setWorktree(worktree: WorkflowWorktree): void;
+	setChat(agent: string, chat: string): void;
+	// What the agent handed over through `workflow_output` for this step.
+	takeOutput(): Output | undefined;
+	// The worktree of an issue, change or worktree input, if one is there.
+	existing(input: string): WorkflowWorktree | undefined;
+	// The input's value, as the run started with it.
+	input(name: string): unknown;
+};
+
+export type StepRunners = {
+	run(step: WorkflowStep, context: StepContext): Promise<StepResult>;
+};
+
+const text = (template: string, context: StepContext) =>
+	render(template, context.context);
+
+const needWorktree = (context: StepContext) => {
+	if (context.worktree === null) {
+		throw new Error("The run has no worktree yet: start with a worktree step");
+	}
+	return context.worktree;
+};
+
+const aborted = (signal: AbortSignal) =>
+	new Promise<never>((_, reject) => {
+		if (signal.aborted) reject(new Error("Stopped"));
+		signal.addEventListener("abort", () => reject(new Error("Stopped")));
+	});
+
+const sleep = (ms: number, signal: AbortSignal) =>
+	Promise.race([
+		new Promise<void>((resolve) => {
+			const timer = setTimeout(resolve, ms);
+			signal.addEventListener("abort", () => clearTimeout(timer));
+		}),
+		aborted(signal),
+	]);
+
+const describeField = (name: string, field: OutputField) => {
+	const kind = {
+		string: "text",
+		number: "a number",
+		boolean: "true or false",
+		list: "a list of texts",
+	}[field.type];
+	const values =
+		field.enum === undefined ? "" : `, one of ${field.enum.join(", ")}`;
+	const optional = field.optional === true ? ", optional" : "";
+	const description =
+		field.description === undefined ? "" : `: ${field.description}`;
+	return `- ${name} (${kind}${values}${optional})${description}`;
+};
+
+// What the prompt asks for when the step declares an output.
+export const outputRequest = (fields: Record<string, OutputField>) =>
+	[
+		"When you are done, call the `workflow_output` tool of the yaa MCP server once, its `output` holding these fields:",
+		...Object.entries(fields).map(([name, field]) =>
+			describeField(name, field),
+		),
+	].join("\n");
+
+const slug = (title: string) =>
+	title
+		.toLowerCase()
+		.normalize("NFKD")
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-|-$/g, "")
+		.slice(0, 40)
+		.replace(/-$/, "");
+
+const yes = (value: unknown) =>
+	value === true ||
+	(typeof value === "string" && /^(yes|true)$/i.test(value.trim()));
+
+export const createStepRunners = (
+	ports: WorkflowPorts,
+	turns: AgentTurns,
+): StepRunners => {
+	const worktreeOf = (id: string, project: Project) => {
+		const found = project.worktrees.find((one) => one.id === id);
+		if (found === undefined) throw new Error("The worktree is gone");
+		return { id: found.id, path: found.path, branch: found.branch };
+	};
+
+	const settled = async (context: StepContext, worktree: WorkflowWorktree) => {
+		const problem = await ports.setupDone(worktree.id);
+		if (problem !== undefined) throw new Error(`Setup failed: ${problem}`);
+		context.setWorktree(worktree);
+		return { output: { ...worktree } };
+	};
+
+	const fromIssue = async (context: StepContext, from: string) => {
+		const issue = context.input(from);
+		if (
+			typeof issue !== "object" ||
+			issue === null ||
+			!("key" in issue) ||
+			typeof issue.key !== "string"
+		) {
+			throw new Error(`Input ${from} has no issue`);
+		}
+		const title =
+			"title" in issue && typeof issue.title === "string" ? issue.title : "";
+		const description =
+			"description" in issue && typeof issue.description === "string"
+				? issue.description
+				: "";
+		const tracker =
+			"tracker" in issue && typeof issue.tracker === "string"
+				? issue.tracker
+				: "";
+		const url =
+			"url" in issue && typeof issue.url === "string" ? issue.url : "";
+		const before = context.existing(from);
+		if (before !== undefined) {
+			if (context.answer === undefined) {
+				return {
+					wait: "ask" as const,
+					ask: {
+						title: `${issue.key} already has a worktree`,
+						body: `Go on in ${before.branch}, or make a new worktree for it.`,
+						fields: [
+							{
+								id: "use",
+								type: "choice" as const,
+								label: "Worktree",
+								options: [`Use ${before.branch}`, "Make a new one"],
+								default: `Use ${before.branch}`,
+							},
+						],
+						show: [],
+						approve: false,
+					},
+				};
+			}
+			if (context.answer["use"] !== "Make a new one") {
+				return settled(context, before);
+			}
+		}
+		const named =
+			(await ports.branchName(context.project.id, {
+				key: issue.key,
+				title,
+				description,
+			})) ?? [issue.key, slug(title)].filter((part) => part !== "").join("-");
+		const branches = new Set(
+			context.project.worktrees.map(({ branch }) => branch),
+		);
+		let branch = named;
+		for (let count = 2; branches.has(branch); count += 1)
+			branch = `${named}-${count}`;
+		const valid = branchName(branch);
+		if ("problem" in valid) throw new Error(valid.problem);
+		const created = await ports.createWorktree({
+			project: context.project.id,
+			branch: valid.branch,
+			base: context.project.defaultBranch,
+			issue: { tracker, key: issue.key, title, url },
+		});
+		if ("problem" in created) throw new Error(created.problem);
+		return settled(context, created.worktree);
+	};
+
+	const fromChange = async (context: StepContext, from: string) => {
+		const before = context.existing(from);
+		if (before !== undefined) return settled(context, before);
+		const change = context.input(from);
+		const number =
+			typeof change === "object" && change !== null && "number" in change
+				? Number(change.number)
+				: Number.NaN;
+		const request = await ports.sourceControl.request(context.project.id, {
+			number,
+		});
+		if (request === null)
+			throw new Error(`There is no change request ${number}`);
+		const created = await ports.createWorktreeFromRef({
+			project: context.project.id,
+			branch: request.sourceBranch,
+			ref: request.fetchRef,
+		});
+		if ("problem" in created) throw new Error(created.problem);
+		return settled(context, created.worktree);
+	};
+
+	// A turn in the run's chat for the agent input, started as needed.
+	const chatFor = async (
+		context: StepContext,
+		agent: string,
+		fresh: boolean,
+	) => {
+		const worktree = needWorktree(context);
+		const known = context.chats[agent];
+		if (
+			!fresh &&
+			known !== undefined &&
+			ports.agents.provider(known) !== undefined
+		) {
+			return known;
+		}
+		const choice = context.agents[agent];
+		if (choice === undefined) throw new Error(`Input ${agent} has no agent`);
+		await ports.agents.setPermissionMode(worktree.id, choice.permissionMode);
+		const chat = await ports.agents.start(worktree.id, choice.provider, {
+			...(choice.model === undefined ? {} : { model: choice.model }),
+			...(choice.effort === undefined ? {} : { effort: choice.effort }),
+		});
+		context.setChat(agent, chat);
+		return chat;
+	};
+
+	const turn = async (
+		context: StepContext,
+		chat: string,
+		prompt: string,
+		label: string,
+	) => {
+		const worktree = needWorktree(context);
+		const tag = { run: context.run, step: context.id };
+		const ours = (event: {
+			workflow?: { run: string; step: string } | undefined;
+		}) => event.workflow?.run === tag.run && event.workflow.step === tag.step;
+		const ended = turns.wait(worktree.id, chat, ours);
+		await ports.agents.prompt(chat, prompt, { label, workflow: tag });
+		const result = await Promise.race([ended, aborted(context.signal)]);
+		if (result.cancelled) throw new Error("The turn was cancelled");
+		return replyAfter(ports.agents.events(chat), ours);
+	};
+
+	const prompt = async (
+		context: StepContext,
+		step: Extract<WorkflowStep, { type: "agent.prompt" }>,
+	) => {
+		const chat = await chatFor(
+			context,
+			step.with.agent,
+			step.with.chat === "new",
+		);
+		const label = step.title ?? context.id;
+		const fields = step.with.output;
+		const body = text(step.with.prompt, context);
+		const reply = await turn(
+			context,
+			chat,
+			fields === undefined ? body : `${body}\n\n${outputRequest(fields)}`,
+			label,
+		);
+		if (fields === undefined) return { output: { text: reply } };
+		const handed = context.takeOutput();
+		if (handed !== undefined) return { output: { text: reply, ...handed } };
+		// One visible corrective prompt, then the step fails.
+		const again = await turn(
+			context,
+			chat,
+			`You ended the turn without calling workflow_output. ${outputRequest(fields)}`,
+			`${label}: output`,
+		);
+		const second = context.takeOutput();
+		if (second === undefined) {
+			throw new Error(
+				"The agent ended its turn twice without a valid workflow_output",
+			);
+		}
+		return { output: { text: again, ...second } };
+	};
+
+	const counts = (worktree: string) => {
+		const open = ports.reviews
+			.findings(worktree)
+			.filter(
+				(one) =>
+					one.finding !== undefined &&
+					(one.state === "open" || one.state === "sent"),
+			);
+		const must = open.filter((one) => one.finding?.weight === "must");
+		return {
+			must: must.length,
+			could: open.length - must.length,
+			mustIds: must.map(({ id }) => id),
+		};
+	};
+
+	const review = async (
+		context: StepContext,
+		step: Extract<WorkflowStep, { type: "agent.review" }>,
+	) => {
+		const worktree = needWorktree(context);
+		const choice = context.agents[step.with.agent];
+		if (choice === undefined)
+			throw new Error(`Input ${step.with.agent} has no agent`);
+		const waitFor = async (
+			actions: readonly string[],
+			send: () => Promise<void>,
+		) => {
+			const ended = turns.wait(
+				worktree.id,
+				undefined,
+				(event) =>
+					event.review?.worktree === worktree.id &&
+					actions.includes(event.review.action),
+			);
+			await send();
+			const result = await Promise.race([ended, aborted(context.signal)]);
+			if (result.cancelled) throw new Error("The review's turn was cancelled");
+		};
+		const before = ports.reviews.get(worktree.id);
+		if (before === null) {
+			await ports.agents.setPermissionMode(worktree.id, choice.permissionMode);
+			const prepared = await ports.reviews.prepare(worktree.id);
+			await waitFor(["start"], () =>
+				ports.reviews.start(worktree.id, {
+					provider: choice.provider,
+					references: prepared.references,
+					focus:
+						step.with.focus === undefined
+							? undefined
+							: text(step.with.focus, context),
+					skill: prepared.skill,
+				}),
+			);
+		} else {
+			const { mustIds } = counts(worktree.id);
+			if (mustIds.length > 0) {
+				await waitFor(["fix"], () => ports.reviews.fix(worktree.id, mustIds));
+			}
+			await waitFor(["rereview", "start"], () =>
+				ports.reviews.rereview(worktree.id),
+			);
+		}
+		const after = counts(worktree.id);
+		return {
+			output: {
+				must: after.must,
+				could: after.could,
+				verdict: ports.reviews.get(worktree.id)?.summary?.verdict ?? "",
+			},
+		};
+	};
+
+	const shell = async (
+		context: StepContext,
+		step: Extract<WorkflowStep, { type: "shell" }>,
+	) => {
+		const worktree = needWorktree(context);
+		const command = text(step.with.command, context);
+		context.log(`$ ${command}\n`);
+		const process = ports.shell(worktree.path, command);
+		let stdout = "";
+		let tail = "";
+		const keep = (chunk: Buffer, out: boolean) => {
+			const value = chunk.toString();
+			if (out) stdout = `${stdout}${value}`.slice(-1_000_000);
+			tail = `${tail}${value}`.slice(-8_000);
+			context.log(value);
+		};
+		process.stdout.on("data", (chunk: Buffer) => keep(chunk, true));
+		process.stderr.on("data", (chunk: Buffer) => keep(chunk, false));
+		const stop = () => process.stop();
+		context.signal.addEventListener("abort", stop);
+		const timer = setTimeout(stop, step.with.timeoutMinutes * 60_000);
+		const end = await process.ended.finally(() => {
+			clearTimeout(timer);
+			context.signal.removeEventListener("abort", stop);
+		});
+		if (context.signal.aborted) throw new Error("Stopped");
+		if (end.failed !== undefined) throw new Error(end.failed);
+		const exitCode = end.code ?? -1;
+		const ok = exitCode === 0;
+		if (!ok && !step.with.allowFailure) {
+			throw new Error(
+				end.signal === null
+					? `Exited with ${exitCode}`
+					: `Ended by ${end.signal} (timed out after ${step.with.timeoutMinutes} minutes?)`,
+			);
+		}
+		const base = { exitCode, ok, output: tail };
+		if (step.with.output === "text") return { output: base };
+		try {
+			const parsed: unknown = JSON.parse(stdout);
+			return {
+				output:
+					typeof parsed === "object" &&
+					parsed !== null &&
+					!Array.isArray(parsed)
+						? { ...base, ...parsed }
+						: { ...base, value: parsed },
+			};
+		} catch {
+			throw new Error("The command's output is not JSON");
+		}
+	};
+
+	const git = async (
+		context: StepContext,
+		step: Extract<WorkflowStep, { type: "git" }>,
+	) => {
+		const worktree = needWorktree(context);
+		let commit: string | undefined;
+		if (step.with.action !== "push") {
+			const message =
+				step.with.message === undefined
+					? ""
+					: text(step.with.message, context).trim();
+			if (message === "") throw new Error("The commit has no message");
+			commit = await ports.git.commitAll(worktree.path, message);
+		}
+		if (step.with.action !== "commit") await ports.git.push(worktree.id);
+		return {
+			output: {
+				commit: commit ?? (await ports.git.head(worktree.path)) ?? "",
+				pushed: step.with.action !== "commit",
+			},
+		};
+	};
+
+	const openChange = async (
+		context: StepContext,
+		step: Extract<WorkflowStep, { type: "change.create" }>,
+	) => {
+		const worktree = needWorktree(context);
+		const existing = await ports.sourceControl.request(context.project.id, {
+			branch: worktree.branch,
+		});
+		const request =
+			existing !== null &&
+			(existing.state === "open" || existing.state === "draft")
+				? existing
+				: await ports.sourceControl.create(context.project.id, {
+						title: text(step.with.title, context),
+						description: text(step.with.description, context),
+						sourceBranch: worktree.branch,
+						targetBranch: context.project.defaultBranch,
+						draft: yes(
+							typeof step.with.draft === "string"
+								? text(step.with.draft, context)
+								: step.with.draft,
+						),
+					});
+		ports.sourceControl.refresh(context.project.id);
+		return { output: { number: request.number, url: request.url } };
+	};
+
+	const waitChecks = async (
+		context: StepContext,
+		step: Extract<WorkflowStep, { type: "change.waitChecks" }>,
+	) => {
+		const worktree = needWorktree(context);
+		context.waiting("checks");
+		const head = await ports.git.head(worktree.path);
+		const until = Date.now() + step.with.timeoutMinutes * 60_000;
+		let quietSince: number | undefined;
+		for (;;) {
+			const request = await ports.sourceControl.request(context.project.id, {
+				branch: worktree.branch,
+			});
+			if (request === null) throw new Error("The branch has no change request");
+			const current = head === undefined || request.headSha === head;
+			const running = request.checks.some(
+				({ status }) => status === "queued" || status === "running",
+			);
+			if (current && !running) {
+				// A request without checks may not have them yet.
+				const none = request.checks.length === 0;
+				quietSince ??= Date.now();
+				if (!none || Date.now() - quietSince >= 60_000) {
+					const failed = request.checks.filter(
+						({ status }) => status === "failed" || status === "cancelled",
+					);
+					const logs = await Promise.all(
+						failed
+							.filter(({ hasLog }) => hasLog)
+							.map(async (job) => {
+								const log = await ports.sourceControl
+									.jobLog(context.project.id, request.number, job.id)
+									.catch(() => "");
+								return `## ${job.name}\n${log.split("\n").slice(-200).join("\n")}`;
+							}),
+					);
+					return {
+						output: {
+							passed: failed.length === 0,
+							failed: failed.map(({ name, url }) => ({ name, url: url ?? "" })),
+							log: logs.join("\n\n"),
+						},
+					};
+				}
+			} else {
+				quietSince = undefined;
+			}
+			if (Date.now() > until) {
+				throw new Error(
+					`The checks did not finish in ${step.with.timeoutMinutes} minutes`,
+				);
+			}
+			await sleep(15_000, context.signal);
+		}
+	};
+
+	const ask = (
+		context: StepContext,
+		step: Extract<WorkflowStep, { type: "ask" | "approve" }>,
+	): StepResult => ({
+		wait: "ask",
+		ask: {
+			title: text(step.with.title, context),
+			body: step.with.body === undefined ? "" : text(step.with.body, context),
+			fields: step.with.fields.map((field) => ({
+				...field,
+				...(field.default === undefined
+					? {}
+					: { default: text(field.default, context) }),
+			})),
+			show: step.with.show,
+			approve: step.type === "approve",
+		},
+	});
+
+	return {
+		async run(step, context) {
+			switch (step.type) {
+				case "worktree.create": {
+					const input = context.input(step.with.from);
+					const kind =
+						typeof input === "object" && input !== null && "kind" in input
+							? input.kind
+							: undefined;
+					if (kind === "issue") return fromIssue(context, step.with.from);
+					if (kind === "change") return fromChange(context, step.with.from);
+					const id =
+						typeof input === "object" && input !== null && "id" in input
+							? String(input.id)
+							: "";
+					return settled(context, worktreeOf(id, context.project));
+				}
+				case "agent.prompt":
+					return prompt(context, step);
+				case "agent.review":
+					return review(context, step);
+				case "shell":
+					return shell(context, step);
+				case "git":
+					return git(context, step);
+				case "change.create":
+					return openChange(context, step);
+				case "change.waitChecks":
+					return waitChecks(context, step);
+				case "ask":
+				case "approve":
+					return ask(context, step);
+				case "notify": {
+					const worktree = needWorktree(context);
+					ports.notify(
+						worktree.id,
+						text(step.with.title, context),
+						text(step.with.body, context),
+					);
+					return { output: {} };
+				}
+				case "if":
+				case "repeat":
+					throw new Error(`${step.type} is run by the engine`);
+			}
+		},
+	};
+};

@@ -157,7 +157,7 @@ Mockups `ReviewAgent.png` and `ReviewPanel.png`; behaviour in `docs/spec/14-revi
 - **The report** is `yaa-prose` in the editor's read view, in a tab with an `accent` document icon: title, place in Geist Mono, the verdict pill, the summary, then an `h2` per axis with its icon and an `h3` per finding headed by its weight, its place and state muted in Geist Mono.
 - **Footer chip:** the review icon and the open count ("6 open"), beside the request's chip.
 
-## Workflows (proposed)
+## Workflows
 Mockup boards `Workflows.html` and `WorkflowsProject.html`; behaviour in `docs/spec/10-workflows.md`.
 
 - **Section pages** follow the Knowledge section: a header on `surface` with a hairline, crumbs (Workflows / page), icon buttons only; lists are rows, not bordered cards; filters are a segmented control.

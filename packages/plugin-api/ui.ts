@@ -40,6 +40,7 @@ import type {
 } from "@yaa/contracts/git";
 import type {
 	IssueDetail,
+	IssueRef,
 	IssueSummary,
 	IssueTrackerMatch,
 } from "@yaa/contracts/issue-tracker";
@@ -84,6 +85,7 @@ import type {
 	UsageGroup,
 	WorktreeQuota,
 } from "@yaa/contracts/usage-protocol";
+import type { WorkflowUserProtocol } from "@yaa/contracts/workflow-run";
 import type {
 	BranchChanges,
 	DirEntry,
@@ -712,6 +714,26 @@ export type ContextMenuOptions = {
 	mark?: boolean;
 };
 
+// What a workflow run starts from, filled in as the workflow's first input
+// of its kind (docs/spec/10-workflows.md, Starting a run).
+export type WorkflowItem =
+	| { kind: "issue"; issue: IssueRef }
+	| { kind: "change"; number: number }
+	| { kind: "worktree"; id: string };
+
+// Workflows (docs/spec/10-workflows.md): core's workflow requests, and
+// `workflows.runChanged` and `workflows.changed` to follow them, and the
+// app's Run workflow picker.
+export type ViewWorkflows = Pick<
+	Client<WorkflowUserProtocol>,
+	"request" | "subscribe"
+> & {
+	// Opens the palette on the project's workflows, then on the inputs of the
+	// one picked, with `item` filled in; only workflows that take it are
+	// listed.
+	start(project: string, item?: WorkflowItem): void;
+};
+
 // What every view a plugin draws gets, a section's included. Everything
 // registered through it is disposed when the view closes.
 export type PluginViewContext = {
@@ -739,6 +761,7 @@ export type PluginViewContext = {
 	): Attachment<HTMLElement>;
 	readonly settings: PanelSettings;
 	readonly connectors: ViewConnectors;
+	readonly workflows: ViewWorkflows;
 };
 
 // What every view a plugin draws gets for the checkout it works in, whatever

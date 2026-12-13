@@ -105,6 +105,33 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 			panel.project.openWorktree(worktree.id);
 		}
 	};
+	// The row a context menu opened on, which its commands act on.
+	let menuIssue: IssueSummary | undefined;
+	const rowMenu = panel.contextMenu("issues.row", {
+		open(event) {
+			const key =
+				event.target instanceof Element
+					? event.target.closest<HTMLElement>("[data-issue]")?.dataset["issue"]
+					: undefined;
+			menuIssue = issues.find((issue) => issue.key === key);
+		},
+		close() {
+			menuIssue = undefined;
+		},
+	});
+	panel.commands.register("issues.list.runWorkflow", () => {
+		const issue = menuIssue;
+		if (issue === undefined || !match) return;
+		panel.workflows.start(panel.project.id, {
+			kind: "issue",
+			issue: {
+				tracker: match.connector,
+				key: issue.key,
+				title: issue.title,
+				url: issue.url,
+			},
+		});
+	});
 	panel.commands.register("issues.list.refresh", () => {
 		watching?.refresh().catch((reason: unknown) => {
 			problem = reason instanceof Error ? reason.message : String(reason);
@@ -139,6 +166,8 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 		get rows() {
 			return rows;
 		},
+		// A row's context menu: Run a workflow….
+		rowMenu,
 		newIssue: () => panel.newIssue.open(),
 		// The host's totals, which the list's 50 rows may be less than.
 		get counts() {

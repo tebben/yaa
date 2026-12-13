@@ -1,6 +1,7 @@
 <script lang="ts">
 import { type IssueSummary, issueLabel } from "@yaa/contracts/issue-tracker";
 import { IssueWorktreeButton } from "@yaa/ui";
+import type { Attachment } from "svelte/attachments";
 import { type IssueFacet, isClosed } from "../issues.ts";
 import IssueIcon from "./IssueIcon.svelte";
 
@@ -12,6 +13,7 @@ let {
 	issue,
 	worktree,
 	fresh = false,
+	menu,
 	onopen,
 	onact,
 	ontoggle,
@@ -20,13 +22,19 @@ let {
 	worktree: { branch: string } | undefined;
 	// New issue just created it: the row is tinted for a moment.
 	fresh?: boolean;
+	// Its context menu, which offers Run a workflow….
+	menu: Attachment<HTMLElement>;
 	onopen: () => void;
 	onact: () => void;
 	ontoggle: (facet: IssueFacet, value: string) => void;
 } = $props();
 </script>
 
-<li class={["row yaa-row", fresh && "fresh"]}>
+<li
+	class={["row yaa-row", fresh && "fresh"]}
+	data-issue={issue.key}
+	{@attach menu}
+>
 	<IssueIcon closed={isClosed(issue)} class="size-4" />
 	<button type="button" class="open" data-row data-nav-primary onclick={onopen}>
 		<span class="key">{issueLabel(issue.key)}</span>

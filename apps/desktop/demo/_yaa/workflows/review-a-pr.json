@@ -1,0 +1,58 @@
+{
+	"id": "review-a-pr",
+	"name": "Review a PR",
+	"description": "Check out a change request in a worktree, have an agent review it, and go through its findings yourself; you publish from the Review panel.",
+	"inputs": {
+		"change": {
+			"type": "change",
+			"title": "Change request"
+		},
+		"agent": {
+			"type": "agent",
+			"title": "Agent",
+			"default": {
+				"provider": "fake-agent",
+				"permissionMode": "risky"
+			}
+		}
+	},
+	"stages": [
+		{
+			"id": "review",
+			"title": "Review"
+		}
+	],
+	"start": "worktree",
+	"steps": {
+		"worktree": {
+			"type": "worktree.create",
+			"title": "Check out the branch",
+			"stage": "review",
+			"with": {
+				"from": "change"
+			},
+			"next": "review"
+		},
+		"review": {
+			"type": "agent.review",
+			"title": "Review it",
+			"stage": "review",
+			"with": {
+				"agent": "agent"
+			},
+			"next": "findings"
+		},
+		"findings": {
+			"type": "ask",
+			"title": "Go through the findings",
+			"stage": "review",
+			"with": {
+				"title": "Go through the findings of #{{ inputs.change.number }}",
+				"body": "{{ steps.review.must }} Must and {{ steps.review.could }} Could findings. Publish from the Review panel, then mark this done.",
+				"show": [
+					"chat"
+				]
+			}
+		}
+	}
+}

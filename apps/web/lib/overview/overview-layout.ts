@@ -1,11 +1,14 @@
 import type { DockColumn } from "@yaa/ui/dock";
 
-// Default layout of a project's overview grid: Worktrees on the left, Usage
-// above Git graph on the right (docs/spec/02-worktrees.md).
+// Default layout of a project's overview grid: Workflows above Worktrees on
+// the left, Usage above Git graph on the right (docs/spec/02-worktrees.md).
 export const defaultOverviewColumns: readonly DockColumn[] = [
 	{
 		width: 65,
-		panels: [{ kind: "usage.worktrees", height: 1 }],
+		panels: [
+			{ kind: "workflows", height: 50 },
+			{ kind: "usage.worktrees", height: 50 },
+		],
 	},
 	{
 		width: 35,
@@ -28,8 +31,9 @@ export const overviewColumns = (
 		{
 			...left,
 			panels: [
-				{ kind: "usage.worktrees", height: 55 },
-				{ kind: trackerPanel, height: 45 },
+				{ kind: "workflows", height: 40 },
+				{ kind: "usage.worktrees", height: 30 },
+				{ kind: trackerPanel, height: 30 },
 			],
 		},
 		...rest,

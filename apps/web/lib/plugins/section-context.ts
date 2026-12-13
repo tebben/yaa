@@ -20,6 +20,7 @@ import {
 import type { SectionSlots } from "./plugin-sections.ts";
 import { createPluginStorage } from "./plugin-storage.ts";
 import { createViewConnectors } from "./view-connectors.ts";
+import { createViewWorkflows, type WorkflowsHost } from "./view-workflows.ts";
 
 export const SECTION_SCOPE = "__section__";
 
@@ -42,6 +43,7 @@ export type SectionContextOptions = {
 	declared: ReadonlySet<string>;
 	slots: SectionSlots;
 	onCrumbs(crumbs: readonly Crumb[]): void;
+	workflows: WorkflowsHost;
 };
 
 // Portals an element rendered inside a plugin section into a shell target
@@ -76,6 +78,7 @@ export const createSectionContext = ({
 	declared,
 	slots,
 	onCrumbs,
+	workflows,
 }: SectionContextOptions): { context: SectionContext; dispose(): void } => {
 	const { client } = core;
 	const { track, dispose } = createTracking();
@@ -123,6 +126,7 @@ export const createSectionContext = ({
 			openWorktree: projects.openWorktree,
 		},
 		connectors: createViewConnectors({ core, connectors, track }),
+		workflows: createViewWorkflows({ core, host: workflows, track }),
 		kb: {
 			request: client.request,
 			subscribe: (event, listener) => track(client.subscribe(event, listener)),

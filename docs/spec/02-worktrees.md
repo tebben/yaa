@@ -74,8 +74,9 @@ Each project has an overview page, opened by selecting the project in the left m
 - **Git graph:** the git plugin's graph with all branches (`06-git-review-pr.md`).
 - **Pull or merge requests:** the project's open requests with their CI state, each opening its worktree or checked out into a new one (`06-git-review-pr.md`).
 - **Issues:** the chosen tracker's panel, from which a row starts a worktree (`04-connectors.md`).
+- **Workflows:** the project's workflow runs as a board (`10-workflows.md`).
 
-A new overview starts with Worktrees on the left and Usage above the Git graph on the right, and the issue tracker's panel joins it when one is chosen.
+A new overview starts with Workflows above Worktrees on the left and Usage above the Git graph on the right, and the issue tracker's panel joins it when one is chosen.
 
 ## SSH projects
 

@@ -60,6 +60,7 @@ export const createProjectRequests = ({
 	"worktrees.states": () => ({
 		states: states.states(),
 		details: states.details(),
+		runs: states.runs(),
 	}),
 	"worktrees.setDone": ({ id, done }) => {
 		states.append({

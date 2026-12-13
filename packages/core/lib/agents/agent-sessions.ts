@@ -191,6 +191,9 @@ export const createAgentSessions = ({
 			...(unstamped.type === "prompt" && queue?.current?.review !== undefined
 				? { review: queue.current.review }
 				: {}),
+			...(unstamped.type === "prompt" && queue?.current?.workflow !== undefined
+				? { workflow: queue.current.workflow }
+				: {}),
 			at,
 		};
 		if (event.type === "prompt" && !event.steered) queue?.started();
@@ -686,7 +689,7 @@ export const createAgentSessions = ({
 			id: string,
 			text: string,
 			attachments: PromptAttachment[],
-			details: Pick<QueuedPrompt, "label" | "review"> = {},
+			details: Pick<QueuedPrompt, "label" | "review" | "workflow"> = {},
 		) {
 			void promptQueue(id).enqueue({
 				id: randomUUID(),

@@ -302,4 +302,22 @@ export const migrations: Migrations = [
 	// fields (docs/decisions/0118-new-issue.md).
 	`DELETE FROM new_issues WHERE remembered IS NULL;
 	ALTER TABLE new_issues DROP COLUMN unsent;`,
+	// 30: workflow runs, each with the definition it started with, and the
+	// log of events its state is derived from (docs/spec/10-workflows.md).
+	`CREATE TABLE workflow_runs (
+		id TEXT PRIMARY KEY,
+		project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+		workflow_id TEXT NOT NULL,
+		scope TEXT NOT NULL,
+		definition TEXT NOT NULL,
+		started_at INTEGER NOT NULL,
+		ended_at INTEGER
+	) STRICT;
+	CREATE TABLE workflow_run_events (
+		run_id TEXT NOT NULL REFERENCES workflow_runs (id) ON DELETE CASCADE,
+		seq INTEGER NOT NULL,
+		at INTEGER NOT NULL,
+		event TEXT NOT NULL,
+		PRIMARY KEY (run_id, seq)
+	) STRICT;`,
 ];

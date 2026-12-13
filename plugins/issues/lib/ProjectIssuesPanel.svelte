@@ -80,6 +80,7 @@ const facets = $derived(
 					issue={row.issue}
 					worktree={row.worktree}
 					fresh={row.fresh}
+					menu={issues.rowMenu}
 					onopen={() => issues.open(row.issue.key)}
 					onact={() => issues.act(row)}
 					ontoggle={issues.toggle}

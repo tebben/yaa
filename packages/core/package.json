@@ -27,7 +27,8 @@
 		"./connectors": "./connectors.ts",
 		"./notifications": "./notifications.ts",
 		"./artifacts": "./artifacts.ts",
-		"./kb": "./kb.ts"
+		"./kb": "./kb.ts",
+		"./workflows": "./workflows.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

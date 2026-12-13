@@ -1,0 +1,127 @@
+import type {
+	WorkflowDefinition,
+	WorkflowScope,
+} from "@yaa/contracts/workflow";
+import type { WorkflowRun } from "@yaa/contracts/workflow-run";
+import type { WorktreeState } from "@yaa/contracts/worktree-state";
+import type { RunCore } from "./run-state.ts";
+
+export type RunMeta = {
+	id: string;
+	project: string;
+	workflow: string;
+	scope: WorkflowScope;
+	definition: WorkflowDefinition;
+};
+
+const subjectOf = (run: RunCore, definition: WorkflowDefinition) => {
+	for (const value of Object.values(run.values)) {
+		if (typeof value !== "object" || value === null) continue;
+		if ("key" in value && typeof value.key === "string") {
+			const title =
+				"title" in value && typeof value.title === "string" ? value.title : "";
+			return { key: value.key, title };
+		}
+		if ("number" in value && typeof value.number === "number") {
+			const title =
+				"title" in value && typeof value.title === "string" ? value.title : "";
+			return { key: `#${value.number}`, title };
+		}
+	}
+	return { key: null, title: definition.name };
+};
+
+// The step the run is at, or the last one it ran, for its stage.
+const atStep = (run: RunCore) =>
+	run.current ?? run.timeline.at(-1)?.step ?? null;
+
+// The round of the innermost loop, as "2/3".
+const roundOf = (run: RunCore, definition: WorkflowDefinition) => {
+	const loop = run.loops.at(-1);
+	if (loop === undefined) return null;
+	const step = definition.steps[loop.step];
+	return step?.type === "repeat" ? `${loop.round}/${step.with.limit}` : null;
+};
+
+// The run as views see it.
+export const runView = (
+	meta: RunMeta,
+	run: RunCore,
+	definitionChanged: boolean,
+): WorkflowRun => {
+	const { definition } = meta;
+	const at = atStep(run);
+	const stageId = at === null ? undefined : definition.steps[at]?.stage;
+	const created = run.timeline.findLast(
+		(one) => one.type === "change.create" && one.output !== null,
+	)?.output;
+	const number = created?.["number"];
+	const url = created?.["url"];
+	return {
+		id: meta.id,
+		workflow: { id: meta.workflow, name: definition.name, scope: meta.scope },
+		project: meta.project,
+		worktree: run.worktree,
+		subject: subjectOf(run, definition),
+		state: run.state,
+		waiting: run.waiting,
+		current: run.current,
+		stage: definition.stages.find(({ id }) => id === stageId) ?? null,
+		stages: definition.stages,
+		round: roundOf(run, definition),
+		error: run.error,
+		pauseRequested: run.pauseRequested,
+		steps: run.timeline,
+		chats: run.chats,
+		startedAt: run.startedAt,
+		endedAt: run.endedAt,
+		definition,
+		definitionChanged,
+		change:
+			typeof number === "number" && typeof url === "string"
+				? { number, url }
+				: null,
+	};
+};
+
+const REASONS = {
+	ask: "",
+	interrupted: "Interrupted when yaa closed",
+	paused: "Paused",
+	takenOver: "Taken over",
+	checks: "Waiting for checks",
+} as const;
+
+// What a run makes of its worktree's state (docs/spec/10-workflows.md, Runs),
+// and the label the left menu shows beside it; none once it ended.
+export const worktreeRunState = (
+	run: WorkflowRun,
+): { state: WorktreeState; reason: string; label: string } | null => {
+	const label = [run.stage?.title ?? run.workflow.name, run.round]
+		.filter((part) => part !== null)
+		.join(" ");
+	switch (run.state) {
+		case "running":
+			return { state: "running", reason: run.steps.at(-1)?.title ?? "", label };
+		case "waiting": {
+			const waiting = run.waiting;
+			if (waiting === null) return { state: "attention", reason: "", label };
+			if (waiting.reason === "checks") {
+				return { state: "idle", reason: REASONS.checks, label };
+			}
+			return {
+				state: "attention",
+				reason:
+					waiting.reason === "ask"
+						? (waiting.ask?.title ?? "")
+						: REASONS[waiting.reason],
+				label,
+			};
+		}
+		case "failed":
+			return { state: "error", reason: run.error ?? "", label };
+		case "succeeded":
+		case "cancelled":
+			return null;
+	}
+};

@@ -1,0 +1,235 @@
+import * as z from "zod";
+import { permissionMode } from "./permission-modes.ts";
+
+// A workflow file (docs/spec/10-workflows.md, Definition): inputs, stages
+// and steps, each step naming the next by its ports. The graph has no cycles;
+// loops are `repeat` steps with a limit.
+
+const name = z
+	.string()
+	.regex(
+		/^[A-Za-z][A-Za-z0-9_-]*$/,
+		"Use letters, digits, `_` and `-`, starting with a letter",
+	);
+
+// Text that may hold `{{ ... }}` templates over the run context.
+const template = z.string();
+
+export const workflowInputType = z.enum([
+	"issue",
+	"change",
+	"worktree",
+	"project",
+	"agent",
+	"text",
+	"choice",
+]);
+
+// Which agent a workflow's agent steps use. The permission mode is never
+// left to a default.
+export const agentChoice = z.strictObject({
+	provider: z.string().min(1),
+	model: z.string().min(1).optional(),
+	effort: z.string().min(1).optional(),
+	permissionMode,
+});
+
+export const workflowInput = z.discriminatedUnion("type", [
+	z.strictObject({
+		type: z.enum(["issue", "change", "worktree", "project"]),
+		title: z.string().min(1),
+	}),
+	z.strictObject({
+		type: z.literal("agent"),
+		title: z.string().min(1),
+		default: agentChoice,
+	}),
+	z.strictObject({
+		type: z.literal("text"),
+		title: z.string().min(1),
+		default: z.string().optional(),
+	}),
+	z.strictObject({
+		type: z.literal("choice"),
+		title: z.string().min(1),
+		options: z.array(z.string().min(1)).min(1),
+		default: z.string().optional(),
+	}),
+]);
+
+// A condition compares a path of the run context; it is not code.
+export type Condition =
+	| {
+			path: string;
+			op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains";
+			value: string | number | boolean;
+	  }
+	| { path: string; op: "truthy" | "falsy" }
+	| { all: Condition[] }
+	| { any: Condition[] }
+	| { not: Condition };
+
+export const condition: z.ZodType<Condition> = z.lazy(() =>
+	z.union([
+		z.strictObject({
+			path: z.string().min(1),
+			op: z.enum(["eq", "ne", "gt", "gte", "lt", "lte", "contains"]),
+			value: z.union([z.string(), z.number(), z.boolean()]),
+		}),
+		z.strictObject({
+			path: z.string().min(1),
+			op: z.enum(["truthy", "falsy"]),
+		}),
+		z.strictObject({ all: z.array(condition).min(1) }),
+		z.strictObject({ any: z.array(condition).min(1) }),
+		z.strictObject({ not: condition }),
+	]),
+);
+
+// What an agent step asks the agent to hand back through `workflow_output`.
+export const outputField = z.strictObject({
+	type: z.enum(["string", "number", "boolean", "list"]),
+	description: z.string().optional(),
+	// For a string, the values it may take.
+	enum: z.array(z.string().min(1)).min(1).optional(),
+	optional: z.boolean().optional(),
+});
+
+export const askField = z.strictObject({
+	id: name,
+	type: z.enum(["text", "longText", "choice", "yesNo"]),
+	label: z.string().min(1),
+	default: template.optional(),
+	options: z.array(z.string().min(1)).min(1).optional(),
+});
+
+// What an Ask shows beside its form: the worktree's changes, the run's chat,
+// or a step's output.
+export const askShow = z.union([
+	z.literal("changes"),
+	z.literal("chat"),
+	z.strictObject({ step: name }),
+]);
+
+const askSettings = {
+	title: template,
+	body: template.optional(),
+	fields: z.array(askField).default([]),
+	show: z.array(askShow).default([]),
+};
+
+// The next step: one for a step with one way out, or one per port.
+const next = z.union([name, z.record(z.string(), name)]).optional();
+
+const step = <T extends string, S extends z.ZodRawShape>(
+	type: T,
+	settings: S,
+) =>
+	z.strictObject({
+		type: z.literal(type),
+		title: z.string().min(1).optional(),
+		stage: name.optional(),
+		with: z.strictObject(settings),
+		next,
+	});
+
+export const workflowStep = z.discriminatedUnion("type", [
+	// A worktree from the named input: an issue's branch, a change request's
+	// branch, or the worktree itself.
+	step("worktree.create", { from: name }),
+	step("agent.prompt", {
+		agent: name,
+		prompt: template,
+		chat: z.enum(["run", "new"]).default("run"),
+		output: z.record(name, outputField).optional(),
+	}),
+	step("agent.review", { agent: name, focus: template.optional() }),
+	step("shell", {
+		command: template,
+		output: z.enum(["text", "json"]).default("text"),
+		allowFailure: z.boolean().default(false),
+		timeoutMinutes: z.number().positive().max(240).default(30),
+	}),
+	step("git", {
+		action: z.enum(["commit", "push", "commitAndPush"]),
+		message: template.optional(),
+	}),
+	step("change.create", {
+		title: template,
+		description: template.default(""),
+		draft: z.union([z.boolean(), template]).default(false),
+	}),
+	step("change.waitChecks", {
+		timeoutMinutes: z.number().positive().max(1440).default(120),
+	}),
+	step("ask", askSettings),
+	step("approve", askSettings),
+	step("notify", { title: template, body: template.default("") }),
+	step("if", { condition }),
+	step("repeat", {
+		// The first step of the loop's body; the body ends where a step has no
+		// next step.
+		body: name,
+		until: condition,
+		limit: z.number().int().min(1).max(20),
+	}),
+]);
+
+export const workflowStage = z.strictObject({
+	id: name,
+	title: z.string().min(1),
+});
+
+export const workflowDefinition = z.strictObject({
+	id: name,
+	name: z.string().min(1),
+	description: z.string().default(""),
+	inputs: z.record(name, workflowInput).default({}),
+	stages: z.array(workflowStage).default([]),
+	start: name,
+	steps: z.record(name, workflowStep),
+});
+
+// The ports each step type has: one way out, or the named ones.
+export const STEP_PORTS: Record<WorkflowStep["type"], readonly string[]> = {
+	"worktree.create": ["next"],
+	"agent.prompt": ["next"],
+	"agent.review": ["next"],
+	shell: ["next"],
+	git: ["next"],
+	"change.create": ["next"],
+	"change.waitChecks": ["next"],
+	ask: ["next"],
+	approve: ["approved", "rejected"],
+	notify: ["next"],
+	if: ["true", "false"],
+	repeat: ["next"],
+};
+
+// Where a workflow comes from: a project's `.yaa/workflows/`, or the app's
+// data folder.
+// The next step of each port the step names.
+export const stepEdges = (
+	step: WorkflowStep,
+): [port: string, target: string][] => {
+	const { next } = step;
+	if (next === undefined) return [];
+	if (typeof next === "string")
+		return [[STEP_PORTS[step.type][0] ?? "next", next]];
+	return Object.entries(next);
+};
+
+export const workflowScope = z.enum(["project", "app"]);
+
+export type WorkflowInputType = z.infer<typeof workflowInputType>;
+export type WorkflowInput = z.infer<typeof workflowInput>;
+export type AgentChoice = z.infer<typeof agentChoice>;
+export type OutputField = z.infer<typeof outputField>;
+export type AskField = z.infer<typeof askField>;
+export type AskShow = z.infer<typeof askShow>;
+export type WorkflowStep = z.infer<typeof workflowStep>;
+export type WorkflowStepIn = z.input<typeof workflowStep>;
+export type WorkflowStage = z.infer<typeof workflowStage>;
+export type WorkflowDefinition = z.infer<typeof workflowDefinition>;
+export type WorkflowDefinitionIn = z.input<typeof workflowDefinition>;
+export type WorkflowScope = z.infer<typeof workflowScope>;
