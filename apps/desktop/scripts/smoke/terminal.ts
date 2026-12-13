@@ -28,6 +28,12 @@ export const runInTerminal = async (
 	expected: string,
 ) => {
 	await waitFor(page, TERMINAL_INPUT);
+	// The shell's prompt: Git's bash on Windows drops what is typed while it
+	// starts.
+	await waitFor(
+		page,
+		`${TERMINAL_INPUT}.closest(".xterm").querySelector(".xterm-rows")?.textContent.includes("$")`,
+	);
 	await evaluate(page, `${TERMINAL_INPUT}.focus()`, z.undefined());
 	await type(page, `${command} > '${file}'`);
 	await press(page, ENTER);

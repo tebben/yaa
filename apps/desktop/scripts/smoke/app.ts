@@ -121,6 +121,9 @@ export const launch = async (dataDir: string): Promise<App> => {
 			// Scenarios run side by side, so windows cover each other, and
 			// Windows stops drawing a covered one, which no frame then reaches.
 			"--disable-features=CalculateNativeWinOcclusion",
+			// Terminals draw with the DOM, as on CI's Linux, whose GPU Chromium
+			// refuses, so a step can read what they show.
+			"--disable-webgl",
 		],
 		// Dev mode echoes every log line; the log file is printed on failure.
 		{
