@@ -145,10 +145,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # macOS allows a process 256 open files, which electron-builder's
-      # signing walk through the app's thousands of files runs past.
+      # macOS allows a process 256 open files, and electron-builder's signing
+      # walk opens all of the app's files at once (over 16,000, most of them
+      # the plugin build's modules), so take the most the system allows.
       - run: |
-          if [ "$RUNNER_OS" = macOS ]; then ulimit -n 10240; fi
+          if [ "$RUNNER_OS" = macOS ]; then ulimit -n "$(sysctl -n kern.maxfilesperproc)"; ulimit -n; fi
           pnpm run package
         shell: bash
       - uses: actions/upload-artifact@v7
