@@ -66,6 +66,7 @@ import {
 	projectMenus,
 } from "./projects/index.ts";
 import { createRequests } from "./requests/index.ts";
+import { createWorkflowStart } from "./workflows/index.ts";
 import {
 	createSceneProps,
 	createScenes,
@@ -184,6 +185,8 @@ export const createWorkbench = (core: CoreConnection) => {
 		core,
 		lists,
 		newIssue,
+		// Workflows start only once a view asks, after `workflowStart` exists.
+		workflows: { start: (project, item) => workflowStart.start(project, item) },
 		terminals: createTerminalLinks(core),
 		// Panels render only after `settings` exists.
 		settings: {
@@ -492,6 +495,23 @@ export const createWorkbench = (core: CoreConnection) => {
 		commands: () => commands.listed(context()),
 		keysFor: commands.keysFor,
 		run: commands.run,
+	});
+	const workflowStart = createWorkflowStart({
+		core,
+		pick: palette.pick,
+		project: (id) => projects.project(id),
+		report,
+		// A run that starts in a worktree shows it.
+		started(project, run) {
+			client.request("workflows.run", { run }).then(
+				({ run: started }) => {
+					if (started.worktree !== null) {
+						projects.go({ project, worktree: started.worktree });
+					}
+				},
+				(reason: unknown) => report(errorMessage(reason)),
+			);
+		},
 	});
 	const worktrees = createWorktrees({
 		client,

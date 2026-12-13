@@ -43,6 +43,7 @@ import {
 } from "./project-panel-context.ts";
 import { createSceneContext, sceneScope } from "./scene-context.ts";
 import { createSectionContext, SECTION_SCOPE } from "./section-context.ts";
+import type { WorkflowsHost } from "./view-workflows.ts";
 import { createSelectedAnnotations } from "./selected-annotations.ts";
 import { createShownFiles } from "./shown-files.ts";
 import type { NewIssueHost } from "./view-context.ts";
@@ -89,6 +90,8 @@ type PluginsOptions = {
 	// Opens the project's connector choices.
 	chooseConnectors(project: string): void;
 	newIssue: NewIssueHost;
+	// The app's Run workflow picker.
+	workflows: WorkflowsHost;
 	// The project whose overview is on screen, if one is.
 	openOverview(): string | undefined;
 	// A project's overview dock, once it is there.
@@ -155,6 +158,7 @@ export const createPlugins = ({
 	createWorktreeFromIssue,
 	chooseConnectors,
 	newIssue,
+	workflows,
 	openOverview,
 	overviewDock,
 	watchProject,
@@ -265,6 +269,7 @@ export const createPlugins = ({
 			archiveOrDeleteWorktree: () =>
 				archiveOrDeleteWorktree(owner.id, found.id),
 			newIssue,
+			workflows,
 		};
 	};
 
@@ -323,6 +328,7 @@ export const createPlugins = ({
 						}
 						const next = createProjectPanelContext({
 							core,
+							workflows,
 							settings,
 							connectors,
 							providers,
@@ -539,6 +545,7 @@ export const createPlugins = ({
 					const revision = registry.revision(manifest.id);
 					const next = createSectionContext({
 						core,
+						workflows,
 						settings,
 						connectors,
 						commands: viewCommands,

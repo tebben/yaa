@@ -6,7 +6,11 @@ import {
 	requestLabel,
 } from "@yaa/contracts/change-requests";
 import { type IssueRef, issueLabel } from "@yaa/contracts/issue-tracker";
-import { isWaiting, type WorktreeState } from "@yaa/contracts/worktree-state";
+import {
+	isWaiting,
+	type RunLabel,
+	type WorktreeState,
+} from "@yaa/contracts/worktree-state";
 import { RequestBadge } from "@yaa/ui";
 import type { Attachment } from "svelte/attachments";
 import { stateBadges, stateHint } from "../worktree-state.ts";
@@ -14,7 +18,7 @@ import RowAction from "./RowAction.svelte";
 import TreeGutter from "./TreeGutter.svelte";
 
 // A worktree in the project tree: its node, its branch, the key of the issue
-// it was started from, and how long it has been in its state. Its branch is
+// it was started from, the stage of a workflow run going on in it, and how long it has been in its state. Its branch is
 // in full text colour while it waits on you. The main checkout is marked as
 // the default branch and cannot be archived or deleted. On hover a worktree
 // offers Archive and Delete, which asks first. A worktree under way, being
@@ -28,6 +32,7 @@ let {
 	busy,
 	state,
 	age,
+	run,
 	badge,
 	issue,
 	onselect,
@@ -44,6 +49,8 @@ let {
 	state?: WorktreeState;
 	// How long it has been in its state, such as "4m", when not idle.
 	age?: string | undefined;
+	// The workflow run going on in it: its stage, in the run's state colour.
+	run?: RunLabel | undefined;
 	// The worktree's change request, if it has one.
 	badge?: RequestBadgeInfo | undefined;
 	// The issue the worktree was started from, if it was.
@@ -94,6 +101,17 @@ let {
 				{/if}
 				{#if main}
 					<span class="font-sans text-text-muted">default</span>
+				{/if}
+				{#if run}
+					<span
+						class={[
+							"font-sans",
+							stateBadges[run.state].text,
+							onarchive && !busy && "group-hover:hidden",
+						]}
+						title="Workflow run: {run.label}"
+						>{run.label}</span
+					>
 				{/if}
 				{#if age && state}
 					<span

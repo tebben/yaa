@@ -24,6 +24,7 @@ import {
 	createTracking,
 } from "./plugin-backend.ts";
 import { createViewConnectors } from "./view-connectors.ts";
+import { createViewWorkflows, type WorkflowsHost } from "./view-workflows.ts";
 import type { ViewWorktrees } from "./view-worktree.ts";
 
 export type CheckoutContextOptions = {
@@ -49,6 +50,7 @@ export type CheckoutContextOptions = {
 	// The scope key under which commands and lists are registered.
 	scope: string;
 	storage?: ViewStorage;
+	workflows: WorkflowsHost;
 };
 
 export type ViewContextOptions = Omit<
@@ -82,6 +84,7 @@ export const createCheckoutContext = ({
 	checkout,
 	scope,
 	storage,
+	workflows,
 }: CheckoutContextOptions) => {
 	const { client } = core;
 	const { track, dispose } = createTracking();
@@ -119,6 +122,7 @@ export const createCheckoutContext = ({
 		list: (navigation) => track(lists.register(scope, view, navigation)),
 		settings: createPluginSettings(settings, plugin, track),
 		connectors: createViewConnectors({ core, connectors, track }),
+		workflows: createViewWorkflows({ core, host: workflows, track }),
 	};
 
 	return { context, track, dispose };

@@ -34,6 +34,7 @@ import {
 	reviewVerifyTurn,
 } from "../turns/review.ts";
 import { streamTurn } from "../turns/stream.ts";
+import { workflowTurn } from "../turns/workflow.ts";
 import { connectMcp, type McpConnection } from "./mcp-client.ts";
 import type {
 	ToolCall,
@@ -82,6 +83,7 @@ const scripts: readonly TurnScript[] = [
 	issueChangeTurn,
 	issueDecidedTurn,
 	issueFormDraftTurn,
+	workflowTurn,
 ];
 
 const promptText = (prompt: PromptRequest["prompt"]) => {

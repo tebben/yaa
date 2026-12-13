@@ -133,6 +133,7 @@ const place = $derived(projects.place);
 							busy={actions.end.isBusy(worktree.id)}
 							state={projects.stateOf(worktree.id)}
 							age={projects.ageOf(worktree.id)}
+							run={projects.runOf(worktree.id)}
 							badge={badgeOf(project.id, worktree)}
 							issue={worktree.issue}
 							onselect={() =>
