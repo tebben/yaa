@@ -9,10 +9,10 @@ import type { PluginsState } from "@yaa/contracts/plugins";
 import type { Project, Worktree } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type {
-	CheckoutContext,
 	OpenDocument,
 	PanelSettings,
 	PickSource,
+	PluginViewContext,
 	ProjectSnapshot,
 	SceneProp,
 	SceneSurfaces,
@@ -114,7 +114,7 @@ type PluginsOptions = {
 	// Opens the palette on a plugin's list.
 	pick(source: PickSource): void;
 	keysFor(command: string): readonly string[];
-	contextMenu: CheckoutContext["contextMenu"];
+	contextMenu: PluginViewContext["contextMenu"];
 	runCommand(command: string): void;
 	// Where views register their lists for the app's list keys.
 	lists: ListViews;
@@ -543,6 +543,7 @@ export const createPlugins = ({
 						connectors,
 						commands: viewCommands,
 						keysFor,
+						contextMenu,
 						runCommand,
 						lists,
 						pick: (source) => {

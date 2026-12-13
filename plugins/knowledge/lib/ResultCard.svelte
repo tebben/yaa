@@ -1,10 +1,12 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
+import type { Attachment } from "svelte/attachments";
 
 // One search result: the icon in its own column, then the title, where it
 // is from and its date on one line, and under them the body, cut to two
 // lines unless selected (docs/design/mockups/Knowledge.png, B). A press
-// selects it, a press on the selected one opens it.
+// selects it, a press on the selected one opens it. `menu` gives it a
+// context menu.
 let {
 	icon,
 	title,
@@ -13,6 +15,7 @@ let {
 	selected,
 	onselect,
 	onopen,
+	menu,
 	children,
 }: {
 	icon: Snippet;
@@ -22,6 +25,7 @@ let {
 	selected: boolean;
 	onselect(): void;
 	onopen(): void;
+	menu?: Attachment<HTMLElement>;
 	children: Snippet;
 } = $props();
 </script>
@@ -32,6 +36,7 @@ let {
 	class:selected
 	aria-current={selected ? "true" : undefined}
 	onclick={selected ? onopen : onselect}
+	{@attach menu}
 	{@attach (node) => {
 		if (!selected) return;
 		node.scrollIntoView({ block: "nearest" });

@@ -7,15 +7,22 @@ import type { Knowledge } from "./knowledge.svelte.ts";
 import MarkedText from "./MarkedText.svelte";
 import MetaItem from "./MetaItem.svelte";
 import ResultCard from "./ResultCard.svelte";
+import type { SectionKeys } from "./section-keys.svelte.ts";
 import { spaceIcon } from "./space-icon.ts";
 
 // A passage found: its document, where in it, and the text with its matches;
-// selected, with the text around it too.
+// selected, with the text around it too. Its menu is its document's.
 let {
 	passage,
 	knowledge,
+	keys,
 	index,
-}: { passage: Passage; knowledge: Knowledge; index: number } = $props();
+}: {
+	passage: Passage;
+	knowledge: Knowledge;
+	keys: SectionKeys;
+	index: number;
+} = $props();
 
 const space = $derived(
 	knowledge.spaces.find((s) => s.id === passage.document.space),
@@ -30,6 +37,7 @@ const Kind = $derived(kindIcon(passage.document.kind));
 	selected={knowledge.selected === index}
 	onselect={() => knowledge.select(index)}
 	onopen={() => knowledge.openDocument(passage.document.id)}
+	menu={keys.documentMenu(passage.document)}
 >
 	{#snippet icon()}
 		<Kind size={14} />

@@ -88,6 +88,7 @@ const detail = $derived(
 					<PassageResult
 						{passage}
 						{knowledge}
+						{keys}
 						index={result.facts.length + index}
 					/>
 				{/each}

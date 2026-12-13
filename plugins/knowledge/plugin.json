@@ -41,6 +41,23 @@
 				"section": "knowledge"
 			},
 			{
+				"id": "knowledge.open",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.retry",
+				"title": "Process the open document again",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.move",
+				"title": "Move the open document to another space",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
 				"id": "knowledge.back",
 				"category": "Knowledge",
 				"section": "knowledge"
@@ -66,6 +83,33 @@
 				"key": "backspace",
 				"command": "knowledge.back",
 				"when": "!inputFocus"
+			}
+		],
+		"menus": [
+			{
+				"menu": "knowledge.document",
+				"command": "knowledge.open",
+				"title": "Open",
+				"group": "open"
+			},
+			{
+				"menu": "knowledge.document",
+				"command": "knowledge.retry",
+				"title": "Process again",
+				"group": "edit"
+			},
+			{
+				"menu": "knowledge.document",
+				"command": "knowledge.move",
+				"title": "Move to space…",
+				"group": "edit"
+			},
+			{
+				"menu": "knowledge.document",
+				"command": "knowledge.delete",
+				"title": "Delete",
+				"group": "delete",
+				"danger": true
 			}
 		]
 	}

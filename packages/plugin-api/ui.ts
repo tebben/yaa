@@ -729,6 +729,14 @@ export type PluginViewContext = {
 	// its panel focused, its overlay open or its section shown. One list per
 	// view.
 	list(navigation: ListNavigation): Disposable;
+	// Gives the element a context menu: the items at `location`, any plugin's
+	// (`menus` in the manifest), whose `when` read `keys` over the window's
+	// context. A right click, or the Menu key or Shift F10 on what has focus,
+	// opens the menu of the innermost element with one.
+	contextMenu(
+		location: string,
+		options?: ContextMenuOptions,
+	): Attachment<HTMLElement>;
 	readonly settings: PanelSettings;
 	readonly connectors: ViewConnectors;
 };
@@ -742,14 +750,6 @@ export type CheckoutContext = PluginViewContext & {
 	openSettings(page: string): void;
 	// Puts text on the system's clipboard, which web content cannot do itself.
 	copy(text: string): Promise<void>;
-	// Gives the element a context menu: the items at `location`, any plugin's
-	// (`menus` in the manifest), whose `when` read `keys` over the window's
-	// context. A right click, or the Menu key or Shift F10 on what has focus,
-	// opens the menu of the innermost element with one.
-	contextMenu(
-		location: string,
-		options?: ContextMenuOptions,
-	): Attachment<HTMLElement>;
 	// The checkout's git, files and search, which core does, and what the
 	// plugin keeps for it. A plugin needs no backend for these.
 	readonly git: ViewGit;

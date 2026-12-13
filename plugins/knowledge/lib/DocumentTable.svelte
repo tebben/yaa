@@ -5,11 +5,16 @@ import { homePath, lastPart, shortDate } from "../format.ts";
 import { kindIcon } from "./kind-icon.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import { loadOnSight } from "./load-on-sight.svelte.ts";
+import type { SectionKeys } from "./section-keys.svelte.ts";
 
 // A space's documents, newest first, drawn only near the view as `scroller`
 // scrolls, and read further as it nears their end: open one to read and
-// edit it.
-let { knowledge, scroller }: { knowledge: Knowledge; scroller: HTMLElement } =
+// edit it, or right-click it for its menu.
+let {
+	knowledge,
+	keys,
+	scroller,
+}: { knowledge: Knowledge; keys: SectionKeys; scroller: HTMLElement } =
 	$props();
 </script>
 
@@ -29,6 +34,7 @@ let { knowledge, scroller }: { knowledge: Knowledge; scroller: HTMLElement } =
 				type="button"
 				class="yaa-row row"
 				onclick={() => knowledge.openDocument(document.id)}
+				{@attach keys.documentMenu(document)}
 			>
 				<span class="icon"><Kind size={14} /></span>
 				<span class="title">{document.title}</span>

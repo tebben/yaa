@@ -29,6 +29,7 @@ export type SectionContextOptions = {
 	connectors: () => Promise<readonly PluginConnector[]>;
 	commands: PanelHandlers<void>;
 	keysFor(command: string): readonly string[];
+	contextMenu: SectionContext["contextMenu"];
 	runCommand(command: string): void;
 	lists: ListViews;
 	pick(source: PickSource): void;
@@ -62,6 +63,7 @@ export const createSectionContext = ({
 	connectors,
 	commands,
 	keysFor,
+	contextMenu,
 	runCommand,
 	lists,
 	pick,
@@ -110,6 +112,7 @@ export const createSectionContext = ({
 				return track(commands.register(SECTION_SCOPE, command, handler));
 			},
 		},
+		contextMenu,
 		list: (navigation) =>
 			track(lists.register(SECTION_SCOPE, sectionId, navigation)),
 		pick,
