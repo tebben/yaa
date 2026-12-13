@@ -494,7 +494,7 @@ describe("openKnowledgeBase", () => {
 		await kb.idle();
 		expect((await kb.search({ query: "beta" })).passages).toHaveLength(1);
 
-		const [document] = kb.documents("work", 0, 10).documents;
+		const [document] = kb.documents("work", {}, 0, 10).documents;
 		kb.deleteDocument(document?.id ?? 0);
 		expect((await kb.search({ query: "beta" })).passages).toEqual([]);
 		kb.close();
@@ -529,12 +529,19 @@ describe("openKnowledgeBase", () => {
 		const found = await kb.search({ query: "automobile", spaces: ["work"] });
 		expect(found.semantic).toBe(true);
 		expect(found.passages[0]?.document.title).toBe("Parking");
+		const narrowed = await kb.search({
+			query: "automobile",
+			kinds: ["text"],
+			tags: ["none"],
+		});
+		expect(narrowed.semantic).toBe(true);
+		expect(narrowed.passages).toEqual([]);
 		expect(found.passages[0]?.snippet.marks).toEqual([]);
 		expect(
 			found.passages.map((passage) => passage.document.space),
 		).not.toContain("personal");
 
-		const [garage] = kb.documents("personal", 0, 10).documents;
+		const [garage] = kb.documents("personal", {}, 0, 10).documents;
 		kb.updateDocument({ id: garage?.id ?? 0, space: "work" });
 		await kb.idle();
 		const moved = await kb.search({ query: "automobile", spaces: ["work"] });
@@ -648,6 +655,67 @@ describe("openKnowledgeBase", () => {
 			summary: "Cuándo cierra el aparcamiento.",
 			tags: ["Parking"],
 		});
+		kb.close();
+	});
+
+	it("filters search and a space's documents by kind, language, tag and date, and counts the values there are", async () => {
+		const models = fakeModels();
+		const kb = open(models);
+		kb.updateSpace("work", { vocabulary: ["Deploy", "Budget"] });
+		const english = kb.ingestText(
+			"work",
+			"Deploy rules",
+			"Every deploy goes through the pipeline, and the pipeline runs the tests before it deploys anything to the cloud. The team looks at it too.",
+		);
+		const dutch = kb.ingestText(
+			"work",
+			"Deploy regels",
+			"Elke deploy gaat via de pipeline, en de pipeline draait de tests voordat het iets naar de cloud deployt. Het team kijkt er ook naar.",
+		);
+		const page = kb.ingestBytes(
+			"work",
+			"deploy.html",
+			new TextEncoder().encode(
+				"<h1>Budget</h1><p>The deploy budget for the year.</p>",
+			),
+		);
+		await kb.idle();
+		kb.updateDocument({ id: english, date: Date.UTC(2026, 0, 10) });
+		kb.updateDocument({ id: dutch, date: Date.UTC(2025, 5, 1) });
+		kb.updateDocument({ id: page, tags: ["Budget"] });
+
+		const titles = async (filter: object) =>
+			(await kb.search({ query: "deploy", ...filter })).passages
+				.map((passage) => passage.document.title)
+				.toSorted();
+		expect(await titles({})).toHaveLength(3);
+		expect(await titles({ languages: ["nl"] })).toEqual(["Deploy regels"]);
+		expect(await titles({ kinds: ["html"] })).toEqual(["Budget"]);
+		expect(await titles({ tags: ["Budget"] })).toEqual(["Budget"]);
+		expect(await titles({ from: Date.UTC(2026, 0, 1) })).toEqual([
+			"Deploy rules",
+		]);
+		expect(
+			await titles({ languages: ["en", "nl"], to: Date.UTC(2026, 0, 1) }),
+		).toEqual(["Deploy regels"]);
+
+		const listed = kb.documents("work", { tags: ["Deploy"] }, 0, 10);
+		expect(listed.total).toBe(2);
+		expect(kb.facets(["work"])).toEqual({
+			kinds: [
+				{ value: "text", documents: 2 },
+				{ value: "html", documents: 1 },
+			],
+			languages: [
+				{ value: "en", documents: 1 },
+				{ value: "nl", documents: 1 },
+			],
+			tags: [
+				{ value: "Deploy", documents: 2 },
+				{ value: "Budget", documents: 1 },
+			],
+		});
+		expect(kb.facets([])).toEqual({ kinds: [], languages: [], tags: [] });
 		kb.close();
 	});
 

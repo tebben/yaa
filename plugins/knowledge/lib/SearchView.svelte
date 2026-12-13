@@ -4,6 +4,7 @@ import { TextField } from "@yaa/ui";
 import { count } from "../format.ts";
 import Chip from "./Chip.svelte";
 import FactResult from "./FactResult.svelte";
+import FilterBar from "./FilterBar.svelte";
 import KeysBar from "./KeysBar.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 
@@ -12,8 +13,8 @@ import PassageResult from "./PassageResult.svelte";
 import SearchHint from "./SearchHint.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
-// One column of evidence: the query, the spaces to look in, then the facts
-// and passages found (docs/spec/16-knowledge-base.md, Knowledge section).
+// One column of evidence: the query, the spaces to look in and filters,
+// then the facts and passages found (docs/spec/16-knowledge-base.md, Knowledge section).
 let { knowledge, keys }: { knowledge: Knowledge; keys: SectionKeys } = $props();
 
 const result = $derived(knowledge.result);
@@ -56,6 +57,7 @@ const detail = $derived(
 				>
 			{/each}
 		</fieldset>
+		<FilterBar facets={knowledge.facets} filters={knowledge.searchFilters} />
 	</div>
 	<div class="results" data-results>
 		{#if result === undefined}

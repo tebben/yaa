@@ -2,7 +2,9 @@ import * as z from "zod";
 import {
 	activity,
 	documentContent,
+	documentFilter,
 	documentPatch,
+	facets,
 	factInput,
 	factStatus,
 	kbChange,
@@ -54,9 +56,14 @@ export const kbRequests = {
 		params: spacePatch.extend({ space: z.string() }),
 		result: done,
 	},
+	// The values the filters can take in these spaces, with counts.
+	"kb.facets": {
+		params: z.object({ spaces: z.array(z.string()) }),
+		result: facets,
+	},
 	// A space's documents, newest first.
 	"kb.documents": {
-		params: z.object({
+		params: documentFilter.extend({
 			space: z.string(),
 			offset: z.number().int().min(0).default(0),
 			limit: z.number().int().min(1).max(500).default(200),

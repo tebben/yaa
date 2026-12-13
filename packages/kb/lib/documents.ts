@@ -2,14 +2,18 @@ import type { DatabaseSync } from "node:sqlite";
 import {
 	type Block,
 	block,
+	type DocumentFilter,
 	type DocumentKind,
 	type DocumentPatch,
 	documentKind,
+	type Facets,
 	type KbDocument,
+	facets as kbFacets,
 } from "@yaa/contracts/kb";
 import { inTransaction } from "@yaa/core/storage";
 import * as z from "zod";
 import type { Enrichment } from "./enrich.ts";
+import { filterSql } from "./filter.ts";
 
 const documentRow = z.object({
 	id: z.number(),
@@ -114,19 +118,44 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			if (found === undefined) throw new Error(`No document ${id}`);
 			return found;
 		},
-		list(space: string, offset: number, limit: number) {
+		// A space's documents that the filter keeps, newest first, and how
+		// many it keeps in all.
+		list(space: string, filter: DocumentFilter, offset: number, limit: number) {
+			const { sql, params } = filterSql(filter);
 			const documents = db
 				.prepare(
-					`${SELECT_DOCUMENT} WHERE d.space = ? ORDER BY d.added_at DESC, d.id DESC LIMIT ? OFFSET ?`,
+					`${SELECT_DOCUMENT} WHERE d.space = ? ${sql} ORDER BY d.added_at DESC, d.id DESC LIMIT ? OFFSET ?`,
 				)
-				.all(space, limit, offset)
+				.all(space, ...params, limit, offset)
 				.map(toDocument);
 			const { n } = countRow.parse(
 				db
-					.prepare("SELECT count(*) AS n FROM documents WHERE space = ?")
-					.get(space),
+					.prepare(
+						`SELECT count(*) AS n FROM documents d WHERE d.space = ? ${sql}`,
+					)
+					.get(space, ...params),
 			);
 			return { documents, total: n };
+		},
+		// The kinds, languages and tags these spaces' documents have, most
+		// common first.
+		facets(spaces: readonly string[]): Facets {
+			const inSpaces = `d.space IN (${spaces.map(() => "?").join(", ")})`;
+			const count = (column: string, from: string): unknown[] =>
+				spaces.length === 0
+					? []
+					: db
+							.prepare(
+								`SELECT ${column} AS value, count(DISTINCT d.id) AS documents FROM ${from}
+								WHERE ${inSpaces} AND ${column} IS NOT NULL
+								GROUP BY value ORDER BY documents DESC, value`,
+							)
+							.all(...spaces);
+			return kbFacets.parse({
+				kinds: count("d.kind", "documents d"),
+				languages: count("d.language", "documents d"),
+				tags: count("t.value", "documents d, json_each(d.tags) t"),
+			});
 		},
 		// The document a folder source keeps for this file, if any.
 		bySource(source: number, uri: string): KbDocument | undefined {

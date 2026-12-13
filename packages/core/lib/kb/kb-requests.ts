@@ -22,6 +22,7 @@ export const createKbRequests = (
 		"kb.grants": (params) => kb().request("kb.grants", params),
 		"kb.grant": (params) => kb().request("kb.grant", params),
 		"kb.space.update": (params) => kb().request("kb.space.update", params),
+		"kb.facets": (params) => kb().request("kb.facets", params),
 		"kb.documents": (params) => kb().request("kb.documents", params),
 		"kb.document": (params) => kb().request("kb.document", params),
 		"kb.document.update": (params) =>

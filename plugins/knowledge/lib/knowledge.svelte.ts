@@ -3,6 +3,7 @@ import type {
 	Activity,
 	DocumentContent,
 	DocumentPatch,
+	Facets,
 	Fact,
 	FactInput,
 	KbDocument,
@@ -14,6 +15,7 @@ import type {
 } from "@yaa/contracts/kb";
 import type { Project } from "@yaa/contracts/projects";
 import type { SectionContext } from "@yaa/plugin-api/ui";
+import { createFilters } from "./filters.svelte.ts";
 
 // Where the section is: a drawer entry, or a document opened from one.
 export type Place =
@@ -53,6 +55,7 @@ export const createKnowledge = (section: SectionContext) => {
 	// The fact open in the facts view: one of them, a new one, or none.
 	let editing = $state<number | "new" | undefined>(undefined);
 	let projects = $state<readonly Project[]>([]);
+	let facets = $state<Facets>({ kinds: [], languages: [], tags: [] });
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let searched = 0;
 
@@ -89,17 +92,26 @@ export const createKnowledge = (section: SectionContext) => {
 		attempt(async () => {
 			if (place.kind === "space") {
 				const space = place.space;
-				const [listed, granted] = await Promise.all([
-					kb.request("kb.documents", { space }),
+				const [listed, granted, found] = await Promise.all([
+					kb.request("kb.documents", { space, ...spaceFilters.filter() }),
 					kb.request("kb.grants", { space }),
+					kb.request("kb.facets", { spaces: [space] }),
 				]);
 				documents = listed.documents;
 				total = listed.total;
 				grants = granted.projects;
+				facets = found;
+			} else if (place.kind === "search") {
+				facets = await kb.request("kb.facets", {
+					spaces: scope === undefined ? spaces.map((s) => s.id) : [scope],
+				});
 			} else if (place.kind === "document") {
 				open = await kb.request("kb.document", { id: place.document });
 			}
 		});
+	const searchFilters = createFilters(() => void runSearch());
+	const spaceFilters = createFilters(() => void loadPlace());
+	let filteredSpace: string | undefined;
 	const runSearch = async () => {
 		const asked = ++searched;
 		if (query.trim() === "") {
@@ -110,6 +122,7 @@ export const createKnowledge = (section: SectionContext) => {
 			const found = await kb.request("kb.search", {
 				query,
 				limit: 50,
+				...searchFilters.filter(),
 				...(scope === undefined ? {} : { spaces: [scope] }),
 			});
 			if (asked !== searched) return;
@@ -135,7 +148,7 @@ export const createKnowledge = (section: SectionContext) => {
 	section.projects.watch((state) => {
 		projects = state.projects;
 	});
-	void loadSpaces();
+	void loadSpaces().then(loadPlace);
 	void loadSources();
 	void loadFacts();
 	void loadActivity();
@@ -167,6 +180,11 @@ export const createKnowledge = (section: SectionContext) => {
 	});
 
 	const go = (next: Place) => {
+		// Filters stay while a space's documents are opened and left.
+		if (next.kind === "space" && next.space !== filteredSpace) {
+			spaceFilters.reset();
+			filteredSpace = next.space;
+		}
 		place = next;
 		open = undefined;
 		editing = undefined;
@@ -250,6 +268,13 @@ export const createKnowledge = (section: SectionContext) => {
 		setScope(space: string | undefined) {
 			scope = space;
 			void runSearch();
+			void loadPlace();
+		},
+		// What narrows search results, and a space's documents.
+		searchFilters,
+		spaceFilters,
+		get facets() {
+			return facets;
 		},
 		// The results in the order they show: facts, then passages.
 		get hits() {

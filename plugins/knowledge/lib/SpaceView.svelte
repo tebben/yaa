@@ -10,6 +10,7 @@ import { count } from "../format.ts";
 import DocumentTable from "./DocumentTable.svelte";
 import DropHint from "./DropHint.svelte";
 import { createDropZone } from "./drop-zone.svelte.ts";
+import FilterBar from "./FilterBar.svelte";
 import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import Page from "./Page.svelte";
@@ -37,7 +38,7 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 >
 	<Page
 		title={name}
-		description={`${count(knowledge.total, "document", "documents")}${info?.privacy === "local" ? " · local only" : ""} · drop files here to add them`}
+		description={`${count(info?.documents ?? 0, "document", "documents")}${info?.privacy === "local" ? " · local only" : ""} · drop files here to add them`}
 		wide
 	>
 		{#snippet actions()}
@@ -87,6 +88,7 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 				<SpaceProcessing {knowledge} space={info} />
 			{/key}
 		{/if}
+		<FilterBar facets={knowledge.facets} filters={knowledge.spaceFilters} />
 		<Group title="Documents" detail={knowledge.total.toLocaleString("en")}>
 			<DocumentTable
 				documents={knowledge.documents}

@@ -170,12 +170,36 @@ export const factHit = z.object({
 	body: marked,
 });
 
-export const searchQuery = z.object({
+// What narrows documents: each list keeps those with any of its values,
+// and all that are given must hold. A date bound leaves out documents with
+// no date.
+export const documentFilter = z.object({
+	kinds: z.array(documentKind).exactOptional(),
+	languages: z.array(z.string()).exactOptional(),
+	tags: z.array(z.string()).exactOptional(),
+	// The document's date: from this time on, and before that one.
+	from: z.number().exactOptional(),
+	to: z.number().exactOptional(),
+});
+
+export const searchQuery = documentFilter.extend({
 	query: z.string(),
 	// The spaces to search; all the caller may read when absent.
 	spaces: z.array(z.string()).exactOptional(),
-	kinds: z.array(documentKind).exactOptional(),
 	limit: z.number().int().min(1).max(100).default(20),
+});
+
+// A value a filter can take, with how many documents have it.
+export const facetValue = z.object({
+	value: z.string(),
+	documents: z.number().int(),
+});
+
+// The values the filters can take in some spaces.
+export const facets = z.object({
+	kinds: z.array(facetValue.extend({ value: documentKind })),
+	languages: z.array(facetValue),
+	tags: z.array(facetValue),
 });
 
 export const searchResult = z.object({
@@ -247,6 +271,8 @@ export type SpacePrivacy = z.infer<typeof spacePrivacy>;
 export type Space = z.infer<typeof space>;
 export type SpaceSettings = z.infer<typeof spaceSettings>;
 export type SpacePatch = z.infer<typeof spacePatch>;
+export type DocumentFilter = z.infer<typeof documentFilter>;
+export type Facets = z.infer<typeof facets>;
 export type DocumentKind = z.infer<typeof documentKind>;
 export type KbDocument = z.infer<typeof kbDocument>;
 export type BlockType = z.infer<typeof blockType>;
