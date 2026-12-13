@@ -9,6 +9,7 @@
 				"title": "GitHub",
 				"description": "Pull requests, GitHub Actions checks and issues via the gh CLI.",
 				"icon": "icon.svg",
+				"install": "https://cli.github.com",
 				"categories": ["source-control", "issue-tracker"],
 				"issuePanels": { "project": "issues", "worktree": "issues.issue" },
 				"auth": {

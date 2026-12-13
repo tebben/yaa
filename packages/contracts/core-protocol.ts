@@ -3,6 +3,7 @@ import { agentEvents, agentRequests } from "./agent-protocol.ts";
 import { annotationEvents, annotationRequests } from "./annotations.ts";
 import { botEvents, botRequests } from "./bots.ts";
 import { connectorEvents, connectorRequests } from "./connector-protocol.ts";
+import { doctorRequests } from "./doctor.ts";
 import { gitEvents, gitRequests } from "./git-protocol.ts";
 import { kbAppRequests, kbEvents, kbRequests } from "./kb-protocol.ts";
 import { keybindingsState } from "./keybindings.ts";
@@ -20,6 +21,7 @@ import { place } from "./projects.ts";
 import { reviewEvents, reviewRequests } from "./review.ts";
 import { settingChange, settingsState } from "./settings.ts";
 import { terminalEvents, terminalRequests } from "./terminal-protocol.ts";
+import { themeEvents, themeRequests } from "./themes.ts";
 import { updateEvents, updateRequests } from "./updates.ts";
 import { usageEvents, usageRequests } from "./usage-protocol.ts";
 import { projectViews, view } from "./views.ts";
@@ -47,6 +49,8 @@ export const coreProtocol = defineProtocol({
 		...notificationRequests,
 		...workflowRequests,
 		...botRequests,
+		...doctorRequests,
+		...themeRequests,
 		// The lines core keeps, of every process and level, oldest first;
 		// `logs.added` carries each line from `next` on.
 		"logs.recent": {
@@ -223,6 +227,7 @@ export const coreProtocol = defineProtocol({
 		...notificationEvents,
 		...workflowEvents,
 		...botEvents,
+		...themeEvents,
 		"logs.added": numberedLogRecord,
 		"plugins.event": pluginEvent,
 		// The plugin list, revision, errors or host status changed.

@@ -12,6 +12,7 @@ import {
 	settingSpec,
 } from "./settings.ts";
 import { changeRequestTerms } from "./source-control.ts";
+import { themeIds } from "./themes.ts";
 import { tokenReport } from "./usage-protocol.ts";
 import {
 	pluginStepType,
@@ -177,6 +178,9 @@ const pluginFooterItem = z.strictObject({
 
 // An agent the plugin connects: its backend module registers how to detect,
 // sign in to and start it.
+// A web page, opened in the browser.
+const installPage = z.url({ protocol: /^https$/, hostname: z.regexes.domain });
+
 const pluginProvider = z.strictObject({
 	id: z.string(),
 	title: z.string().min(1),
@@ -185,6 +189,8 @@ const pluginProvider = z.strictObject({
 	capabilities: z.array(providerCapability).default([]),
 	// The agent's own command that signs in, which the app runs in a terminal.
 	login: z.string().min(1).exactOptional(),
+	// A page that says how to install the agent, which the doctor links.
+	install: installPage.exactOptional(),
 	// Without it, the agent runs in its own mode whatever the worktree's.
 	permissionModes: permissionModeMapping.exactOptional(),
 	// How its agent's token report maps to usage; without it, the defaults.
@@ -238,6 +244,8 @@ const pluginConnector = z.strictObject({
 	icon: pluginPath.exactOptional(),
 	categories: z.array(connectorCategory).min(1),
 	auth: connectorAuth,
+	// A page that says how to install the CLI it runs, which the doctor links.
+	install: installPage.exactOptional(),
 	terms: changeRequestTerms.exactOptional(),
 	// For an issue tracker: the ids of the project panel and the worktree panel
 	// that show its issues, which a plugin may contribute for several
@@ -325,6 +333,12 @@ const contributions = z.strictObject({
 	workflowEvents: z.array(pluginWorkflowEvent).default([]),
 	workflowViews: z.array(pluginWorkflowView).default([]),
 	workflowTemplates: z.array(pluginPath).default([]),
+	// Theme files, in the format of the user's themes folder
+	// (docs/spec/01-ui-layout-theming.md, Theming). A theme's id is the
+	// plugin's id, a dot and the file's name without `.json`.
+	themes: z
+		.array(pluginPath.regex(/\.json$/, "Expected a .json file"))
+		.default([]),
 	settings: pluginSettings.exactOptional(),
 });
 
@@ -379,6 +393,7 @@ export const pluginManifest = z
 			scenes,
 			providers,
 			connectors,
+			themes,
 		} = manifest.contributes;
 		const commandIds = new Set<string>();
 		commands.forEach(({ id }, index) => {
@@ -447,6 +462,17 @@ export const pluginManifest = z
 			}
 			if (sceneIds.has(id)) issue(path, `Scene ${id} is listed twice`);
 			sceneIds.add(id);
+		});
+		const themeIdsSeen = new Set<string>();
+		themes.forEach((path, index) => {
+			const id = themeIds.plugin(manifest.id, path);
+			if (themeIdsSeen.has(id)) {
+				issue(
+					["contributes", "themes", index],
+					`Theme ${id} is listed twice: theme files need different names`,
+				);
+			}
+			themeIdsSeen.add(id);
 		});
 		const providerIds = new Set<string>();
 		providers.forEach(({ id }, index) => {

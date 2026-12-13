@@ -23,7 +23,9 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 			{
 				title: "Colour",
 				keys: [
+					"appearance.followSystem",
 					"appearance.theme",
+					"appearance.lightTheme",
 					"appearance.customAccent",
 					"appearance.accent",
 					"appearance.monoFileIcons",

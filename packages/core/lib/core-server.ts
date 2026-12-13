@@ -20,6 +20,7 @@ import type { Artifacts } from "./artifacts/artifacts.ts";
 import type { Bots } from "./bots/bots.ts";
 import { createConnectorRequests } from "./connectors/connector-requests.ts";
 import type { ConnectorsService } from "./connectors/connectors-service.ts";
+import type { Doctor } from "./doctor/doctor.ts";
 import type { WorktreeRequestHandlers } from "./files/worktree-requests.ts";
 import type { WorktreeWatches } from "./files/worktree-watches.ts";
 import type { GeneratedText } from "./generate/generated-text.ts";
@@ -39,6 +40,7 @@ import type { TextSearch } from "./search/text-search.ts";
 import type { AppSettings } from "./settings/app-settings.ts";
 import type { SettingsFile } from "./settings/watch-settings-file.ts";
 import type { StateTracker } from "./state/state-tracker.ts";
+import type { DoctorStore } from "./storage/doctor-store.ts";
 import type { MenuStore } from "./storage/menu-store.ts";
 import type { NewIssueStore } from "./storage/new-issue-store.ts";
 import type { OverviewStore } from "./storage/overview-store.ts";
@@ -50,6 +52,7 @@ import type { UsageStore } from "./storage/usage-store.ts";
 import type { ViewStore } from "./storage/view-store.ts";
 import { createTerminalRequests } from "./terminals/terminal-requests.ts";
 import type { Terminals } from "./terminals/terminals.ts";
+import type { Themes } from "./themes/themes.ts";
 import type { Updates } from "./updates/updates.ts";
 import type { PriceSource } from "./usage/price-source.ts";
 import { createQuotaRequests } from "./usage/quota-requests.ts";
@@ -115,6 +118,9 @@ export type CoreServerOptions = {
 	notifier: Notifier;
 	connectors: ConnectorsService;
 	providerStatuses: ProviderStatuses;
+	doctor: Doctor;
+	doctorStore: DoctorStore;
+	themes: Themes;
 };
 
 export const createCoreServer = ({
@@ -163,6 +169,9 @@ export const createCoreServer = ({
 	notifier,
 	connectors,
 	providerStatuses,
+	doctor,
+	doctorStore,
+	themes,
 }: CoreServerOptions): Server<typeof coreProtocol> => {
 	const hostOf = (worktree: string) =>
 		projects.locate(worktree)?.project.ssh?.host;
@@ -228,6 +237,9 @@ export const createCoreServer = ({
 			...createConnectorRequests(connectors),
 			...createNewIssueRequests(newIssues, generate),
 			...kbRequests,
+			"doctor.check": async () => ({ items: await doctor.check() }),
+			"doctor.firstRun": () => ({ firstRun: doctorStore.takeFirstRun() }),
+			"themes.list": async () => ({ themes: await themes.list() }),
 			"logs.recent": () => recentLogs.list(),
 			"logs.write": ({ level, message }) => {
 				rendererLog[level](message);
@@ -357,5 +369,6 @@ export const createCoreServer = ({
 	);
 	updates.onChange((state) => server.emit("updates.changed", { state }));
 	plugins.onChange((state) => server.emit("plugins.changed", state));
+	themes.onChange(() => server.emit("themes.changed", {}));
 	return server;
 };

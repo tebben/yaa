@@ -71,7 +71,9 @@
 		"./kb-protocol": "./kb-protocol.ts",
 		"./messages": "./messages.ts",
 		"./bots": "./bots.ts",
-		"./service-port": "./service-port.ts"
+		"./service-port": "./service-port.ts",
+		"./doctor": "./doctor.ts",
+		"./themes": "./themes.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

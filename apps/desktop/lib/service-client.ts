@@ -99,6 +99,8 @@ export type ServiceClient = {
 	update(state: UpdateState): void;
 	log(record: LogRecord): void;
 	windowFocus(focused: boolean): void;
+	// Whether the app runs inside Chromium's sandbox.
+	sandbox(sandboxed: boolean): void;
 	notificationClicked(worktree: string): void;
 	// A new core is serving: windows need new ports.
 	onRestart(listener: () => void): void;
@@ -268,6 +270,7 @@ export const connectService = (options: ClientOptions): ServiceClient => {
 		update: (state) => send({ kind: "update", state }),
 		log: (record) => send({ kind: "log", record }),
 		windowFocus: (focused) => send({ kind: "window-focus", focused }),
+		sandbox: (sandboxed) => send({ kind: "sandbox", sandboxed }),
 		notificationClicked: (worktree) =>
 			send({ kind: "notification-clicked", worktree }),
 		onRestart(listener) {

@@ -40,6 +40,8 @@ import {
 	type SettingsPage,
 	searchSettings,
 } from "./settings-pages.ts";
+import { themeKey } from "./theme-choices.ts";
+import { createThemes } from "./themes.svelte.ts";
 
 export type SettingsValues = Readonly<Record<string, unknown>>;
 
@@ -64,6 +66,8 @@ type SettingsOptions = {
 
 const appearance = z.object(coreSettings).pick({
 	"appearance.theme": true,
+	"appearance.followSystem": true,
+	"appearance.lightTheme": true,
 	"appearance.customAccent": true,
 	"appearance.accent": true,
 	"appearance.monoFileIcons": true,
@@ -93,7 +97,7 @@ const coreIcons: Record<string, IconSource> = {
 // the settings screen, its pages and its search
 // (docs/spec/11-platform-services.md).
 export const createSettings = ({
-	core: { client, onRestart },
+	core,
 	manifests,
 	onManifestsChanged,
 	report,
@@ -104,6 +108,7 @@ export const createSettings = ({
 	projectConnectors,
 	playSound,
 }: SettingsOptions) => {
+	const { client, onRestart } = core;
 	let state = $state<SettingsState>();
 	// Changes sent to core, shown until core has written them.
 	const pending = new SvelteMap<string, unknown>();
@@ -120,10 +125,22 @@ export const createSettings = ({
 	// The variables set the last time, to take out the ones no longer set.
 	let applied: readonly string[] = [];
 
+	// Whether the system is in dark mode, which the app follows when its
+	// setting says so.
+	const systemScheme = window.matchMedia("(prefers-color-scheme: dark)");
+	let systemDark = $state(systemScheme.matches);
+	// Waits for the theme files too, so a theme from one shows without the
+	// base theme first.
 	const apply = () => {
-		if (values === undefined) return;
+		if (values === undefined || !themes.ready) return;
 		const root = document.documentElement;
-		const variables = appearanceVariables(appearance.parse(values));
+		const chosen = appearance.parse(values);
+		const variables = appearanceVariables(
+			chosen,
+			themes.theme(
+				chosen[themeKey(chosen["appearance.followSystem"], systemDark)],
+			),
+		);
 		for (const name of applied) {
 			if (!(name in variables)) root.style.removeProperty(`--${name}`);
 		}
@@ -135,6 +152,11 @@ export const createSettings = ({
 		restyle();
 		for (const listener of listeners) listener(values);
 	};
+	const themes = createThemes({ core, report, onChange: () => apply() });
+	systemScheme.addEventListener("change", ({ matches }) => {
+		systemDark = matches;
+		apply();
+	});
 	const take = (next: SettingsState) => {
 		state = next;
 		apply();
@@ -243,6 +265,17 @@ export const createSettings = ({
 		connectors,
 		background,
 		projectConnectors,
+		themes,
+		// The setting the theme picker sets now: the light theme while the app
+		// follows a light system.
+		get themeKey() {
+			return themeKey(
+				coreSettings["appearance.followSystem"].parse(
+					values?.["appearance.followSystem"],
+				),
+				systemDark,
+			);
+		},
 		loaded: loaded.promise,
 		get values() {
 			return values;

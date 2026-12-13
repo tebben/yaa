@@ -31,7 +31,9 @@
 		"./workflows": "./workflows.ts",
 		"./events": "./events.ts",
 		"./service": "./service.ts",
-		"./bots": "./bots.ts"
+		"./bots": "./bots.ts",
+		"./doctor": "./doctor.ts",
+		"./themes": "./themes.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

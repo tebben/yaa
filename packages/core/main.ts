@@ -228,6 +228,9 @@ const serveApp = (port: Port) => {
 			case "window-focus":
 				core?.windowFocus(message.focused);
 				return;
+			case "sandbox":
+				core?.appSandbox(message.sandboxed);
+				return;
 			case "notification-clicked":
 				core?.notificationClicked(message.worktree);
 				return;

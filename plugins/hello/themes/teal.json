@@ -1,0 +1,9 @@
+{
+	"name": "Hello Teal",
+	"kind": "dark",
+	"color": {
+		"accent": "#5fd4c4",
+		"accentSoft": "#1a3332",
+		"focus": "#3d8f85"
+	}
+}

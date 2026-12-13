@@ -6,6 +6,7 @@
 	"ui": "dist/ui.js",
 	"styles": "dist/ui.css",
 	"contributes": {
+		"themes": ["themes/teal.json"],
 		"commands": [
 			{
 				"id": "hello.greet",

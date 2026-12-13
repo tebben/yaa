@@ -228,9 +228,15 @@ function start() {
 			app.quit();
 		},
 	});
+	// The AppImage's launcher turns the sandbox off where the system blocks
+	// the user namespaces it needs; the app never does
+	// (docs/spec/12-stack-packaging.md). The doctor says so.
+	const sandboxed = !app.commandLine.hasSwitch("no-sandbox");
 	core.update(updater.state());
+	core.sandbox(sandboxed);
 	core.onRestart(() => {
 		core.update(updater.state());
+		core.sandbox(sandboxed);
 		for (const each of BrowserWindow.getAllWindows()) {
 			givePort(core, each.webContents);
 		}

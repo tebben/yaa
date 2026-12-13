@@ -100,6 +100,15 @@ export const modelChoice = z.strictObject({
 
 export type ModelChoice = z.infer<typeof modelChoice>;
 
+// A theme's id: a built-in one, or one core reads from a themes folder or a
+// plugin (docs/spec/01-ui-layout-theming.md). The window shows the base theme
+// for an id it does not know.
+const themeSpec = z.strictObject({
+	type: z.literal("theme"),
+	default: z.string().min(1),
+	...shared,
+});
+
 // Null until the user picks one.
 const modelSpec = z.strictObject({
 	type: z.literal("model"),
@@ -117,6 +126,7 @@ export const settingSpec = z
 		keySpec,
 		listSpec,
 		soundSpec,
+		themeSpec,
 		modelSpec,
 	])
 	.superRefine((spec, context) => {
@@ -203,6 +213,13 @@ export const soundSetting = (spec: Spec<"sound">) =>
 		.default(spec.default)
 		.register(settingSpecs, { type: "sound", ...spec });
 
+export const themeSetting = (spec: Spec<"theme">) =>
+	z
+		.string()
+		.min(1)
+		.default(spec.default)
+		.register(settingSpecs, { type: "theme", ...spec });
+
 export const modelSetting = (spec: Omit<Spec<"model">, "default">) =>
 	modelChoice
 		.nullable()
@@ -228,6 +245,8 @@ export const settingSchema = (spec: SettingSpec) => {
 			return listSetting(spec);
 		case "sound":
 			return soundSetting(spec);
+		case "theme":
+			return themeSetting(spec);
 		case "model":
 			return modelSetting(spec);
 	}

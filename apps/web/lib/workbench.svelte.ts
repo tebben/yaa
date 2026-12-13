@@ -26,6 +26,7 @@ import {
 	takeFrameKeys,
 } from "./commands/index.ts";
 import type { CoreConnection } from "./core-connection.ts";
+import { createDoctor, doctorCommands } from "./doctor/index.ts";
 import {
 	createFailures,
 	failureCommands,
@@ -329,6 +330,23 @@ export const createWorkbench = (core: CoreConnection) => {
 			projectConnectors.trackerOf(project)?.issuePanels?.project,
 	});
 	const player = createSoundPlayer();
+	// A worktree to run a sign-in in: the open one, else any.
+	const activeWorktree = () =>
+		projects.worktree?.id ??
+		views.docks.keys().next().value ??
+		projects.projects
+			.flatMap(({ worktrees }) => worktrees)
+			.find(({ archived }) => !archived)?.id;
+	const openTerminal = (worktreeId: string, terminalId: string) => {
+		const project = projects.locate(worktreeId)?.project;
+		if (project === undefined) return;
+		void prepareWorktree(project.id, worktreeId).then(
+			() => plugins.showTerminal(worktreeId, terminalId),
+			unreachable,
+		);
+	};
+	const doctor = createDoctor({ core, report, activeWorktree, openTerminal });
+	doctor.showOnFirstRun();
 	const settings = createSettings({
 		core,
 		manifests: plugins.manifests,
@@ -339,22 +357,10 @@ export const createWorkbench = (core: CoreConnection) => {
 			for (const dock of views.docks.values()) dock.restyle();
 			for (const dock of overview.docks.values()) dock.restyle();
 		},
-		activeWorktree: () =>
-			projects.worktree?.id ??
-			views.docks.keys().next().value ??
-			projects.projects
-				.flatMap(({ worktrees }) => worktrees)
-				.find(({ archived }) => !archived)?.id,
+		activeWorktree,
 		projects: () => projects.projects,
 		projectConnectors,
-		openTerminal: (worktreeId, terminalId) => {
-			const project = projects.locate(worktreeId)?.project;
-			if (project === undefined) return;
-			void prepareWorktree(project.id, worktreeId).then(
-				() => plugins.showTerminal(worktreeId, terminalId),
-				unreachable,
-			);
-		},
+		openTerminal,
 	});
 	const projects = createProjects({
 		core,
@@ -704,6 +710,7 @@ export const createWorkbench = (core: CoreConnection) => {
 	commands.register({ commands: leaderCommands(leader), keybindings: [] });
 	commands.register({ commands: flashCommands(flash), keybindings: [] });
 	commands.register({ commands: switcherCommands(switcher), keybindings: [] });
+	commands.register({ commands: doctorCommands(doctor), keybindings: [] });
 	commands.register({
 		commands: newIssueCommands(
 			newIssue,
@@ -980,6 +987,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		sceneProps,
 		switcher,
 		newIssue,
+		doctor,
 		plugins,
 		clickSection,
 		// The Projects button counts what waits on you, in the colour of the

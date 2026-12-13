@@ -773,6 +773,36 @@ export const createPluginManager = ({
 			);
 			return read.flat();
 		},
+		// The theme files the plugins contribute, with their text, or why it
+		// cannot be read.
+		themeFiles: (): Promise<
+			({ plugin: string; path: string; file: string } & (
+				| { text: string }
+				| { unreadable: string }
+			))[]
+		> =>
+			Promise.all(
+				currentManifests().flatMap(({ id, contributes }) =>
+					contributes.themes.map(async (path) => {
+						const file = join(folderOf(id), path);
+						try {
+							return {
+								plugin: id,
+								path,
+								file,
+								text: await readFile(file, "utf8"),
+							};
+						} catch (error) {
+							return {
+								plugin: id,
+								path,
+								file,
+								unreadable: errorMessage(error),
+							};
+						}
+					}),
+				),
+			),
 		// Runs a step of a plugin's step type in the plugin host.
 		async runWorkflowStep(
 			params: ParamsIn<PluginHostProtocol, "workflow.step.run">,
