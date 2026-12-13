@@ -68,6 +68,7 @@ export const createProjects = ({
 	// The search field shows from its command until it is cleared or left
 	// empty.
 	let searchOpened = $state(false);
+	// The projects folded in the menu, as core keeps them.
 	let collapsed = $state.raw<ReadonlySet<string>>(new Set());
 	// The projects whose archived worktrees show; none at first.
 	let archivedShown = $state.raw<ReadonlySet<string>>(new Set());
@@ -203,6 +204,9 @@ export const createProjects = ({
 			runs = current.runs;
 			notifyProjectWatchers();
 		}, fail);
+		client.request("menu.getFolded", {}).then((saved) => {
+			collapsed = new Set(saved.projects);
+		}, fail);
 		client.request("place.visits", {}).then((saved) => {
 			visits = { ...saved.visits, ...visits };
 		}, fail);
@@ -284,10 +288,15 @@ export const createProjects = ({
 		isExpanded(id: string) {
 			return query.trim() !== "" || !collapsed.has(id);
 		},
+		// While searching, folding would change nothing on screen, so the
+		// stored fold stays as it is.
 		toggle(id: string) {
+			if (query.trim() !== "") return;
 			const next = new Set(collapsed);
-			if (!next.delete(id)) next.add(id);
+			const folded = !next.delete(id);
+			if (folded) next.add(id);
 			collapsed = next;
+			client.request("menu.saveFolded", { project: id, folded }).catch(fail);
 		},
 		// While searching, the archived worktrees that matched show too.
 		isArchivedShown(id: string) {

@@ -349,4 +349,9 @@ export const migrations: Migrations = [
 		listening TEXT NOT NULL,
 		created_at INTEGER NOT NULL
 	) STRICT;`,
+	// 34: the projects folded in the left menu (docs/spec/01-ui-layout-theming.md,
+	// Left menu).
+	`CREATE TABLE folded_projects (
+		project_id TEXT PRIMARY KEY REFERENCES projects (id) ON DELETE CASCADE
+	) STRICT;`,
 ];
