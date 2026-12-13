@@ -177,6 +177,28 @@ export const launch = async (dataDir: string): Promise<App> => {
 	return { child, page, browser, launchMs: interactiveAt - launchedAt };
 };
 
+// The app's processes that are left, by their command lines.
+const appProcesses = () => {
+	try {
+		return process.platform === "win32"
+			? execFileSync(
+					"powershell",
+					[
+						"-NoProfile",
+						"-Command",
+						"Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'yaa*' } | Format-List ProcessId,ParentProcessId,CommandLine",
+					],
+					{ encoding: "utf8" },
+				)
+			: execFileSync("ps", ["-eo", "pid,ppid,args"], { encoding: "utf8" })
+					.split("\n")
+					.filter((line) => /yaa|electron/i.test(line))
+					.join("\n");
+	} catch (error) {
+		return `No list of processes: ${String(error)}`;
+	}
+};
+
 // Closing the browser quits the app as closing its window does. The reply
 // may never come, as the connection goes with the browser; the exit counts.
 export const quit = async ({ child, page, browser }: App) => {
@@ -185,7 +207,11 @@ export const quit = async ({ child, page, browser }: App) => {
 	});
 	page.close();
 	browser.send("Browser.close").catch(() => undefined);
-	await exited;
+	await exited.catch((error: unknown) => {
+		throw new Error(
+			`The app did not quit: ${String(error)}\n${appProcesses()}`,
+		);
+	});
 	browser.close();
 	running = undefined;
 };
