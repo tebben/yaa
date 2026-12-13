@@ -37,7 +37,7 @@ import type { Worktrees } from "./projects/worktrees.ts";
 import { createReviewRequests } from "./review/review-requests.ts";
 import type { Reviews } from "./review/reviews.ts";
 import type { TextSearch } from "./search/text-search.ts";
-import type { AppSettings } from "./settings/app-settings.ts";
+import type { Settings } from "./settings/settings.ts";
 import type { SettingsFile } from "./settings/watch-settings-file.ts";
 import type { StateTracker } from "./state/state-tracker.ts";
 import type { DoctorStore } from "./storage/doctor-store.ts";
@@ -68,7 +68,7 @@ export type CoreServerOptions = {
 	log: Logger;
 	rendererLog: Logger;
 	recentLogs: RecentLogs;
-	settings: AppSettings;
+	settings: Settings;
 	keybindings: SettingsFile<KeybindingsState>;
 	views: ViewStore;
 	overview: OverviewStore;

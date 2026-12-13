@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { yaaLink } from "./links.ts";
 import { logRecord } from "./log.ts";
 import { notification } from "./notifications.ts";
 import { updateState } from "./updates.ts";
@@ -109,10 +110,7 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("update"), state: updateState }),
 	z.object({ kind: z.literal("window-focus"), focused: z.boolean() }),
 	z.object({ kind: z.literal("sandbox"), sandboxed: z.boolean() }),
-	z.object({
-		kind: z.literal("notification-clicked"),
-		worktree: z.string(),
-	}),
+	z.object({ kind: z.literal("open-link"), link: yaaLink }),
 	z.object({
 		kind: z.literal("picked"),
 		id: z.number().int(),

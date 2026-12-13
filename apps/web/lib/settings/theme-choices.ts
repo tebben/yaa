@@ -1,6 +1,7 @@
 import { themeChoices as builtIn } from "@yaa/contracts/settings";
 import type { ThemeEntry } from "@yaa/contracts/themes";
 import { type Theme, themeOf, themes, unknownTokens } from "@yaa/ui/themes";
+import { type TokenName, tokenValues } from "@yaa/ui/tokens";
 
 // A theme the app can wear, and where it comes from.
 export type ThemeChoice = {
@@ -71,18 +72,43 @@ export const themeKey = (
 ): "appearance.theme" | "appearance.lightTheme" =>
 	followSystem && !systemDark ? "appearance.lightTheme" : "appearance.theme";
 
-// A theme setting's list: each theme, named with where it comes from unless
-// built in, and the chosen id when no theme has it, such as a file since
-// removed, which the app shows the base theme for.
-export const themeOptions = (
+// The chosen theme's id when no theme has it, such as a file since
+// removed, which the app shows the base theme for; nothing while the files
+// are being read.
+export const missingTheme = (
 	{ choices, ready }: { choices: readonly ThemeChoice[]; ready: boolean },
 	chosen: string,
-): { value: string; label: string }[] => [
-	...choices.map(({ id, label, origin }) => ({
-		value: id,
-		label: origin === "Built in" ? label : `${label} (${origin})`,
-	})),
-	...(!ready || choices.some(({ id }) => id === chosen)
-		? []
-		: [{ value: chosen, label: `${chosen} (not found, showing yaa)` }]),
-];
+): string | undefined =>
+	!ready || choices.some(({ id }) => id === chosen) ? undefined : chosen;
+
+// The colours a theme's preview on the settings page is drawn in: the
+// theme's own, else the base theme's.
+const PREVIEW = {
+	chrome: "color-chrome",
+	menu: "color-menu",
+	surface: "color-surface",
+	grid: "color-grid",
+	accent: "color-accent",
+	text: "color-text",
+	muted: "color-text-muted",
+	green: "color-tone-green",
+	orange: "color-tone-orange",
+} as const satisfies Record<string, TokenName>;
+
+export type ThemePreview = Record<keyof typeof PREVIEW, string>;
+
+export const themePreview = (theme: Theme): ThemePreview => {
+	const colour = (name: TokenName) =>
+		theme.variables[name] ?? tokenValues[name];
+	return {
+		chrome: colour(PREVIEW.chrome),
+		menu: colour(PREVIEW.menu),
+		surface: colour(PREVIEW.surface),
+		grid: colour(PREVIEW.grid),
+		accent: colour(PREVIEW.accent),
+		text: colour(PREVIEW.text),
+		muted: colour(PREVIEW.muted),
+		green: colour(PREVIEW.green),
+		orange: colour(PREVIEW.orange),
+	};
+};

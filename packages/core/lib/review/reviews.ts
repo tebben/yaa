@@ -45,7 +45,8 @@ export type ReviewsOptions = {
 	host: ReviewHost;
 	agents: ReviewAgents;
 	// The `review.prompt` setting.
-	instructions(): string;
+	// The review instructions in use at the worktree.
+	instructions(worktree: string): string;
 	// Whether the worktree has a `code-review` skill.
 	skill(dir: string): Promise<boolean>;
 	changed(worktree: string, review: ReviewView | null): void;
@@ -442,7 +443,7 @@ export const createReviews = ({
 			);
 			await send(
 				id,
-				startMessage(instructions(), options.skill, await facts(review)),
+				startMessage(instructions(id), options.skill, await facts(review)),
 				[],
 				"Start review",
 				"start",
@@ -516,7 +517,7 @@ export const createReviews = ({
 				await send(
 					id,
 					startMessage(
-						instructions(),
+						instructions(id),
 						review.skill === true,
 						await facts(review),
 					),
@@ -638,7 +639,11 @@ export const createReviews = ({
 			save(next);
 			await agents.prompt(
 				chat,
-				secondOpinionMessage(instructions(), options.skill, await facts(next)),
+				secondOpinionMessage(
+					instructions(id),
+					options.skill,
+					await facts(next),
+				),
 			);
 		},
 

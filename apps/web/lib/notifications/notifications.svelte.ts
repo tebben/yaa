@@ -6,18 +6,18 @@ import type { SoundPlayer } from "./sounds.ts";
 type NotificationsOptions = {
 	core: CoreConnection;
 	player: SoundPlayer;
-	// Opens the worktree, as picking it in the switcher does.
-	open(worktree: string): void;
+	// Opens a yaa link: a clicked notification's, or one the OS handed yaa.
+	openLink(link: string): void;
 	report(message: string): void;
 };
 
 // The window's part in OS notifications (docs/spec/11-platform-services.md):
-// it plays the sound of each one core showed, opens the worktree of one
-// clicked, and snoozes them.
+// it plays the sound of each one core showed, opens the link of one clicked,
+// and snoozes them.
 export const createNotifications = ({
 	core: { client, onRestart },
 	player,
-	open,
+	openLink,
 	report,
 }: NotificationsOptions) => {
 	let state = $state<NotificationsState>({ snoozed: null });
@@ -27,7 +27,7 @@ export const createNotifications = ({
 	client.subscribe("notifications.shown", ({ sound, volume }) =>
 		player.play(sound, volume),
 	);
-	client.subscribe("notifications.opened", ({ worktree }) => open(worktree));
+	client.subscribe("links.opened", ({ link }) => openLink(link));
 	client.subscribe("notifications.changed", (next) => {
 		state = next;
 	});

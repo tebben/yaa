@@ -15,7 +15,7 @@ import type { AgentsController } from "./agents.svelte.ts";
 import ListControl from "./ListControl.svelte";
 import ModelControl from "./ModelControl.svelte";
 import SoundControl from "./SoundControl.svelte";
-import { themeOptions } from "./theme-choices.ts";
+import ThemeCards from "./ThemeCards.svelte";
 import type { ThemesController } from "./themes.svelte.ts";
 
 // The control for a setting's type. A choice of up to three options shows
@@ -28,6 +28,7 @@ let {
 	disabled,
 	onchange,
 	onpreview,
+	onendpreview,
 	play,
 }: {
 	// The agents a model setting picks from.
@@ -40,8 +41,10 @@ let {
 	value: unknown;
 	disabled: boolean;
 	onchange: (value: unknown) => void;
-	// A value shown before it is chosen, such as a colour being picked.
+	// A value shown before it is chosen, such as a colour being picked, and
+	// the end of showing it.
 	onpreview: (value: unknown) => void;
+	onendpreview: () => void;
 } = $props();
 
 const text = (fallback: string) =>
@@ -80,15 +83,15 @@ const text = (fallback: string) =>
 		/>
 	</div>
 {:else if spec.type === "theme"}
-	<div class="w-field">
-		<Select
-			value={text(spec.default)}
-			options={themeOptions(themes, text(spec.default))}
-			label={spec.title}
-			{disabled}
-			{onchange}
-		/>
-	</div>
+	<ThemeCards
+		{themes}
+		kind={spec.kind}
+		value={text(spec.default)}
+		label={spec.title}
+		{disabled}
+		{onchange}
+		onpreview={(id) => (id === undefined ? onendpreview() : onpreview(id))}
+	/>
 {:else if spec.type === "color"}
 	<ColorField
 		value={text(spec.default)}

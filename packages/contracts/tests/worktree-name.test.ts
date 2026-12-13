@@ -31,39 +31,10 @@ describe("branchName", () => {
 });
 
 describe("readBranchNaming", () => {
-	it("defaults to disabled with no model or prompt overrides", () => {
-		expect(readBranchNaming({})).toEqual({
-			auto: false,
-			model: undefined,
-			prompt: undefined,
-		});
-	});
-
-	it("reads project auto-generation, model override and prompt override", () => {
-		expect(
-			readBranchNaming({
-				"branchName.auto": true,
-				"branchName.model": { provider: "claude", model: "sonnet" },
-				"branchName.prompt": "Use feat/<key>-<summary>",
-			}),
-		).toEqual({
+	it("is off unless the project turns it on", () => {
+		expect(readBranchNaming({})).toEqual({ auto: false });
+		expect(readBranchNaming({ "branchName.auto": true })).toEqual({
 			auto: true,
-			model: { provider: "claude", model: "sonnet" },
-			prompt: "Use feat/<key>-<summary>",
-		});
-	});
-
-	it("ignores blank prompts and invalid models", () => {
-		expect(
-			readBranchNaming({
-				"branchName.auto": true,
-				"branchName.model": "bad",
-				"branchName.prompt": "   ",
-			}),
-		).toEqual({
-			auto: true,
-			model: undefined,
-			prompt: undefined,
 		});
 	});
 });

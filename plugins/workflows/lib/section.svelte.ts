@@ -193,6 +193,15 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		"workflows.openWorktree": openWorktree,
 	});
 
+	// yaa links to the section: `run/<id>` opens the run's page, as a
+	// workflow's Notify step links to it.
+	const linked = section.links.watch((path) => {
+		const [kind, id] = path.split("/");
+		if (kind === "run" && id !== undefined && id !== "") {
+			openRun(decodeURIComponent(id));
+		}
+	});
+
 	// A bot's page, or a new bot's in the first project.
 	const openBot = (id?: string) => {
 		const bot = bots.bot(id);
@@ -305,6 +314,7 @@ export const createWorkflowsSection = (section: SectionContext) => {
 			feed.dispose();
 			triggers.dispose();
 			bots.dispose();
+			linked.dispose();
 			for (const editor of editors.values()) editor.dispose();
 			watching.dispose();
 		},

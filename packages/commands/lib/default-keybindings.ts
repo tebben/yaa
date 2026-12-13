@@ -102,6 +102,21 @@ export const defaultKeybindings: readonly Keybinding[] = [
 	{ key: "ctrl+i", command: "navigation.forward" },
 	{ key: "browserback", command: "navigation.back" },
 	{ key: "browserforward", command: "navigation.forward" },
+	...(["app", "project", "worktree"] as const).map((scope, index) => ({
+		key: `${index + 1}`,
+		command: `settings.scope.${scope}`,
+		when: "section.id == settings && focus.region == dock && !inputFocus",
+	})),
+	{
+		key: "f",
+		command: "settings.onlySetHere",
+		when: "section.id == settings && focus.region == dock && !inputFocus",
+	},
+	{
+		key: "backspace",
+		command: "settings.reset",
+		when: "section.id == settings && focus.region == dock && !inputFocus",
+	},
 	{ key: "ctrl+,", command: "settings.open" },
 	{ key: "ctrl+,", command: "settings.close" },
 	// A panel keeps / for itself, such as to search in it.

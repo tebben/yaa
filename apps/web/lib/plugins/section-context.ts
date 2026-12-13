@@ -22,6 +22,7 @@ import {
 } from "./plugin-backend.ts";
 import type { SectionSlots } from "./plugin-sections.ts";
 import { createPluginStorage } from "./plugin-storage.ts";
+import type { SectionLinks } from "./section-links.ts";
 import { createViewConnectors } from "./view-connectors.ts";
 import { createViewWorkflows, type WorkflowsHost } from "./view-workflows.ts";
 
@@ -46,6 +47,7 @@ export type SectionContextOptions = {
 	declared: ReadonlySet<string>;
 	slots: SectionSlots;
 	onCrumbs(crumbs: readonly Crumb[]): void;
+	links: SectionLinks;
 	workflows: WorkflowsHost;
 	providers(): Promise<readonly PluginProvider[]>;
 };
@@ -82,6 +84,7 @@ export const createSectionContext = ({
 	declared,
 	slots,
 	onCrumbs,
+	links,
 	workflows,
 	providers,
 }: SectionContextOptions): { context: SectionContext; dispose(): void } => {
@@ -121,6 +124,9 @@ export const createSectionContext = ({
 			},
 		},
 		contextMenu,
+		links: {
+			watch: (listener) => track(links.watch(sectionId, listener)),
+		},
 		list: (navigation) =>
 			track(lists.register(SECTION_SCOPE, sectionId, navigation)),
 		pick,

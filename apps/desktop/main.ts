@@ -34,6 +34,7 @@ import { routeFrameKeys } from "./lib/frame-keys.ts";
 import { styleFrames } from "./lib/frame-style.ts";
 import { createKeyring } from "./lib/keyring.ts";
 import { createNotifications } from "./lib/notifications.ts";
+import { createOsLinks } from "./lib/os-links.ts";
 import { connectService, type ServiceClient } from "./lib/service-client.ts";
 import { childEnvironment } from "./lib/shell-environment.ts";
 import { createUpdater } from "./lib/updater.ts";
@@ -150,9 +151,15 @@ function start() {
 	const notifications = createNotifications({
 		icon: join(here, "icon.png"),
 		window: () => BrowserWindow.getAllWindows()[0],
-		onClick: (worktree) => {
+		onClick: (link) => {
 			showWindow();
-			core.notificationClicked(worktree);
+			if (link !== undefined) core.openLink(link);
+		},
+	});
+	const links = createOsLinks({
+		open: (link) => {
+			showWindow();
+			core.openLink(link);
 		},
 	});
 	const loginItem = createLoginItem({
@@ -250,6 +257,7 @@ function start() {
 	ipcMain.on(ipcChannels.connectCore, (event) => {
 		if (event.senderFrame !== event.sender.mainFrame) return;
 		givePort(core, event.sender);
+		links.pageConnected();
 	});
 	// Quitting waits for the core to end the agents and programs it started,
 	// unless it runs on in the background. One started in the background
@@ -297,7 +305,10 @@ function start() {
 		});
 		focus();
 	}
-	app.on("second-instance", showWindow);
+	app.on("second-instance", (_event, args) => {
+		showWindow();
+		links.started(args);
+	});
 	app.on("activate", showWindow);
 	// Closing the window quits the app; the core runs on if the setting says
 	// so. An AppImage's app stays without a window while its core runs on.

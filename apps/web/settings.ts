@@ -6,14 +6,24 @@ export {
 	groupConnectors,
 } from "./lib/settings/connector-groups.ts";
 export { coreSettingsSections } from "./lib/settings/core-sections.ts";
+export { describeValue } from "./lib/settings/describe-value.ts";
 export { modelOptions } from "./lib/settings/model-options.ts";
 export {
+	detailLayers,
+	layerBelow,
+	placeOf,
+	scopeAt,
+	scopeLayer,
+	withChange,
+} from "./lib/settings/settings-layers.ts";
+export {
 	corePages,
+	pageAppOnly,
 	pluginPages,
 	searchSettings,
 } from "./lib/settings/settings-pages.ts";
 export {
+	missingTheme,
 	themeChoicesOf,
 	themeKey,
-	themeOptions,
 } from "./lib/settings/theme-choices.ts";

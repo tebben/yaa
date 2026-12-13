@@ -24,9 +24,9 @@ export type AgentContextOptions = {
 	// A listed worktree's folder and its project, whose main checkout is the
 	// repository; throws for one that is gone.
 	worktree(id: string): { path: string; project: string; repository: string };
-	// Whether yaa adds its own MCP server at all, which the layers can then
-	// switch off.
-	yaaTools(): boolean;
+	// Whether yaa adds its own MCP server to the worktree's agents at all,
+	// which the layers can then switch off.
+	yaaTools(worktree: string): boolean;
 	// The providers the loaded plugins contribute.
 	providers: readonly PluginProvider[] | (() => readonly PluginProvider[]);
 	discover(
@@ -135,7 +135,7 @@ export const createAgentContext = ({
 			);
 		},
 		yaaServer(worktree: string): YaaServerState {
-			if (!yaaTools()) return "setting";
+			if (!yaaTools(worktree)) return "setting";
 			return resolveToggle(toggles(worktree), "mcpServers", YAA_SERVER).enabled
 				? "on"
 				: "switched";
@@ -146,7 +146,8 @@ export const createAgentContext = ({
 			const nothingOff = Promise.resolve(UNLISTED.off);
 			const set = toggles(worktree);
 			const tools =
-				yaaTools() && resolveToggle(set, "mcpServers", YAA_SERVER).enabled;
+				yaaTools(worktree) &&
+				resolveToggle(set, "mcpServers", YAA_SERVER).enabled;
 			const declared = listing().find(({ id }) => id === provider);
 			if (declared === undefined) {
 				return {

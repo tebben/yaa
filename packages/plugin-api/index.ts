@@ -23,6 +23,7 @@ import type {
 	SearchResult,
 	SourcePageInput,
 } from "@yaa/contracts/kb";
+import type { YaaLink } from "@yaa/contracts/links";
 import type { Logger } from "@yaa/contracts/log";
 import type {
 	Disposable,
@@ -74,6 +75,7 @@ export type {
 	SearchResult,
 	SourcePageInput,
 	SwitchedOff,
+	YaaLink,
 };
 export { ConnectorError, hostsAuthStatus };
 
@@ -250,6 +252,18 @@ export type PluginWorkflows = {
 	): Promise<void>;
 };
 
+// An OS notification from the plugin. It shows, with the From plugins
+// sound, only while yaa's window is not in front and notifications are on and
+// not snoozed. A click brings yaa to the front and opens `link`: a worktree,
+// a project's overview, or one of a plugin's sections, which gets the link's
+// path (`SectionContext.links`). One per `key` shows at a time.
+export type PluginNotification = {
+	title: string;
+	body: string;
+	link?: YaaLink;
+	key?: string;
+};
+
 export type ProgramOptions = {
 	cwd?: string | undefined;
 	env?: Readonly<Record<string, string>> | undefined;
@@ -303,6 +317,9 @@ export type PluginContext = {
 	};
 	readonly kb: PluginKnowledgeBase;
 	readonly workflows: PluginWorkflows;
+	readonly notifications: {
+		post(notification: PluginNotification): Promise<void>;
+	};
 	// App-wide JSON storage persisted in SQLite, scoped to this plugin.
 	readonly storage: {
 		get(key: string): Promise<unknown>;

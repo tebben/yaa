@@ -849,6 +849,7 @@ export const createStepRunners = (
 				case "notify": {
 					const worktree = needWorktree(context);
 					ports.notify(
+						context.run,
 						worktree.id,
 						text(step.with.title, context),
 						text(step.with.body, context),

@@ -259,8 +259,8 @@ const serveApp = (port: Port) => {
 			case "sandbox":
 				core?.appSandbox(message.sandboxed);
 				return;
-			case "notification-clicked":
-				core?.notificationClicked(message.worktree);
+			case "open-link":
+				core?.openLink(message.link);
 				return;
 			case "picked":
 				replies.get(message.id)?.resolve(message.paths);

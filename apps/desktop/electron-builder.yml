@@ -118,6 +118,12 @@ win:
 nsis:
   oneClick: true
   perMachine: false
+# yaa links from outside the app, as in yaa-open://worktree/<id>
+# (docs/spec/11-platform-services.md, Links): the .desktop file's MimeType.
+protocols:
+  - name: yaa link
+    schemes:
+      - yaa-open
 publish:
   provider: github
   owner: tebben

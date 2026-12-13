@@ -8,11 +8,11 @@ import {
 	corePages,
 	coreSettingsSections,
 	groupConnectors,
+	missingTheme,
 	mixColors,
 	searchSettings,
 	themeChoicesOf,
 	themeKey,
-	themeOptions,
 } from "../settings.ts";
 
 const defaults = z.object(coreSettings).parse({});
@@ -265,18 +265,9 @@ describe("themes", () => {
 
 	it("names a chosen theme no file has any more", () => {
 		const { choices } = themeChoicesOf([dusk]);
-		expect(themeOptions({ choices, ready: true }, "app.dusk").at(-1)).toEqual({
-			value: "app.dusk",
-			label: "Dusk (App)",
-		});
-		expect(themeOptions({ choices, ready: true }, "app.gone").at(-1)).toEqual({
-			value: "app.gone",
-			label: "app.gone (not found, showing yaa)",
-		});
-		expect(themeOptions({ choices, ready: false }, "app.gone").at(-1)).toEqual({
-			value: "app.dusk",
-			label: "Dusk (App)",
-		});
+		expect(missingTheme({ choices, ready: true }, "app.dusk")).toBeUndefined();
+		expect(missingTheme({ choices, ready: true }, "app.gone")).toBe("app.gone");
+		expect(missingTheme({ choices, ready: false }, "app.gone")).toBeUndefined();
 	});
 
 	it("picks the light theme only while following a light system", () => {

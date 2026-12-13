@@ -91,13 +91,13 @@ export const createGitRequests = ({
 			return {};
 		},
 		"git.generateMessage": async ({ worktree, hint }) => ({
-			message: await generate.commitMessage(pathOf(worktree), hint),
+			message: await generate.commitMessage(worktree, pathOf(worktree), hint),
 		}),
 		"git.branchSubjects": async ({ worktree, target }) => ({
 			subjects: await git.branchSubjects(pathOf(worktree), target),
 		}),
 		"git.generateRequest": ({ worktree, target, hint }) =>
-			generate.changeRequest(pathOf(worktree), target, hint),
+			generate.changeRequest(worktree, pathOf(worktree), target, hint),
 		"git.state": ({ worktree }) =>
 			git.state(pathOf(worktree), defaultBranch(worktree)),
 		"git.run": async ({ worktree, run }) => {

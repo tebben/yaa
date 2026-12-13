@@ -3,16 +3,18 @@
 // docs/decisions/0126-os-notifications.md). Core decides what to notify,
 // Electron main shows it, and the window plays its sound.
 import * as z from "zod";
+import { yaaLink } from "./links.ts";
 import { STATE_LABELS, worktreeState } from "./worktree-state.ts";
 
-// What notifies: a worktree entering one of four states, or its request's
-// checks finishing.
+// What notifies: a worktree entering one of four states, its request's
+// checks finishing, or a plugin posting one.
 export const notificationEvent = z.enum([
 	"attention",
 	"error",
 	"unread",
 	"done",
 	"checks",
+	"plugin",
 ]);
 
 export type NotificationEvent = z.infer<typeof notificationEvent>;
@@ -24,6 +26,7 @@ export const EVENT_LABELS: Record<NotificationEvent, string> = {
 	unread: STATE_LABELS.unread,
 	done: STATE_LABELS.done,
 	checks: "Checks finished",
+	plugin: "From plugins",
 };
 
 // The sounds the window makes in code, and none.
@@ -45,28 +48,16 @@ export const SOUND_LABELS: Record<NotificationSound, string> = {
 	none: "None",
 };
 
-// Where a project's config turns an event on or off for itself; without
-// the key the app's setting applies.
-export const notifyKey = (event: NotificationEvent) => `notify.${event}`;
-
-// What a project's config says of each event, where it says anything.
-export const readNotifyOverrides = (
-	config: Readonly<Record<string, unknown>>,
-): Partial<Record<NotificationEvent, boolean>> =>
-	Object.fromEntries(
-		notificationEvent.options.flatMap((event) => {
-			const value = config[notifyKey(event)];
-			return typeof value === "boolean" ? [[event, value]] : [];
-		}),
-	);
-
-// A notification core asks main to show, one per worktree. `state` colours
-// the icon's ring.
+// A notification core asks main to show. One per `key` shows at a time: a
+// new one replaces the last. A click brings yaa to the front and opens
+// `link`. `state` colours the icon's ring; without it the ring keeps the
+// brand's colour.
 export const notification = z.object({
-	worktree: z.string(),
+	key: z.string(),
 	title: z.string(),
 	body: z.string(),
-	state: worktreeState,
+	link: yaaLink.optional(),
+	state: worktreeState.optional(),
 });
 
 export type Notification = z.infer<typeof notification>;
@@ -97,6 +88,7 @@ export const notificationEvents = {
 		// From 0 to 100.
 		volume: z.number(),
 	}),
-	// A notification was clicked: the window opens its worktree.
-	"notifications.opened": z.object({ worktree: z.string() }),
+	// A notification was clicked, or the OS handed yaa a link: the window
+	// opens it.
+	"links.opened": z.object({ link: yaaLink }),
 };
