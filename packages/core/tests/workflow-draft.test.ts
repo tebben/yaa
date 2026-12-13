@@ -11,7 +11,7 @@ const workflow = {
 describe("workflow drafts", () => {
 	it("reads the workflow from a reply with text around it", () => {
 		const reply = `Here it is:\n${JSON.stringify(workflow)}\nDone.`;
-		expect(replyWorkflow(reply).steps.say?.type).toBe("notify");
+		expect(replyWorkflow(reply).steps["say"]?.type).toBe("notify");
 	});
 
 	it("names what is wrong with a reply", () => {

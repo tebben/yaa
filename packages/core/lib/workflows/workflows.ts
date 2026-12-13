@@ -8,6 +8,7 @@ import {
 	type AgentChoice,
 	agentChoice,
 	behaviourOf,
+	leanDefinition,
 	STEP_PORTS,
 	type WorkflowDefinition,
 	type WorkflowScope,
@@ -1039,10 +1040,15 @@ export const createWorkflows = ({
 				params.scope === "project"
 					? projectFolder(projectOf(params.project))
 					: appFolder;
-			const file = await writeWorkflow(folder, params.workflow, parsed.data, {
-				draft: params.draft,
-				replace: true,
-			});
+			const file = await writeWorkflow(
+				folder,
+				params.workflow,
+				leanDefinition(parsed.data),
+				{
+					draft: params.draft,
+					replace: true,
+				},
+			);
 			listChanged();
 			return file;
 		},

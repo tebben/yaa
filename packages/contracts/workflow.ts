@@ -289,6 +289,46 @@ export const behaviourOf = (definition: WorkflowDefinition): string =>
 		),
 	});
 
+// The fields of `value` that differ from their schema's default.
+const withoutDefaults = (
+	shape: Readonly<Record<string, z.core.SomeType>>,
+	value: Record<string, unknown>,
+) =>
+	Object.fromEntries(
+		Object.entries(value).filter(([key, one]) => {
+			const schema = shape[key];
+			return !(
+				schema instanceof z.ZodDefault &&
+				JSON.stringify(one) === JSON.stringify(schema.def.defaultValue)
+			);
+		}),
+	);
+
+// The workflow as a file holds it: without the settings that only repeat
+// their defaults, so a file the editor saves stays as short as one written
+// by hand.
+export const leanDefinition = (
+	definition: WorkflowDefinition,
+): Record<string, unknown> => ({
+	...withoutDefaults(workflowDefinition.shape, definition),
+	steps: Object.fromEntries(
+		Object.entries(definition.steps).map(([id, step]) => {
+			const option = workflowStep.options.find(
+				(one) => one.shape.type.value === step.type,
+			);
+			return [
+				id,
+				option === undefined
+					? step
+					: {
+							...step,
+							with: withoutDefaults(option.shape.with.shape, step.with),
+						},
+			];
+		}),
+	),
+});
+
 // Where a workflow comes from: a project's `.yaa/workflows/`, or the app's
 // data folder.
 export const workflowScope = z.enum(["project", "app"]);
