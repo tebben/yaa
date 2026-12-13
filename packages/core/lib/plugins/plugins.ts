@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { errorMessage } from "@yaa/contracts/errors";
+import type { KbPluginEvent } from "@yaa/contracts/kb";
 import { errorData, type Logger, type LogRecord } from "@yaa/contracts/log";
 import type {
 	PluginCoreProtocol,
@@ -135,6 +136,8 @@ export const createPluginManager = ({
 	const owners = new Map<string, PluginManifest>();
 	const providers = new Map<string, PluginManifest>();
 	const connectors = new Map<string, PluginManifest>();
+	// By the id of a knowledge base extractor, OCR engine or source.
+	const kbContributors = new Map<string, PluginManifest>();
 	const changeListeners = new Set<(state: PluginsState) => void>();
 	const manifestListeners = new Set<
 		(plugins: readonly PluginManifest[]) => void
@@ -156,7 +159,12 @@ export const createPluginManager = ({
 		owners.clear();
 		providers.clear();
 		connectors.clear();
+		kbContributors.clear();
 		for (const plugin of currentManifests()) {
+			const { kbExtractors, kbOcrEngines, kbSources } = plugin.contributes;
+			for (const { id } of [...kbExtractors, ...kbOcrEngines, ...kbSources]) {
+				kbContributors.set(id, plugin);
+			}
 			for (const command of plugin.contributes.commands) {
 				if (runsInBackend(command)) owners.set(command.id, plugin);
 			}
@@ -239,6 +247,9 @@ export const createPluginManager = ({
 						.map(({ id }) => id),
 					providers: plugin.contributes.providers.map(({ id }) => id),
 					connectors: plugin.contributes.connectors.map(({ id }) => id),
+					kbExtractors: plugin.contributes.kbExtractors.map(({ id }) => id),
+					kbOcrEngines: plugin.contributes.kbOcrEngines.map(({ id }) => id),
+					kbSources: plugin.contributes.kbSources.map(({ id }) => id),
 				});
 				const entry = loaded.get(plugin.id);
 				if (entry !== undefined) {
@@ -487,6 +498,16 @@ export const createPluginManager = ({
 		return owner;
 	};
 
+	// The plugin that contributes a knowledge base extractor, OCR engine or
+	// source, activated.
+	const contributing = async (id: string) => {
+		const owner = kbContributors.get(id);
+		if (owner === undefined) {
+			throw new Error(`No plugin contributes ${id} to the knowledge base`);
+		}
+		await activate(owner);
+	};
+
 	activateStartup();
 
 	return {
@@ -683,6 +704,24 @@ export const createPluginManager = ({
 				...(await run(join(folderOf(owner.id), owner.agent), args, env)),
 				...meta,
 			};
+		},
+		// Reads a file with a plugin's extractor, its bytes in base64.
+		async kbExtract(extractor: string, name: string, base64: string) {
+			await contributing(extractor);
+			return host.client().request("kb.extract", { extractor, name, base64 });
+		},
+		// Reads a scanned page, a PNG in base64, with a plugin's OCR engine.
+		async kbOcr(engine: string, png: string) {
+			await contributing(engine);
+			return host.client().request("kb.ocr", { engine, png });
+		},
+		async kbFetch(source: string, cursor: string | null) {
+			await contributing(source);
+			return host.client().request("kb.source.fetch", { source, cursor });
+		},
+		// Tells a plugin that watches the knowledge base what happened.
+		kbEvent(plugin: string, event: KbPluginEvent) {
+			return host.client().request("kb.event", { plugin, event });
 		},
 		async runCommand(command: string) {
 			const owner = owners.get(command);

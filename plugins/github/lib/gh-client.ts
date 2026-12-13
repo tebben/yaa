@@ -18,9 +18,11 @@ import {
 	ghLabelArgs,
 	ghRepoArg,
 	ghReviewPayload,
+	ghUpdatedSince,
 	parseGhAuthStatus,
 	parseGhIssueCounts,
 	parseGhIssueDetail,
+	parseGhIssueDetails,
 	parseGhIssueList,
 	parseGhLabels,
 	parseGhLogins,
@@ -432,6 +434,24 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 		}),
 		"issues.get": async ({ repo, key }) => ({
 			issue: await getIssue(target(repo), key),
+		}),
+		"issues.changed": async ({ repo, since, limit }) => ({
+			issues: parseGhIssueDetails(
+				await runGh([
+					"issue",
+					"list",
+					"-R",
+					ghRepoArg(target(repo)),
+					"--state",
+					"all",
+					"--limit",
+					String(limit),
+					"--search",
+					ghUpdatedSince(since),
+					"--json",
+					ISSUE_DETAIL_FIELDS,
+				]),
+			),
 		}),
 		"issues.list": async ({ repo, state, query, label, assignee, author }) => {
 			const args = [

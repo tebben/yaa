@@ -1,11 +1,10 @@
 import { basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import {
-	type Activity,
-	AGENT_ENGINE,
-	type DocumentKind,
-	type Job,
-	type SpaceSettings,
+import type {
+	Activity,
+	DocumentKind,
+	Job,
+	SpaceSettings,
 } from "@yaa/contracts/kb";
 import { inTransaction } from "@yaa/core/storage";
 import * as z from "zod";
@@ -47,18 +46,32 @@ const jobRow = z.object({
 const nextRow = z.object({
 	document: z.number(),
 	stage: z.enum(STAGES),
-	kind: z.string(),
 	hash: z.string(),
-	title: z.string(),
+	file_name: z.string().nullable(),
 });
 
 const decoder = new TextDecoder();
 
+// Reads a file of a format plugins read, by the extension of its name.
+export type ExtractFile = (
+	name: string,
+	bytes: Uint8Array,
+) => Promise<Extracted>;
+
 const extract = async (
 	kind: DocumentKind,
 	bytes: Uint8Array,
+	fileName: string | null,
+	extractFile: ExtractFile,
 ): Promise<Extracted & { note: string }> => {
 	switch (kind) {
+		case "file": {
+			if (fileName === null) throw new Error("The document has no file name");
+			const found = await extractFile(fileName, bytes);
+			return { ...found, note: `${found.blocks.length} blocks` };
+		}
+		case "issue":
+		case "request":
 		case "markdown": {
 			const found = extractMarkdown(decoder.decode(bytes));
 			return { ...found, note: `${found.blocks.length} blocks` };
@@ -96,21 +109,14 @@ const extract = async (
 };
 
 // A space's settings, the tags dismissed there, and the engines they name:
-// a model that is downloaded, or the agent where the space allows agents.
+// a model that is downloaded, a plugin's OCR engine, or the agent where the
+// space allows agents; and, when nothing reads its scans, why they wait.
 export type Engines = {
 	settings: SpaceSettings;
 	dismissed: string[];
 	reader: PageReader | undefined;
 	describer: Describer | undefined;
-};
-
-// Why a space's scans wait, when nothing reads them.
-const waitingFor = (choice: string) => {
-	if (choice === "off") return "while OCR is off for this space";
-	if (choice === AGENT_ENGINE) {
-		return "for an agent, which this local-only space does not allow";
-	}
-	return "for an OCR model";
+	waitingFor: string;
 };
 
 export type Pipeline = {
@@ -134,8 +140,10 @@ export const createPipeline = ({
 	documents,
 	semantic,
 	engines,
+	extractFile,
 	now,
 	onChange,
+	onDone,
 }: {
 	db: DatabaseSync;
 	blobs: Blobs;
@@ -144,8 +152,11 @@ export const createPipeline = ({
 	semantic(): Semantic | undefined;
 	// What processes a space's documents, by its settings.
 	engines(space: string): Engines;
+	extractFile: ExtractFile;
 	now: () => number;
 	onChange(): void;
+	// A document went through every stage and is ready.
+	onDone(document: number): void;
 }): Pipeline => {
 	let running: Promise<void> | undefined;
 	// A run was asked for while one ran: it looks again before it ends.
@@ -162,6 +173,7 @@ export const createPipeline = ({
 		const next = STAGES[STAGES.indexOf(stage) + 1];
 		if (next === undefined) {
 			db.prepare("DELETE FROM jobs WHERE document = ?").run(document);
+			onDone(document);
 		} else {
 			db.prepare(
 				"UPDATE jobs SET stage = ?, state = 'queued', error = NULL, at = ? WHERE document = ?",
@@ -211,8 +223,8 @@ export const createPipeline = ({
 	): Promise<string> => {
 		const pages = documents.ocrPages(document);
 		if (pages.length === 0) return "no pages to read";
-		const { settings, reader: engine } = engines(space);
-		const waiting = `${pages.length} ${pages.length === 1 ? "page waits" : "pages wait"} ${waitingFor(settings.ocr)}`;
+		const { reader: engine, waitingFor } = engines(space);
+		const waiting = `${pages.length} ${pages.length === 1 ? "page waits" : "pages wait"} ${waitingFor}`;
 		if (engine === undefined) return waiting;
 		const bytes = blobs.read(hash);
 		for (const page of pages) {
@@ -273,7 +285,12 @@ export const createPipeline = ({
 		const { kind, space } = documents.require(job.document);
 		switch (job.stage) {
 			case "extract": {
-				const found = await extract(kind, blobs.read(job.hash));
+				const found = await extract(
+					kind,
+					blobs.read(job.hash),
+					job.file_name,
+					extractFile,
+				);
 				documents.setExtracted(job.document, found, found.blocks);
 				return found.note;
 			}
@@ -318,7 +335,7 @@ export const createPipeline = ({
 	const step = async (): Promise<boolean> => {
 		const raw = db
 			.prepare(
-				`SELECT j.document, j.stage, d.kind, d.hash, d.title FROM jobs j
+				`SELECT j.document, j.stage, d.hash, d.file_name FROM jobs j
 				JOIN documents d ON d.id = j.document
 				WHERE j.state != 'failed' ORDER BY j.at, j.document LIMIT 1`,
 			)

@@ -187,6 +187,10 @@ describe("resolveSinglePlugin and manifestChanges", () => {
 	});
 });
 
+const unavailable = () => {
+	throw new Error("No knowledge base here");
+};
+
 const supervisorHandlers = {
 	"secrets.status": () => ({ available: false, backend: "none" }),
 	"secrets.get": () => ({ value: null }),
@@ -203,6 +207,14 @@ const supervisorHandlers = {
 	"host.run": () => ({ code: 0, stdout: "", stderr: "" }),
 	"host.read": () => ({ base64: null }),
 	"host.readDir": () => ({ entries: [] }),
+	"kb.spaces": () => ({ spaces: [] }),
+	"kb.search": unavailable,
+	"kb.document": unavailable,
+	"kb.ingest": unavailable,
+	"kb.remember": unavailable,
+	"kb.forget": unavailable,
+	"kb.requestAccess": unavailable,
+	"kb.watch": () => ({}),
 };
 
 describe("createPluginHostSupervisor.restart", () => {

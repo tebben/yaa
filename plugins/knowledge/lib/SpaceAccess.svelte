@@ -5,8 +5,9 @@ import { Switch } from "@yaa/ui";
 import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 
-// Who reads a space: whether agents may at all, then for Work a switch per
-// project whose agents may; for the others, what their privacy says.
+// Who reads a space: whether agents may at all, then for Work and plugins'
+// spaces a switch per project whose agents may; for the others, what their
+// privacy says.
 let { knowledge, space }: { knowledge: Knowledge; space: Space } = $props();
 </script>
 

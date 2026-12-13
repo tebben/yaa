@@ -464,6 +464,20 @@ export const parseGlabIssueDetail = (
 export const parseGlabIssueList = (stdout: string): IssueSummary[] =>
 	z.array(glabIssueJson).parse(JSON.parse(stdout)).map(parseGlabIssueSummary);
 
+// The issues a REST list returns, each read with `parseGlabIssueDetail`
+// once its notes are.
+export const parseGlabIssueItems = (stdout: string): unknown[] =>
+	z.array(z.unknown()).parse(JSON.parse(stdout));
+
+// The REST query for issues changed at or after a time, the least recently
+// changed first.
+export const glabChangedQuery = (since: number | null, limit: number) =>
+	`/issues?scope=all&order_by=updated_at&sort=asc&per_page=${limit}${
+		since === null
+			? ""
+			: `&updated_after=${encodeURIComponent(new Date(since).toISOString())}`
+	}`;
+
 const glabStatsJson = z.object({
 	statistics: z.object({
 		counts: z.object({

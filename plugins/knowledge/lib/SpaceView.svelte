@@ -15,12 +15,14 @@ import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import Page from "./Page.svelte";
 import PasteForm from "./PasteForm.svelte";
+import SourcePicker from "./SourcePicker.svelte";
 import SpaceAccess from "./SpaceAccess.svelte";
-import SpaceFolders from "./SpaceFolders.svelte";
+import SpacePlugins from "./SpacePlugins.svelte";
 import SpaceProcessing from "./SpaceProcessing.svelte";
+import SpaceSources from "./SpaceSources.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
-// A space: who reads it, the folders that feed it, what processes its
+// A space: who reads it, the sources that feed it, what processes its
 // documents and its documents, with ways to add more. Files dropped anywhere on it are added to it.
 let {
 	knowledge,
@@ -64,6 +66,7 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 				label="Keep a folder in sync"
 				onclick={() => void knowledge.addFolder(space, "watch")}
 			/>
+			<SourcePicker {knowledge} {space} />
 			<IconButton
 				icon={ClipboardPaste}
 				label="Paste text as a document"
@@ -88,8 +91,9 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 		{/if}
 		{#if info !== undefined}
 			<SpaceAccess {knowledge} space={info} />
+			<SpacePlugins {knowledge} space={info} />
 		{/if}
-		<SpaceFolders {knowledge} {space} />
+		<SpaceSources {knowledge} {space} />
 		{#if info !== undefined}
 			{#key info.id}
 				<SpaceProcessing {knowledge} space={info} />
@@ -98,7 +102,7 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 		<FilterBar
 			facets={knowledge.facets}
 			filters={knowledge.spaceFilters}
-			sourceName={knowledge.sourceName}
+			sources={knowledge.sources}
 		/>
 		<Group title="Documents" detail={knowledge.total.toLocaleString("en")}>
 			{#if scroller}

@@ -30,6 +30,25 @@
 				"category": "App",
 				"icon": "icon.svg"
 			}
+		],
+		"kbSpaces": [
+			{
+				"name": "notes",
+				"title": "Hello notes"
+			}
+		],
+		"kbExtractors": [
+			{
+				"id": "hello.csv",
+				"title": "CSV tables",
+				"extensions": [".csv"]
+			}
+		],
+		"kbSources": [
+			{
+				"id": "hello.tips",
+				"title": "Hello tips"
+			}
 		]
 	}
 }

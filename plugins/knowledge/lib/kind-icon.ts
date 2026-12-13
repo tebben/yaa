@@ -1,7 +1,10 @@
 import {
+	CircleDot,
+	File,
 	FileCode,
 	FileImage,
 	FileText,
+	GitPullRequest,
 	Globe,
 	NotebookText,
 } from "@lucide/svelte";
@@ -15,4 +18,7 @@ export const kindIcon = (kind: DocumentKind) =>
 		html: Globe,
 		pdf: FileText,
 		image: FileImage,
+		file: File,
+		issue: CircleDot,
+		request: GitPullRequest,
 	})[kind];

@@ -476,6 +476,16 @@ export const parseGhIssueDetail = (raw: unknown): IssueDetail => {
 export const parseGhIssueList = (stdout: string): IssueSummary[] =>
 	z.array(ghIssueJson).parse(JSON.parse(stdout)).map(parseGhIssueSummary);
 
+// `gh issue list` with the detail fields, comments included.
+export const parseGhIssueDetails = (stdout: string): IssueDetail[] =>
+	z.array(z.unknown()).parse(JSON.parse(stdout)).map(parseGhIssueDetail);
+
+// GitHub search's qualifier for issues changed at or after a time.
+export const ghUpdatedSince = (since: number | null): string =>
+	since === null
+		? "sort:updated-asc"
+		: `sort:updated-asc updated:>=${new Date(since).toISOString().replace(/\.\d{3}Z$/, "Z")}`;
+
 const ghIssueCountsResponse = z.object({
 	data: z.object({
 		repository: z

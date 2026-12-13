@@ -1,5 +1,10 @@
 import type { DatabaseSync } from "node:sqlite";
 import {
+	type AccessRequest,
+	accessRequest,
+	type KbRights,
+	kbRights,
+	pluginPrincipal,
 	type Space,
 	type SpacePatch,
 	type SpacePrivacy,
@@ -58,6 +63,17 @@ const readDismissed = (db: DatabaseSync, id: string): string[] =>
 			).dismissed,
 		),
 	);
+
+const grantRow = z.object({
+	space: z.string(),
+	rights: z.enum(["read", "write", "propose"]),
+});
+const granteeRow = z.object({
+	principal: z.string(),
+	rights: grantRow.shape.rights,
+});
+
+export type Grant = z.infer<typeof grantRow>;
 
 export type SpaceSpec = Pick<Space, "id" | "kind" | "name" | "privacy">;
 
@@ -127,34 +143,100 @@ export const createSpaces = (db: DatabaseSync) => ({
 			upsert.run(space.id, space.kind, space.name, space.privacy);
 		}
 	},
-	// The spaces a principal, such as "project:<id>" for a project's agents,
-	// was granted beyond its own.
-	granted(principal: string): string[] {
-		return db
-			.prepare("SELECT space FROM grants WHERE principal = ? ORDER BY space")
-			.all(principal)
-			.map((raw) => z.object({ space: z.string() }).parse(raw).space);
-	},
-	// Who was granted the space.
-	grantees(space: string): string[] {
+	// The spaces a principal, "project:<id>" for a project's agents or
+	// "plugin:<id>", was granted beyond its own, with its rights there.
+	granted(principal: string): Grant[] {
 		return db
 			.prepare(
-				"SELECT principal FROM grants WHERE space = ? ORDER BY principal",
+				"SELECT space, rights FROM grants WHERE principal = ? ORDER BY space",
+			)
+			.all(principal)
+			.map((raw) => grantRow.parse(raw));
+	},
+	// Who was granted the space, with what rights.
+	grantees(space: string): { principal: string; rights: Grant["rights"] }[] {
+		return db
+			.prepare(
+				"SELECT principal, rights FROM grants WHERE space = ? ORDER BY principal",
 			)
 			.all(space)
-			.map((raw) => z.object({ principal: z.string() }).parse(raw).principal);
+			.map((raw) => granteeRow.parse(raw));
 	},
-	grant(principal: string, space: string, granted: boolean) {
-		if (granted) {
-			db.prepare(
-				"INSERT OR IGNORE INTO grants (principal, space, rights) VALUES (?, ?, 'propose')",
-			).run(principal, space);
-		} else {
+	// Grants the space, or takes it away with `rights` undefined; a
+	// project's agents propose.
+	grant(principal: string, space: string, rights: Grant["rights"] | undefined) {
+		if (rights === undefined) {
 			db.prepare("DELETE FROM grants WHERE principal = ? AND space = ?").run(
 				principal,
 				space,
 			);
+			return;
 		}
+		db.prepare(
+			`INSERT INTO grants (principal, space, rights) VALUES (?, ?, ?)
+			ON CONFLICT (principal, space) DO UPDATE SET rights = excluded.rights`,
+		).run(principal, space, rights);
+	},
+	// What plugins asked to use, newest first.
+	accessRequests(): AccessRequest[] {
+		return db
+			.prepare(
+				"SELECT plugin, space, rights, reason, state, at FROM access_requests ORDER BY at DESC",
+			)
+			.all()
+			.map((raw) => accessRequest.parse(raw));
+	},
+	accessRequest(plugin: string, space: string): AccessRequest | undefined {
+		const raw = db
+			.prepare(
+				"SELECT plugin, space, rights, reason, state, at FROM access_requests WHERE plugin = ? AND space = ?",
+			)
+			.get(plugin, space);
+		return raw === undefined ? undefined : accessRequest.parse(raw);
+	},
+	// A plugin's ask waits for the user, unless it was refused: then it
+	// stays refused.
+	askAccess(
+		plugin: string,
+		space: string,
+		rights: KbRights,
+		reason: string,
+		at: number,
+	) {
+		db.prepare(
+			`INSERT INTO access_requests (plugin, space, rights, reason, state, at)
+			VALUES (?, ?, ?, ?, 'waiting', ?)
+			ON CONFLICT (plugin, space) DO UPDATE SET rights = excluded.rights,
+			reason = excluded.reason, at = excluded.at
+			WHERE access_requests.state = 'waiting'`,
+		).run(plugin, space, rights, reason, at);
+	},
+	// Allowing grants what was asked and drops the ask; refusing keeps it,
+	// refused.
+	answerAccess(plugin: string, space: string, allow: boolean): KbRights {
+		const asked = db
+			.prepare(
+				"SELECT rights FROM access_requests WHERE plugin = ? AND space = ?",
+			)
+			.get(plugin, space);
+		if (asked === undefined) {
+			throw new Error(`Plugin ${plugin} did not ask for ${space}`);
+		}
+		const { rights } = z.object({ rights: kbRights }).parse(asked);
+		if (allow) {
+			db.prepare(
+				`INSERT INTO grants (principal, space, rights) VALUES (?, ?, ?)
+				ON CONFLICT (principal, space) DO UPDATE SET rights = excluded.rights`,
+			).run(pluginPrincipal(plugin), space, rights);
+			db.prepare(
+				"DELETE FROM access_requests WHERE plugin = ? AND space = ?",
+			).run(plugin, space);
+		} else {
+			db.prepare(
+				"UPDATE access_requests SET state = 'refused' WHERE plugin = ? AND space = ?",
+			).run(plugin, space);
+		}
+		return rights;
 	},
 	has: (id: string) =>
 		db.prepare("SELECT 1 FROM spaces WHERE id = ?").get(id) !== undefined,

@@ -1,21 +1,27 @@
 import * as z from "zod";
 import {
+	accessRequest,
 	activity,
 	documentChunk,
 	documentContent,
 	documentFilter,
 	documentPatch,
+	extractedFile,
 	facets,
 	facetValue,
 	factInput,
 	factStatus,
 	kbChange,
+	kbContributions,
 	kbDocument,
 	fact as kbFact,
+	kbRights,
 	kbSource,
 	modelState,
 	searchQuery,
 	searchResult,
+	sourcePage,
+	sourceTarget,
 	space,
 	spaceKind,
 	spacePatch,
@@ -41,10 +47,14 @@ export const kbRequests = {
 		params: z.object({}),
 		result: z.object({ spaces: z.array(space) }),
 	},
-	// The projects whose agents may read a space beyond their own.
+	// The projects whose agents may read a space beyond their own, and the
+	// plugins the user let use it.
 	"kb.grants": {
 		params: z.object({ space: z.string() }),
-		result: z.object({ projects: z.array(z.string()) }),
+		result: z.object({
+			projects: z.array(z.string()),
+			plugins: z.array(z.object({ plugin: z.string(), rights: kbRights })),
+		}),
 	},
 	"kb.grant": {
 		params: z.object({
@@ -54,6 +64,28 @@ export const kbRequests = {
 		}),
 		result: done,
 	},
+	// Takes a plugin's access to a space away.
+	"kb.grant.revoke": {
+		params: z.object({ space: z.string(), plugin: z.string() }),
+		result: done,
+	},
+	// What plugins asked to use, waiting for the user's answer or refused.
+	"kb.access.requests": {
+		params: z.object({}),
+		result: z.object({ requests: z.array(accessRequest) }),
+	},
+	// Allowing grants what was asked; refusing keeps the ask, so it is not
+	// asked again.
+	"kb.access.answer": {
+		params: z.object({
+			plugin: z.string(),
+			space: z.string(),
+			allow: z.boolean(),
+		}),
+		result: done,
+	},
+	// The extractors, OCR engines and sources plugins contribute.
+	"kb.contributions": { params: z.object({}), result: kbContributions },
 	// Changes what reads a space's scans and summarises its documents, or
 	// its tag vocabulary.
 	"kb.space.update": {
@@ -149,10 +181,14 @@ export const kbRequests = {
 		params: z.object({}),
 		result: z.object({ sources: z.array(kbSource) }),
 	},
-	// A folder: Once ingests what is in it now; Watch also what is added or
-	// changed later.
+	// Once ingests what is there now; Watch also what is added or changed
+	// later.
 	"kb.source.add": {
-		params: z.object({ path: z.string(), space: z.string(), mode: syncMode }),
+		params: sourceTarget.extend({
+			name: z.string().min(1),
+			space: z.string(),
+			mode: syncMode,
+		}),
 		result: z.object({ source: kbSource }),
 	},
 	// Its documents stay.
@@ -193,30 +229,63 @@ export const spaceSpec = z.object({
 export const kbProtocol = defineProtocol({
 	requests: {
 		...kbRequests,
-		// Opens the KB in `dir`, first of all, and makes sure these spaces exist.
+		// Opens the KB in `dir`, first of all, and makes sure these spaces
+		// exist.
 		"kb.open": {
 			params: z.object({
 				dir: z.string(),
 				spaces: z.array(spaceSpec),
 				// sqlite-vec's loadable extension.
 				vecExtension: z.string(),
+				contributions: kbContributions,
 			}),
 			result: done,
 		},
+		// The plugins changed: what they contribute now.
+		"kb.contributions.set": { params: kbContributions, result: done },
 		// Makes sure these spaces exist, as projects come.
 		"kb.spaces.ensure": {
 			params: z.object({ spaces: z.array(spaceSpec) }),
 			result: done,
 		},
-		// A fact an agent proposes; it waits in the inbox.
-		"kb.fact.propose": {
-			params: z.object({ fact: factInput, author: z.string() }),
+		// A fact an agent proposes, which waits in the inbox, or a plugin
+		// writes, which is active.
+		"kb.fact.add": {
+			params: z.object({
+				fact: factInput,
+				author: z.string(),
+				status: factStatus,
+			}),
 			result: z.object({ fact: kbFact }),
 		},
-		// The spaces a project's agents were granted beyond its own.
+		// The spaces a principal, "project:<id>" or "plugin:<id>", was granted
+		// beyond its own, with its rights there: "propose" for a project's
+		// agents.
 		"kb.granted": {
-			params: z.object({ project: z.string() }),
-			result: z.object({ spaces: z.array(z.string()) }),
+			params: z.object({ principal: z.string() }),
+			result: z.object({
+				grants: z.array(
+					z.object({
+						space: z.string(),
+						rights: z.enum(["read", "write", "propose"]),
+					}),
+				),
+			}),
+		},
+		// A plugin asks to use spaces: those granted already are, those it
+		// asks for anew wait for the user, and those the user refused stay so.
+		"kb.access.request": {
+			params: z.object({
+				plugin: z.string(),
+				spaces: z.array(z.string()),
+				rights: kbRights,
+				reason: z.string(),
+			}),
+			result: z.object({
+				granted: z.array(z.string()),
+				waiting: z.array(z.string()),
+				refused: z.array(z.string()),
+			}),
 		},
 		// Active facts in these spaces that apply to the project.
 		"kb.facts.pinned": {
@@ -224,16 +293,65 @@ export const kbProtocol = defineProtocol({
 			result: z.object({ facts: z.array(kbFact) }),
 		},
 	},
-	events: { ...kbEvents, log: logRecord },
+	events: {
+		...kbEvents,
+		log: logRecord,
+		// A document finished ingest, and is ready.
+		"kb.document.ingested": z.object({
+			document: z.number().int(),
+			space: z.string(),
+			title: z.string(),
+			source: z.number().int().nullable(),
+		}),
+		"kb.source.synced": z.object({
+			source: z.number().int(),
+			space: z.string(),
+			queued: z.number().int(),
+		}),
+		// The user answered a plugin's ask for access.
+		"kb.access.answered": z.object({
+			plugin: z.string(),
+			space: z.string(),
+			rights: kbRights,
+			granted: z.boolean(),
+		}),
+	},
 });
 
 export type KbProtocol = typeof kbProtocol;
 
 // Requests from the KB process to core: the user's agent reads a space's
 // scans and summarises its documents through core's one-shot, which core
-// runs only for a space that allows agents.
+// runs only for a space that allows agents; plugins' extractors and OCR
+// engines read files and pages; and sources other than folders give their
+// items.
 export const kbCoreProtocol = defineProtocol({
 	requests: {
+		"kb.plugin.extract": {
+			params: z.object({
+				extractor: z.string(),
+				name: z.string(),
+				base64: z.string(),
+			}),
+			result: extractedFile,
+		},
+		// A page as a PNG in base64; its text as Markdown. Core refuses an
+		// engine that does not run on this machine for a local-only space.
+		"kb.plugin.ocr": {
+			params: z.object({
+				engine: z.string(),
+				space: z.string(),
+				png: z.string(),
+			}),
+			result: z.object({ markdown: z.string() }),
+		},
+		"kb.source.fetch": {
+			params: z.object({
+				target: sourceTarget,
+				cursor: z.string().nullable(),
+			}),
+			result: sourcePage,
+		},
 		"kb.agent.complete": {
 			params: z.object({
 				space: z.string(),
@@ -257,8 +375,17 @@ export const kbChannels = (port: Port): { kb: Port; core: Port } => {
 };
 
 // What core adds for the Knowledge section: the system's pickers, which only
-// main can show, before ingesting what was picked.
-export const kbPickRequests = {
+// main can show, before ingesting what was picked, and the sources other
+// than folders that a space can follow.
+export const kbAppRequests = {
+	// A project's issues and change requests, through its connectors, and
+	// the sources plugins contribute.
+	"kb.source.options": {
+		params: z.object({ space: z.string() }),
+		result: z.object({
+			options: z.array(sourceTarget.extend({ name: z.string() })),
+		}),
+	},
 	"kb.pickFiles": {
 		params: z.object({ space: z.string() }),
 		result: z.object({ documents: z.array(z.number().int()) }),
@@ -273,7 +400,7 @@ export const kbPickRequests = {
 // The part of core's protocol the Knowledge section speaks, which the plugin
 // API's `kb` namespace exposes.
 export const kbUserProtocol = defineProtocol({
-	requests: { ...kbRequests, ...kbPickRequests },
+	requests: { ...kbRequests, ...kbAppRequests },
 	events: kbEvents,
 });
 

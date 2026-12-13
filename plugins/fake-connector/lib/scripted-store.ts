@@ -12,6 +12,7 @@ import type {
 	SourceControlProtocol,
 } from "@yaa/contracts/source-control";
 import { ConnectorError } from "@yaa/plugin-api";
+import { changedSince } from "./changed.ts";
 import { matchesWords } from "./similar.ts";
 
 type StoredRequest = Omit<ChangeRequest, "checks"> & {
@@ -558,6 +559,9 @@ export const createScriptedStore = (
 			return { key: trimmed };
 		},
 		"issues.get": ({ key }) => ({ issue: findIssue(key) }),
+		"issues.changed": ({ since, limit }) => ({
+			issues: changedSince(issues.values(), since, limit),
+		}),
 		"issues.list": ({ state, query, label, assignee, author }) => {
 			const all = [...issues.values()];
 			const needle = query?.trim().toLowerCase() ?? "";

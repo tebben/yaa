@@ -21,7 +21,12 @@ const label = $derived(
 
 <Select
 	value={purpose === "ocr" ? space.settings.ocr : space.settings.summary}
-	options={engineOptions(knowledge.models, purpose, space.privacy === "agents")}
+	options={engineOptions(
+		knowledge.models,
+		purpose,
+		space.privacy === "agents",
+		knowledge.contributions.ocrEngines,
+	)}
 	{label}
 	onchange={(choice) =>
 		void knowledge.updateSpace(

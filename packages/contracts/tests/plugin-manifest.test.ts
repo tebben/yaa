@@ -45,8 +45,47 @@ describe("plugin manifest schema", () => {
 				scenes: [],
 				providers: [],
 				connectors: [],
+				kbSpaces: [],
+				kbExtractors: [],
+				kbOcrEngines: [],
+				kbSources: [],
 			},
 		});
+	});
+
+	it("takes knowledge base spaces, extractors, OCR engines and sources, each the plugin's own", () => {
+		const parsed = pluginManifest.safeParse({
+			id: "wiki",
+			version: "1.0.0",
+			contributes: {
+				kbSpaces: [{ name: "pages", title: "Wiki pages" }],
+				kbExtractors: [
+					{ id: "wiki.docx", title: "Word", extensions: [".docx"] },
+				],
+				kbOcrEngines: [{ id: "other.ocr", title: "OCR", local: true }],
+				kbSources: [{ id: "wiki.pages", title: "Wiki" }],
+			},
+		});
+		expect(parsed.success).toBe(false);
+		expect(parsed.error?.issues.map((issue) => issue.path)).toEqual([
+			["contributes", "kbOcrEngines", 0, "id"],
+		]);
+		expect(
+			pluginManifest.parse({
+				id: "wiki",
+				version: "1.0.0",
+				contributes: { kbSpaces: [{ name: "pages", title: "Wiki pages" }] },
+			}).contributes.kbSpaces,
+		).toEqual([{ name: "pages", title: "Wiki pages", privacy: "local" }]);
+		expect(
+			pluginManifest.safeParse({
+				id: "wiki",
+				version: "1.0.0",
+				contributes: {
+					kbExtractors: [{ id: "wiki.x", title: "X", extensions: ["docx"] }],
+				},
+			}).success,
+		).toBe(false);
 	});
 
 	it("puts a panel in a worktree's grid unless it says otherwise, and keeps what needs a worktree out of a project's", () => {

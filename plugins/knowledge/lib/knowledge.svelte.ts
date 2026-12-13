@@ -1,5 +1,6 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type {
+	AccessRequest,
 	Activity,
 	DocumentContent,
 	DocumentPatch,
@@ -7,16 +8,18 @@ import type {
 	FacetValue,
 	Fact,
 	FactInput,
+	KbContributions,
 	KbDocument,
+	KbRights,
 	KbSource,
 	ModelState,
 	SearchResult,
 	Space,
 	SpacePatch,
+	SyncMode,
 } from "@yaa/contracts/kb";
 import type { Project } from "@yaa/contracts/projects";
 import type { SectionContext } from "@yaa/plugin-api/ui";
-import { lastPart } from "../format.ts";
 import { createFilters } from "./filters.svelte.ts";
 
 // Where the section is: a drawer entry, or a document opened from one.
@@ -41,6 +44,18 @@ const DOCUMENT_PAGE = 200;
 const DOCUMENT_RELOAD = 1000;
 
 const NO_FACETS: Facets = { kinds: [], languages: [], tags: [], sources: [] };
+const NO_CONTRIBUTIONS: KbContributions = {
+	extractors: [],
+	ocrEngines: [],
+	sources: [],
+};
+
+// A source a space can follow besides a folder, as core offers it.
+export type SourceOption = {
+	kind: KbSource["kind"];
+	ref: string;
+	name: string;
+};
 
 // The Knowledge section's state (docs/spec/16-knowledge-base.md, Knowledge
 // section): what the drawer lists, the open place and what it shows. It
@@ -60,6 +75,9 @@ export const createKnowledge = (section: SectionContext) => {
 	let documents = $state<KbDocument[]>([]);
 	let total = $state(0);
 	let grants = $state<string[]>([]);
+	let pluginGrants = $state<{ plugin: string; rights: KbRights }[]>([]);
+	let access = $state<AccessRequest[]>([]);
+	let contributions = $state<KbContributions>(NO_CONTRIBUTIONS);
 	let open = $state<DocumentContent | undefined>(undefined);
 	let problem = $state<string | undefined>(undefined);
 	// The fact open in the facts view: one of them, a new one, or none.
@@ -99,7 +117,14 @@ export const createKnowledge = (section: SectionContext) => {
 		});
 	const loadModels = () =>
 		attempt(async () => {
-			models = (await kb.request("kb.models", {})).models;
+			[models, contributions] = await Promise.all([
+				kb.request("kb.models", {}).then((found) => found.models),
+				kb.request("kb.contributions", {}),
+			]);
+		});
+	const loadAccess = () =>
+		attempt(async () => {
+			access = (await kb.request("kb.access.requests", {})).requests;
 		});
 	const loadPlace = () =>
 		attempt(async () => {
@@ -122,6 +147,7 @@ export const createKnowledge = (section: SectionContext) => {
 				documents = listed.documents;
 				total = listed.total;
 				grants = granted.projects;
+				pluginGrants = granted.plugins;
 				facets = found;
 				suggestions = suggested.tags;
 			} else if (place.kind === "search") {
@@ -186,6 +212,10 @@ export const createKnowledge = (section: SectionContext) => {
 		}
 		if (what === "jobs") void loadActivity();
 		if (what === "models") void loadModels();
+		if (what === "access") {
+			void loadAccess();
+			void loadPlace();
+		}
 		if (what === "documents") {
 			void loadSpaces();
 			void loadPlace();
@@ -199,6 +229,7 @@ export const createKnowledge = (section: SectionContext) => {
 	void loadFacts();
 	void loadActivity();
 	void loadModels();
+	void loadAccess();
 
 	const spaceName = (id: string) =>
 		spaces.find((space) => space.id === id)?.name ?? id;
@@ -257,6 +288,23 @@ export const createKnowledge = (section: SectionContext) => {
 		get inbox() {
 			return facts.filter((fact) => fact.status === "proposed");
 		},
+		// Plugins' asks for spaces, waiting for an answer or refused.
+		get access() {
+			return access;
+		},
+		get waitingAccess() {
+			return access.filter((ask) => ask.state === "waiting");
+		},
+		// What waits for the user in the inbox.
+		get inboxCount() {
+			return (
+				facts.filter((fact) => fact.status === "proposed").length +
+				access.filter((ask) => ask.state === "waiting").length
+			);
+		},
+		get contributions() {
+			return contributions;
+		},
 		get activity() {
 			return activity;
 		},
@@ -300,6 +348,9 @@ export const createKnowledge = (section: SectionContext) => {
 		get grants() {
 			return grants;
 		},
+		get pluginGrants() {
+			return pluginGrants;
+		},
 		get open() {
 			return open;
 		},
@@ -322,11 +373,6 @@ export const createKnowledge = (section: SectionContext) => {
 			(at.kind !== "space" ||
 				(place.kind === "space" && place.space === at.space)),
 		spaceName,
-		// A folder source by its folder's own name.
-		sourceName: (id: number) => {
-			const found = sources.find((source) => source.id === id);
-			return found === undefined ? `folder ${id}` : lastPart(found.path);
-		},
 		// The spaces as a choice offers them.
 		get spaceOptions() {
 			return spaces.map((space) => ({ value: space.id, label: space.name }));
@@ -392,6 +438,11 @@ export const createKnowledge = (section: SectionContext) => {
 			attempt(() => kb.request("kb.pickFiles", { space })),
 		addFolder: (space: string, mode: "once" | "watch") =>
 			attempt(() => kb.request("kb.pickFolder", { space, mode })),
+		// What a space can follow besides folders.
+		sourceOptions: async (space: string): Promise<SourceOption[]> =>
+			(await kb.request("kb.source.options", { space })).options,
+		follow: (space: string, option: SourceOption, mode: SyncMode) =>
+			attempt(() => kb.request("kb.source.add", { ...option, space, mode })),
 		removeSource: (id: number) =>
 			attempt(() => kb.request("kb.source.remove", { id })),
 		syncSource: (id: number) =>
@@ -412,6 +463,13 @@ export const createKnowledge = (section: SectionContext) => {
 				await kb.request("kb.grant", { space, project, granted });
 				await loadPlace();
 			}),
+		revoke: (space: string, plugin: string) =>
+			attempt(async () => {
+				await kb.request("kb.grant.revoke", { space, plugin });
+				await loadPlace();
+			}),
+		answerAccess: (plugin: string, space: string, allow: boolean) =>
+			attempt(() => kb.request("kb.access.answer", { plugin, space, allow })),
 		// Files dropped on the section, read here since a page has no paths.
 		drop: (space: string, files: readonly File[]) =>
 			attempt(async () => {

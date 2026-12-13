@@ -3,7 +3,7 @@ import { agentEvents, agentRequests } from "./agent-protocol.ts";
 import { annotationEvents, annotationRequests } from "./annotations.ts";
 import { connectorEvents, connectorRequests } from "./connector-protocol.ts";
 import { gitEvents, gitRequests } from "./git-protocol.ts";
-import { kbEvents, kbPickRequests, kbRequests } from "./kb-protocol.ts";
+import { kbAppRequests, kbEvents, kbRequests } from "./kb-protocol.ts";
 import { keybindingsState } from "./keybindings.ts";
 import { defineProtocol } from "./lib/define.ts";
 import { logLevel, numberedLogRecord } from "./log.ts";
@@ -38,7 +38,7 @@ export const coreProtocol = defineProtocol({
 		...updateRequests,
 		...usageRequests,
 		...kbRequests,
-		...kbPickRequests,
+		...kbAppRequests,
 		...connectorRequests,
 		...newIssueRequests,
 		...notificationRequests,

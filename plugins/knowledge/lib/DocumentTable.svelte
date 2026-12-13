@@ -1,7 +1,7 @@
 <script lang="ts">
 import { CircleX, LoaderCircle } from "@lucide/svelte";
 import { VirtualRows } from "@yaa/ui/scroll";
-import { homePath, lastPart, shortDate } from "../format.ts";
+import { homePath, originName, shortDate } from "../format.ts";
 import { kindIcon } from "./kind-icon.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import { loadOnSight } from "./load-on-sight.svelte.ts";
@@ -44,9 +44,7 @@ let {
 						? undefined
 						: homePath(document.sourceUri)}
 				>
-					{document.sourceUri === null
-						? "pasted"
-						: lastPart(document.sourceUri)}
+					{originName(document)}
 				</span>
 				<span class="date"
 					>{shortDate(document.date ?? document.addedAt, Date.now())}</span

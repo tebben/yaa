@@ -4,6 +4,18 @@ import {
 	connectorReport,
 	keyringStatus,
 } from "./connectors.ts";
+import {
+	documentContent,
+	extractedFile,
+	fact,
+	factInput,
+	kbPluginEvent,
+	kbRights,
+	pluginSpace,
+	searchQuery,
+	searchResult,
+	sourcePage,
+} from "./kb.ts";
 import { defineProtocol } from "./lib/define.ts";
 import type { Port } from "./lib/port.ts";
 import { splitPort } from "./lib/split-port.ts";
@@ -41,6 +53,9 @@ export const pluginHostProtocol = defineProtocol({
 				commands: z.array(z.string()),
 				providers: z.array(z.string()),
 				connectors: z.array(z.string()).default([]),
+				kbExtractors: z.array(z.string()).default([]),
+				kbOcrEngines: z.array(z.string()).default([]),
+				kbSources: z.array(z.string()).default([]),
 			}),
 			result: z.object({}),
 		},
@@ -133,6 +148,31 @@ export const pluginHostProtocol = defineProtocol({
 			}),
 			result: connectorCallResult,
 		},
+		// A file read by a plugin's knowledge base extractor, its bytes in
+		// base64.
+		"kb.extract": {
+			params: z.object({
+				extractor: z.string(),
+				name: z.string(),
+				base64: z.string(),
+			}),
+			result: extractedFile,
+		},
+		// A scanned page, a PNG in base64, read by a plugin's OCR engine.
+		"kb.ocr": {
+			params: z.object({ engine: z.string(), png: z.string() }),
+			result: z.object({ markdown: z.string() }),
+		},
+		// The items of a plugin's knowledge base source from the cursor on.
+		"kb.source.fetch": {
+			params: z.object({ source: z.string(), cursor: z.string().nullable() }),
+			result: sourcePage,
+		},
+		// What a plugin that watches the knowledge base hears.
+		"kb.event": {
+			params: z.object({ plugin: pluginId, event: kbPluginEvent }),
+			result: z.object({}),
+		},
 		// A request from a plugin's UI to what its backend serves. The
 		// plugin's own protocol types `params` and `result`.
 		"plugin.call": {
@@ -193,6 +233,77 @@ export const pluginCoreProtocol = defineProtocol({
 				params: z.unknown(),
 			}),
 			result: connectorCallResult,
+		},
+		// The knowledge base within the plugin's grant
+		// (docs/spec/16-knowledge-base.md, Agents and plugins): the spaces it
+		// owns, and those the user let it use.
+		"kb.spaces": {
+			params: z.object({ plugin: pluginId }),
+			result: z.object({ spaces: z.array(pluginSpace) }),
+		},
+		// Searches the spaces it may read, or those of them it names.
+		"kb.search": {
+			params: z.object({ plugin: pluginId, query: searchQuery }),
+			result: searchResult,
+		},
+		"kb.document": {
+			params: z.object({ plugin: pluginId, id: z.number().int() }),
+			result: documentContent,
+		},
+		// Text as a Markdown document, or a file in base64, into a space it
+		// may write.
+		"kb.ingest": {
+			params: z.object({
+				plugin: pluginId,
+				space: z.string(),
+				item: z.discriminatedUnion("type", [
+					z.object({
+						type: z.literal("markdown"),
+						title: z.string().min(1),
+						text: z.string().min(1),
+					}),
+					z.object({
+						type: z.literal("file"),
+						name: z.string().min(1),
+						base64: z.string(),
+					}),
+				]),
+			}),
+			result: z.object({ document: z.number().int() }),
+		},
+		// An active fact, in a space it may write.
+		"kb.remember": {
+			params: z.object({ plugin: pluginId, fact: factInput }),
+			result: z.object({ fact }),
+		},
+		"kb.forget": {
+			params: z.object({
+				plugin: pluginId,
+				what: z.discriminatedUnion("type", [
+					z.object({ type: z.literal("document"), id: z.number().int() }),
+					z.object({ type: z.literal("fact"), id: z.number().int() }),
+				]),
+			}),
+			result: z.object({}),
+		},
+		// Asks the user, once, to let the plugin use spaces it does not own.
+		"kb.requestAccess": {
+			params: z.object({
+				plugin: pluginId,
+				spaces: z.array(z.string()).min(1),
+				rights: kbRights,
+				reason: z.string().min(1),
+			}),
+			result: z.object({
+				granted: z.array(z.string()),
+				waiting: z.array(z.string()),
+				refused: z.array(z.string()),
+			}),
+		},
+		// Whether the plugin hears the knowledge base's events.
+		"kb.watch": {
+			params: z.object({ plugin: pluginId, watching: z.boolean() }),
+			result: z.object({}),
 		},
 		// What a plugin asks of the SSH host of a listed project, where a
 		// provider's agent runs (docs/decisions/0119-ssh-projects.md): the path

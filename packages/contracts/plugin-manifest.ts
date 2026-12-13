@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { connectorCategory } from "./connectors.ts";
+import { spacePrivacy } from "./kb.ts";
 import { keybinding, leaderSequence } from "./keybindings.ts";
 import { permissionModeMapping } from "./permission-modes.ts";
 import { providerCapability } from "./providers.ts";
@@ -258,6 +259,39 @@ const pluginSettings = z.strictObject({
 		.min(1),
 });
 
+// A space the plugin owns in the knowledge base, `plugin:<id>/<name>`, which
+// it may write (docs/spec/16-knowledge-base.md, Spaces and grants).
+const pluginKbSpace = z.strictObject({
+	name: z
+		.string()
+		.regex(/^[a-z][a-z0-9-]*$/, "Expected lower-case letters, digits and -"),
+	title: z.string().min(1),
+	privacy: spacePrivacy.default("local"),
+});
+
+// Reads files with these extensions into the knowledge base.
+const pluginKbExtractor = z.strictObject({
+	id: z.string(),
+	title: z.string().min(1),
+	extensions: z
+		.array(z.string().regex(/^\.[a-z0-9]+$/, "Expected .ext, lower case"))
+		.min(1),
+});
+
+// Reads scanned pages; `local` says it runs on this machine, so a local-only
+// space may pick it.
+const pluginKbOcrEngine = z.strictObject({
+	id: z.string(),
+	title: z.string().min(1),
+	local: z.boolean(),
+});
+
+// Gives a space items to ingest, such as a wiki's pages.
+const pluginKbSource = z.strictObject({
+	id: z.string(),
+	title: z.string().min(1),
+});
+
 // Running a contributed command activates the plugin anyway; onStartup
 // activates it when core starts.
 const activationEvent = z.enum(["onStartup"]);
@@ -274,6 +308,10 @@ const contributions = z.strictObject({
 	scenes: z.array(pluginScene).default([]),
 	providers: z.array(pluginProvider).default([]),
 	connectors: z.array(pluginConnector).default([]),
+	kbSpaces: z.array(pluginKbSpace).default([]),
+	kbExtractors: z.array(pluginKbExtractor).default([]),
+	kbOcrEngines: z.array(pluginKbOcrEngine).default([]),
+	kbSources: z.array(pluginKbSource).default([]),
 	settings: pluginSettings.exactOptional(),
 });
 
@@ -459,6 +497,31 @@ export const pluginManifest = z
 				}
 			},
 		);
+		const spaceNames = new Set<string>();
+		manifest.contributes.kbSpaces.forEach(({ name }, index) => {
+			if (spaceNames.has(name)) {
+				issue(
+					["contributes", "kbSpaces", index, "name"],
+					`Space ${name} is listed twice`,
+				);
+			}
+			spaceNames.add(name);
+		});
+		for (const field of [
+			"kbExtractors",
+			"kbOcrEngines",
+			"kbSources",
+		] as const) {
+			const ids = new Set<string>();
+			manifest.contributes[field].forEach(({ id }, index) => {
+				const path = ["contributes", field, index, "id"];
+				if (!ownId(manifest.id, id)) {
+					issue(path, `Expected ${manifest.id} or ${manifest.id}.<name>`);
+				}
+				if (ids.has(id)) issue(path, `${id} is listed twice`);
+				ids.add(id);
+			});
+		}
 		const settingKeys = new Set<string>();
 		manifest.contributes.settings?.groups.forEach(({ settings }, group) => {
 			for (const [key, spec] of Object.entries(settings)) {

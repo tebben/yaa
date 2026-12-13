@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { DocumentContent } from "@yaa/contracts/kb";
-import { count, homePath, languageName, lastPart } from "../format.ts";
+import { count, homePath, languageName, originName } from "../format.ts";
 
 // What enrichment found about a document, and where it came from.
 let { content }: { content: DocumentContent } = $props();
@@ -17,14 +17,14 @@ const document = $derived(content.document);
 		<dt>Language</dt>
 		<dd>{languageName(document.language)}</dd>
 	{/if}
-	<dt>File</dt>
+	<dt>From</dt>
 	<dd
 		class="mono"
 		title={document.sourceUri === null
 			? undefined
 			: homePath(document.sourceUri)}
 	>
-		{document.sourceUri === null ? "pasted" : lastPart(document.sourceUri)}
+		{originName(document)}
 	</dd>
 	{#if document.author !== null}
 		<dt>Author</dt>

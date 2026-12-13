@@ -113,6 +113,7 @@ export const activate: PluginBackend["activate"] = ({
 		handlers: {
 			"issues.resolveId": wrap(jira["issues.resolveId"]),
 			"issues.get": wrap(jira["issues.get"]),
+			"issues.changed": wrap(jira["issues.changed"]),
 			"issues.createFields": wrap(jira["issues.createFields"]),
 			"issues.create": wrap(jira["issues.create"]),
 			"issues.search": wrap(jira["issues.search"]),
@@ -143,6 +144,7 @@ export const activate: PluginBackend["activate"] = ({
 			"sc.replyToThread": wrap(store["sc.replyToThread"]),
 			"issues.resolveId": wrap(store["issues.resolveId"]),
 			"issues.get": wrap(store["issues.get"]),
+			"issues.changed": wrap(store["issues.changed"]),
 			"issues.createFields": wrap(store["issues.createFields"]),
 			"issues.create": wrap(store["issues.create"]),
 			"issues.search": wrap(store["issues.search"]),

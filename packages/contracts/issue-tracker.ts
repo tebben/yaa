@@ -166,6 +166,21 @@ export const issueTrackerProtocol = defineProtocol({
 			}),
 			result: z.object({ issue: issueDetail }),
 		},
+		// The issues that changed at or after `since` (all when null), with
+		// their comments, the least recently changed first, at most `limit`:
+		// what the knowledge base keeps of a project's issues
+		// (docs/spec/16-knowledge-base.md, Sources). `project` holds the
+		// project's answers to the tracker's `projectFields`, such as Jira's
+		// project keys.
+		"issues.changed": {
+			params: z.object({
+				repo: repoTarget.optional(),
+				since: z.number().nullable(),
+				limit: z.number().int().min(1).max(100).default(25),
+				project: z.record(z.string(), z.string()).default({}),
+			}),
+			result: z.object({ issues: z.array(issueDetail) }),
+		},
 	},
 	events: {},
 });

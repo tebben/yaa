@@ -36,6 +36,7 @@ A tracker's panels are its own plugin's: Jira's and GitHub's issues differ too m
 | `createFields(scope)` | what the New issue form asks for this tracker: its labels, its assignees, whether the repository is public, and for Jira the fields of the chosen Jira project and issue type (see New issue) |
 | `create(draft)` | create an issue from a title, a markdown body, labels, an assignee and the tracker's own fields; returns the new issue |
 | `search(query)` | at most 10 open issues matching the text, newest first |
+| `changed(since)` | for the knowledge base (`16-knowledge-base.md`, Sources): up to 25 issues, open or closed, changed after a time (all from the start when none is given), least recently changed first, each with its description and comments, within the project's scope (for Jira, its keys, parent or JQL) |
 
 ### Issue on a worktree
 

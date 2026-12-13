@@ -1,26 +1,38 @@
+import { basename } from "node:path";
 import type { CoreProtocol } from "@yaa/contracts/core-protocol";
-import type { kbPickRequests, kbRequests } from "@yaa/contracts/kb-protocol";
+import type { kbAppRequests, kbRequests } from "@yaa/contracts/kb-protocol";
 import type { PickTarget } from "@yaa/contracts/process-control";
 import type { Handlers } from "@yaa/contracts/server";
+import type { KbSources } from "./kb-sources.ts";
 import type { Knowledge } from "./knowledge.ts";
 
 type KbHandlers = Pick<
 	Handlers<CoreProtocol>,
-	keyof typeof kbRequests | keyof typeof kbPickRequests
+	keyof typeof kbRequests | keyof typeof kbAppRequests
 >;
 
 // The Knowledge section's requests: the user may do anything, so core
 // passes them on to the KB process unchanged, after the system's picker for
-// the two that pick.
+// the two that pick; core says what sources other than folders a space can
+// follow.
 export const createKbRequests = (
 	knowledge: Knowledge,
 	pick: (target: PickTarget) => Promise<string[]>,
+	sources: Pick<KbSources, "options">,
 ): KbHandlers => {
 	const kb = () => knowledge.client();
 	return {
 		"kb.spaces": (params) => kb().request("kb.spaces", params),
 		"kb.grants": (params) => kb().request("kb.grants", params),
 		"kb.grant": (params) => kb().request("kb.grant", params),
+		"kb.grant.revoke": (params) => kb().request("kb.grant.revoke", params),
+		"kb.access.requests": (params) =>
+			kb().request("kb.access.requests", params),
+		"kb.access.answer": (params) => kb().request("kb.access.answer", params),
+		"kb.contributions": (params) => kb().request("kb.contributions", params),
+		"kb.source.options": async ({ space }) => ({
+			options: await sources.options(space),
+		}),
 		"kb.space.update": (params) => kb().request("kb.space.update", params),
 		"kb.facets": (params) => kb().request("kb.facets", params),
 		"kb.suggestions": (params) => kb().request("kb.suggestions", params),
@@ -49,7 +61,13 @@ export const createKbRequests = (
 		"kb.pickFolder": async ({ space, mode }) => {
 			const [path] = await pick("folder");
 			if (path === undefined) return { source: null };
-			return kb().request("kb.source.add", { path, space, mode });
+			return kb().request("kb.source.add", {
+				kind: "folder",
+				ref: path,
+				name: basename(path),
+				space,
+				mode,
+			});
 		},
 		"kb.facts": (params) => kb().request("kb.facts", params),
 		"kb.fact.save": (params) => kb().request("kb.fact.save", params),

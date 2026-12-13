@@ -5,12 +5,13 @@
 	"type": "module",
 	"exports": {
 		"./main": "./main.ts",
+		"./csv": "./csv.ts",
 		"./ui": "./ui.ts",
 		"./plugin.json": "./plugin.json"
 	},
 	"scripts": {
 		"build": "yaa-plugin-build .",
-		"test": "vitest run --passWithNoTests"
+		"test": "vitest run"
 	},
 	"dependencies": {
 		"@yaa/plugin-api": "workspace:*",

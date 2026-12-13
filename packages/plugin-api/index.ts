@@ -11,6 +11,18 @@ import {
 	hostsAuthStatus,
 	type KeyringStatus,
 } from "@yaa/contracts/connectors";
+import type {
+	DocumentContent,
+	ExtractedFileInput,
+	Fact,
+	FactInput,
+	KbPluginEvent,
+	KbRights,
+	PluginSpace,
+	SearchQuery,
+	SearchResult,
+	SourcePageInput,
+} from "@yaa/contracts/kb";
 import type { Logger } from "@yaa/contracts/log";
 import type {
 	Disposable,
@@ -47,10 +59,20 @@ export type {
 	DiscoveredItem,
 	Discovery,
 	Disposable,
+	DocumentContent,
+	ExtractedFileInput,
+	Fact,
+	FactInput,
+	KbPluginEvent,
+	KbRights,
 	KeyringStatus,
+	PluginSpace,
 	Quota,
 	QuotaWindow,
 	RequestUsage,
+	SearchQuery,
+	SearchResult,
+	SourcePageInput,
 	SwitchedOff,
 };
 export { ConnectorError, hostsAuthStatus };
@@ -132,6 +154,70 @@ export type Connector<P extends ProtocolDefinition = ProtocolDefinition> = {
 	handlers: Handlers<P>;
 };
 
+// Reads a file of a format the knowledge base does not, by an extension the
+// manifest's `kbExtractors` entry lists.
+export type KnowledgeExtractor = {
+	extract(file: {
+		name: string;
+		bytes: Uint8Array;
+	}): Promise<ExtractedFileInput>;
+};
+
+// Reads a scanned page, a PNG, and returns its text as Markdown.
+export type KnowledgeOcrEngine = {
+	read(png: Uint8Array): Promise<string>;
+};
+
+// Gives a space items to ingest. `cursor` is what the last page returned,
+// null the first time; a sync asks again while `more` is true. An item
+// whose content did not change since the last sync costs nothing.
+export type KnowledgeSource = {
+	fetch(cursor: string | null): Promise<SourcePageInput>;
+};
+
+// What the user answered so far when a plugin asked for spaces.
+export type KnowledgeAccess = {
+	granted: string[];
+	waiting: string[];
+	refused: string[];
+};
+
+// The knowledge base within the plugin's grant
+// (docs/spec/16-knowledge-base.md, Agents and plugins): the spaces its
+// manifest's `kbSpaces` declares, which it may write, and those the user
+// let it use. Calls outside the grant reject.
+export type PluginKnowledgeBase = {
+	spaces(): Promise<PluginSpace[]>;
+	// Searches the spaces it may read, or those of them `query.spaces` names.
+	search(query: SearchQuery): Promise<SearchResult>;
+	get(document: number): Promise<DocumentContent>;
+	// Markdown text, or a file read by its extension; the document's id.
+	ingest(
+		space: string,
+		item:
+			| { type: "markdown"; title: string; text: string }
+			| { type: "file"; name: string; bytes: Uint8Array },
+	): Promise<number>;
+	// An active fact in a space it may write.
+	remember(fact: FactInput): Promise<Fact>;
+	forget(what: { type: "document" | "fact"; id: number }): Promise<void>;
+	// Asks the user, once, to let it use spaces it does not own. Those it
+	// was granted come back at once; the user's answer to the rest comes as
+	// a `kb.access` event.
+	requestAccess(request: {
+		spaces: string[];
+		rights: KbRights;
+		reason: string;
+	}): Promise<KnowledgeAccess>;
+	// Hears what happens in the spaces it may read.
+	watch(listener: (event: KbPluginEvent) => void): Disposable;
+	// Registers what the manifest contributes: `kbExtractors`,
+	// `kbOcrEngines` and `kbSources`.
+	registerExtractor(id: string, extractor: KnowledgeExtractor): Disposable;
+	registerOcrEngine(id: string, engine: KnowledgeOcrEngine): Disposable;
+	registerSource(id: string, source: KnowledgeSource): Disposable;
+};
+
 export type ProgramOptions = {
 	cwd?: string | undefined;
 	env?: Readonly<Record<string, string>> | undefined;
@@ -183,6 +269,7 @@ export type PluginContext = {
 		set(key: string, value: string): Promise<void>;
 		delete(key: string): Promise<void>;
 	};
+	readonly kb: PluginKnowledgeBase;
 	// App-wide JSON storage persisted in SQLite, scoped to this plugin.
 	readonly storage: {
 		get(key: string): Promise<unknown>;

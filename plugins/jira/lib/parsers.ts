@@ -81,6 +81,20 @@ export const buildJql = ({
 		: `${clauses.join(" AND ")} ORDER BY updated DESC`;
 };
 
+// The query for the scope's tickets changed in the last `minutes` (all
+// when null), the least recently changed first. Jira reads a relative time
+// in no time zone.
+export const changedJql = (
+	scope: Parameters<typeof buildJql>[0],
+	minutes: number | null,
+): string | undefined => {
+	const jql = buildJql(scope);
+	if (jql === undefined) return undefined;
+	const condition = jql.replace(/\s+ORDER\s+BY\s[\s\S]*$/i, "");
+	const since = minutes === null ? "" : ` AND updated >= "-${minutes}m"`;
+	return `(${condition})${since} ORDER BY updated ASC`;
+};
+
 export const plainTextToAdf = (text: string) => {
 	const paragraphs = text
 		.split(/\n{2,}/)

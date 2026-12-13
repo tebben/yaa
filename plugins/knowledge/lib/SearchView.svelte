@@ -67,7 +67,7 @@ const detail = $derived(
 		<FilterBar
 			facets={knowledge.facets}
 			filters={knowledge.searchFilters}
-			sourceName={knowledge.sourceName}
+			sources={knowledge.sources}
 		/>
 	</div>
 	<div class="results" data-results>

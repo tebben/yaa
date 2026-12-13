@@ -42,8 +42,10 @@ import { createWorktreeWatches } from "./files/worktree-watches.ts";
 import { createGeneratedText } from "./generate/generated-text.ts";
 import { createGitRequests } from "./git/git-requests.ts";
 import { createGitService } from "./git/git-service.ts";
+import { createKbSources } from "./kb/kb-sources.ts";
 import { kbTools } from "./kb/kb-tools.ts";
-import { createKnowledge } from "./kb/knowledge.ts";
+import { contributionsOf, createKnowledge } from "./kb/knowledge.ts";
+import { createPluginKb } from "./kb/plugin-kb.ts";
 import { openLogFile } from "./log/log-file.ts";
 import { createRecentLogs } from "./log/recent-logs.ts";
 import {
@@ -515,10 +517,41 @@ export const startCore = ({
 				})),
 			);
 		},
+		plugins: () => plugins.plugins,
+		extract: (extractor, name, base64) =>
+			plugins.kbExtract(extractor, name, base64),
+		ocr: (engine, png) => plugins.kbOcr(engine, png),
+		fetch: (target, cursor) => kbSources.fetch(target, cursor),
 		// Sent only once a client asked for the KB, when `server` exists.
 		onChange: (change) => server.emit("kb.changed", change),
+		onIngested: (event) =>
+			pluginKb
+				.ingested(event)
+				.catch((error: unknown) =>
+					log.error("telling plugins of a document failed", errorData(error)),
+				),
+		onSynced: (event) =>
+			pluginKb
+				.synced(event)
+				.catch((error: unknown) =>
+					log.error("telling plugins of a sync failed", errorData(error)),
+				),
+		onAccessAnswered: (event) =>
+			pluginKb
+				.accessAnswered(event)
+				.catch((error: unknown) =>
+					log.error(
+						"telling a plugin the user's answer failed",
+						errorData(error),
+					),
+				),
 	});
 	projects.onChange(knowledge.projectsChanged);
+	const pluginKb = createPluginKb({
+		knowledge,
+		manifests: () => plugins.plugins,
+		send: (plugin, event) => plugins.kbEvent(plugin, event),
+	});
 	worktrees.onChange(dropGone);
 	// There from the first start, so that it can be watched.
 	mkdirSync(userPluginsDir, { recursive: true });
@@ -564,6 +597,7 @@ export const startCore = ({
 			},
 			"connector.call": ({ connector, method, params }) =>
 				connectors.rawCall(connector, method, params),
+			...pluginKb.handlers,
 			...createHostRequests((host) => {
 				if (!projects.list().some((project) => project.ssh?.host === host)) {
 					throw new Error(`No project is on ${host}`);
@@ -572,12 +606,14 @@ export const startCore = ({
 			}),
 		},
 		onLost: () => {
+			pluginKb.reset();
 			server.emit("plugins.reset", {});
 			providerStatuses.refreshAll();
 		},
 	});
 	process.on("exit", plugins.shutdown);
 	plugins.onManifestsChanged(providerStatuses.refreshAll);
+	plugins.onManifestsChanged(knowledge.pluginsChanged);
 	machines.onChange((host) =>
 		providerStatuses.hostChanged(
 			host,
@@ -658,6 +694,12 @@ export const startCore = ({
 		},
 	});
 	process.on("exit", connectors.shutdown);
+	const kbSources = createKbSources({
+		connectors,
+		projects: () => projects.list(),
+		contributions: () => contributionsOf(plugins.plugins),
+		fetchPlugin: (source, cursor) => plugins.kbFetch(source, cursor),
+	});
 	const providerTitle = (provider: string) =>
 		plugins.plugins
 			.flatMap((plugin) => plugin.contributes.providers)
@@ -884,6 +926,7 @@ export const startCore = ({
 	worktrees.onChange(notifier.update);
 	const server = createCoreServer({
 		knowledge,
+		kbSources,
 		notifier,
 		artifacts,
 		updates,

@@ -20,6 +20,7 @@ import type { WorktreeWatches } from "./files/worktree-watches.ts";
 import type { GeneratedText } from "./generate/generated-text.ts";
 import type { GitRequestHandlers } from "./git/git-requests.ts";
 import { createKbRequests } from "./kb/kb-requests.ts";
+import type { KbSources } from "./kb/kb-sources.ts";
 import type { Knowledge } from "./kb/knowledge.ts";
 import type { RecentLogs } from "./log/recent-logs.ts";
 import type { IssueDrafts } from "./new-issue/issue-drafts.ts";
@@ -54,6 +55,7 @@ import { createUsageRequests } from "./usage/usage-requests.ts";
 
 export type CoreServerOptions = {
 	knowledge: Knowledge;
+	kbSources: Pick<KbSources, "options">;
 	log: Logger;
 	rendererLog: Logger;
 	recentLogs: RecentLogs;
@@ -101,6 +103,7 @@ export type CoreServerOptions = {
 
 export const createCoreServer = ({
 	knowledge,
+	kbSources,
 	log,
 	rendererLog,
 	settings,
@@ -196,7 +199,7 @@ export const createCoreServer = ({
 			}),
 			...createConnectorRequests(connectors),
 			...createNewIssueRequests(newIssues, generate),
-			...createKbRequests(knowledge, pick),
+			...createKbRequests(knowledge, pick, kbSources),
 			"logs.recent": () => recentLogs.list(),
 			"logs.write": ({ level, message }) => {
 				rendererLog[level](message);

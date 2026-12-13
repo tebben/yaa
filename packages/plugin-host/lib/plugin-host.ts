@@ -7,6 +7,13 @@ import {
 	connectorAuthStatus,
 } from "@yaa/contracts/connectors";
 import { errorMessage } from "@yaa/contracts/errors";
+import {
+	type ExtractedFile,
+	extractedFile,
+	type KbPluginEvent,
+	type SourcePage,
+	sourcePage,
+} from "@yaa/contracts/kb";
 import { createLogger, errorData } from "@yaa/contracts/log";
 import {
 	pluginCoreProtocol,
@@ -33,6 +40,9 @@ import type {
 	CommandHandler,
 	Connector,
 	Disposable,
+	KnowledgeExtractor,
+	KnowledgeOcrEngine,
+	KnowledgeSource,
 	PluginContext,
 	ProviderMachine,
 } from "@yaa/plugin-api";
@@ -94,6 +104,18 @@ export const startPluginHost = (port: Port) => {
 	const services = new Map<string, Service>();
 	const providers = new Map<string, AgentProvider>();
 	const connectors = new Map<string, RegisteredConnector>();
+	const extractors = new Map<string, KnowledgeExtractor>();
+	const ocrEngines = new Map<string, KnowledgeOcrEngine>();
+	const kbSources = new Map<string, KnowledgeSource>();
+	// By plugin: what hears the knowledge base's events.
+	const kbListeners = new Map<string, Set<(event: KbPluginEvent) => void>>();
+	const registeredAs = <T>(kind: string, into: Map<string, T>, id: string) => {
+		const found = into.get(id);
+		if (found === undefined) {
+			throw new Error(`No ${kind} is registered as ${id}`);
+		}
+		return found;
+	};
 	const provider = (id: string) => {
 		const found = providers.get(id);
 		if (found === undefined) {
@@ -278,6 +300,39 @@ export const startPluginHost = (port: Port) => {
 					};
 				}
 			},
+			"kb.extract": async ({
+				extractor,
+				name,
+				base64,
+			}): Promise<ExtractedFile> =>
+				extractedFile.parse(
+					await registeredAs("extractor", extractors, extractor).extract({
+						name,
+						bytes: Buffer.from(base64, "base64"),
+					}),
+				),
+			"kb.ocr": async ({ engine, png }) => ({
+				markdown: await registeredAs("OCR engine", ocrEngines, engine).read(
+					Buffer.from(png, "base64"),
+				),
+			}),
+			"kb.source.fetch": async ({ source, cursor }): Promise<SourcePage> =>
+				sourcePage.parse(
+					await registeredAs("source", kbSources, source).fetch(cursor),
+				),
+			"kb.event": ({ plugin, event }) => {
+				for (const listener of kbListeners.get(plugin) ?? []) {
+					try {
+						listener(event);
+					} catch (error) {
+						log.error(
+							`plugin ${plugin} failed on a knowledge base event`,
+							errorData(error),
+						);
+					}
+				}
+				return {};
+			},
 			"plugin.call": async ({ id, method, params }) => {
 				const service = services.get(id);
 				if (service === undefined) {
@@ -324,6 +379,9 @@ export const startPluginHost = (port: Port) => {
 			commands: string[];
 			providers: string[];
 			connectors: string[];
+			kbExtractors: string[];
+			kbOcrEngines: string[];
+			kbSources: string[];
 		},
 		registered: Set<Disposable>,
 	): PluginContext => {
@@ -376,6 +434,85 @@ export const startPluginHost = (port: Port) => {
 					if (!parsed.success) throw parsed.error;
 					return parsed.data;
 				},
+			},
+			kb: {
+				spaces: async () =>
+					(await coreClient.request("kb.spaces", { plugin: id })).spaces,
+				search: (query) =>
+					coreClient.request("kb.search", { plugin: id, query }),
+				get: (document) =>
+					coreClient.request("kb.document", { plugin: id, id: document }),
+				async ingest(space, item) {
+					const { document } = await coreClient.request("kb.ingest", {
+						plugin: id,
+						space,
+						item:
+							item.type === "markdown"
+								? item
+								: {
+										type: "file",
+										name: item.name,
+										base64: Buffer.from(item.bytes).toString("base64"),
+									},
+					});
+					return document;
+				},
+				remember: async (input) =>
+					(await coreClient.request("kb.remember", { plugin: id, fact: input }))
+						.fact,
+				async forget(what) {
+					await coreClient.request("kb.forget", { plugin: id, what });
+				},
+				requestAccess: (request) =>
+					coreClient.request("kb.requestAccess", { plugin: id, ...request }),
+				watch(listener) {
+					const listeners = kbListeners.get(id) ?? new Set();
+					kbListeners.set(id, listeners);
+					listeners.add(listener);
+					if (listeners.size === 1) {
+						coreClient
+							.request("kb.watch", { plugin: id, watching: true })
+							.catch((error: unknown) =>
+								log.error(
+									"watching the knowledge base failed",
+									errorData(error),
+								),
+							);
+					}
+					return track(registered, {
+						dispose() {
+							listeners.delete(listener);
+							if (listeners.size > 0) return;
+							kbListeners.delete(id);
+							coreClient
+								.request("kb.watch", { plugin: id, watching: false })
+								.catch((error: unknown) =>
+									log.error(
+										"no longer watching the knowledge base failed",
+										errorData(error),
+									),
+								);
+						},
+					});
+				},
+				registerExtractor: registrar(
+					id,
+					declared.kbExtractors,
+					extractors,
+					registered,
+				),
+				registerOcrEngine: registrar(
+					id,
+					declared.kbOcrEngines,
+					ocrEngines,
+					registered,
+				),
+				registerSource: registrar(
+					id,
+					declared.kbSources,
+					kbSources,
+					registered,
+				),
 			},
 			secrets: {
 				status: () => coreClient.request("secrets.status", {}),

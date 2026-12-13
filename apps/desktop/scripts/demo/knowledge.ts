@@ -27,8 +27,18 @@ export const seedKnowledge = async (
 		agent: {
 			complete: () => Promise.reject(new Error("No agent while seeding")),
 		},
-		spaces: spacesFor(projects),
+		plugins: {
+			extract: () => Promise.reject(new Error("No plugins while seeding")),
+			ocr: () => Promise.reject(new Error("No plugins while seeding")),
+		},
+		contributions: { extractors: [], ocrEngines: [], sources: [] },
+		fetch: () => Promise.reject(new Error("No connectors while seeding")),
+		// Plugins' spaces come once core opens the KB with their manifests.
+		spaces: spacesFor(projects, []),
 		onChange: () => undefined,
+		onIngested: () => undefined,
+		onSynced: () => undefined,
+		onAccessAnswered: () => undefined,
 		onError: (message, error) => {
 			throw new Error(message, { cause: error });
 		},
@@ -41,11 +51,12 @@ export const seedKnowledge = async (
 			),
 		);
 		await kb.addSource(
-			join(first.path, "docs"),
+			{ kind: "folder", ref: join(first.path, "docs") },
+			"docs",
 			`project:${first.id}`,
 			"watch",
 		);
-		kb.grant(`project:${first.id}`, "work", true);
+		kb.grant(`project:${first.id}`, "work", "propose");
 		kb.saveFact(undefined, {
 			space: "work",
 			title: "Production deploys go through the release pipeline",
@@ -57,7 +68,7 @@ export const seedKnowledge = async (
 			title: "Company cloud: EU regions only",
 			body: "Customer data stays in eu-west-1 and eu-central-1.",
 		});
-		kb.proposeFact(
+		kb.addFact(
 			{
 				space: `project:${first.id}`,
 				title: "The lexer knows three kinds of token",
@@ -65,6 +76,7 @@ export const seedKnowledge = async (
 				appliesTo: { projects: [first.id], paths: [], keywords: [] },
 			},
 			`agent in ${first.name}/main`,
+			"proposed",
 		);
 		await kb.idle();
 	} finally {

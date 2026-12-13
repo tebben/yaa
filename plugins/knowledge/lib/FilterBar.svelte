@@ -1,20 +1,21 @@
 <script lang="ts">
-import { Folder, X } from "@lucide/svelte";
-import type { Facets } from "@yaa/contracts/kb";
+import { X } from "@lucide/svelte";
+import type { Facets, KbSource } from "@yaa/contracts/kb";
 import { kindName, languageName, SINCE, sinceName } from "../format.ts";
 import Chip from "./Chip.svelte";
 import type { Filters } from "./filters.svelte.ts";
+import { sourceIcon } from "./source-icon.ts";
 
-// Chips that narrow documents by date, kind, language, tag and folder,
+// Chips that narrow documents by date, kind, language, tag and source,
 // offering the values the documents have, each with how many have it.
 let {
 	facets,
 	filters,
-	sourceName,
+	sources,
 }: {
 	facets: Facets;
 	filters: Filters;
-	sourceName: (id: number) => string;
+	sources: readonly KbSource[];
 } = $props();
 
 const picked = $derived(filters.selection);
@@ -61,13 +62,17 @@ const picked = $derived(filters.selection);
 	{#if facets.sources.length > 0}
 		<span class="sep" aria-hidden="true"></span>
 		{#each facets.sources as { value, documents } (value)}
-			<Chip
-				pressed={picked.sources.includes(value)}
-				onclick={() => filters.toggleSource(value)}
-				><Folder size={12} />{sourceName(value)}<span class="n"
-					>{documents}</span
-				></Chip
-			>
+			{@const source = sources.find((s) => s.id === value)}
+			{#if source !== undefined}
+				{@const Icon = sourceIcon(source)}
+				<Chip
+					pressed={picked.sources.includes(value)}
+					onclick={() => filters.toggleSource(value)}
+					><Icon size={12} />{source.name}<span class="n"
+						>{documents}</span
+					></Chip
+				>
+			{/if}
 		{/each}
 	{/if}
 	{#if filters.active}
