@@ -215,6 +215,8 @@ const supervisorHandlers = {
 	"kb.forget": unavailable,
 	"kb.requestAccess": unavailable,
 	"kb.watch": () => ({}),
+	"events.publish": () => ({}),
+	"workflow.step.log": () => ({}),
 };
 
 describe("createPluginHostSupervisor.restart", () => {

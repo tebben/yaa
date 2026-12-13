@@ -1,6 +1,7 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import {
 	behaviourOf,
+	type WorkflowCatalog,
 	type WorkflowDefinition,
 	type WorkflowStep,
 	workflowDefinition,
@@ -24,7 +25,7 @@ import {
 	setInside,
 	tidy,
 } from "../editing.ts";
-import { STEP_KINDS, STEP_TYPES } from "../step-kinds.ts";
+import { stepKind, stepPicks } from "../step-kinds.ts";
 
 type Problem = { step: string | null; message: string };
 
@@ -39,6 +40,8 @@ export type EditorHost = {
 	projects(): readonly { id: string; name: string }[];
 	// Whether the workflow is armed in any project.
 	armed(entry: WorkflowEntry): boolean;
+	// What the loaded plugins add to workflows.
+	catalog(): WorkflowCatalog;
 	openRun(run: string): void;
 };
 
@@ -168,18 +171,22 @@ export const createEditor = (host: EditorHost, first: WorkflowEntry) => {
 				? `A step after ${after.step}${after.port === "next" ? "" : ` (${after.port})`}`
 				: "A step",
 			items: (query) =>
-				STEP_TYPES.map((type) => ({
-					id: type,
-					label: STEP_KINDS[type].label,
-					detail: STEP_KINDS[type].description,
-				})).filter((item) => matches(item, query)),
+				stepPicks(host.catalog())
+					.map(({ id, kind }) => ({
+						id,
+						label: kind.label,
+						detail: kind.description,
+					}))
+					.filter((item) => matches(item, query)),
 			empty: () => "No step type matches",
 			accept: ({ id }) => {
-				const type = STEP_TYPES.find((one) => one === id);
-				if (type === undefined) return;
+				const pick = stepPicks(host.catalog()).find(
+					(one) => one.id === id,
+				)?.pick;
+				if (pick === undefined) return;
 				let added = "";
 				const done = edit((definition) => {
-					const result = addStep(definition, type, after);
+					const result = addStep(definition, pick, after);
 					added = result.id;
 					return result.definition;
 				});
@@ -199,11 +206,14 @@ export const createEditor = (host: EditorHost, first: WorkflowEntry) => {
 					{ id: "", label: "Nowhere", detail: "The chain ends here" },
 					...Object.entries(definition.steps)
 						.filter(([id]) => id !== from.step)
-						.map(([id, step]) => ({
-							id,
-							label: step.title ?? STEP_KINDS[step.type].label,
-							detail: `${id} · ${STEP_KINDS[step.type].label}`,
-						})),
+						.map(([id, step]) => {
+							const kind = stepKind(step, host.catalog());
+							return {
+								id,
+								label: step.title ?? kind.label,
+								detail: `${id} · ${kind.label}`,
+							};
+						}),
 				].filter((item) => matches(item, query)),
 			empty: () => "No step matches",
 			accept: ({ id }) => {
@@ -420,6 +430,9 @@ export const createEditor = (host: EditorHost, first: WorkflowEntry) => {
 	return {
 		get entry() {
 			return entry;
+		},
+		get catalog() {
+			return host.catalog();
 		},
 		// The file as listed again, after a save or a change on disk. The
 		// working copy follows it unless it holds unsaved changes.

@@ -1,4 +1,4 @@
-import { appEvent, appEventType } from "@yaa/contracts/app-events";
+import { appEvent, appEventType, nameOf } from "@yaa/contracts/app-events";
 import type { Project } from "@yaa/contracts/projects";
 import type { ChangeRequest, CheckStatus } from "@yaa/contracts/source-control";
 import { describe, expect, it, vi } from "vitest";
@@ -44,10 +44,21 @@ const request = (
 });
 
 describe("app events", () => {
-	it("lists every event type", () => {
+	it("lists every event type of core's; a plugin's goes by its name", () => {
 		expect(appEventType.options).toEqual(
-			appEvent.options.map((option) => option.shape.type.value),
+			appEvent.options
+				.map((option) => option.shape.type.value)
+				.filter((type) => type !== "plugin"),
 		);
+		expect(
+			nameOf({
+				type: "plugin",
+				plugin: "hello",
+				name: "hello.greeted",
+				project: null,
+				data: {},
+			}),
+		).toBe("hello.greeted");
 	});
 });
 

@@ -94,10 +94,11 @@ export const createWorkflowsSection = (section: SectionContext) => {
 			placeholder: "Pick a template",
 			items: (query) =>
 				templates
-					.map(({ id, name, description }) => ({
+					.map(({ id, name, plugin }) => ({
 						id,
 						label: name,
-						detail: description,
+						// A palette row's detail is short: where it comes from.
+						detail: plugin === null ? "Built in" : `${plugin} plugin`,
 					}))
 					.filter((item) => matches(item, query)),
 			empty: () => "No template matches",
@@ -155,6 +156,7 @@ export const createWorkflowsSection = (section: SectionContext) => {
 				context: section,
 				projects: () => projects,
 				armed: (one) => triggers.of(one).some(({ armed }) => armed),
+				catalog: () => feed.catalog,
 				openRun,
 			},
 			entry,
@@ -243,7 +245,15 @@ export const createWorkflowsSection = (section: SectionContext) => {
 			if (found !== undefined) place = { kind: "workflow", file: found.file };
 		},
 		openWorktree,
+		// Draws a plugin's view of a step's output.
+		view: section.workflows.view,
 		addTemplate,
+		// Turns an app workflow off in a project, or on again.
+		setOff(workflow: WorkflowEntry, project: string, off: boolean) {
+			void section.workflows
+				.request("workflows.setOff", { project, workflow: workflow.id, off })
+				.catch(feed.fail);
+		},
 		start(project: string) {
 			section.workflows.start(project);
 		},

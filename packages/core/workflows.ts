@@ -2,6 +2,7 @@ export {
 	createWorkflowArmingStore,
 	type WorkflowArmingStore,
 } from "./lib/storage/workflow-arming-store.ts";
+export { createWorkflowOffStore } from "./lib/storage/workflow-off-store.ts";
 export { createWorkflowRunStore } from "./lib/storage/workflow-run-store.ts";
 export { advance } from "./lib/workflows/advance.ts";
 export { createAgentTurns, replyAfter } from "./lib/workflows/agent-turns.ts";

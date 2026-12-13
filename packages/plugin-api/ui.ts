@@ -732,7 +732,30 @@ export type ViewWorkflows = Pick<
 	// one picked, with `item` filled in; only workflows that take it are
 	// listed.
 	start(project: string, item?: WorkflowItem): void;
+	// Draws a plugin's step view (`workflowViews` in its manifest) of a
+	// step's output in the element, any plugin's.
+	view(view: string, shown: WorkflowViewData): Attachment<HTMLElement>;
 };
+
+// The step output a step view shows, with the run it is of.
+export type WorkflowViewData = {
+	readonly run: {
+		readonly id: string;
+		readonly workflow: string;
+		readonly project: string;
+	};
+	readonly step: string;
+	// Null while the step has not run.
+	readonly output: Readonly<Record<string, unknown>> | null;
+};
+
+// What a step view gets (docs/spec/10-workflows.md, Plugins): the output
+// it shows, and the plugin's backend.
+export type WorkflowViewContext = WorkflowViewData & {
+	backend<P extends ProtocolDefinition>(protocol: P): PluginBackendClient<P>;
+};
+
+export type WorkflowViewProps = { view: WorkflowViewContext };
 
 // What every view a plugin draws gets, a section's included. Everything
 // registered through it is disposed when the view closes.
@@ -1127,4 +1150,6 @@ export type PluginUi = {
 	footerItems?: Record<string, Component<FooterItemProps>>;
 	// The same for scenes, keyed by scene id.
 	scenes?: Record<string, Component<SceneProps>>;
+	// The same for workflow step views, keyed by view id.
+	workflowViews?: Record<string, Component<WorkflowViewProps>>;
 };

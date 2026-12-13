@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type { Project } from "@yaa/contracts/projects";
-import type {
-	AgentChoice,
-	OutputField,
-	WorkflowStep,
+import {
+	type AgentChoice,
+	type OutputField,
+	pluginStepSettings,
+	type WorkflowStep,
 } from "@yaa/contracts/workflow";
 import type {
 	AskView,
@@ -12,6 +14,7 @@ import type {
 import { branchName } from "@yaa/contracts/worktree-name";
 import type { AgentTurns } from "./agent-turns.ts";
 import { replyAfter } from "./agent-turns.ts";
+import { outputProblems } from "./output-check.ts";
 import { render } from "./template.ts";
 import type { WorkflowPorts, WorkflowWorktree } from "./workflow-ports.ts";
 
@@ -24,6 +27,8 @@ export type StepResult =
 // What a step runs with (docs/spec/10-workflows.md, Steps).
 export type StepContext = {
 	run: string;
+	// The workflow's id.
+	workflow: string;
 	id: string;
 	project: Project;
 	worktree: WorkflowWorktree | null;
@@ -55,6 +60,8 @@ export type StepContext = {
 
 export type StepRunners = {
 	run(step: WorkflowStep, context: StepContext): Promise<StepResult>;
+	// A log line from the plugin step of the call.
+	pluginLog(call: string, text: string): void;
 };
 
 const text = (template: string, context: StepContext) =>
@@ -675,9 +682,70 @@ export const createStepRunners = (
 		return { output: { status: response.status, ok: response.ok, body } };
 	};
 
+	// The log of each plugin step under way, by call.
+	const pluginCalls = new Map<string, (text: string) => void>();
+
+	// A step of a plugin's step type, run in the plugin host
+	// (docs/spec/10-workflows.md, Plugins): its text settings rendered, and
+	// its output checked against what the plugin declares.
+	const pluginStep = async (
+		context: StepContext,
+		step: Extract<WorkflowStep, { type: "plugin" }>,
+	): Promise<StepResult> => {
+		const type = ports.plugins
+			.catalog()
+			.steps.find(({ id }) => id === step.uses);
+		if (type === undefined) {
+			throw new Error(
+				`No loaded plugin contributes the step type ${step.uses}`,
+			);
+		}
+		const parsed = pluginStepSettings(type).safeParse(step.with);
+		if (!parsed.success) {
+			throw new Error(
+				parsed.error.issues
+					.map(({ path, message }) => `${path.join(".")}: ${message}`)
+					.join("; "),
+			);
+		}
+		const settings = Object.fromEntries(
+			Object.entries(parsed.data).map(([key, value]) => [
+				key,
+				typeof value === "string" ? text(value, context) : value,
+			]),
+		);
+		const call = randomUUID();
+		const cancel = () => ports.plugins.cancel(call);
+		pluginCalls.set(call, context.log);
+		context.signal.addEventListener("abort", cancel, { once: true });
+		try {
+			const { output } = await ports.plugins.run({
+				step: step.uses,
+				call,
+				settings,
+				run: { id: context.run, workflow: context.workflow, step: context.id },
+				project: { id: context.project.id, path: context.project.path },
+				worktree: context.worktree,
+			});
+			const problems = outputProblems(type.outputs, output);
+			if (problems.length > 0) {
+				throw new Error(`${type.title} handed back ${problems.join("; ")}`);
+			}
+			return { output };
+		} finally {
+			pluginCalls.delete(call);
+			context.signal.removeEventListener("abort", cancel);
+		}
+	};
+
 	return {
+		pluginLog(call, line) {
+			pluginCalls.get(call)?.(line.endsWith("\n") ? line : `${line}\n`);
+		},
 		async run(step, context) {
 			switch (step.type) {
+				case "plugin":
+					return pluginStep(context, step);
 				case "worktree.create": {
 					const input = context.input(step.with.from);
 					const kind =

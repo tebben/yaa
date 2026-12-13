@@ -1,4 +1,5 @@
-import type { WorkflowStep } from "@yaa/contracts/workflow";
+import { nameOf } from "@yaa/contracts/app-events";
+import type { AskShow, WorkflowStep } from "@yaa/contracts/workflow";
 import type {
 	RunAction,
 	RunTrigger,
@@ -79,7 +80,7 @@ export const triggerLabel = (run: WorkflowRun): string => {
 		case "schedule":
 			return "Schedule";
 		case "event":
-			return `Event ${run.trigger.event.type}`;
+			return `Event ${nameOf(run.trigger.event)}`;
 		case "workflow":
 			return "Started by another run";
 		case "test":
@@ -439,6 +440,59 @@ export const usageLine = (usage: RunUsage): string => {
 // JSON.
 export const showValue = (value: unknown): string =>
 	typeof value === "string" ? value : JSON.stringify(value, null, 2);
+
+// The latest output of a step in the run; null while it has none.
+export const stepOutput = (
+	run: WorkflowRun,
+	step: string,
+): Record<string, unknown> | null =>
+	run.steps.findLast((one) => one.step === step)?.output ?? null;
+
+// What an Ask shows beside its form (docs/spec/10-workflows.md, Asks): a
+// pointer to the worktree for its changes and chat, a step's output, or a
+// plugin's view of it.
+export type Shown =
+	| { kind: "worktree"; what: string }
+	| { kind: "output"; step: string; title: string; text: string }
+	| {
+			kind: "view";
+			view: string;
+			step: string;
+			output: Record<string, unknown> | null;
+	  };
+
+export const askShown = (
+	run: WorkflowRun,
+	show: readonly AskShow[],
+): Shown[] => {
+	const inWorktree = show.flatMap((one) =>
+		one === "changes" ? ["changes"] : one === "chat" ? ["chat"] : [],
+	);
+	const titleOf = (step: string) =>
+		run.steps.findLast((one) => one.step === step)?.title ??
+		run.definition.steps[step]?.title ??
+		step;
+	return [
+		...(inWorktree.length === 0
+			? []
+			: [{ kind: "worktree" as const, what: inWorktree.join(" and ") }]),
+		...show.flatMap((one): Shown[] => {
+			if (typeof one !== "object") return [];
+			const output = stepOutput(run, one.step);
+			if ("view" in one) {
+				return [{ kind: "view", view: one.view, step: one.step, output }];
+			}
+			return [
+				{
+					kind: "output",
+					step: one.step,
+					title: titleOf(one.step),
+					text: output === null ? "No output yet" : showValue(output),
+				},
+			];
+		}),
+	];
+};
 
 // What the user can do to a run as it stands (docs/spec/10-workflows.md,
 // Stepping in and failures), the main one first.

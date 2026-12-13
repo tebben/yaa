@@ -1,0 +1,27 @@
+{
+	"id": "say-hello",
+	"name": "Say hello",
+	"description": "The hello plugin's example: its Shout step, then an Ask that shows the shout in the plugin's card. Arm it to run each time you say hello.",
+	"inputs": {
+		"words": { "type": "text", "title": "What to shout", "default": "hello" }
+	},
+	"triggers": [{ "type": "event", "event": "hello.greeted" }],
+	"start": "shout",
+	"steps": {
+		"shout": {
+			"type": "plugin",
+			"uses": "hello.shout",
+			"title": "Shout it",
+			"with": { "text": "{{ inputs.words }}", "times": 2 },
+			"next": "look"
+		},
+		"look": {
+			"type": "ask",
+			"title": "Look at it",
+			"with": {
+				"title": "The plugin shouted",
+				"show": [{ "view": "hello.card", "step": "shout" }]
+			}
+		}
+	}
+}

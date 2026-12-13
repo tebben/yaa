@@ -218,6 +218,38 @@ export type PluginKnowledgeBase = {
 	registerSource(id: string, source: KnowledgeSource): Disposable;
 };
 
+// A run of a step of a type the manifest's `workflowSteps` contributes
+// (docs/spec/10-workflows.md, Plugins): its settings, the text ones
+// rendered, and where it runs. A step with a worktree works in it.
+export type WorkflowStepCall = {
+	settings: Record<string, unknown>;
+	run: { id: string; workflow: string; step: string };
+	project: { id: string; path: string };
+	worktree: { id: string; path: string; branch: string } | null;
+	// Aborts when the run is cancelled or paused.
+	signal: AbortSignal;
+	// A line for the step's log on the run page.
+	log(text: string): void;
+};
+
+// Runs the step: what it hands to later steps, checked against the
+// `outputs` the manifest declares. A throw fails the step.
+export type WorkflowStepRunner = {
+	run(call: WorkflowStepCall): Promise<Record<string, unknown>>;
+};
+
+export type PluginWorkflows = {
+	// Registers a step type the manifest contributes in `workflowSteps`.
+	registerStep(id: string, runner: WorkflowStepRunner): Disposable;
+	// Publishes an event the manifest declares in `workflowEvents` on the
+	// app's event bus, for triggers and wait steps; without a project it
+	// reaches every project.
+	publish(
+		name: string,
+		event: { project?: string; data?: Record<string, unknown> },
+	): Promise<void>;
+};
+
 export type ProgramOptions = {
 	cwd?: string | undefined;
 	env?: Readonly<Record<string, string>> | undefined;
@@ -270,6 +302,7 @@ export type PluginContext = {
 		delete(key: string): Promise<void>;
 	};
 	readonly kb: PluginKnowledgeBase;
+	readonly workflows: PluginWorkflows;
 	// App-wide JSON storage persisted in SQLite, scoped to this plugin.
 	readonly storage: {
 		get(key: string): Promise<unknown>;

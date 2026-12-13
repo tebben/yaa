@@ -1,4 +1,5 @@
 import {
+	type WorkflowCatalog,
 	type WorkflowDefinition,
 	workflowDefinition,
 } from "@yaa/contracts/workflow";
@@ -35,12 +36,13 @@ export const replyWorkflow = (reply: string): WorkflowDefinition => {
 // stays, as the file is named by it.
 export const draftChange = async (
 	ask: (facts: string) => Promise<string>,
+	catalog: WorkflowCatalog,
 	definition: WorkflowDefinition,
 	request: string,
 ): Promise<WorkflowDefinition> => {
 	const reply = await ask(
 		[
-			workflowGuide(),
+			workflowGuide(catalog),
 			`The workflow:\n${JSON.stringify(definition, null, "\t")}`,
 			`The request:\n${request}`,
 		].join("\n\n"),

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import type { AppEvent } from "@yaa/contracts/app-events";
+import { type AppEvent, nameOf } from "@yaa/contracts/app-events";
 import type { CoreEvent } from "@yaa/contracts/core-events";
 import { errorMessage } from "@yaa/contracts/errors";
 import { errorData, type Logger } from "@yaa/contracts/log";
@@ -27,12 +27,14 @@ import type {
 } from "@yaa/contracts/workflow-run";
 import type { EventBus } from "../events/event-bus.ts";
 import type { MachineFiles } from "../machine/machine.ts";
+import type { WorkflowOffStore } from "../storage/workflow-off-store.ts";
 import type { WorkflowRunStore } from "../storage/workflow-run-store.ts";
 import { advance, itemsOf } from "./advance.ts";
 import { createAgentTurns } from "./agent-turns.ts";
 import { answerProblems, timedOutValues } from "./ask-answers.ts";
 import { holds } from "./condition.ts";
 import { type InputSource, inputsFromText } from "./given-inputs.ts";
+import { outputProblems } from "./output-check.ts";
 import {
 	editedDefinition,
 	isActive,
@@ -59,6 +61,8 @@ import type { WorkflowPorts, WorkflowWorktree } from "./workflow-ports.ts";
 
 export type WorkflowsOptions = {
 	store: WorkflowRunStore;
+	// The app workflows turned off in each project.
+	off: WorkflowOffStore;
 	ports: WorkflowPorts;
 	// The app's workflows, on this machine.
 	appDir: string;
@@ -115,6 +119,7 @@ const MAX_DELAY = 2_147_483_647;
 // run is the same after a restart; and the workflow files it runs.
 export const createWorkflows = ({
 	store,
+	off,
 	ports,
 	appDir,
 	appFiles,
@@ -167,13 +172,23 @@ export const createWorkflows = ({
 	const key = (scope: WorkflowScope, project: string | null, id: string) =>
 		`${scope}:${scope === "app" ? "" : project}:${id}`;
 
+	const check = (data: unknown) =>
+		checkDefinition(data, ports.plugins.catalog());
+
 	const list = async (project?: string): Promise<WorkflowEntry[]> => {
 		const projects =
 			project === undefined ? [...ports.projects()] : [projectOf(project)];
+		const catalog = ports.plugins.catalog();
 		const read = await Promise.all(
-			[...projects.map(projectFolder), appFolder].map(readWorkflows),
+			[...projects.map(projectFolder), appFolder].map((folder) =>
+				readWorkflows(folder, catalog),
+			),
 		);
-		const all = read.flat();
+		const turnedOff = off.all();
+		const all = read.flat().map((entry) => ({
+			...entry,
+			offIn: entry.scope === "app" ? (turnedOff.get(entry.id) ?? []) : [],
+		}));
 		for (const entry of all) {
 			if (entry.definition !== null && !entry.draft) {
 				latest.set(
@@ -439,6 +454,7 @@ export const createWorkflows = ({
 		const project = projectOf(entry.meta.project);
 		const result: Promise<StepResult> = runners.run(step, {
 			run: runId,
+			workflow: entry.meta.workflow,
 			id,
 			project,
 			worktree: worktreeOf(entry.core.worktree),
@@ -706,7 +722,7 @@ export const createWorkflows = ({
 			const waiting = core.state === "waiting" ? core.waiting : null;
 			if (waiting?.reason !== "event") continue;
 			const step = meta.definition.steps[waiting.step];
-			if (step?.type !== "wait" || step.with.event !== event.type) continue;
+			if (step?.type !== "wait" || step.with.event !== nameOf(event)) continue;
 			if (event.project !== null && event.project !== meta.project) continue;
 			const when = step.with.when;
 			if (
@@ -835,6 +851,9 @@ export const createWorkflows = ({
 		const entry = found[0];
 		if (entry === undefined)
 			throw new Error(`There is no workflow ${workflow}`);
+		if (entry.offIn.includes(project.id)) {
+			throw new Error(`${entry.name} is turned off in ${project.name}`);
+		}
 		if (entry.definition === null || entry.errors.length > 0) {
 			throw new Error(
 				`${entry.name} has problems: ${entry.errors.map(({ message }) => message).join("; ")}`,
@@ -1365,7 +1384,7 @@ export const createWorkflows = ({
 		if (meta.definition.steps[step]?.type !== definition.type) {
 			throw new Error("Keep the step's type");
 		}
-		const problems = checkDefinition(
+		const problems = check(
 			withStep(meta.definition, step, definition),
 		).problems.filter((problem) => problem.step === step);
 		if (problems.length > 0) {
@@ -1373,6 +1392,34 @@ export const createWorkflows = ({
 		}
 		append(entry, { type: "run.edited", step, definition });
 		act(id, "retry", undefined);
+	};
+
+	// Core's templates and the plugins', each plugin's under
+	// `<plugin>/<id>`; a plugin's file that is no workflow is skipped.
+	const allTemplates = async () => {
+		const core = TEMPLATES.map((one) => {
+			const definition = workflowDefinition.parse(one);
+			return { id: definition.id, plugin: null, definition };
+		});
+		const offered = (await ports.plugins.templates()).flatMap(
+			({ plugin, data }) => {
+				const parsed = workflowDefinition.safeParse(data);
+				if (!parsed.success) {
+					log.warn(`plugin ${plugin} offers a template that is no workflow`, {
+						problem: parsed.error.issues[0]?.message ?? "",
+					});
+					return [];
+				}
+				return [
+					{
+						id: `${plugin}/${parsed.data.id}`,
+						plugin,
+						definition: parsed.data,
+					},
+				];
+			},
+		);
+		return [...core, ...offered];
 	};
 
 	// The runs a run started, and the ones those started.
@@ -1384,29 +1431,41 @@ export const createWorkflows = ({
 	return {
 		recover,
 		list,
-		templates: () =>
-			TEMPLATES.map(({ id, name, description }) => ({
+		check,
+		catalog: () => ports.plugins.catalog(),
+		templates: async () =>
+			(await allTemplates()).map(({ id, plugin, definition }) => ({
 				id,
-				name,
-				description: description ?? "",
+				name: definition.name,
+				description: definition.description,
+				plugin,
 			})),
 		async addTemplate(template: string, scope: WorkflowScope, project: string) {
-			const chosen = TEMPLATES.find(({ id }) => id === template);
+			const chosen = (await allTemplates()).find(({ id }) => id === template);
 			if (chosen === undefined) throw new Error("There is no such template");
+			const { definition } = chosen;
 			const folder =
 				scope === "project" ? projectFolder(projectOf(project)) : appFolder;
-			const file = await writeWorkflow(folder, chosen.id, chosen, {
-				draft: false,
-				replace: false,
-			}).catch((error: unknown) => {
+			const file = await writeWorkflow(
+				folder,
+				definition.id,
+				leanDefinition(definition),
+				{ draft: false, replace: false },
+			).catch((error: unknown) => {
 				throw new Error(
 					/EEXIST|exists/i.test(errorMessage(error))
-						? `${chosen.id}.json is there already`
+						? `${definition.id}.json is there already`
 						: errorMessage(error),
 				);
 			});
 			listChanged();
 			return file;
+		},
+		// Turns an app workflow off in the project, or on again.
+		setOff(project: string, workflow: string, turnedOff: boolean) {
+			projectOf(project);
+			off.set(project, workflow, turnedOff);
+			listChanged();
 		},
 		// Saves an agent's workflow as a draft in the project.
 		async draft(project: string, id: string, data: unknown) {
@@ -1602,6 +1661,8 @@ export const createWorkflows = ({
 			return usage(chats, entry.core.startedAt, entry.core.endedAt);
 		},
 		sessionEvent: turns.event,
+		// A log line of a plugin step under way.
+		stepLog: runners.pluginLog,
 		// What an agent hands over through `workflow_output`: checked against
 		// the fields the step it runs for declared.
 		output(chat: string, data: Record<string, unknown>): string {
@@ -1625,26 +1686,7 @@ export const createWorkflows = ({
 			) {
 				throw new Error("No workflow step of this chat waits for an output");
 			}
-			const problems = Object.entries(definition.with.output).flatMap(
-				([name, field]) => {
-					const value = data[name];
-					if (value === undefined)
-						return field.optional === true ? [] : [`${name} is missing`];
-					const ok =
-						field.type === "list"
-							? Array.isArray(value) &&
-								value.every((one) => typeof one === "string")
-							: typeof value === field.type;
-					if (!ok)
-						return [
-							`${name} must be ${field.type === "list" ? "a list of texts" : `a ${field.type}`}`,
-						];
-					if (field.enum !== undefined && !field.enum.includes(String(value))) {
-						return [`${name} must be one of ${field.enum.join(", ")}`];
-					}
-					return [];
-				},
-			);
+			const problems = outputProblems(definition.with.output, data);
 			if (problems.length > 0) throw new Error(problems.join("; "));
 			handed.set(`${entry.meta.id}/${step}`, data);
 			return `Saved the output of ${definition.title ?? step}.`;

@@ -333,4 +333,11 @@ export const migrations: Migrations = [
 		last_fired INTEGER,
 		PRIMARY KEY (project_id, scope, workflow_id)
 	) STRICT;`,
+	// 32: the app workflows turned off in a project (docs/spec/10-workflows.md,
+	// Definition).
+	`CREATE TABLE workflow_off (
+		project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+		workflow_id TEXT NOT NULL,
+		PRIMARY KEY (project_id, workflow_id)
+	) STRICT;`,
 ];

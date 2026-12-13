@@ -45,6 +45,9 @@ const uiModule = z.object({
 		NonNullable<PluginUi["footerItems"]>[string]
 	>().default({}),
 	scenes: components<NonNullable<PluginUi["scenes"]>[string]>().default({}),
+	workflowViews: components<
+		NonNullable<PluginUi["workflowViews"]>[string]
+	>().default({}),
 });
 
 // The component of each contribution, which the module has to export.
@@ -56,7 +59,8 @@ const contributed = <C>(
 		| "overlay"
 		| "section"
 		| "footer item"
-		| "scene",
+		| "scene"
+		| "workflow view",
 	ids: readonly { id: string }[],
 	exported: Readonly<Record<string, C>>,
 ) => {
@@ -142,6 +146,12 @@ export const loadPluginUi = async (
 		module.footerItems,
 	);
 	const scene = contributed(id, "scene", contributes.scenes, module.scenes);
+	const workflowView = contributed(
+		id,
+		"workflow view",
+		contributes.workflowViews,
+		module.workflowViews,
+	);
 	const removeStyles =
 		styles === undefined
 			? () => undefined
@@ -153,6 +163,7 @@ export const loadPluginUi = async (
 		section,
 		footerItem,
 		scene,
+		workflowView,
 		removeStyles,
 	};
 };

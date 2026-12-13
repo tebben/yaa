@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { appEventType } from "./app-events.ts";
+import { eventName, pluginEventName } from "./app-events.ts";
 import { permissionMode } from "./permission-modes.ts";
 
 // A workflow file (docs/spec/10-workflows.md, Definition): inputs, stages
@@ -117,12 +117,22 @@ export const askField = z.strictObject({
 	options: z.array(z.string().min(1)).min(1).optional(),
 });
 
+// A plugin's step view, `<plugin>.<view>`, as its manifest's
+// `workflowViews` declares it.
+const viewId = z
+	.string()
+	.regex(
+		/^[a-z][a-z0-9-]*\.[A-Za-z][A-Za-z0-9.-]*$/,
+		"Expected <plugin>.<view>",
+	);
+
 // What an Ask shows beside its form: the worktree's changes, the run's chat,
-// or a step's output.
+// a step's output, or a plugin's view of a step's output (W5).
 export const askShow = z.union([
 	z.literal("changes"),
 	z.literal("chat"),
 	z.strictObject({ step: name }),
+	z.strictObject({ view: viewId, step: name }),
 ]);
 
 const askSettings = {
@@ -147,28 +157,115 @@ const next = z.union([name, z.record(z.string(), name)]).optional();
 // rest without one.
 const position = z.strictObject({ x: z.number(), y: z.number() });
 
+// What every step has besides its settings.
+const common = {
+	title: z.string().min(1).optional(),
+	stage: name.optional(),
+	next,
+	at: position.optional(),
+	// Runs the step again when it fails, after a pause; never for agent,
+	// git and change request steps.
+	retry: z
+		.strictObject({
+			attempts: z.number().int().min(1).max(5),
+			backoffSeconds: z.number().int().min(1).max(3600).default(30),
+		})
+		.optional(),
+};
+
 const step = <T extends string, S extends z.ZodRawShape>(
 	type: T,
 	settings: S,
 ) =>
 	z.strictObject({
 		type: z.literal(type),
-		title: z.string().min(1).optional(),
-		stage: name.optional(),
 		with: z.strictObject(settings),
-		next,
-		at: position.optional(),
-		// Runs the step again when it fails, after a pause; never for agent,
-		// git and change request steps.
-		retry: z
-			.strictObject({
-				attempts: z.number().int().min(1).max(5),
-				backoffSeconds: z.number().int().min(1).max(3600).default(30),
-			})
-			.optional(),
+		...common,
 	});
 
+// A plugin's step type, `<plugin>.<step>`, as its manifest's
+// `workflowSteps` declares it.
+export const pluginStepId = z
+	.string()
+	.regex(
+		/^[a-z][a-z0-9-]*\.[A-Za-z][A-Za-z0-9.-]*$/,
+		"Expected <plugin>.<step>",
+	);
+
+// A setting of a plugin's step type: text settings are templates, rendered
+// before the plugin gets them.
+export const pluginStepSetting = z
+	.strictObject({
+		type: z.enum(["text", "longText", "number", "boolean", "choice"]),
+		label: z.string().min(1),
+		description: z.string().optional(),
+		// A choice's options.
+		options: z.array(z.string().min(1)).min(1).optional(),
+		default: z.union([z.string(), z.number(), z.boolean()]).optional(),
+		optional: z.boolean().optional(),
+	})
+	.superRefine((setting, context) => {
+		const issue = (path: string, message: string) =>
+			context.addIssue({ code: "custom", path: [path], message });
+		if ((setting.type === "choice") !== (setting.options !== undefined)) {
+			issue("options", "A choice has options, and only a choice");
+		}
+		const { default: given } = setting;
+		if (given === undefined) return;
+		const expected =
+			setting.type === "number"
+				? "number"
+				: setting.type === "boolean"
+					? "boolean"
+					: "string";
+		if (typeof given !== expected) issue("default", `Expected a ${expected}`);
+		if (
+			setting.type === "choice" &&
+			typeof given === "string" &&
+			!setting.options?.includes(given)
+		) {
+			issue("default", "Expected one of the options");
+		}
+	});
+
+// An event a plugin publishes on the app's event bus, which triggers and
+// wait steps can listen for.
+export const pluginWorkflowEvent = z.strictObject({
+	name: pluginEventName,
+	title: z.string().min(1),
+	description: z.string().default(""),
+});
+
+// A view a plugin draws of a step's output, on an Ask or on the run page.
+export const pluginWorkflowView = z.strictObject({
+	id: viewId,
+	title: z.string().min(1),
+});
+
+// A step type a plugin contributes (docs/spec/10-workflows.md, Plugins): its
+// settings, what it hands to later steps, and the view that shows its
+// output on the run page. It has one way out, `next`; a step after it
+// branches on its output.
+export const pluginStepType = z.strictObject({
+	id: pluginStepId,
+	title: z.string().min(1),
+	description: z.string().default(""),
+	settings: z.record(name, pluginStepSetting).default({}),
+	outputs: z.record(name, outputField).default({}),
+	view: viewId.optional(),
+});
+
+// A step of a plugin's step type, which the plugin host runs; `with` is
+// checked against the settings the plugin declares.
+const pluginStep = z.strictObject({
+	type: z.literal("plugin"),
+	uses: pluginStepId,
+	with: z.record(name, z.unknown()).default({}),
+	...common,
+});
+
 export const workflowStep = z.discriminatedUnion("type", [
+	pluginStep,
 	// A worktree from the named input: an issue's branch, a change request's
 	// branch, or the worktree itself.
 	step("worktree.create", { from: name }),
@@ -232,7 +329,7 @@ export const workflowStep = z.discriminatedUnion("type", [
 	// when none comes in time.
 	step("wait", {
 		minutes: z.number().positive().max(10_080).optional(),
-		event: appEventType.optional(),
+		event: eventName.optional(),
 		when: condition.optional(),
 		timeoutMinutes: z.number().positive().max(43_200).default(1440),
 	}),
@@ -282,7 +379,7 @@ export const workflowTrigger = z.discriminatedUnion("type", [
 	}),
 	z.strictObject({
 		type: z.literal("event"),
-		event: appEventType,
+		event: eventName,
 		// Checked against `{ event }`; the run starts only when it holds.
 		when: condition.optional(),
 	}),
@@ -306,12 +403,74 @@ export const workflowDefinition = z.strictObject({
 	steps: z.record(name, workflowStep),
 });
 
+// What the loaded plugins add to workflows, each with the plugin that
+// contributes it.
+export const workflowCatalog = z.object({
+	steps: z.array(pluginStepType.extend({ plugin: z.string() })),
+	events: z.array(pluginWorkflowEvent.extend({ plugin: z.string() })),
+	views: z.array(pluginWorkflowView.extend({ plugin: z.string() })),
+});
+
+// The step types core has, each with its settings' schema.
+export const builtInSteps = workflowStep.options.filter(
+	(option): option is Exclude<typeof option, typeof pluginStep> =>
+		option !== pluginStep,
+);
+
+// The schema of one setting of a plugin step: a default fills it in, and
+// an optional one may be left out.
+const settingSchema = (setting: PluginStepSetting): z.ZodType => {
+	const { default: given, optional } = setting;
+	const loose = optional === true || given !== undefined;
+	switch (setting.type) {
+		case "number":
+			return typeof given === "number"
+				? z.number().default(given)
+				: loose
+					? z.number().optional()
+					: z.number();
+		case "boolean":
+			return typeof given === "boolean"
+				? z.boolean().default(given)
+				: loose
+					? z.boolean().optional()
+					: z.boolean();
+		case "choice": {
+			const choice = z.enum(setting.options ?? []);
+			return typeof given === "string"
+				? choice.default(given)
+				: loose
+					? choice.optional()
+					: choice;
+		}
+		case "text":
+		case "longText":
+			return typeof given === "string"
+				? z.string().default(given)
+				: loose
+					? z.string().optional()
+					: z.string();
+	}
+};
+
+// The schema of a plugin step's settings, from what the plugin declares.
+export const pluginStepSettings = (type: PluginStepType) =>
+	z.strictObject(
+		Object.fromEntries(
+			Object.entries(type.settings).map(([key, setting]) => [
+				key,
+				settingSchema(setting),
+			]),
+		),
+	);
+
 // The ports each step type has: one way out, or the named ones. A switch's
 // are its cases and `default`.
 const STEP_PORTS: Record<
 	Exclude<WorkflowStep["type"], "switch">,
 	readonly string[]
 > = {
+	plugin: ["next"],
 	"worktree.create": ["next"],
 	"agent.prompt": ["next"],
 	"agent.review": ["next"],
@@ -404,7 +563,8 @@ export const leanDefinition = (
 	...withoutDefaults(workflowDefinition.shape, definition),
 	steps: Object.fromEntries(
 		Object.entries(definition.steps).map(([id, step]) => {
-			const option = workflowStep.options.find(
+			if (step.type === "plugin") return [id, step];
+			const option = builtInSteps.find(
 				(one) => one.shape.type.value === step.type,
 			);
 			return [
@@ -437,4 +597,9 @@ export type WorkflowStage = z.infer<typeof workflowStage>;
 export type WorkflowDefinition = z.infer<typeof workflowDefinition>;
 export type WorkflowDefinitionIn = z.input<typeof workflowDefinition>;
 export type WorkflowScope = z.infer<typeof workflowScope>;
+export type PluginStepSetting = z.infer<typeof pluginStepSetting>;
+export type PluginStepType = z.infer<typeof pluginStepType>;
+export type PluginWorkflowEvent = z.infer<typeof pluginWorkflowEvent>;
+export type PluginWorkflowView = z.infer<typeof pluginWorkflowView>;
+export type WorkflowCatalog = z.infer<typeof workflowCatalog>;
 export type StepPosition = z.infer<typeof position>;

@@ -37,7 +37,9 @@ const feed = $derived(section.triggers);
 				>
 					<span class="name">{entry.name}</span>
 					<span class="muted">
-						{entry.triggers.map(describeTrigger).join(" · ")}
+						{entry.triggers
+							.map((trigger) => describeTrigger(trigger, section.feed.catalog))
+							.join(" · ")}
 						{#if entry.next !== null}
 							· next {fireTime(entry.next)}
 						{/if}

@@ -320,5 +320,6 @@ export const builtFiles = async (
 		),
 		...chunks,
 		...iconFiles(manifest),
+		...manifest.contributes.workflowTemplates,
 	];
 };

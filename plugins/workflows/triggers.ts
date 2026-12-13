@@ -1,5 +1,14 @@
-import type { AppEvent, TriggerOutcome } from "@yaa/contracts/app-events";
-import type { Condition, WorkflowTrigger } from "@yaa/contracts/workflow";
+import {
+	type AppEvent,
+	type AppEventType,
+	appEventType,
+	type TriggerOutcome,
+} from "@yaa/contracts/app-events";
+import type {
+	Condition,
+	WorkflowCatalog,
+	WorkflowTrigger,
+} from "@yaa/contracts/workflow";
 import type { TriggerEntry } from "@yaa/contracts/workflow-run";
 
 // How triggers, events and their outcomes read on the Triggers page and a
@@ -16,13 +25,21 @@ const DAY_NAMES: Record<string, string> = {
 	sun: "Sun",
 };
 
-const EVENT_NAMES: Record<AppEvent["type"], string> = {
+const EVENT_NAMES: Record<AppEventType, string> = {
 	"worktree.created": "a worktree is made",
 	"change.opened": "a change request opens",
 	"checks.finished": "a change request's checks finish",
 	"issue.assigned": "an issue is assigned to you",
 	"kb.document.ingested": "a document is added to the knowledge base",
 	"kb.source.synced": "a knowledge source syncs",
+};
+
+// An event as a trigger names it: core's in words, a plugin's by the title
+// its plugin gives it, such as "a greeting is sent".
+const eventTitle = (name: string, catalog: WorkflowCatalog) => {
+	const core = appEventType.safeParse(name);
+	if (core.success) return EVENT_NAMES[core.data];
+	return catalog.events.find((event) => event.name === name)?.title ?? name;
 };
 
 const conditionText = (condition: Condition): string => {
@@ -38,7 +55,10 @@ const conditionText = (condition: Condition): string => {
 
 // A trigger in words: "Mon, Fri at 09:30", "Every 2 h", "When a worktree
 // is made, if issue is set".
-export const describeTrigger = (trigger: WorkflowTrigger): string => {
+export const describeTrigger = (
+	trigger: WorkflowTrigger,
+	catalog: WorkflowCatalog,
+): string => {
 	switch (trigger.type) {
 		case "schedule": {
 			const days =
@@ -52,7 +72,7 @@ export const describeTrigger = (trigger: WorkflowTrigger): string => {
 				? `Every ${trigger.minutes / 60} h`
 				: `Every ${trigger.minutes} min`;
 		case "event":
-			return `When ${EVENT_NAMES[trigger.event]}${trigger.when === undefined ? "" : `, if ${conditionText(trigger.when)}`}`;
+			return `When ${eventTitle(trigger.event, catalog)}${trigger.when === undefined ? "" : `, if ${conditionText(trigger.when)}`}`;
 	}
 };
 
@@ -85,6 +105,8 @@ export const eventLine = (event: AppEvent): string => {
 			return event.title;
 		case "kb.source.synced":
 			return `${event.queued} new in ${event.space}`;
+		case "plugin":
+			return event.name;
 	}
 };
 

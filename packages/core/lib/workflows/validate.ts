@@ -1,7 +1,10 @@
+import { appEventType } from "@yaa/contracts/app-events";
 import {
 	innerStarts,
+	pluginStepSettings,
 	stepEdges,
 	stepPorts,
+	type WorkflowCatalog,
 	type WorkflowDefinition,
 	type WorkflowStep,
 	workflowDefinition,
@@ -29,10 +32,23 @@ const NO_RETRY = new Set<WorkflowStep["type"]>([
 	"change.waitChecks",
 ]);
 
+// The plugin step type the step uses, if a loaded plugin contributes it.
+const pluginType = (catalog: WorkflowCatalog, step: WorkflowStep) =>
+	step.type === "plugin"
+		? catalog.steps.find(({ id }) => id === step.uses)
+		: undefined;
+
 // What each step type hands to later steps, for paths `steps.<id>.<name>`;
 // null where any name may follow, such as a shell step's parsed JSON.
-const outputsOf = (step: WorkflowStep): readonly string[] | null => {
+const outputsOf = (
+	catalog: WorkflowCatalog,
+	step: WorkflowStep,
+): readonly string[] | null => {
 	switch (step.type) {
+		case "plugin": {
+			const type = pluginType(catalog, step);
+			return type === undefined ? null : Object.keys(type.outputs);
+		}
 		case "worktree.create":
 			return ["id", "path", "branch", "created"];
 		case "agent.prompt":
@@ -99,6 +115,10 @@ const outputsOf = (step: WorkflowStep): readonly string[] | null => {
 
 const templatesOf = (step: WorkflowStep): string[] => {
 	switch (step.type) {
+		case "plugin":
+			return Object.values(step.with).filter(
+				(value): value is string => typeof value === "string",
+			);
 		case "agent.prompt":
 			return [step.with.prompt];
 		case "agent.review":
@@ -155,6 +175,7 @@ const ROOTS = ["inputs", "steps", "run", "worktree", "trigger", "loops"];
 const LOOP_FIELDS = { repeat: ["round"], forEach: ["item", "index", "round"] };
 
 const pathProblem = (
+	catalog: WorkflowCatalog,
 	definition: WorkflowDefinition,
 	path: string,
 ): string | undefined => {
@@ -180,7 +201,7 @@ const pathProblem = (
 	if (root === "steps") {
 		const step = name === undefined ? undefined : definition.steps[name];
 		if (step === undefined) return `${path} reads a step that is not there`;
-		const outputs = outputsOf(step);
+		const outputs = outputsOf(catalog, step);
 		if (field !== undefined && outputs !== null && !outputs.includes(field)) {
 			return `${path}: step ${name} has no output ${field} (it has ${outputs.join(", ") || "none"})`;
 		}
@@ -188,9 +209,60 @@ const pathProblem = (
 	return undefined;
 };
 
+// Whether a trigger or wait step can hear the event: one of core's, or one
+// a loaded plugin declares.
+const knownEvent = (catalog: WorkflowCatalog, name: string) =>
+	appEventType.safeParse(name).success ||
+	catalog.events.some((event) => event.name === name);
+
 // Settings that parse but do not go together.
-const settingProblems = (step: WorkflowStep): string[] => {
+const settingProblems = (
+	catalog: WorkflowCatalog,
+	definition: WorkflowDefinition,
+	step: WorkflowStep,
+): string[] => {
 	const problems: string[] = [];
+	if (step.type === "plugin") {
+		const type = pluginType(catalog, step);
+		if (type === undefined) {
+			problems.push(`uses ${step.uses}, which no loaded plugin contributes`);
+		} else {
+			const parsed = pluginStepSettings(type).safeParse(step.with);
+			if (!parsed.success) {
+				problems.push(
+					...parsed.error.issues.map(
+						({ path, message }) =>
+							`setting ${path.join(".") || "with"}: ${message}`,
+					),
+				);
+			}
+		}
+	}
+	if (
+		step.type === "wait" &&
+		step.with.event !== undefined &&
+		!knownEvent(catalog, step.with.event)
+	) {
+		problems.push(
+			`waits for ${step.with.event}, which neither core nor a loaded plugin publishes`,
+		);
+	}
+	if (step.type === "ask" || step.type === "approve") {
+		for (const shown of step.with.show) {
+			if (typeof shown !== "object") continue;
+			if (definition.steps[shown.step] === undefined) {
+				problems.push(`shows step ${shown.step}, which is not a step`);
+			}
+			if (
+				"view" in shown &&
+				!catalog.views.some(({ id }) => id === shown.view)
+			) {
+				problems.push(
+					`shows the view ${shown.view}, which no loaded plugin contributes`,
+				);
+			}
+		}
+	}
 	if (step.retry !== undefined && NO_RETRY.has(step.type)) {
 		problems.push(
 			`retries, which ${step.type} steps cannot: run it again from the run page instead`,
@@ -231,11 +303,12 @@ const settingProblems = (step: WorkflowStep): string[] => {
 };
 
 const stepProblems = (
+	catalog: WorkflowCatalog,
 	definition: WorkflowDefinition,
 	id: string,
 	step: WorkflowStep,
 ): string[] => {
-	const problems: string[] = [...settingProblems(step)];
+	const problems: string[] = [...settingProblems(catalog, definition, step)];
 	const ports = stepPorts(step);
 	if (typeof step.next === "object") {
 		for (const port of Object.keys(step.next)) {
@@ -297,7 +370,7 @@ const stepProblems = (
 			: []),
 	];
 	for (const path of paths) {
-		const problem = pathProblem(definition, path);
+		const problem = pathProblem(catalog, definition, path);
 		if (problem !== undefined) problems.push(problem);
 	}
 	return problems.map((problem) => `Step ${id} ${problem}`);
@@ -305,13 +378,21 @@ const stepProblems = (
 
 // What keeps a trigger from starting a run: an input it cannot fill, or a
 // `when` that reads something other than the event.
-const triggerProblems = (definition: WorkflowDefinition): WorkflowProblem[] =>
+const triggerProblems = (
+	catalog: WorkflowCatalog,
+	definition: WorkflowDefinition,
+): WorkflowProblem[] =>
 	definition.triggers.flatMap((trigger, index) => {
 		const which =
 			trigger.type === "event"
 				? `Trigger ${index + 1} (${trigger.event})`
 				: `Trigger ${index + 1} (${trigger.type})`;
 		const problems: string[] = [];
+		if (trigger.type === "event" && !knownEvent(catalog, trigger.event)) {
+			problems.push(
+				"listens for an event that neither core nor a loaded plugin publishes",
+			);
+		}
 		for (const input of Object.values(definition.inputs)) {
 			if (unfilled(trigger, input.type)) {
 				problems.push(`cannot fill the ${input.type} input ${input.title}`);
@@ -379,9 +460,11 @@ const graphProblems = (definition: WorkflowDefinition): WorkflowProblem[] => {
 
 // What keeps a definition from running: an unknown step type or a setting
 // that does not parse, an unreachable step, a cycle, a template path that
-// does not resolve, an agent step without an agent input.
+// does not resolve, an agent step without an agent input; a plugin step
+// type, event or view no loaded plugin contributes.
 export const checkDefinition = (
 	data: unknown,
+	catalog: WorkflowCatalog,
 ):
 	| { definition: WorkflowDefinition; problems: WorkflowProblem[] }
 	| { definition: null; problems: WorkflowProblem[] } => {
@@ -403,9 +486,9 @@ export const checkDefinition = (
 		definition,
 		problems: [
 			...graphProblems(definition),
-			...triggerProblems(definition),
+			...triggerProblems(catalog, definition),
 			...Object.entries(definition.steps).flatMap(([id, step]) =>
-				stepProblems(definition, id, step).map((message) => ({
+				stepProblems(catalog, definition, id, step).map((message) => ({
 					step: id,
 					message,
 				})),

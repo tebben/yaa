@@ -6,6 +6,7 @@
 	"exports": {
 		"./main": "./main.ts",
 		"./csv": "./csv.ts",
+		"./shout": "./shout.ts",
 		"./ui": "./ui.ts",
 		"./plugin.json": "./plugin.json"
 	},

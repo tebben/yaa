@@ -7,6 +7,9 @@ import {
 	outcomeLine,
 } from "../triggers.ts";
 
+// No plugin is loaded.
+const NONE = { steps: [], events: [], views: [] };
+
 const entry = (over: Partial<TriggerEntry>): TriggerEntry => ({
 	project: "p",
 	scope: "project",
@@ -25,23 +28,45 @@ const entry = (over: Partial<TriggerEntry>): TriggerEntry => ({
 describe("triggers in words", () => {
 	it("says when each fires", () => {
 		expect(
-			describeTrigger({
-				type: "schedule",
-				at: "09:30",
-				days: ["mon", "fri"],
-				catchUp: false,
-			}),
+			describeTrigger(
+				{
+					type: "schedule",
+					at: "09:30",
+					days: ["mon", "fri"],
+					catchUp: false,
+				},
+				NONE,
+			),
 		).toBe("Mon, Fri at 09:30");
-		expect(describeTrigger({ type: "interval", minutes: 120 })).toBe(
+		expect(describeTrigger({ type: "interval", minutes: 120 }, NONE)).toBe(
 			"Every 2 h",
 		);
 		expect(
-			describeTrigger({
-				type: "event",
-				event: "worktree.created",
-				when: { path: "event.issue", op: "truthy" },
-			}),
+			describeTrigger(
+				{
+					type: "event",
+					event: "worktree.created",
+					when: { path: "event.issue", op: "truthy" },
+				},
+				NONE,
+			),
 		).toBe("When a worktree is made, if issue is set");
+		expect(
+			describeTrigger(
+				{ type: "event", event: "hello.greeted" },
+				{
+					...NONE,
+					events: [
+						{
+							name: "hello.greeted",
+							plugin: "hello",
+							title: "a greeting is sent",
+							description: "",
+						},
+					],
+				},
+			),
+		).toBe("When a greeting is sent");
 	});
 
 	it("says where an entry stands, a changed file before a block", () => {

@@ -39,6 +39,8 @@ const silent: Handlers<typeof pluginCoreProtocol> = {
 	"kb.forget": unavailable,
 	"kb.requestAccess": unavailable,
 	"kb.watch": () => ({}),
+	"events.publish": () => ({}),
+	"workflow.step.log": () => ({}),
 };
 
 describe("plugin host", () => {

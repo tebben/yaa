@@ -1,16 +1,23 @@
 import {
+	builtInSteps,
+	type PluginStepSetting,
+	pluginStepSettings,
+	type WorkflowCatalog,
 	type WorkflowDefinition,
 	type WorkflowStep,
 	workflowStep,
 } from "@yaa/contracts/workflow";
 import * as z from "zod";
-import type { StepType } from "./editing.ts";
+import type { BuiltInType } from "./editing.ts";
+
+// What the form is of: a step of one of core's types, or of a plugin's.
+type FormOf = { type: BuiltInType } | { type: "plugin"; uses: string };
 
 // The settings form of a step (docs/spec/10-workflows.md, The editor), read
 // from the step's schema in `contracts`, so a setting added there shows up
 // here: text for templates, a name for settings that name an input or a
 // step, numbers, switches and choices; anything else, such as a condition,
-// as JSON.
+// as JSON. A plugin step's form is the settings its plugin declares.
 
 export type FieldKind =
 	| { kind: "text"; long: boolean }
@@ -45,17 +52,33 @@ const unwrap = (schema: Schema): { inner: Schema; optional: boolean } => {
 	return { inner: schema, optional: false };
 };
 
-const settingsShape = (type: StepType): Readonly<Record<string, Schema>> => {
-	const option = workflowStep.options.find(
-		(one) => one.shape.type.value === type,
-	);
+const settingsShape = (type: BuiltInType): Readonly<Record<string, Schema>> => {
+	const option = builtInSteps.find((one) => one.shape.type.value === type);
 	return option === undefined ? {} : option.shape.with.shape;
+};
+
+const pluginField = (
+	key: string,
+	setting: PluginStepSetting,
+): SettingsField => {
+	const optional = setting.optional === true || setting.default !== undefined;
+	switch (setting.type) {
+		case "text":
+		case "longText":
+			return { key, optional, kind: "text", long: setting.type === "longText" };
+		case "number":
+			return { key, optional, kind: "number" };
+		case "boolean":
+			return { key, optional, kind: "boolean" };
+		case "choice":
+			return { key, optional, kind: "choice", options: setting.options ?? [] };
+	}
 };
 
 // The inputs or steps a name setting may name.
 const namesFor = (
 	definition: WorkflowDefinition,
-	type: StepType,
+	type: BuiltInType,
 	key: string,
 ): readonly string[] => {
 	const inputs = (kinds: readonly string[]) =>
@@ -71,7 +94,7 @@ const namesFor = (
 
 const kindOf = (
 	definition: WorkflowDefinition,
-	type: StepType,
+	type: BuiltInType,
 	key: string,
 	schema: Schema,
 ): FieldKind => {
@@ -91,9 +114,17 @@ const kindOf = (
 
 export const settingsFields = (
 	definition: WorkflowDefinition,
-	type: StepType,
-): SettingsField[] =>
-	Object.entries(settingsShape(type)).map(([key, schema]) => {
+	step: FormOf,
+	catalog: WorkflowCatalog,
+): SettingsField[] => {
+	if (step.type === "plugin") {
+		const type = catalog.steps.find(({ id }) => id === step.uses);
+		return Object.entries(type?.settings ?? {}).map(([key, setting]) =>
+			pluginField(key, setting),
+		);
+	}
+	const { type } = step;
+	return Object.entries(settingsShape(type)).map(([key, schema]) => {
 		const { inner, optional } = unwrap(schema);
 		return {
 			key,
@@ -101,6 +132,7 @@ export const settingsFields = (
 			...kindOf(definition, type, key, inner),
 		};
 	});
+};
 
 // A setting's value as the step holds it.
 export const settingOf = (step: WorkflowStep, key: string): unknown =>
@@ -112,12 +144,25 @@ export const withSetting = (
 	step: WorkflowStep,
 	field: SettingsField,
 	value: unknown,
+	catalog: WorkflowCatalog,
 ): WorkflowStep | { problem: string } => {
 	const settings: Record<string, unknown> = { ...step.with };
 	if (field.optional && (value === "" || value === undefined)) {
 		delete settings[field.key];
 	} else {
 		settings[field.key] = value;
+	}
+	const type =
+		step.type === "plugin"
+			? catalog.steps.find(({ id }) => id === step.uses)
+			: undefined;
+	const setting = type && pluginStepSettings(type).safeParse(settings);
+	if (setting?.success === false) {
+		return {
+			problem:
+				setting.error.issues[0]?.message ??
+				`${field.key} does not fit its type`,
+		};
 	}
 	const parsed = workflowStep.safeParse({ ...step, with: settings });
 	if (parsed.success) return parsed.data;

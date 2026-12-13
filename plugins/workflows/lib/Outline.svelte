@@ -1,6 +1,6 @@
 <script lang="ts">
 import { CircleAlert } from "@lucide/svelte";
-import { STEP_KINDS } from "../step-kinds.ts";
+import { stepKind } from "../step-kinds.ts";
 import type { Editor } from "./editor.svelte.ts";
 
 // The workflow as a list, in the order a run goes: every edit the canvas
@@ -20,7 +20,7 @@ const steps = $derived(editor.working?.steps ?? {});
 			{:else}
 				{@const step = steps[row.id]}
 				{#if step}
-					{@const kind = STEP_KINDS[step.type]}
+					{@const kind = stepKind(step, editor.catalog)}
 					<li>
 						<button
 							type="button"

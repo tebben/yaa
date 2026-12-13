@@ -49,6 +49,45 @@
 				"id": "hello.tips",
 				"title": "Hello tips"
 			}
-		]
+		],
+		"workflowSteps": [
+			{
+				"id": "hello.shout",
+				"title": "Shout",
+				"description": "Says the text in capitals, as often as asked",
+				"settings": {
+					"text": {
+						"type": "text",
+						"label": "What to shout"
+					},
+					"times": {
+						"type": "number",
+						"label": "How often",
+						"default": 1
+					}
+				},
+				"outputs": {
+					"text": {
+						"type": "string",
+						"description": "What was shouted"
+					}
+				},
+				"view": "hello.card"
+			}
+		],
+		"workflowEvents": [
+			{
+				"name": "hello.greeted",
+				"title": "you say hello",
+				"description": "Say hello ran, from the palette or Ctrl Alt H"
+			}
+		],
+		"workflowViews": [
+			{
+				"id": "hello.card",
+				"title": "Hello card"
+			}
+		],
+		"workflowTemplates": ["workflows/say-hello.json"]
 	}
 }

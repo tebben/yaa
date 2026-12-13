@@ -43,6 +43,7 @@ const state = $derived(armState(entry));
 <style>
 .arm {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-2);
 	min-width: 0;

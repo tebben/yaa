@@ -25,6 +25,7 @@ $effect(() => {
 		problems: (step) => editor.problemsOf(step).length,
 		change: editor.proposal?.change ?? null,
 		locked: editor.proposal !== null,
+		catalog: editor.catalog,
 	});
 	edges = canvasLinks(shown, editor.selectedEdge);
 });

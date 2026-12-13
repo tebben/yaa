@@ -107,7 +107,7 @@ const entry = (
 			before.state === "cancelled");
 	return {
 		step,
-		type: found?.type ?? "unknown",
+		type: found?.type === "plugin" ? found.uses : (found?.type ?? "unknown"),
 		title: found?.title ?? step,
 		stage: found?.stage ?? null,
 		state,

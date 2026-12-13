@@ -1,6 +1,7 @@
 import {
 	behaviourOf,
 	innerStarts,
+	type PluginStepType,
 	type StepPosition,
 	stepEdges,
 	stepPorts,
@@ -14,6 +15,14 @@ import {
 // than the schema, as the problems list says the rest.
 
 export type StepType = WorkflowStep["type"];
+// The step types core has, each with settings of its own.
+export type BuiltInType = Exclude<StepType, "plugin">;
+
+// What the Add a step picker adds: a step of one of core's types, or of a
+// plugin's, with the settings it starts with.
+export type StepPick =
+	| { type: BuiltInType }
+	| { type: "plugin"; uses: string; with: Record<string, unknown> };
 
 // One way out of a step: `next`, or a named port such as `rejected`.
 export type Port = { step: string; port: string };
@@ -22,10 +31,37 @@ const ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 export const isStepId = (id: string) => ID.test(id);
 
+// A step of the plugin's type as the picker adds it: each required setting
+// without a default starts with what fits its type.
+export const pluginPick = (type: PluginStepType): StepPick => ({
+	type: "plugin",
+	uses: type.id,
+	with: Object.fromEntries(
+		Object.entries(type.settings)
+			.filter(
+				([, setting]) =>
+					setting.default === undefined && setting.optional !== true,
+			)
+			.map(([key, setting]) => [
+				key,
+				setting.type === "number"
+					? 0
+					: setting.type === "boolean"
+						? false
+						: setting.type === "choice"
+							? (setting.options?.[0] ?? "")
+							: "",
+			]),
+	),
+});
+
 // An id for a new step of the type that no step has yet: `shell`,
-// `shell-2`, and so on.
-export const freeId = (definition: WorkflowDefinition, type: StepType) => {
-	const base = type.replace(/\./g, "-");
+// `shell-2`, and so on; a plugin step's from its type, `hello-shout`.
+export const freeId = (definition: WorkflowDefinition, pick: StepPick) => {
+	const base = (pick.type === "plugin" ? pick.uses : pick.type).replace(
+		/\./g,
+		"-",
+	);
 	if (definition.steps[base] === undefined) return base;
 	for (let count = 2; ; count += 1) {
 		const id = `${base}-${count}`;
@@ -47,7 +83,7 @@ const inputOf = (
 // workflow's inputs where a setting names one.
 const startingSettings = (
 	definition: WorkflowDefinition,
-	type: StepType,
+	type: BuiltInType,
 ): Record<string, unknown> => {
 	const agent = inputOf(definition, ["agent"], "agent");
 	switch (type) {
@@ -118,9 +154,13 @@ const startingSettings = (
 // A new step of the type, as the schema reads it, defaults filled in.
 export const newStep = (
 	definition: WorkflowDefinition,
-	type: StepType,
+	pick: StepPick,
 ): WorkflowStep =>
-	workflowStep.parse({ type, with: startingSettings(definition, type) });
+	workflowStep.parse(
+		pick.type === "plugin"
+			? pick
+			: { type: pick.type, with: startingSettings(definition, pick.type) },
+	);
 
 // The step a port leads to, if it leads anywhere.
 export const targetOf = (step: WorkflowStep, port: string) =>
@@ -253,11 +293,11 @@ export const connect = (
 // empty workflow.
 export const addStep = (
 	definition: WorkflowDefinition,
-	type: StepType,
+	pick: StepPick,
 	after: Port | null,
 ): { definition: WorkflowDefinition; id: string } => {
-	const id = freeId(definition, type);
-	const fresh = newStep(definition, type);
+	const id = freeId(definition, pick);
+	const fresh = newStep(definition, pick);
 	const before = after === null ? undefined : definition.steps[after.step];
 	const old =
 		before === undefined ? undefined : targetOf(before, after?.port ?? "");

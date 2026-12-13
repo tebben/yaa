@@ -1,4 +1,9 @@
-import type { AppEvent, AppEventType } from "@yaa/contracts/app-events";
+import {
+	type AppEvent,
+	type AppEventType,
+	appEventType,
+	nameOf,
+} from "@yaa/contracts/app-events";
 import type {
 	WorkflowDefinition,
 	WorkflowInputType,
@@ -21,6 +26,12 @@ export const EVENT_FILLS: Record<
 	"kb.source.synced": [],
 };
 
+// The inputs an event fills besides the project: a plugin's, none.
+const fills = (name: string) => {
+	const parsed = appEventType.safeParse(name);
+	return parsed.success ? EVENT_FILLS[parsed.data] : [];
+};
+
 // Whether the trigger cannot fill an input of the type: it fills the
 // project, agents, text and choices from their defaults, and what its
 // event names.
@@ -31,9 +42,7 @@ export const unfilled = (
 	if (type !== "issue" && type !== "change" && type !== "worktree") {
 		return false;
 	}
-	return trigger.type === "event"
-		? !EVENT_FILLS[trigger.event].includes(type)
-		: true;
+	return trigger.type === "event" ? !fills(trigger.event).includes(type) : true;
 };
 
 // Whether the event starts a run of the trigger: its type, and its `when`
@@ -43,7 +52,7 @@ export const triggerMatches = (
 	event: AppEvent,
 ): boolean =>
 	trigger.type === "event" &&
-	trigger.event === event.type &&
+	trigger.event === nameOf(event) &&
 	(trigger.when === undefined || holds(trigger.when, { event }));
 
 // The inputs a triggered run starts with: the project, and the issue,

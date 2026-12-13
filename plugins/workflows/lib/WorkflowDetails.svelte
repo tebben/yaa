@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { WorkflowDefinition } from "@yaa/contracts/workflow";
 import type { WorkflowEntry } from "@yaa/contracts/workflow-run";
+import { Switch } from "@yaa/ui";
 import { describeTrigger } from "../triggers.ts";
 import ArmRow from "./ArmRow.svelte";
 import type { WorkflowsSection } from "./section.svelte.ts";
@@ -62,7 +63,7 @@ const armings = $derived(section.triggers.of(workflow));
 		<h2 class="heading">Triggers</h2>
 		<ul class="facts">
 			{#each definition?.triggers ?? [] as trigger, index (index)}
-				<li>{describeTrigger(trigger)}</li>
+				<li>{describeTrigger(trigger, section.feed.catalog)}</li>
 			{/each}
 		</ul>
 		{#each armings as entry (entry.project)}
@@ -71,6 +72,19 @@ const armings = $derived(section.triggers.of(workflow));
 				label={section.projectName(entry.project)}
 				onarm={(armed, push) => section.triggers.arm(entry, armed, push)}
 			/>
+		{/each}
+	{/if}
+	{#if workflow.scope === "app" && section.projects.length > 0}
+		<h2 class="heading">On in projects</h2>
+		{#each section.projects as project (project.id)}
+			<div class="on">
+				<span>{project.name}</span>
+				<Switch
+					label="On in {project.name}"
+					checked={!workflow.offIn.includes(project.id)}
+					onchange={(on) => section.setOff(workflow, project.id, !on)}
+				/>
+			</div>
 		{/each}
 	{/if}
 	<p class="hint">Inputs, stages and triggers are edited in the JSON tab.</p>
@@ -84,6 +98,14 @@ const armings = $derived(section.triggers.of(workflow));
 	min-height: 0;
 	padding: var(--spacing-3);
 	overflow-y: auto;
+}
+.on {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-2);
+	color: var(--color-text);
+	font-size: var(--text-sm);
 }
 .heading {
 	margin: var(--spacing-2) 0 0;

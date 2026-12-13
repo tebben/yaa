@@ -4,9 +4,11 @@ import {
 } from "@yaa/contracts/workflow";
 import type { WorkflowRun } from "@yaa/contracts/workflow-run";
 import { describe, expect, it } from "vitest";
+import { pluginPick } from "../editing.ts";
 import { workflowGraph } from "../graph.ts";
 import {
 	ANY_RUN,
+	askShown,
 	cardAction,
 	editableStep,
 	filterRuns,
@@ -318,5 +320,53 @@ describe("the graph", () => {
 			{ from: "plan", to: "plan2", label: "rejected", body: false },
 		]);
 		expect([graph.layers, graph.rows]).toEqual([2, 2]);
+	});
+});
+
+describe("plugins in runs and the editor", () => {
+	it("says what an Ask shows: the worktree, a step's output, a plugin's view", () => {
+		const done = run();
+		const withOutput = run({
+			steps: done.steps.map((step) =>
+				step.step === "plan" ? { ...step, output: { approved: true } } : step,
+			),
+		});
+		expect(
+			askShown(withOutput, [
+				"changes",
+				"chat",
+				{ step: "plan" },
+				{ view: "hello.card", step: "build" },
+			]),
+		).toEqual([
+			{ kind: "worktree", what: "changes and chat" },
+			{
+				kind: "output",
+				step: "plan",
+				title: "Approve the plan",
+				text: '{\n  "approved": true\n}',
+			},
+			{ kind: "view", view: "hello.card", step: "build", output: null },
+		]);
+	});
+
+	it("adds a plugin step with its required settings filled in", () => {
+		expect(
+			pluginPick({
+				id: "hello.shout",
+				title: "Shout",
+				description: "",
+				settings: {
+					text: { type: "text", label: "Text" },
+					times: { type: "number", label: "Times", default: 1 },
+					tone: { type: "choice", label: "Tone", options: ["loud"] },
+				},
+				outputs: {},
+			}),
+		).toEqual({
+			type: "plugin",
+			uses: "hello.shout",
+			with: { text: "", tone: "loud" },
+		});
 	});
 });
