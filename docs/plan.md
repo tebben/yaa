@@ -4,9 +4,9 @@ Milestones are ordered, not dated. Each has an exit check and may measure target
 
 ## Where we stand
 
-Before M0, M0, M1, M2, M3 and M4 are done. M5 is under way: reviews and notifications are built; workflows remain. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
+Before M0, M0, M1, M2, M3 and M4 are done. M5 is under way: reviews and notifications are built; workflows remain, built as the Workflows track. M6 is not started, apart from packaging and releases, which M3 step 15 brought forward, and flash jump.
 
-Next: M5's workflow engine. SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 10 are done. The knowledge base is a track of its own: K0 and K1 are built, and K2 is built but for the OCR bake-off; waiting on a real machine: embedding speed and memory, search at p95, the OCR bake-off on real English, Dutch and French pages, the summary model's speed and quality, the reranker's time on 40 passages (and whether llama-server b12939 loads Qwen3.5). The Pi provider was brought forward from Later (`docs/decisions/0125-pi-adapter-bundled.md`). Real agents (Claude Code, Copilot, Antigravity, Pi) are not yet tried on a host, only the fake agent.
+Next: workflows, as a track of their own (W0 to W5, below), before K4. SSH projects are built beside it: steps 1 to 7 are done. Yap is too: steps 1 to 10 are done. The knowledge base is a track of its own: K0 and K1 are built, and K2 is built but for the OCR bake-off; waiting on a real machine: embedding speed and memory, search at p95, the OCR bake-off on real English, Dutch and French pages, the summary model's speed and quality, the reranker's time on 40 passages (and whether llama-server b12939 loads Qwen3.5). The Pi provider was brought forward from Later (`docs/decisions/0125-pi-adapter-bundled.md`). Real agents (Claude Code, Copilot, Antigravity, Pi) are not yet tried on a host, only the fake agent.
 
 ## Before M0: repo foundation (done)
 1. Init monorepo: pnpm workspaces, Node, strict TypeScript, Biome, `svelte-check`, Vitest. pnpm and Node are decided (`docs/decisions/0002-pnpm-and-node.md`).
@@ -116,9 +116,9 @@ Build order, one pull request each. A step can start once the steps it names und
 Exit: start a worktree from a Jira ticket, open a PR on GitHub and an MR on GitLab, see their CI state, and see the worktree's tokens and agent time in the overview after it is removed.
 
 ## M5: reviews, workflows and notifications
-Reviews with an agent come first (`docs/spec/14-review.md`, `docs/decisions/0092-reviews-with-an-agent.md`), followed by the workflow engine in core with durable state, manual triggers and the runs panel, then event and sensor triggers, HITL and auto steps, guardrails for unattended runs, and notifications. The "review a PR" workflow starts a review with a step instead of a prompt of its own.
+Reviews with an agent come first (`docs/spec/14-review.md`, `docs/decisions/0092-reviews-with-an-agent.md`), then notifications, then workflows, which are built as the Workflows track below (`docs/spec/10-workflows.md`, `docs/decisions/0133-workflows.md`). The "review a PR" workflow starts a review with a step instead of a prompt of its own.
 
-Notifications are built (`docs/decisions/0126-os-notifications.md`); a workflow run waiting for approval and the Notify step join them with the workflow engine.
+Notifications are built (`docs/decisions/0126-os-notifications.md`); a workflow run waiting on the user and the Notify step join them in W1.
 
 Reviews are built, including agent tools, the Review panel and report, publishing, incremental re-review, fix verification and second opinions. See `docs/spec/14-review.md` for the features. The smoke test covers reviewing a branch, opening the report, fixing and verifying findings, reviewing a request from the overview, dismissing, asking and publishing to the fake connector.
 
@@ -164,6 +164,19 @@ Build order, one pull request each:
 
 Exit: Yap is shown, played and hidden from the keyboard alone, reacts to a commit and a failed check, and a minigame keeps its best score across restarts.
 
+## Workflows
+Workflows and the software factory (`docs/spec/10-workflows.md`, `docs/decisions/0133-workflows.md`), M5's remaining part, built as a track at the user's request, all of it before K4.
+
+Build order, one pull request per slice:
+1. W0: the docs: the spec, the decision, this track, the UI rules and the mockup board.
+2. W1: the first workflow whole. The workflow schema in `contracts`; the engine in core with the run log, replay and Interrupted steps; the steps `worktree.create`, `agent.prompt` with structured output through `workflow_output`, `agent.review`, `shell`, `git`, `change.create`, `change.waitChecks`, `ask`, `approve`, `notify`, `if` and `repeat`; run states feeding worktree states; one chat per agent per run through the prompt queue; starting a run from the picker and from context menus; the Workflows panel on the overview, the Run panel and the stage in the left menu; the Workflows section with Inbox, Runs and the list, and a read-only graph; Pause after step, Take over, Resume, Retry step, Mark done and Cancel; the `workflow_*` MCP tools; app workflows; the Pick up an issue and Review a PR templates; the demo project gets a workflow.
+3. W2: triggers (schedule, event, sensor) with arming and limits, the event bus in core, the Triggers page, the guardrails, issue and KB steps, and `workflow.run`.
+4. W3: the editor with the canvas, the outline and Ctrl G drafts.
+5. W4: `switch`, `forEach`, `parallel` and `join`, `wait`, the HTTP step, the other Ask fields and timeouts, declared retries, Retry from a step, Skip, Edit and continue, and history filters.
+6. W5: plugin step types, step views and templates, and turning an app workflow off for one project.
+
+Exit (W1): Pick up an issue runs from an issue's context menu in the demo project with the fake agent: the plan is approved on the overview card, the check loop and the review loop run, the push Ask commits and opens a change request on the fake connector, and the run survives an app restart while it waits on an Ask. Review a PR runs from a manual trigger and survives a restart while waiting, which is M5's workflow exit.
+
 ## Knowledge base
 A local knowledge base that agents, plugins and later bots search, with a Knowledge section in the left rail (`docs/spec/16-knowledge-base.md`, `docs/decisions/0131-knowledge-base.md`), built beside the milestones at the user's request. Each step is a slice the user can use the day it lands.
 
@@ -175,8 +188,8 @@ Build order, one pull request each unless a step says otherwise. Steps 2, 3, 5 a
 5. K1 (done, apart from checking pinned facts with each real provider, which waits for them to run on a host): spaces (Personal, Work, one per project), grants, facts with the inbox; `kb_search`, `kb_get` and `kb_remember` on the `yaa` MCP server; pinned facts checked per provider.
 6. K1 (done): a mockup of the Knowledge section, then the section at a basic level: search, facts and the inbox, spaces with their documents, a document's content and details, adding a folder or dropping files, delete, and Activity.
 7. K2: local OCR of scanned pages and images through llama-server, the candidates pinned and a bake-off script (done); running the bake-off on English, Dutch and French pages and setting the default; agent OCR in spaces that allow agents (done); enrichment by rules and by an opt-in local summary model: title, summary, date and language (done); space settings for the OCR and summary engines and the tag vocabulary, with tags by rules and by the model (done); agent enrichment and tags a model suggests (done); filters by kind, language, tag, date and source in search and a space's list (done); the reranker (done); the rest of the Knowledge section: Models, privacy and expiry in space settings, the score toggle, passages and history tabs, the original beside the text and a virtual list (done); a context menu on documents, with context menus for sections in the plugin API (done).
-8. K3 (done in one pull request, apart from the `kb.ingest` and `kb.search` workflow steps, which wait for the workflow engine in M5): the plugin API's `kb` namespace with access asks in the inbox, plugin spaces, and contribution points for sources, extractors and OCR engines, which the hello plugin shows; issues and change requests as sources, kept in sync; `kb.*` events.
-9. K4: the `yaa-kb` CLI and MCP server, the background service, bots with the untrusted-input rule, and mail and Microsoft 365 sources.
+8. K3 (done in one pull request, apart from the `kb.ingest` and `kb.search` workflow steps, which land in W2): the plugin API's `kb` namespace with access asks in the inbox, plugin spaces, and contribution points for sources, extractors and OCR engines, which the hello plugin shows; issues and change requests as sources, kept in sync; `kb.*` events.
+9. K4, after W5: the `yaa-kb` CLI and MCP server, the background service, bots with the untrusted-input rule, and mail and Microsoft 365 sources.
 
 Exit (K1): a folder of the user's documents ingests in the background without slowing the app; search answers at p95 under 150 ms; a pinned fact and a document reach an agent in a worktree, which answers citing the document and page.
 

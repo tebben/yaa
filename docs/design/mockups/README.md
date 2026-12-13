@@ -8,7 +8,6 @@ Look at the PNGs. The `.dc.html` files are the sources from the Claude Design ca
 | --- | --- | --- | --- |
 | 1 Workspace | `Main.png` | `Main.dc.html` | default grid: project tree, changes, editor with annotation, chat with composer, terminal, rail |
 | 2 Project overview | `Overview.png` | `Overview.dc.html` | worktrees and agents needing attention |
-| 3 Workflow runs | `Workflows.png` | `Workflows.dc.html` | runs panel, step states, HITL approval |
 | 4 Diff review, palette | `Review.png` | `Review.dc.html` | annotated diff, review panel, command palette |
 | 5 Component library | `Components.png` | `Components.dc.html` | buttons, badges, inputs, panels, tabs, tree, composer, icon map, colour tokens |
 | 6 Branding | `Brand.png` | `Brand.dc.html`, `Mark.dc.html` | the "y" mark, wordmark, app icon |
@@ -29,5 +28,7 @@ The git, pull request and review boards are plain HTML (`PullRequests` and `Pull
 | New issue | `NewIssue.png` | `NewIssue.html` | the flow from every entry point; the form as one line, drafted with similar issues and remembered fields, while drafting, and for Jira with its fields; from a selection; issue draft cards in a chat, replaced and folded; after Create and on failure; the project's issue settings. Inline CSS, fonts from `node_modules` |
 | Worktree switcher (proposed) | `WorktreeSwitcher.png`, `WorktreeSwitcherFilter.png`, `WorktreeSwitcherFolded.png` | `WorktreeSwitcher.html` | the switcher over the window with waiting worktrees first, the `/` filter, the folded left menu with the rail badge, the header button and the footer count. Interactive: 1 to 9, j and k, Enter, `/`, Esc, Alt W, Ctrl B; `#filter` and `#folded` open those states for export |
 | Knowledge section | `Knowledge.png` | `Knowledge.html` | two layouts for search, A (workbench, results beside the document) and B (reading room, one column of evidence; chosen, with the dense cards at the end), facts and the inbox, a space with a document's details, Activity and files dropped on the section. Icons from `knowledge-icons.js` |
+| Workflows section (proposed) | `Workflows.png` | `Workflows.html` | the Inbox with an Ask on a plan, a run page with its step timeline and loop rounds, the editor with the outline, canvas and settings (W3), the Triggers page (W2). Inline CSS, fonts from `node_modules` |
+| Workflows in the project (proposed) | `WorkflowsProject.png` | `WorkflowsProject.html` | the Workflows panel on the overview with a tab per workflow and stage columns, starting a run (workflow, then its inputs with the issue picker), an issue row's context menu, a worktree with the Run panel docked in and the stage in the left menu |
 
 When a board changes, export its PNG again and commit both files together. A canvas board is exported from the canvas; a git board with `chromium --headless --allow-file-access-from-files --hide-scrollbars --window-size=1440,900 --screenshot=<png> file://<html>`.

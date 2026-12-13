@@ -24,7 +24,7 @@ Lands in: M5.
 
 An OS notification when a worktree needs you while yaa's window is not in front (`docs/decisions/0126-os-notifications.md`).
 
-- The events: a worktree enters Needs attention, Error, Unread reply or Ready to finish (a merged request included), or the checks of its request finish, passed or failed. A workflow run waiting for approval joins them when workflows land, and the workflows' Notify step shows its notification the same way (`10-workflows.md`).
+- The events: a worktree enters Needs attention, Error, Unread reply or Ready to finish (a merged request included), or the checks of its request finish, passed or failed. A workflow run sets its worktree's state, so a run waiting on the user is Needs attention and needs no event of its own; the workflows' Notify step shows its notification the same way (`10-workflows.md`, W1).
 - Nothing shows while notifications are off or snoozed, or the window is in front. A worktree has at most one notification: a new one replaces its last.
 - The title is `<project> · <branch>`; the body is the state's name, then the switcher's reason line (`02-worktrees.md`), such as `Needs attention: Run pnpm test?`, or for checks `Checks failed: 1 failed · 4 passed`. The icon is the app icon with its ring in the state's colour of the yaa theme, green for checks that passed and red for checks that failed. There are no action buttons.
 - Clicking a notification brings the window to the front and opens the worktree, as the switcher does. On Linux the window is hidden and shown again, since on Wayland it cannot take the focus otherwise.
