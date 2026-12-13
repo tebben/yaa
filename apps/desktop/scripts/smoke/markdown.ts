@@ -18,12 +18,6 @@ import {
 import { DOCK } from "./panels.ts";
 
 export const useMarkdownPreview = async (page: Connection, repo: string) => {
-	await page.send("Emulation.setDeviceMetricsOverride", {
-		width: 1280,
-		height: 900,
-		deviceScaleFactor: 1,
-		mobile: false,
-	});
 	await writeFile(
 		join(repo, "preview.md"),
 		"# Heading\n\n![pixel](pixel.png)\n\n![remote](https://example.invalid/a.png)\n\n```mermaid\ngraph TD\nA-->B\n```\n",
@@ -87,5 +81,4 @@ export const useMarkdownPreview = async (page: Connection, repo: string) => {
 	await press(page, toggle);
 	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 	await waitFor(page, editorShows("Unsaved"));
-	await page.send("Emulation.clearDeviceMetricsOverride");
 };
