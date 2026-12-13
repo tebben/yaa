@@ -35,8 +35,9 @@ export const target = z.object({
 export const poll = async <T>(
 	what: string,
 	find: () => Promise<T | undefined>,
+	timeoutMs = STEP_TIMEOUT_MS,
 ): Promise<T> => {
-	const end = Date.now() + STEP_TIMEOUT_MS;
+	const end = Date.now() + timeoutMs;
 	while (Date.now() < end) {
 		const found = await find().catch(() => undefined);
 		if (found !== undefined) return found;
@@ -121,9 +122,6 @@ export const launch = async (dataDir: string): Promise<App> => {
 			// Scenarios run side by side, so windows cover each other, and
 			// Windows stops drawing a covered one, which no frame then reaches.
 			"--disable-features=CalculateNativeWinOcclusion",
-			// Terminals draw with the DOM, as on CI's Linux, whose GPU Chromium
-			// refuses, so a step can read what they show.
-			"--disable-webgl",
 		],
 		// Dev mode echoes every log line; the log file is printed on failure.
 		{

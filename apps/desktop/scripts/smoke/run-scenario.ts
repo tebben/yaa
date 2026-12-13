@@ -6,7 +6,6 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { evaluate } from "../cdp.ts";
 import { type App, launch, quit, running } from "./app.ts";
 import { closeFirstRunCheck } from "./doctor.ts";
 import { chosen } from "./options.ts";
@@ -62,14 +61,6 @@ try {
 			.catch((why: unknown) =>
 				console.error(`No picture of the window: ${String(why)}`),
 			);
-		// What a picture from CI may not be at hand for: the shown terminal's text.
-		await evaluate(
-			shown.page,
-			`[...document.querySelectorAll(".xterm-screen")].filter((screen) => screen.offsetParent !== null).map((screen) => [...screen.children].map((child) => child.tagName + "." + child.className).join(" ") + "\\n" + [...(screen.querySelector(".xterm-rows")?.children ?? [])].map((row) => row.textContent.trimEnd()).join("\\n").trim()).join("\\n---\\n")`,
-			z.string(),
-		)
-			.then((text) => console.error(`The terminals showed:\n${text}`))
-			.catch(() => undefined);
 	}
 	throw error;
 } finally {

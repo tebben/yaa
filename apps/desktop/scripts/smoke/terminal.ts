@@ -20,6 +20,9 @@ export const CLOSE_WORD: Key = {
 	modifiers: CTRL,
 };
 
+const TYPINGS = 3;
+const RETYPE_AFTER_MS = 5000;
+
 // Types a command into the terminal and waits for what it writes to `file`.
 export const runInTerminal = async (
 	page: Connection,
@@ -28,18 +31,24 @@ export const runInTerminal = async (
 	expected: string,
 ) => {
 	await waitFor(page, TERMINAL_INPUT);
-	// The shell's prompt: Git's bash on Windows drops what is typed while it
-	// starts.
-	await waitFor(
-		page,
-		`${TERMINAL_INPUT}.closest(".xterm").querySelector(".xterm-rows")?.textContent.includes("$")`,
-	);
 	await evaluate(page, `${TERMINAL_INPUT}.focus()`, z.undefined());
+	const wrote = async () =>
+		(await readFile(file, "utf8").catch(() => "")) === expected
+			? true
+			: undefined;
+	const what = `${file} to read ${JSON.stringify(expected)}`;
+	// Git's bash on Windows drops what is typed while it starts, which the
+	// terminal's canvas does not let a step see, so a command that wrote
+	// nothing is typed again. One that did run, and is only slow, fails at
+	// its mkdir the second time and leaves its output as it was.
+	for (let tries = 1; tries < TYPINGS; tries += 1) {
+		await type(page, `${command} > '${file}'`);
+		await press(page, ENTER);
+		if (await poll(what, wrote, RETYPE_AFTER_MS).catch(() => false)) return;
+	}
 	await type(page, `${command} > '${file}'`);
 	await press(page, ENTER);
-	await poll(`${file} to read ${JSON.stringify(expected)}`, async () =>
-		(await readFile(file, "utf8")) === expected ? true : undefined,
-	);
+	await poll(what, wrote);
 };
 
 // The terminal's shell runs in the worktree with its index, gets Ctrl W,
