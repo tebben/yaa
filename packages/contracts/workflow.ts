@@ -122,6 +122,10 @@ const askSettings = {
 // The next step: one for a step with one way out, or one per port.
 const next = z.union([name, z.record(z.string(), name)]).optional();
 
+// Where the user dragged the step on the editor's canvas; laid out with the
+// rest without one.
+const position = z.strictObject({ x: z.number(), y: z.number() });
+
 const step = <T extends string, S extends z.ZodRawShape>(
 	type: T,
 	settings: S,
@@ -132,6 +136,7 @@ const step = <T extends string, S extends z.ZodRawShape>(
 		stage: name.optional(),
 		with: z.strictObject(settings),
 		next,
+		at: position.optional(),
 	});
 
 export const workflowStep = z.discriminatedUnion("type", [
@@ -271,6 +276,59 @@ export const stepEdges = (
 	return Object.entries(next);
 };
 
+// The workflow without where its steps sit on the canvas: what a run does,
+// so moving a step neither disarms triggers nor marks runs as changed.
+export const behaviourOf = (definition: WorkflowDefinition): string =>
+	JSON.stringify({
+		...definition,
+		steps: Object.fromEntries(
+			Object.entries(definition.steps).map(([id, { at: _at, ...step }]) => [
+				id,
+				step,
+			]),
+		),
+	});
+
+// The fields of `value` that differ from their schema's default.
+const withoutDefaults = (
+	shape: Readonly<Record<string, z.core.SomeType>>,
+	value: Record<string, unknown>,
+) =>
+	Object.fromEntries(
+		Object.entries(value).filter(([key, one]) => {
+			const schema = shape[key];
+			return !(
+				schema instanceof z.ZodDefault &&
+				JSON.stringify(one) === JSON.stringify(schema.def.defaultValue)
+			);
+		}),
+	);
+
+// The workflow as a file holds it: without the settings that only repeat
+// their defaults, so a file the editor saves stays as short as one written
+// by hand.
+export const leanDefinition = (
+	definition: WorkflowDefinition,
+): Record<string, unknown> => ({
+	...withoutDefaults(workflowDefinition.shape, definition),
+	steps: Object.fromEntries(
+		Object.entries(definition.steps).map(([id, step]) => {
+			const option = workflowStep.options.find(
+				(one) => one.shape.type.value === step.type,
+			);
+			return [
+				id,
+				option === undefined
+					? step
+					: {
+							...step,
+							with: withoutDefaults(option.shape.with.shape, step.with),
+						},
+			];
+		}),
+	),
+});
+
 // Where a workflow comes from: a project's `.yaa/workflows/`, or the app's
 // data folder.
 export const workflowScope = z.enum(["project", "app"]);
@@ -288,3 +346,4 @@ export type WorkflowStage = z.infer<typeof workflowStage>;
 export type WorkflowDefinition = z.infer<typeof workflowDefinition>;
 export type WorkflowDefinitionIn = z.input<typeof workflowDefinition>;
 export type WorkflowScope = z.infer<typeof workflowScope>;
+export type StepPosition = z.infer<typeof position>;

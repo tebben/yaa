@@ -19,7 +19,7 @@ onDestroy(section.dispose);
 <div class="workflows">
 	{#if section.place.kind === "workflow"}
 		{#if section.workflow}
-			<WorkflowView {section} workflow={section.workflow} />
+			<WorkflowView {section} {context} workflow={section.workflow} />
 		{:else}
 			<p class="note">This workflow is gone.</p>
 		{/if}

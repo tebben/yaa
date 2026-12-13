@@ -69,12 +69,109 @@
 				"category": "Workflow",
 				"panel": "workflows.run",
 				"reveal": true
+			},
+			{
+				"id": "workflows.editor.add",
+				"title": "Add a step to the workflow",
+				"category": "Workflow",
+				"section": "workflows"
+			},
+			{
+				"id": "workflows.editor.connect",
+				"title": "Connect the selected step",
+				"category": "Workflow",
+				"section": "workflows"
+			},
+			{
+				"id": "workflows.editor.settings",
+				"title": "Edit the selected step's settings",
+				"category": "Workflow",
+				"section": "workflows"
+			},
+			{
+				"id": "workflows.editor.delete",
+				"title": "Delete the selected step or link",
+				"category": "Workflow",
+				"section": "workflows"
+			},
+			{
+				"id": "workflows.editor.test",
+				"title": "Test-run the workflow from the selected step",
+				"category": "Workflow",
+				"section": "workflows"
+			},
+			{
+				"id": "workflows.editor.generate",
+				"title": "Describe a change to the workflow",
+				"category": "Workflow",
+				"section": "workflows"
+			},
+			{
+				"id": "workflows.editor.save",
+				"title": "Save the workflow",
+				"category": "Workflow",
+				"section": "workflows"
+			},
+			{
+				"id": "workflows.editor.undo",
+				"title": "Undo the last change to the workflow",
+				"category": "Workflow",
+				"section": "workflows"
+			},
+			{
+				"id": "workflows.editor.redo",
+				"title": "Redo the change to the workflow",
+				"category": "Workflow",
+				"section": "workflows"
 			}
 		],
 		"keybindings": [
 			{
 				"key": "o",
 				"command": "workflows.openWorktree",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "a",
+				"command": "workflows.editor.add",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "c",
+				"command": "workflows.editor.connect",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "enter",
+				"command": "workflows.editor.settings",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "d",
+				"command": "workflows.editor.delete",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "t",
+				"command": "workflows.editor.test",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "ctrl+g",
+				"command": "workflows.editor.generate"
+			},
+			{
+				"key": "ctrl+s",
+				"command": "workflows.editor.save"
+			},
+			{
+				"key": "ctrl+z",
+				"command": "workflows.editor.undo",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "ctrl+shift+z",
+				"command": "workflows.editor.redo",
 				"when": "!inputFocus"
 			}
 		]

@@ -98,19 +98,20 @@ export const readWorkflows = async (
 	);
 };
 
-// Writes a workflow file, refusing to replace one.
+// Writes a workflow file. Only a draft, or a file the editor saves, may
+// replace the one there.
 export const writeWorkflow = async (
 	folder: WorkflowFolder,
 	id: string,
 	data: unknown,
-	draft: boolean,
+	{ draft, replace }: { draft: boolean; replace: boolean },
 ): Promise<string> => {
 	const file = join(folder.dir, `${id}${draft ? DRAFT : ".json"}`);
 	await folder.files.makeFolder(folder.dir);
 	await folder.files.write(
 		file,
 		new TextEncoder().encode(`${JSON.stringify(data, null, "\t")}\n`),
-		draft ? {} : { exclusive: true },
+		draft || replace ? {} : { exclusive: true },
 	);
 	return file;
 };

@@ -96,6 +96,9 @@ export const uiBuildOptions = (
 	// a chunk beside the module. A chunk's name carries its content's hash, so
 	// a rebuilt one has a new URL and no cache serves the old.
 	splitting: true,
+	// Svelte libraries, such as Svelte Flow, export their components under
+	// the `svelte` condition.
+	conditions: ["svelte"],
 	chunkNames: `${CHUNKS}/[name]-[hash]`,
 	platform: "browser",
 	target: "esnext",

@@ -19,5 +19,6 @@ export {
 } from "./lib/workflows/trigger-match.ts";
 export { createTriggers } from "./lib/workflows/triggers.ts";
 export { checkDefinition } from "./lib/workflows/validate.ts";
+export { draftChange, replyWorkflow } from "./lib/workflows/workflow-draft.ts";
 export type { WorkflowPorts } from "./lib/workflows/workflow-ports.ts";
 export { createWorkflows } from "./lib/workflows/workflows.ts";

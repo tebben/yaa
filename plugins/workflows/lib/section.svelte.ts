@@ -1,8 +1,12 @@
 import type { Project } from "@yaa/contracts/projects";
-import type { WorkflowTemplate } from "@yaa/contracts/workflow-run";
+import type {
+	WorkflowEntry,
+	WorkflowTemplate,
+} from "@yaa/contracts/workflow-run";
 import type { PickItem, SectionContext } from "@yaa/plugin-api/ui";
 import { createClock, registerCommands } from "@yaa/ui";
 import { filterRuns, groupWorkflows, inbox, type RunFilter } from "../runs.ts";
+import { createEditor, type Editor } from "./editor.svelte.ts";
 import { createRunFeed } from "./runs.svelte.ts";
 import { createTriggerFeed } from "./triggers.svelte.ts";
 
@@ -124,6 +128,32 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		});
 	};
 
+	const openRun = (run: string) => {
+		place =
+			place.kind === "inbox" || place.kind === "runs"
+				? { ...place, run }
+				: { kind: "runs", run };
+	};
+
+	// One editor per file, kept while the section is open so unsaved
+	// changes survive looking elsewhere.
+	const editors = new Map<string, Editor>();
+	const editorFor = (entry: WorkflowEntry) => {
+		const known = editors.get(entry.file);
+		if (known !== undefined) return known;
+		const editor = createEditor(
+			{
+				context: section,
+				projects: () => projects,
+				armed: (one) => triggers.of(one).some(({ armed }) => armed),
+				openRun,
+			},
+			entry,
+		);
+		editors.set(entry.file, editor);
+		return editor;
+	};
+
 	registerCommands(section.commands, {
 		"workflows.inbox": () => {
 			place = { kind: "inbox" };
@@ -179,11 +209,16 @@ export const createWorkflowsSection = (section: SectionContext) => {
 			return groupWorkflows(feed.workflows, projectName);
 		},
 		projectName,
-		openRun(run: string) {
-			place =
-				place.kind === "inbox" || place.kind === "runs"
-					? { ...place, run }
-					: { kind: "runs", run };
+		openRun,
+		editorFor,
+		// The workflow's runs, newest first.
+		runsOf(workflow: WorkflowEntry) {
+			return feed.runs.filter(
+				(run) =>
+					run.workflow.id === workflow.id &&
+					run.workflow.scope === workflow.scope &&
+					(workflow.project === null || run.project === workflow.project),
+			);
 		},
 		// The workflow of a trigger entry, by its file.
 		openWorkflow(entry: { workflow: string; scope: string; project: string }) {
@@ -203,6 +238,7 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		dispose() {
 			feed.dispose();
 			triggers.dispose();
+			for (const editor of editors.values()) editor.dispose();
 			watching.dispose();
 		},
 	};

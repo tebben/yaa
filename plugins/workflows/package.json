@@ -14,10 +14,13 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"@dagrejs/dagre": "~3.1.5",
 		"@lucide/svelte": "~1.79.0",
+		"@xyflow/svelte": "~2.1.0",
 		"@yaa/contracts": "workspace:*",
 		"@yaa/plugin-api": "workspace:*",
-		"@yaa/ui": "workspace:*"
+		"@yaa/ui": "workspace:*",
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@yaa/plugin-build": "workspace:*",

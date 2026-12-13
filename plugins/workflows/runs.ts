@@ -77,6 +77,8 @@ export const triggerLabel = (run: WorkflowRun): string => {
 			return `Event ${run.trigger.event.type}`;
 		case "workflow":
 			return "Started by another run";
+		case "test":
+			return `Test run from ${run.trigger.step}`;
 	}
 };
 

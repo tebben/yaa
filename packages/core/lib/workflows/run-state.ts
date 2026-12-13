@@ -145,6 +145,7 @@ export const reduceRun = (
 				values: event.values,
 				trigger: event.trigger,
 				guard: event.guard,
+				outputs: event.outputs,
 			};
 		case "run.released":
 			return { ...run, state: "running" };

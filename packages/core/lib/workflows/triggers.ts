@@ -8,10 +8,11 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { IssueRef } from "@yaa/contracts/issue-tracker";
 import { errorData, type Logger } from "@yaa/contracts/log";
 import type { Project } from "@yaa/contracts/projects";
-import type {
-	WorkflowDefinition,
-	WorkflowScope,
-	WorkflowTrigger,
+import {
+	behaviourOf,
+	type WorkflowDefinition,
+	type WorkflowScope,
+	type WorkflowTrigger,
 } from "@yaa/contracts/workflow";
 import type {
 	RunTrigger,
@@ -63,7 +64,7 @@ type Sensor = {
 
 export const definitionHash = (definition: WorkflowDefinition) =>
 	createHash("sha256")
-		.update(JSON.stringify(definition))
+		.update(behaviourOf(definition))
 		.digest("hex")
 		.slice(0, 16);
 

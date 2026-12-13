@@ -1,7 +1,10 @@
 import type { CoreProtocol } from "@yaa/contracts/core-protocol";
 import type { Handlers } from "@yaa/contracts/server";
 import type { workflowRequests } from "@yaa/contracts/workflow-run";
+import type { GeneratedText } from "../generate/generated-text.ts";
 import type { Triggers } from "./triggers.ts";
+import { checkDefinition } from "./validate.ts";
+import { draftChange } from "./workflow-draft.ts";
 import type { Workflows } from "./workflows.ts";
 
 const done = {};
@@ -9,6 +12,7 @@ const done = {};
 export const createWorkflowRequests = (
 	workflows: Workflows,
 	triggers: Triggers,
+	generate: Pick<GeneratedText, "workflowChange">,
 ): Pick<Handlers<CoreProtocol>, keyof typeof workflowRequests> => ({
 	"workflows.list": async ({ project }) => ({
 		workflows: await workflows.list(project),
@@ -16,6 +20,20 @@ export const createWorkflowRequests = (
 	"workflows.templates": () => ({ templates: workflows.templates() }),
 	"workflows.addTemplate": async ({ template, scope, project }) => ({
 		file: await workflows.addTemplate(template, scope, project),
+	}),
+	"workflows.save": async (params) => ({ file: await workflows.save(params) }),
+	"workflows.check": ({ definition }) => ({
+		problems: checkDefinition(definition).problems,
+	}),
+	"workflows.generate": async ({ definition, request }) => ({
+		definition: await draftChange(
+			(facts) => generate.workflowChange(facts),
+			definition,
+			request,
+		),
+	}),
+	"workflows.testRun": async (params) => ({
+		run: await workflows.testRun(params),
 	}),
 	"workflows.keepDraft": async ({ project, workflow }) => {
 		await workflows.keepDraft(project, workflow);

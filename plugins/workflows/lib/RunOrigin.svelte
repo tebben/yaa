@@ -14,7 +14,7 @@ let {
 </script>
 
 {triggerLabel(run)}
-{#if onrun && run.trigger.kind === "workflow"}
+{#if onrun && (run.trigger.kind === "workflow" || run.trigger.kind === "test")}
 	{@const parent = run.trigger.run}
 	(<button type="button" class="link" onclick={() => onrun(parent)}>
 		open it

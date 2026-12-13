@@ -252,6 +252,79 @@ describe("workflow engine", () => {
 	});
 });
 
+describe("editing", () => {
+	const twoAsks: WorkflowDefinitionIn = {
+		id: "two",
+		name: "Two",
+		start: "first",
+		steps: {
+			first: {
+				type: "ask",
+				with: {
+					title: "Name?",
+					fields: [{ id: "name", type: "text", label: "Name" }],
+				},
+				next: "second",
+			},
+			second: { type: "ask", with: { title: "Hi {{ steps.first.name }}" } },
+		},
+	};
+
+	it("test-runs from a step with the latest run's outputs", async () => {
+		const { workflows, runs } = setup([twoAsks]);
+		const test = () =>
+			workflows.testRun({
+				project: "p",
+				scope: "project",
+				workflow: "two",
+				step: "second",
+			});
+		await expect(test()).rejects.toThrow(/Run the workflow once first/);
+		const first = await workflows.start({
+			project: "p",
+			scope: "project",
+			workflow: "two",
+			inputs: {},
+		});
+		await until(() => expect(runs.get(first)?.waiting?.step).toBe("first"));
+		await expect(test()).rejects.toThrow(/still going/);
+		workflows.answer(first, "first", { name: "Ada" }, undefined, undefined);
+		await until(() => expect(runs.get(first)?.waiting?.step).toBe("second"));
+		workflows.answer(first, "second", {}, undefined, undefined);
+		await until(() => expect(runs.get(first)?.state).toBe("succeeded"));
+		const again = await test();
+		await until(() =>
+			expect(runs.get(again)?.waiting?.ask?.title).toBe("Hi Ada"),
+		);
+		expect(runs.get(again)?.trigger).toEqual({
+			kind: "test",
+			run: first,
+			step: "second",
+		});
+		expect(runs.get(again)?.steps.map(({ step }) => step)).toEqual(["second"]);
+	});
+
+	it("saves over the file only what fits the schema, keeping its id", async () => {
+		const { workflows } = setup([twoAsks]);
+		const save = (definition: unknown, workflow = "two") =>
+			workflows.save({
+				scope: "project",
+				project: "p",
+				workflow,
+				draft: false,
+				definition,
+			});
+		await expect(save({ ...twoAsks, start: 3 })).rejects.toThrow(
+			/does not fit the schema/,
+		);
+		await expect(save(twoAsks, "other")).rejects.toThrow(/must stay other/);
+		await save({ ...twoAsks, name: "Renamed", start: "missing" });
+		const [entry] = await workflows.list("p");
+		expect(entry?.name).toBe("Renamed");
+		expect(entry?.errors.length).toBeGreaterThan(0);
+	});
+});
+
 describe("triggers", () => {
 	const setupTriggers = (files: WorkflowDefinitionIn[]) => {
 		const engine = setup(files);
@@ -293,6 +366,25 @@ describe("triggers", () => {
 		);
 		const { triggers: listed } = await triggers.state("p");
 		expect(listed[0]).toMatchObject({ armed: false, disarmedByChange: true });
+	});
+
+	it("stays armed when only a step's place on the canvas changes", async () => {
+		const { triggers, write } = setupTriggers([onSync]);
+		await triggers.arm({
+			project: "p",
+			scope: "project",
+			workflow: "on-sync",
+			armed: true,
+			pushWithoutAsking: false,
+		});
+		write({
+			...onSync,
+			steps: {
+				go: { type: "ask", with: { title: "Go?" }, at: { x: 40, y: 80 } },
+			},
+		});
+		const { triggers: listed } = await triggers.state("p");
+		expect(listed[0]).toMatchObject({ armed: true });
 	});
 
 	it("refuses to arm a workflow whose agent would use Bypass", async () => {

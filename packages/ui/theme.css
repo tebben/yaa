@@ -50,6 +50,10 @@
 	--spacing-switcher: 880px;
 	--spacing-switcher-project: 140px;
 	--spacing-switcher-branch: 220px;
+	--spacing-workflow-outline: 240px;
+	--spacing-workflow-side: 320px;
+	--spacing-workflow-node: 240px;
+	--spacing-workflow-node-height: 56px;
 	--spacing-new-issue: 780px;
 	--spacing-finder-width: 1280px;
 	--spacing-finder-height: 840px;
