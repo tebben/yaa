@@ -21,7 +21,12 @@
 				"scopes": ["project"]
 			}
 		],
-		"footerItems": [{ "id": "issues.issue", "title": "Issue" }],
+		"footerItems": [
+			{
+				"id": "issues.issue",
+				"title": "Issue"
+			}
+		],
 		"commands": [
 			{
 				"id": "issues.issue.send",
@@ -57,6 +62,12 @@
 				"title": "Refresh the issues",
 				"category": "Project",
 				"panel": "issues"
+			},
+			{
+				"id": "issues.list.runWorkflow",
+				"title": "Run a workflow on the issue",
+				"category": "Project",
+				"panel": "issues"
 			}
 		],
 		"keybindings": [
@@ -88,6 +99,14 @@
 				"key": "r",
 				"command": "issues.list.refresh",
 				"when": "!inputFocus"
+			}
+		],
+		"menus": [
+			{
+				"menu": "issues.row",
+				"command": "issues.list.runWorkflow",
+				"title": "Run a workflow\u2026",
+				"group": "open"
 			}
 		]
 	}

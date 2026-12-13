@@ -1,0 +1,75 @@
+{
+	"id": "workflows",
+	"version": "0.1.0",
+	"ui": "dist/ui.js",
+	"styles": "dist/ui.css",
+	"contributes": {
+		"sections": [
+			{
+				"id": "workflows",
+				"title": "Workflows",
+				"icon": "workflow.svg",
+				"placement": "top"
+			}
+		],
+		"panels": [
+			{
+				"id": "workflows",
+				"title": "Workflows",
+				"category": "Project",
+				"icon": "workflow.svg",
+				"fullscreen": true,
+				"scopes": ["project"]
+			},
+			{
+				"id": "workflows.run",
+				"title": "Run",
+				"category": "Workflow",
+				"icon": "workflow.svg"
+			}
+		],
+		"commands": [
+			{
+				"id": "workflows.inbox",
+				"title": "Show the workflow Inbox",
+				"category": "Workflow",
+				"section": "workflows",
+				"reveal": true
+			},
+			{
+				"id": "workflows.runs",
+				"title": "Show the workflow runs",
+				"category": "Workflow",
+				"section": "workflows",
+				"reveal": true
+			},
+			{
+				"id": "workflows.addTemplate",
+				"title": "Add a workflow from a template",
+				"category": "Workflow",
+				"section": "workflows",
+				"reveal": true
+			},
+			{
+				"id": "workflows.openWorktree",
+				"title": "Open the run's worktree",
+				"category": "Workflow",
+				"section": "workflows"
+			},
+			{
+				"id": "workflows.run.show",
+				"title": "Show the worktree's workflow run",
+				"category": "Workflow",
+				"panel": "workflows.run",
+				"reveal": true
+			}
+		],
+		"keybindings": [
+			{
+				"key": "o",
+				"command": "workflows.openWorktree",
+				"when": "!inputFocus"
+			}
+		]
+	}
+}

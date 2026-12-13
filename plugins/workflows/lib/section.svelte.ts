@@ -1,0 +1,187 @@
+import type { Project } from "@yaa/contracts/projects";
+import type { WorkflowTemplate } from "@yaa/contracts/workflow-run";
+import type { PickItem, SectionContext } from "@yaa/plugin-api/ui";
+import { createClock, registerCommands } from "@yaa/ui";
+import { filterRuns, groupWorkflows, inbox, type RunFilter } from "../runs.ts";
+import { createRunFeed } from "./runs.svelte.ts";
+
+// Where the section is: a drawer entry, a run, or a workflow.
+export type Place =
+	| { kind: "inbox"; run?: string | undefined }
+	| { kind: "runs"; run?: string | undefined }
+	| { kind: "workflow"; file: string };
+
+const matches = (item: PickItem, query: string) =>
+	`${item.label} ${item.detail ?? ""}`
+		.toLowerCase()
+		.includes(query.trim().toLowerCase());
+
+// The Workflows section (docs/spec/10-workflows.md, The Workflows section):
+// the Inbox, the runs of every project, and the workflows by app and project.
+export const createWorkflowsSection = (section: SectionContext) => {
+	const feed = createRunFeed(section.workflows);
+	const clock = createClock();
+	let place = $state<Place>({ kind: "inbox" });
+	let filter = $state<RunFilter>("all");
+	let projects = $state.raw<readonly Project[]>([]);
+	const watching = section.projects.watch((state) => {
+		projects = state.projects;
+	});
+
+	const projectName = (id: string) =>
+		projects.find((project) => project.id === id)?.name ?? id;
+	const waiting = $derived(inbox(feed.runs));
+	const listed = $derived(
+		place.kind === "inbox" ? waiting : filterRuns(feed.runs, filter),
+	);
+	const opened = $derived(
+		place.kind === "workflow" ? undefined : feed.run(place.run),
+	);
+	const workflow = $derived.by(() => {
+		const at = place;
+		return at.kind === "workflow"
+			? feed.workflows.find(({ file }) => file === at.file)
+			: undefined;
+	});
+
+	$effect(() => {
+		section.setCrumbs([
+			{
+				label:
+					place.kind === "inbox"
+						? "Inbox"
+						: place.kind === "runs"
+							? "Runs"
+							: (workflow?.name ?? "Workflow"),
+			},
+		]);
+	});
+
+	const openWorktree = () => {
+		const run = opened;
+		if (run?.worktree) section.projects.openWorktree(run.project, run.worktree);
+	};
+
+	// Add from template: the template, then where it goes.
+	const addTemplate = () => {
+		void section.workflows
+			.request("workflows.templates", {})
+			.then(({ templates }) => pickTemplate(templates), feed.fail);
+	};
+	const pickTemplate = (templates: readonly WorkflowTemplate[]) => {
+		section.pick({
+			label: "Add a workflow from a template",
+			placeholder: "Pick a template",
+			items: (query) =>
+				templates
+					.map(({ id, name, description }) => ({
+						id,
+						label: name,
+						detail: description,
+					}))
+					.filter((item) => matches(item, query)),
+			empty: () => "No template matches",
+			accept: (item) => pickPlace(item.id),
+		});
+	};
+	const pickPlace = (template: string) => {
+		section.pick({
+			label: "Where the workflow goes",
+			placeholder: "Pick a project, or the app",
+			items: (query) =>
+				[
+					...projects.map(({ id, name }) => ({
+						id: `project:${id}`,
+						label: name,
+						detail: "In the project's .yaa/workflows, shared with git",
+					})),
+					{
+						id: "app:",
+						label: "App",
+						detail: "In yaa's data folder, offered in every project",
+					},
+				].filter((item) => matches(item, query)),
+			empty: () => "No project matches",
+			accept: ({ id }) => {
+				const [scope, project = ""] = id.split(/:(.*)/s);
+				void section.workflows
+					.request("workflows.addTemplate", {
+						template,
+						scope: scope === "app" ? "app" : "project",
+						project,
+					})
+					.then(({ file }) => {
+						place = { kind: "workflow", file };
+					}, feed.fail);
+			},
+		});
+	};
+
+	registerCommands(section.commands, {
+		"workflows.inbox": () => {
+			place = { kind: "inbox" };
+		},
+		"workflows.runs": () => {
+			place = { kind: "runs" };
+		},
+		"workflows.addTemplate": addTemplate,
+		"workflows.openWorktree": openWorktree,
+	});
+
+	return {
+		feed,
+		get now() {
+			return clock.now;
+		},
+		get place() {
+			return place;
+		},
+		go(next: Place) {
+			place = next;
+		},
+		isAt(kind: Place["kind"], file?: string) {
+			return (
+				place.kind === kind &&
+				(file === undefined ||
+					(place.kind === "workflow" && place.file === file))
+			);
+		},
+		get filter() {
+			return filter;
+		},
+		setFilter(next: string) {
+			filter = next === "waiting" || next === "failed" ? next : "all";
+		},
+		get waiting() {
+			return waiting;
+		},
+		get listed() {
+			return listed;
+		},
+		get opened() {
+			return opened;
+		},
+		get workflow() {
+			return workflow;
+		},
+		get groups() {
+			return groupWorkflows(feed.workflows, projectName);
+		},
+		projectName,
+		openRun(run: string) {
+			place =
+				place.kind === "workflow" ? { kind: "runs", run } : { ...place, run };
+		},
+		openWorktree,
+		addTemplate,
+		start(project: string) {
+			section.workflows.start(project);
+		},
+		dispose() {
+			feed.dispose();
+			watching.dispose();
+		},
+	};
+};
+
+export type WorkflowsSection = ReturnType<typeof createWorkflowsSection>;

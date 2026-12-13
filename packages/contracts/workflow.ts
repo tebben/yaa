@@ -208,6 +208,17 @@ export const STEP_PORTS: Record<WorkflowStep["type"], readonly string[]> = {
 
 // Where a workflow comes from: a project's `.yaa/workflows/`, or the app's
 // data folder.
+// The next step of each port the step names.
+export const stepEdges = (
+	step: WorkflowStep,
+): [port: string, target: string][] => {
+	const { next } = step;
+	if (next === undefined) return [];
+	if (typeof next === "string")
+		return [[STEP_PORTS[step.type][0] ?? "next", next]];
+	return Object.entries(next);
+};
+
 export const workflowScope = z.enum(["project", "app"]);
 
 export type WorkflowInputType = z.infer<typeof workflowInputType>;

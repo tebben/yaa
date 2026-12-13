@@ -1,8 +1,7 @@
-import type { WorkflowDefinition } from "@yaa/contracts/workflow";
+import { stepEdges, type WorkflowDefinition } from "@yaa/contracts/workflow";
 import type { RunEvent } from "@yaa/contracts/workflow-run";
 import { holds } from "./condition.ts";
 import { type RunCore, reduceRun } from "./run-state.ts";
-import { edges } from "./validate.ts";
 
 // What follows a step that ended through `port` (docs/spec/10-workflows.md,
 // Runs): the step its port leads to; at the end of a repeat's body, its next
@@ -35,7 +34,7 @@ export const advance = (
 		const target =
 			step === undefined
 				? undefined
-				: edges(step).find(([port]) => port === from.port)?.[1];
+				: stepEdges(step).find(([port]) => port === from.port)?.[1];
 		if (target !== undefined) {
 			start(target);
 			return events;

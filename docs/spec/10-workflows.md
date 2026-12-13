@@ -50,8 +50,8 @@ Lands in: W1.
 
 Lands in: W1.
 
-- **Pick the workflow, then its inputs.** The Workflows panel's Run button, the palette and `w r` list the project's workflows (project and app scope). The inputs follow, one at a time in the palette: an `issue` input is the tracker's issue picker, assigned to the user first, with a mark on issues that already have a run or a worktree; a `worktree` input lists worktrees; `agent` and `choice` inputs start at their default. Tab moves to the next input and Enter starts the run.
-- **From an item.** The context menu of an issue row, a change request or a worktree lists the workflows whose first input takes it, with the item filled in. The Issues panel keeps its New worktree button and knows nothing about workflows.
+- **Pick the workflow, then its inputs.** The Workflows panel's Run button, the Run panel, the palette's Run a workflow and `leader w r` list the project's workflows: its own and the app's, every app workflow offered in every project with its `project` input filled in. The inputs follow, one at a time in the palette: an `issue` input searches the tracker by key or by words of the title; a `change` input takes the change request's number; a `worktree` input lists the project's worktrees; a `text` or `choice` input starts at its default. An `agent` input takes the file's default in W1; picking another agent as the run starts comes in W4. Enter on the last input starts the run, and the app opens the run's worktree with its Run panel as soon as it has one.
+- **From an item.** Run a workflow… in the context menu of an issue row in the Issues panel, or of a worktree in the left menu, opens the same picker on the workflows with an input of that kind, the item filled in. A change request's menu offers it in W4. The Issues panel keeps its New worktree button; it asks the plugin API's `workflows.start` and knows nothing more about workflows.
 - **One active run per worktree.** A worktree with an active run refuses another. `worktree.create` for an issue that already has a worktree asks once: use it, or make a new one.
 - Manual runs start at once and are never queued.
 
@@ -72,7 +72,7 @@ Lands in: W1.
 | Succeeded or Cancelled | none from the run | none |
 
   The switcher, the rail badge and OS notifications follow from these states (`11-platform-services.md`), so runs add no notification path of their own; finished checks already notify.
-- **History.** Runs stay in the database with their definition, step outputs, logs (capped per step), the chats they used, and tokens and agent time from the usage table (`08-usage-cost.md`). A setting keeps 90 days. Filters by workflow, project, state, trigger and date come in W4.
+- **History.** Runs stay in the database with their definition, step outputs, logs (capped per step), the chats they used, and tokens and agent time from the usage table (`08-usage-cost.md`). The `workflows.historyDays` setting keeps 90 days. Filters by workflow, project, state, trigger and date come in W4.
 
 ### Chats and the user in the worktree
 
@@ -89,7 +89,7 @@ Lands in: W1; timeouts and the other field types in W4.
 - An **Ask** pauses the run and shows a form built from its fields, in the Inbox, on the run page and on the overview card. Fields have defaults from the run context, so the agent's summary arrives as an editable commit message. The answer is the step's output and its port picks the next edge. **Approve** is an Ask with Approve and Reject.
 - W1 fields: text, long text (Markdown), choice, yes or no. W4 adds number, date and pickers for an issue, a worktree and a file, and a timeout that picks a port.
 - An Ask names what to show beside the form: the changes, a step's output, the chat. A step type may name a view a plugin contributes instead (the review panel); a workflow file never carries markup of its own.
-- **Reject** asks for an optional note. With a note, the note goes to the run's chat as a prompt and the run returns to the step the workflow names (the check, or the plan's rewrite). Without a note the run ends Cancelled and the worktree stays; after a rejected plan yaa offers to delete the empty worktree.
+- **Reject** asks for an optional note. With a note, the note goes to the run's chat as a prompt and the run returns to the step the workflow names (the check, or the plan's rewrite). Without a note the run ends Cancelled and the worktree stays, for the user to archive or delete.
 - The push Ask holds the commit message and a Draft switch. The branch is the one `worktree.create` made.
 
 ### Stepping in and failures
@@ -106,7 +106,7 @@ Lands in: W1; Retry from a chosen step, Skip, and Edit and continue in W4.
 | A step fails (non-zero exit, git error) | waits with the reason: Retry step, Take over or Cancel |
 | An agent errors or hits a usage limit | the step fails with the agent's reason; Retry step resumes the same chat |
 | An agent ends its turn without a valid output | one visible corrective prompt, then the step fails |
-| A loop reaches its limit | an Ask: take over or stop |
+| A loop reaches its limit | the repeat step fails with "Reached its limit of N rounds": Retry step runs one more round, or Take over or Cancel |
 | A push is rejected | the step fails with git's reason; nothing force-pushes |
 | yaa closes mid-step | Interrupted: Retry step, Mark done or Cancel |
 | The workflow file changes | the run keeps its own definition |
@@ -126,16 +126,16 @@ Lands in: W1 for Inbox, Runs and the workflow list; W2 for Triggers.
 
 A rail section (`docs/decisions/0082-sections-and-left-rail.md`) for what crosses projects and for building workflows. Its drawer:
 
-- **Inbox,** with its count: Asks, Interrupted steps and failed runs not yet acted on, across projects. The KB keeps its own inbox (`16-knowledge-base.md`).
-- **Runs:** newest first, filtered All, Waiting or Failed. A run page shows the step timeline with state, duration, attempts and output, the selected step's settings and log, the linked chat and worktree, and the results (change request, diff summary, agent time, tokens); a read-only graph is its second tab. Its actions: Open worktree, Retry step, Mark done, Take over, Resume, Cancel.
-- **Workflows,** grouped by App and by project, each with its armed triggers and last run. An invalid or agent-drafted workflow carries a badge.
+- **Inbox,** with its count: the runs waiting on the user (an Ask, Interrupted, Paused, Taken over) and failed runs, across projects, oldest first, each opening on the run page. The KB keeps its own inbox (`16-knowledge-base.md`).
+- **Runs:** newest first, filtered All, Waiting or Failed. A run page shows the step timeline with state, duration, round and attempt, and beside it the Ask, the run's actions and the selected step's settings, output and log, then when it started, its change request and whether its file changed since; a read-only graph is its second tab. Its actions: Open worktree, Retry step, Mark done, Take over, Resume (at the next step or one picked), Pause after step, Cancel. Agent time and tokens per run come with the usage filters in W4.
+- **Workflows,** grouped by App and by project; an invalid or agent-drafted workflow carries a badge. A workflow's page shows its file, inputs, stages, problems by step, its runs, Run, and Keep draft for a draft. Armed triggers join it in W2. The drawer's + (and Add a workflow from a template in the palette) copies a built-in template into a project's `.yaa/workflows` or the app's folder.
 - **Triggers** (W2): schedules with their next time, sensors with their last poll and error, and the recent events with what each started or why it was skipped.
 
 ### In the project
 
 Lands in: W1.
 
-- **Workflows panel,** a project panel in the overview grid (`docs/decisions/0086-project-overview-grid.md`), added once when the project gets its first workflow and moved or removed like any panel. A tab per workflow with runs and All runs. On a workflow's tab the columns are its stages and each card is one run: the issue key and title, the current step, a stage progress bar, the time in the stage and the loop round. A workflow without stages, and All runs, have columns by state: Waiting on you, Running, Failed, Yours to merge. A card waiting on the user is in the attention colour and carries its action (Review plan, Review and push); a failed card is in the error colour. A click opens the run's worktree. The header has the Run button.
+- **Workflows panel,** a project panel in the overview grid (`docs/decisions/0086-project-overview-grid.md`), part of a new overview's default layout (above Worktrees) and added from the panel picker to an overview laid out before; moved or removed like any panel. Without workflows it offers Add a workflow. A tab per workflow with runs and All runs. On a workflow's tab the columns are its stages and each card is one run: the issue key and title, the current step, a stage progress bar, the time in the stage and the loop round. A workflow without stages, and All runs, have columns by state: Waiting on you, Running, Failed, Yours to merge. A card waiting on the user is in the attention colour and carries its action (Review plan, Review and push); a failed card is in the error colour. A click opens the run's worktree. The header has the Run button.
 - **Run panel,** a worktree panel. A worktree a run created opens in its usual view with the Run panel docked in by the rule for opening a panel (`docs/decisions/0069-views.md`); views are shared by the project's worktrees, so it is placed once. It shows the stage line, the step timeline with rounds and the earlier runs of the worktree, with Pause after step, Take over and Cancel.
 - **The left menu** shows a run's stage beside its worktree (Running, Waiting and Failed only).
 - **Open worktree** is one step from every place a run shows: a board card's click, the run page, the Inbox and the Runs list, and `o` on the selected run.
@@ -144,13 +144,13 @@ Lands in: W1.
 
 Lands in: W3.
 
-A workflow opens as a page with its step outline, a canvas (Svelte Flow, `@xyflow/svelte`, laid out top to bottom by `@dagrejs/dagre`) and the selected step's settings, with tabs for Graph, JSON and Runs. The outline is the same graph as a list, so everything works from the keyboard: `a` adds a step from a picker, `c` connects to a step picked by name, Enter edits its settings, `d` deletes, `t` test-runs from the selected step with the last run's context; a keys bar names them. The canvas lays itself out after each change; a dragged position is kept in the file. Ctrl G has the generate model (`docs/decisions/0061-generated-text.md`) draft or change the graph from a sentence, shown as a change to keep or drop. Until W3, W1 shows the graph read-only.
+A workflow opens as a page with its step outline, a canvas (Svelte Flow, `@xyflow/svelte`, laid out top to bottom by `@dagrejs/dagre`) and the selected step's settings, with tabs for Graph, JSON and Runs. The outline is the same graph as a list, so everything works from the keyboard: `a` adds a step from a picker, `c` connects to a step picked by name, Enter edits its settings, `d` deletes, `t` test-runs from the selected step with the last run's context; a keys bar names them. The canvas lays itself out after each change; a dragged position is kept in the file. Ctrl G has the generate model (`docs/decisions/0061-generated-text.md`) draft or change the graph from a sentence, shown as a change to keep or drop. Until W3, W1 shows the graph read-only, drawn by the Workflows plugin itself: the steps in layers top to bottom from the start, a repeat's body hanging off it dashed, each step in the colour of how it last ran.
 
 ### Agents writing workflows
 
 Lands in: W1.
 
-The `yaa` MCP server offers `workflow_schema` (the file schema and the installed step types with their settings), `workflow_validate` (errors by step), `workflow_draft` (saves a disarmed draft, shown with a badge in the Workflows list) and `workflow_runs` (recent runs and their errors). `workflow_run` starts a manual run only where the user allowed that tool. An agent never arms a trigger. A workflow file changed on disk, by an agent or a pull, is re-validated and its triggers disarmed until the user arms them again.
+The `yaa` MCP server offers `workflow_schema` (the file schema and the installed step types with their settings), `workflow_validate` (errors by step), `workflow_draft` (saves a disarmed draft, shown with a badge in the Workflows list) and `workflow_runs` (recent runs and their errors). `workflow_run` (W2) starts a manual run only where the user allowed that tool. An agent never arms a trigger. A workflow file changed on disk, by an agent or a pull, is re-validated and its triggers disarmed until the user arms them again.
 
 ### Triggers
 

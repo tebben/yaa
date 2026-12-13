@@ -45,7 +45,6 @@ import type {
 	IssueTrackerMatch,
 } from "@yaa/contracts/issue-tracker";
 import type { KbUserProtocol } from "@yaa/contracts/kb-protocol";
-import type { WorkflowUserProtocol } from "@yaa/contracts/workflow-run";
 import type { LogRecord } from "@yaa/contracts/log";
 import type {
 	PluginConnector,
@@ -86,6 +85,7 @@ import type {
 	UsageGroup,
 	WorktreeQuota,
 } from "@yaa/contracts/usage-protocol";
+import type { WorkflowUserProtocol } from "@yaa/contracts/workflow-run";
 import type {
 	BranchChanges,
 	DirEntry,

@@ -6,6 +6,7 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { Place } from "@yaa/contracts/projects";
 import { modelChoice } from "@yaa/contracts/settings";
+import type { WorkflowRun } from "@yaa/contracts/workflow-run";
 import type { PanelKind } from "@yaa/ui/dock";
 import {
 	isCheckable,
@@ -66,7 +67,6 @@ import {
 	projectMenus,
 } from "./projects/index.ts";
 import { createRequests } from "./requests/index.ts";
-import { createWorkflowStart } from "./workflows/index.ts";
 import {
 	createSceneProps,
 	createScenes,
@@ -90,6 +90,12 @@ import {
 	panelCommands,
 	viewCommands,
 } from "./views/index.ts";
+import {
+	createWorkflowStart,
+	RUN_PANEL,
+	workflowCommands,
+	workflowMenus,
+} from "./workflows/index.ts";
 import { stateBadges } from "./worktree-state.ts";
 
 // The app's composition root: the plugins, the projects and their
@@ -501,15 +507,33 @@ export const createWorkbench = (core: CoreConnection) => {
 		pick: palette.pick,
 		project: (id) => projects.project(id),
 		report,
-		// A run that starts in a worktree shows it.
+		// A run shows its worktree, with the Run panel, once it has one.
 		started(project, run) {
+			const show = (worktree: string) => {
+				prepareWorktree(project, worktree).then(
+					() => views.goTo(worktree, RUN_PANEL),
+					(reason: unknown) => report(errorMessage(reason)),
+				);
+			};
+			// The run as it is now and as it changes, until it has a worktree or
+			// ended without one.
+			let followed = false;
+			const follow = (current: WorkflowRun) => {
+				if (followed) return;
+				if (current.worktree === null && current.endedAt === null) return;
+				followed = true;
+				following.dispose();
+				if (current.worktree !== null) show(current.worktree);
+			};
+			const following = client.subscribe("workflows.runChanged", (changed) => {
+				if (changed.run.id === run) follow(changed.run);
+			});
 			client.request("workflows.run", { run }).then(
-				({ run: started }) => {
-					if (started.worktree !== null) {
-						projects.go({ project, worktree: started.worktree });
-					}
+				({ run: current }) => follow(current),
+				(reason: unknown) => {
+					following.dispose();
+					report(errorMessage(reason));
 				},
-				(reason: unknown) => report(errorMessage(reason)),
 			);
 		},
 	});
@@ -733,6 +757,15 @@ export const createWorkbench = (core: CoreConnection) => {
 		}),
 		keybindings: [],
 		menus: projectMenus,
+	});
+	commands.register({
+		commands: workflowCommands({
+			projects,
+			start: workflowStart,
+			menuTarget: () => projectMenu.target,
+		}),
+		keybindings: [],
+		menus: workflowMenus,
 	});
 	commands.register({
 		commands: settingsCommands({

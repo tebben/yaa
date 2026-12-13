@@ -43,10 +43,10 @@ import {
 } from "./project-panel-context.ts";
 import { createSceneContext, sceneScope } from "./scene-context.ts";
 import { createSectionContext, SECTION_SCOPE } from "./section-context.ts";
-import type { WorkflowsHost } from "./view-workflows.ts";
 import { createSelectedAnnotations } from "./selected-annotations.ts";
 import { createShownFiles } from "./shown-files.ts";
 import type { NewIssueHost } from "./view-context.ts";
+import type { WorkflowsHost } from "./view-workflows.ts";
 import { createViewWorktrees } from "./view-worktree.ts";
 
 type PluginsOptions = {

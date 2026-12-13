@@ -1,5 +1,6 @@
 import {
 	STEP_PORTS,
+	stepEdges,
 	type WorkflowDefinition,
 	type WorkflowStep,
 	workflowDefinition,
@@ -9,18 +10,9 @@ import { templatePaths } from "./template.ts";
 
 export type WorkflowProblem = { step: string | null; message: string };
 
-// The next step of each port the step names.
-export const edges = (step: WorkflowStep): [port: string, target: string][] => {
-	const { next } = step;
-	if (next === undefined) return [];
-	if (typeof next === "string")
-		return [[STEP_PORTS[step.type][0] ?? "next", next]];
-	return Object.entries(next);
-};
-
 // Where the step leads: its ports, and a repeat's body.
 const successors = (step: WorkflowStep) => [
-	...edges(step).map(([, target]) => target),
+	...stepEdges(step).map(([, target]) => target),
 	...(step.type === "repeat" ? [step.with.body] : []),
 ];
 

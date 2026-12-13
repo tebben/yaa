@@ -239,6 +239,7 @@ export const defaultKeybindings: readonly Keybinding[] = [
 			["leader w n", "worktree.new"],
 			["leader w b", "worktree.newFrom"],
 			["leader w i", "worktree.newFromIssue"],
+			["leader w r", "workflow.run"],
 			["leader w x", "worktree.archiveOrDelete"],
 			["leader w z", "worktree.archive"],
 			["leader w o", "worktree.restore"],

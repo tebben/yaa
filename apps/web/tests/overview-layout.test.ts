@@ -5,9 +5,15 @@ import {
 import { describe, expect, it } from "vitest";
 
 describe("default overview layout", () => {
-	it("places Worktrees on the left and Usage over Git graph on the right", () => {
+	it("places Workflows over Worktrees on the left and Usage over Git graph on the right", () => {
 		expect(defaultOverviewColumns).toEqual([
-			{ width: 65, panels: [{ kind: "usage.worktrees", height: 1 }] },
+			{
+				width: 65,
+				panels: [
+					{ kind: "workflows", height: 50 },
+					{ kind: "usage.worktrees", height: 50 },
+				],
+			},
 			{
 				width: 35,
 				panels: [
@@ -24,8 +30,9 @@ describe("default overview layout", () => {
 			{
 				width: 65,
 				panels: [
-					{ kind: "usage.worktrees", height: 55 },
-					{ kind: "issues", height: 45 },
+					{ kind: "workflows", height: 40 },
+					{ kind: "usage.worktrees", height: 30 },
+					{ kind: "issues", height: 30 },
 				],
 			},
 			defaultOverviewColumns[1],

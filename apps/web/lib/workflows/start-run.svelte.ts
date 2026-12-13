@@ -1,3 +1,4 @@
+import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
 import { errorMessage } from "@yaa/contracts/errors";
 import {
 	type IssueSummary,
@@ -8,7 +9,6 @@ import type { WorkflowInput } from "@yaa/contracts/workflow";
 import type { InputValue, WorkflowEntry } from "@yaa/contracts/workflow-run";
 import type { WorkflowItem } from "@yaa/plugin-api/ui";
 import type { CoreConnection } from "../core-connection.ts";
-import { fuzzyMatch } from "@yaa/commands/fuzzy-match";
 import type { PaletteSource } from "../palette/index.ts";
 import { createConnectorAccess } from "../plugins/index.ts";
 
@@ -22,7 +22,8 @@ type StartOptions = {
 };
 
 // Whether the input takes the item, as an issue input takes an issue.
-const takes = (input: WorkflowInput, item: WorkflowItem) => input.type === item.kind;
+const takes = (input: WorkflowInput, item: WorkflowItem) =>
+	input.type === item.kind;
 
 // The Run workflow picker (docs/spec/10-workflows.md, Starting a run): the
 // workflow, then each of its inputs in turn, in the palette. An item a run
@@ -36,7 +37,10 @@ export const createWorkflowStart = ({
 	started,
 }: StartOptions) => {
 	const { client } = core;
-	const access = createConnectorAccess({ core, track: (disposable) => disposable });
+	const access = createConnectorAccess({
+		core,
+		track: (disposable) => disposable,
+	});
 
 	// The tracker's open issues matching what is typed, as they come.
 	const issueSource = (
@@ -49,20 +53,37 @@ export const createWorkflowStart = ({
 		let searched = "";
 		let failed = $state<string>();
 		let tracker = "";
+		// The open issues whose words match, and the issue a typed key names.
 		const search = async (query: string) => {
 			const match = await access.issueTrackerFor(projectId);
 			if (match === undefined) {
-				throw new Error("The project has no issue tracker: choose one in its overview");
+				throw new Error(
+					"The project has no issue tracker: choose one in its overview",
+				);
 			}
 			tracker = match.connector;
-			const { issues } = await access
-				.client(match.connector, issueTrackerProtocol)
-				.request("issues.search", { repo: match.repo, query });
-			return issues;
+			const client = access.client(match.connector, issueTrackerProtocol);
+			const named = await client
+				.request("issues.resolveId", { input: query, prefix: "" })
+				.then(({ key }) =>
+					client.request("issues.get", { repo: match.repo, key }),
+				)
+				.then(
+					({ issue }) => issue,
+					// Not a key: the words alone match.
+					() => undefined,
+				);
+			const { issues } = await client.request("issues.search", {
+				repo: match.repo,
+				query,
+			});
+			return named === undefined
+				? issues
+				: [named, ...issues.filter(({ key }) => key !== named.key)];
 		};
 		return {
 			label: title,
-			placeholder: `${title}: type to search the issues`,
+			placeholder: `${title}: type a key or words of the title`,
 			items(query) {
 				const typed = query.trim();
 				if (typed !== "" && typed !== searched) {
@@ -79,20 +100,28 @@ export const createWorkflowStart = ({
 						},
 					);
 				}
-				return typed === ""
-					? []
-					: found.map((issue) => ({
-							id: issue.key,
-							label: `${issue.key} ${issue.title}`,
-							...(issue.assignee === null ? {} : { detail: issue.assignee }),
-						}));
+				if (typed === "") return [];
+				return found.map((issue) => ({
+					id: issue.key,
+					label: `${issue.key} ${issue.title}`,
+					...(issue.assignee === null ? {} : { detail: issue.assignee }),
+				}));
 			},
 			empty: (query) =>
-				failed ?? (query.trim() === "" ? "Type a key or words of the title" : "No open issue matches"),
+				failed ??
+				(query.trim() === ""
+					? "Type a key or words of the title"
+					: "No open issue matches"),
 			accept({ id }) {
 				const issue = found.find(({ key }) => key === id);
 				if (issue === undefined) return;
-				accept({ kind: "issue", tracker, key: issue.key, title: issue.title, url: issue.url });
+				accept({
+					kind: "issue",
+					tracker,
+					key: issue.key,
+					title: issue.title,
+					url: issue.url,
+				});
 			},
 		};
 	};
@@ -106,7 +135,9 @@ export const createWorkflowStart = ({
 		placeholder: title,
 		...(initial === undefined ? {} : { initialQuery: initial }),
 		items: (query) =>
-			query.trim() === "" ? [] : [{ id: "text", label: query.trim(), detail: title }],
+			query.trim() === ""
+				? []
+				: [{ id: "text", label: query.trim(), detail: title }],
 		empty: () => `Type the ${title.toLowerCase()}`,
 		accept: (_, query) => accept(query.trim()),
 	});
@@ -126,7 +157,8 @@ export const createWorkflowStart = ({
 			case "change":
 				return textSource(`${input.title} number`, undefined, (text) => {
 					const number = Number(text.replace(/^[#!]/, ""));
-					if (Number.isInteger(number) && number > 0) next({ kind: "change", number });
+					if (Number.isInteger(number) && number > 0)
+						next({ kind: "change", number });
 					else report(`Workflows: ${text} is not a change request number`);
 				});
 			case "worktree": {
@@ -142,22 +174,33 @@ export const createWorkflowStart = ({
 				};
 			}
 			case "text":
-				return textSource(input.title, input.default, (text) => next({ kind: "text", text }));
+				return textSource(input.title, input.default, (text) =>
+					next({ kind: "text", text }),
+				);
 			case "choice": {
-				const items = input.options.map((option) => ({ id: option, label: option }));
+				const items = input.options.map((option) => ({
+					id: option,
+					label: option,
+				}));
 				return {
 					label: input.title,
 					placeholder: input.title,
 					items: (query) => fuzzyMatch(query, items, ({ label }) => label),
 					empty: () => "None of the choices matches",
-					...(input.default === undefined ? {} : { preview: { initial: input.default, show() {}, end() {} } }),
+					...(input.default === undefined
+						? {}
+						: { preview: { initial: input.default, show() {}, end() {} } }),
 					accept: ({ id }) => next({ kind: "text", text: id }),
 				};
 			}
 		}
 	};
 
-	const run = (found: Project, entry: WorkflowEntry, item: WorkflowItem | undefined) => {
+	const run = (
+		found: Project,
+		entry: WorkflowEntry,
+		item: WorkflowItem | undefined,
+	) => {
 		const inputs: Record<string, InputValue> = {};
 		const pending = Object.entries(entry.inputs);
 		let used = false;
@@ -209,7 +252,9 @@ export const createWorkflowStart = ({
 						(entry) =>
 							entry.errors.length === 0 &&
 							(item === undefined ||
-								Object.values(entry.inputs).some((input) => takes(input, item))),
+								Object.values(entry.inputs).some((input) =>
+									takes(input, item),
+								)),
 					);
 					const items = runnable.map((entry) => ({
 						id: `${entry.scope}:${entry.id}`,
@@ -227,7 +272,9 @@ export const createWorkflowStart = ({
 									? "No workflow matches"
 									: `No workflow takes ${item.kind === "issue" ? "an issue" : `a ${item.kind}`}`,
 						accept({ id }) {
-							const entry = runnable.find((one) => `${one.scope}:${one.id}` === id);
+							const entry = runnable.find(
+								(one) => `${one.scope}:${one.id}` === id,
+							);
 							if (entry !== undefined) run(found, entry, item);
 						},
 					});
