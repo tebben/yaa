@@ -572,11 +572,9 @@ export const createReviewPanel = (panel: PanelContext) => {
 		"review.previous": () => stepOpen(-1),
 		// With a review there already, the panel coming into view shows it;
 		// Start again is in the foot's menu.
-		// A card already open, as the panel coming into view opens it, stays
-		// as it is, with what the user picked on it.
 		"review.start": () => {
 			void loaded.then(() => {
-				if (review === null && card.form === undefined) card.open(false);
+				if (review === null) card.open(false);
 			});
 		},
 		"review.report": openReport,
