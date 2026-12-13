@@ -145,7 +145,12 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run package
+      # macOS allows a process 256 open files, which electron-builder's
+      # signing walk through the app's thousands of files runs past.
+      - run: |
+          if [ "$RUNNER_OS" = macOS ]; then ulimit -n 10240; fi
+          pnpm run package
+        shell: bash
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.system }}-packages
