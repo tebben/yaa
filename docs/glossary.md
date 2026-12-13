@@ -43,10 +43,13 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **Usage:** a worktree's tokens and agent time per provider and model, recorded per turn and per stretch of work between turns, with a cost estimate at API rates computed when read.
 - **Project panel:** a panel of the project overview's grid, which knows its project and no worktree.
 - **Contribution point:** a registry a plugin adds to, such as panels, commands or chat renderers.
-- **Workflow:** a named definition of steps started by a trigger. A **run** is one execution of it.
-- **Trigger:** what starts a run: manual, event or sensor. A **sensor** polls a connector and emits events.
+- **Workflow:** a JSON definition of steps, in a project's `.yaa/workflows/` or the app's data folder, started by a person or a trigger. A **run** is one execution of it; a worktree has one active run at most.
+- **Stage:** a named group of a workflow's steps (Plan, Build, Review, Ship, CI), used for display: the overview board's columns and the left menu's label.
+- **Ask:** a step that waits for the user's answer to a form; **Approve** is an Ask with Approve and Reject.
+- **Interrupted:** a step cut off by yaa closing; it waits for the user instead of running again.
+- **Take over:** stopping a run's turn so the worktree is the user's; Resume hands it back.
+- **Trigger:** what starts a run: manual, schedule, event or sensor. A **sensor** polls a connector and emits events.
 - **Machine:** where a project's worktrees live and everything in them runs: this machine, or an SSH host.
 - **SSH project:** a project on an SSH host, reached through the system's `ssh`.
-- **Step mode:** `auto` runs without stopping; `review` waits for approval.
 - **Setup steps:** per-project files to copy and commands to run when a worktree is created.
 - **Teardown steps:** per-project commands to run before a worktree's folder is removed.
