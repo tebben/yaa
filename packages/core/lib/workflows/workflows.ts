@@ -7,10 +7,12 @@ import type { Project } from "@yaa/contracts/projects";
 import {
 	type AgentChoice,
 	agentChoice,
+	behaviourOf,
 	STEP_PORTS,
 	type WorkflowDefinition,
 	type WorkflowScope,
 	type WorkflowStep,
+	workflowDefinition,
 } from "@yaa/contracts/workflow";
 import type {
 	InputValue,
@@ -138,7 +140,7 @@ export const createWorkflows = ({
 			if (entry.definition !== null && !entry.draft) {
 				latest.set(
 					key(entry.scope, entry.project, entry.id),
-					JSON.stringify(entry.definition),
+					behaviourOf(entry.definition),
 				);
 			}
 		}
@@ -163,7 +165,7 @@ export const createWorkflows = ({
 		return runView(
 			entry.meta,
 			entry.core,
-			known !== undefined && known !== JSON.stringify(entry.meta.definition),
+			known !== undefined && known !== behaviourOf(entry.meta.definition),
 		);
 	};
 
@@ -647,8 +649,14 @@ export const createWorkflows = ({
 		inputs: Record<string, InputValue>;
 		trigger: RunTrigger;
 		guard: RunGuard;
+		// A test run's: its first step, worktree and the outputs it starts with.
+		test?: {
+			from: string;
+			worktree: string | null;
+			outputs: Record<string, Record<string, unknown>>;
+		};
 	}) => {
-		const { id, project, scope, definition, trigger, guard } = params;
+		const { id, project, scope, definition, trigger, guard, test } = params;
 		const values = await valuesOf(project, definition, params.inputs);
 		const worktreeInput = Object.values(values).find(
 			(value): value is { kind: "worktree"; id: string } =>
@@ -657,8 +665,8 @@ export const createWorkflows = ({
 				"kind" in value &&
 				value.kind === "worktree",
 		);
-		const holder =
-			worktreeInput === undefined ? undefined : activeOn(worktreeInput.id);
+		const worktree = worktreeInput?.id ?? test?.worktree ?? null;
+		const holder = worktree === null ? undefined : activeOn(worktree);
 		const parent = trigger.kind === "workflow" ? trigger.run : null;
 		if (holder !== undefined && holder.meta.id !== parent) {
 			throw new Error("That worktree already has a run going on");
@@ -682,12 +690,16 @@ export const createWorkflows = ({
 			trigger,
 			guard,
 			queued,
+			outputs: test?.outputs ?? {},
 		});
-		if (worktreeInput !== undefined) {
-			append(run, { type: "run.worktree", worktree: worktreeInput.id });
+		if (worktree !== null) {
+			append(run, { type: "run.worktree", worktree });
 		}
 		if (!queued) {
-			append(run, { type: "step.started", step: definition.start });
+			append(run, {
+				type: "step.started",
+				step: test?.from ?? definition.start,
+			});
 			execute(run);
 		}
 		return { run: id, queued };
@@ -978,15 +990,16 @@ export const createWorkflows = ({
 			if (chosen === undefined) throw new Error("There is no such template");
 			const folder =
 				scope === "project" ? projectFolder(projectOf(project)) : appFolder;
-			const file = await writeWorkflow(folder, chosen.id, chosen, false).catch(
-				(error: unknown) => {
-					throw new Error(
-						/EEXIST|exists/i.test(errorMessage(error))
-							? `${chosen.id}.json is there already`
-							: errorMessage(error),
-					);
-				},
-			);
+			const file = await writeWorkflow(folder, chosen.id, chosen, {
+				draft: false,
+				replace: false,
+			}).catch((error: unknown) => {
+				throw new Error(
+					/EEXIST|exists/i.test(errorMessage(error))
+						? `${chosen.id}.json is there already`
+						: errorMessage(error),
+				);
+			});
 			listChanged();
 			return file;
 		},
@@ -996,8 +1009,40 @@ export const createWorkflows = ({
 				projectFolder(projectOf(project)),
 				id,
 				data,
-				true,
+				{ draft: true, replace: true },
 			);
+			listChanged();
+			return file;
+		},
+		// Saves the editor's workflow over its file, problems and all, as long
+		// as it fits the schema.
+		async save(params: {
+			scope: WorkflowScope;
+			project: string;
+			workflow: string;
+			draft: boolean;
+			definition: unknown;
+		}) {
+			const parsed = workflowDefinition.safeParse(params.definition);
+			if (!parsed.success) {
+				throw new Error(
+					`The workflow does not fit the schema: ${parsed.error.issues
+						.slice(0, 3)
+						.map(({ path, message }) => `${path.join(".")}: ${message}`)
+						.join("; ")}`,
+				);
+			}
+			if (parsed.data.id !== params.workflow) {
+				throw new Error(`Its id must stay ${params.workflow}, its file's name`);
+			}
+			const folder =
+				params.scope === "project"
+					? projectFolder(projectOf(params.project))
+					: appFolder;
+			const file = await writeWorkflow(folder, params.workflow, parsed.data, {
+				draft: params.draft,
+				replace: true,
+			});
 			listChanged();
 			return file;
 		},
@@ -1034,6 +1079,58 @@ export const createWorkflows = ({
 				inputs: params.inputs,
 				trigger: { kind: "manual" },
 				guard: null,
+			});
+			return run;
+		},
+		// The saved workflow from one of its steps, with what its latest run in
+		// the project had: inputs, worktree and step outputs. A person starts
+		// it, so it pushes as a manual run does.
+		async testRun(params: {
+			project: string;
+			scope: WorkflowScope;
+			workflow: string;
+			step: string;
+		}) {
+			const project = projectOf(params.project);
+			const { definition } = await findWorkflow(
+				project,
+				params.workflow,
+				params.scope,
+			);
+			if (definition.steps[params.step] === undefined) {
+				throw new Error(
+					`There is no step ${params.step}; save the workflow first`,
+				);
+			}
+			const last = [...runs.values()]
+				.filter(
+					({ meta }) =>
+						meta.project === project.id &&
+						meta.workflow === definition.id &&
+						meta.scope === params.scope,
+				)
+				.sort((a, b) => b.core.startedAt - a.core.startedAt)[0];
+			if (last === undefined) {
+				throw new Error(
+					"Run the workflow once first: a test run takes its latest run's inputs and outputs",
+				);
+			}
+			if (isActive(last.core.state)) {
+				throw new Error("Its latest run is still going; cancel it first");
+			}
+			const { run } = await begin({
+				id: randomUUID(),
+				project,
+				scope: params.scope,
+				definition,
+				inputs: last.core.inputs,
+				trigger: { kind: "test", run: last.meta.id, step: params.step },
+				guard: null,
+				test: {
+					from: params.step,
+					worktree: last.core.worktree,
+					outputs: last.core.outputs,
+				},
 			});
 			return run;
 		},

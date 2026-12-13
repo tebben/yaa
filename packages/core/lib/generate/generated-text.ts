@@ -31,6 +31,8 @@ const settings = z.object(coreSettings).pick({
 	"generate.requestPrompt": true,
 	"generate.issueModel": true,
 	"generate.issuePrompt": true,
+	"generate.workflowModel": true,
+	"generate.workflowPrompt": true,
 });
 
 type Options = {
@@ -134,6 +136,19 @@ export const createGeneratedText = ({
 				{ ...input, templates },
 			);
 			return issueText(await complete(choice, prompt), input.labels);
+		},
+		// The workflow model's reply to its instructions and `facts`: the
+		// workflow, its guide and what the user asked.
+		async workflowChange(facts: string) {
+			const read = settings.parse(values());
+			const choice = read["generate.workflowModel"];
+			if (choice === null) throw unpicked("workflows");
+			return unwrapReply(
+				await complete(
+					choice,
+					`${read["generate.workflowPrompt"]}\n\n${facts}`,
+				),
+			);
 		},
 		async worktreeName(project: string, issue: BranchIssue, hint?: string) {
 			const naming = readBranchNaming(projectConfig?.(project).config ?? {});

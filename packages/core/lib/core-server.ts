@@ -85,7 +85,7 @@ export type CoreServerOptions = {
 	triggers: Triggers;
 	generate: Pick<
 		GeneratedText,
-		"worktreeName" | "reviewSummary" | "issueDraft"
+		"worktreeName" | "reviewSummary" | "issueDraft" | "workflowChange"
 	>;
 	newIssues: NewIssueStore;
 	issueDrafts: IssueDrafts;
@@ -187,7 +187,7 @@ export const createCoreServer = ({
 			}),
 			...createAnnotationRequests(annotations),
 			...createReviewRequests(reviews, generate),
-			...createWorkflowRequests(workflows, triggers),
+			...createWorkflowRequests(workflows, triggers, generate),
 			...worktreeRequests,
 			...gitRequests,
 			...createUsageRequests(usage, prices),

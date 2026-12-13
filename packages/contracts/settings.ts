@@ -262,6 +262,22 @@ export const coreSettings = {
 		required: true,
 		multiline: true,
 	}),
+	// What drafts a change to a workflow in its editor
+	// (docs/spec/10-workflows.md, The editor).
+	"generate.workflowModel": modelSetting({
+		title: "Model",
+		description:
+			"Drafts a change to a workflow from what you type after Ctrl G in its editor.",
+	}),
+	"generate.workflowPrompt": textSetting({
+		title: "Prompt",
+		description:
+			"How a workflow is written, the workflow as it is and what you typed follow it.",
+		default:
+			"Change the yaa workflow below as the request asks. Keep the ids of steps you do not change, and keep their positions. Reply with the whole workflow as one JSON object and nothing else.",
+		required: true,
+		multiline: true,
+	}),
 	// What reads scans and summarises documents in the knowledge base's
 	// spaces that pick the agent (docs/spec/16-knowledge-base.md).
 	"generate.knowledgeModel": modelSetting({

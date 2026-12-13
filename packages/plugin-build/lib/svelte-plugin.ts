@@ -56,9 +56,12 @@ export const createSveltePlugin = (): Plugin => ({
 			};
 		});
 
-		build.onLoad({ filter: /\.svelte\.ts$/ }, async ({ path }) => {
+		// Rune modules: a plugin's .svelte.ts, and a library's .svelte.js.
+		build.onLoad({ filter: /\.svelte\.[jt]s$/ }, async ({ path }) => {
 			const source = await readFile(path, "utf8");
-			const { code } = await transform(source, { loader: "ts" });
+			const code = path.endsWith(".ts")
+				? (await transform(source, { loader: "ts" })).code
+				: source;
 			const { js, warnings } = compileModule(code, {
 				filename: path,
 				generate: "client",

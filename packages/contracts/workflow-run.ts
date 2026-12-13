@@ -55,9 +55,11 @@ export const waitReason = z.enum([
 ]);
 
 // Who or what started a run: a person, an agent through `workflow_run`, a
-// schedule, an app event, or another run's workflow.run step.
+// schedule, an app event, another run's workflow.run step, or a person
+// test-running the workflow from a step with an earlier run's context.
 export const runTrigger = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("manual") }),
+	z.object({ kind: z.literal("test"), run: z.string(), step: z.string() }),
 	z.object({ kind: z.literal("agent") }),
 	z.object({ kind: z.literal("schedule"), at: z.number() }),
 	z.object({ kind: z.literal("event"), event: appEvent }),
@@ -99,6 +101,10 @@ export const runEvent = z.discriminatedUnion("type", [
 		guard: runGuard.default(null),
 		// Over a limit of runs at once: it waits for run.released.
 		queued: z.boolean().default(false),
+		// A test run's step outputs, taken from the run it tests with.
+		outputs: z
+			.record(z.string(), z.record(z.string(), z.unknown()))
+			.default({}),
 	}),
 	z.object({ type: z.literal("run.released") }),
 	z.object({ type: z.literal("run.worktree"), worktree: z.string() }),
@@ -310,6 +316,48 @@ export const workflowRequests = {
 			project: z.string(),
 		}),
 		result: z.object({ file: z.string() }),
+	},
+	// Writes the workflow's file, a draft staying a draft. The definition
+	// must fit the schema; problems of its steps are kept and listed.
+	"workflows.save": {
+		params: z.object({
+			scope: workflowScope,
+			// The project of a project workflow; "" for an app workflow.
+			project: z.string(),
+			workflow: z.string(),
+			draft: z.boolean(),
+			definition: z.unknown(),
+		}),
+		result: z.object({ file: z.string() }),
+	},
+	// The problems of a workflow as it would be saved.
+	"workflows.check": {
+		params: z.object({ definition: z.unknown() }),
+		result: z.object({
+			problems: z.array(
+				z.object({ step: z.string().nullable(), message: z.string() }),
+			),
+		}),
+	},
+	// Has the workflow model draft a change to the workflow from what the
+	// user typed: the whole new definition, to keep or drop.
+	"workflows.generate": {
+		params: z.object({
+			definition: workflowDefinition,
+			request: z.string().min(1),
+		}),
+		result: z.object({ definition: workflowDefinition }),
+	},
+	// Runs the saved workflow from `step` with the inputs, worktree and step
+	// outputs of its latest run in the project.
+	"workflows.testRun": {
+		params: z.object({
+			project: z.string(),
+			scope: workflowScope,
+			workflow: z.string(),
+			step: z.string(),
+		}),
+		result: z.object({ run: z.string() }),
 	},
 	// Keeps an agent's draft as the project's workflow.
 	"workflows.keepDraft": {
