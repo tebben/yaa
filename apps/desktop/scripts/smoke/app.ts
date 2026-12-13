@@ -144,6 +144,15 @@ export const launch = async (dataDir: string): Promise<App> => {
 	// Scenarios run side by side on one screen, where only one window has the
 	// system's focus; each page behaves as the focused one.
 	await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+	// One size for every step and timing, whatever the screen's: the
+	// window's own (lib/window.ts), which a smaller screen, such as the
+	// 1024x768 one of CI's Windows runner, would shrink.
+	await page.send("Emulation.setDeviceMetricsOverride", {
+		width: 1440,
+		height: 900,
+		deviceScaleFactor: 1,
+		mobile: false,
+	});
 	// The mark App sets once the dock is on screen, in epoch milliseconds.
 	// Polled from here: the mark keeps its time, and the page's first
 	// document may still be replaced by the app's.
