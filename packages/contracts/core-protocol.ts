@@ -21,6 +21,7 @@ import { terminalEvents, terminalRequests } from "./terminal-protocol.ts";
 import { updateEvents, updateRequests } from "./updates.ts";
 import { usageEvents, usageRequests } from "./usage-protocol.ts";
 import { projectViews, view } from "./views.ts";
+import { workflowEvents, workflowRequests } from "./workflow-run.ts";
 import { worktreeEvents, worktreeRequests } from "./worktree-protocol.ts";
 
 // Requests and events between the core and the renderer. The app's own are
@@ -42,6 +43,7 @@ export const coreProtocol = defineProtocol({
 		...connectorRequests,
 		...newIssueRequests,
 		...notificationRequests,
+		...workflowRequests,
 		// The lines core keeps, of every process and level, oldest first;
 		// `logs.added` carries each line from `next` on.
 		"logs.recent": {
@@ -206,6 +208,7 @@ export const coreProtocol = defineProtocol({
 		...kbEvents,
 		...connectorEvents,
 		...notificationEvents,
+		...workflowEvents,
 		"logs.added": numberedLogRecord,
 		"plugins.event": pluginEvent,
 		// The plugin list, revision, errors or host status changed.

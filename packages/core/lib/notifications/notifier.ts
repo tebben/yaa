@@ -146,6 +146,15 @@ export const createNotifier = ({
 				notify("checks", worktree, (where) => checksNotice(where, jobs));
 			}
 		},
+		// A workflow's Notify step, which shows as a worktree needing
+		// attention does (docs/spec/10-workflows.md).
+		message(worktree: string, title: string, body: string) {
+			notify("attention", worktree, () => ({
+				title,
+				body,
+				state: "attention",
+			}));
+		},
 		// For so many minutes, or without them until resumed.
 		snooze(minutes: number | undefined) {
 			setSnooze(

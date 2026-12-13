@@ -126,6 +126,12 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		groups: [{ title: "Instructions", keys: ["review.prompt"] }],
 	},
 	{
+		id: "workflows",
+		title: "Workflows",
+		description: "How long yaa keeps the runs of workflows.",
+		groups: [{ title: "History", keys: ["workflows.historyDays"] }],
+	},
+	{
 		id: "keyboard",
 		title: "Keyboard",
 		description:

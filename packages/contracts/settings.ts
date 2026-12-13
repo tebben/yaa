@@ -280,6 +280,16 @@ export const coreSettings = {
 		required: true,
 		multiline: true,
 	}),
+	// How long ended workflow runs are kept (docs/spec/10-workflows.md, Runs).
+	"workflows.historyDays": numberSetting({
+		title: "Keep ended runs",
+		description: "Runs that ended longer ago are removed as yaa starts.",
+		default: 90,
+		min: 1,
+		max: 3650,
+		step: 1,
+		unit: "days",
+	}),
 	// The key `leader` stands for in keybindings
 	// (docs/spec/01-ui-layout-theming.md, Leader menu).
 	"keyboard.leader": keySetting({

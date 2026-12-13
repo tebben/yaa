@@ -16,6 +16,7 @@ import type {
 import type { Port } from "@yaa/contracts/protocol";
 import { coreSettings } from "@yaa/contracts/settings";
 import type { UpdateState } from "@yaa/contracts/updates";
+import { readBranchNaming } from "@yaa/contracts/worktree-name";
 import { pluginTools } from "./agent-tools/plugin-tools.ts";
 import { createToolServer } from "./agent-tools/tool-server.ts";
 import { createWorktreeTools } from "./agent-tools/worktree-tools.ts";
@@ -95,11 +96,15 @@ import {
 } from "./storage/secret-store.ts";
 import { createUsageStore } from "./storage/usage-store.ts";
 import { createViewStore } from "./storage/view-store.ts";
+import { createWorkflowRunStore } from "./storage/workflow-run-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
 import { createUpdates } from "./updates/updates.ts";
 import { createPriceSource } from "./usage/price-source.ts";
 import { createQuotas } from "./usage/quotas.ts";
 import { createUsageRecorder } from "./usage/usage-recorder.ts";
+import { createWorkflowHost } from "./workflows/workflow-host.ts";
+import { workflowTools } from "./workflows/workflow-tools.ts";
+import { createWorkflows } from "./workflows/workflows.ts";
 
 export type CoreOptions = {
 	dataDir: string;
@@ -325,6 +330,7 @@ export const startCore = ({
 		emit: (event) => {
 			server.emit("agent.event", event);
 			reviewSessionEvent(reviews, event);
+			workflows.sessionEvent(event);
 			if (event.event.type === "turn.end") {
 				void refreshConnectors(event.worktree);
 				quotas.turnEnded(
@@ -768,6 +774,96 @@ export const startCore = ({
 		failed: (id, what, error) =>
 			log.forWorktree(id).warn(`${what} failed`, errorData(error)),
 	});
+	const workflows = createWorkflows({
+		store: createWorkflowRunStore(db),
+		appDir: join(dataDir, "workflows"),
+		appFiles: localMachine.files,
+		filesAt,
+		ports: {
+			projects: () => projects.list(),
+			createWorktree: (params) => worktrees.create(params),
+			createWorktreeFromRef: (params) => worktrees.createFromRef(params),
+			async setupDone(id) {
+				const status = steps.setupStatus(id);
+				return status === undefined ? undefined : (await status.done).problem;
+			},
+			async branchName(project, issue) {
+				const naming = readBranchNaming(
+					connectors.projectConfig(project).config,
+				);
+				return naming.auto ? generate.worktreeName(project, issue) : undefined;
+			},
+			agents: {
+				start: (id, provider, config) => agents.start(id, provider, config),
+				prompt: (chat, text, details) => agents.prompt(chat, text, [], details),
+				cancel: (chat) => agents.cancel(chat),
+				provider: agents.provider,
+				events: (chat) => agents.chat(chat).events,
+				async setPermissionMode(id, mode) {
+					worktrees.setPermissionMode(id, mode);
+					await agents.permissionModeChanged(id);
+				},
+			},
+			reviews: {
+				get: (id) => reviews.get(id),
+				prepare: (id) => reviews.prepare(id),
+				start: (id, options) => reviews.start(id, options),
+				fix: (id, ids) => reviews.fix(id, ids),
+				rereview: (id) => reviews.rereview(id),
+				findings: (id) => annotations.current(id),
+			},
+			git: {
+				changed: async (dir) => (await git.changes(dir)).length,
+				async commitAll(dir, message) {
+					const unstaged = (await git.changes(dir)).filter(
+						(change) => change.unstaged !== null,
+					);
+					if (unstaged.length > 0) {
+						await git.change(
+							dir,
+							"stage",
+							"unstaged",
+							unstaged.map(({ path }) => path),
+						);
+					}
+					if ((await git.changes(dir)).length === 0) return undefined;
+					await git.commit(dir, message);
+					return git.commitOf(dir, "HEAD");
+				},
+				async push(id) {
+					const { project, worktree: found } = projectOf(id);
+					await git.perform(
+						found.path,
+						{ kind: "push", force: false },
+						{
+							defaultBranch: project.defaultBranch,
+							report: (task) => server.emit("git.task", { worktree: id, task }),
+						},
+					);
+					void refreshConnectors(id);
+				},
+				head: (dir) => git.commitOf(dir, "HEAD"),
+			},
+			sourceControl: createWorkflowHost({ connectors }),
+			shell: (dir, command) => {
+				const machine = machineAt(dir);
+				return machine.start(machine.shell, ["-lc", command], { cwd: dir });
+			},
+			notify: (worktree, title, body) =>
+				notifier.message(worktree, title, body),
+		},
+		record: states.append,
+		// Runs change only after core started them or read them, once `server`
+		// exists.
+		changed: (run) => server.emit("workflows.runChanged", { run }),
+		listChanged: () => server.emit("workflows.changed", {}),
+		historyDays: () =>
+			coreSettings["workflows.historyDays"].parse(
+				settings.current().values["workflows.historyDays"],
+			),
+		log,
+	});
+	process.on("exit", workflows.shutdown);
 	const worktreeToolsHandle = createWorktreeTools({
 		projectOf,
 		states: states.states,
@@ -816,6 +912,7 @@ export const startCore = ({
 				logs: () => recentLogs.list().records.map(({ record }) => record),
 			}),
 			reviewTools(reviews),
+			workflowTools(workflows, (id) => projectOf(id).project.id),
 			artifactTools(artifacts),
 			issueTools({
 				drafts: issueDrafts,
@@ -935,6 +1032,7 @@ export const startCore = ({
 		agentInspector,
 		annotations,
 		reviews,
+		workflows,
 		generate,
 		newIssues,
 		issueDrafts,
@@ -984,6 +1082,7 @@ export const startCore = ({
 			pushed: (worktree) => void refreshConnectors(worktree),
 		}),
 	});
+	workflows.recover();
 	// The agents on this machine are known before a chat asks.
 	providerStatuses.refresh(undefined);
 	log.info("core started", { pid: process.pid, dataDir });

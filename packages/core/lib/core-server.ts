@@ -52,6 +52,8 @@ import type { PriceSource } from "./usage/price-source.ts";
 import { createQuotaRequests } from "./usage/quota-requests.ts";
 import type { Quotas } from "./usage/quotas.ts";
 import { createUsageRequests } from "./usage/usage-requests.ts";
+import { createWorkflowRequests } from "./workflows/workflow-requests.ts";
+import type { Workflows } from "./workflows/workflows.ts";
 
 export type CoreServerOptions = {
 	knowledge: Knowledge;
@@ -78,6 +80,7 @@ export type CoreServerOptions = {
 	agentInspector: AgentInspector;
 	annotations: Annotations;
 	reviews: Reviews;
+	workflows: Workflows;
 	generate: Pick<
 		GeneratedText,
 		"worktreeName" | "reviewSummary" | "issueDraft"
@@ -125,6 +128,7 @@ export const createCoreServer = ({
 	agentInspector,
 	annotations,
 	reviews,
+	workflows,
 	generate,
 	newIssues,
 	issueDrafts,
@@ -180,6 +184,7 @@ export const createCoreServer = ({
 			}),
 			...createAnnotationRequests(annotations),
 			...createReviewRequests(reviews, generate),
+			...createWorkflowRequests(workflows),
 			...worktreeRequests,
 			...gitRequests,
 			...createUsageRequests(usage, prices),
@@ -311,6 +316,7 @@ export const createCoreServer = ({
 		server.emit("worktrees.statesChanged", {
 			states: states.states(),
 			details: states.details(),
+			runs: states.runs(),
 		}),
 	);
 	terminals.onOutput((output) => server.emit("terminals.output", output));

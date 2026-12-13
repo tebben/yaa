@@ -1,10 +1,15 @@
 import type { coreEvent } from "@yaa/contracts/core-events";
-import type { StateDetail, WorktreeState } from "@yaa/contracts/worktree-state";
+import type {
+	RunLabel,
+	StateDetail,
+	WorktreeState,
+} from "@yaa/contracts/worktree-state";
 import type { EventLog } from "../storage/event-log.ts";
 import {
 	detailOf,
 	isUnread,
 	reduceState,
+	runLabelOf,
 	type StateEvent,
 	type StateSources,
 	stateOf,
@@ -12,6 +17,7 @@ import {
 
 type States = Record<string, WorktreeState>;
 type Details = Record<string, StateDetail>;
+type Runs = Record<string, RunLabel>;
 
 export type StateTracker = {
 	// Folds the event into the states, and writes it to the log unless it is
@@ -21,6 +27,8 @@ export type StateTracker = {
 	states(): States;
 	// When the state of each worktree that is not idle began, and why.
 	details(): Details;
+	// The label of each worktree's workflow run, an idle one's too.
+	runs(): Runs;
 	// Whether the chat has a reply nobody has seen.
 	unread(chat: string): boolean;
 	// Called after an event changes a worktree's state or its detail.
@@ -32,9 +40,14 @@ const derive = (sources: StateSources) => {
 		const state = stateOf(of);
 		return state === "idle" ? [] : [{ id, state, detail: detailOf(of) }];
 	});
+	const runs = [...sources].flatMap(([id, of]) => {
+		const label = runLabelOf(of);
+		return label === undefined ? [] : [[id, label] as const];
+	});
 	return {
 		states: Object.fromEntries(busy.map(({ id, state }) => [id, state])),
 		details: Object.fromEntries(busy.map(({ id, detail }) => [id, detail])),
+		runs: Object.fromEntries(runs),
 	};
 };
 
@@ -69,6 +82,7 @@ export const createStateTracker = (
 		},
 		states: () => derived.states,
 		details: () => derived.details,
+		runs: () => derived.runs,
 		unread: (chat) => isUnread(sources, chat),
 		onChange(listener) {
 			listeners.add(listener);

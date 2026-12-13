@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { worktreeState } from "./worktree-state.ts";
 
 // A worktree's setup after it is created, or its teardown before its folder
 // is removed.
@@ -87,6 +88,17 @@ export const coreEvent = z.discriminatedUnion("type", [
 	z.object({
 		type: z.literal("worktree.error.dismissed"),
 		worktree: z.string(),
+	}),
+	// What a workflow run makes of its worktree's state, and the label the
+	// left menu shows; a null state once the run ended
+	// (docs/spec/10-workflows.md, Runs).
+	z.object({
+		type: z.literal("workflow.run.state"),
+		worktree: z.string(),
+		run: z.string(),
+		state: worktreeState.nullable(),
+		reason: z.string(),
+		label: z.string(),
 	}),
 	// The user marked the worktree's unread replies read without opening it.
 	z.object({

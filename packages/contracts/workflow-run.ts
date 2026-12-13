@@ -1,0 +1,313 @@
+import * as z from "zod";
+import { defineProtocol } from "./lib/define.ts";
+import {
+	agentChoice,
+	askField,
+	askShow,
+	workflowDefinition,
+	workflowInput,
+	workflowScope,
+	workflowStage,
+} from "./workflow.ts";
+
+// Runs of workflows (docs/spec/10-workflows.md, Runs): what core logs of each,
+// what a view sees, and the requests that start and steer them.
+
+// What the user picked for each input as the run starts. Core reads the rest,
+// such as an issue's description, itself.
+export const inputValue = z.union([
+	z.strictObject({
+		kind: z.literal("issue"),
+		tracker: z.string().min(1),
+		key: z.string().min(1),
+		title: z.string(),
+		url: z.string(),
+	}),
+	z.strictObject({ kind: z.literal("change"), number: z.number().int() }),
+	z.strictObject({ kind: z.literal("worktree"), id: z.string().min(1) }),
+	z.strictObject({ kind: z.literal("project"), id: z.string().min(1) }),
+	z.strictObject({ kind: z.literal("agent"), agent: agentChoice }),
+	z.strictObject({ kind: z.literal("text"), text: z.string() }),
+]);
+
+// An Ask as the user sees it, its templates filled in.
+export const askView = z.object({
+	title: z.string(),
+	body: z.string(),
+	fields: z.array(askField.extend({ default: z.string().optional() })),
+	show: z.array(askShow),
+	// Approve and Reject, or one Submit.
+	approve: z.boolean(),
+});
+
+// Why a run waits. `ask`, `interrupted`, `paused` and `takenOver` wait on
+// the user; `checks` waits on the change request's checks.
+export const waitReason = z.enum([
+	"ask",
+	"interrupted",
+	"paused",
+	"takenOver",
+	"checks",
+]);
+
+export const stepRunState = z.enum([
+	"running",
+	"waiting",
+	"succeeded",
+	"failed",
+	"skipped",
+	"cancelled",
+]);
+
+// The run log: core appends each and derives the run from them, so a run is
+// the same after a restart.
+export const runEvent = z.discriminatedUnion("type", [
+	z.object({
+		type: z.literal("run.started"),
+		inputs: z.record(z.string(), inputValue),
+		// The inputs as templates read them, such as an issue with its
+		// description, read once as the run starts.
+		values: z.record(z.string(), z.unknown()),
+		// Who or what started it; the user, until triggers come (W2).
+		trigger: z.object({ kind: z.literal("manual") }),
+	}),
+	z.object({ type: z.literal("run.worktree"), worktree: z.string() }),
+	z.object({
+		type: z.literal("run.chat"),
+		agent: z.string(),
+		chat: z.string(),
+	}),
+	z.object({ type: z.literal("step.started"), step: z.string() }),
+	z.object({
+		type: z.literal("step.waiting"),
+		step: z.string(),
+		reason: waitReason,
+		ask: askView.optional(),
+	}),
+	// The user answered the step's Ask.
+	z.object({
+		type: z.literal("step.answered"),
+		step: z.string(),
+		values: z.record(z.string(), z.string()),
+	}),
+	z.object({
+		type: z.literal("step.succeeded"),
+		step: z.string(),
+		output: z.record(z.string(), z.unknown()),
+		port: z.string(),
+		// Marked done by the user rather than finished.
+		marked: z.boolean().optional(),
+	}),
+	z.object({
+		type: z.literal("step.failed"),
+		step: z.string(),
+		reason: z.string(),
+	}),
+	// Lines a step wrote, such as a shell command's output.
+	z.object({
+		type: z.literal("step.log"),
+		step: z.string(),
+		text: z.string(),
+	}),
+	// A repeat step's body starts its next round.
+	z.object({
+		type: z.literal("loop.round"),
+		step: z.string(),
+		round: z.number().int(),
+	}),
+	// Pause after step, asked for or taken back.
+	z.object({ type: z.literal("run.pauseRequested"), on: z.boolean() }),
+	z.object({ type: z.literal("run.cancelled"), reason: z.string() }),
+	z.object({ type: z.literal("run.succeeded") }),
+]);
+
+export const runState = z.enum([
+	"running",
+	"waiting",
+	"failed",
+	"succeeded",
+	"cancelled",
+]);
+
+// One step of the timeline: a step each time it ran, so a loop's rounds
+// show one after the other.
+export const stepRun = z.object({
+	step: z.string(),
+	type: z.string(),
+	title: z.string(),
+	stage: z.string().nullable(),
+	state: stepRunState,
+	// The round of each loop it is in, outermost first.
+	rounds: z.array(z.number().int()),
+	attempt: z.number().int(),
+	startedAt: z.number(),
+	endedAt: z.number().nullable(),
+	output: z.record(z.string(), z.unknown()).nullable(),
+	error: z.string().nullable(),
+	log: z.string(),
+	marked: z.boolean(),
+});
+
+export const workflowRef = z.object({
+	id: z.string(),
+	name: z.string(),
+	scope: workflowScope,
+});
+
+export const workflowRun = z.object({
+	id: z.string(),
+	workflow: workflowRef,
+	project: z.string(),
+	worktree: z.string().nullable(),
+	// What the run is about, such as the issue's key and title.
+	subject: z.object({ key: z.string().nullable(), title: z.string() }),
+	state: runState,
+	waiting: z
+		.object({ reason: waitReason, step: z.string(), ask: askView.nullable() })
+		.nullable(),
+	// The step running, waiting or failed.
+	current: z.string().nullable(),
+	stage: workflowStage.nullable(),
+	stages: z.array(workflowStage),
+	// The round of the innermost loop and its limit, as "2/3".
+	round: z.string().nullable(),
+	error: z.string().nullable(),
+	pauseRequested: z.boolean(),
+	steps: z.array(stepRun),
+	chats: z.record(z.string(), z.string()),
+	startedAt: z.number(),
+	endedAt: z.number().nullable(),
+	// The definition the run started with, which it keeps.
+	definition: workflowDefinition,
+	// The workflow's file no longer matches that definition.
+	definitionChanged: z.boolean(),
+	// The change request a step opened, for Yours to merge.
+	change: z.object({ number: z.number().int(), url: z.string() }).nullable(),
+});
+
+// A workflow as the project offers it.
+export const workflowEntry = z.object({
+	id: z.string(),
+	name: z.string(),
+	description: z.string(),
+	scope: workflowScope,
+	// The project of a project workflow; null for an app workflow.
+	project: z.string().nullable(),
+	file: z.string(),
+	inputs: z.record(z.string(), workflowInput),
+	stages: z.array(workflowStage),
+	// Problems that keep it from running, by step where there is one.
+	errors: z.array(
+		z.object({ step: z.string().nullable(), message: z.string() }),
+	),
+	// Saved by an agent and not yet opened by the user.
+	draft: z.boolean(),
+	definition: workflowDefinition.nullable(),
+});
+
+export const workflowTemplate = z.object({
+	id: z.string(),
+	name: z.string(),
+	description: z.string(),
+});
+
+export const runAction = z.enum([
+	"pause",
+	"unpause",
+	"takeOver",
+	"resume",
+	"retry",
+	"markDone",
+	"cancel",
+]);
+
+const runParams = z.object({ run: z.string() });
+
+export const workflowRequests = {
+	// The workflows offered in a project, app workflows included; every
+	// workflow of every project without one.
+	"workflows.list": {
+		params: z.object({ project: z.string().optional() }),
+		result: z.object({ workflows: z.array(workflowEntry) }),
+	},
+	"workflows.templates": {
+		params: z.object({}),
+		result: z.object({ templates: z.array(workflowTemplate) }),
+	},
+	// Copies a built-in template into the project or the app.
+	"workflows.addTemplate": {
+		params: z.object({
+			template: z.string(),
+			scope: workflowScope,
+			project: z.string(),
+		}),
+		result: z.object({ file: z.string() }),
+	},
+	// Keeps an agent's draft as the project's workflow.
+	"workflows.keepDraft": {
+		params: z.object({ project: z.string(), workflow: z.string() }),
+		result: z.object({}),
+	},
+	// A project's runs, or every run, newest first.
+	"workflows.runs": {
+		params: z.object({ project: z.string().optional() }),
+		result: z.object({ runs: z.array(workflowRun) }),
+	},
+	"workflows.run": {
+		params: runParams,
+		result: z.object({ run: workflowRun }),
+	},
+	"workflows.start": {
+		params: z.object({
+			project: z.string(),
+			scope: workflowScope,
+			workflow: z.string(),
+			inputs: z.record(z.string(), inputValue),
+		}),
+		result: z.object({ run: z.string() }),
+	},
+	// The user's answer to the run's Ask. `approved` is for an Approve;
+	// `note` goes with a Reject.
+	"workflows.answer": {
+		params: runParams.extend({
+			step: z.string(),
+			values: z.record(z.string(), z.string()),
+			approved: z.boolean().optional(),
+			note: z.string().optional(),
+		}),
+		result: z.object({}),
+	},
+	// Resume may name the step to go on at.
+	"workflows.act": {
+		params: runParams.extend({
+			action: runAction,
+			from: z.string().optional(),
+		}),
+		result: z.object({}),
+	},
+} as const;
+
+export const workflowEvents = {
+	"workflows.changed": z.object({}),
+	"workflows.runChanged": z.object({ run: workflowRun }),
+} as const;
+
+// The part of core's protocol the workflows plugin and the app's start flow
+// speak, which the plugin API's `workflows` namespace exposes.
+export const workflowUserProtocol = defineProtocol({
+	requests: workflowRequests,
+	events: workflowEvents,
+});
+
+export type InputValue = z.infer<typeof inputValue>;
+export type AskView = z.infer<typeof askView>;
+export type WaitReason = z.infer<typeof waitReason>;
+export type StepRunState = z.infer<typeof stepRunState>;
+export type RunEvent = z.infer<typeof runEvent>;
+export type RunState = z.infer<typeof runState>;
+export type StepRun = z.infer<typeof stepRun>;
+export type WorkflowRun = z.infer<typeof workflowRun>;
+export type WorkflowEntry = z.infer<typeof workflowEntry>;
+export type WorkflowTemplate = z.infer<typeof workflowTemplate>;
+export type RunAction = z.infer<typeof runAction>;
+export type WorkflowUserProtocol = typeof workflowUserProtocol;
