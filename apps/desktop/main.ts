@@ -15,7 +15,6 @@ import {
 	clipboard,
 	dialog,
 	ipcMain,
-	Menu,
 	MessageChannelMain,
 	type OpenDialogOptions,
 	shell,
@@ -23,6 +22,7 @@ import {
 } from "electron";
 import { getLoadablePath } from "sqlite-vec";
 import { BACKGROUND_FLAG, loginProgram } from "./autostart.ts";
+import { setAppMenu } from "./lib/app-menu.ts";
 import { registerSchemes, serveAppScheme } from "./lib/app-protocol.ts";
 import { serveArtifactScheme } from "./lib/artifact-protocol.ts";
 import { createLoginItem } from "./lib/background.ts";
@@ -62,11 +62,15 @@ const pluginsDir = app.isPackaged
 const devPluginsDir = dev ? process.env["YAA_DEV_PLUGINS_DIR"] : undefined;
 const unpacked = (path: string) =>
 	path.replace("app.asar", "app.asar.unpacked");
-// esbuild looks for its program beside itself, inside the archive.
+// esbuild looks for its program beside itself, inside the archive. Its
+// platform's package holds it, in `bin` but on Windows.
 const esbuildBinary = () => {
 	const esbuild = createRequire(import.meta.url).resolve("esbuild");
+	const program = process.platform === "win32" ? "esbuild.exe" : "bin/esbuild";
 	return unpacked(
-		createRequire(esbuild).resolve("@esbuild/linux-x64/bin/esbuild"),
+		createRequire(esbuild).resolve(
+			`@esbuild/${process.platform}-${process.arch}/${program}`,
+		),
 	);
 };
 const ripgrepPath = unpacked(rgPath);
@@ -77,6 +81,9 @@ const vecExtension = unpacked(getLoadablePath());
 // this repository gets its own.
 app.setName(dev ? devInstance(process.env["YAA_WORKTREE_INDEX"]).name : "yaa");
 registerSchemes();
+// Windows shows a notification only for the app the installer registered,
+// by its id (electron-builder.yml).
+if (process.platform === "win32") app.setAppUserModelId("io.github.tebben.yaa");
 const passwordStore = linuxPasswordStore({
 	platform: process.platform,
 	hasSwitch: app.commandLine.hasSwitch("password-store"),
@@ -108,10 +115,12 @@ if (!app.requestSingleInstanceLock()) {
 
 function start() {
 	const data = app.getPath("userData");
+	// The logs beside the settings and the database on every system, as Linux
+	// and Windows keep them; macOS would put them in ~/Library/Logs.
+	app.setAppLogsPath(join(data, "logs"));
 	// Beside the settings, in the data folder.
 	const userPluginsDir = join(data, "plugins");
-	// Replaces the default menu, so its accelerators never take app keys.
-	Menu.setApplicationMenu(null);
+	setAppMenu();
 	const policy = contentSecurityPolicy(devServerUrl);
 	// The origin of the app's page, which alone frames and reads artifacts.
 	const page = new URL(devServerUrl ?? appOrigin).origin;

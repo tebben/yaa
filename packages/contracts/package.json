@@ -23,6 +23,7 @@
 		"./change-requests": "./change-requests.ts",
 		"./process-control": "./process-control.ts",
 		"./crash-budget": "./crash-budget.ts",
+		"./program-names": "./program-names.ts",
 		"./window-messages": "./window-messages.ts",
 		"./log": "./log.ts",
 		"./core-events": "./core-events.ts",

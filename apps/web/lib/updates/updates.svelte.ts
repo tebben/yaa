@@ -10,8 +10,8 @@ type UpdatesOptions = {
 	working(): boolean;
 };
 
-// The app's own updates as core knows them, and the two things the user can
-// do about them.
+// The app's own updates as core knows them, and what the user can do about
+// them.
 export const createUpdates = ({
 	core: { client, onRestart },
 	report,
@@ -40,6 +40,9 @@ export const createUpdates = ({
 		get ready() {
 			return state.kind === "ready";
 		},
+		get available() {
+			return state.kind === "available";
+		},
 		get notice() {
 			return updateNotice({ state, asked, confirming });
 		},
@@ -49,6 +52,10 @@ export const createUpdates = ({
 			if (state.kind !== "unavailable") {
 				client.request("updates.check", {}).catch(failed);
 			}
+		},
+		// Opens the release page of one this build cannot install itself.
+		download() {
+			client.request("updates.install", {}).catch(failed);
 		},
 		install() {
 			if (working() && !confirming) {

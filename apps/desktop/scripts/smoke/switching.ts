@@ -39,50 +39,6 @@ export const NEXT_WORKTREE: Key = {
 	modifiers: ALT,
 };
 
-// Waits for the viewport to reach `width` x `height` and for three frames
-// so dockview's ResizeObserver -> requestAnimationFrame layout and child
-// panels finish settling before clicking or measuring.
-const waitForViewport = async (
-	page: Connection,
-	width: number,
-	height: number,
-) => {
-	await waitFor(
-		page,
-		`window.innerWidth === ${width} && window.innerHeight === ${height}`,
-	);
-	await evaluate(
-		page,
-		`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))`,
-		z.literal(true),
-	);
-};
-
-// One window size for every timing, whatever the screen's.
-export const atDesktopSize = async <T>(
-	page: Connection,
-	measure: () => Promise<T>,
-): Promise<T> => {
-	const before = await evaluate(
-		page,
-		`({ width: window.innerWidth, height: window.innerHeight })`,
-		z.object({ width: z.number(), height: z.number() }),
-	);
-	await page.send("Emulation.setDeviceMetricsOverride", {
-		width: 1440,
-		height: 900,
-		deviceScaleFactor: 1,
-		mobile: false,
-	});
-	await waitForViewport(page, 1440, 900);
-	try {
-		return await measure();
-	} finally {
-		await page.send("Emulation.clearDeviceMetricsOverride");
-		await waitForViewport(page, before.width, before.height);
-	}
-};
-
 // Opens a second worktree, where the fake agent streams a long reply.
 export const streamInWorktree = async (page: Connection): Promise<number[]> => {
 	await createWorktree(page, "2-stream");
@@ -92,15 +48,13 @@ export const streamInWorktree = async (page: Connection): Promise<number[]> => {
 	await waitFor(page, `(${DOCK}).querySelector('[role="option"]')`);
 	await press(page, ENTER);
 	await waitFor(page, `${CHAT_TEXT} === "/stream "`);
-	const gaps = await atDesktopSize(page, () =>
-		frameGapsDuring(
-			page,
-			{
-				started: `(${DOCK}).textContent.includes("Section 1")`,
-				ended: `(${DOCK}).textContent.includes("${STREAMED.reply}")`,
-			},
-			() => press(page, ENTER),
-		),
+	const gaps = await frameGapsDuring(
+		page,
+		{
+			started: `(${DOCK}).textContent.includes("Section 1")`,
+			ended: `(${DOCK}).textContent.includes("${STREAMED.reply}")`,
+		},
+		() => press(page, ENTER),
 	);
 	await waitFor(page, SETTLED);
 	return gaps;

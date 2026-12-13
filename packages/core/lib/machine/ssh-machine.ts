@@ -10,6 +10,7 @@ import type {
 	RunOptions,
 	RunResult,
 } from "./machine.ts";
+import { posixCommandLine } from "./posix-command.ts";
 import {
 	isHostName,
 	parseEntries,
@@ -459,6 +460,8 @@ export const createSshMachine = ({
 		get shell() {
 			return shell;
 		},
+		commandLine: (command, options) =>
+			posixCommandLine(shell, command, options),
 		get home() {
 			return home;
 		},

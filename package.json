@@ -29,7 +29,7 @@
 		"prepush": "node scripts/pre-push.ts",
 		"smoke": "pnpm --filter @yaa/desktop smoke",
 		"smoke:package": "node apps/desktop/scripts/smoke.ts",
-		"package:linux": "pnpm --filter @yaa/desktop run package"
+		"package": "pnpm --filter @yaa/desktop run package"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.9",

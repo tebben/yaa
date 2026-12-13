@@ -165,6 +165,7 @@ settings:
 patchedDependencies:
   '@replit/codemirror-vim-core@0.1.0': cfa96628b6c77b114ac579e3c994f6503e829f34acefd1f2a7cb7ed6fd181acf
   dockview-core@8.9.1: d549196597e2e28826b04c25fd41f849aa019d502314bf648b73f2152c5d9dbb
+  node-pty@1.1.0: b7296d8683d0f4a8eed950b1af4b63cf2cbe214dde02092a35e7cd065f15cb06
   pi-acp@0.0.36: 42cee1f8dd221a7fc1f7d767c325dd001385f9aba16742e8f6fbe88224c8e551
 
 importers:
@@ -207,6 +208,9 @@ importers:
       '@vscode/ripgrep':
         specifier: 1.18.0
         version: 1.18.0
+      cross-spawn:
+        specifier: 7.0.6
+        version: 7.0.6
       electron-updater:
         specifier: 6.8.11
         version: 6.8.11(supports-color@7.2.0)
@@ -215,7 +219,7 @@ importers:
         version: 0.28.2
       node-pty:
         specifier: 1.1.0
-        version: 1.1.0
+        version: 1.1.0(patch_hash=b7296d8683d0f4a8eed950b1af4b63cf2cbe214dde02092a35e7cd065f15cb06)
       sqlite-vec:
         specifier: 0.1.9
         version: 0.1.9
@@ -223,6 +227,9 @@ importers:
         specifier: ~5.59.1
         version: 5.59.1
     devDependencies:
+      '@types/cross-spawn':
+        specifier: ^6.0.6
+        version: 6.0.6
       '@yaa/commands':
         specifier: workspace:*
         version: link:../../packages/commands
@@ -356,13 +363,19 @@ importers:
       '@yaa/service-client':
         specifier: workspace:*
         version: link:../service-client
+      cross-spawn:
+        specifier: 7.0.6
+        version: 7.0.6
       node-pty:
         specifier: 1.1.0
-        version: 1.1.0
+        version: 1.1.0(patch_hash=b7296d8683d0f4a8eed950b1af4b63cf2cbe214dde02092a35e7cd065f15cb06)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@types/cross-spawn':
+        specifier: ^6.0.6
+        version: 6.0.6
       '@vscode/ripgrep':
         specifier: 1.18.0
         version: 1.18.0
@@ -433,10 +446,16 @@ importers:
       '@yaa/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
+      cross-spawn:
+        specifier: 7.0.6
+        version: 7.0.6
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@types/cross-spawn':
+        specifier: ^6.0.6
+        version: 6.0.6
       electron:
         specifier: 45.5.0
         version: 45.5.0(supports-color@7.2.0)
@@ -2033,6 +2052,9 @@ packages:
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
+
+  '@types/cross-spawn@6.0.6':
+    resolution: {integrity: sha512-fXRhhUkG4H3TQk5dBhQ7m/JDdSNHKwR2BBia62lhwEIq9xGiQKLxd6LymNhn47SjXhsUEPmxi+PKw2OkW4LLjA==}
 
   '@types/d3-array@3.2.2':
     resolution: {integrity: sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw==}
@@ -5064,6 +5086,10 @@ snapshots:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
 
+  '@types/cross-spawn@6.0.6':
+    dependencies:
+      '@types/node': 24.19.3
+
   '@types/d3-array@3.2.2': {}
 
   '@types/d3-axis@3.0.6':
@@ -6685,7 +6711,7 @@ snapshots:
 
   node-int64@0.4.0: {}
 
-  node-pty@1.1.0:
+  node-pty@1.1.0(patch_hash=b7296d8683d0f4a8eed950b1af4b63cf2cbe214dde02092a35e7cd065f15cb06):
     dependencies:
       node-addon-api: 7.1.1
 

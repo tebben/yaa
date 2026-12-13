@@ -30,7 +30,6 @@ import { useReview } from "./review.ts";
 import { useSearch } from "./search.ts";
 import { useSettings } from "./settings.ts";
 import {
-	atDesktopSize,
 	MAIN,
 	openWorktreeTabsAndTerminals,
 	resumeChat,
@@ -40,6 +39,7 @@ import {
 	switchWithSwitcher,
 } from "./switching.ts";
 import {
+	FOLDER_KNOWN,
 	openSecondTerminal,
 	runInTerminal,
 	terminalTabs,
@@ -55,7 +55,11 @@ import {
 	SWITCH_TARGET_MS,
 	WARM_LAUNCHES,
 } from "./timing.ts";
-import { addUserPlugin, useUserPlugin } from "./user-plugin.ts";
+import {
+	addUserPlugin,
+	userPluginBuilt,
+	useUserPlugin,
+} from "./user-plugin.ts";
 import { useViews } from "./views.ts";
 
 export type Run = {
@@ -81,6 +85,7 @@ const workbench: Scenario = {
 	async run({ app, dataDir, repo, logFile, say }) {
 		const { page } = app;
 		reportTime("First launch, new data folder", app.launchMs, LAUNCH_TARGET_MS);
+		await userPluginBuilt(logFile);
 		await useLeaderMenu(page);
 		say("The leader menu walked its groups and ran a command.");
 		await useGit(page, repo);
@@ -197,16 +202,13 @@ const switching: Scenario = {
 		say(
 			"A second worktree opened with the project's view, streamed a long reply, and opened tabs, a diff and terminals.",
 		);
-		const switchTimes = await atDesktopSize(page, async () => {
-			const times: number[] = [];
-			for (let round = 0; round < SWITCH_ROUNDS; round += 1) {
-				times.push(await switchMs(page, MAIN));
-				times.push(await switchMs(page, STREAMED));
-			}
-			// The restarts expect the main checkout.
-			times.push(await switchMs(page, MAIN));
-			return times;
-		});
+		const switchTimes: number[] = [];
+		for (let round = 0; round < SWITCH_ROUNDS; round += 1) {
+			switchTimes.push(await switchMs(page, MAIN));
+			switchTimes.push(await switchMs(page, STREAMED));
+		}
+		// The restarts expect the main checkout.
+		switchTimes.push(await switchMs(page, MAIN));
 		say("Keys switched between the worktrees.");
 		await switchWithSwitcher(page, STREAMED);
 		await switchWithSwitcher(page, MAIN);
@@ -237,19 +239,19 @@ const switching: Scenario = {
 				app.page,
 				`${terminalTabs(2)} && (${DOCK}).querySelector(".xterm")`,
 			);
-			await atDesktopSize(app.page, async () => {
-				firstSwitchTimes.push(await switchMs(app.page, STREAMED));
-				await waitFor(app.page, editorTab("git-smoke.txt"));
-				await waitFor(app.page, editorTab("stream-one.ts"));
-				await waitFor(app.page, terminalTabs(2));
-				await switchMs(app.page, MAIN);
-			});
-			await runInTerminal(
-				app.page,
-				'basename "$PWD"',
-				join(dataDir, `terminal-restart-${run}`),
-				"inner\n",
-			);
+			firstSwitchTimes.push(await switchMs(app.page, STREAMED));
+			await waitFor(app.page, editorTab("git-smoke.txt"));
+			await waitFor(app.page, editorTab("stream-one.ts"));
+			await waitFor(app.page, terminalTabs(2));
+			await switchMs(app.page, MAIN);
+			if (FOLDER_KNOWN) {
+				await runInTerminal(
+					app.page,
+					'basename "$PWD"',
+					join(dataDir, `terminal-restart-${run}`),
+					"inner\n",
+				);
+			}
 			// Last, as its long reply scrolls the switch's reply out of view.
 			if (run === WARM_LAUNCHES - 1) {
 				await resumeChat(app.page);

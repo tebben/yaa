@@ -34,6 +34,11 @@ export const updateNotice = ({
 			return asked ? { text: `Update failed: ${state.reason}` } : undefined;
 		case "downloading":
 			return { text: `Downloading yaa ${state.version}, ${state.percent}%` };
+		case "available":
+			return {
+				text: `yaa ${state.version} is out`,
+				action: { label: "Download", command: "updates.download" },
+			};
 		case "ready":
 			return confirming
 				? {

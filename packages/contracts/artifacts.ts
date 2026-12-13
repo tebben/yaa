@@ -112,8 +112,14 @@ export const nextArtifact = (
 	return id === undefined ? { id: newId(), version: 1 } : undefined;
 };
 
+// An absolute path: `/a` on Unix, `C:\a` or `C:/a` on Windows.
+const ABSOLUTE = /^(\/|[A-Za-z]:[\\/])/;
+
 const outside = (path: string, root: string) =>
-	path.startsWith("/") && path !== root && !path.startsWith(`${root}/`);
+	ABSOLUTE.test(path) &&
+	path !== root &&
+	!path.startsWith(`${root}/`) &&
+	!path.startsWith(`${root}\\`);
 
 type ToolEvent = Extract<AgentEvent, { type: "tool.end" }>;
 

@@ -1,6 +1,6 @@
 // Starts and quits the app under test: the build in dist, or the packaged
 // app whose program is the smoke test's argument.
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -35,8 +35,9 @@ export const target = z.object({
 export const poll = async <T>(
 	what: string,
 	find: () => Promise<T | undefined>,
+	timeoutMs = STEP_TIMEOUT_MS,
 ): Promise<T> => {
-	const end = Date.now() + STEP_TIMEOUT_MS;
+	const end = Date.now() + timeoutMs;
 	while (Date.now() < end) {
 		const found = await find().catch(() => undefined);
 		if (found !== undefined) return found;
@@ -70,16 +71,22 @@ const inherited = (name: string) =>
 
 // The app runs as on a fresh machine, the same here as in CI: a home folder
 // of its own, bash without the user's configuration, and a PATH without the
-// user's own programs, such as their agents' CLIs.
+// user's own programs, such as their agents' CLIs. Windows keeps its PATH,
+// where git is, finds the home folder by USERPROFILE, and has terminals run
+// Git for Windows' bash, which the terminal steps type for.
 const cleanEnvironment = (dataDir: string): NodeJS.ProcessEnv => ({
 	...Object.fromEntries(
 		Object.entries(process.env).filter(([name]) => inherited(name)),
 	),
 	HOME: join(dataDir, "home"),
-	// The X server's cookie, which X clients look for in the home folder.
-	XAUTHORITY: process.env["XAUTHORITY"] ?? join(homedir(), ".Xauthority"),
-	SHELL: "/bin/bash",
-	PATH: "/usr/local/bin:/usr/bin:/bin",
+	...(process.platform === "win32"
+		? { USERPROFILE: join(dataDir, "home"), SHELL: gitBash() }
+		: {
+				// The X server's cookie, which X clients look for in the home folder.
+				XAUTHORITY: process.env["XAUTHORITY"] ?? join(homedir(), ".Xauthority"),
+				SHELL: "/bin/bash",
+				PATH: "/usr/local/bin:/usr/bin:/bin",
+			}),
 	YAA_DEV: "1",
 	// The dev-only plugins the tests use, which a package does not ship.
 	YAA_DEV_PLUGINS_DIR: join(outDir, "dev-plugins"),
@@ -90,13 +97,32 @@ const cleanEnvironment = (dataDir: string): NodeJS.ProcessEnv => ({
 	APPIMAGELAUNCHER_DISABLE: "1",
 });
 
+// Git for Windows' bash: in its installation's bin folder, three up from
+// where git keeps its own programs.
+const gitBash = () =>
+	join(
+		execFileSync("git", ["--exec-path"], { encoding: "utf8" }).trim(),
+		"..",
+		"..",
+		"..",
+		"bin",
+		"bash.exe",
+	);
+
 export const launch = async (dataDir: string): Promise<App> => {
 	await rm(join(dataDir, "DevToolsActivePort"), { force: true });
 	await mkdir(join(dataDir, "home"), { recursive: true });
 	const launchedAt = Date.now();
 	const child = spawn(
 		command,
-		[...appArgs, `--user-data-dir=${dataDir}`, "--remote-debugging-port=0"],
+		[
+			...appArgs,
+			`--user-data-dir=${dataDir}`,
+			"--remote-debugging-port=0",
+			// Scenarios run side by side, so windows cover each other, and
+			// Windows stops drawing a covered one, which no frame then reaches.
+			"--disable-features=CalculateNativeWinOcclusion",
+		],
 		// Dev mode echoes every log line; the log file is printed on failure.
 		{
 			stdio: ["ignore", "ignore", "inherit"],
@@ -126,6 +152,15 @@ export const launch = async (dataDir: string): Promise<App> => {
 	// Scenarios run side by side on one screen, where only one window has the
 	// system's focus; each page behaves as the focused one.
 	await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+	// One size for every step and timing, whatever the screen's: the
+	// window's own (lib/window.ts), which a smaller screen, such as the
+	// 1024x768 one of CI's Windows runner, would shrink.
+	await page.send("Emulation.setDeviceMetricsOverride", {
+		width: 1440,
+		height: 900,
+		deviceScaleFactor: 1,
+		mobile: false,
+	});
 	// The mark App sets once the dock is on screen, in epoch milliseconds.
 	// Polled from here: the mark keeps its time, and the page's first
 	// document may still be replaced by the app's.
@@ -142,6 +177,28 @@ export const launch = async (dataDir: string): Promise<App> => {
 	return { child, page, browser, launchMs: interactiveAt - launchedAt };
 };
 
+// The app's processes that are left, by their command lines.
+const appProcesses = () => {
+	try {
+		return process.platform === "win32"
+			? execFileSync(
+					"powershell",
+					[
+						"-NoProfile",
+						"-Command",
+						"Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'yaa*' } | Format-List ProcessId,ParentProcessId,CommandLine",
+					],
+					{ encoding: "utf8" },
+				)
+			: execFileSync("ps", ["-eo", "pid,ppid,args"], { encoding: "utf8" })
+					.split("\n")
+					.filter((line) => /yaa|electron/i.test(line))
+					.join("\n");
+	} catch (error) {
+		return `No list of processes: ${String(error)}`;
+	}
+};
+
 // Closing the browser quits the app as closing its window does. The reply
 // may never come, as the connection goes with the browser; the exit counts.
 export const quit = async ({ child, page, browser }: App) => {
@@ -150,7 +207,11 @@ export const quit = async ({ child, page, browser }: App) => {
 	});
 	page.close();
 	browser.send("Browser.close").catch(() => undefined);
-	await exited;
+	await exited.catch((error: unknown) => {
+		throw new Error(
+			`The app did not quit: ${String(error)}\n${appProcesses()}`,
+		);
+	});
 	browser.close();
 	running = undefined;
 };

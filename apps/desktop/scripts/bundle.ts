@@ -43,8 +43,10 @@ export const bundles: BuildOptions[] = [
 		...common,
 		entryPoints: { core: fileURLToPath(import.meta.resolve("@yaa/core/main")) },
 		// Loaded from node_modules at run time: node-pty and the keyring are
-		// native modules (docs/decisions/0019-native-modules-node-sqlite.md).
-		external: ["electron", "node-pty", "@napi-rs/keyring"],
+		// native modules (docs/decisions/0019-native-modules-node-sqlite.md),
+		// and cross-spawn is CommonJS, whose require of Node's modules an ES
+		// module bundle cannot hold.
+		external: ["electron", "node-pty", "@napi-rs/keyring", "cross-spawn"],
 		format: "esm",
 		outdir: outDir,
 	},
@@ -55,6 +57,7 @@ export const bundles: BuildOptions[] = [
 				import.meta.resolve("@yaa/plugin-host/main"),
 			),
 		},
+		external: ["electron", "cross-spawn"],
 		format: "esm",
 		outdir: outDir,
 	},

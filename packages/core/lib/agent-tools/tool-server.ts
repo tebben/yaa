@@ -8,6 +8,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { YAA_SERVER } from "@yaa/contracts/agent-context";
 import { errorData, type Logger } from "@yaa/contracts/log";
+import { localSocketPath } from "../local-socket.ts";
 import type { ToolContext } from "./yaa-tools.ts";
 
 export type ToolSessionOptions = {
@@ -43,7 +44,7 @@ export const createToolServer = ({
 	// A folder of its own, which only this user can enter. A socket's path has
 	// room for about 100 characters, which a data folder can exceed.
 	const dir = mkdtempSync(join(tmpdir(), "yaa-mcp-"));
-	const path = join(dir, "socket");
+	const path = localSocketPath(dir, "socket");
 	type Session = { context: ToolContext; sockets: Set<Socket> };
 	const sessions = new Map<string, Session>();
 

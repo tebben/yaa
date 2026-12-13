@@ -15,4 +15,11 @@ export const updateCommands = (updates: UpdatesController): Command[] => [
 		enabled: () => updates.ready,
 		run: updates.install,
 	},
+	{
+		id: "updates.download",
+		title: "Download the new version",
+		category: "App",
+		enabled: () => updates.available,
+		run: updates.download,
+	},
 ];

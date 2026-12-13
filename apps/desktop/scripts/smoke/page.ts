@@ -122,16 +122,35 @@ export const clickElement = async (page: Connection, element: string) => {
 		`void (${element}).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" })`,
 		z.undefined(),
 	);
-	await waitFor(
+	// Where to click, measured as the target is seen clickable: one drawn
+	// again a moment later, as a list does when it updates, is clicked where
+	// it is, and one gone a moment waits.
+	const { x, y } = await evaluate(
 		page,
-		`(() => {
+		until(`(() => {
 			const target = (${element});
-			if (target.disabled || target.getAttribute("aria-disabled") === "true") return false;
+			if (!target || target.disabled || target.getAttribute("aria-disabled") === "true") return false;
 			const rect = target.getBoundingClientRect();
-			return target.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
-		})()`,
-	);
-	const { x, y } = await centre(page, element);
+			const x = rect.left + rect.width / 2;
+			const y = rect.top + rect.height / 2;
+			return target.contains(document.elementFromPoint(x, y)) && { x, y };
+		})()`),
+		z.object({ x: z.number(), y: z.number() }),
+	).catch(async (error: unknown) => {
+		// What is in the way, which a log from CI can only say in words.
+		const inTheWay = await evaluate(
+			page,
+			`(() => {
+				const target = (${element});
+				const rect = target.getBoundingClientRect();
+				const there = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+				const name = (node) => node ? node.tagName + "." + [...node.classList].join(".") + " " + (node.getAttribute("aria-label") ?? "") + " " + (node.textContent ?? "").trim().slice(0, 80) : "nothing";
+				return "Target " + name(target) + " at " + JSON.stringify(rect) + " in a window of " + innerWidth + "x" + innerHeight + "; at its centre: " + name(there) + ", in " + name(there?.parentElement);
+			})()`,
+			z.string(),
+		).catch((why: unknown) => `Nothing to say of it: ${String(why)}`);
+		throw new Error(`${String(error)}\n${inTheWay}`);
+	});
 	await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
 	await page.send("Input.dispatchMouseEvent", {
 		type: "mousePressed",

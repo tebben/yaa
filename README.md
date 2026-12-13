@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/tebben/yaa/actions/workflows/check.yml"><img src="https://github.com/tebben/yaa/actions/workflows/check.yml/badge.svg?branch=main" alt="Check status"></a>
   <a href="https://github.com/tebben/yaa/releases/latest"><img src="https://img.shields.io/github/v/release/tebben/yaa" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/platform-Linux%20x64-blue" alt="Platform: Linux x64">
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-blue" alt="Platform: Linux, macOS and Windows">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/tebben/yaa" alt="MIT licence"></a>
 </p>
 
@@ -34,14 +34,14 @@ yaa is a keyboard-first desktop app for running coding agents side by side, each
 
 ## Install
 
-Linux x86-64 with glibc 2.35 or newer (Ubuntu 22.04+, Fedora, Arch). You need `git` and a signed-in agent CLI.
+Linux x86-64 with glibc 2.35 or newer (Ubuntu 22.04+, Fedora, Arch), macOS on Apple silicon, or Windows x86-64. You need `git` and a signed-in agent CLI.
 
 ```sh
 curl -LO https://github.com/tebben/yaa/releases/latest/download/yaa-linux-x86_64.AppImage
 chmod +x yaa-linux-x86_64.AppImage && ./yaa-linux-x86_64.AppImage
 ```
 
-There is also a [`.deb`](https://github.com/tebben/yaa/releases/latest/download/yaa-linux-amd64.deb) and an [`.rpm`](https://github.com/tebben/yaa/releases/latest/download/yaa-linux-x86_64.rpm). yaa updates itself. [docs/install.md](docs/install.md) covers launchers, sandboxing, verifying downloads and where yaa keeps its data.
+There is also a [`.deb`](https://github.com/tebben/yaa/releases/latest/download/yaa-linux-amd64.deb) and an [`.rpm`](https://github.com/tebben/yaa/releases/latest/download/yaa-linux-x86_64.rpm), a [macOS disk image](https://github.com/tebben/yaa/releases/latest/download/yaa-macos-arm64.dmg) and a [Windows installer](https://github.com/tebben/yaa/releases/latest/download/yaa-windows-x64.exe). The macOS and Windows builds are not signed, so the system warns on first start. yaa updates itself, except on macOS, where it tells you a release is out. [docs/install.md](docs/install.md) covers the warnings, launchers, sandboxing, verifying downloads and where yaa keeps its data.
 
 ## Status
 

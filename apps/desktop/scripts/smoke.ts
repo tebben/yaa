@@ -29,6 +29,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { availableParallelism } from "node:os";
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 import { chosen, program } from "./smoke/options.ts";
 import { scenarios } from "./smoke/scenarios.ts";
 
@@ -52,7 +53,7 @@ const runScenario = async (name: string) => {
 	const child = spawn(
 		process.execPath,
 		[
-			new URL("./smoke/run-scenario.ts", import.meta.url).pathname,
+			fileURLToPath(new URL("./smoke/run-scenario.ts", import.meta.url)),
 			...(program === undefined ? [] : [program]),
 			"--scenario",
 			name,

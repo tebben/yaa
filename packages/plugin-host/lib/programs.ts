@@ -1,13 +1,14 @@
-import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import { delimiter, isAbsolute, join } from "node:path";
+import { programNames } from "@yaa/contracts/program-names";
 import type {
 	Detection,
 	PluginContext,
 	ProgramOptions,
 	ProgramResult,
 } from "@yaa/plugin-api";
+import spawn from "cross-spawn";
 
 const TIMEOUT_MS = 10_000;
 const MAX_BUFFER = 10 * 1024 * 1024;
@@ -26,42 +27,73 @@ const runnable = async (path: string) => {
 
 const find = async (name: string) => {
 	const folders = (process.env["PATH"] ?? "").split(delimiter);
+	const names = programNames(name, process.platform, process.env["PATHEXT"]);
 	// A relative entry would name a different program in each folder.
 	for (const folder of folders.filter((entry) => isAbsolute(entry))) {
-		const path = join(folder, name);
-		if (await runnable(path)) return path;
+		for (const file of names) {
+			const path = join(folder, file);
+			if (await runnable(path)) return path;
+		}
 	}
 	return undefined;
 };
 
+// Runs a program and gathers what it writes. cross-spawn runs a Windows
+// batch file, as npm installs programs, through cmd with its arguments
+// quoted; anywhere else it is Node's own spawn.
 const run = (
 	path: string,
 	args: string[],
 	options?: ProgramOptions,
 ): Promise<ProgramResult> =>
 	new Promise((resolve, reject) => {
-		const child = execFile(
-			path,
-			args,
-			{
-				timeout: options?.timeoutMs ?? TIMEOUT_MS,
-				maxBuffer: MAX_BUFFER,
-				...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
-				...(options?.env === undefined
-					? {}
-					: { env: { ...process.env, ...options.env } }),
-			},
-			(error, stdout, stderr) => {
-				if (error === null) resolve({ code: 0, stdout, stderr });
-				else if (typeof error.code === "number") {
-					resolve({ code: error.code, stdout, stderr });
-				} else reject(error);
-			},
-		);
-		if (options?.input !== undefined) {
-			child.stdin?.write(options.input);
-		}
-		child.stdin?.end();
+		const child = spawn(path, args, {
+			...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
+			...(options?.env === undefined
+				? {}
+				: { env: { ...process.env, ...options.env } }),
+			windowsHide: true,
+		});
+		const out: Buffer[] = [];
+		const err: Buffer[] = [];
+		let size = 0;
+		let problem: Error | undefined;
+		const gather = (into: Buffer[]) => (chunk: Buffer) => {
+			size += chunk.length;
+			if (size > MAX_BUFFER) {
+				problem ??= new Error(`${path} wrote more than ${MAX_BUFFER} bytes`);
+				child.kill();
+				return;
+			}
+			into.push(chunk);
+		};
+		child.stdout?.on("data", gather(out));
+		child.stderr?.on("data", gather(err));
+		const timeoutMs = options?.timeoutMs ?? TIMEOUT_MS;
+		const timer = setTimeout(() => {
+			problem ??= new Error(`${path} took more than ${timeoutMs} ms`);
+			child.kill();
+		}, timeoutMs);
+		child.on("error", (error) => {
+			problem ??= error;
+		});
+		child.on("close", (code) => {
+			clearTimeout(timer);
+			if (problem !== undefined) reject(problem);
+			else if (code === null)
+				reject(new Error(`${path} was ended by a signal`));
+			else {
+				resolve({
+					code,
+					stdout: Buffer.concat(out).toString(),
+					stderr: Buffer.concat(err).toString(),
+				});
+			}
+		});
+		// A program that ends without reading its input closes the pipe first:
+		// its code tells how it went.
+		child.stdin?.on("error", () => undefined);
+		child.stdin?.end(options?.input);
 	});
 
 // A plugin's way to the programs of a machine, from how one is found and run

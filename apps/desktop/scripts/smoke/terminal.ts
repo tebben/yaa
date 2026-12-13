@@ -20,6 +20,9 @@ export const CLOSE_WORD: Key = {
 	modifiers: CTRL,
 };
 
+const TYPINGS = 3;
+const RETYPE_AFTER_MS = 5000;
+
 // Types a command into the terminal and waits for what it writes to `file`.
 export const runInTerminal = async (
 	page: Connection,
@@ -29,11 +32,23 @@ export const runInTerminal = async (
 ) => {
 	await waitFor(page, TERMINAL_INPUT);
 	await evaluate(page, `${TERMINAL_INPUT}.focus()`, z.undefined());
+	const wrote = async () =>
+		(await readFile(file, "utf8").catch(() => "")) === expected
+			? true
+			: undefined;
+	const what = `${file} to read ${JSON.stringify(expected)}`;
+	// Git's bash on Windows drops what is typed while it starts, which the
+	// terminal's canvas does not let a step see, so a command that wrote
+	// nothing is typed again. One that did run, and is only slow, fails at
+	// its mkdir the second time and leaves its output as it was.
+	for (let tries = 1; tries < TYPINGS; tries += 1) {
+		await type(page, `${command} > '${file}'`);
+		await press(page, ENTER);
+		if (await poll(what, wrote, RETYPE_AFTER_MS).catch(() => false)) return;
+	}
 	await type(page, `${command} > '${file}'`);
 	await press(page, ENTER);
-	await poll(`${file} to read ${JSON.stringify(expected)}`, async () =>
-		(await readFile(file, "utf8")) === expected ? true : undefined,
-	);
+	await poll(what, wrote);
 };
 
 // The terminal's shell runs in the worktree with its index, gets Ctrl W,
@@ -65,14 +80,20 @@ export const useTerminal = async (page: Connection, dataDir: string) => {
 	await openSecondTerminal(page);
 };
 
+// Only Linux tells a shell's folder, which a terminal's tab shows and a
+// restart opens it in again (docs/spec/07-editor-files-terminal.md).
+export const FOLDER_KNOWN = process.platform === "linux";
+
 // From a terminal that went into `inner`, opens a second one and goes back to
 // the first.
 export const openSecondTerminal = async (page: Connection) => {
 	// Wait for the 500 ms cwd check to update the tab label before clicking + next to it.
-	await waitFor(
-		page,
-		`(${DOCK})?.querySelector('[role="tablist"][aria-label="Terminals"] [role="tab"]')?.textContent.includes("inner")`,
-	);
+	if (FOLDER_KNOWN) {
+		await waitFor(
+			page,
+			`(${DOCK})?.querySelector('[role="tablist"][aria-label="Terminals"] [role="tab"]')?.textContent.includes("inner")`,
+		);
+	}
 	await clickElement(page, NEW_TERMINAL);
 	await waitFor(page, `${terminalTabs(2)} && ${TERMINAL_INPUT}`);
 	const firstTab = `(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')[0]`;

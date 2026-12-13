@@ -1,9 +1,48 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { errorData, type LogRecord } from "@yaa/contracts/log";
 import { app } from "electron";
-import { autostartEntry, BACKGROUND_FLAG, loginProgram } from "../autostart.ts";
+import {
+	autostartEntry,
+	BACKGROUND_FLAG,
+	LAUNCH_AGENT,
+	launchAgent,
+	loginProgram,
+} from "../autostart.ts";
+
+// Writes or removes the file the system's session reads at login.
+const loginFile = async (path: string, text: string | undefined) => {
+	if (text === undefined) {
+		await rm(path, { force: true });
+		return;
+	}
+	await mkdir(dirname(path), { recursive: true });
+	await writeFile(path, text);
+};
+
+// Starts the app at login with the background flag, or stops doing so: an
+// XDG autostart entry on Linux, a launch agent on macOS, Electron's login
+// item on Windows (autostart.ts).
+const applyLoginItem = async (on: boolean) => {
+	const program = loginProgram(process.execPath, process.env);
+	switch (process.platform) {
+		case "linux":
+			await loginFile(
+				join(homedir(), ".config", "autostart", "yaa.desktop"),
+				on ? autostartEntry("yaa", program) : undefined,
+			);
+			return;
+		case "darwin":
+			await loginFile(
+				join(homedir(), "Library", "LaunchAgents", `${LAUNCH_AGENT}.plist`),
+				on ? launchAgent(program) : undefined,
+			);
+			return;
+		default:
+			app.setLoginItemSettings({ openAtLogin: on, args: [BACKGROUND_FLAG] });
+	}
+};
 
 // The login item that starts yaa's core without a window, as the settings
 // say (docs/decisions/0018-core-transport-messageport.md). Only a packaged app writes
@@ -16,26 +55,10 @@ export const createLoginItem = ({
 	log(record: LogRecord): void;
 }) => {
 	let current: boolean | undefined;
-	const linuxEntry = join(homedir(), ".config", "autostart", "yaa.desktop");
-	const apply = async (on: boolean) => {
-		if (process.platform !== "linux") {
-			app.setLoginItemSettings({ openAtLogin: on, args: [BACKGROUND_FLAG] });
-			return;
-		}
-		if (!on) {
-			await rm(linuxEntry, { force: true });
-			return;
-		}
-		await mkdir(join(homedir(), ".config", "autostart"), { recursive: true });
-		await writeFile(
-			linuxEntry,
-			autostartEntry("yaa", loginProgram(process.execPath, process.env)),
-		);
-	};
 	return (on: boolean) => {
 		if (!packaged || on === current) return;
 		current = on;
-		apply(on).catch((error: unknown) =>
+		applyLoginItem(on).catch((error: unknown) =>
 			log({
 				at: Date.now(),
 				level: "warn",

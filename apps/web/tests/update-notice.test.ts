@@ -34,6 +34,10 @@ describe("updateNotice", () => {
 		expect(notice({ kind: "ready", version: "0.2.0" })?.action?.label).toBe(
 			"Restart to update",
 		);
+		expect(notice({ kind: "available", version: "0.2.0" })).toEqual({
+			text: "yaa 0.2.0 is out",
+			action: { label: "Download", command: "updates.download" },
+		});
 	});
 
 	it("asks again before a restart that stops agents", () => {

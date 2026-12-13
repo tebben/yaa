@@ -1,6 +1,14 @@
 import { constants } from "node:os";
+import { errorMessage } from "@yaa/contracts/errors";
 import type { TerminalSize } from "@yaa/contracts/terminals";
-import type { Exit, MachineEnv, Pty, SpawnPty } from "../machine/machine.ts";
+import type {
+	CommandLine,
+	Exit,
+	Machine,
+	MachineEnv,
+	Pty,
+	SpawnPty,
+} from "../machine/machine.ts";
 import { KILL_AFTER_MS } from "../process-group.ts";
 import { createOutputLines } from "./output-lines.ts";
 
@@ -17,7 +25,8 @@ export type TaskCommand = {
 export type TaskPty = {
 	pty: Pty;
 	print(text: string): void;
-	// Runs the command with sh; the problem when it did not succeed.
+	// Runs the command in the machine's POSIX shell; the problem when it did
+	// not succeed.
 	run(command: TaskCommand): Promise<{ problem?: string }>;
 	// Hands the terminal over to a shell in the same PTY once no task command
 	// is running; returns false if already closed, already handed off, or a
@@ -27,6 +36,7 @@ export type TaskPty = {
 
 type TaskPtyOptions = TerminalSize & {
 	spawn: SpawnPty;
+	commandLine: Machine["commandLine"];
 	cwd: string;
 	env: MachineEnv;
 };
@@ -46,6 +56,7 @@ const problemOf = ({ code, signal }: Exit) => {
 // hand over to a shell whose exit ends the terminal.
 export const createTaskPty = ({
 	spawn,
+	commandLine,
 	cwd,
 	env,
 	...initial
@@ -66,13 +77,20 @@ export const createTaskPty = ({
 				resolve({ problem: "Stopped" });
 				return;
 			}
+			// The shell leads the terminal's session until the command has
+			// ended. Left last, the command would replace the shell and lead it:
+			// one that closes its output as it exits, as cp does, closes the
+			// terminal, whose hangup then ends it by SIGHUP.
+			let script: CommandLine;
+			try {
+				script = commandLine(`${command}\nexit $?`, { login: false });
+			} catch (error) {
+				resolve({ problem: errorMessage(error) });
+				return;
+			}
 			const started = spawn({
-				shell: "/bin/sh",
-				// The shell leads the terminal's session until the command has
-				// ended. Left last, the command would replace the shell and lead
-				// it: one that closes its output as it exits, as cp does, closes
-				// the terminal, whose hangup then ends it by SIGHUP.
-				args: ["-c", `${command}\nexit $?`],
+				shell: script.program,
+				args: script.args,
 				cwd,
 				env,
 				...size,

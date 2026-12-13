@@ -67,6 +67,16 @@ export const addUserPlugin = async (dataDir: string) => {
 	}
 };
 
+const RESTARTED = "plugin smoke-user backend changed; restarting plugin host";
+
+// The plugin's first build, from the source written before the start, ends
+// in a restart of the plugin host, which shows its plugins' panels afresh:
+// the steps before it would race it.
+export const userPluginBuilt = (logFile: string) =>
+	poll("the user plugin's first build", async () =>
+		(await readFile(logFile, "utf8")).includes(RESTARTED) ? true : undefined,
+	);
+
 const runCommand = async (page: Connection, title: string) => {
 	await press(page, OPEN_PALETTE);
 	await waitFor(page, PALETTE);
@@ -108,9 +118,7 @@ export const useUserPlugin = async (
 		),
 	);
 	await poll("the user plugin's backend reload", async () =>
-		(await readFile(logFile, "utf8"))
-			.slice(offset)
-			.includes("plugin smoke-user backend changed; restarting plugin host")
+		(await readFile(logFile, "utf8")).slice(offset).includes(RESTARTED)
 			? true
 			: undefined,
 	);

@@ -126,6 +126,23 @@ describe("artifacts", () => {
 			"/work/repo-2/c.txt",
 		]);
 	});
+
+	it("reads Windows paths, from a worktree on Windows", () => {
+		const diff = (path: string) => [
+			{ type: "diff" as const, path, newText: "" },
+		];
+		const written = writtenOutside(
+			[
+				"C:\\Temp\\report.html",
+				"D:/out/b.md",
+				"C:\\work\\repo\\a.ts",
+				"a.ts",
+			].map((path) => ({ completed: true, output: diff(path) })),
+			new Set(),
+			"C:\\work\\repo",
+		);
+		expect(written).toEqual(["C:\\Temp\\report.html", "D:/out/b.md"]);
+	});
 });
 
 describe("images", () => {

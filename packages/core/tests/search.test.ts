@@ -117,6 +117,17 @@ describe("createOutputReader", () => {
 		]);
 	});
 
+	it("writes a path ripgrep names with Windows' separator with /", () => {
+		const reader = createOutputReader(10);
+		reader.read(matched("a", [[0, 1]], ".\\src\\lib\\a.ts"));
+		reader.read(matched("a", [[0, 1]], "./back\\slash.ts"));
+		reader.read(ended());
+		expect(reader.result().matches.map(({ path }) => path)).toEqual([
+			"back\\slash.ts",
+			"src/lib/a.ts",
+		]);
+	});
+
 	it("leaves out binary files and entries that are not UTF-8", () => {
 		const reader = createOutputReader(10);
 		reader.read(matched("a", [[0, 1]]));

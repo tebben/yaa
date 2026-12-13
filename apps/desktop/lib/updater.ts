@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { LogRecord } from "@yaa/contracts/log";
 import type { UpdateState } from "@yaa/contracts/updates";
+import { shell } from "electron";
 import type { AppUpdater } from "electron-updater";
 
 type UpdaterOptions = {
@@ -12,17 +13,41 @@ type UpdaterOptions = {
 	log(record: LogRecord): void;
 };
 
-// An AppImage names itself in the environment; the deb and rpm leave their
-// kind in the app's resources, as electron-updater reads it.
-const replaceable = () =>
-	process.env["APPIMAGE"] !== undefined ||
-	existsSync(join(process.resourcesPath, "package-type"));
+// Where a release that the app cannot install itself is downloaded.
+const RELEASES = "https://github.com/tebben/yaa/releases";
 
-// Checks GitHub's releases, downloads a newer one and installs it
-// (docs/decisions/0060-auto-update.md).
+// How this build updates. An AppImage names itself in the environment; the
+// deb and rpm leave their kind in the app's resources, as electron-updater
+// reads it. A packaged macOS or Windows app has the release feed's address
+// there. Windows installs a release itself; macOS lets only a signed app
+// replace itself, so an unsigned one says a release is out and opens its
+// page.
+const updateMode = (): "install" | "announce" | undefined => {
+	switch (process.platform) {
+		case "linux":
+			return process.env["APPIMAGE"] !== undefined ||
+				existsSync(join(process.resourcesPath, "package-type"))
+				? "install"
+				: undefined;
+		case "win32":
+			return existsSync(join(process.resourcesPath, "app-update.yml"))
+				? "install"
+				: undefined;
+		case "darwin":
+			return existsSync(join(process.resourcesPath, "app-update.yml"))
+				? "announce"
+				: undefined;
+		default:
+			return undefined;
+	}
+};
+
+// Checks GitHub's releases, downloads a newer one and installs it, or says
+// it is out where the app cannot (docs/decisions/0060-auto-update.md).
 export const createUpdater = ({ enabled, onState, log }: UpdaterOptions) => {
+	const mode = enabled ? updateMode() : undefined;
 	let state: UpdateState = {
-		kind: enabled && replaceable() ? "idle" : "unavailable",
+		kind: mode === undefined ? "unavailable" : "idle",
 	};
 	const report = (next: UpdateState) => {
 		state = next;
@@ -52,14 +77,20 @@ export const createUpdater = ({ enabled, onState, log }: UpdaterOptions) => {
 			debug: write("debug"),
 		};
 		// A deb or rpm installs as root, which asks for a password: only when
-		// the user asks to restart. An AppImage also installs when the app
-		// quits.
-		autoUpdater.autoInstallOnAppQuit = process.env["APPIMAGE"] !== undefined;
+		// the user asks to restart. An AppImage and a Windows install also
+		// update when the app quits.
+		autoUpdater.autoInstallOnAppQuit =
+			process.env["APPIMAGE"] !== undefined || process.platform === "win32";
+		autoUpdater.autoDownload = mode === "install";
 		autoUpdater.on("checking-for-update", () => report({ kind: "checking" }));
 		autoUpdater.on("update-not-available", () => report({ kind: "current" }));
 		autoUpdater.on("update-available", (info) => {
 			version = info.version;
-			report({ kind: "downloading", version, percent: 0 });
+			report(
+				mode === "install"
+					? { kind: "downloading", version, percent: 0 }
+					: { kind: "available", version },
+			);
 		});
 		autoUpdater.on("download-progress", (progress) => {
 			const percent = Math.floor(progress.percent);
@@ -94,6 +125,10 @@ export const createUpdater = ({ enabled, onState, log }: UpdaterOptions) => {
 				.catch(() => undefined);
 		},
 		install() {
+			if (state.kind === "available") {
+				void shell.openExternal(`${RELEASES}/tag/v${state.version}`);
+				return;
+			}
 			void updater.then((autoUpdater) =>
 				autoUpdater.quitAndInstall(false, true),
 			);

@@ -67,6 +67,7 @@ const service = async (): Promise<ServiceFile> => {
 	const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env;
 	spawn(program, [...args, "--background"], {
 		detached: true,
+		windowsHide: true,
 		stdio: "ignore",
 		env,
 	}).unref();

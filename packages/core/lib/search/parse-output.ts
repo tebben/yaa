@@ -55,6 +55,14 @@ const utf16Offsets = (text: string) => {
 	};
 };
 
+// ripgrep names a file from `.`, with the system's separator, which its
+// JSON output keeps even with --path-separator: `.\sub\a.ts` on Windows.
+// A worktree path is written with `/` everywhere.
+const worktreePath = (found: string) =>
+	found.startsWith(".\\")
+		? found.slice(2).replaceAll("\\", "/")
+		: found.replace(/^\.\//, "");
+
 const matchOf = ({
 	path,
 	lines,
@@ -74,7 +82,7 @@ const matchOf = ({
 	// An empty match, as of `^`, has nothing to mark.
 	const ranges = found.filter(({ start, end }) => start < end);
 	return {
-		path: path.text.replace(/^\.\//, ""),
+		path: worktreePath(path.text),
 		line: line_number,
 		column: first.start + 1,
 		length: first.end - first.start,

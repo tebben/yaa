@@ -29,6 +29,7 @@
 		"@napi-rs/canvas": "1.2.1",
 		"@napi-rs/keyring": "2.1.2",
 		"@vscode/ripgrep": "1.18.0",
+		"cross-spawn": "7.0.6",
 		"electron-updater": "6.8.11",
 		"esbuild": "0.28.2",
 		"node-pty": "1.1.0",
@@ -36,6 +37,7 @@
 		"svelte": "~5.59.1"
 	},
 	"devDependencies": {
+		"@types/cross-spawn": "^6.0.6",
 		"@yaa/commands": "workspace:*",
 		"@yaa/contracts": "workspace:*",
 		"@yaa/core": "workspace:*",

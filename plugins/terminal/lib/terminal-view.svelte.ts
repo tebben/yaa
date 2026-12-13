@@ -115,6 +115,9 @@ export const createTerminalView = ({
 		try {
 			terminal.loadAddon(addon);
 			webgl = addon;
+			// Its cells are not quite the DOM renderer's, which the last fit
+			// measured: a column more or less would hide under the scrollbar.
+			fit.fit();
 		} catch (error) {
 			// A machine without WebGL draws with the DOM.
 			withoutWebgl = true;
