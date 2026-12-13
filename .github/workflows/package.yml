@@ -155,6 +155,9 @@ jobs:
           fi
           pnpm run package
         shell: bash
+        env:
+          # Pull requests sign too, ad hoc, so they build what main does.
+          CSC_FOR_PULL_REQUEST: "true"
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.system }}-packages
