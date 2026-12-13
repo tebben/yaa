@@ -6,7 +6,10 @@ import {
 	FACT_MAX_LENGTH,
 	type Fact,
 	type FactInput,
+	type KbContributions,
 	type KbDocument,
+	type KbRights,
+	type KbSource,
 	type Marked,
 	type ModelState,
 	type Passage,
@@ -190,6 +193,35 @@ export const lastPart = (path: string): string =>
 		.split(/[/\\]/)
 		.at(-1) ?? path;
 
+// How a source keeps its space fed: once or in sync, what it gave and when
+// it last read.
+export const sourceNote = (
+	source: Pick<KbSource, "mode" | "documents" | "syncedAt">,
+	now: number,
+): string =>
+	[
+		source.mode === "watch" ? "Kept in sync" : "Read once",
+		count(source.documents, "document", "documents"),
+		...(source.syncedAt === null
+			? []
+			: [`read ${shortDate(source.syncedAt, now)}`]),
+	].join(" · ");
+
+// What a plugin may do in a space, to follow "may" or "asks to".
+export const accessText = (rights: KbRights, space: string): string =>
+	rights === "write" ? `read and add to ${space}` : `read ${space}`;
+
+// Where a document came from, in a word: the file's name, the issue or
+// change request by its number, or "pasted".
+export const originName = (
+	document: Pick<KbDocument, "kind" | "sourceUri">,
+): string =>
+	document.sourceUri === null
+		? "pasted"
+		: document.kind === "issue" || document.kind === "request"
+			? `${kindName(document.kind)} ${lastPart(document.sourceUri)}`
+			: lastPart(document.sourceUri);
+
 const INLINE_MARKUP = /\*\*|__|`/g;
 
 // A marked Markdown text without its inline markup (bold and code marks), as
@@ -246,6 +278,7 @@ export const engineOptions = (
 	models: readonly ModelState[],
 	purpose: "ocr" | "text",
 	agents: boolean,
+	plugins: KbContributions["ocrEngines"],
 ) => {
 	const ready = models.filter(
 		(model) => model.purpose === purpose && model.state === "ready",
@@ -265,6 +298,14 @@ export const engineOptions = (
 			label: agents ? "Your agent" : "Your agent: not while local only",
 		},
 		...ready.map((model) => ({ value: model.id, label: model.name })),
+		// Plugins' engines read scans only.
+		...(purpose === "ocr" ? plugins : []).map((engine) => ({
+			value: engine.id,
+			label:
+				engine.local || agents
+					? engine.title
+					: `${engine.title}: not while local only`,
+		})),
 	];
 };
 
@@ -312,6 +353,9 @@ const KIND_NAMES: Record<DocumentKind, string> = {
 	html: "Web page",
 	pdf: "PDF",
 	image: "Image",
+	file: "File",
+	issue: "Issue",
+	request: "Change request",
 };
 
 export const kindName = (kind: DocumentKind): string => KIND_NAMES[kind];

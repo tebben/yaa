@@ -2,9 +2,7 @@
 import {
 	Activity,
 	Boxes,
-	Folder,
 	FolderPlus,
-	FolderSync,
 	Inbox,
 	LoaderCircle,
 	Lock,
@@ -12,9 +10,10 @@ import {
 	Search,
 } from "@lucide/svelte";
 import { IconButton } from "@yaa/ui";
-import { homePath, lastPart, localNote } from "../format.ts";
+import { homePath, localNote } from "../format.ts";
 import DrawerRow from "./DrawerRow.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
+import { sourceIcon } from "./source-icon.ts";
 import { spaceIcon } from "./space-icon.ts";
 
 let { knowledge }: { knowledge: Knowledge } = $props();
@@ -38,9 +37,7 @@ let { knowledge }: { knowledge: Knowledge } = $props();
 	<DrawerRow
 		icon={Inbox}
 		label="Inbox"
-		detail={knowledge.inbox.length > 0
-			? String(knowledge.inbox.length)
-			: undefined}
+		detail={knowledge.inboxCount > 0 ? String(knowledge.inboxCount) : undefined}
 		selected={knowledge.isAt({ kind: "inbox" })}
 		onclick={() => knowledge.go({ kind: "inbox" })}
 	/>
@@ -83,14 +80,19 @@ let { knowledge }: { knowledge: Knowledge } = $props();
 	</div>
 	{#each knowledge.sources as source (source.id)}
 		<DrawerRow
-			icon={source.mode === "watch" ? FolderSync : Folder}
-			label={lastPart(source.path)}
-			detail={knowledge.spaceName(source.space)}
-			title={homePath(source.path)}
+			icon={sourceIcon(source)}
+			label={source.name}
+			detail={source.error === null
+				? knowledge.spaceName(source.space)
+				: "Failed"}
+			title={source.error ??
+				(source.kind === "folder" ? homePath(source.ref) : source.name)}
 			onclick={() => knowledge.go({ kind: "space", space: source.space })}
 		/>
 	{:else}
-		<p class="empty">No folders yet. Add one to keep it in sync.</p>
+		<p class="empty">
+			No sources yet. Follow a folder, or a project's issues from its space.
+		</p>
 	{/each}
 </nav>
 {#if localNote(knowledge.spaces) !== ""}

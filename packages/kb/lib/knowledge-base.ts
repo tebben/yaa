@@ -7,8 +7,15 @@ import {
 	type DocumentFilter,
 	type DocumentPatch,
 	type FactInput,
+	type FactStatus,
 	type KbChange,
+	type KbContributions,
+	type KbRights,
+	type KbSource,
+	pluginPrincipal,
 	type SearchQuery,
+	type SourcePage,
+	type SourceTarget,
 	type SpacePatch,
 	searchQuery,
 } from "@yaa/contracts/kb";
@@ -23,6 +30,12 @@ import { createFactStore } from "./facts.ts";
 import { kindOf } from "./kinds.ts";
 import type { Models } from "./models/models.ts";
 import { createPipeline, type Engines } from "./pipeline.ts";
+import {
+	extractWithPlugin,
+	type Plugins,
+	pluginExtensions,
+	pluginReader,
+} from "./plugins.ts";
 import { type Semantic, search } from "./search.ts";
 import { createSources } from "./sources.ts";
 import { createSpaces, type SpaceSpec } from "./spaces.ts";
@@ -40,8 +53,29 @@ export type KnowledgeBaseOptions = {
 	models: Models;
 	// Reads scans and summarises documents in spaces that pick it.
 	agent: Agent;
+	plugins: Plugins;
+	// What plugins contribute when the KB opens; `setContributions` changes
+	// it.
+	contributions: KbContributions;
+	// The items of a source that is not a folder.
+	fetch(target: SourceTarget, cursor: string | null): Promise<SourcePage>;
 	spaces: readonly SpaceSpec[];
 	onChange(change: KbChange): void;
+	// A document finished ingest.
+	onIngested(event: {
+		document: number;
+		space: string;
+		title: string;
+		source: number | null;
+	}): void;
+	onSynced(source: KbSource, queued: number): void;
+	// The user answered a plugin's ask for access.
+	onAccessAnswered(event: {
+		plugin: string;
+		space: string;
+		rights: KbRights;
+		granted: boolean;
+	}): void;
 	onError(message: string, error: unknown): void;
 	now?: () => number;
 };
@@ -60,8 +94,14 @@ export const openKnowledgeBase = ({
 	vecExtension,
 	models,
 	agent,
+	plugins,
+	contributions: initialContributions,
+	fetch,
 	spaces: initial,
 	onChange,
+	onIngested,
+	onSynced,
+	onAccessAnswered,
 	onError,
 	now = Date.now,
 }: KnowledgeBaseOptions) => {
@@ -72,21 +112,41 @@ export const openKnowledgeBase = ({
 	const facts = createFactStore(db, now);
 	const changed = (what: KbChange["what"]) => onChange({ what });
 	let semantic: Semantic | undefined;
-	// The agent where the space picks it and allows agents; else the model
-	// the choice names, if it is downloaded.
+	let contributions = initialContributions;
+	const extensions = () => pluginExtensions(contributions);
+	// The agent where the space picks it and allows agents; a plugin's OCR
+	// engine where it runs on this machine or the space allows agents; else
+	// the model the choice names, if it is downloaded.
 	const engines = (space: string): Engines => {
 		const settings = spaces.settings(space);
+		const agentsAllowed = spaces.privacy(space) === "agents";
 		const byAgent = (choice: string) =>
-			choice === AGENT_ENGINE && spaces.privacy(space) === "agents";
+			choice === AGENT_ENGINE && agentsAllowed;
+		const plugin = contributions.ocrEngines.find(
+			({ id }) => id === settings.ocr,
+		);
+		const reader = byAgent(settings.ocr)
+			? agentReader(agent, space)
+			: plugin !== undefined
+				? plugin.local || agentsAllowed
+					? pluginReader(plugins, plugin, space)
+					: undefined
+				: models.reader(settings.ocr);
 		return {
 			settings,
 			dismissed: spaces.dismissed(space),
-			reader: byAgent(settings.ocr)
-				? agentReader(agent, space)
-				: models.reader(settings.ocr),
+			reader,
 			describer: byAgent(settings.summary)
 				? agentDescriber(agent, space)
 				: models.describer(settings.summary),
+			waitingFor:
+				settings.ocr === "off"
+					? "while OCR is off for this space"
+					: settings.ocr === AGENT_ENGINE
+						? "for an agent, which this local-only space does not allow"
+						: plugin !== undefined
+							? `for ${plugin.title}, which runs outside this machine, which this local-only space does not allow`
+							: "for an OCR model",
 		};
 	};
 	const pipeline = createPipeline({
@@ -95,10 +155,16 @@ export const openKnowledgeBase = ({
 		documents,
 		semantic: () => semantic,
 		engines,
+		extractFile: (name, bytes) =>
+			extractWithPlugin(plugins, contributions, name, bytes),
 		now,
 		onChange: () => {
 			changed("jobs");
 			changed("documents");
+		},
+		onDone(id) {
+			const { space, title, source } = documents.require(id);
+			onIngested({ document: id, space, title, source });
 		},
 	});
 	const work = () => {
@@ -112,9 +178,12 @@ export const openKnowledgeBase = ({
 			pipeline.queue(document);
 			work();
 		},
+		fetch,
+		extensions,
 		now,
 		onChange: () => changed("sources"),
-		onError: (source, error) => onError(`syncing ${source.path} failed`, error),
+		onSynced,
+		onError: (source, error) => onError(`syncing ${source.name} failed`, error),
 	});
 	const requireSpace = (id: string) => {
 		if (!spaces.has(id)) throw new Error(`No space ${id}`);
@@ -189,8 +258,8 @@ export const openKnowledgeBase = ({
 		path: string | null,
 		bytes: Uint8Array,
 	): number => {
-		const kind = kindOf(name);
-		if (kind === undefined) throw new Error(`No extractor for ${name} yet`);
+		const kind = kindOf(name, extensions());
+		if (kind === undefined) throw new Error(`Nothing reads ${name}`);
 		const id = documents.add({
 			space,
 			source: null,
@@ -198,9 +267,13 @@ export const openKnowledgeBase = ({
 			titleBy: "name",
 			kind,
 			sourceUri: path,
+			fileName: name,
 			hash: blobs.put(bytes),
 			bytes: bytes.length,
 			changedAt: null,
+			date: null,
+			author: null,
+			tags: [],
 		});
 		pipeline.queue(id);
 		return id;
@@ -259,10 +332,60 @@ export const openKnowledgeBase = ({
 		},
 		granted: (principal: string) => spaces.granted(principal),
 		grantees: (space: string) => spaces.grantees(space),
-		grant(principal: string, space: string, granted: boolean) {
+		// Grants the space with these rights, or takes it away.
+		grant(
+			principal: string,
+			space: string,
+			rights: "read" | "write" | "propose" | undefined,
+		) {
 			requireSpace(space);
-			spaces.grant(principal, space, granted);
+			spaces.grant(principal, space, rights);
 			changed("spaces");
+		},
+		accessRequests: () => spaces.accessRequests(),
+		// A plugin asks for spaces it was not granted: those it has with these
+		// rights it gets, the user refused stay refused, and the rest wait.
+		requestAccess(
+			plugin: string,
+			asked: readonly string[],
+			rights: KbRights,
+			reason: string,
+		) {
+			const has = new Map(
+				spaces
+					.granted(pluginPrincipal(plugin))
+					.map((grant) => [grant.space, grant.rights]),
+			);
+			const granted: string[] = [];
+			const waiting: string[] = [];
+			const refused: string[] = [];
+			for (const space of asked) {
+				requireSpace(space);
+				const held = has.get(space);
+				if (held === "write" || held === rights) {
+					granted.push(space);
+					continue;
+				}
+				spaces.askAccess(plugin, space, rights, reason, now());
+				const state = spaces.accessRequest(plugin, space)?.state;
+				(state === "refused" ? refused : waiting).push(space);
+			}
+			changed("access");
+			return { granted, waiting, refused };
+		},
+		answerAccess(plugin: string, space: string, allow: boolean) {
+			const rights = spaces.answerAccess(plugin, space, allow);
+			changed("access");
+			changed("spaces");
+			onAccessAnswered({ plugin, space, rights, granted: allow });
+		},
+		contributions: () => contributions,
+		// Plugins changed: what they contribute now goes to work, such as an
+		// OCR engine a space picked.
+		setContributions(next: KbContributions) {
+			contributions = next;
+			changed("models");
+			useModels();
 		},
 		documents: (
 			space: string,
@@ -351,9 +474,13 @@ export const openKnowledgeBase = ({
 				titleBy: "user",
 				kind: "text",
 				sourceUri: null,
+				fileName: null,
 				hash: blobs.put(bytes),
 				bytes: bytes.length,
 				changedAt: null,
+				date: null,
+				author: null,
+				tags: [],
 			});
 			pipeline.queue(id);
 			changed("documents");
@@ -370,9 +497,10 @@ export const openKnowledgeBase = ({
 			changed("facts");
 			return saved;
 		},
-		proposeFact(input: FactInput, author: string) {
+		// A fact an agent proposes or a plugin writes.
+		addFact(input: FactInput, author: string, status: FactStatus) {
 			requireSpace(input.space);
-			const saved = facts.add(input, "proposed", author);
+			const saved = facts.add(input, status, author);
 			changed("facts");
 			return saved;
 		},
@@ -408,9 +536,14 @@ export const openKnowledgeBase = ({
 			});
 		},
 		sources: () => sources.list(),
-		async addSource(path: string, space: string, mode: "once" | "watch") {
+		async addSource(
+			target: SourceTarget,
+			name: string,
+			space: string,
+			mode: "once" | "watch",
+		) {
 			requireSpace(space);
-			const source = sources.add(path, space, mode);
+			const source = sources.add(target, name, space, mode);
 			changed("sources");
 			await sources.sync(source.id);
 			return sources.list().find((s) => s.id === source.id) ?? source;

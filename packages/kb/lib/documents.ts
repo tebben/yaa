@@ -82,13 +82,21 @@ export type NewDocument = {
 	space: string;
 	source: number | null;
 	title: string;
-	// The user's title, or the file's name.
-	titleBy: "user" | "name";
+	// The user's title, the file's name, or the title a source gave, which
+	// only the source or the user changes.
+	titleBy: "user" | "name" | "source";
 	kind: DocumentKind;
 	sourceUri: string | null;
+	// The name of the file it is made from; null for text.
+	fileName: string | null;
 	hash: string;
 	bytes: number;
 	changedAt: number | null;
+	// What a source says of it; extraction and enrichment fill in what it
+	// does not.
+	date: number | null;
+	author: string | null;
+	tags: readonly string[];
 };
 
 const idRow = z.object({ id: z.number() });
@@ -210,8 +218,8 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			const { id } = idRow.parse(
 				db
 					.prepare(
-						`INSERT INTO documents (space, source, title, title_by, kind, source_uri, hash, bytes, changed_at, added_at)
-						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+						`INSERT INTO documents (space, source, title, title_by, kind, source_uri, file_name, hash, bytes, changed_at, date, author, tags, added_at)
+						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 					)
 					.get(
 						document.space,
@@ -220,21 +228,37 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 						document.titleBy,
 						document.kind,
 						document.sourceUri,
+						document.fileName,
 						document.hash,
 						document.bytes,
 						document.changedAt,
+						document.date,
+						document.author,
+						JSON.stringify(document.tags),
 						now(),
 					),
 			);
 			return id;
 		},
 		// A file of a source changed: its new content, run again.
-		replaceContent(id: number, hash: string, bytes: number, changedAt: number) {
+		replaceContent(
+			id: number,
+			hash: string,
+			bytes: number,
+			changedAt: number | null,
+		) {
 			db.prepare(
 				"UPDATE documents SET hash = ?, bytes = ?, changed_at = ? WHERE id = ?",
 			).run(hash, bytes, changedAt, id);
 		},
-		// What extraction found; a title the user set is kept.
+		// The title a source gives now, unless the user named it.
+		retitle(id: number, title: string) {
+			db.prepare(
+				"UPDATE documents SET title = ? WHERE id = ? AND title_by = 'source'",
+			).run(title, id);
+		},
+		// What extraction found; a title the user set or a source gave is
+		// kept, as is the author a source named when the file names none.
 		setExtracted(
 			id: number,
 			found: {
@@ -249,9 +273,9 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			inTransaction(db, () => {
 				db.prepare(
 					`UPDATE documents SET
-					title_by = CASE WHEN title_by = 'user' OR ?1 IS NULL THEN title_by ELSE 'file' END,
-					title = CASE WHEN title_by = 'user' THEN title ELSE coalesce(?1, title) END,
-					pages = ?2, author = ?3,
+					title_by = CASE WHEN title_by IN ('user', 'source') OR ?1 IS NULL THEN title_by ELSE 'file' END,
+					title = CASE WHEN title_by IN ('user', 'source') THEN title ELSE coalesce(?1, title) END,
+					pages = ?2, author = coalesce(?3, author),
 					date = coalesce(date, ?4), ocr_pages = ?5 WHERE id = ?6`,
 				).run(
 					found.title,

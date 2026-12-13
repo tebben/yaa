@@ -3,15 +3,15 @@ import * as z from "zod";
 // The knowledge base's data as the KB process, core and the Knowledge
 // section see it (docs/spec/16-knowledge-base.md).
 
-export const spaceKind = z.enum(["personal", "work", "project"]);
+export const spaceKind = z.enum(["personal", "work", "project", "plugin"]);
 
 // Where a space's readers may run: `local` is read only by local code and
 // local models, never by a cloud agent; `agents` also by agents.
 export const spacePrivacy = z.enum(["local", "agents"]);
 
 // What reads a space's scans or summarises its documents: "default", the
-// model of that purpose that is downloaded; "off"; AGENT_ENGINE; or a
-// model's id.
+// model of that purpose that is downloaded; "off"; AGENT_ENGINE; a model's
+// id; or for scans, an OCR engine a plugin contributes, by its id.
 export const engineChoice = z.string().min(1);
 
 // The user's agent, on the model picked in Settings under Generated text:
@@ -38,8 +38,16 @@ export const spacePatch = z.object({
 	privacy: spacePrivacy.exactOptional(),
 });
 
+// A plugin as the principal of a grant.
+export const pluginPrincipal = (plugin: string) => `plugin:${plugin}`;
+
+// The id of a space a plugin owns.
+export const pluginSpaceId = (plugin: string, name: string) =>
+	`plugin:${plugin}/${name}`;
+
 export const space = z.object({
-	// "personal", "work", or "project:<project id>".
+	// "personal", "work", "project:<project id>" or
+	// "plugin:<plugin id>/<name>".
 	id: z.string(),
 	kind: spaceKind,
 	name: z.string(),
@@ -49,12 +57,17 @@ export const space = z.object({
 	settings: spaceSettings,
 });
 
+// `issue` and `request` come from a project's issue tracker and its change
+// requests; `file` is a format a plugin's extractor reads.
 export const documentKind = z.enum([
 	"markdown",
 	"text",
 	"html",
 	"pdf",
 	"image",
+	"issue",
+	"request",
+	"file",
 ]);
 
 export const documentStatus = z.enum(["processing", "ready", "failed"]);
@@ -64,9 +77,9 @@ export const kbDocument = z.object({
 	space: z.string(),
 	title: z.string(),
 	kind: documentKind,
-	// The file it came from, or null for pasted text.
+	// The file or the address it came from, or null for pasted text.
 	sourceUri: z.string().nullable(),
-	// The folder source that keeps it in sync, if any.
+	// The source that keeps it in sync, if any.
 	source: z.number().int().nullable(),
 	hash: z.string(),
 	bytes: z.number().int(),
@@ -104,6 +117,8 @@ export const blockType = z.enum([
 
 export const block = z.object({
 	type: blockType,
+	// A table's rows one a line, the first its header, cells joined by " | ",
+	// with no outer bars and no separator row.
 	text: z.string(),
 	// A heading's level, 1 the highest; 0 for other blocks.
 	level: z.number().int(),
@@ -214,7 +229,7 @@ export const documentFilter = z.object({
 	kinds: z.array(documentKind).exactOptional(),
 	languages: z.array(z.string()).exactOptional(),
 	tags: z.array(z.string()).exactOptional(),
-	// The folder sources it came from, by id.
+	// The sources it came from, by id.
 	sources: z.array(z.number().int()).exactOptional(),
 	// The document's date: from this time on, and before that one.
 	from: z.number().exactOptional(),
@@ -255,14 +270,138 @@ export const searchResult = z.object({
 
 export const syncMode = z.enum(["once", "watch"]);
 
-export const kbSource = z.object({
+// Where a source reads: a folder; a project's issues or change requests,
+// through its connectors; or a source a plugin contributes.
+export const sourceKind = z.enum(["folder", "issues", "requests", "plugin"]);
+
+// What a source reads besides its kind: the folder's path, the project's
+// id, or the plugin source's id.
+export const sourceTarget = z.object({
+	kind: sourceKind,
+	ref: z.string().min(1),
+});
+
+export const kbSource = sourceTarget.extend({
 	id: z.number().int(),
-	path: z.string(),
+	// What the user reads, such as "Issues of notes-api".
+	name: z.string(),
 	space: z.string(),
 	mode: syncMode,
 	documents: z.number().int(),
 	syncedAt: z.number().nullable(),
+	// Why its last sync failed; null once one works.
+	error: z.string().nullable(),
 });
+
+// An item a source that is not a folder gives: an issue with its comments,
+// a change request with its discussion, or what a plugin's source reads.
+// `key` stays the same while the item changes; `changedAt` says when it
+// last did, and a sync runs it again only when its content changed.
+export const sourceItem = z.object({
+	key: z.string().min(1),
+	title: z.string().min(1),
+	url: z.string().nullable(),
+	author: z.string().nullable(),
+	// When it is from and when it last changed, in milliseconds since the
+	// epoch.
+	date: z.number().nullable(),
+	changedAt: z.number().nullable(),
+	tags: z.array(z.string()).default([]),
+	content: z.discriminatedUnion("type", [
+		z.object({ type: z.literal("markdown"), text: z.string() }),
+		// A file, its bytes in base64, read by its extension.
+		z.object({
+			type: z.literal("file"),
+			name: z.string().min(1),
+			base64: z.string(),
+		}),
+	]),
+});
+
+// What a source gives from a cursor on: its items, the cursor to start the
+// next sync from, and whether more wait now.
+export const sourcePage = z.object({
+	items: z.array(sourceItem),
+	cursor: z.string().nullable(),
+	more: z.boolean(),
+});
+
+// What a plugin's extractor reads from a file: its structure as blocks, and
+// what the file says of its title, pages, author and date.
+export const extractedFile = z.object({
+	blocks: z.array(block),
+	title: z.string().nullable().default(null),
+	pages: z.number().int().nullable().default(null),
+	author: z.string().nullable().default(null),
+	date: z.number().nullable().default(null),
+});
+
+// What plugins contribute to the KB (docs/spec/16-knowledge-base.md,
+// Agents and plugins): extractors by file extension, OCR engines, which
+// read in a local-only space only when they run on this machine, and
+// sources.
+export const kbContributions = z.object({
+	extractors: z.array(
+		z.object({
+			id: z.string(),
+			title: z.string(),
+			extensions: z.array(z.string()),
+		}),
+	),
+	ocrEngines: z.array(
+		z.object({ id: z.string(), title: z.string(), local: z.boolean() }),
+	),
+	sources: z.array(z.object({ id: z.string(), title: z.string() })),
+});
+
+// What a plugin may do in a space: read it, or also add and remove what is
+// in it.
+export const kbRights = z.enum(["read", "write"]);
+
+// A plugin's ask to use a space it does not own, waiting for the user or
+// refused by them.
+export const accessRequest = z.object({
+	plugin: z.string(),
+	space: z.string(),
+	rights: kbRights,
+	reason: z.string(),
+	state: z.enum(["waiting", "refused"]),
+	at: z.number(),
+});
+
+// A space as a plugin sees it, with what it may do there.
+export const pluginSpace = z.object({
+	id: z.string(),
+	kind: spaceKind,
+	name: z.string(),
+	privacy: spacePrivacy,
+	rights: kbRights,
+});
+
+// What a plugin hears of the KB through `kb.watch`, for the spaces it may
+// read: a document done with ingest, a source synced, and the user's answer
+// to its ask for access.
+export const kbPluginEvent = z.discriminatedUnion("type", [
+	z.object({
+		type: z.literal("kb.document.ingested"),
+		document: z.number().int(),
+		space: z.string(),
+		title: z.string(),
+		source: z.number().int().nullable(),
+	}),
+	z.object({
+		type: z.literal("kb.source.synced"),
+		source: z.number().int(),
+		space: z.string(),
+		queued: z.number().int(),
+	}),
+	z.object({
+		type: z.literal("kb.access"),
+		space: z.string(),
+		rights: kbRights,
+		granted: z.boolean(),
+	}),
+]);
 
 export const jobState = z.enum(["queued", "running", "failed"]);
 
@@ -305,7 +444,15 @@ export const modelState = z.object({
 
 // What changed, so a view knows what to read again.
 export const kbChange = z.object({
-	what: z.enum(["spaces", "documents", "facts", "sources", "jobs", "models"]),
+	what: z.enum([
+		"spaces",
+		"documents",
+		"facts",
+		"sources",
+		"jobs",
+		"models",
+		"access",
+	]),
 });
 
 export type SpaceKind = z.infer<typeof spaceKind>;
@@ -323,6 +470,7 @@ export type BlockType = z.infer<typeof blockType>;
 export type Block = z.infer<typeof block>;
 export type DocumentContent = z.infer<typeof documentContent>;
 export type AppliesTo = z.infer<typeof appliesTo>;
+export type FactStatus = z.infer<typeof factStatus>;
 export type FactInput = z.input<typeof factInput>;
 export type Fact = z.infer<typeof fact>;
 export type Marked = z.infer<typeof marked>;
@@ -332,6 +480,19 @@ export type SearchQuery = z.input<typeof searchQuery>;
 export type SearchResult = z.infer<typeof searchResult>;
 export type SyncMode = z.infer<typeof syncMode>;
 export type KbSource = z.infer<typeof kbSource>;
+export type SourceKind = z.infer<typeof sourceKind>;
+export type SourceTarget = z.infer<typeof sourceTarget>;
+export type SourceItem = z.infer<typeof sourceItem>;
+export type SourcePage = z.infer<typeof sourcePage>;
+// What a plugin's source returns, before defaults are filled in.
+export type SourcePageInput = z.input<typeof sourcePage>;
+export type ExtractedFile = z.infer<typeof extractedFile>;
+export type ExtractedFileInput = z.input<typeof extractedFile>;
+export type KbContributions = z.infer<typeof kbContributions>;
+export type KbRights = z.infer<typeof kbRights>;
+export type AccessRequest = z.infer<typeof accessRequest>;
+export type PluginSpace = z.infer<typeof pluginSpace>;
+export type KbPluginEvent = z.infer<typeof kbPluginEvent>;
 export type Job = z.infer<typeof job>;
 export type Activity = z.infer<typeof activity>;
 export type DocumentPatch = z.infer<typeof documentPatch>;

@@ -164,4 +164,29 @@ export const migrations: Migrations = [
 	ALTER TABLE spaces ADD COLUMN dismissed TEXT NOT NULL DEFAULT '[]';
 	ALTER TABLE documents ADD COLUMN suggested_tags TEXT NOT NULL DEFAULT '[]';
 	CREATE INDEX documents_by_source ON documents (source);`,
+	// Sources other than folders: a project's issues or change requests, or
+	// a plugin's source, whose path is "<kind>:<ref>"; the name the user
+	// reads, the cursor the next sync starts from and why the last failed.
+	// A document's file name.
+	// What plugins asked to use, waiting or refused; a grant's rights are
+	// now "propose" for a project's agents, or "read" or "write" for a
+	// plugin.
+	`ALTER TABLE sources ADD COLUMN kind TEXT NOT NULL DEFAULT 'folder';
+	ALTER TABLE sources ADD COLUMN name TEXT NOT NULL DEFAULT '';
+	ALTER TABLE sources ADD COLUMN cursor TEXT;
+	ALTER TABLE sources ADD COLUMN error TEXT;
+	-- The name of the file a document was made from, which says which
+	-- plugin's extractor reads a format the KB does not.
+	ALTER TABLE documents ADD COLUMN file_name TEXT;
+	-- A folder's name is its last part.
+	UPDATE sources SET name = replace(path, rtrim(path, replace(path, '/', '')), '');
+	CREATE TABLE access_requests (
+		plugin TEXT NOT NULL,
+		space TEXT NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
+		rights TEXT NOT NULL,
+		reason TEXT NOT NULL,
+		state TEXT NOT NULL,
+		at INTEGER NOT NULL,
+		PRIMARY KEY (plugin, space)
+	) STRICT;`,
 ];

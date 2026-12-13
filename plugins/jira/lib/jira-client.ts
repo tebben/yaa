@@ -7,6 +7,7 @@ import {
 	type PluginContext,
 } from "@yaa/plugin-api";
 import * as z from "zod";
+import { scopeFrom } from "../board.ts";
 import {
 	chosenType,
 	creatableTypes,
@@ -24,6 +25,7 @@ import {
 } from "./create-fields.ts";
 import {
 	buildJql,
+	changedJql,
 	normalizeSiteUrl,
 	parseJiraComment,
 	parseJiraError,
@@ -504,6 +506,22 @@ export const createJiraClient = ({
 		"issues.get": async ({ key }) => ({
 			issue: await fetchIssue(key.trim().toUpperCase()),
 		}),
+		"issues.changed": async ({ since, limit, project }) => {
+			const jql = changedJql(
+				scopeFrom((key) => project[key]),
+				since === null ? null : Math.ceil((Date.now() - since) / 60_000) + 1,
+			);
+			if (jql === undefined) {
+				throw new ConnectorError(
+					"error",
+					"Choose project keys, a parent or JQL for the project",
+				);
+			}
+			const listed = await searchIssues(jql, limit);
+			return {
+				issues: await Promise.all(listed.map(({ key }) => fetchIssue(key))),
+			};
+		},
 		"jira.listIssues": async (scope) => {
 			const jql = buildJql(scope);
 			if (jql === undefined) {

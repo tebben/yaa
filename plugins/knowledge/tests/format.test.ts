@@ -12,6 +12,7 @@ import {
 	languageName,
 	lastPart,
 	NO_SELECTION,
+	originName,
 	pageAt,
 	pageLabel,
 	parseDay,
@@ -178,6 +179,13 @@ describe("paths", () => {
 		expect(lastPart("/home/teebs/Documents/work/")).toBe("work");
 		expect(lastPart("notes.md")).toBe("notes.md");
 	});
+
+	it("names an issue or change request by its number", () => {
+		const url = "https://github.com/acme/api/issues/12";
+		expect(originName({ kind: "issue", sourceUri: url })).toBe("Issue 12");
+		expect(originName({ kind: "pdf", sourceUri: "/a/b.pdf" })).toBe("b.pdf");
+		expect(originName({ kind: "text", sourceUri: null })).toBe("pasted");
+	});
 });
 
 describe("plainMarked", () => {
@@ -200,6 +208,11 @@ describe("tableCells", () => {
 	});
 });
 
+const ENGINES = [
+	{ id: "tess", title: "Tesseract", local: true },
+	{ id: "cloud", title: "Cloud OCR", local: false },
+];
+
 describe("engineOptions", () => {
 	it("names what the default stands for, offers the agent and each downloaded model", () => {
 		const model = {
@@ -211,7 +224,7 @@ describe("engineOptions", () => {
 			error: null,
 		};
 		expect(
-			engineOptions([{ ...model, state: "ready" }], "ocr", true).map(
+			engineOptions([{ ...model, state: "ready" }], "ocr", true, []).map(
 				(o) => o.label,
 			),
 		).toEqual([
@@ -221,13 +234,30 @@ describe("engineOptions", () => {
 			"LightOnOCR-2-1B",
 		]);
 		expect(
-			engineOptions([{ ...model, state: "absent" }], "text", false).map(
-				(o) => o.label,
-			),
+			engineOptions(
+				[{ ...model, state: "absent" }],
+				"text",
+				false,
+				ENGINES,
+			).map((o) => o.label),
 		).toEqual([
 			"Default: none downloaded",
 			"Off: rules only",
 			"Your agent: not while local only",
+		]);
+	});
+});
+
+describe("engineOptions with plugins' OCR engines", () => {
+	it("offers them for scans, and says when one may not read a local-only space", () => {
+		expect(
+			engineOptions([], "ocr", false, ENGINES).map((o) => o.label),
+		).toEqual([
+			"Default: none downloaded",
+			"Off",
+			"Your agent: not while local only",
+			"Tesseract",
+			"Cloud OCR: not while local only",
 		]);
 	});
 });

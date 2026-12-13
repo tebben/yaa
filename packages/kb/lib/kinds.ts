@@ -15,7 +15,15 @@ const BY_EXTENSION: Record<string, DocumentKind> = {
 	".webp": "image",
 };
 
-// The kind of document a file is, by its extension; undefined for one the
-// KB has no extractor for.
-export const kindOf = (path: string): DocumentKind | undefined =>
-	BY_EXTENSION[extname(path).toLowerCase()];
+// The kind of document a file is, by its extension: one the KB reads, or
+// `file` for one of `plugins`, the extensions plugins' extractors read;
+// undefined for one nothing reads.
+export const kindOf = (
+	path: string,
+	plugins: ReadonlySet<string>,
+): DocumentKind | undefined => {
+	const extension = extname(path).toLowerCase();
+	return (
+		BY_EXTENSION[extension] ?? (plugins.has(extension) ? "file" : undefined)
+	);
+};

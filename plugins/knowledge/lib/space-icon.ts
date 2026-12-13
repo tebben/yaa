@@ -1,5 +1,5 @@
-import { Box, Briefcase, User } from "@lucide/svelte";
+import { Box, Briefcase, Plug, User } from "@lucide/svelte";
 import type { SpaceKind } from "@yaa/contracts/kb";
 
 export const spaceIcon = (kind: SpaceKind) =>
-	kind === "personal" ? User : kind === "work" ? Briefcase : Box;
+	({ personal: User, work: Briefcase, project: Box, plugin: Plug })[kind];

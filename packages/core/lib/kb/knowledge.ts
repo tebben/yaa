@@ -1,6 +1,14 @@
 import { join } from "node:path";
 import type { Client } from "@yaa/contracts/client";
-import type { KbChange } from "@yaa/contracts/kb";
+import {
+	extractedFile,
+	type KbChange,
+	type KbContributions,
+	type KbRights,
+	pluginSpaceId,
+	type SourcePage,
+	type SourceTarget,
+} from "@yaa/contracts/kb";
 import {
 	type KbProtocol,
 	kbChannels,
@@ -9,6 +17,7 @@ import {
 	type spaceSpec,
 } from "@yaa/contracts/kb-protocol";
 import { errorData, type Logger, type LogRecord } from "@yaa/contracts/log";
+import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { Project } from "@yaa/contracts/projects";
 import type { Port } from "@yaa/contracts/protocol";
 import { createServer } from "@yaa/contracts/server";
@@ -19,18 +28,57 @@ type SpaceSpec = z.infer<typeof spaceSpec>;
 
 export const projectSpace = (project: string) => `project:${project}`;
 
-// The spaces yaa keeps: Personal, local only; Work; one per project
-// (docs/spec/16-knowledge-base.md, Spaces and grants).
-export const spacesFor = (projects: readonly Project[]): SpaceSpec[] => [
+// The spaces yaa keeps: Personal, local only; Work; one per project; and
+// those plugins declare (docs/spec/16-knowledge-base.md, Spaces and grants).
+export const spacesFor = (
+	projects: readonly Project[],
+	plugins: readonly PluginManifest[],
+): SpaceSpec[] => [
 	{ id: "personal", kind: "personal", name: "Personal", privacy: "local" },
 	{ id: "work", kind: "work", name: "Work", privacy: "agents" },
-	...projects.map((project) => ({
-		id: projectSpace(project.id),
-		kind: "project" as const,
-		name: project.name,
-		privacy: "agents" as const,
-	})),
+	...projects.map(
+		(project): SpaceSpec => ({
+			id: projectSpace(project.id),
+			kind: "project",
+			name: project.name,
+			privacy: "agents",
+		}),
+	),
+	...plugins.flatMap((plugin) =>
+		plugin.contributes.kbSpaces.map(
+			(space): SpaceSpec => ({
+				id: pluginSpaceId(plugin.id, space.name),
+				kind: "plugin",
+				name: space.title,
+				privacy: space.privacy,
+			}),
+		),
+	),
 ];
+
+// What plugins contribute to the knowledge base: extractors, OCR engines
+// and sources.
+export const contributionsOf = (
+	plugins: readonly PluginManifest[],
+): KbContributions => ({
+	extractors: plugins.flatMap(({ contributes }) =>
+		contributes.kbExtractors.map(({ id, title, extensions }) => ({
+			id,
+			title,
+			extensions,
+		})),
+	),
+	ocrEngines: plugins.flatMap(({ contributes }) =>
+		contributes.kbOcrEngines.map(({ id, title, local }) => ({
+			id,
+			title,
+			local,
+		})),
+	),
+	sources: plugins.flatMap(({ contributes }) =>
+		contributes.kbSources.map(({ id, title }) => ({ id, title })),
+	),
+});
 
 export type KnowledgeOptions = {
 	dataDir: string;
@@ -40,10 +88,29 @@ export type KnowledgeOptions = {
 	write(record: LogRecord): void;
 	log: Logger;
 	projects(): readonly Project[];
+	plugins(): readonly PluginManifest[];
 	// A one-shot on the agent's model for the knowledge base, with PNGs in
 	// base64.
 	agent(prompt: string, images: readonly string[]): Promise<string>;
+	// Plugins' extractors and OCR engines, with bytes in base64.
+	extract(extractor: string, name: string, base64: string): Promise<unknown>;
+	ocr(engine: string, png: string): Promise<{ markdown: string }>;
+	// The items of a source that is not a folder.
+	fetch(target: SourceTarget, cursor: string | null): Promise<SourcePage>;
 	onChange(change: KbChange): void;
+	onIngested(event: {
+		document: number;
+		space: string;
+		title: string;
+		source: number | null;
+	}): void;
+	onSynced(event: { source: number; space: string; queued: number }): void;
+	onAccessAnswered(event: {
+		plugin: string;
+		space: string;
+		rights: KbRights;
+		granted: boolean;
+	}): void;
 };
 
 export type Knowledge = {
@@ -51,6 +118,9 @@ export type Knowledge = {
 	attach(port: Port, id: number): void;
 	// The projects changed: their spaces follow.
 	projectsChanged(): void;
+	// The plugins changed: their spaces follow, and the KB uses what they
+	// contribute now.
+	pluginsChanged(): void;
 	// What a project's agents may read: its own space and those granted to
 	// it, never a local-only one.
 	readable(project: string): Promise<string[]>;
@@ -67,21 +137,48 @@ export const createKnowledge = ({
 	write,
 	log,
 	projects,
+	plugins,
 	agent,
+	extract,
+	ocr,
+	fetch,
 	onChange,
+	onIngested,
+	onSynced,
+	onAccessAnswered,
 }: KnowledgeOptions): Knowledge => {
-	// The KB's own requests: the agent reads only spaces that allow agents.
+	const allowsAgents = async (space: string) => {
+		const { spaces } = await supervisor.client().request("kb.spaces", {});
+		return spaces.find(({ id }) => id === space)?.privacy === "agents";
+	};
+	// The KB's own requests: the agent, and an OCR engine that runs outside
+	// this machine, read only spaces that allow agents.
 	const coreServer = createServer(
 		kbCoreProtocol,
 		{
 			"kb.agent.complete": async ({ space, prompt, images }) => {
-				const { spaces } = await supervisor.client().request("kb.spaces", {});
-				const found = spaces.find(({ id }) => id === space);
-				if (found?.privacy !== "agents") {
+				if (!(await allowsAgents(space))) {
 					throw new Error(`The space ${space} does not allow agents`);
 				}
 				return { text: await agent(prompt, images) };
 			},
+			"kb.plugin.extract": async ({ extractor, name, base64 }) =>
+				extractedFile.parse(await extract(extractor, name, base64)),
+			"kb.plugin.ocr": async ({ engine, space, png }) => {
+				const found = contributionsOf(plugins()).ocrEngines.find(
+					({ id }) => id === engine,
+				);
+				if (found === undefined) {
+					throw new Error(`No plugin contributes the OCR engine ${engine}`);
+				}
+				if (!found.local && !(await allowsAgents(space))) {
+					throw new Error(
+						`The space ${space} is local only, and ${found.title} runs outside this machine`,
+					);
+				}
+				return ocr(engine, png);
+			},
+			"kb.source.fetch": ({ target, cursor }) => fetch(target, cursor),
 		},
 		{
 			onError: (error) =>
@@ -96,11 +193,15 @@ export const createKnowledge = ({
 		setup: (client) => {
 			client.subscribe("log", write);
 			client.subscribe("kb.changed", onChange);
+			client.subscribe("kb.document.ingested", onIngested);
+			client.subscribe("kb.source.synced", onSynced);
+			client.subscribe("kb.access.answered", onAccessAnswered);
 			client
 				.request("kb.open", {
 					dir: join(dataDir, "kb"),
 					vecExtension,
-					spaces: spacesFor(projects()),
+					spaces: spacesFor(projects(), plugins()),
+					contributions: contributionsOf(plugins()),
 				})
 				.catch((error: unknown) =>
 					log.error("opening the knowledge base failed", errorData(error)),
@@ -114,25 +215,44 @@ export const createKnowledge = ({
 		log,
 		onLost: () => onChange({ what: "spaces" }),
 	});
+	const ensureSpaces = () => {
+		if (!supervisor.isRunning()) return;
+		supervisor
+			.client()
+			.request("kb.spaces.ensure", {
+				spaces: spacesFor(projects(), plugins()),
+			})
+			.catch((error: unknown) =>
+				log.error("updating the knowledge spaces failed", errorData(error)),
+			);
+	};
 	return {
 		client: supervisor.client,
 		attach: supervisor.attach,
-		projectsChanged() {
+		projectsChanged: ensureSpaces,
+		pluginsChanged() {
+			ensureSpaces();
 			if (!supervisor.isRunning()) return;
 			supervisor
 				.client()
-				.request("kb.spaces.ensure", { spaces: spacesFor(projects()) })
+				.request("kb.contributions.set", contributionsOf(plugins()))
 				.catch((error: unknown) =>
-					log.error("updating the knowledge spaces failed", errorData(error)),
+					log.error(
+						"updating what plugins contribute to the knowledge base failed",
+						errorData(error),
+					),
 				);
 		},
 		async readable(project) {
 			const client = supervisor.client();
-			const [{ spaces }, { spaces: granted }] = await Promise.all([
+			const [{ spaces }, { grants }] = await Promise.all([
 				client.request("kb.spaces", {}),
-				client.request("kb.granted", { project }),
+				client.request("kb.granted", { principal: `project:${project}` }),
 			]);
-			const allowed = new Set([projectSpace(project), ...granted]);
+			const allowed = new Set([
+				projectSpace(project),
+				...grants.map(({ space }) => space),
+			]);
 			return spaces
 				.filter((space) => space.privacy === "agents" && allowed.has(space.id))
 				.map((space) => space.id);

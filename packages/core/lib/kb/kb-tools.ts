@@ -132,7 +132,7 @@ export const kbTools = ({
 				}),
 			},
 			async ({ title, body, forThisProject }) => {
-				const { fact } = await kb().request("kb.fact.propose", {
+				const { fact } = await kb().request("kb.fact.add", {
 					fact: {
 						space: projectSpace(project),
 						title,
@@ -144,6 +144,7 @@ export const kbTools = ({
 						},
 					},
 					author,
+					status: "proposed",
 				});
 				return text(
 					`Proposed fact ${fact.id}. It waits in the user's inbox until they accept it.`,

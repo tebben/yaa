@@ -16,6 +16,7 @@ import * as z from "zod";
 import {
 	classifyGlabError,
 	glabBulkPublish,
+	glabChangedQuery,
 	glabDraftNote,
 	glabFileUrl,
 	glabRepoArg,
@@ -24,7 +25,9 @@ import {
 	parseGlabDiscussions,
 	parseGlabIssueCounts,
 	parseGlabIssueDetail,
+	parseGlabIssueItems,
 	parseGlabIssueList,
+	parseGlabIssueSummary,
 	parseGlabLabels,
 	parseGlabMergeRequest,
 	parseGlabMergeRequestList,
@@ -392,6 +395,24 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 		"issues.get": async ({ repo, key }) => ({
 			issue: await getIssue(target(repo), key),
 		}),
+		"issues.changed": async ({ repo, since, limit }) => {
+			const found = target(repo);
+			const items = parseGlabIssueItems(
+				await projectApi(found, glabChangedQuery(since, limit)),
+			);
+			return {
+				issues: await Promise.all(
+					items.map(async (raw) => {
+						const { key } = parseGlabIssueSummary(raw);
+						const notes = await projectApi(
+							found,
+							`/issues/${key}/notes?per_page=100`,
+						);
+						return parseGlabIssueDetail(raw, notes);
+					}),
+				),
+			};
+		},
 		"issues.createFields": async ({ repo }) => {
 			const found = target(repo);
 			const [visibility, labels, usernames] = await Promise.all([

@@ -131,20 +131,24 @@ const list = (text: unknown): string[] =>
 const text = (value: unknown): string | undefined =>
 	typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 
-// The scope a project's connector choices make, from the fields the
-// connector's manifest asks of each project, kept under its id.
-export const scopeOf = (
-	config: Readonly<Record<string, unknown>>,
-	connector: string,
-): JiraScope => {
-	const parent = text(config[`${connector}.parent`]);
-	const jql = text(config[`${connector}.jql`]);
+// The scope a project's answers to the fields the connector's manifest asks
+// of each project make, by the field's key.
+export const scopeFrom = (answer: (key: string) => unknown): JiraScope => {
+	const parent = text(answer("parent"));
+	const jql = text(answer("jql"));
 	return {
-		projectKeys: list(config[`${connector}.projectKeys`]),
+		projectKeys: list(answer("projectKeys")),
 		...(parent === undefined ? {} : { parent }),
 		...(jql === undefined ? {} : { jql }),
 	};
 };
+
+// The same from a project's connector choices, which keep the answers under
+// the connector's id.
+export const scopeOf = (
+	config: Readonly<Record<string, unknown>>,
+	connector: string,
+): JiraScope => scopeFrom((key) => config[`${connector}.${key}`]);
 
 // Whether the scope selects anything at all: Jira refuses a query without a
 // condition.

@@ -11,7 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
-import type { Block } from "@yaa/contracts/kb";
+import type {
+	Block,
+	KbContributions,
+	SourcePage,
+	SourceTarget,
+} from "@yaa/contracts/kb";
 import {
 	type Agent,
 	characterErrorRate,
@@ -28,6 +33,7 @@ import {
 	extractMarkdown,
 	findDate,
 	fuseRanks,
+	type KnowledgeBaseOptions,
 	type Models,
 	matchExpression,
 	openKnowledgeBase,
@@ -420,6 +426,12 @@ describe("agent answers", () => {
 	});
 });
 
+const NO_CONTRIBUTIONS: KbContributions = {
+	extractors: [],
+	ocrEngines: [],
+	sources: [],
+};
+
 describe("openKnowledgeBase", () => {
 	let dir = "";
 	let at = 1000;
@@ -427,7 +439,21 @@ describe("openKnowledgeBase", () => {
 		if (dir !== "") rmSync(dir, { recursive: true, force: true });
 	});
 
-	const open = (models: Models = fakeModels(), agent: Agent = fakeAgent()) => {
+	const open = (
+		models: Models = fakeModels(),
+		agent: Agent = fakeAgent(),
+		outside: Partial<
+			Pick<
+				KnowledgeBaseOptions,
+				| "plugins"
+				| "contributions"
+				| "fetch"
+				| "onIngested"
+				| "onSynced"
+				| "onAccessAnswered"
+			>
+		> = {},
+	) => {
 		dir = mkdtempSync(join(tmpdir(), "yaa-kb-"));
 		at = 1000;
 		return openKnowledgeBase({
@@ -435,6 +461,16 @@ describe("openKnowledgeBase", () => {
 			vecExtension: getLoadablePath(),
 			models,
 			agent,
+			plugins: {
+				extract: () => Promise.reject(new Error("No plugins here")),
+				ocr: () => Promise.reject(new Error("No plugins here")),
+			},
+			contributions: NO_CONTRIBUTIONS,
+			fetch: () => Promise.reject(new Error("No sources here")),
+			onIngested: () => undefined,
+			onSynced: () => undefined,
+			onAccessAnswered: () => undefined,
+			...outside,
 			spaces: [
 				{
 					id: "personal",
@@ -516,13 +552,14 @@ describe("openKnowledgeBase", () => {
 			body: "Never deploy by hand.",
 			appliesTo: { projects: ["p1"], paths: [], keywords: [] },
 		});
-		const proposed = kb.proposeFact(
+		const proposed = kb.addFact(
 			{
 				space: "work",
 				title: "Run the fuzzer",
 				body: "Before merging deploys.",
 			},
 			"Fake agent",
+			"proposed",
 		);
 		expect((await kb.search({ query: "deploy" })).facts).toHaveLength(1);
 		kb.acceptFact(proposed.id);
@@ -540,7 +577,12 @@ describe("openKnowledgeBase", () => {
 		mkdirSync(folder);
 		writeFileSync(join(folder, "a.txt"), "Alpha rules\n\nKeep the alpha.");
 		writeFileSync(join(folder, "b.xlsx"), "not read");
-		const source = await kb.addSource(folder, "work", "once");
+		const source = await kb.addSource(
+			{ kind: "folder", ref: folder },
+			"docs",
+			"work",
+			"once",
+		);
 		await kb.idle();
 		expect(source.documents).toBe(1);
 		expect(await kb.syncSource(source.id)).toBe(0);
@@ -914,7 +956,12 @@ describe("openKnowledgeBase", () => {
 		const folder = join(dir, "docs");
 		mkdirSync(folder);
 		writeFileSync(join(folder, "kept.txt"), "Kept by the folder.");
-		await kb.addSource(folder, "work", "watch");
+		await kb.addSource(
+			{ kind: "folder", ref: folder },
+			"docs",
+			"work",
+			"watch",
+		);
 		const note = kb.ingestText("work", "Scratch", "A note for this week.");
 		await kb.idle();
 		at += 10 * DAY;
@@ -936,7 +983,12 @@ describe("openKnowledgeBase", () => {
 		const folder = join(dir, "docs");
 		mkdirSync(folder);
 		writeFileSync(join(folder, "a.txt"), "Deploy rules\n\nDeploy from main.");
-		const source = await kb.addSource(folder, "work", "once");
+		const source = await kb.addSource(
+			{ kind: "folder", ref: folder },
+			"docs",
+			"work",
+			"once",
+		);
 		kb.ingestText("work", "Deploy by hand", "Deploy on Friday.");
 		await kb.idle();
 		expect(
@@ -961,6 +1013,226 @@ describe("openKnowledgeBase", () => {
 		expect(chunk?.context).toContain(hits[0]?.document.title);
 		const [ranked] = (await kb.search({ query: "deploy" })).passages;
 		expect(ranked?.ranks.vector).not.toBeNull();
+		kb.close();
+	});
+
+	it("keeps a source's items as documents, runs again only what changed, and says when it synced", async () => {
+		let issues = [
+			{
+				key: "1",
+				title: "#1 Login fails",
+				text: "# #1 Login fails\n\nThe login page fails.",
+				changedAt: 10,
+			},
+			{
+				key: "2",
+				title: "#2 Slow search",
+				text: "# #2 Slow search\n\nSearch takes long.",
+				changedAt: 20,
+			},
+		];
+		const asked: (string | null)[] = [];
+		const synced: number[] = [];
+		const ingested: string[] = [];
+		const fetch = async (
+			target: SourceTarget,
+			cursor: string | null,
+		): Promise<SourcePage> => {
+			expect(target).toEqual({ kind: "issues", ref: "p1" });
+			asked.push(cursor);
+			const changed = issues.filter(
+				({ changedAt }) => cursor === null || changedAt >= Number(cursor),
+			);
+			return {
+				items: changed.map(({ key, title, text, changedAt }) => ({
+					key,
+					title,
+					url: `https://example.test/issues/${key}`,
+					author: "ann",
+					date: 5,
+					changedAt,
+					tags: ["bug"],
+					content: { type: "markdown", text },
+				})),
+				cursor: String(Math.max(...issues.map(({ changedAt }) => changedAt))),
+				more: false,
+			};
+		};
+		const kb = open(fakeModels(), fakeAgent(), {
+			fetch,
+			onSynced: (_source, queued) => synced.push(queued),
+			onIngested: ({ title }) => ingested.push(title),
+		});
+		const source = await kb.addSource(
+			{ kind: "issues", ref: "p1" },
+			"Issues of p1",
+			"work",
+			"watch",
+		);
+		await kb.idle();
+		expect(source).toMatchObject({
+			kind: "issues",
+			ref: "p1",
+			name: "Issues of p1",
+			documents: 2,
+			error: null,
+		});
+		const [first] = kb
+			.documents("work", {}, 0, 10)
+			.documents.filter((d) => d.title === "#1 Login fails");
+		expect(first).toMatchObject({
+			kind: "issue",
+			author: "ann",
+			date: 5,
+			tags: ["bug"],
+			sourceUri: "https://example.test/issues/1",
+		});
+		expect(ingested.sort()).toEqual(["#1 Login fails", "#2 Slow search"]);
+
+		issues = [
+			...issues,
+			{
+				key: "1",
+				title: "#1 Login fails on Safari",
+				text: "# #1 Login fails\n\nOnly on Safari.",
+				changedAt: 30,
+			},
+		].filter(
+			(issue, index, all) =>
+				all.findLastIndex((other) => other.key === issue.key) === index,
+		);
+		expect(await kb.syncSource(source.id)).toBe(1);
+		expect(asked).toEqual([null, "20"]);
+		expect(synced).toEqual([2, 1]);
+		await kb.idle();
+		expect(kb.document(first?.id ?? 0).document.title).toBe(
+			"#1 Login fails on Safari",
+		);
+		expect((await kb.search({ query: "safari" })).passages).toHaveLength(1);
+		kb.close();
+	});
+
+	it("says why a source failed, and keeps the error until a sync works", async () => {
+		let fail = true;
+		const kb = open(fakeModels(), fakeAgent(), {
+			fetch: async () => {
+				if (fail) throw new Error("Signed out");
+				return { items: [], cursor: null, more: false };
+			},
+		});
+		await expect(
+			kb.addSource({ kind: "requests", ref: "p1" }, "PRs", "work", "once"),
+		).rejects.toThrow("Signed out");
+		const [source] = kb.sources();
+		expect(source?.error).toBe("Signed out");
+		fail = false;
+		await kb.syncSource(source?.id ?? 0);
+		expect(kb.sources()[0]?.error).toBeNull();
+		await kb.idle();
+		kb.close();
+	});
+
+	it("reads a format a plugin's extractor reads, and an image with a plugin's OCR engine where the space allows it", async () => {
+		const extracted: string[] = [];
+		const read: string[] = [];
+		const kb = open(fakeModels(), fakeAgent(), {
+			contributions: {
+				extractors: [{ id: "csv.read", title: "CSV", extensions: [".csv"] }],
+				ocrEngines: [{ id: "cloud.ocr", title: "Cloud OCR", local: false }],
+				sources: [],
+			},
+			plugins: {
+				extract: async (extractor, name) => {
+					extracted.push(`${extractor}:${name}`);
+					return {
+						blocks: [
+							{ type: "table", text: "| a | b |", level: 0, page: null },
+						],
+						title: "Prices",
+						pages: null,
+						author: null,
+						date: null,
+					};
+				},
+				ocr: async (engine, space) => {
+					read.push(`${engine}:${space}`);
+					return "# Receipt\n\nPaid.";
+				},
+			},
+		});
+		const table = kb.ingestBytes(
+			"work",
+			"prices.csv",
+			new TextEncoder().encode("a,b"),
+		);
+		expect(() =>
+			kb.ingestBytes("work", "notes.xyz", new TextEncoder().encode("?")),
+		).toThrow("Nothing reads notes.xyz");
+		const png = await createCanvas(40, 20).encode("png");
+		for (const space of ["work", "personal"]) {
+			kb.updateSpace(space, { ocr: "cloud.ocr" });
+		}
+		const work = kb.ingestBytes("work", "scan.png", png);
+		const personal = kb.ingestBytes("personal", "scan.png", png);
+		await kb.idle();
+		expect(extracted).toEqual(["csv.read:prices.csv"]);
+		expect(kb.document(table).document).toMatchObject({
+			kind: "file",
+			title: "Prices",
+		});
+		expect(read).toEqual(["cloud.ocr:work"]);
+		expect(kb.document(work).blocks.map((b) => b.text)).toEqual([
+			"Receipt",
+			"Paid.",
+		]);
+		expect(kb.document(personal).history.map((step) => step.note)).toContain(
+			"1 page waits for Cloud OCR, which runs outside this machine, which this local-only space does not allow",
+		);
+		kb.close();
+	});
+
+	it("lets a plugin use a space once the user allows it, and keeps a refusal", async () => {
+		const answered: string[] = [];
+		const kb = open(fakeModels(), fakeAgent(), {
+			onAccessAnswered: ({ plugin, space, granted }) =>
+				answered.push(`${plugin}:${space}:${granted}`),
+		});
+		expect(
+			kb.requestAccess("wiki", ["work", "personal"], "read", "To link pages"),
+		).toEqual({
+			granted: [],
+			waiting: ["work", "personal"],
+			refused: [],
+		});
+		expect(
+			kb
+				.accessRequests()
+				.map((r) => `${r.space}:${r.state}`)
+				.sort(),
+		).toEqual(["personal:waiting", "work:waiting"]);
+		kb.answerAccess("wiki", "work", true);
+		kb.answerAccess("wiki", "personal", false);
+		expect(answered).toEqual(["wiki:work:true", "wiki:personal:false"]);
+		expect(
+			kb.requestAccess("wiki", ["work", "personal"], "read", "Again"),
+		).toEqual({
+			granted: ["work"],
+			waiting: [],
+			refused: ["personal"],
+		});
+		expect(kb.granted("plugin:wiki")).toEqual([
+			{ space: "work", rights: "read" },
+		]);
+		expect(kb.requestAccess("wiki", ["work"], "write", "To add pages")).toEqual(
+			{
+				granted: [],
+				waiting: ["work"],
+				refused: [],
+			},
+		);
+		kb.grant("plugin:wiki", "work", undefined);
+		expect(kb.granted("plugin:wiki")).toEqual([]);
+		await kb.idle();
 		kb.close();
 	});
 });

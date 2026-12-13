@@ -11,6 +11,7 @@ import type {
 } from "@yaa/contracts/jira";
 import type { Handlers } from "@yaa/contracts/server";
 import { ConnectorError } from "@yaa/plugin-api";
+import { changedSince } from "./changed.ts";
 import { matchesWords } from "./similar.ts";
 
 // A Jira site's workflow, scripted: every status can move to every other.
@@ -367,6 +368,9 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 			};
 		},
 		"issues.get": ({ key }) => ({ issue: read(find(key)) }),
+		"issues.changed": ({ since, limit }) => ({
+			issues: changedSince(tickets.values(), since, limit).map(read),
+		}),
 		// The scripted site has one project, so every scope selects all.
 		"jira.listIssues": () => ({
 			issues: [...tickets.values()].map(toSummary),

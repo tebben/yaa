@@ -2,21 +2,24 @@
 import { Check, Pencil, Trash } from "@lucide/svelte";
 import { Button } from "@yaa/ui";
 import { appliesText } from "../format.ts";
+import AccessAsks from "./AccessAsks.svelte";
 import FactEditor from "./FactEditor.svelte";
 import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import Page from "./Page.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
-// Facts agents proposed with kb_remember: none reaches an agent until
-// accepted. Edit opens one in its place, to fix it before accepting.
+// Plugins' asks for spaces, and facts agents proposed with kb_remember:
+// none reaches an agent until accepted. Edit opens one in its place, to fix
+// it before accepting.
 let { knowledge, keys }: { knowledge: Knowledge; keys: SectionKeys } = $props();
 </script>
 
 <Page
 	title="Inbox"
-	description="what agents asked to remember; none reaches an agent until you accept it"
+	description="what plugins asked to use and agents asked to remember; nothing happens until you allow it"
 >
+	<AccessAsks {knowledge} />
 	{#if knowledge.inbox.length > 0}
 		<Group title="Proposed" detail={String(knowledge.inbox.length)}>
 			{#each knowledge.inbox as fact (fact.id)}
@@ -51,7 +54,7 @@ let { knowledge, keys }: { knowledge: Knowledge; keys: SectionKeys } = $props();
 				{/if}
 			{/each}
 		</Group>
-	{:else}
+	{:else if knowledge.waitingAccess.length === 0}
 		<p class="empty">Nothing to review.</p>
 	{/if}
 </Page>

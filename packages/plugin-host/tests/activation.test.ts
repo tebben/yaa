@@ -10,6 +10,10 @@ import { createServer, type Handlers } from "@yaa/contracts/server";
 import { startPluginHost } from "@yaa/plugin-host/start";
 import { describe, expect, it, vi } from "vitest";
 
+const unavailable = () => {
+	throw new Error("No knowledge base here");
+};
+
 // A core no plugin is expected to ask anything.
 const silent: Handlers<typeof pluginCoreProtocol> = {
 	"secrets.status": () => ({ available: false, backend: "none" }),
@@ -27,6 +31,14 @@ const silent: Handlers<typeof pluginCoreProtocol> = {
 	"host.run": () => ({ code: 0, stdout: "", stderr: "" }),
 	"host.read": () => ({ base64: null }),
 	"host.readDir": () => ({ entries: [] }),
+	"kb.spaces": () => ({ spaces: [] }),
+	"kb.search": unavailable,
+	"kb.document": unavailable,
+	"kb.ingest": unavailable,
+	"kb.remember": unavailable,
+	"kb.forget": unavailable,
+	"kb.requestAccess": unavailable,
+	"kb.watch": () => ({}),
 };
 
 describe("plugin host", () => {
