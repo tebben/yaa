@@ -1,13 +1,13 @@
-// Electron main: creates the window, forks the core, hands out ports and
-// shows the system dialogs the core asks for. No business logic lives here
-// (docs/spec/00-overview.md).
+// Electron main: starts the core if none runs, creates the window, carries
+// the window's messages to the core and shows the system dialogs the core
+// asks for. No business logic lives here (docs/spec/00-overview.md,
+// docs/decisions/0134-headless-core.md).
 
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { rgPath } from "@vscode/ripgrep";
 import { appOrigin, artifactScheme } from "@yaa/contracts/app-urls";
 import { devInstance } from "@yaa/contracts/dev-instance";
-import type { ChildProcess } from "@yaa/contracts/process-control";
 import { ipcChannels } from "@yaa/contracts/window-messages";
 import {
 	app,
@@ -22,19 +22,19 @@ import {
 	type WebContents,
 } from "electron";
 import { getLoadablePath } from "sqlite-vec";
+import { BACKGROUND_FLAG, loginProgram } from "./autostart.ts";
 import { registerSchemes, serveAppScheme } from "./lib/app-protocol.ts";
 import { serveArtifactScheme } from "./lib/artifact-protocol.ts";
-import { createChildProcess } from "./lib/child-process.ts";
+import { createLoginItem } from "./lib/background.ts";
 import {
 	artifactPolicy,
 	contentSecurityPolicy,
 } from "./lib/content-security-policy.ts";
-import { type CoreProcess, startCoreProcess } from "./lib/core-process.ts";
-import { forkNode } from "./lib/fork-node.ts";
 import { routeFrameKeys } from "./lib/frame-keys.ts";
 import { styleFrames } from "./lib/frame-style.ts";
 import { createKeyring } from "./lib/keyring.ts";
 import { createNotifications } from "./lib/notifications.ts";
+import { connectService, type ServiceClient } from "./lib/service-client.ts";
 import { childEnvironment } from "./lib/shell-environment.ts";
 import { createUpdater } from "./lib/updater.ts";
 import { hardenSession, openWindow } from "./lib/window.ts";
@@ -85,15 +85,30 @@ if (passwordStore !== undefined) {
 	app.commandLine.appendSwitch("password-store", passwordStore);
 }
 
-const givePort = (core: CoreProcess, contents: WebContents) => {
+const givePort = (core: ServiceClient, contents: WebContents) => {
 	const { port1, port2 } = new MessageChannelMain();
 	core.connect(port1);
 	contents.postMessage(ipcChannels.corePort, null, [port2]);
 };
 
-app.whenReady().then(() => {
+// Started at login, or by yaa-kb: the core starts, and no window opens.
+const background = process.argv.includes(BACKGROUND_FLAG);
+// An AppImage's files are there only while the program it started runs, so
+// the app stays, without a window, while the core it started runs on.
+const anchored = process.env["APPIMAGE"] !== undefined;
+
+// One app per data folder: a second start, such as from the launcher while
+// the first runs without a window, opens the first one's window.
+if (!app.requestSingleInstanceLock()) {
+	app.quit();
+} else {
+	app.whenReady().then(start);
+}
+
+function start() {
+	const data = app.getPath("userData");
 	// Beside the settings, in the data folder.
-	const userPluginsDir = join(app.getPath("userData"), "plugins");
+	const userPluginsDir = join(data, "plugins");
 	// Replaces the default menu, so its accelerators never take app keys.
 	Menu.setApplicationMenu(null);
 	const policy = contentSecurityPolicy(devServerUrl);
@@ -112,12 +127,12 @@ app.whenReady().then(() => {
 		],
 	});
 	// Core keeps them there (packages/core/lib/start-core.ts).
-	serveArtifactScheme(join(app.getPath("userData"), "artifacts"), page);
+	serveArtifactScheme(join(data, "artifacts"), page);
 
 	const environment = childEnvironment({
 		own: process.env,
 		packaged: app.isPackaged,
-		stored: join(app.getPath("userData"), "login-environment.json"),
+		stored: join(data, "login-environment.json"),
 		log: (record) => core.log(record),
 	});
 	const updater = createUpdater({
@@ -129,34 +144,22 @@ app.whenReady().then(() => {
 	const notifications = createNotifications({
 		icon: join(here, "icon.png"),
 		window: () => BrowserWindow.getAllWindows()[0],
-		onClick: (worktree) => core.notificationClicked(worktree),
+		onClick: (worktree) => {
+			showWindow();
+			core.notificationClicked(worktree);
+		},
 	});
-	const fork = forkNode(
-		join(here, "boot.js"),
-		join(app.getPath("userData"), "compile-cache"),
-	);
-	const forkChild = (child: ChildProcess) =>
-		createChildProcess({
-			child,
-			entry: join(here, `${child}.js`),
-			forkNode: fork,
-			environment,
-			onPort: (port, id) => core.connectChild(child, port, id),
-			log: (record) => core.log(record),
-		});
-	const children: Record<ChildProcess, ReturnType<typeof forkChild>> = {
-		"plugin-host": forkChild("plugin-host"),
-		kb: forkChild("kb"),
-	};
-	const stopChildren = () => {
-		for (const child of Object.values(children)) child.stop();
-	};
-	const core = startCoreProcess({
-		entry: join(here, "core.js"),
-		forkNode: fork,
+	const loginItem = createLoginItem({
+		packaged: app.isPackaged,
+		log: (record) => core.log(record),
+	});
+	// Whether the core runs on once the app quits, as its settings say.
+	let keepRunning = false;
+	// The user quits yaa with its core, from the palette.
+	let quitAll = false;
+	const core = connectService({
 		start: {
-			kind: "start",
-			dataDir: app.getPath("userData"),
+			dataDir: data,
 			logDir: app.getPath("logs"),
 			pluginsDir,
 			devPluginsDir,
@@ -169,11 +172,21 @@ app.whenReady().then(() => {
 			mcpBridge: join(here, "mcp-bridge.js"),
 			ripgrepPath,
 			vecExtension,
+			boot: join(here, "boot.js"),
+			compileCache: join(data, "compile-cache"),
+			bundles: {
+				core: join(here, "core.js"),
+				"plugin-host": join(here, "plugin-host.js"),
+				kb: join(here, "kb.js"),
+				"yaa-kb": join(here, "yaa-kb.js"),
+			},
+			app: app.isPackaged
+				? [loginProgram(process.execPath, process.env)]
+				: [process.execPath, join(here, "main.js")],
 			dev,
 		},
 		environment,
-		onStartChild: (child, id) => void children[child].start(id),
-		onStopChild: (child) => children[child].stop(),
+		dev,
 		onUpdateCheck: updater.check,
 		onUpdateInstall: updater.install,
 		onPick: async (target) => {
@@ -183,10 +196,10 @@ app.whenReady().then(() => {
 						? ["openDirectory"]
 						: ["openFile", "multiSelections"],
 			};
-			const window = BrowserWindow.getFocusedWindow();
-			const { canceled, filePaths } = await (window === null
+			const focused = BrowserWindow.getFocusedWindow();
+			const { canceled, filePaths } = await (focused === null
 				? dialog.showOpenDialog(options)
-				: dialog.showOpenDialog(window, options));
+				: dialog.showOpenDialog(focused, options));
 			return canceled ? [] : filePaths;
 		},
 		onReveal: (path, open) => {
@@ -196,61 +209,89 @@ app.whenReady().then(() => {
 		onCopy: (text) => clipboard.writeText(text),
 		onNotify: notifications.show,
 		onBadge: notifications.badge,
-		onSecretStatus: keyring.status,
-		onSecretEncrypt: keyring.encrypt,
 		onSecretDecrypt: keyring.decrypt,
+		onBackground: (keep, login) => {
+			keepRunning = keep;
+			loginItem(login);
+			// Started at login: with the core running, the app has nothing more
+			// to do, unless the core's files are the AppImage's.
+			if (background && window === undefined && !anchored) app.quit();
+		},
+		onQuit: () => {
+			quitAll = true;
+			app.quit();
+		},
 		onFailure: (why) => {
 			const log = join(app.getPath("logs"), "yaa.log");
 			dialog.showErrorBox("yaa stopped", `${why} The reason is in ${log}.`);
+			quitAll = true;
 			app.quit();
 		},
 	});
 	core.update(updater.state());
 	core.onRestart(() => {
 		core.update(updater.state());
-		// The children's ports went with the old core; the new core asks for
-		// children of its own.
-		stopChildren();
-		for (const window of BrowserWindow.getAllWindows()) {
-			givePort(core, window.webContents);
+		for (const each of BrowserWindow.getAllWindows()) {
+			givePort(core, each.webContents);
 		}
 	});
 	ipcMain.on(ipcChannels.connectCore, (event) => {
 		if (event.senderFrame !== event.sender.mainFrame) return;
 		givePort(core, event.sender);
 	});
-	// Quitting waits for the core to end the agents and programs it started:
-	// an app that exits at once may take the core with it before it does.
-	let coreStopped = false;
+	// Quitting waits for the core to end the agents and programs it started,
+	// unless it runs on in the background. One started in the background
+	// stops by itself once nothing is connected.
+	let coreLeft = false;
 	app.on("will-quit", (event) => {
-		if (coreStopped) return;
+		if (coreLeft) return;
 		event.preventDefault();
-		// Core first: it would see a host that went as a crash, and fail what
-		// waits on it, in its chats too.
-		void core.stop().then(() => {
-			coreStopped = true;
-			stopChildren();
+		void core.quit(quitAll || (!keepRunning && !background)).then(() => {
+			coreLeft = true;
 			app.quit();
 		});
 	});
 
-	const window = openWindow({
-		preload: join(here, "preload.cjs"),
-		url: devServerUrl ?? `${appOrigin}/index.html`,
-	});
-	routeFrameKeys(window.webContents);
-	styleFrames(window.webContents);
+	// The window, opened at start unless yaa started in the background, and
+	// again from a notification or a second start.
+	let window: BrowserWindow | undefined;
 	// Core notifies only while the window is not in front; a new core is told
 	// again.
 	const focus = () => {
-		const focused = window.isFocused();
-		if (focused) window.flashFrame(false);
+		const focused = window?.isFocused() ?? false;
+		if (focused) window?.flashFrame(false);
 		core.windowFocus(focused);
 	};
-	window.on("focus", focus);
-	window.on("blur", focus);
 	core.onRestart(focus);
-	focus();
-});
-
-app.on("window-all-closed", () => app.quit());
+	function showWindow() {
+		if (window !== undefined) {
+			if (window.isMinimized()) window.restore();
+			window.show();
+			window.focus();
+			return;
+		}
+		const opened = openWindow({
+			preload: join(here, "preload.cjs"),
+			url: devServerUrl ?? `${appOrigin}/index.html`,
+		});
+		window = opened;
+		routeFrameKeys(opened.webContents);
+		styleFrames(opened.webContents);
+		opened.on("focus", focus);
+		opened.on("blur", focus);
+		opened.on("closed", () => {
+			window = undefined;
+			focus();
+		});
+		focus();
+	}
+	app.on("second-instance", showWindow);
+	app.on("activate", showWindow);
+	// Closing the window quits the app; the core runs on if the setting says
+	// so. An AppImage's app stays without a window while its core runs on.
+	app.on("window-all-closed", () => {
+		if (!(keepRunning && anchored)) app.quit();
+	});
+	if (background) focus();
+	else showWindow();
+}

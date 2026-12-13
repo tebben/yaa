@@ -7,6 +7,7 @@ import Keyboard from "@lucide/svelte/icons/keyboard";
 import Palette from "@lucide/svelte/icons/palette";
 import Plug from "@lucide/svelte/icons/plug";
 import Search from "@lucide/svelte/icons/search";
+import Server from "@lucide/svelte/icons/server";
 import Settings from "@lucide/svelte/icons/settings";
 import Sparkles from "@lucide/svelte/icons/sparkles";
 import { pluginFileUrl } from "@yaa/contracts/app-urls";
@@ -28,6 +29,7 @@ import type { ProjectConnectors } from "../overview/index.ts";
 import type { Crumb } from "../shell/crumb.ts";
 import { createAgents } from "./agents.svelte.ts";
 import { appearanceVariables } from "./appearance.ts";
+import { createBackground } from "./background.svelte.ts";
 import { createConnectors } from "./connectors.svelte.ts";
 import { coreSettingsSections } from "./core-sections.ts";
 import { styleFrames } from "./frame-style.ts";
@@ -82,6 +84,7 @@ const coreIcons: Record<string, IconSource> = {
 	notifications: Bell,
 	keyboard: Keyboard,
 	updates: Download,
+	background: Server,
 	generate: Sparkles,
 };
 
@@ -168,6 +171,7 @@ export const createSettings = ({
 		manifests,
 		...(onManifestsChanged === undefined ? {} : { onManifestsChanged }),
 	});
+	const background = createBackground(client);
 	const connectors = createConnectors({
 		client,
 		manifests,
@@ -230,6 +234,7 @@ export const createSettings = ({
 		},
 		agents,
 		connectors,
+		background,
 		projectConnectors,
 		loaded: loaded.promise,
 		get values() {

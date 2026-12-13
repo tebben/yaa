@@ -11,6 +11,7 @@ import {
 	facetValue,
 	factInput,
 	factStatus,
+	grantableReader,
 	kbChange,
 	kbContributions,
 	kbDocument,
@@ -47,19 +48,22 @@ export const kbRequests = {
 		params: z.object({}),
 		result: z.object({ spaces: z.array(space) }),
 	},
-	// The projects whose agents may read a space beyond their own, and the
-	// plugins the user let use it.
+	// The readers granted a space beyond their own (projects' agents, bots
+	// and yaa-kb's MCP clients, by principal), and the plugins the user let
+	// use it.
 	"kb.grants": {
 		params: z.object({ space: z.string() }),
 		result: z.object({
-			projects: z.array(z.string()),
+			readers: z.array(z.string()),
 			plugins: z.array(z.object({ plugin: z.string(), rights: kbRights })),
 		}),
 	},
+	// Grants a reader a space, or takes it away. Core refuses a local-only
+	// space.
 	"kb.grant": {
 		params: z.object({
 			space: z.string(),
-			project: z.string(),
+			reader: z.string(),
 			granted: z.boolean(),
 		}),
 		result: done,
@@ -378,6 +382,14 @@ export const kbChannels = (port: Port): { kb: Port; core: Port } => {
 // main can show, before ingesting what was picked, and the sources other
 // than folders that a space can follow.
 export const kbAppRequests = {
+	// Who may be granted a space, with whether they are: the projects'
+	// agents, the bots and yaa-kb's MCP clients. A project's own space is
+	// read by its agents, and offered to no other reader but bots and
+	// yaa-kb.
+	"kb.readers": {
+		params: z.object({ space: z.string() }),
+		result: z.object({ readers: z.array(grantableReader) }),
+	},
 	// A project's issues and change requests, through its connectors, and
 	// the sources plugins contribute.
 	"kb.source.options": {

@@ -6,6 +6,7 @@ import {
 	FACT_MAX_LENGTH,
 	type Fact,
 	type FactInput,
+	type GrantableReader,
 	type KbContributions,
 	type KbDocument,
 	type KbRights,
@@ -453,4 +454,22 @@ export const localNote = (spaces: readonly Space[]): string => {
 	return local.length === 1
 		? `${names} is local only: agents never read it.`
 		: `${names} are local only: agents never read them.`;
+};
+
+// What a reader's switch on a space's page says it does.
+export const readerNote = (reader: GrantableReader, space: string): string => {
+	switch (reader.kind) {
+		case "project":
+			return reader.granted
+				? `Its agents read ${space}.`
+				: `Its agents do not read ${space}.`;
+		case "bot":
+			return reader.granted
+				? `The bot reads ${space} to answer.`
+				: `The bot does not read ${space}.`;
+		case "client":
+			return reader.granted
+				? `MCP clients you give yaa-kb mcp read ${space}.`
+				: `MCP clients you give yaa-kb mcp do not read ${space}.`;
+	}
 };

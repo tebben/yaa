@@ -41,6 +41,27 @@ export const spacePatch = z.object({
 // A plugin as the principal of a grant.
 export const pluginPrincipal = (plugin: string) => `plugin:${plugin}`;
 
+// The readers the user grants spaces to on a space's page or a bot's: a
+// project's worktree agents, who propose there; a bot; and yaa-kb's MCP
+// server, for MCP clients outside yaa. A reader never reads a local-only
+// space.
+export const projectPrincipal = (project: string) => `project:${project}`;
+export const botPrincipal = (bot: string) => `bot:${bot}`;
+export const KB_CLIENT_PRINCIPAL = "client:yaa-kb";
+
+// A reader a space may be granted to, and whether it is.
+export const grantableReader = z.object({
+	principal: z.string(),
+	kind: z.enum(["project", "bot", "client"]),
+	name: z.string(),
+	granted: z.boolean(),
+});
+
+// What a reader may do in a space granted to it: a project's agents
+// propose facts there, the others only read.
+export const readerRights = (principal: string): "read" | "propose" =>
+	principal.startsWith("project:") ? "propose" : "read";
+
 // The id of a space a plugin owns.
 export const pluginSpaceId = (plugin: string, name: string) =>
 	`plugin:${plugin}/${name}`;
@@ -480,6 +501,7 @@ export type SearchQuery = z.input<typeof searchQuery>;
 export type SearchResult = z.infer<typeof searchResult>;
 export type SyncMode = z.infer<typeof syncMode>;
 export type KbSource = z.infer<typeof kbSource>;
+export type GrantableReader = z.infer<typeof grantableReader>;
 export type SourceKind = z.infer<typeof sourceKind>;
 export type SourceTarget = z.infer<typeof sourceTarget>;
 export type SourceItem = z.infer<typeof sourceItem>;

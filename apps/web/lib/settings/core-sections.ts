@@ -9,7 +9,7 @@ export type SettingsSection = {
 	description: string;
 	groups: readonly SettingsGroup[];
 	// Something of the app's own that the page shows below its groups.
-	view?: "agents" | "connectors";
+	view?: "agents" | "connectors" | "background";
 };
 
 // Core's pages, in the order the settings screen lists them; each core
@@ -169,6 +169,19 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		description:
 			"New releases of yaa. A deb or rpm asks for your password to install one, and only when you choose to restart.",
 		groups: [{ title: "Releases", keys: ["updates.automatic"] }],
+	},
+	{
+		id: "background",
+		title: "Background",
+		description:
+			"yaa's core, which runs bots, workflows and the knowledge base, can run without the window. yaa-kb and its MCP server start it when it does not run.",
+		groups: [
+			{
+				title: "Running in the background",
+				keys: ["service.keepRunning", "service.startAtLogin"],
+			},
+		],
+		view: "background",
 	},
 	{
 		id: "agents",

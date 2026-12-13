@@ -68,7 +68,9 @@
 		"./jira": "./jira.ts",
 		"./connector-protocol": "./connector-protocol.ts",
 		"./kb": "./kb.ts",
-		"./kb-protocol": "./kb-protocol.ts"
+		"./kb-protocol": "./kb-protocol.ts",
+		"./messages": "./messages.ts",
+		"./service-port": "./service-port.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

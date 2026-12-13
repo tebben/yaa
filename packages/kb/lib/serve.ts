@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { createClient } from "@yaa/contracts/client";
-import { pluginPrincipal } from "@yaa/contracts/kb";
+import { pluginPrincipal, readerRights } from "@yaa/contracts/kb";
 import {
 	kbChannels,
 	kbCoreProtocol,
@@ -12,8 +12,7 @@ import { createServer } from "@yaa/contracts/server";
 import { type KnowledgeBase, openKnowledgeBase } from "./knowledge-base.ts";
 import { createModels } from "./models/models.ts";
 
-// A project's agents, and a plugin, as principals of a grant.
-const PROJECT = "project:";
+// A plugin as the principal of a grant; the rest are readers.
 const PLUGIN = pluginPrincipal("");
 
 // Serves the KB to the core over its port, which also carries the KB's own
@@ -96,10 +95,8 @@ export const serveKnowledgeBase = (port: Port) => {
 			"kb.grants": ({ space }) => {
 				const grantees = opened().grantees(space);
 				return {
-					projects: grantees.flatMap(({ principal }) =>
-						principal.startsWith(PROJECT)
-							? [principal.slice(PROJECT.length)]
-							: [],
+					readers: grantees.flatMap(({ principal }) =>
+						principal.startsWith(PLUGIN) ? [] : [principal],
 					),
 					plugins: grantees.flatMap(({ principal, rights }) =>
 						principal.startsWith(PLUGIN) && rights !== "propose"
@@ -108,11 +105,11 @@ export const serveKnowledgeBase = (port: Port) => {
 					),
 				};
 			},
-			"kb.grant": ({ space, project, granted }) => {
+			"kb.grant": ({ space, reader, granted }) => {
 				opened().grant(
-					`${PROJECT}${project}`,
+					reader,
 					space,
-					granted ? "propose" : undefined,
+					granted ? readerRights(reader) : undefined,
 				);
 				return {};
 			},

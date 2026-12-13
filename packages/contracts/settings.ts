@@ -567,6 +567,20 @@ export const coreSettings = {
 			"Looks for a new release after the start and every four hours, and downloads it. Installing waits until you restart or quit.",
 		default: true,
 	}),
+	// Whether the core runs on without the window, and starts at login
+	// (docs/decisions/0134-headless-core.md).
+	"service.keepRunning": booleanSetting({
+		title: "Keep running when yaa closes",
+		description:
+			"The core goes on without the window: bots answer, schedules and triggers run, and the knowledge base syncs. Opening yaa shows what happened. Quit yaa from the palette to stop it.",
+		default: false,
+	}),
+	"service.startAtLogin": booleanSetting({
+		title: "Start at login",
+		description:
+			"Starts the core without a window when you log in, so bots and schedules run before you open yaa. It keeps running until you quit yaa.",
+		default: false,
+	}),
 	// Whether anything notifies, which events do while the window is not in
 	// front, and their sounds (docs/spec/11-platform-services.md). A project
 	// can turn an event on or off for itself.

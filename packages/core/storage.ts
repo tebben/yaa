@@ -66,7 +66,7 @@ export {
 } from "./lib/storage/scene-store.ts";
 export {
 	createSecretStore,
-	type SecretCipher,
+	type Keyring,
 	type SecretStore,
 } from "./lib/storage/secret-store.ts";
 export { inTransaction } from "./lib/storage/transaction.ts";

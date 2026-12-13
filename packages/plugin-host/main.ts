@@ -1,15 +1,9 @@
-// Entry of the plugin host, forked by Electron main as a utilityProcess when
-// the core asks for one. Its one message carries the port to the core
-// (docs/decisions/0018-core-transport-messageport.md).
-import { toChildMessage } from "@yaa/contracts/process-control";
-import { fromMessagePortMain } from "@yaa/contracts/protocol";
+// Entry of the plugin host, which the core forks when it needs one; its IPC
+// channel is its port to the core (docs/decisions/0134-headless-core.md).
+// It ends with that channel.
+import { fromIpc } from "@yaa/contracts/service-port";
 import { startPluginHost } from "./lib/plugin-host.ts";
 
-const parent = process.parentPort;
-
-parent.once("message", (event) => {
-	toChildMessage.parse(event.data);
-	const [port] = event.ports;
-	if (port === undefined) throw new Error("connect without a port");
-	startPluginHost(fromMessagePortMain(port));
-});
+const port = fromIpc(process);
+port.onClose(() => process.exit(0));
+startPluginHost(port);

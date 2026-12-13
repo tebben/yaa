@@ -1,7 +1,8 @@
-// First module of the core and the plugin host, which main forks as
-// utilityProcesses with two arguments: the compile cache's folder and the
-// bundle to run. Node keeps V8's compiled code of every module loaded after
-// this in that folder, so a later launch skips compiling it.
+// First module of the core and of the plugin host and knowledge base it
+// forks, run by the Electron program in Node mode with two arguments: the
+// compile cache's folder and the bundle to run. Node keeps V8's compiled
+// code of every module loaded after this in that folder, so a later launch
+// skips compiling it.
 import { enableCompileCache, flushCompileCache } from "node:module";
 import { pathToFileURL } from "node:url";
 

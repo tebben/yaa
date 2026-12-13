@@ -2,6 +2,7 @@
 import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
 import { Icon } from "@yaa/ui";
 import AgentsPage from "./AgentsPage.svelte";
+import BackgroundPage from "./BackgroundPage.svelte";
 import ConnectorsPage from "./ConnectorsPage.svelte";
 import { generatedDefaults } from "./generated-defaults.ts";
 import ProjectPage from "./ProjectPage.svelte";
@@ -56,6 +57,8 @@ const defaults = $derived(generatedDefaults(settings.values));
 				<AgentsPage agents={settings.agents} />
 			{:else if page.view === "connectors"}
 				<ConnectorsPage connectors={settings.connectors} />
+			{:else if page.view === "background"}
+				<BackgroundPage background={settings.background} />
 			{:else if page.project !== undefined}
 				<ProjectPage
 					project={page.project}

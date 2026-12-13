@@ -13,6 +13,7 @@ import { notificationEvents, notificationRequests } from "./notifications.ts";
 import { pluginEvent } from "./plugin-host-protocol.ts";
 import { pluginId } from "./plugin-manifest.ts";
 import { pluginsState } from "./plugins.ts";
+import { kbCommandState, serviceState } from "./process-control.ts";
 import { projectEvents, projectRequests } from "./project-protocol.ts";
 import { place } from "./projects.ts";
 import { reviewEvents, reviewRequests } from "./review.ts";
@@ -57,6 +58,16 @@ export const coreProtocol = defineProtocol({
 		"logs.write": {
 			params: z.object({ level: logLevel, message: z.string() }),
 			result: z.object({}),
+		},
+		// Quits yaa and stops its core, which otherwise runs on when the
+		// background setting keeps it.
+		"app.quit": { params: z.object({}), result: z.object({}) },
+		// How the core runs, and the yaa-kb command.
+		"service.state": { params: z.object({}), result: serviceState },
+		// Installs yaa-kb in ~/.local/bin.
+		"service.installKbCommand": {
+			params: z.object({}),
+			result: kbCommandState,
 		},
 		"settings.get": { params: z.object({}), result: settingsState },
 		// Writes one setting to settings.json; its default takes it out. Rejects

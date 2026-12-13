@@ -127,9 +127,9 @@ export type Knowledge = {
 	// The plugins changed: their spaces follow, and the KB uses what they
 	// contribute now.
 	pluginsChanged(): void;
-	// What a project's agents may read: its own space and those granted to
-	// it, never a local-only one.
-	readable(project: string): Promise<string[]>;
+	// What a reader may read: its own spaces and those granted to its
+	// principal, never a local-only one.
+	readable(principal: string, own: readonly string[]): Promise<string[]>;
 };
 
 // The knowledge base's process under core (docs/spec/16-knowledge-base.md):
@@ -249,16 +249,13 @@ export const createKnowledge = ({
 					),
 				);
 		},
-		async readable(project) {
+		async readable(principal, own) {
 			const client = supervisor.client();
 			const [{ spaces }, { grants }] = await Promise.all([
 				client.request("kb.spaces", {}),
-				client.request("kb.granted", { principal: projectSpace(project) }),
+				client.request("kb.granted", { principal }),
 			]);
-			const allowed = new Set([
-				projectSpace(project),
-				...grants.map(({ space }) => space),
-			]);
+			const allowed = new Set([...own, ...grants.map(({ space }) => space)]);
 			return spaces
 				.filter((space) => space.privacy === "agents" && allowed.has(space.id))
 				.map((space) => space.id);
