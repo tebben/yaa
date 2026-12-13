@@ -29,12 +29,16 @@ import { runInTerminal } from "./terminal.ts";
 
 // A repository with one commit on main, added as a project to the data
 // folder the app is about to use, whose worktrees go into the data folder.
+// Notifications are off, so a run never shows them on the desktop it runs on.
 // Its steps copy an ignored file into a new worktree, write the worktree's
 // index beside it, and copy that out again on teardown.
 export const addRepo = async (dataDir: string, dir: string) => {
 	await writeFile(
 		join(dataDir, "settings.json"),
-		JSON.stringify({ "worktree.directory": join(dataDir, "worktrees") }),
+		JSON.stringify({
+			"worktree.directory": join(dataDir, "worktrees"),
+			"notifications.enabled": false,
+		}),
 	);
 	await mkdir(dir);
 	const git = (...args: string[]) =>
