@@ -6,7 +6,8 @@ import type {
 
 // A scripted chat and mailbox for the demo (docs/spec/04-connectors.md,
 // Messages): a team's channels with a few threads, and a question that
-// arrives a while after start, so a bot listening there hears something.
+// arrives a minute after a bot starts listening in General, so it hears
+// something.
 
 const MINUTE = 60_000;
 
@@ -30,8 +31,10 @@ type Seed = {
 	channel: string;
 	id: string;
 	subject: string | null;
-	// Minutes before start, or after it for one that arrives later.
+	// Minutes before start; for one that `waits`, minutes after a bot
+	// starts listening in its channel.
 	messages: [author: string, text: string, minutes: number][];
+	waits?: true;
 };
 
 const SEEDS: Seed[] = [
@@ -85,26 +88,35 @@ const SEEDS: Seed[] = [
 			[
 				"Lena Fischer",
 				"Can I deploy the notes-api fix this afternoon? It is Thursday.",
-				2,
+				1,
 			],
 		],
+		waits: true,
 	},
 ];
 
 export const createScriptedMessages = (now: () => number) => {
 	const started = now();
+	// When a bot first read each channel from what it has now.
+	const listening = new Map<string, number>();
 	const replies = new Map<string, { id: string; text: string; at: number }[]>();
 	let sent = 0;
 
 	const threads = (channel: string): MessageThread[] =>
-		SEEDS.filter((seed) => seed.channel === channel)
+		SEEDS.filter(
+			(seed) =>
+				seed.channel === channel &&
+				(seed.waits !== true || listening.has(channel)),
+		)
 			.map((seed): MessageThread => {
+				const from =
+					seed.waits === true ? (listening.get(channel) ?? started) : started;
 				const messages = [
 					...seed.messages.map(([author, text, minutes], index) => ({
 						id: `${seed.id}-${index}`,
 						author,
 						text,
-						sentAt: started + minutes * MINUTE,
+						sentAt: from + minutes * MINUTE,
 					})),
 					...(replies.get(seed.id) ?? []).map(({ id, text, at }) => ({
 						id,
@@ -145,6 +157,7 @@ export const createScriptedMessages = (now: () => number) => {
 			known(channel);
 			const all = threads(channel);
 			if (recent && cursor === null) {
+				if (!listening.has(channel)) listening.set(channel, now());
 				return {
 					threads: [],
 					cursor: String(all.at(-1)?.changedAt ?? 0),

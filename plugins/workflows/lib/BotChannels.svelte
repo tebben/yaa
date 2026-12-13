@@ -51,7 +51,11 @@ const state = (connector: string, channel: string) =>
 {#each groups as group (group.connector)}
 	<p class="connector">{group.title}</p>
 	{#if group.problem !== null}
-		<p class="problem">{group.problem}</p>
+		<p class="note">
+			Can't list its channels. Sign in to it or check it under Settings,
+			Connectors.
+		</p>
+		<p class="muted detail">{group.problem}</p>
 	{/if}
 	{#each group.channels as channel (channel.id)}
 		{@const on = chosen(group.connector, channel.id)}
@@ -63,8 +67,10 @@ const state = (connector: string, channel: string) =>
 				onchange={(checked) => toggle(group.connector, channel, checked)}
 			/>
 			<span class="name">{channel.name}</span>
-			{#if !channel.canReply}
-				<span class="muted">read only</span>
+			{#if !channel.listed}
+				<span class="muted">no longer listed</span>
+			{:else if !channel.canReply}
+				<span class="muted">can't reply here</span>
 			{/if}
 			{#if listening !== undefined}
 				<span class="muted">
@@ -89,6 +95,9 @@ const state = (connector: string, channel: string) =>
 }
 .muted {
 	font-size: var(--text-xs);
+}
+.detail {
+	user-select: text;
 }
 .connector {
 	margin: var(--spacing-2) 0 0;

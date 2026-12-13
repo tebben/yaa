@@ -1,8 +1,8 @@
 <script lang="ts">
 import { Bot, Plus } from "@lucide/svelte";
-import { IconButton } from "@yaa/ui";
+import { IconButton, Page } from "@yaa/ui";
 import { navPrimary, navRow } from "@yaa/ui/focus";
-import { botStatus } from "../bots.ts";
+import { botStatus, botWorkflowName } from "../bots.ts";
 import type { WorkflowsSection } from "./section.svelte.ts";
 
 // The Bots page: each bot with its project, workflow and how it listens.
@@ -10,11 +10,10 @@ let { section }: { section: WorkflowsSection } = $props();
 const bots = $derived(section.bots);
 </script>
 
-<section class="bots" aria-label="Bots">
-	<header class="head">
-		<h1 class="title">Bots</h1>
+<Page title="Bots">
+	{#snippet actions()}
 		<IconButton icon={Plus} label="New bot" onclick={() => section.openBot()} />
-	</header>
+	{/snippet}
 	<div class="body">
 		<p class="text">
 			A bot listens on chat channels or mailboxes and runs its workflow for each
@@ -34,7 +33,8 @@ const bots = $derived(section.bots);
 				<Bot class="icon" size={16} />
 				<span class="name">{bot.name}</span>
 				<span class="muted">
-					{section.projectName(bot.project)} · {bot.workflow.id}
+					{section.projectName(bot.project)} ·
+					{botWorkflowName(section.feed.workflows, bot)}
 				</span>
 				<span class={["status", status.tone]}>{status.label}</span>
 			</button>
@@ -45,41 +45,13 @@ const bots = $derived(section.bots);
 			</p>
 		{/each}
 	</div>
-</section>
+</Page>
 
 <style>
-.bots {
-	display: flex;
-	flex-direction: column;
-	height: 100%;
-	min-height: 0;
-}
-.head {
-	display: flex;
-	flex: none;
-	align-items: center;
-	justify-content: space-between;
-	height: var(--spacing-panel-header);
-	padding: 0 var(--spacing-2) 0 var(--spacing-4);
-	border-bottom: 1px solid var(--color-border);
-	background: var(--color-panel-header);
-}
-.title {
-	margin: 0;
-	font-size: var(--text-base);
-	font-weight: var(--font-weight-medium);
-}
 .body {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
 	gap: var(--spacing-1);
-	width: var(--spacing-settings-page);
-	max-width: 100%;
-	min-height: 0;
-	margin: 0 auto;
-	padding: var(--spacing-4);
-	overflow-y: auto;
 }
 .text {
 	margin: 0 0 var(--spacing-2);
@@ -121,7 +93,7 @@ const bots = $derived(section.bots);
 	text-overflow: ellipsis;
 }
 .on {
-	color: var(--color-state-done);
+	color: var(--color-tone-green);
 }
 .off {
 	color: var(--color-text-muted);

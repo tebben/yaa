@@ -23,6 +23,18 @@ export const botWorkflows = (
 			),
 	);
 
+// The name of the workflow the bot runs, or its id once it is gone.
+export const botWorkflowName = (
+	workflows: readonly WorkflowEntry[],
+	bot: Pick<BotInput, "project" | "workflow">,
+) =>
+	workflows.find(
+		(entry) =>
+			entry.id === bot.workflow.id &&
+			entry.scope === bot.workflow.scope &&
+			(entry.scope === "app" || entry.project === bot.project),
+	)?.name ?? bot.workflow.id;
+
 // How the bot listens, in a few words.
 export const botStatus = (
 	bot: BotView,
@@ -66,7 +78,34 @@ export const botProblem = (bot: BotInput): string | null => {
 	return null;
 };
 
-// The channels on offer, the ones the bot has that are gone kept by name.
+// The bot as its page edits it.
+export const botInputOf = (bot: BotView): BotInput => ({
+	name: bot.name,
+	project: bot.project,
+	workflow: bot.workflow,
+	model: bot.model,
+	instructions: bot.instructions,
+	channels: bot.channels,
+	enabled: bot.enabled,
+});
+
+// A value as JSON with its keys sorted, so key order never counts.
+const canonical = (value: unknown): string =>
+	Array.isArray(value)
+		? `[${value.map(canonical).join(",")}]`
+		: typeof value === "object" && value !== null
+			? `{${Object.entries(value)
+					.sort(([a], [b]) => a.localeCompare(b))
+					.map(([key, one]) => `${JSON.stringify(key)}:${canonical(one)}`)
+					.join(",")}}`
+			: JSON.stringify(value);
+
+// Whether the draft differs from the bot as saved.
+export const botChanged = (draft: BotInput, saved: BotView) =>
+	canonical(draft) !== canonical(botInputOf(saved));
+
+// The channels on offer, the ones the bot has that are gone kept by name
+// and marked as no longer listed.
 export const channelGroups = (
 	choices: readonly ChannelChoices[],
 	chosen: BotInput["channels"],
@@ -74,7 +113,7 @@ export const channelGroups = (
 	choices.map((group) => ({
 		...group,
 		channels: [
-			...group.channels,
+			...group.channels.map((channel) => ({ ...channel, listed: true })),
 			...chosen
 				.filter(
 					(one) =>
@@ -86,6 +125,7 @@ export const channelGroups = (
 					name: one.name,
 					kind: "chat" as const,
 					canReply: false,
+					listed: false,
 				})),
 		],
 	}));

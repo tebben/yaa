@@ -4,7 +4,7 @@ import type { CoreClient } from "../core-connection.ts";
 
 // What the Background page shows of the core: its process, whether it runs
 // on without the window, and the yaa-kb command, which it installs
-// (docs/decisions/0134-headless-core.md).
+// (docs/decisions/0018-core-transport-messageport.md).
 export const createBackground = (client: CoreClient) => {
 	let state = $state.raw<ServiceState | undefined>(undefined);
 	let problem = $state<string | undefined>(undefined);

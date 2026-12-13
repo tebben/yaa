@@ -58,6 +58,19 @@
 				"reveal": true
 			},
 			{
+				"id": "workflows.newBot",
+				"title": "New bot",
+				"category": "Workflow",
+				"section": "workflows",
+				"reveal": true
+			},
+			{
+				"id": "workflows.bot.save",
+				"title": "Save the bot",
+				"category": "Workflow",
+				"section": "workflows"
+			},
+			{
 				"id": "workflows.addTemplate",
 				"title": "Add a workflow from a template",
 				"category": "Workflow",
@@ -170,6 +183,10 @@
 			{
 				"key": "ctrl+s",
 				"command": "workflows.editor.save"
+			},
+			{
+				"key": "ctrl+s",
+				"command": "workflows.bot.save"
 			},
 			{
 				"key": "ctrl+z",

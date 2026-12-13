@@ -4,7 +4,7 @@ import { notification } from "./notifications.ts";
 import { updateState } from "./updates.ts";
 
 // What passes between yaa's processes outside the core protocol
-// (docs/decisions/0134-headless-core.md): the core runs as a service of its
+// (docs/decisions/0018-core-transport-messageport.md): the core runs as a service of its
 // own, which the app (Electron main) starts and talks to over the core's
 // socket, and which forks the plugin host and the knowledge base itself.
 
@@ -70,7 +70,6 @@ export const kbCommandState = z.object({
 // How the core runs, as the Background settings page shows it.
 export const serviceState = z.object({
 	pid: z.number().int(),
-	keepRunning: z.boolean(),
 	kbCommand: kbCommandState,
 });
 

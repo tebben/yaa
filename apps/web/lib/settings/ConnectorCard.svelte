@@ -122,7 +122,11 @@ const hasErrorHost = $derived(connectorHasErrorHost(report));
 	{#if report?.state === "connected" || report?.state === "signed-out"}
 		<ConnectorReportDetails {report} />
 		{#if report.state === "signed-out" && report.device !== undefined}
-			<DeviceSignIn device={report.device} oncopy={connectors.copy} />
+			<DeviceSignIn
+				device={report.device}
+				oncopy={connectors.copy}
+				onrenew={() => connectors.openForm(connector.id)}
+			/>
 		{/if}
 	{:else if report?.state === "missing" || report?.state === "failed"}
 		<p class="whitespace-pre-wrap text-text-soft select-text">

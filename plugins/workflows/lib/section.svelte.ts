@@ -188,6 +188,7 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		"workflows.bots": () => {
 			place = { kind: "bots" };
 		},
+		"workflows.newBot": () => openBot(),
 		"workflows.addTemplate": addTemplate,
 		"workflows.openWorktree": openWorktree,
 	});
@@ -208,6 +209,9 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		async saveBot() {
 			const id = await bots.save();
 			if (id !== undefined) place = { kind: "bot", id };
+		},
+		revertBot() {
+			bots.revert(blankBot(projects[0]?.id ?? ""));
 		},
 		async removeBot(id: string) {
 			await bots.remove(id);

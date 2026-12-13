@@ -1,43 +1,68 @@
 <script lang="ts">
 import { RefreshCw, Trash2 } from "@lucide/svelte";
-import { Button, IconButton, Switch } from "@yaa/ui";
+import type { SectionContext } from "@yaa/plugin-api/ui";
+import { Button, IconButton, Page, registerCommands, Switch } from "@yaa/ui";
+import { untrack } from "svelte";
 import { readsLine } from "../bots.ts";
 import BotChannels from "./BotChannels.svelte";
 import BotFields from "./BotFields.svelte";
 import type { WorkflowsSection } from "./section.svelte.ts";
 
-// A bot's page: who it is and how it answers, where it listens, what it
-// reads, and whether it listens now; Save keeps the changes.
-let { section, id }: { section: WorkflowsSection; id: string | undefined } =
-	$props();
+// A bot's page: whether it listens and what it reads, how it answers and
+// where it listens. Changes wait for Save (Ctrl S) and stay while the user
+// looks elsewhere.
+let {
+	section,
+	context,
+	id,
+}: {
+	section: WorkflowsSection;
+	context: SectionContext;
+	id: string | undefined;
+} = $props();
 const bots = $derived(section.bots);
 const saved = $derived(bots.bot(id));
 const draft = $derived(bots.draft);
+registerCommands(untrack(() => context).commands, {
+	"workflows.bot.save": () => void section.saveBot(),
+});
+
+const listening = $derived(
+	saved === undefined
+		? "Not added yet. It listens once you add it with Listening on."
+		: saved.enabled
+			? "Listening: it reads its channels every minute and runs its workflow for each new message."
+			: "Not listening.",
+);
 </script>
 
-<section class="bot" aria-label="Bot">
-	<header class="head">
-		<h1 class="title">{saved?.name ?? "New bot"}</h1>
-		<div class="actions">
-			{#if saved !== undefined}
-				<IconButton
-					icon={Trash2}
-					label="Remove the bot"
-					onclick={() => void section.removeBot(saved.id)}
-				/>
-			{/if}
-			<Button
-				variant="primary"
-				disabled={bots.busy || bots.problem !== null}
-				title={bots.problem ?? undefined}
-				onclick={() => void section.saveBot()}
-			>
-				{saved === undefined ? "Add bot" : "Save"}
-			</Button>
-		</div>
-	</header>
+<Page title={saved?.name ?? "New bot"}>
+	{#snippet actions()}
+		{#if bots.changed && saved !== undefined}
+			<span class="unsaved">Unsaved</span>
+			<Button onclick={() => section.revertBot()}>Discard</Button>
+		{/if}
+		{#if saved !== undefined}
+			<IconButton
+				icon={Trash2}
+				label="Remove the bot; its space and what is in it stay"
+				onclick={() => void section.removeBot(saved.id)}
+			/>
+		{/if}
+		<Button
+			variant="primary"
+			disabled={bots.busy || !bots.changed}
+			title={bots.problem ?? "Ctrl S"}
+			onclick={() => void section.saveBot()}
+		>
+			{saved === undefined ? "Add bot" : "Save"}
+		</Button>
+	{/snippet}
 	{#if draft !== undefined}
 		<div class="body">
+			{#if bots.tried && bots.problem !== null}
+				<p class="problem">{bots.problem}</p>
+			{/if}
 			<div class="listen">
 				<Switch
 					checked={draft.enabled}
@@ -45,14 +70,19 @@ const draft = $derived(bots.draft);
 					onchange={(enabled) => bots.change({ enabled })}
 				/>
 				<span class="text">
-					{draft.enabled
-						? "Listening: it reads its channels every minute and runs its workflow for each new message."
-						: "Not listening. Turn it on, then save."}
+					{listening}
+					{#if saved !== undefined && draft.enabled !== saved.enabled}
+						{draft.enabled ? "It starts" : "It stops"} when you save.
+					{/if}
 				</span>
 			</div>
-			{#if bots.problem !== null}
-				<p class="problem">{bots.problem}</p>
-			{/if}
+			<p class="text">
+				{saved === undefined
+					? "It reads its own space, made when you add it, and replies without asking. Granting it another space makes each reply wait for you in the Inbox."
+					: readsLine(saved)}
+				Grant spaces under Access on a space's page in the Knowledge section;
+				local-only spaces such as Personal are never granted to a bot.
+			</p>
 			<h2 class="heading">How it answers</h2>
 			<BotFields {section} {draft} />
 			<div class="heading-row">
@@ -64,34 +94,16 @@ const draft = $derived(bots.draft);
 				/>
 			</div>
 			<BotChannels {section} {draft} {saved} />
-			<h2 class="heading">What it reads</h2>
-			<p class="text">
-				{saved === undefined
-					? "Its own space, made when you add it. Grant it more on a space's page in the Knowledge section."
-					: `${readsLine(saved)} Grant spaces on a space's page in the Knowledge section; local-only spaces such as Personal are never granted to a bot.`}
-			</p>
 		</div>
 	{/if}
-</section>
+</Page>
 
 <style>
-.bot {
+.body {
 	display: flex;
 	flex-direction: column;
-	height: 100%;
-	min-height: 0;
+	gap: var(--spacing-3);
 }
-.head {
-	display: flex;
-	flex: none;
-	align-items: center;
-	justify-content: space-between;
-	height: var(--spacing-panel-header);
-	padding: 0 var(--spacing-2) 0 var(--spacing-4);
-	border-bottom: 1px solid var(--color-border);
-	background: var(--color-panel-header);
-}
-.actions,
 .heading-row,
 .listen {
 	display: flex;
@@ -100,23 +112,6 @@ const draft = $derived(bots.draft);
 }
 .heading-row {
 	justify-content: space-between;
-}
-.title {
-	margin: 0;
-	font-size: var(--text-base);
-	font-weight: var(--font-weight-medium);
-}
-.body {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: var(--spacing-3);
-	width: var(--spacing-settings-page);
-	max-width: 100%;
-	min-height: 0;
-	margin: 0 auto;
-	padding: var(--spacing-4);
-	overflow-y: auto;
 }
 .heading {
 	margin: var(--spacing-2) 0 0;
@@ -130,6 +125,11 @@ const draft = $derived(bots.draft);
 	margin: 0;
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
+}
+.unsaved {
+	color: var(--color-state-attention);
+	font-size: var(--text-xs);
+	white-space: nowrap;
 }
 .problem {
 	margin: 0;

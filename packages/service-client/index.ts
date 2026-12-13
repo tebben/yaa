@@ -1,5 +1,5 @@
 // Reaching yaa's core from another process: the app, and yaa-kb
-// (docs/decisions/0134-headless-core.md). The core writes where it listens
+// (docs/decisions/0018-core-transport-messageport.md). The core writes where it listens
 // to `service.json` in the data folder; a connection opens with a line
 // carrying its token and role.
 import { readFile } from "node:fs/promises";

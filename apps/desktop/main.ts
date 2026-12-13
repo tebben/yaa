@@ -1,7 +1,7 @@
 // Electron main: starts the core if none runs, creates the window, carries
 // the window's messages to the core and shows the system dialogs the core
 // asks for. No business logic lives here (docs/spec/00-overview.md,
-// docs/decisions/0134-headless-core.md).
+// docs/decisions/0018-core-transport-messageport.md).
 
 import { createRequire } from "node:module";
 import { join } from "node:path";

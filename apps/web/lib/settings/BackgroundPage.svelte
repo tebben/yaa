@@ -3,9 +3,13 @@ import { Button } from "@yaa/ui";
 import { onMount } from "svelte";
 import { type BackgroundController, mcpConfig } from "./background.svelte.ts";
 
-// The core as it runs now, and the yaa-kb command: install it, and what an
-// MCP client's configuration needs to start its server.
-let { background }: { background: BackgroundController } = $props();
+// The core as it runs now, whether it runs on as the settings above say,
+// and the yaa-kb command: install it, and what an MCP client's
+// configuration needs to start its server.
+let {
+	background,
+	keepsRunning,
+}: { background: BackgroundController; keepsRunning: boolean } = $props();
 const state = $derived(background.state);
 
 onMount(() => void background.load());
@@ -19,7 +23,7 @@ onMount(() => void background.load());
 		{:else}
 			<p>
 				Runs as process {state.pid}.
-				{state.keepRunning
+				{keepsRunning
 					? "It keeps running when you close yaa, until you quit yaa from the palette."
 					: "It stops when you close yaa, unless yaa-kb is using it."}
 			</p>

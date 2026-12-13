@@ -1,7 +1,7 @@
 // yaa-kb: the knowledge base from the command line, and an MCP server for
 // MCP clients outside yaa (docs/spec/16-knowledge-base.md, Without yaa).
 // It talks to yaa's core over its socket, and starts the core without a
-// window when none runs (docs/decisions/0134-headless-core.md).
+// window when none runs (docs/decisions/0018-core-transport-messageport.md).
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";

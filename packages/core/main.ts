@@ -1,4 +1,4 @@
-// Entry of the core, a service of its own (docs/decisions/0134-headless-core.md):
+// Entry of the core, a service of its own (docs/decisions/0018-core-transport-messageport.md):
 // the app starts it with the Electron program in Node mode, and it runs on
 // without the app while the background setting says so. It serves the app,
 // the app's windows and yaa-kb on a socket only this user can open, and

@@ -30,7 +30,7 @@ onDestroy(section.dispose);
 	{:else if section.place.kind === "bots"}
 		<BotsView {section} />
 	{:else if section.place.kind === "bot"}
-		<BotPage {section} id={section.place.id} />
+		<BotPage {section} {context} id={section.place.id} />
 	{:else}
 		<RunsView {section} />
 	{/if}

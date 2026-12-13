@@ -232,6 +232,13 @@ export const createSettings = ({
 				? setting.parse(undefined)
 				: setting.parse(values["appearance.focusHeaderFooter"]);
 		},
+		// Whether the core runs on when the window closes, as the settings
+		// say now.
+		get keepsRunning(): boolean {
+			return (["service.keepRunning", "service.startAtLogin"] as const).some(
+				(key) => coreSettings[key].parse(values?.[key]),
+			);
+		},
 		agents,
 		connectors,
 		background,

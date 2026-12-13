@@ -1,5 +1,5 @@
 // What starts yaa's core at login, without a window
-// (docs/decisions/0134-headless-core.md). Linux has no login item API in
+// (docs/decisions/0018-core-transport-messageport.md). Linux has no login item API in
 // Electron, so yaa writes an XDG autostart entry; macOS and Windows use
 // Electron's login items.
 

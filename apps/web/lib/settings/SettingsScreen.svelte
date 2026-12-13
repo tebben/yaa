@@ -58,7 +58,10 @@ const defaults = $derived(generatedDefaults(settings.values));
 			{:else if page.view === "connectors"}
 				<ConnectorsPage connectors={settings.connectors} />
 			{:else if page.view === "background"}
-				<BackgroundPage background={settings.background} />
+				<BackgroundPage
+					background={settings.background}
+					keepsRunning={settings.keepsRunning}
+				/>
 			{:else if page.project !== undefined}
 				<ProjectPage
 					project={page.project}

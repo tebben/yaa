@@ -568,7 +568,7 @@ export const coreSettings = {
 		default: true,
 	}),
 	// Whether the core runs on without the window, and starts at login
-	// (docs/decisions/0134-headless-core.md).
+	// (docs/decisions/0018-core-transport-messageport.md).
 	"service.keepRunning": booleanSetting({
 		title: "Keep running when yaa closes",
 		description:

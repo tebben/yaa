@@ -31,7 +31,7 @@ export type ServiceLaunch = {
 };
 
 // The core serving the data folder: the one running, else one started now
-// with the Electron program in Node mode (docs/decisions/0134-headless-core.md).
+// with the Electron program in Node mode (docs/decisions/0018-core-transport-messageport.md).
 // It runs apart from the app, which may quit while it runs on; a
 // development core is the app's child.
 export const ensureService = async ({

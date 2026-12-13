@@ -1186,7 +1186,6 @@ export const startCore = ({
 	states.onChange(notifier.update);
 	settings.onChange(notifier.update);
 	let told: string | undefined;
-	let keepsRunning = false;
 	const tellBackground = () => {
 		const { values } = settings.current();
 		const keepRunning = coreSettings["service.keepRunning"].parse(
@@ -1198,7 +1197,6 @@ export const startCore = ({
 		const state = `${keepRunning} ${startAtLogin}`;
 		if (state === told) return;
 		told = state;
-		keepsRunning = keepRunning || startAtLogin;
 		background(keepRunning, startAtLogin);
 	};
 	tellBackground();
@@ -1260,7 +1258,6 @@ export const startCore = ({
 		service: {
 			state: async () => ({
 				pid: process.pid,
-				keepRunning: keepsRunning,
 				kbCommand: await kbCli.state(),
 			}),
 			installKbCommand: () => kbCli.install(),

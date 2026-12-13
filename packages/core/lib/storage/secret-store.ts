@@ -3,7 +3,7 @@ import type { KeyringStatus } from "@yaa/contracts/connectors";
 import * as z from "zod";
 
 // The operating system's keyring, as the core reaches it itself
-// (docs/decisions/0134-headless-core.md): entries by account, none when it
+// (docs/decisions/0088-os-keyring.md): entries by account, none when it
 // has no such entry. It throws where no keyring is there to keep them.
 export type Keyring = {
 	status(): Promise<KeyringStatus>;

@@ -14,7 +14,7 @@ export type SocketLike = {
 
 // A port over a byte stream, one JSON message a line: the socket core
 // serves the app, its windows and yaa-kb on
-// (docs/decisions/0134-headless-core.md). Every message the protocols carry
+// (docs/decisions/0018-core-transport-messageport.md). Every message the protocols carry
 // is plain JSON; bytes travel as base64.
 export const fromSocket = (socket: SocketLike, received = ""): Port => {
 	const listeners = new Set<(message: unknown) => void>();

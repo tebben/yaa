@@ -6,7 +6,7 @@ import { app } from "electron";
 import { autostartEntry, BACKGROUND_FLAG, loginProgram } from "../autostart.ts";
 
 // The login item that starts yaa's core without a window, as the settings
-// say (docs/decisions/0134-headless-core.md). Only a packaged app writes
+// say (docs/decisions/0018-core-transport-messageport.md). Only a packaged app writes
 // one, so a development build never starts at login.
 export const createLoginItem = ({
 	packaged,

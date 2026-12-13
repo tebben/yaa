@@ -1,11 +1,12 @@
 import type { BotInput, BotView, ChannelChoices } from "@yaa/contracts/bots";
 import type { ModelOption, SectionContext } from "@yaa/plugin-api/ui";
 import { coalesce } from "@yaa/ui";
-import { BOT_TEMPLATE, botProblem } from "../bots.ts";
+import { BOT_TEMPLATE, botChanged, botInputOf, botProblem } from "../bots.ts";
 
 // The bots, kept up to date by `bots.changed`, and the bot being edited:
 // its draft, the channels and models it may pick from, saving and removing
-// (docs/spec/16-knowledge-base.md, Bots).
+// (docs/spec/16-knowledge-base.md, Bots). The draft stays while the user
+// looks elsewhere, so unsaved changes are never lost by leaving the page.
 export const createBots = (
 	section: SectionContext,
 	fail: (reason: unknown) => void,
@@ -16,6 +17,8 @@ export const createBots = (
 	let draft = $state<BotInput | undefined>(undefined);
 	let editing = $state<string | undefined>(undefined);
 	let busy = $state(false);
+	// Whether Save was pressed with something missing, which shows what.
+	let tried = $state(false);
 
 	const read = coalesce(async () => {
 		bots = (await section.workflows.request("bots.list", {})).bots;
@@ -77,37 +80,51 @@ export const createBots = (
 		get problem() {
 			return draft === undefined ? null : botProblem(draft);
 		},
+		get tried() {
+			return tried;
+		},
+		// Whether the draft holds changes Save would keep; a new bot always.
+		get changed() {
+			const saved = bots.find(({ id }) => id === editing);
+			if (draft === undefined) return false;
+			return saved === undefined || botChanged(draft, saved);
+		},
 		bot: (id: string | undefined) => bots.find((one) => one.id === id),
-		// Starts editing a bot, or a new one in the project.
+		// Starts editing a bot, or a new one in the project; back on the bot
+		// being edited, its draft stays.
 		edit(bot: BotView | undefined, fresh: BotInput) {
+			if (draft === undefined || editing !== bot?.id) {
+				draft = bot === undefined ? fresh : botInputOf(bot);
+				tried = false;
+			}
 			editing = bot?.id;
-			draft =
-				bot === undefined
-					? fresh
-					: {
-							name: bot.name,
-							project: bot.project,
-							workflow: bot.workflow,
-							model: bot.model,
-							instructions: bot.instructions,
-							channels: bot.channels,
-							enabled: bot.enabled,
-						};
 			readChoices();
+		},
+		// Drops the draft's changes.
+		revert(fresh: BotInput) {
+			const saved = bots.find(({ id }) => id === editing);
+			draft = saved === undefined ? fresh : botInputOf(saved);
+			tried = false;
 		},
 		change(patch: Partial<BotInput>) {
 			if (draft !== undefined) draft = { ...draft, ...patch };
 		},
 		refreshChannels: readChoices,
 		async save(): Promise<string | undefined> {
-			if (draft === undefined || botProblem(draft) !== null) return undefined;
+			if (draft === undefined) return undefined;
+			if (botProblem(draft) !== null) {
+				tried = true;
+				return undefined;
+			}
 			busy = true;
 			try {
 				const { bot } = await section.workflows.request("bots.save", {
 					...(editing === undefined ? {} : { id: editing }),
-					bot: draft,
+					bot: $state.snapshot(draft),
 				});
 				editing = bot.id;
+				draft = botInputOf(bot);
+				tried = false;
 				await read();
 				return bot.id;
 			} catch (reason) {

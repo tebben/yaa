@@ -1,6 +1,13 @@
 import type { BotView } from "@yaa/contracts/bots";
 import { describe, expect, it } from "vitest";
-import { blankBot, botProblem, botStatus, channelGroups } from "../bots.ts";
+import {
+	blankBot,
+	botChanged,
+	botInputOf,
+	botProblem,
+	botStatus,
+	channelGroups,
+} from "../bots.ts";
 
 const bot = (over: Partial<BotView> = {}): BotView => ({
 	...blankBot("p1"),
@@ -48,6 +55,23 @@ describe("channelGroups", () => {
 			[{ connector: "c", title: "C", channels: [], problem: "Signed out" }],
 			[{ connector: "c", channel: "a", name: "Team › A" }],
 		);
-		expect(group?.channels.map(({ name }) => name)).toEqual(["Team › A"]);
+		expect(group?.channels.map(({ name, listed }) => [name, listed])).toEqual([
+			["Team › A", false],
+		]);
+	});
+});
+
+describe("botChanged", () => {
+	it("tells an edited draft from the saved bot", () => {
+		const saved = bot();
+		expect(botChanged(botInputOf(saved), saved)).toBe(false);
+		expect(botChanged({ ...botInputOf(saved), enabled: true }, saved)).toBe(
+			true,
+		);
+		const reordered = {
+			...botInputOf(saved),
+			model: { model: "", provider: "" },
+		};
+		expect(botChanged(reordered, saved)).toBe(false);
 	});
 });
