@@ -68,6 +68,7 @@ const addToDatabase = async (
 				stop: async () => {},
 			},
 			onCreated: () => {},
+			onRemoved: () => {},
 		});
 		// Worktrees start from main before the teammate's commits arrive.
 		const made = [];

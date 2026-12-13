@@ -175,15 +175,22 @@ export const createWorkbench = (core: CoreConnection) => {
 		connectorTitle: async (id) =>
 			(await plugins.connectors()).find((connector) => connector.id === id)
 				?.title ?? id,
-		globalModel: () => {
+		modelOf: (project) => {
 			const parsed = modelChoice.safeParse(
-				settings.values?.["generate.issueModel"],
+				settings.valuesAt({ project })?.["generate.issueModel"],
 			);
 			return parsed.success ? parsed.data : null;
 		},
-		setGlobalModel: (model) => settings.set("generate.issueModel", model),
-		setProjectModel: (project, model) =>
-			projectConnectors.setModel(project, "issue", model),
+		setModelOf: (project, model) =>
+			settings.write(
+				settings.originAt("generate.issueModel", { project }) === "project"
+					? {
+							key: "generate.issueModel",
+							value: model,
+							layer: { kind: "project", id: project },
+						}
+					: { key: "generate.issueModel", value: model },
+			),
 		createWorktreeFromIssue: (project, issue) =>
 			worktrees.createFromIssue(project, issue),
 		report,

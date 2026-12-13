@@ -45,21 +45,6 @@ export const SOUND_LABELS: Record<NotificationSound, string> = {
 	none: "None",
 };
 
-// Where a project's config turns an event on or off for itself; without
-// the key the app's setting applies.
-export const notifyKey = (event: NotificationEvent) => `notify.${event}`;
-
-// What a project's config says of each event, where it says anything.
-export const readNotifyOverrides = (
-	config: Readonly<Record<string, unknown>>,
-): Partial<Record<NotificationEvent, boolean>> =>
-	Object.fromEntries(
-		notificationEvent.options.flatMap((event) => {
-			const value = config[notifyKey(event)];
-			return typeof value === "boolean" ? [[event, value]] : [];
-		}),
-	);
-
 // A notification core asks main to show, one per worktree. `state` colours
 // the icon's ring.
 export const notification = z.object({

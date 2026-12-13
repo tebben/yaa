@@ -2,11 +2,13 @@
 import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
 import { IconButton } from "@yaa/ui";
 import SettingControl from "./SettingControl.svelte";
+import SettingTag from "./SettingTag.svelte";
 import type { SettingsController } from "./settings.svelte.ts";
-import { isDefault, type ListedSetting } from "./settings-pages.ts";
+import type { ListedSetting } from "./settings-pages.ts";
 
-// One setting: its title and description, a reset button while it is not
-// the default, and its control. A list or a text of several lines takes the
+// One setting at the screen's scope: its title and description, where its
+// value comes from, a reset to the layer below while the scope sets it,
+// and its control. A list, a text of several lines or the themes take the
 // row's width under them.
 let {
 	settings,
@@ -14,35 +16,55 @@ let {
 }: { settings: SettingsController; setting: ListedSetting } = $props();
 
 const { key, spec } = $derived(setting);
-const value = $derived(settings.values?.[key] ?? spec.default);
+const value = $derived(settings.scopeValues?.[key] ?? spec.default);
+const locked = $derived(spec.scope === "app" && settings.scope !== "app");
+const origin = $derived(settings.originOf(key));
+const own = $derived(origin === settings.scope);
 const enabled = $derived(
-	setting.enabledBy.every((other) => settings.values?.[other] === true),
+	!locked &&
+		setting.enabledBy.every((other) => settings.scopeValues?.[other] === true),
 );
-const changed = $derived(!isDefault(spec, value));
 const wide = $derived(
-	spec.type === "list" || (spec.type === "text" && spec.multiline === true),
+	spec.type === "list" ||
+		spec.type === "theme" ||
+		(spec.type === "text" && spec.multiline === true),
 );
 </script>
 
 <div
 	class={[
-		"yaa-row flex gap-3 px-3 py-2.5",
+		"yaa-row flex gap-3 px-3 py-2",
 		wide ? "flex-col" : "items-center",
-		!enabled && "text-text-muted",
+		settings.selected === key && "yaa-row-selected",
 	]}
+	role="group"
+	aria-label={spec.title}
+	onfocusin={() => (settings.selected = key)}
+	onpointerdown={() => (settings.selected = key)}
 >
 	<div class="flex min-w-0 flex-1 items-center gap-3">
 		<div class="min-w-0 flex-1">
-			<p class={enabled ? "text-text" : "text-text-muted"}>{spec.title}</p>
+			<p
+				class={!enabled
+					? "text-text-muted"
+					: own
+						? "text-text"
+						: "text-text-soft"}
+			>
+				{spec.title}
+			</p>
 			{#if spec.description}
 				<p class="text-sm text-text-muted">{spec.description}</p>
 			{/if}
 		</div>
-		<span class={["shrink-0", !changed && "invisible"]}>
+		<SettingTag {origin} {own} {locked} />
+		<span class={["shrink-0", !own && "invisible"]}>
 			<IconButton
 				icon={RotateCcw}
-				label="Reset to default"
-				onclick={() => settings.set(key, spec.default)}
+				label={settings.scope === "app"
+					? "Reset to default"
+					: "Reset to the layer below"}
+				onclick={() => settings.reset(key, spec.default)}
 			/>
 		</span>
 	</div>
@@ -53,8 +75,9 @@ const wide = $derived(
 			{spec}
 			{value}
 			disabled={!enabled}
-			onchange={(next) => settings.set(key, next)}
+			onchange={(next) => settings.change(key, next)}
 			onpreview={(next) => settings.preview(key, next)}
+			onendpreview={() => settings.endPreview(key)}
 			play={settings.playSound}
 		/>
 	</div>

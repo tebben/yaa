@@ -1,16 +1,23 @@
 import type { FileProblem } from "@yaa/contracts/file-problem";
-import type { SettingDefinitions } from "@yaa/contracts/settings";
+import { type SettingDefinitions, settingSpecs } from "@yaa/contracts/settings";
 import * as z from "zod";
 import { issueProblems } from "./issue-problems.ts";
 import { parseJson } from "./parse-json.ts";
 
 const settingsObject = z.record(z.string(), z.unknown());
 
-// settings.json to values: each setting is checked on its own, so one bad
-// value falls back to its default without losing the rest of the file.
-export const resolveSettings = <D extends SettingDefinitions>(
-	definitions: D,
+// Whether a project or a worktree may set the setting for itself.
+export const isLayered = (schema: z.ZodDefault) =>
+	settingSpecs.get(schema)?.scope !== "app";
+
+// A settings file's text to the values it sets: each setting is checked on
+// its own, so one bad value is left out without losing the rest of the
+// file. A project's or worktree's file (`layer`) cannot set the settings
+// that are the app's alone.
+export const checkSettings = (
+	definitions: SettingDefinitions,
 	text: string | undefined,
+	layer = false,
 ) => {
 	const problems: FileProblem[] = [];
 	const accepted: Record<string, unknown> = {};
@@ -29,11 +36,32 @@ export const resolveSettings = <D extends SettingDefinitions>(
 					problems.push({ path: [key], message: "Unknown setting" });
 					continue;
 				}
+				if (layer && !isLayered(schema)) {
+					problems.push({
+						path: [key],
+						message: "Set for the whole app only, in settings.json",
+					});
+					continue;
+				}
 				const result = schema.safeParse(value);
 				if (result.success) accepted[key] = value;
 				else problems.push(...issueProblems([key], result.error));
 			}
 		}
 	}
-	return { values: z.object(definitions).parse(accepted), problems };
+	return { values: accepted, problems };
+};
+
+// settings.json to values, a rejected or missing one falling back to its
+// default, and the keys the file sets.
+export const resolveSettings = <D extends SettingDefinitions>(
+	definitions: D,
+	text: string | undefined,
+) => {
+	const { values, problems } = checkSettings(definitions, text);
+	return {
+		values: z.object(definitions).parse(values),
+		problems,
+		set: Object.keys(values),
+	};
 };

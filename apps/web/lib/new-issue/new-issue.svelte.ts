@@ -10,7 +10,6 @@ import {
 	type IssueVisibility,
 	issueTrackerProtocol,
 } from "@yaa/contracts/issue-tracker";
-import { readIssueDrafting } from "@yaa/contracts/new-issue";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type { ModelChoice } from "@yaa/contracts/settings";
 import { sourceControlProtocol } from "@yaa/contracts/source-control";
@@ -76,18 +75,14 @@ type NewIssueOptions = {
 	client: CoreClient;
 	connectors: Pick<
 		ViewConnectors,
-		| "issueTrackerFor"
-		| "sourceControlFor"
-		| "projectConfig"
-		| "client"
-		| "invalidate"
+		"issueTrackerFor" | "sourceControlFor" | "client" | "invalidate"
 	>;
 	// The connector's name, such as GitHub.
 	connectorTitle(connector: string): Promise<string>;
-	// Generated text's issue model.
-	globalModel(): ModelChoice | null;
-	setGlobalModel(model: ModelChoice | null): void;
-	setProjectModel(project: string, model: ModelChoice | null): void;
+	// The issue model in use at the project, and a change of it, written
+	// where it is set: the project's settings or the app's.
+	modelOf(project: string): ModelChoice | null;
+	setModelOf(project: string, model: ModelChoice | null): void;
 	createWorktreeFromIssue(project: string, issue: IssueSummary): void;
 	report(message: string): void;
 };
@@ -98,9 +93,8 @@ export const createNewIssue = ({
 	client,
 	connectors,
 	connectorTitle,
-	globalModel,
-	setGlobalModel,
-	setProjectModel,
+	modelOf,
+	setModelOf,
 	createWorktreeFromIssue,
 	report,
 }: NewIssueOptions) => {
@@ -121,7 +115,6 @@ export const createNewIssue = ({
 	let chosen = $state.raw<CreateFieldValues>({});
 	// What came back "as last time": `labels`, `assignee` or a field's id.
 	let fromLast = $state.raw<ReadonlySet<string>>(new Set());
-	let projectModel = $state.raw<ModelChoice | undefined>();
 	let similar = $state.raw<readonly IssueSummary[]>([]);
 	let drafting = $state.raw<{ started: { title: string; body: string } }>();
 	let draftedBy = $state<string>();
@@ -146,7 +139,7 @@ export const createNewIssue = ({
 	const issues = (match: IssueTrackerMatch) =>
 		connectors.client(match.connector, issueTrackerProtocol);
 	const values = () => fieldValues(found()?.meta?.fields ?? [], chosen);
-	const model = () => projectModel ?? globalModel();
+	const model = () => (project === undefined ? null : modelOf(project));
 
 	const readFields = (match: IssueTrackerMatch, wanted: CreateFieldValues) =>
 		issues(match).request("issues.createFields", {
@@ -220,13 +213,11 @@ export const createNewIssue = ({
 		const { quoted, draft } = from;
 		tracker = { kind: "finding" };
 		try {
-			const [{ remembered }, match, config] = await Promise.all([
+			const [{ remembered }, match] = await Promise.all([
 				client.request("newIssue.get", { project: id }),
 				connectors.issueTrackerFor(id),
-				connectors.projectConfig(id),
 			]);
 			if (!current()) return;
-			projectModel = readIssueDrafting(config.config).model;
 			if (draft !== undefined) fill(draft);
 			if (quoted !== undefined) quoteFrom(id, quoted);
 			if (match === undefined) {
@@ -635,16 +626,11 @@ export const createNewIssue = ({
 		get model() {
 			return model();
 		},
-		// The model in effect changes: the project's own when it has one.
+		// The model in use changes where it is set.
 		setModel(choice: ModelChoice | null) {
 			if (project === undefined) return;
 			needsModel = false;
-			if (projectModel !== undefined) {
-				projectModel = choice ?? undefined;
-				setProjectModel(project, choice);
-			} else {
-				setGlobalModel(choice);
-			}
+			setModelOf(project, choice);
 		},
 		// Draft with AI found no model and opened the model's menu, once.
 		get needsModel() {

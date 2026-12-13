@@ -64,7 +64,7 @@ export type TokenName =
 	| "spacing-switch"
 	| "spacing-short-field"
 	| "spacing-field"
-	| "spacing-settings-page"
+	| "spacing-settings-details"
 	| "spacing-palette-offset"
 	| "spacing-modal-inset"
 	| "spacing-tab"
@@ -206,7 +206,7 @@ export const tokenValues = {
 	"spacing-switch": "32px",
 	"spacing-short-field": "72px",
 	"spacing-field": "240px",
-	"spacing-settings-page": "760px",
+	"spacing-settings-details": "340px",
 	"spacing-palette-offset": "96px",
 	"spacing-modal-inset": "32px",
 	"spacing-tab": "240px",

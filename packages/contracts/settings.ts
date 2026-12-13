@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { fileProblem } from "./file-problem.ts";
+import { layerState, settingLayer } from "./lib/settings/setting-layers.ts";
 import {
 	booleanSetting,
 	choiceSetting,
@@ -16,6 +17,15 @@ import { EVENT_LABELS } from "./notifications.ts";
 import { PERMISSION_MODE_LABELS, permissionMode } from "./permission-modes.ts";
 
 export {
+	type LayerState,
+	originAt,
+	type SettingLayer,
+	type SettingOrigin,
+	type SettingsAt,
+	settingLayer,
+	valuesAt,
+} from "./lib/settings/setting-layers.ts";
+export {
 	type ModelChoice,
 	modelChoice,
 	type SettingSpec,
@@ -31,6 +41,7 @@ export type SettingDefinitions = Record<string, z.ZodDefault>;
 // The themes yaa ships; packages/ui has each one's colours.
 export const themeChoices = [
 	{ value: "yaa", label: "yaa" },
+	{ value: "yaa-light", label: "yaa Light" },
 	{ value: "ayu-dark", label: "Ayu Dark" },
 	{ value: "catppuccin-latte", label: "Catppuccin Latte" },
 	{ value: "catppuccin-frappe", label: "Catppuccin Frappé" },
@@ -72,6 +83,7 @@ export type VimEscape = (typeof vimEscapeChoices)[number]["value"];
 // defaults are the yaa theme's tokens (docs/design/tokens.json).
 export const coreSettings = {
 	"appearance.title": textSetting({
+		scope: "app",
 		title: "Header title",
 		description:
 			"Text at the top of the open left menu. An empty value shows yaa!.",
@@ -84,15 +96,18 @@ export const coreSettings = {
 		default: "yaa",
 	}),
 	"appearance.followSystem": booleanSetting({
+		scope: "app",
 		title: "Follow the system",
 		description:
 			"Switch between the dark and the light theme as the system's light or dark mode does.",
 		default: false,
 	}),
 	"appearance.lightTheme": themeSetting({
+		scope: "app",
+		kind: "light",
 		title: "Light theme",
 		description: "The theme while the system is in light mode.",
-		default: "catppuccin-latte",
+		default: "yaa-light",
 		enabledBy: "appearance.followSystem",
 	}),
 	"appearance.customAccent": booleanSetting({
@@ -172,12 +187,14 @@ export const coreSettings = {
 		unit: "%",
 	}),
 	"appearance.focusHeaderFooter": booleanSetting({
+		scope: "app",
 		title: "Focus header and footer with keyboard",
 		description:
 			"Include the header and footer when moving focus with Ctrl+J and Ctrl+K.",
 		default: false,
 	}),
 	"appearance.viewNames": choiceSetting({
+		scope: "app",
 		title: "View names",
 		description:
 			"Which views show their name in the header, beside their number.",
@@ -185,6 +202,7 @@ export const coreSettings = {
 		options: viewNameChoices,
 	}),
 	"appearance.projectIcons": booleanSetting({
+		scope: "app",
 		title: "Project icons",
 		description: "Show a folder icon before each project in the left menu.",
 		default: false,
@@ -278,11 +296,13 @@ export const coreSettings = {
 	// What drafts a change to a workflow in its editor
 	// (docs/spec/10-workflows.md, The editor).
 	"generate.workflowModel": modelSetting({
+		scope: "app",
 		title: "Model",
 		description:
 			"Drafts a change to a workflow from what you type after Ctrl G in its editor.",
 	}),
 	"generate.workflowPrompt": textSetting({
+		scope: "app",
 		title: "Prompt",
 		description:
 			"How a workflow is written, the workflow as it is and what you typed follow it.",
@@ -294,6 +314,7 @@ export const coreSettings = {
 	// What reads scans and summarises documents in the knowledge base's
 	// spaces that pick the agent (docs/spec/16-knowledge-base.md).
 	"generate.knowledgeModel": modelSetting({
+		scope: "app",
 		title: "Model",
 		description:
 			"Reads scans and summarises documents in the knowledge spaces that pick your agent. Only spaces that allow agents can.",
@@ -311,6 +332,7 @@ export const coreSettings = {
 	}),
 	// How long ended workflow runs are kept (docs/spec/10-workflows.md, Runs).
 	"workflows.historyDays": numberSetting({
+		scope: "app",
 		title: "Keep ended runs",
 		description: "Runs that ended longer ago are removed as yaa starts.",
 		default: 90,
@@ -322,6 +344,7 @@ export const coreSettings = {
 	// How many runs schedules and events may have going at once in a
 	// project; more wait as Queued (docs/spec/10-workflows.md, Triggers).
 	"workflows.maxTriggeredRuns": numberSetting({
+		scope: "app",
 		title: "Triggered runs at once",
 		description:
 			"Runs that schedules and events start in one project beyond this many wait as Queued.",
@@ -334,6 +357,7 @@ export const coreSettings = {
 	// The key `leader` stands for in keybindings
 	// (docs/spec/01-ui-layout-theming.md, Leader menu).
 	"keyboard.leader": keySetting({
+		scope: "app",
 		title: "Leader key",
 		description:
 			"Opens the leader menu where keys are not text, written as in keybindings.json, such as space or ctrl+space.",
@@ -343,12 +367,14 @@ export const coreSettings = {
 	// fields that are parked after Enter submits them
 	// (docs/spec/01-ui-layout-theming.md, docs/spec/07-editor-files-terminal.md).
 	"keyboard.vim": booleanSetting({
+		scope: "app",
 		title: "Vim keys",
 		description:
 			"Modal editing in the editor, with a status line under the text where :w saves. A text field stops taking text once Enter submits it, so keys act around it at once.",
 		default: true,
 	}),
 	"keyboard.vimEscape": choiceSetting({
+		scope: "app",
 		title: "Escape chord",
 		description:
 			"Two keys typed in a row that leave insert mode in the editor and stop editing a text field, like Escape.",
@@ -357,6 +383,7 @@ export const coreSettings = {
 		enabledBy: "keyboard.vim",
 	}),
 	"keyboard.vimEscapeTimeout": numberSetting({
+		scope: "app",
 		title: "Chord timeout",
 		description: "How long the second key of the chord may take.",
 		default: 200,
@@ -369,6 +396,7 @@ export const coreSettings = {
 	// The keys a terminal gives up to the app while it has focus; every other
 	// key goes to its program (docs/spec/01-ui-layout-theming.md).
 	"keyboard.terminalAppKeys": listSetting({
+		scope: "app",
 		title: "Keys the terminal gives up",
 		description:
 			"While a terminal has focus, these keys go to the app; every other key goes to the program in it.",
@@ -424,6 +452,7 @@ export const coreSettings = {
 	// The keys the code editor gives up to the app while it has focus; every
 	// other key goes to the editor and its vim keys.
 	"keyboard.editorAppKeys": listSetting({
+		scope: "app",
 		title: "Keys the editor gives up",
 		description:
 			"While the editor has focus, these keys go to the app; every other key goes to the editor.",
@@ -486,6 +515,7 @@ export const coreSettings = {
 	// What the code editor gives up besides, only while keys there are not
 	// text, as the leader is.
 	"keyboard.editorNormalKeys": listSetting({
+		scope: "app",
 		title: "Keys the editor gives up outside text",
 		description:
 			"These go to the app only while keys in the editor are not text: in vim's normal and visual mode and in a read-only file.",
@@ -497,6 +527,7 @@ export const coreSettings = {
 	// while it has focus, the leader among them; every other key goes to the
 	// page (docs/spec/01-ui-layout-theming.md).
 	"keyboard.frameAppKeys": listSetting({
+		scope: "app",
 		title: "Keys a page gives up",
 		description:
 			"While a page in the app, such as an artifact, has focus, the leader and these keys go to the app; every other key goes to the page.",
@@ -567,6 +598,7 @@ export const coreSettings = {
 	// up to the app while it has focus; every other key, Space and Escape
 	// included, goes to the game (docs/decisions/0123-yap-and-scenes.md).
 	"keyboard.gameAppKeys": listSetting({
+		scope: "app",
 		title: "Keys a game gives up",
 		description:
 			"While you play a game in the app, such as Yap, these keys go to the app; every other key goes to the game.",
@@ -575,6 +607,7 @@ export const coreSettings = {
 		default: ["ctrl+shift+p", "alt+space"],
 	}),
 	"updates.automatic": booleanSetting({
+		scope: "app",
 		title: "Check for updates automatically",
 		description:
 			"Looks for a new release after the start and every four hours, and downloads it. Installing waits until you restart or quit.",
@@ -583,12 +616,14 @@ export const coreSettings = {
 	// Whether the core runs on without the window, and starts at login
 	// (docs/decisions/0018-core-transport-messageport.md).
 	"service.keepRunning": booleanSetting({
+		scope: "app",
 		title: "Keep running when yaa closes",
 		description:
 			"The core goes on without the window: bots answer, schedules and triggers run, and the knowledge base syncs. Opening yaa shows what happened. Quit yaa from the palette to stop it.",
 		default: false,
 	}),
 	"service.startAtLogin": booleanSetting({
+		scope: "app",
 		title: "Start at login",
 		description:
 			"Starts the core without a window when you log in, so bots and schedules run before you open yaa. It keeps running until you quit yaa.",
@@ -598,12 +633,14 @@ export const coreSettings = {
 	// front, and their sounds (docs/spec/11-platform-services.md). A project
 	// can turn an event on or off for itself.
 	"notifications.enabled": booleanSetting({
+		scope: "app",
 		title: "Notifications",
 		description:
 			"Show notifications and play their sounds, flash the window, and count what waits on you on the app's badge.",
 		default: true,
 	}),
 	"notifications.flash": booleanSetting({
+		scope: "app",
 		title: "Flash the window",
 		description:
 			"Ask for attention when a notification shows, until you come back to yaa.",
@@ -666,6 +703,7 @@ export const coreSettings = {
 		enabledBy: "notifications.checks",
 	}),
 	"notifications.volume": numberSetting({
+		scope: "app",
 		title: "Volume",
 		description: "How loud the sounds play.",
 		default: 60,
@@ -679,16 +717,30 @@ export const coreSettings = {
 
 export type CoreSettings = z.infer<z.ZodObject<typeof coreSettings>>;
 
-// settings.json as core resolved it, sent to clients.
+// The settings as core resolved them, sent to clients: settings.json, and
+// each project's and worktree's file by id.
 export const settingsState = z.object({
+	// The folder of settings.json, beside the projects' and worktrees'
+	// folders of files.
+	dir: z.string(),
+	// settings.json's values, defaults filled in.
 	values: z.record(z.string(), z.unknown()),
 	problems: z.array(fileProblem),
+	// The keys settings.json sets.
+	set: z.array(z.string()),
+	projects: z.record(z.string(), layerState),
+	worktrees: z.record(z.string(), layerState),
 });
 
 export type SettingsState = z.infer<typeof settingsState>;
 
-// A change from the settings page: the value, or the default to take the
-// setting out of the file.
-export const settingChange = z.object({ key: z.string(), value: z.unknown() });
+// A change from the settings page, to settings.json or to a project's or
+// worktree's file. Without a value the setting leaves the file, so the
+// layer below applies; in settings.json, so does its default.
+export const settingChange = z.object({
+	key: z.string(),
+	value: z.unknown(),
+	layer: settingLayer.optional(),
+});
 
 export type SettingChange = z.infer<typeof settingChange>;

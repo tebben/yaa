@@ -6,10 +6,7 @@ import { coreEvent } from "@yaa/contracts/core-events";
 import { KB_CLIENT_PRINCIPAL, projectPrincipal } from "@yaa/contracts/kb";
 import { kbUserProtocol } from "@yaa/contracts/kb-protocol";
 import { createLogger, errorData, type LogRecord } from "@yaa/contracts/log";
-import {
-	type Notification,
-	readNotifyOverrides,
-} from "@yaa/contracts/notifications";
+import type { Notification } from "@yaa/contracts/notifications";
 import { pluginSettingDefinitions } from "@yaa/contracts/plugin-manifest";
 import type {
 	ChildProcess,
@@ -87,8 +84,9 @@ import { reviewTools } from "./review/review-tools.ts";
 import { createReviews } from "./review/reviews.ts";
 import { createTextSearch } from "./search/text-search.ts";
 import { createKbCommand } from "./service/kb-command.ts";
-import { createAppSettings } from "./settings/app-settings.ts";
+import { projectConfigSettings } from "./settings/project-config-settings.ts";
 import { resolveKeybindings } from "./settings/resolve-keybindings.ts";
+import { createSettings } from "./settings/settings.ts";
 import { watchSettingsFile } from "./settings/watch-settings-file.ts";
 import { createStateTracker } from "./state/state-tracker.ts";
 import { copyFilesOn } from "./steps/copy-files.ts";
@@ -297,8 +295,12 @@ export const startCore = ({
 			}),
 		machineAt,
 		claim: (dir, of) => machines.claim(dir, machines.hostAt(of)),
+		// Read only once a worktree is gone, after `settings` exists.
+		onRemoved: (id) => settings.forget({ kind: "worktree", id }),
 		// Read only once a worktree is made, after `settings` exists.
-		settings: () => settings.current().values,
+		settings: (project) => ({
+			"worktree.directory": settings.get("worktree.directory", { project }),
+		}),
 		steps,
 	});
 	const usage = createUsageStore(db);
@@ -366,8 +368,8 @@ export const startCore = ({
 		permissionModes: (provider) => plugins.permissionModes(provider),
 		worktree: (id) => worktree(id),
 		// Read only once an agent starts, after `settings` exists.
-		defaultPermissionMode: () =>
-			settings.current().values["agents.permissionMode"],
+		defaultPermissionMode: (id) =>
+			settings.get("agents.permissionMode", { worktree: id }),
 		// A worktree with a mode of its own keeps the pick to itself; for the
 		// others it becomes the default.
 		savePermissionMode: (id, mode) => {
@@ -438,7 +440,7 @@ export const startCore = ({
 	});
 	const generate = createGeneratedText({
 		// Read only once a client asks for text, after `settings` exists.
-		settings: () => settings.current().values,
+		settings: (at) => settings.values(at),
 		projectConfig: (project) => projectConnectors.get(project),
 		// Read only once a client asks for a draft, after `projects` exists.
 		projectPath(id) {
@@ -565,7 +567,7 @@ export const startCore = ({
 		// The agent reads scans and summarises documents on the model picked
 		// under Generated text (docs/spec/16-knowledge-base.md, Ingest).
 		agent(prompt, images) {
-			const choice = settings.current().values["generate.knowledgeModel"];
+			const choice = settings.get("generate.knowledgeModel");
 			if (choice === null) {
 				throw new Error(
 					"Pick a model for the knowledge base in Settings, under Generated text",
@@ -824,7 +826,10 @@ export const startCore = ({
 							},
 				bypass:
 					(found.permissionMode ??
-						settings.current().values["agents.permissionMode"]) === "allow",
+						settings.get("agents.permissionMode", {
+							project: project.id,
+							worktree: found.id,
+						})) === "allow",
 			};
 		},
 		git: {
@@ -858,10 +863,7 @@ export const startCore = ({
 			provider: agents.provider,
 			name: providerTitle,
 		},
-		instructions: () =>
-			coreSettings["review.prompt"].parse(
-				settings.current().values["review.prompt"],
-			),
+		instructions: (id) => settings.get("review.prompt", { worktree: id }),
 		skill: hasReviewSkillIn(files),
 		// Changes only follow a client's request or an agent's tool call, once
 		// `server` exists.
@@ -998,14 +1000,8 @@ export const startCore = ({
 		// exists.
 		changed: (run) => server.emit("workflows.runChanged", { run }),
 		listChanged: () => server.emit("workflows.changed", {}),
-		historyDays: () =>
-			coreSettings["workflows.historyDays"].parse(
-				settings.current().values["workflows.historyDays"],
-			),
-		maxTriggeredRuns: () =>
-			coreSettings["workflows.maxTriggeredRuns"].parse(
-				settings.current().values["workflows.maxTriggeredRuns"],
-			),
+		historyDays: () => settings.get("workflows.historyDays"),
+		maxTriggeredRuns: () => settings.get("workflows.maxTriggeredRuns"),
 		log,
 	});
 	process.on("exit", workflows.shutdown);
@@ -1122,15 +1118,36 @@ export const startCore = ({
 		...coreSettings,
 	});
 	// After the plugins, whose settings settings.json may hold too.
-	const settings = createAppSettings({
+	const settings = createSettings({
 		dir: dataDir,
 		definitions: allSettingDefinitions(plugins.plugins),
+		projectOf: (id) => projects.locate(id)?.project.id,
 		log,
 	});
 	plugins.onManifestsChanged((manifests) => {
 		worktreeToolsHandle.invalidateProviders();
 		settings.setDefinitions(allSettingDefinitions(manifests));
 	});
+	// Choices projects made before they had settings of their own move to
+	// their settings files, once.
+	for (const { id } of projects.list()) {
+		const stored = projectConnectors.get(id);
+		const moved = projectConfigSettings(stored.config);
+		const keys = Object.entries(moved.settings);
+		if (keys.length === 0) continue;
+		for (const [key, value] of keys) {
+			try {
+				settings.set({ key, value, layer: { kind: "project", id } });
+			} catch (error) {
+				log.warn("a project's choice did not move to its settings", {
+					project: id,
+					key,
+					...errorData(error),
+				});
+			}
+		}
+		connectors.setProjectConfig(id, { ...stored, config: moved.rest });
+	}
 	const agentContext = createAgentContext({
 		store: createContextStore(db),
 		worktree: (id) => {
@@ -1141,20 +1158,14 @@ export const startCore = ({
 				repository: project.path,
 			};
 		},
-		yaaTools: () =>
-			coreSettings["agents.yaaTools"].parse(
-				settings.current().values["agents.yaaTools"],
-			),
+		yaaTools: (id) => settings.get("agents.yaaTools", { worktree: id }),
 		providers: () =>
 			plugins.plugins.flatMap((plugin) => plugin.contributes.providers),
 		discover: (provider, folders) =>
 			plugins.discover(provider, folders, machines.hostAt(folders.cwd)),
 	});
 	const updates = createUpdates({
-		automatic: () =>
-			coreSettings["updates.automatic"].parse(
-				settings.current().values["updates.automatic"],
-			),
+		automatic: () => settings.get("updates.automatic"),
 		check: checkForUpdate,
 		install: installUpdate,
 	});
@@ -1169,19 +1180,15 @@ export const startCore = ({
 		projects: () => projects.list(),
 		states: states.states,
 		details: states.details,
-		on: () => settings.current().values["notifications.enabled"],
-		enabled: (event, project) =>
-			readNotifyOverrides(connectors.projectConfig(project).config)[event] ??
-			settings.current().values[`notifications.${event}`],
-		sound: (event) => {
-			const { values } = settings.current();
-			return {
-				sound: values[`notifications.${event}Sound`],
-				volume: values["notifications.volume"],
-			};
-		},
+		on: () => settings.get("notifications.enabled"),
+		enabled: (event, id) =>
+			settings.get(`notifications.${event}`, { worktree: id }),
+		sound: (event, id) => ({
+			sound: settings.get(`notifications.${event}Sound`, { worktree: id }),
+			volume: settings.get("notifications.volume"),
+		}),
 		show: (notification) =>
-			notify(notification, settings.current().values["notifications.flash"]),
+			notify(notification, settings.get("notifications.flash")),
 		// Notifications show only after a state changes, and the snooze only
 		// changes at a client's request, once `server` exists.
 		shown: (sound) => server.emit("notifications.shown", sound),

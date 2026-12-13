@@ -1,10 +1,7 @@
 import type { ProjectConnectorConfig } from "@yaa/contracts/connectors";
 import { errorMessage } from "@yaa/contracts/errors";
-import type { GenerateTask } from "@yaa/contracts/generate-override";
-import type { NotificationEvent } from "@yaa/contracts/notifications";
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type { Project } from "@yaa/contracts/projects";
-import type { ModelChoice } from "@yaa/contracts/settings";
 import type { MergeMethod } from "@yaa/contracts/source-control";
 import { SvelteMap } from "svelte/reactivity";
 import type { CoreClient } from "../core-connection.ts";
@@ -138,17 +135,6 @@ export const createProjectConnectors = ({
 		// The agent the project's new chats start with; undefined asks.
 		setDefaultAgent: (id: string, provider: string | undefined) =>
 			change(id, { kind: "defaultAgent", provider }),
-		// Turns an event's notifications on or off for the project; undefined
-		// leaves it to the app's setting.
-		setNotify: (
-			id: string,
-			event: NotificationEvent,
-			on: boolean | undefined,
-		) => change(id, { kind: "notify", event, on }),
-		setModel: (id: string, task: GenerateTask, model: ModelChoice | null) =>
-			change(id, { kind: "model", task, model }),
-		setPrompt: (id: string, task: GenerateTask, text: string) =>
-			change(id, { kind: "prompt", task, text }),
 	};
 };
 

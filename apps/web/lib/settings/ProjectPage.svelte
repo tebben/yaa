@@ -1,8 +1,6 @@
 <script lang="ts">
-import type { GenerateTask } from "@yaa/contracts/generate-override";
 import { mergeMethod } from "@yaa/contracts/source-control";
-import { type Option, Select, TextField } from "@yaa/ui";
-import type { Snippet } from "svelte";
+import { type Option, Select, Switch, TextField } from "@yaa/ui";
 import {
 	MERGE_METHOD_LABELS,
 	readChoices,
@@ -10,42 +8,34 @@ import {
 } from "../overview/connector-choices.ts";
 import type { ProjectConnectors } from "../overview/index.ts";
 import type { AgentsController } from "./agents.svelte.ts";
-import type { GeneratedDefault } from "./generated-defaults.ts";
-import ProjectBranchNaming from "./ProjectBranchNaming.svelte";
-import ProjectDefaultAgent from "./ProjectDefaultAgent.svelte";
-import ProjectIssueDrafting from "./ProjectIssueDrafting.svelte";
-import ProjectNotifications from "./ProjectNotifications.svelte";
-import type { SettingsValues } from "./settings.svelte.ts";
+import ProjectRow from "./ProjectRow.svelte";
+import SettingsGroup from "./SettingsGroup.svelte";
 
-// What one project chooses for itself: the agent its new chats start with,
-// where its issues are, how its
-// pull or merge requests are merged and against which branch, whether
-// worktrees from issues auto-generate branch names, how New issue drafts
-// (docs/spec/04-connectors.md), and which events notify.
+// What only a project chooses: the agent its new chats start with, where
+// its issues are, how its requests are merged and against which branch,
+// and whether worktrees from issues name their branch
+// (docs/spec/04-connectors.md, docs/spec/05-agents-chat.md).
 let {
 	project,
 	connectors,
 	agents,
-	defaults,
-	values,
 }: {
 	project: string;
 	connectors: ProjectConnectors;
 	agents: AgentsController;
-	defaults: Record<GenerateTask, GeneratedDefault>;
-	// The app's settings, which a project's choices stand in for.
-	values: SettingsValues | undefined;
 } = $props();
 
 const config = $derived(connectors.config(project));
 const choices = $derived(config && readChoices(config));
-// What the chosen tracker asks of the project, and what the project has said.
 const tracker = $derived(connectors.trackerOf(project));
-const fields = $derived(tracker?.projectFields ?? []);
 const fieldValues = $derived(
 	tracker && config ? readFields(config, tracker) : {},
 );
 const defaultBranch = $derived(connectors.defaultBranch(project) ?? "");
+const agentOptions = $derived<Option[]>([
+	{ value: "", label: "Ask each time" },
+	...agents.listed.map(({ id, title }) => ({ value: id, label: title })),
+]);
 const trackers = $derived<Option[]>([
 	{ value: "", label: "None" },
 	...connectors
@@ -65,124 +55,116 @@ const targets = $derived<Option[]>([
 ]);
 </script>
 
-{#snippet row(title: string, description: string, control: Snippet)}
-	<div class="yaa-row flex items-center gap-3 px-3 py-2.5">
-		<div class="min-w-0 flex-1">
-			<p class="text-text">{title}</p>
-			<p class="text-sm text-text-muted">{description}</p>
-		</div>
-		<div class="shrink-0" data-nav-primary>{@render control()}</div>
-	</div>
-{/snippet}
-
 {#if choices}
-	<ProjectDefaultAgent
-		{project}
-		{connectors}
-		{agents}
-		chosen={choices.defaultAgent}
-	/>
-	<section class="flex flex-col gap-2">
-		<h2 class="px-3 font-medium text-text">Issues</h2>
-		<div class="divide-y divide-border rounded-panel bg-menu">
-			{#snippet trackerControl()}
-				<div class="w-field">
-					<Select
-						label="Issue tracker"
-						value={choices.tracker ?? ""}
-						options={trackers}
-						onchange={(value) =>
-							connectors.setTracker(project, value === "" ? null : value)}
-					/>
-				</div>
-			{/snippet}
-			{@render row(
-				"Issue tracker",
-				"Where the project's issues are. Its panel joins the overview.",
-				trackerControl,
-			)}
-			{#if tracker}
-				{#each fields as field (field.key)}
-					{#snippet fieldControl()}
-						<div class="w-field">
-							<TextField
-								aria-label={field.label}
-								placeholder={field.placeholder}
-								value={fieldValues[field.key] ?? ""}
-								onchange={(event) =>
-									connectors.setField(
-										project,
-										tracker.id,
-										field.key,
-										event.currentTarget.value,
-									)}
-							/>
-						</div>
-					{/snippet}
-					{@render row(field.label, field.description, fieldControl)}
-				{/each}
-			{/if}
-			<ProjectIssueDrafting
-				{project}
-				{connectors}
-				{agents}
-				drafting={choices.issueDrafting}
-				defaults={defaults.issue}
+	<SettingsGroup title="Agents">
+		<ProjectRow
+			title="Default agent"
+			description="New chat starts with it when it is ready. New chat with… still asks."
+		>
+			<div class="w-field">
+				<Select
+					label="Default agent"
+					value={choices.defaultAgent ?? ""}
+					options={agentOptions}
+					onchange={(value) =>
+						connectors.setDefaultAgent(
+							project,
+							value === "" ? undefined : value,
+						)}
+				/>
+			</div>
+		</ProjectRow>
+	</SettingsGroup>
+	<SettingsGroup title="Issues">
+		<ProjectRow
+			title="Issue tracker"
+			description="Where the project's issues are. Its panel joins the overview."
+		>
+			<div class="w-field">
+				<Select
+					label="Issue tracker"
+					value={choices.tracker ?? ""}
+					options={trackers}
+					onchange={(value) =>
+						connectors.setTracker(project, value === "" ? null : value)}
+				/>
+			</div>
+		</ProjectRow>
+		{#if tracker}
+			{#each tracker.projectFields ?? [] as field (field.key)}
+				<ProjectRow title={field.label} description={field.description}>
+					<div class="w-field">
+						<TextField
+							aria-label={field.label}
+							placeholder={field.placeholder}
+							value={fieldValues[field.key] ?? ""}
+							onchange={(event) =>
+								connectors.setField(
+									project,
+									tracker.id,
+									field.key,
+									event.currentTarget.value,
+								)}
+						/>
+					</div>
+				</ProjectRow>
+			{/each}
+		{/if}
+		<ProjectRow
+			title="Use issue templates"
+			description="Draft with AI follows the repository's issue templates, from .github/ISSUE_TEMPLATE or .gitlab/issue_templates."
+		>
+			<Switch
+				checked={choices.issueDrafting.templates}
+				label="Use issue templates"
+				onchange={(enabled) => connectors.setIssueTemplates(project, enabled)}
 			/>
-		</div>
-	</section>
-	<section class="flex flex-col gap-2">
-		<h2 class="px-3 font-medium text-text">Requests</h2>
-		<div class="divide-y divide-border rounded-panel bg-menu">
-			{#snippet method()}
-				<div class="w-field">
-					<Select
-						label="Merge method"
-						value={choices.method}
-						options={methods}
-						onchange={(value) => {
-							const chosen = mergeMethod.safeParse(value);
-							if (chosen.success) connectors.setMethod(project, chosen.data);
-						}}
-					/>
-				</div>
-			{/snippet}
-			{#snippet target()}
-				<div class="w-field">
-					<Select
-						label="Target branch"
-						value={choices.target ?? ""}
-						options={targets}
-						onchange={(value) =>
-							connectors.setTarget(project, value === "" ? undefined : value)}
-					/>
-				</div>
-			{/snippet}
-			{@render row(
-				"Merge method",
-				"How a pull or merge request is merged.",
-				method,
-			)}
-			{@render row(
-				"Target branch",
-				"The branch new requests are opened against.",
-				target,
-			)}
-		</div>
-	</section>
-	<ProjectBranchNaming
-		{project}
-		{connectors}
-		{agents}
-		branchName={choices.branchName}
-		defaults={defaults.branchName}
-	/>
-	<ProjectNotifications
-		{project}
-		{connectors}
-		chosen={choices.notify}
-		{values}
-	/>
+		</ProjectRow>
+	</SettingsGroup>
+	<SettingsGroup title="Requests">
+		<ProjectRow
+			title="Merge method"
+			description="How a pull or merge request is merged."
+		>
+			<div class="w-field">
+				<Select
+					label="Merge method"
+					value={choices.method}
+					options={methods}
+					onchange={(value) => {
+						const chosen = mergeMethod.safeParse(value);
+						if (chosen.success) connectors.setMethod(project, chosen.data);
+					}}
+				/>
+			</div>
+		</ProjectRow>
+		<ProjectRow
+			title="Target branch"
+			description="The branch new requests are opened against."
+		>
+			<div class="w-field">
+				<Select
+					label="Target branch"
+					value={choices.target ?? ""}
+					options={targets}
+					onchange={(value) =>
+						connectors.setTarget(project, value === "" ? undefined : value)}
+				/>
+			</div>
+		</ProjectRow>
+	</SettingsGroup>
+	<SettingsGroup title="Branch names">
+		<ProjectRow
+			title="Name branches from issues"
+			description="A worktree started from an issue gets a branch name from the model under Generated text."
+		>
+			<Switch
+				checked={choices.branchName.auto}
+				label="Name branches from issues"
+				onchange={(enabled) => connectors.setBranchAuto(project, enabled)}
+			/>
+		</ProjectRow>
+	</SettingsGroup>
 {:else}
-	<p class="text-text-muted">Reading the project's settings…</p>
+	<p class="px-3 pt-3 text-text-muted">Reading the project's settings…</p>
 {/if}

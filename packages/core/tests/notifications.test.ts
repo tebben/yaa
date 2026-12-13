@@ -129,7 +129,7 @@ describe("the notifier", () => {
 	});
 
 	const setup = (
-		off: { event: string; project: string }[] = [],
+		off: { event: string; worktree: string }[] = [],
 		initial: Record<string, WorktreeState> = {},
 	) => {
 		let states: Partial<Record<string, WorktreeState>> = initial;
@@ -144,7 +144,7 @@ describe("the notifier", () => {
 			details: () => ({}),
 			on: () => on,
 			enabled: (event, id) =>
-				!off.some((one) => one.event === event && one.project === id),
+				!off.some((one) => one.event === event && one.worktree === id),
 			sound: () => ({ sound: "pop", volume: 50 }),
 			show,
 			shown,
@@ -181,10 +181,13 @@ describe("the notifier", () => {
 		expect(shown).toHaveBeenCalledExactlyOnceWith({ sound: "pop", volume: 50 });
 	});
 
-	it("leaves out states at the start, archived worktrees and events a project turned off", () => {
-		const { notifier, set, show } = setup([{ event: "error", project: "p" }], {
-			w1: "attention",
-		});
+	it("leaves out states at the start, archived worktrees and events the settings turned off", () => {
+		const { notifier, set, show } = setup(
+			[{ event: "error", worktree: "w1" }],
+			{
+				w1: "attention",
+			},
+		);
 		notifier.focus(false);
 		notifier.update();
 		set({ w1: "error", w2: "attention" });

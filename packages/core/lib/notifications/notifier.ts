@@ -32,10 +32,10 @@ type NotifierOptions = {
 	details(): Partial<Record<string, StateDetail>>;
 	// Whether anything notifies, and the badge counts.
 	on(): boolean;
-	// Whether the event notifies in the project: the project's own choice,
-	// or the app's setting.
-	enabled(event: NotificationEvent, project: string): boolean;
-	sound(event: NotificationEvent): NotificationSoundChoice;
+	// Whether the event notifies for the worktree, and its sound, as the
+	// settings in use there say.
+	enabled(event: NotificationEvent, worktree: string): boolean;
+	sound(event: NotificationEvent, worktree: string): NotificationSoundChoice;
 	// Has main show it, replacing the worktree's last.
 	show(notification: Notification): void;
 	// Tells the window, which plays the sound.
@@ -91,12 +91,12 @@ export const createNotifier = ({
 		if (focused || snoozed !== null || !on()) return;
 		const found = place(worktree);
 		if (found === undefined || found.worktree.archived) return;
-		if (!enabled(event, found.project.id)) return;
+		if (!enabled(event, worktree)) return;
 		show({
 			worktree,
 			...notice({ project: found.project.name, branch: found.worktree.branch }),
 		});
-		shown(sound(event));
+		shown(sound(event, worktree));
 	};
 
 	const updateBadge = (all: Partial<Record<string, WorktreeState>>) => {

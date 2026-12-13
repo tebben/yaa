@@ -3,7 +3,13 @@ import {
 	pluginManifest,
 	pluginSettingDefinitions,
 } from "../plugin-manifest.ts";
-import { coreSettings, settingSpec, settingSpecs } from "../settings.ts";
+import {
+	coreSettings,
+	originAt,
+	settingSpec,
+	settingSpecs,
+	valuesAt,
+} from "../settings.ts";
 
 const withSettings = (settings: Record<string, unknown>) => ({
 	id: "editor",
@@ -88,5 +94,36 @@ describe("plugin settings", () => {
 	it("gives Ctrl B to the app while the editor has focus", () => {
 		const spec = settingSpecs.get(coreSettings["keyboard.editorAppKeys"]);
 		expect(spec?.default).toContain("ctrl+b");
+	});
+});
+
+describe("settings in layers", () => {
+	const state = {
+		values: { "a.one": 1, "a.two": 2, "a.three": 3 },
+		set: ["a.two"],
+		projects: { p: { values: { "a.two": 20, "a.three": 30 }, problems: [] } },
+		worktrees: { w: { values: { "a.three": 300 }, problems: [] } },
+	};
+
+	it("takes the worktree's over the project's over settings.json's", () => {
+		expect(valuesAt(state, { project: "p", worktree: "w" })).toEqual({
+			"a.one": 1,
+			"a.two": 20,
+			"a.three": 300,
+		});
+		expect(valuesAt(state, { project: "p" })).toEqual({
+			"a.one": 1,
+			"a.two": 20,
+			"a.three": 30,
+		});
+		expect(valuesAt(state, {})).toEqual(state.values);
+	});
+
+	it("says where each value comes from", () => {
+		const at = { project: "p", worktree: "w" };
+		expect(originAt(state, "a.one", at)).toBe("default");
+		expect(originAt(state, "a.two", at)).toBe("project");
+		expect(originAt(state, "a.three", at)).toBe("worktree");
+		expect(originAt(state, "a.two", {})).toBe("app");
 	});
 });

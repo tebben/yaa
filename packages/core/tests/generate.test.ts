@@ -148,7 +148,7 @@ describe("createGeneratedText", () => {
 			projectPath: () => dir,
 			git: createGitService({ machineAt: () => localMachine }),
 			files: createWorktreeFiles(() => localMachine.files),
-		}).commitMessage(dir, hint);
+		}).commitMessage("w", dir, hint);
 		return prompt;
 	};
 
@@ -198,23 +198,23 @@ describe("createGeneratedText", () => {
 			git: createGitService({ machineAt: () => localMachine }),
 			files: createWorktreeFiles(() => localMachine.files),
 		});
-		expect(await text.changeRequest(dir, "main", "")).toEqual({
+		expect(await text.changeRequest("w", dir, "main", "")).toEqual({
 			title: "Title",
 			description: "Body",
 		});
 		expect(prompt).toContain("feature commit");
 		expect(prompt).not.toContain("base commit");
 		expect(prompt).toContain("+changed");
-		await expect(text.changeRequest(dir, "nowhere", "")).rejects.toThrow(
+		await expect(text.changeRequest("w", dir, "nowhere", "")).rejects.toThrow(
 			"does not exist",
 		);
 		git("checkout", "-q", "main");
-		await expect(text.changeRequest(dir, "main", "")).rejects.toThrow(
+		await expect(text.changeRequest("w", dir, "main", "")).rejects.toThrow(
 			"no commits",
 		);
 	});
 
-	it("generates a branch name only when enabled on the project, using project overrides over global defaults", async () => {
+	it("generates a branch name only when enabled on the project, by the settings in use at the project", async () => {
 		const issue = {
 			key: "157",
 			title: "Resize menu",
@@ -284,18 +284,20 @@ describe("createGeneratedText", () => {
 		expect(usedPrompt).toContain("Key: 157");
 
 		const withOverrides = createGeneratedText({
-			settings: () => ({
-				"generate.branchModel": { provider: "fake", model: "global" },
-				"generate.branchPrompt": "Global prompt",
-			}),
+			settings: ({ project }) =>
+				project === "p1"
+					? {
+							"generate.branchModel": { provider: "claude", model: "haiku" },
+							"generate.branchPrompt": "Project prompt",
+						}
+					: {
+							"generate.branchModel": { provider: "fake", model: "global" },
+							"generate.branchPrompt": "Global prompt",
+						},
 			projectConfig: () => ({
 				sourceControl: null,
 				issueTracker: null,
-				config: {
-					"branchName.auto": true,
-					"branchName.model": { provider: "claude", model: "haiku" },
-					"branchName.prompt": "Project prompt",
-				},
+				config: { "branchName.auto": true },
 			}),
 			complete: async (choice, prompt) => {
 				usedModel = choice;
@@ -321,12 +323,16 @@ describe("createGeneratedText", () => {
 			labels: ["bug", "ui"],
 			similar: [],
 		};
-		const drafted = (config: Record<string, unknown>) => {
+		const drafted = (
+			config: Record<string, unknown>,
+			project: Record<string, unknown> = {},
+		) => {
 			const asked: { model?: unknown; prompt: string } = { prompt: "" };
 			const text = createGeneratedText({
-				settings: () => ({
+				settings: (at) => ({
 					"generate.issueModel": { provider: "fake", model: "global" },
 					"generate.issuePrompt": "Global prompt",
+					...(at.project === "p1" ? project : {}),
 				}),
 				projectConfig: () => ({
 					sourceControl: null,
@@ -362,11 +368,13 @@ describe("createGeneratedText", () => {
 		it("takes the project's model and prompt, and leaves templates out when it says so", async () => {
 			mkdirSync(join(dir, ".github/ISSUE_TEMPLATE"), { recursive: true });
 			write(".github/ISSUE_TEMPLATE/bug.md", "## Steps\n");
-			const { asked, draft } = drafted({
-				"issue.model": { provider: "claude", model: "haiku" },
-				"issue.prompt": "Project prompt",
-				"issue.templates": false,
-			});
+			const { asked, draft } = drafted(
+				{ "issue.templates": false },
+				{
+					"generate.issueModel": { provider: "claude", model: "haiku" },
+					"generate.issuePrompt": "Project prompt",
+				},
+			);
 			await draft;
 			expect(asked.model).toEqual({ provider: "claude", model: "haiku" });
 			expect(asked.prompt).toContain("Project prompt");

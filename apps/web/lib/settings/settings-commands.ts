@@ -16,6 +16,9 @@ type SettingsCommandsOptions = {
 	pick(source: PaletteSource): void;
 };
 
+// While the settings screen has the focus and no text field does.
+const SCREEN = "section.id == settings && focus.region == dock && !inputFocus";
+
 // Opening and closing the settings section, where one key does both: each
 // command holds only in its state. And picking a theme.
 export const settingsCommands = ({
@@ -48,6 +51,34 @@ export const settingsCommands = ({
 		when: "section.id == settings && focus.region == dock && !inputFocus",
 		enabled: canFocusMenu,
 		run: focusMenu,
+	},
+	// The settings screen's scope, while it has focus; a scope's key again
+	// opens the list to pick another project or worktree.
+	...(["app", "project", "worktree"] as const).map(
+		(scope): Command => ({
+			id: `settings.scope.${scope}`,
+			title: `Settings for the ${scope === "app" ? "whole app" : scope}`,
+			category: "Preferences",
+			when: SCREEN,
+			run: () => settings.selectScope(scope),
+		}),
+	),
+	{
+		id: "settings.onlySetHere",
+		title: "Show only what the settings scope sets",
+		category: "Preferences",
+		when: SCREEN,
+		run: () => {
+			settings.onlySetHere = !settings.onlySetHere;
+		},
+	},
+	{
+		id: "settings.reset",
+		title: "Reset the setting to the layer below",
+		category: "Preferences",
+		when: SCREEN,
+		enabled: () => settings.selectedSetting !== undefined,
+		run: () => settings.resetSelected(),
 	},
 	{
 		id: "theme.select",
