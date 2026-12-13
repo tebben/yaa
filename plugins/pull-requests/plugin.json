@@ -90,6 +90,12 @@
 				"panel": "pull-requests.request"
 			},
 			{
+				"id": "pull-requests.list.runWorkflow",
+				"title": "Run a workflow on the request",
+				"category": "Project",
+				"panel": "pull-requests"
+			},
+			{
 				"id": "pull-requests.list.refresh",
 				"title": "Refresh the pull or merge requests",
 				"category": "Project",
@@ -144,6 +150,14 @@
 				"key": "r",
 				"command": "pull-requests.list.refresh",
 				"when": "!inputFocus"
+			}
+		],
+		"menus": [
+			{
+				"menu": "pull-requests.row",
+				"command": "pull-requests.list.runWorkflow",
+				"title": "Run a workflow\u2026",
+				"group": "open"
 			}
 		]
 	}

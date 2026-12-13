@@ -103,6 +103,29 @@ export const createProjectRequests = (panel: ProjectPanelContext) => {
 				: rows.find(({ request }) => String(request.number) === numberText);
 		if (row !== undefined) review(row);
 	});
+	// The row a context menu opened on, which its commands act on.
+	let menuNumber: number | undefined;
+	const rowMenu = panel.contextMenu("pull-requests.row", {
+		open(event) {
+			const text =
+				event.target instanceof Element
+					? event.target.closest<HTMLElement>("[data-request-number]")?.dataset[
+							"requestNumber"
+						]
+					: undefined;
+			menuNumber = text === undefined ? undefined : Number(text);
+		},
+		close() {
+			menuNumber = undefined;
+		},
+	});
+	panel.commands.register("pull-requests.list.runWorkflow", () => {
+		if (menuNumber === undefined) return;
+		panel.workflows.start(panel.project.id, {
+			kind: "change",
+			number: menuNumber,
+		});
+	});
 	panel.commands.register("pull-requests.list.refresh", () => {
 		watching.refresh().catch((reason: unknown) => {
 			problem = reason instanceof Error ? reason.message : String(reason);
@@ -141,6 +164,8 @@ export const createProjectRequests = (panel: ProjectPanelContext) => {
 			);
 		},
 		count,
+		// A row's context menu: Run a workflow….
+		rowMenu,
 		act: (row: Row) => open(row),
 		review,
 		signIn: () => panel.openSettings("connectors"),

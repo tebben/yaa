@@ -1,6 +1,7 @@
 import {
-	STEP_PORTS,
+	innerStarts,
 	stepEdges,
+	stepPorts,
 	type WorkflowDefinition,
 	type WorkflowStep,
 	workflowDefinition,
@@ -11,11 +12,22 @@ import { unfilled } from "./trigger-match.ts";
 
 export type WorkflowProblem = { step: string | null; message: string };
 
-// Where the step leads: its ports, and a repeat's body.
+// Where the step leads: its ports, a loop's body and a parallel step's
+// branches.
 const successors = (step: WorkflowStep) => [
 	...stepEdges(step).map(([, target]) => target),
-	...(step.type === "repeat" ? [step.with.body] : []),
+	...innerStarts(step),
 ];
+
+// Steps that change the worktree or talk to an agent: running them again by
+// themselves could do the work twice.
+const NO_RETRY = new Set<WorkflowStep["type"]>([
+	"agent.prompt",
+	"agent.review",
+	"git",
+	"change.create",
+	"change.waitChecks",
+]);
 
 // What each step type hands to later steps, for paths `steps.<id>.<name>`;
 // null where any name may follow, such as a shell step's parsed JSON.
@@ -36,11 +48,26 @@ const outputsOf = (step: WorkflowStep): readonly string[] | null => {
 		case "change.waitChecks":
 			return ["passed", "failed", "log"];
 		case "ask":
-			return step.with.fields.map(({ id }) => id);
+			return ["timedOut", ...step.with.fields.map(({ id }) => id)];
 		case "approve":
-			return ["approved", "note", ...step.with.fields.map(({ id }) => id)];
+			return [
+				"approved",
+				"note",
+				"timedOut",
+				...step.with.fields.map(({ id }) => id),
+			];
 		case "repeat":
 			return ["rounds"];
+		case "forEach":
+			return ["count"];
+		case "parallel":
+			return ["branches"];
+		case "switch":
+			return ["value"];
+		case "wait":
+			return ["event"];
+		case "http":
+			return ["status", "ok", "body"];
 		case "issue.read":
 			return [
 				"key",
@@ -111,12 +138,21 @@ const templatesOf = (step: WorkflowStep): string[] => {
 			return [step.with.title, step.with.body];
 		case "workflow.run":
 			return Object.values(step.with.inputs);
+		case "http":
+			return [
+				step.with.url,
+				...Object.values(step.with.headers),
+				...(step.with.body === undefined ? [] : [step.with.body]),
+			];
+		case "switch":
+			return [step.with.value];
 		default:
 			return [];
 	}
 };
 
-const ROOTS = ["inputs", "steps", "run", "worktree", "trigger"];
+const ROOTS = ["inputs", "steps", "run", "worktree", "trigger", "loops"];
+const LOOP_FIELDS = { repeat: ["round"], forEach: ["item", "index", "round"] };
 
 const pathProblem = (
 	definition: WorkflowDefinition,
@@ -131,6 +167,16 @@ const pathProblem = (
 			return `${path} reads an input the workflow does not declare`;
 		}
 	}
+	if (root === "loops") {
+		const step = name === undefined ? undefined : definition.steps[name];
+		if (step?.type !== "repeat" && step?.type !== "forEach") {
+			return `${path} reads a loop that is not a repeat or forEach step`;
+		}
+		const fields = LOOP_FIELDS[step.type];
+		if (field !== undefined && !fields.includes(field)) {
+			return `${path}: loop ${name} has no ${field} (it has ${fields.join(", ")})`;
+		}
+	}
 	if (root === "steps") {
 		const step = name === undefined ? undefined : definition.steps[name];
 		if (step === undefined) return `${path} reads a step that is not there`;
@@ -142,13 +188,55 @@ const pathProblem = (
 	return undefined;
 };
 
+// Settings that parse but do not go together.
+const settingProblems = (step: WorkflowStep): string[] => {
+	const problems: string[] = [];
+	if (step.retry !== undefined && NO_RETRY.has(step.type)) {
+		problems.push(
+			`retries, which ${step.type} steps cannot: run it again from the run page instead`,
+		);
+	}
+	if (step.type === "wait") {
+		const { minutes, event, when } = step.with;
+		if ((minutes === undefined) === (event === undefined)) {
+			problems.push("waits for minutes or for an event: set one of the two");
+		}
+		if (when !== undefined && event === undefined) {
+			problems.push("has a when but waits for no event");
+		}
+	}
+	if (
+		(step.type === "ask" || step.type === "approve") &&
+		step.with.timeout !== undefined &&
+		!stepPorts(step).includes(step.with.timeout.port)
+	) {
+		problems.push(
+			`goes on through ${step.with.timeout.port} on timeout, which is not one of its ports (${stepPorts(step).join(", ")})`,
+		);
+	}
+	if (step.type === "switch") {
+		const { cases } = step.with;
+		if (new Set(cases).size !== cases.length) problems.push("repeats a case");
+		if (cases.includes("default")) {
+			problems.push("names a case default, the port for every other value");
+		}
+	}
+	if (
+		step.type === "parallel" &&
+		new Set(step.with.branches).size !== step.with.branches.length
+	) {
+		problems.push("starts a branch twice");
+	}
+	return problems;
+};
+
 const stepProblems = (
 	definition: WorkflowDefinition,
 	id: string,
 	step: WorkflowStep,
 ): string[] => {
-	const problems: string[] = [];
-	const ports = STEP_PORTS[step.type];
+	const problems: string[] = [...settingProblems(step)];
+	const ports = stepPorts(step);
 	if (typeof step.next === "object") {
 		for (const port of Object.keys(step.next)) {
 			if (!ports.includes(port)) {
@@ -200,6 +288,13 @@ const stepProblems = (
 		}),
 		...(step.type === "if" ? conditionPaths(step.with.condition) : []),
 		...(step.type === "repeat" ? conditionPaths(step.with.until) : []),
+		...(step.type === "forEach" ? [step.with.items] : []),
+		// A wait's condition reads the event besides the run.
+		...(step.type === "wait" && step.with.when !== undefined
+			? conditionPaths(step.with.when).filter(
+					(path) => path !== "event" && !path.startsWith("event."),
+				)
+			: []),
 	];
 	for (const path of paths) {
 		const problem = pathProblem(definition, path);

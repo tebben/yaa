@@ -6,11 +6,13 @@ import {
 import type { RunEvent } from "@yaa/contracts/workflow-run";
 import {
 	advance,
+	answerProblems,
 	checkDefinition,
 	holds,
 	reduceRun,
 	render,
 	replayRun,
+	retriesOf,
 	runView,
 	TEMPLATES,
 	worktreeRunState,
@@ -192,6 +194,51 @@ describe("validation", () => {
 		expect(messages).toMatch(/uses agent nobody/);
 	});
 
+	it("checks the flow steps' settings, retries and timeouts", () => {
+		const { problems } = checkDefinition({
+			id: "flow",
+			name: "Flow",
+			start: "pick",
+			steps: {
+				pick: {
+					type: "switch",
+					with: { value: "x", cases: ["a", "a", "default"] },
+					next: { a: "hold", b: "each" },
+				},
+				hold: { type: "wait", with: { when: { path: "x", op: "truthy" } } },
+				each: {
+					type: "forEach",
+					with: { items: "steps.nothing", body: "say", limit: 3 },
+				},
+				say: {
+					type: "notify",
+					with: { title: "{{ loops.each.item }} {{ loops.each.size }}" },
+					retry: { attempts: 2 },
+				},
+				work: {
+					type: "agent.prompt",
+					with: { agent: "agent", prompt: "hi" },
+					retry: { attempts: 2 },
+				},
+				ask: {
+					type: "ask",
+					with: { title: "?", timeout: { minutes: 5, port: "later" } },
+				},
+			},
+		});
+		const messages = problems.map(({ message }) => message).join("\n");
+		expect(messages).toMatch(/Step pick repeats a case/);
+		expect(messages).toMatch(/Step pick names a case default/);
+		expect(messages).toMatch(/switch has no port b/);
+		expect(messages).toMatch(/Step hold waits for minutes or for an event/);
+		expect(messages).toMatch(/Step hold has a when but waits for no event/);
+		expect(messages).toMatch(/steps.nothing reads a step that is not there/);
+		expect(messages).toMatch(/loop each has no size/);
+		expect(messages).not.toMatch(/loops.each.item/);
+		expect(messages).toMatch(/Step work retries, which agent.prompt/);
+		expect(messages).toMatch(/goes on through later on timeout/);
+	});
+
 	it("names the step of a setting that does not parse", () => {
 		const { definition, problems } = checkDefinition({
 			id: "x",
@@ -318,6 +365,48 @@ describe("running", () => {
 		});
 		expect(cancelled.timeline.at(-1)?.state).toBe("cancelled");
 		expect(cancelled.endedAt).toBe(9);
+	});
+});
+
+describe("retries and answers", () => {
+	it("counts a step's retries since it last started fresh", () => {
+		const log = (events: RunEvent[]) =>
+			events.map((event, at) => ({ at, event }));
+		const retrying: RunEvent = {
+			type: "step.waiting",
+			step: "check",
+			reason: "retry",
+			until: 9,
+		};
+		const again: RunEvent = { type: "step.started", step: "check" };
+		expect(retriesOf(log([again, retrying, again, retrying]), "check")).toBe(2);
+		expect(
+			retriesOf(
+				log([
+					retrying,
+					again,
+					{ type: "step.failed", step: "check", reason: "no" },
+					again,
+				]),
+				"check",
+			),
+		).toBe(0);
+	});
+
+	it("refuses numbers, dates and choices that are not", () => {
+		const fields = [
+			{ id: "n", type: "number" as const, label: "N" },
+			{ id: "d", type: "date" as const, label: "D" },
+			{ id: "w", type: "worktree" as const, label: "W", options: ["main"] },
+		];
+		expect(answerProblems(fields, { n: "1.5", d: "2026-02-03" })).toEqual([]);
+		expect(
+			answerProblems(fields, { n: "x", d: "2026-2-3", w: "other" }),
+		).toEqual([
+			"N must be a number",
+			"D must be a date as YYYY-MM-DD",
+			"W must be one of main",
+		]);
 	});
 });
 

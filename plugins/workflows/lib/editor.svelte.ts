@@ -14,12 +14,14 @@ import {
 	connect,
 	type GraphChange,
 	graphChange,
+	hasInside,
 	outline,
 	type Port,
 	placeStep,
 	portsOf,
 	removeStep,
 	renameStep,
+	setInside,
 	tidy,
 } from "../editing.ts";
 import { STEP_KINDS, STEP_TYPES } from "../step-kinds.ts";
@@ -207,29 +209,11 @@ export const createEditor = (host: EditorHost, first: WorkflowEntry) => {
 			accept: ({ id }) => {
 				edit((one) =>
 					from.port === "body"
-						? setBody(one, from.step, id)
+						? setInside(one, from.step, id)
 						: connect(one, from, id === "" ? null : id),
 				);
 			},
 		});
-	};
-
-	const setBody = (
-		definition: WorkflowDefinition,
-		id: string,
-		body: string,
-	) => {
-		const step = definition.steps[id];
-		if (step?.type !== "repeat" || body === "") {
-			throw new Error("A repeat's body has to start somewhere");
-		}
-		return {
-			...definition,
-			steps: {
-				...definition.steps,
-				[id]: { ...step, with: { ...step.with, body } },
-			},
-		};
 	};
 
 	// Connects a port of the selected step, picked when it has more than one,
@@ -243,7 +227,7 @@ export const createEditor = (host: EditorHost, first: WorkflowEntry) => {
 		}
 		const ports = [
 			...portsOf(step).map(({ port }) => port),
-			...(step.type === "repeat" ? ["body"] : []),
+			...(hasInside(step.type) ? ["body"] : []),
 		];
 		if (ports.length === 1) {
 			pickTarget({ step: id, port: ports[0] ?? "next" });
@@ -543,7 +527,7 @@ export const createEditor = (host: EditorHost, first: WorkflowEntry) => {
 		connect(from: Port, to: string) {
 			edit((definition) =>
 				from.port === "body"
-					? setBody(definition, from.step, to)
+					? setInside(definition, from.step, to)
 					: connect(definition, from, to === "" ? null : to),
 			);
 		},

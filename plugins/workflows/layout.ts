@@ -1,5 +1,6 @@
 import { Graph, layout } from "@dagrejs/dagre";
 import {
+	innerStarts,
 	type StepPosition,
 	stepEdges,
 	type WorkflowDefinition,
@@ -13,8 +14,9 @@ import {
 export const NODE_WIDTH = 240;
 export const NODE_HEIGHT = 56;
 
-// A line on the canvas: a port to its step, a repeat into its body, or the
-// end of a body back to its repeat for the next round.
+// A line on the canvas: a port to its step, a loop into its body or a
+// parallel step into a branch, or the end of a body back to its loop for the
+// next round.
 export type CanvasEdge = {
 	id: string;
 	from: string;
@@ -23,10 +25,10 @@ export type CanvasEdge = {
 	kind: "port" | "body" | "again";
 };
 
-// The steps a repeat's body runs through, and the ones it ends at.
-const bodyEnds = (definition: WorkflowDefinition, repeat: string) => {
-	const step = definition.steps[repeat];
-	if (step?.type !== "repeat") return [];
+// The steps a loop's body runs through, and the ones it ends at.
+const bodyEnds = (definition: WorkflowDefinition, loop: string) => {
+	const step = definition.steps[loop];
+	if (step?.type !== "repeat" && step?.type !== "forEach") return [];
 	const ends: string[] = [];
 	const seen = new Set<string>();
 	const queue = [step.with.body];
@@ -55,24 +57,22 @@ export const canvasEdges = (definition: WorkflowDefinition): CanvasEdge[] =>
 					port,
 					kind: "port" as const,
 				})),
-			...(step.type === "repeat" && known(step.with.body)
-				? [
-						{
-							id: `${id}:body`,
-							from: id,
-							to: step.with.body,
-							port: "body",
-							kind: "body" as const,
-						},
-						...bodyEnds(definition, id).map((end) => ({
-							id: `${end}:again:${id}`,
-							from: end,
-							to: id,
-							port: "again",
-							kind: "again" as const,
-						})),
-					]
-				: []),
+			...innerStarts(step)
+				.filter(known)
+				.map((to) => ({
+					id: `${id}:body:${to}`,
+					from: id,
+					to,
+					port: "body",
+					kind: "body" as const,
+				})),
+			...bodyEnds(definition, id).map((end) => ({
+				id: `${end}:again:${id}`,
+				from: end,
+				to: id,
+				port: "again",
+				kind: "again" as const,
+			})),
 		];
 	});
 
@@ -86,7 +86,7 @@ export const layoutSteps = (
 	for (const id of Object.keys(definition.steps)) {
 		graph.setNode(id, { width: NODE_WIDTH, height: NODE_HEIGHT });
 	}
-	// Back to a repeat is not a rank down, so it does not shape the layout.
+	// Back to a loop is not a rank down, so it does not shape the layout.
 	for (const edge of canvasEdges(definition)) {
 		if (edge.kind !== "again") graph.setEdge(edge.from, edge.to);
 	}

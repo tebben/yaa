@@ -27,8 +27,9 @@ const takes = (input: WorkflowInput, item: WorkflowItem) =>
 
 // The Run workflow picker (docs/spec/10-workflows.md, Starting a run): the
 // workflow, then each of its inputs in turn, in the palette. An item a run
-// starts from fills in the first input of its kind; agent inputs take the
-// workflow's default and a project input the project.
+// starts from fills in the first input of its kind; an agent input offers
+// the workflow's default first, then the other ready agents with its
+// permission mode; a project input takes the project.
 export const createWorkflowStart = ({
 	core,
 	pick,
@@ -142,6 +143,51 @@ export const createWorkflowStart = ({
 		accept: (_, query) => accept(query.trim()),
 	});
 
+	// The workflow's agent first, then the project's other ready agents, with
+	// the same permission mode.
+	const agentSource = (
+		found: Project,
+		input: Extract<WorkflowInput, { type: "agent" }>,
+		accept: (value: InputValue) => void,
+	): PaletteSource => {
+		let ready = $state.raw<readonly string[]>([]);
+		const main = found.worktrees.find(({ index }) => index === 0);
+		if (main !== undefined) {
+			client.request("providers.list", { worktree: main.id }).then(
+				({ providers }) => {
+					ready = providers.flatMap(({ provider, status }) =>
+						status?.state === "ready" && provider !== input.default.provider
+							? [provider]
+							: [],
+					);
+				},
+				(reason: unknown) => report(`Workflows: ${errorMessage(reason)}`),
+			);
+		}
+		const items = () => [
+			{
+				id: "",
+				label: input.default.provider,
+				detail: "The workflow's agent",
+			},
+			...ready.map((provider) => ({ id: provider, label: provider })),
+		];
+		return {
+			label: input.title,
+			placeholder: input.title,
+			items: (query) => fuzzyMatch(query, items(), ({ label }) => label),
+			empty: () => "No agent matches",
+			accept: ({ id }) =>
+				accept({
+					kind: "agent",
+					agent:
+						id === ""
+							? input.default
+							: { provider: id, permissionMode: input.default.permissionMode },
+				}),
+		};
+	};
+
 	// The step that asks for one input, or undefined when it needs none.
 	const ask = (
 		found: Project,
@@ -150,8 +196,9 @@ export const createWorkflowStart = ({
 	): PaletteSource | undefined => {
 		switch (input.type) {
 			case "project":
-			case "agent":
 				return undefined;
+			case "agent":
+				return agentSource(found, input, next);
 			case "issue":
 				return issueSource(found.id, input.title, next);
 			case "change":

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import type { AppEvent } from "@yaa/contracts/app-events";
 import type { CoreEvent } from "@yaa/contracts/core-events";
 import { errorMessage } from "@yaa/contracts/errors";
 import { errorData, type Logger } from "@yaa/contracts/log";
@@ -9,7 +10,7 @@ import {
 	agentChoice,
 	behaviourOf,
 	leanDefinition,
-	STEP_PORTS,
+	stepPorts,
 	type WorkflowDefinition,
 	type WorkflowScope,
 	type WorkflowStep,
@@ -24,23 +25,29 @@ import type {
 	WorkflowEntry,
 	WorkflowRun,
 } from "@yaa/contracts/workflow-run";
+import type { EventBus } from "../events/event-bus.ts";
 import type { MachineFiles } from "../machine/machine.ts";
 import type { WorkflowRunStore } from "../storage/workflow-run-store.ts";
-import { advance } from "./advance.ts";
+import { advance, itemsOf } from "./advance.ts";
 import { createAgentTurns } from "./agent-turns.ts";
+import { answerProblems, timedOutValues } from "./ask-answers.ts";
 import { holds } from "./condition.ts";
 import { type InputSource, inputsFromText } from "./given-inputs.ts";
 import {
+	editedDefinition,
 	isActive,
 	type LoggedRunEvent,
 	type RunCore,
 	reduceRun,
 	replayRun,
+	retriesOf,
+	withStep,
 } from "./run-state.ts";
 import { type RunMeta, runView, worktreeRunState } from "./run-view.ts";
 import { createStepRunners, type StepResult } from "./step-runners.ts";
 import { render } from "./template.ts";
 import { TEMPLATES } from "./templates.ts";
+import { checkDefinition } from "./validate.ts";
 import {
 	keepDraft,
 	PROJECT_WORKFLOWS,
@@ -66,6 +73,14 @@ export type WorkflowsOptions = {
 	historyDays(): number;
 	// How many runs triggers may have going at once in a project.
 	maxTriggeredRuns(): number;
+	// The app's events, for wait steps.
+	events: Pick<EventBus, "subscribe">;
+	// What chats used from `since` up to `until` (to now when null).
+	usage(
+		chats: readonly string[],
+		since: number,
+		until: number | null,
+	): { inputTokens: number; outputTokens: number; agentMs: number };
 	log: Logger;
 	now?: () => number;
 };
@@ -80,7 +95,20 @@ type Entry = {
 
 type Execution = { token: number; abort: AbortController };
 
+// Steps the engine runs itself, which go on after a restart.
+const ENGINE_STEPS = new Set<WorkflowStep["type"]>([
+	"if",
+	"switch",
+	"repeat",
+	"forEach",
+	"parallel",
+	"wait",
+]);
+
 const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
+// The longest a timer may wait; longer waits arm again when it fires.
+const MAX_DELAY = 2_147_483_647;
 
 // Workflow runs (docs/spec/10-workflows.md): the engine that runs each step,
 // appends what happens to the run's log and derives the run from it, so a
@@ -96,6 +124,8 @@ export const createWorkflows = ({
 	listChanged,
 	historyDays,
 	maxTriggeredRuns,
+	events,
+	usage,
 	log,
 	now = Date.now,
 }: WorkflowsOptions) => {
@@ -108,6 +138,13 @@ export const createWorkflows = ({
 	const latest = new Map<string, string>();
 	const turns = createAgentTurns();
 	const runners = createStepRunners(ports, turns);
+	// The timer of each run whose wait ends at a time, with that time.
+	const timers = new Map<
+		string,
+		{ at: number; handle: ReturnType<typeof setTimeout> }
+	>();
+	// Runs whose child runs are being cancelled by the run itself.
+	const halting = new Set<string>();
 	let tokens = 0;
 
 	const projectOf = (id: string): Project => {
@@ -170,13 +207,27 @@ export const createWorkflows = ({
 		);
 	};
 
-	const contextOf = (entry: Entry) => (core: RunCore) => ({
-		inputs: core.values,
-		steps: core.outputs,
-		worktree: worktreeOf(core.worktree),
-		run: { id: entry.meta.id, workflow: entry.meta.definition.name },
-		trigger: core.trigger,
-	});
+	// What templates and conditions read; a loop's body reads its round and,
+	// in a forEach, its item.
+	const contextOf = (entry: Entry) => (core: RunCore) => {
+		const base = {
+			inputs: core.values,
+			steps: core.outputs,
+			worktree: worktreeOf(core.worktree),
+			run: { id: entry.meta.id, workflow: entry.meta.definition.name },
+			trigger: core.trigger,
+		};
+		const loops = Object.fromEntries(
+			core.loops.map(({ step, round }) => {
+				const loop = entry.meta.definition.steps[step];
+				if (loop?.type !== "forEach") return [step, { round }];
+				const index = round - 1;
+				const item = itemsOf(loop.with.items, base)[index];
+				return [step, { round, index, item }];
+			}),
+		);
+		return { ...base, loops };
+	};
 
 	const syncWorktree = (entry: Entry) => {
 		const worktree = entry.core.worktree;
@@ -202,6 +253,16 @@ export const createWorkflows = ({
 			const at = now();
 			store.append(entry.meta.id, entry.events.length, at, event);
 			entry.events.push({ at, event });
+			if (event.type === "run.edited") {
+				entry.meta = {
+					...entry.meta,
+					definition: withStep(
+						entry.meta.definition,
+						event.step,
+						event.definition,
+					),
+				};
+			}
 			entry.core = reduceRun(entry.meta.definition, entry.core, { at, event });
 			if (event.type === "run.succeeded" || event.type === "run.cancelled") {
 				store.ended(entry.meta.id, at);
@@ -210,6 +271,7 @@ export const createWorkflows = ({
 			freed ||= ended || event.type === "step.failed";
 		}
 		syncWorktree(entry);
+		syncTimer(entry);
 		changed(view(entry));
 		if (ended) childEnded(entry);
 		if (freed) release(entry.meta.project);
@@ -231,6 +293,26 @@ export const createWorkflows = ({
 		const review = worktree === null ? null : ports.reviews.get(worktree);
 		if (review !== null && review.active !== null)
 			ports.agents.cancel(review.chat);
+		cancelChildren(entry);
+	};
+
+	// The child runs the run waits for end with it.
+	const cancelChildren = (entry: Entry) => {
+		const waiting = entry.core.waiting;
+		if (entry.core.state !== "waiting" || waiting?.reason !== "run") return;
+		halting.add(entry.meta.id);
+		for (const id of waiting.children) {
+			const child = runs.get(id);
+			if (child !== undefined && isActive(child.core.state)) {
+				cancelRun(child, "Cancelled with the run that started it");
+			}
+		}
+		halting.delete(entry.meta.id);
+	};
+
+	const cancelRun = (entry: Entry, reason: string) => {
+		stop(entry);
+		append(entry, { type: "run.cancelled", reason });
 	};
 
 	const succeed = (
@@ -238,15 +320,24 @@ export const createWorkflows = ({
 		step: string,
 		output: Record<string, unknown>,
 		port: string,
-		marked = false,
+		extra: {
+			marked?: boolean;
+			merged?: Record<string, Record<string, unknown>>;
+		} = {},
 	) => {
 		append(entry, {
 			type: "step.succeeded",
 			step,
 			output,
 			port,
-			...(marked ? { marked } : {}),
+			...(extra.marked === true ? { marked: true } : {}),
+			...(extra.merged === undefined ? {} : { merged: extra.merged }),
 		});
+		goOn(entry, step, port);
+	};
+
+	// What follows a step that ended through `port`.
+	const goOn = (entry: Entry, step: string, port: string) => {
 		append(
 			entry,
 			...advance(
@@ -290,9 +381,16 @@ export const createWorkflows = ({
 			: { id: found.id, path: found.path, branch: found.branch };
 	};
 
-	// A run and the child run one of its steps started.
-	const related = (one: Entry, other: Entry) =>
-		parentOf(one) === other.meta.id || parentOf(other) === one.meta.id;
+	// A run and the child runs one of its steps started, and those children
+	// among themselves.
+	const related = (one: Entry, other: Entry) => {
+		const parent = parentOf(one);
+		return (
+			parent === other.meta.id ||
+			parentOf(other) === one.meta.id ||
+			(parent !== null && parent === parentOf(other))
+		);
+	};
 	const parentOf = (entry: Entry) =>
 		entry.core.trigger.kind === "workflow" ? entry.core.trigger.run : null;
 
@@ -392,11 +490,18 @@ export const createWorkflows = ({
 				if (!current()) return;
 				executing.delete(runId);
 				if ("wait" in done) {
+					const timeout =
+						step.type === "ask" || step.type === "approve"
+							? step.with.timeout
+							: undefined;
 					append(entry, {
 						type: "step.waiting",
 						step: id,
 						reason: "ask",
 						ask: done.ask,
+						...(timeout === undefined
+							? {}
+							: { until: now() + timeout.minutes * MINUTE_MS }),
 					});
 					return;
 				}
@@ -404,7 +509,7 @@ export const createWorkflows = ({
 					entry,
 					id,
 					done.output,
-					done.port ?? STEP_PORTS[step.type][0] ?? "next",
+					done.port ?? stepPorts(step)[0] ?? "next",
 				);
 			})
 			.catch((error: unknown) => {
@@ -415,11 +520,27 @@ export const createWorkflows = ({
 				log
 					.forWorktree(entry.core.worktree ?? "")
 					.warn(`workflow step ${id} failed`, errorData(error));
-				append(entry, {
-					type: "step.failed",
-					step: id,
-					reason: errorMessage(error),
-				});
+				const reason = errorMessage(error);
+				const retry = step.retry;
+				const attempt = retriesOf(entry.events, id) + 1;
+				if (retry !== undefined && attempt <= retry.attempts) {
+					append(
+						entry,
+						{
+							type: "step.log",
+							step: id,
+							text: `Failed: ${reason}. Retrying in ${retry.backoffSeconds}s (retry ${attempt} of ${retry.attempts})\n`,
+						},
+						{
+							type: "step.waiting",
+							step: id,
+							reason: "retry",
+							until: now() + retry.backoffSeconds * 1000,
+						},
+					);
+					return;
+				}
+				append(entry, { type: "step.failed", step: id, reason });
 			});
 	};
 
@@ -440,29 +561,167 @@ export const createWorkflows = ({
 			});
 			return;
 		}
-		if (step.type === "if") {
-			const port = holds(step.with.condition, contextOf(entry)(core))
-				? "true"
-				: "false";
-			succeed(entry, id, { result: port === "true" }, port);
-			return;
+		const context = contextOf(entry);
+		switch (step.type) {
+			case "if": {
+				const port = holds(step.with.condition, context(core))
+					? "true"
+					: "false";
+				succeed(entry, id, { result: port === "true" }, port);
+				return;
+			}
+			case "switch": {
+				const value = render(step.with.value, context(core));
+				const port = step.with.cases.includes(value) ? value : "default";
+				succeed(entry, id, { value }, port);
+				return;
+			}
+			case "forEach": {
+				const items = itemsOf(step.with.items, context(core));
+				if (items.length > step.with.limit) {
+					append(entry, {
+						type: "step.failed",
+						step: id,
+						reason: `${step.with.items} has ${items.length} items, over its limit of ${step.with.limit}`,
+					});
+					return;
+				}
+				if (items.length === 0) {
+					succeed(entry, id, { count: 0 }, "next");
+					return;
+				}
+				startBody(entry, step.with.body);
+				return;
+			}
+			case "repeat":
+				startBody(entry, step.with.body);
+				return;
+			case "wait":
+				append(
+					entry,
+					step.with.event === undefined
+						? {
+								type: "step.waiting",
+								step: id,
+								reason: "time",
+								until: now() + (step.with.minutes ?? 0) * MINUTE_MS,
+							}
+						: {
+								type: "step.waiting",
+								step: id,
+								reason: "event",
+								until: now() + step.with.timeoutMinutes * MINUTE_MS,
+							},
+				);
+				return;
+			case "parallel":
+				startBranches(entry, id, step.with.branches);
+				return;
+			case "workflow.run":
+				startChild(entry, id, step.with);
+				return;
+			default:
+				runStep(entry, id, step, answer);
 		}
-		if (step.type === "repeat") {
-			append(
-				entry,
-				core.pauseRequested
-					? { type: "step.waiting", step: step.with.body, reason: "paused" }
-					: { type: "step.started", step: step.with.body },
-			);
-			execute(entry);
-			return;
-		}
-		if (step.type === "workflow.run") {
-			startChild(entry, id, step.with);
-			return;
-		}
-		runStep(entry, id, step, answer);
 	};
+
+	// A loop's body starts, unless the run is to pause first.
+	const startBody = (entry: Entry, body: string) => {
+		append(
+			entry,
+			entry.core.pauseRequested
+				? { type: "step.waiting", step: body, reason: "paused" }
+				: { type: "step.started", step: body },
+		);
+		execute(entry);
+	};
+
+	// Arms the timer of a wait that ends at a time, or drops a stale one.
+	const syncTimer = (entry: Entry) => {
+		const id = entry.meta.id;
+		const { core } = entry;
+		const until =
+			core.state === "waiting" ? (core.waiting?.until ?? null) : null;
+		const armed = timers.get(id);
+		if (armed?.at === until) return;
+		if (armed !== undefined) clearTimeout(armed.handle);
+		timers.delete(id);
+		if (until === null) return;
+		const handle = setTimeout(
+			() => {
+				timers.delete(id);
+				if (now() >= until) timeUp(entry);
+				else syncTimer(entry);
+			},
+			Math.min(Math.max(until - now(), 0), MAX_DELAY),
+		);
+		timers.set(id, { at: until, handle });
+	};
+
+	// A timed wait ended: a wait step goes on, a retry runs the step again,
+	// an unanswered Ask goes on through its timeout's port.
+	const timeUp = (entry: Entry) => {
+		const { core, meta } = entry;
+		const waiting = core.state === "waiting" ? core.waiting : null;
+		if (waiting === null) return;
+		const step = meta.definition.steps[waiting.step];
+		switch (waiting.reason) {
+			case "time":
+				succeed(entry, waiting.step, {}, "next");
+				return;
+			case "event":
+				succeed(entry, waiting.step, { event: null }, "timeout");
+				return;
+			case "retry":
+				append(entry, { type: "step.started", step: waiting.step });
+				execute(entry);
+				return;
+			case "ask": {
+				if (step?.type !== "ask" && step?.type !== "approve") return;
+				const timeout = step.with.timeout;
+				if (timeout === undefined) return;
+				const values = timedOutValues(waiting.ask?.fields ?? []);
+				append(entry, { type: "step.answered", step: waiting.step, values });
+				const output =
+					step.type === "ask"
+						? { ...values, timedOut: true }
+						: {
+								...values,
+								approved: timeout.port === "approved",
+								note: timeout.port === "approved" ? "" : "No answer in time",
+								timedOut: true,
+							};
+				succeed(entry, waiting.step, output, timeout.port);
+				return;
+			}
+			default:
+				return;
+		}
+	};
+
+	// A wait step for this event goes on when its condition holds.
+	const eventCame = (event: AppEvent) => {
+		for (const entry of [...runs.values()]) {
+			const { core, meta } = entry;
+			const waiting = core.state === "waiting" ? core.waiting : null;
+			if (waiting?.reason !== "event") continue;
+			const step = meta.definition.steps[waiting.step];
+			if (step?.type !== "wait" || step.with.event !== event.type) continue;
+			if (event.project !== null && event.project !== meta.project) continue;
+			const when = step.with.when;
+			if (
+				when !== undefined &&
+				!holds(when, { ...contextOf(entry)(core), event })
+			) {
+				continue;
+			}
+			succeed(entry, waiting.step, { event }, "next");
+		}
+	};
+	const unsubscribe = events.subscribe((event) => {
+		eventCame(event);
+		return [];
+	});
 
 	const valuesOf = async (
 		project: Project,
@@ -553,11 +812,6 @@ export const createWorkflows = ({
 		}
 		return values;
 	};
-
-	const activeOn = (worktree: string) =>
-		[...runs.values()].find(
-			(entry) => entry.core.worktree === worktree && isActive(entry.core.state),
-		);
 
 	// The workflow the project offers by the id: the project's own before
 	// the app's when no scope is named, a kept one before a draft.
@@ -650,15 +904,18 @@ export const createWorkflows = ({
 		inputs: Record<string, InputValue>;
 		trigger: RunTrigger;
 		guard: RunGuard;
-		// A test run's: its first step, worktree and the outputs it starts with.
-		test?: {
+		// A test run's or a parallel branch's: its first step, worktree and
+		// the outputs it starts with; a branch's input values too.
+		seed?: {
 			from: string;
 			worktree: string | null;
 			outputs: Record<string, Record<string, unknown>>;
+			values?: Record<string, unknown>;
 		};
 	}) => {
-		const { id, project, scope, definition, trigger, guard, test } = params;
-		const values = await valuesOf(project, definition, params.inputs);
+		const { id, project, scope, definition, trigger, guard, seed } = params;
+		const values =
+			seed?.values ?? (await valuesOf(project, definition, params.inputs));
 		const worktreeInput = Object.values(values).find(
 			(value): value is { kind: "worktree"; id: string } =>
 				typeof value === "object" &&
@@ -666,10 +923,20 @@ export const createWorkflows = ({
 				"kind" in value &&
 				value.kind === "worktree",
 		);
-		const worktree = worktreeInput?.id ?? test?.worktree ?? null;
-		const holder = worktree === null ? undefined : activeOn(worktree);
+		const worktree = worktreeInput?.id ?? seed?.worktree ?? null;
 		const parent = trigger.kind === "workflow" ? trigger.run : null;
-		if (holder !== undefined && holder.meta.id !== parent) {
+		// The run that started this one, or a sibling branch, may hold it.
+		const holder =
+			worktree === null
+				? undefined
+				: [...runs.values()].find(
+						(one) =>
+							one.core.worktree === worktree &&
+							isActive(one.core.state) &&
+							(parent === null ||
+								(one.meta.id !== parent && parentOf(one) !== parent)),
+					);
+		if (holder !== undefined) {
 			throw new Error("That worktree already has a run going on");
 		}
 		const queued =
@@ -691,7 +958,7 @@ export const createWorkflows = ({
 			trigger,
 			guard,
 			queued,
-			outputs: test?.outputs ?? {},
+			outputs: seed?.outputs ?? {},
 		});
 		if (worktree !== null) {
 			append(run, { type: "run.worktree", worktree });
@@ -699,7 +966,7 @@ export const createWorkflows = ({
 		if (!queued) {
 			append(run, {
 				type: "step.started",
-				step: test?.from ?? definition.start,
+				step: seed?.from ?? definition.start,
 			});
 			execute(run);
 		}
@@ -761,35 +1028,127 @@ export const createWorkflows = ({
 		});
 	};
 
-	// A child run ended: its parent goes on, or fails when it was cancelled.
+	// A parallel step: each branch runs as a run of its own, from the
+	// branch's first step with what this run has so far.
+	const startBranches = (
+		entry: Entry,
+		step: string,
+		branches: readonly string[],
+	) => {
+		const started = branches.map((branch) => ({ branch, id: randomUUID() }));
+		append(entry, {
+			type: "step.waiting",
+			step,
+			reason: "run",
+			children: started.map(({ id }) => id),
+		});
+		const project = projectOf(entry.meta.project);
+		const { core, meta } = entry;
+		for (const { branch, id } of started) {
+			begin({
+				id,
+				project,
+				scope: meta.scope,
+				definition: meta.definition,
+				inputs: core.inputs,
+				trigger: { kind: "workflow", run: meta.id, step },
+				guard: core.guard,
+				seed: {
+					from: branch,
+					worktree: core.worktree,
+					outputs: core.outputs,
+					values: core.values,
+				},
+			}).catch((error: unknown) => {
+				if (!entry.core.waiting?.children.includes(id)) return;
+				branchesFailed(
+					entry,
+					`Could not start branch ${branch}: ${errorMessage(error)}`,
+				);
+			});
+		}
+	};
+
+	// The parallel step fails, and its branches still going end with it.
+	const branchesFailed = (entry: Entry, reason: string) => {
+		const step = entry.core.waiting?.step;
+		if (step === undefined) return;
+		cancelChildren(entry);
+		append(entry, { type: "step.failed", step, reason });
+	};
+
+	// A child run ended: its parent goes on once all it waits for have
+	// succeeded, with a parallel step's branch outputs, or fails when one
+	// was cancelled.
 	const childEnded = (entry: Entry) => {
 		const parentId = parentOf(entry);
 		const parent = parentId === null ? undefined : runs.get(parentId);
 		const waiting = parent?.core.waiting;
 		if (
 			parent === undefined ||
+			halting.has(parent.meta.id) ||
+			parent.core.state !== "waiting" ||
 			waiting?.reason !== "run" ||
-			waiting.child !== entry.meta.id
+			!waiting.children.includes(entry.meta.id)
 		) {
 			return;
 		}
-		if (entry.core.state === "succeeded") {
+		const step = parent.meta.definition.steps[waiting.step];
+		const branches = step?.type === "parallel" ? step.with.branches : [];
+		const name = (index: number) =>
+			step?.type === "parallel"
+				? `Branch ${branches[index] ?? index + 1}`
+				: entry.meta.definition.name;
+		if (entry.core.state !== "succeeded") {
+			const index = waiting.children.indexOf(entry.meta.id);
+			branchesFailed(
+				parent,
+				`${name(index)} was cancelled${entry.core.error === null ? "" : `: ${entry.core.error}`}`,
+			);
+			return;
+		}
+		const children = waiting.children.map((id) => runs.get(id));
+		const done = children.flatMap((child) =>
+			child?.core.state === "succeeded" ? [child] : [],
+		);
+		if (done.length < children.length) return;
+		if (step?.type !== "parallel") {
 			succeed(
 				parent,
 				waiting.step,
 				{ run: entry.meta.id, state: "succeeded" },
 				"next",
 			);
-		} else {
-			append(parent, {
-				type: "step.failed",
-				step: waiting.step,
-				reason: `${entry.meta.definition.name} was cancelled${entry.core.error === null ? "" : `: ${entry.core.error}`}`,
-			});
+			return;
 		}
+		const merged: Record<string, Record<string, unknown>> = {};
+		for (const child of done) {
+			for (const ran of child.core.timeline) {
+				const output = child.core.outputs[ran.step];
+				if (output !== undefined) merged[ran.step] = output;
+			}
+		}
+		succeed(
+			parent,
+			waiting.step,
+			{
+				branches: Object.fromEntries(
+					done.map((child, index) => [
+						branches[index] ?? String(index),
+						child.meta.id,
+					]),
+				),
+			},
+			"next",
+			{ merged },
+		);
 	};
 
-	const add = (meta: RunMeta, events: LoggedRunEvent[]): Entry => {
+	const add = (stored: RunMeta, events: LoggedRunEvent[]): Entry => {
+		const meta = {
+			...stored,
+			definition: editedDefinition(stored.definition, events),
+		};
 		const entry: Entry = {
 			meta,
 			events,
@@ -829,21 +1188,18 @@ export const createWorkflows = ({
 			const waiting = core.state === "waiting" ? core.waiting : null;
 			if (core.current === null || step === undefined) continue;
 			if (waiting?.reason === "run") {
-				const child =
-					waiting.child === null ? undefined : runs.get(waiting.child);
-				if (child === undefined) {
-					append(entry, {
-						type: "step.failed",
-						step: core.current,
-						reason: "The run it started is gone",
-					});
-				} else if (!isActive(child.core.state)) {
-					childEnded(child);
+				const children = waiting.children.map((id) => runs.get(id));
+				if (children.length === 0 || children.includes(undefined)) {
+					branchesFailed(entry, "A run it started is gone");
+					continue;
+				}
+				for (const child of children) {
+					if (child !== undefined && !isActive(child.core.state))
+						childEnded(child);
 				}
 			} else if (
 				waiting?.reason === "checks" ||
-				(core.state === "running" &&
-					(step.type === "if" || step.type === "repeat"))
+				(core.state === "running" && ENGINE_STEPS.has(step.type))
 			) {
 				execute(entry);
 			} else if (core.state === "running") {
@@ -854,6 +1210,9 @@ export const createWorkflows = ({
 				});
 			}
 		}
+		// Timed waits go on, or end now if their time passed while yaa was
+		// closed.
+		for (const entry of entries) syncTimer(entry);
 		for (const project of new Set(entries.map(({ meta }) => meta.project)))
 			release(project);
 	};
@@ -871,6 +1230,8 @@ export const createWorkflows = ({
 			throw new Error("This step no longer waits for an answer");
 		}
 		const definition = meta.definition.steps[step];
+		const problems = answerProblems(core.waiting.ask?.fields ?? [], values);
+		if (problems.length > 0) throw new Error(problems.join("; "));
 		append(entry, { type: "step.answered", step, values });
 		if (definition?.type === "approve") {
 			if (approved === true) {
@@ -926,17 +1287,15 @@ export const createWorkflows = ({
 					reason: "takenOver",
 				});
 				return;
-			case "resume": {
-				const step = from ?? current;
-				if (step === null || meta.definition.steps[step] === undefined) {
-					throw new Error("Pick a step to go on at");
-				}
-				stop(entry);
-				append(entry, { type: "step.started", step });
-				execute(entry);
+			case "resume":
+				startAt(entry, from ?? current);
 				return;
-			}
 			case "retry": {
+				// Retry from an earlier step.
+				if (from !== undefined) {
+					startAt(entry, from);
+					return;
+				}
 				if (current === null) return;
 				stop(entry);
 				const step = meta.definition.steps[current];
@@ -956,26 +1315,71 @@ export const createWorkflows = ({
 			case "markDone": {
 				if (current === null) return;
 				stop(entry);
-				const step = meta.definition.steps[current];
-				const port =
-					step === undefined ? "next" : (STEP_PORTS[step.type][0] ?? "next");
-				succeed(entry, current, {}, port, true);
+				succeed(entry, current, {}, firstPort(meta.definition, current), {
+					marked: true,
+				});
 				return;
 			}
-			case "cancel": {
+			case "skip": {
+				if (current === null) return;
 				stop(entry);
-				const child =
-					core.waiting?.child === null || core.waiting?.child === undefined
-						? undefined
-						: runs.get(core.waiting.child);
-				append(entry, { type: "run.cancelled", reason: "Cancelled" });
-				if (child !== undefined && isActive(child.core.state)) {
-					act(child.meta.id, "cancel", undefined);
-				}
+				append(entry, { type: "step.skipped", step: current });
+				goOn(entry, current, firstPort(meta.definition, current));
 				return;
 			}
+			case "cancel":
+				cancelRun(entry, "Cancelled");
+				return;
 		}
 	};
+
+	const firstPort = (definition: WorkflowDefinition, id: string) => {
+		const step = definition.steps[id];
+		return step === undefined ? "next" : (stepPorts(step)[0] ?? "next");
+	};
+
+	// The run goes on at the step, the user's pick.
+	const startAt = (entry: Entry, step: string | null) => {
+		if (step === null || entry.meta.definition.steps[step] === undefined) {
+			throw new Error("Pick a step to go on at");
+		}
+		stop(entry);
+		append(entry, { type: "step.started", step });
+		execute(entry);
+	};
+
+	// Edit and continue: the step the run stopped at, changed for this run
+	// only, runs again.
+	const editStep = (id: string, step: string, definition: WorkflowStep) => {
+		const entry = found(id);
+		const { core, meta } = entry;
+		if (
+			core.current !== step ||
+			(core.state !== "failed" && core.state !== "waiting")
+		) {
+			throw new Error("Only the step the run stopped at can be edited");
+		}
+		if (core.waiting?.reason === "run") {
+			throw new Error("The step waits for the runs it started");
+		}
+		if (meta.definition.steps[step]?.type !== definition.type) {
+			throw new Error("Keep the step's type");
+		}
+		const problems = checkDefinition(
+			withStep(meta.definition, step, definition),
+		).problems.filter((problem) => problem.step === step);
+		if (problems.length > 0) {
+			throw new Error(problems.map(({ message }) => message).join("; "));
+		}
+		append(entry, { type: "run.edited", step, definition });
+		act(id, "retry", undefined);
+	};
+
+	// The runs a run started, and the ones those started.
+	const descendants = (id: string): Entry[] =>
+		[...runs.values()]
+			.filter((one) => parentOf(one) === id)
+			.flatMap((one) => [one, ...descendants(one.meta.id)]);
 
 	return {
 		recover,
@@ -1132,7 +1536,7 @@ export const createWorkflows = ({
 				inputs: last.core.inputs,
 				trigger: { kind: "test", run: last.meta.id, step: params.step },
 				guard: null,
-				test: {
+				seed: {
 					from: params.step,
 					worktree: last.core.worktree,
 					outputs: last.core.outputs,
@@ -1188,6 +1592,15 @@ export const createWorkflows = ({
 			}),
 		answer,
 		act,
+		editStep,
+		// What the run's agents used, its child runs' included.
+		usage(id: string) {
+			const entry = found(id);
+			const chats = [entry, ...descendants(id)].flatMap((one) =>
+				Object.values(one.core.chats),
+			);
+			return usage(chats, entry.core.startedAt, entry.core.endedAt);
+		},
 		sessionEvent: turns.event,
 		// What an agent hands over through `workflow_output`: checked against
 		// the fields the step it runs for declared.
@@ -1238,6 +1651,9 @@ export const createWorkflows = ({
 		},
 		// For when core exits: steps under way end with it.
 		shutdown() {
+			unsubscribe();
+			for (const { handle } of timers.values()) clearTimeout(handle);
+			timers.clear();
 			for (const execution of executing.values()) execution.abort.abort();
 			executing.clear();
 		},

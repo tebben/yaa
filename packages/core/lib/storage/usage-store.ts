@@ -47,7 +47,20 @@ export type UsageStore = {
 	project(project: string, since: number | null): StoredWorktreeUsage[];
 	// Undefined for a worktree yaa never listed.
 	owner(worktree: string): UsageOwner | undefined;
+	// What the chats used in turns that ended from `since` up to `until`
+	// (to now when null), such as a workflow run's.
+	chats(
+		chats: readonly string[],
+		since: number,
+		until: number | null,
+	): { inputTokens: number; outputTokens: number; agentMs: number };
 };
+
+const chatsRow = z.object({
+	input: z.number(),
+	output: z.number(),
+	agent_time: z.number(),
+});
 
 const groupRow = z
 	.object({
@@ -158,7 +171,24 @@ export const createUsageStore = (db: DatabaseSync): UsageStore => {
 		UNION ALL
 		SELECT project_id, branch, NULL FROM removed_worktrees WHERE id = ?1`,
 	);
+	const selectChats = db.prepare(
+		`SELECT coalesce(sum(input_tokens), 0) AS input,
+			coalesce(sum(output_tokens), 0) AS output,
+			coalesce(sum(agent_time), 0) AS agent_time
+		FROM usage WHERE chat_id IN (SELECT value FROM json_each(?1))
+			AND ended_at >= ?2 AND (?3 IS NULL OR ended_at <= ?3)`,
+	);
 	return {
+		chats(chats, since, until) {
+			const row = chatsRow.parse(
+				selectChats.get(JSON.stringify(chats), since, until),
+			);
+			return {
+				inputTokens: row.input,
+				outputTokens: row.output,
+				agentMs: row.agent_time,
+			};
+		},
 		add({ tokens, ...row }) {
 			insert.run(
 				row.endedAt,

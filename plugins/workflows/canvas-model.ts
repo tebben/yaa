@@ -1,6 +1,6 @@
 import type { Edge, Node } from "@xyflow/svelte";
-import { STEP_PORTS, type WorkflowDefinition } from "@yaa/contracts/workflow";
-import type { GraphChange, StepType } from "./editing.ts";
+import { stepPorts, type WorkflowDefinition } from "@yaa/contracts/workflow";
+import { type GraphChange, hasInside, type StepType } from "./editing.ts";
 import { canvasEdges, layoutSteps } from "./layout.ts";
 import { STEP_KINDS, type StepGroup, stepSummary } from "./step-kinds.ts";
 
@@ -13,7 +13,10 @@ export type StepNodeData = {
 	summary: string;
 	group: StepGroup;
 	ports: readonly string[];
-	repeat: boolean;
+	// Leads into its inside: a loop's body or a parallel step's branches.
+	inside: boolean;
+	// A loop, which its body's end leads back to.
+	loop: boolean;
 	problems: number;
 	// In a drafted change: new or changed.
 	drafted: "added" | "changed" | null;
@@ -44,8 +47,9 @@ export const canvasNodes = (
 			type: step.type,
 			summary: stepSummary(step),
 			group: STEP_KINDS[step.type].group,
-			ports: STEP_PORTS[step.type],
-			repeat: step.type === "repeat",
+			ports: stepPorts(step),
+			inside: hasInside(step.type),
+			loop: step.type === "repeat" || step.type === "forEach",
 			problems: options.problems(id),
 			drafted: options.change?.added.includes(id)
 				? "added"
@@ -64,7 +68,7 @@ export const canvasLinks = (
 		const step = definition.steps[edge.from];
 		const named =
 			edge.kind !== "port" ||
-			(step !== undefined && STEP_PORTS[step.type].length > 1);
+			(step !== undefined && stepPorts(step).length > 1);
 		return {
 			id: edge.id,
 			source: edge.from,

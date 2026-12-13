@@ -11,6 +11,10 @@ let {
 const options = $derived(
 	(field.options ?? []).map((option) => ({ value: option, label: option })),
 );
+const PLACEHOLDERS: Record<string, string> = {
+	issue: "An issue key, such as PROJ-12",
+	file: "A path in the worktree",
+};
 const yesNo = [
 	{ value: "yes", label: "Yes" },
 	{ value: "no", label: "No" },
@@ -21,7 +25,7 @@ const yesNo = [
 	<span class="label">{field.label}</span>
 	{#if field.type === "longText"}
 		<TextArea bind:value aria-label={field.label} />
-	{:else if field.type === "choice"}
+	{:else if field.type === "choice" || field.type === "worktree"}
 		<Select
 			{value}
 			{options}
@@ -35,8 +39,16 @@ const yesNo = [
 			label={field.label}
 			onchange={(next) => (value = next)}
 		/>
+	{:else if field.type === "number"}
+		<TextField bind:value type="number" aria-label={field.label} />
+	{:else if field.type === "date"}
+		<TextField bind:value type="date" aria-label={field.label} />
 	{:else}
-		<TextField bind:value aria-label={field.label} />
+		<TextField
+			bind:value
+			aria-label={field.label}
+			placeholder={PLACEHOLDERS[field.type]}
+		/>
 	{/if}
 </div>
 

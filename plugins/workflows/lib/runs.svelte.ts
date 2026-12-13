@@ -1,4 +1,5 @@
 import { errorMessage } from "@yaa/contracts/errors";
+import type { WorkflowStep } from "@yaa/contracts/workflow";
 import type {
 	RunAction,
 	WorkflowEntry,
@@ -65,6 +66,20 @@ export const createRunFeed = (workflows: ViewWorkflows, project?: string) => {
 		},
 		act(run: string, action: RunAction, from?: string) {
 			return send(workflows.request("workflows.act", { run, action, from }));
+		},
+		// Edit and continue: the step changed for this run only runs again.
+		// It rejects with why not, for the form to show.
+		editStep(run: WorkflowRun, definition: WorkflowStep) {
+			if (run.current === null) return Promise.resolve({});
+			return workflows.request("workflows.editStep", {
+				run: run.id,
+				step: run.current,
+				definition,
+			});
+		},
+		// What the run's agents used.
+		usage(run: string) {
+			return workflows.request("workflows.usage", { run });
 		},
 		answer(
 			run: WorkflowRun,

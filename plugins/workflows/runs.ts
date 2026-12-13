@@ -1,5 +1,7 @@
+import type { WorkflowStep } from "@yaa/contracts/workflow";
 import type {
 	RunAction,
+	RunTrigger,
 	StepRunState,
 	WaitReason,
 	WorkflowEntry,
@@ -35,7 +37,7 @@ export const runTone = (run: WorkflowRun): WorktreeState => {
 	if (run.state === "failed") return "error";
 	if (run.state === "succeeded") return "done";
 	if (run.state === "cancelled" || run.state === "queued") return "idle";
-	if (run.waiting === null) return "running";
+	if (run.waiting === null || run.waiting.reason === "retry") return "running";
 	return USER_WAITS.has(run.waiting.reason) ? "attention" : "idle";
 };
 
@@ -62,6 +64,9 @@ const WAIT_LABELS: Record<WaitReason, string> = {
 	takenOver: "Taken over",
 	checks: "Waiting for checks",
 	run: "Running another workflow",
+	time: "Waiting",
+	event: "Waiting for an event",
+	retry: "Retrying",
 };
 
 // What started the run, such as "Schedule" or "Event worktree.created".
@@ -183,6 +188,22 @@ export type BoardColumn = {
 	runs: WorkflowRun[];
 };
 
+// Whether the run is a branch of a parallel step: the board and the Run
+// panel show its parent instead, where it shows as a step.
+export const isBranch = (
+	run: WorkflowRun,
+	runs: readonly WorkflowRun[],
+): boolean => {
+	const { trigger } = run;
+	if (trigger.kind !== "workflow") return false;
+	const parent = runs.find(({ id }) => id === trigger.run);
+	return parent?.definition.steps[trigger.step]?.type === "parallel";
+};
+
+// The runs the board and the Run panel show: all but parallel branches.
+export const withoutBranches = (runs: readonly WorkflowRun[]): WorkflowRun[] =>
+	runs.filter((run) => !isBranch(run, runs));
+
 // Whether a finished run waits for the user to merge its change: it opened
 // one and its worktree is still there.
 const yoursToMerge = (
@@ -201,7 +222,9 @@ export const stageColumns = (
 	runs: readonly WorkflowRun[],
 	worktrees: ReadonlySet<string>,
 ): BoardColumn[] => {
-	const own = runs.filter(({ workflow: { id } }) => id === workflow.id);
+	const own = withoutBranches(runs).filter(
+		({ workflow: { id } }) => id === workflow.id,
+	);
 	const first = workflow.stages[0]?.id;
 	return [
 		...workflow.stages.map(({ id, title }) => ({
@@ -229,7 +252,8 @@ export const stateColumns = (
 	runs: readonly WorkflowRun[],
 	worktrees: ReadonlySet<string>,
 ): BoardColumn[] => {
-	const active = runs.filter(isActive);
+	const shown = withoutBranches(runs);
+	const active = shown.filter(isActive);
 	return [
 		{
 			id: "you",
@@ -246,12 +270,20 @@ export const stateColumns = (
 			title: "Failed",
 			runs: active.filter(({ state }) => state === "failed"),
 		},
-		mergeColumn(runs, worktrees),
+		mergeColumn(shown, worktrees),
 	];
 };
 
-// The runs of a list filter: All, Waiting (on you) or Failed.
-export type RunFilter = "all" | "waiting" | "failed";
+// The runs of a list filter: All, Waiting (on you), Failed, Succeeded or
+// Cancelled.
+export const RUN_FILTERS = [
+	"all",
+	"waiting",
+	"failed",
+	"succeeded",
+	"cancelled",
+] as const;
+export type RunFilter = (typeof RUN_FILTERS)[number];
 
 export const filterRuns = (
 	runs: readonly WorkflowRun[],
@@ -260,10 +292,87 @@ export const filterRuns = (
 	runs.filter((run) =>
 		filter === "all"
 			? true
-			: filter === "failed"
-				? run.state === "failed"
-				: run.state === "waiting" && needsYou(run),
+			: filter === "waiting"
+				? run.state === "waiting" && needsYou(run)
+				: run.state === filter,
 	);
+
+// The history filters of the Runs list (docs/spec/10-workflows.md, The
+// Workflows section): the state, the workflow (`scope:id`), the project,
+// what started the run, and how many days back; "" and 0 for any.
+export type RunQuery = {
+	filter: RunFilter;
+	workflow: string;
+	project: string;
+	trigger: RunTrigger["kind"] | "";
+	days: number;
+};
+
+export const ANY_RUN: RunQuery = {
+	filter: "all",
+	workflow: "",
+	project: "",
+	trigger: "",
+	days: 0,
+};
+
+export const workflowKey = (run: WorkflowRun) =>
+	`${run.workflow.scope}:${run.workflow.id}`;
+
+const DAY_MS = 86_400_000;
+
+export const queryRuns = (
+	runs: readonly WorkflowRun[],
+	query: RunQuery,
+	now: number,
+): WorkflowRun[] =>
+	filterRuns(runs, query.filter).filter(
+		(run) =>
+			(query.workflow === "" || workflowKey(run) === query.workflow) &&
+			(query.project === "" || run.project === query.project) &&
+			(query.trigger === "" || run.trigger.kind === query.trigger) &&
+			(query.days === 0 || run.startedAt >= now - query.days * DAY_MS),
+	);
+
+// What the filters offer: states, what started a run, ages, and the
+// workflows the runs are of, by name.
+export const STATE_OPTIONS = [
+	{ value: "all", label: "Any state" },
+	{ value: "waiting", label: "Waiting on you" },
+	{ value: "failed", label: "Failed" },
+	{ value: "succeeded", label: "Succeeded" },
+	{ value: "cancelled", label: "Cancelled" },
+] as const satisfies readonly { value: RunFilter; label: string }[];
+
+export const TRIGGER_OPTIONS = [
+	{ value: "", label: "Any start" },
+	{ value: "manual", label: "By you" },
+	{ value: "agent", label: "By an agent" },
+	{ value: "schedule", label: "Schedule" },
+	{ value: "event", label: "Event" },
+	{ value: "workflow", label: "Another run" },
+	{ value: "test", label: "Test run" },
+] as const satisfies readonly { value: RunQuery["trigger"]; label: string }[];
+
+export const AGE_OPTIONS = [
+	{ value: "0", label: "Any time" },
+	{ value: "1", label: "Today" },
+	{ value: "7", label: "7 days" },
+	{ value: "30", label: "30 days" },
+];
+
+// The option whose value is `value`, typed as the options are.
+export const optionValue = <T extends string>(
+	options: readonly { value: T }[],
+	value: string,
+): T | undefined => options.find((option) => option.value === value)?.value;
+
+export const runWorkflows = (
+	runs: readonly WorkflowRun[],
+): { value: string; label: string }[] =>
+	[...new Map(runs.map((run) => [workflowKey(run), run.workflow.name]))]
+		.map(([value, label]) => ({ value, label }))
+		.sort((a, b) => a.label.localeCompare(b.label));
 
 // The Inbox: what waits on the user across projects, oldest first.
 export const inbox = (runs: readonly WorkflowRun[]): WorkflowRun[] =>
@@ -299,6 +408,33 @@ export const groupWorkflows = (
 	return [...groups].map(([title, listed]) => ({ title, workflows: listed }));
 };
 
+// The step the run stopped at, which the user may change for this run only
+// (Edit and continue): it failed or waits, but not for runs it started.
+export const editableStep = (run: WorkflowRun): WorkflowStep | undefined => {
+	const editable =
+		run.state === "failed" ||
+		(run.state === "waiting" && run.waiting?.reason !== "run");
+	return editable && run.current !== null
+		? run.definition.steps[run.current]
+		: undefined;
+};
+
+// What a run's agents used.
+export type RunUsage = {
+	inputTokens: number;
+	outputTokens: number;
+	agentMs: number;
+};
+
+// A run's agent use in short, such as "12.4k tokens · 3m agent time".
+export const usageLine = (usage: RunUsage): string => {
+	const tokens = usage.inputTokens + usage.outputTokens;
+	if (tokens === 0 && usage.agentMs === 0) return "";
+	const count =
+		tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens);
+	return `${count} tokens · ${span(usage.agentMs)} agent time`;
+};
+
 // What a step's value looks like in the detail: text as it is, the rest as
 // JSON.
 export const showValue = (value: unknown): string =>
@@ -311,10 +447,11 @@ export const runActions = (
 ): { action: RunAction; label: string }[] => {
 	const retry = { action: "retry", label: "Retry step" } as const;
 	const markDone = { action: "markDone", label: "Mark done" } as const;
+	const skip = { action: "skip", label: "Skip step" } as const;
 	const takeOver = { action: "takeOver", label: "Take over" } as const;
 	const resume = { action: "resume", label: "Resume" } as const;
 	const cancel = { action: "cancel", label: "Cancel run" } as const;
-	if (run.state === "failed") return [retry, markDone, takeOver, cancel];
+	if (run.state === "failed") return [retry, markDone, skip, takeOver, cancel];
 	if (run.state === "queued") return [cancel];
 	if (run.state === "running") {
 		return [
@@ -327,13 +464,17 @@ export const runActions = (
 	}
 	switch (run.waiting?.reason) {
 		case "interrupted":
-			return [retry, markDone, cancel];
+			return [retry, markDone, skip, cancel];
 		case "paused":
 		case "takenOver":
-			return [resume, cancel];
+			return [resume, skip, cancel];
 		case "ask":
 		case "checks":
-			return [takeOver, cancel];
+		case "time":
+		case "event":
+			return [skip, takeOver, cancel];
+		case "retry":
+			return [retry, skip, cancel];
 		case "run":
 			return [cancel];
 		default:

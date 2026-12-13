@@ -9,6 +9,7 @@ import {
 	workflowInput,
 	workflowScope,
 	workflowStage,
+	workflowStep,
 	workflowTrigger,
 } from "./workflow.ts";
 
@@ -36,6 +37,7 @@ export const inputValue = z.union([
 export const askView = z.object({
 	title: z.string(),
 	body: z.string(),
+	// A worktree field's options are the project's worktrees by branch.
 	fields: z.array(askField.extend({ default: z.string().optional() })),
 	show: z.array(askShow),
 	// Approve and Reject, or one Submit.
@@ -43,8 +45,9 @@ export const askView = z.object({
 });
 
 // Why a run waits. `ask`, `interrupted`, `paused` and `takenOver` wait on
-// the user; `checks` waits on the change request's checks; `run` on a
-// child run a workflow.run step started.
+// the user; `checks` waits on the change request's checks; `run` on the
+// child runs a workflow.run or parallel step started; `time` and `event` on
+// a wait step; `retry` before a declared retry.
 export const waitReason = z.enum([
 	"ask",
 	"interrupted",
@@ -52,6 +55,9 @@ export const waitReason = z.enum([
 	"takenOver",
 	"checks",
 	"run",
+	"time",
+	"event",
+	"retry",
 ]);
 
 // Who or what started a run: a person, an agent through `workflow_run`, a
@@ -119,8 +125,13 @@ export const runEvent = z.discriminatedUnion("type", [
 		step: z.string(),
 		reason: waitReason,
 		ask: askView.optional(),
-		// The child run a `run` wait is for.
+		// The child run a `run` wait is for; a parallel step's are found by
+		// what started them.
 		child: z.string().optional(),
+		// The branch runs a `run` wait of a parallel step is for.
+		children: z.array(z.string()).optional(),
+		// When a `time`, `event` or `retry` wait, or an Ask's timeout, ends.
+		until: z.number().optional(),
 	}),
 	// The user answered the step's Ask.
 	z.object({
@@ -135,6 +146,16 @@ export const runEvent = z.discriminatedUnion("type", [
 		port: z.string(),
 		// Marked done by the user rather than finished.
 		marked: z.boolean().optional(),
+		// A parallel step's branches: the outputs of their steps.
+		merged: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+	}),
+	// The user skipped the step: the run goes on through its first port.
+	z.object({ type: z.literal("step.skipped"), step: z.string() }),
+	// The user changed a step for this run only (Edit and continue).
+	z.object({
+		type: z.literal("run.edited"),
+		step: z.string(),
+		definition: workflowStep,
 	}),
 	z.object({
 		type: z.literal("step.failed"),
@@ -207,6 +228,9 @@ export const workflowRun = z.object({
 			step: z.string(),
 			ask: askView.nullable(),
 			child: z.string().nullable(),
+			// A parallel step's branch runs, or the one child run.
+			children: z.array(z.string()),
+			until: z.number().nullable(),
 		})
 		.nullable(),
 	trigger: runTrigger,
@@ -292,6 +316,7 @@ export const runAction = z.enum([
 	"resume",
 	"retry",
 	"markDone",
+	"skip",
 	"cancel",
 ]);
 
@@ -413,13 +438,28 @@ export const workflowRequests = {
 		}),
 		result: z.object({}),
 	},
-	// Resume may name the step to go on at.
+	// Resume and Retry may name the step to go on at.
 	"workflows.act": {
 		params: runParams.extend({
 			action: runAction,
 			from: z.string().optional(),
 		}),
 		result: z.object({}),
+	},
+	// Edit and continue: the waiting or failed step, changed for this run
+	// only, runs again.
+	"workflows.editStep": {
+		params: runParams.extend({ step: z.string(), definition: workflowStep }),
+		result: z.object({}),
+	},
+	// What the run's agents used: tokens and agent time of its chats.
+	"workflows.usage": {
+		params: runParams,
+		result: z.object({
+			inputTokens: z.number(),
+			outputTokens: z.number(),
+			agentMs: z.number(),
+		}),
 	},
 } as const;
 

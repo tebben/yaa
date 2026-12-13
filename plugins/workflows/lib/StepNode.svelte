@@ -5,8 +5,8 @@ import type { StepNode } from "../canvas-model.ts";
 import { STEP_KINDS } from "../step-kinds.ts";
 
 // A step on the canvas: a raised card edged in its group's colour, a handle
-// in at the top, one out per port at the foot, and for a repeat its body's
-// out and the way back in on the right.
+// in at the top, one out per port at the foot, and on the right the way
+// into a loop's body or a parallel step's branches, and a loop's way back.
 let { data, selected }: NodeProps<StepNode> = $props();
 const kind = $derived(STEP_KINDS[data.type]);
 const spread = (index: number) =>
@@ -38,13 +38,15 @@ const spread = (index: number) =>
 			style={spread(index)}
 		/>
 	{/each}
-	{#if data.repeat}
+	{#if data.inside}
 		<Handle
 			type="source"
 			position={Position.Right}
 			id="body"
 			style="top: 35%"
 		/>
+	{/if}
+	{#if data.loop}
 		<Handle
 			type="target"
 			position={Position.Right}

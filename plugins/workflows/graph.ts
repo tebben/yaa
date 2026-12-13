@@ -1,9 +1,14 @@
-import { stepEdges, type WorkflowDefinition } from "@yaa/contracts/workflow";
+import {
+	innerStarts,
+	stepEdges,
+	type WorkflowDefinition,
+} from "@yaa/contracts/workflow";
 
 // The read-only graph of a run's workflow (docs/spec/10-workflows.md, The
 // Workflows section): steps in layers from the start, left to right, each
 // layer's steps one under the other. Back edges cannot happen: loops are
-// repeat steps, whose body hangs under them as a dashed edge.
+// repeat and forEach steps, whose body hangs under them as a dashed edge,
+// as a parallel step's branches do.
 
 export type GraphNode = {
 	id: string;
@@ -37,9 +42,12 @@ export const workflowGraph = (definition: WorkflowDefinition): Graph => {
 				label: typeof step.next === "string" ? null : port,
 				body: false,
 			})),
-			...(step.type === "repeat"
-				? [{ from: id, to: step.with.body, label: null, body: true }]
-				: []),
+			...innerStarts(step).map((to) => ({
+				from: id,
+				to,
+				label: null,
+				body: true,
+			})),
 		],
 	);
 	// The longest way from the start, so each step is right of all before it.

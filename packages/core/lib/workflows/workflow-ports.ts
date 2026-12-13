@@ -146,6 +146,8 @@ export type WorkflowPorts = {
 	// Starts a shell command in the folder, on the folder's machine.
 	shell(dir: string, command: string): MachineProcess;
 	notify(worktree: string, title: string, body: string): void;
+	// A web request, for the HTTP step.
+	fetch(url: string, init: RequestInit): Promise<Response>;
 };
 
 export type WorkflowWorktree = Pick<Worktree, "id" | "path" | "branch">;

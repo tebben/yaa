@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Segmented } from "@yaa/ui";
+import RunFilters from "./RunFilters.svelte";
 import RunPage from "./RunPage.svelte";
 import RunRow from "./RunRow.svelte";
 import type { WorkflowsSection } from "./section.svelte.ts";
@@ -7,11 +7,6 @@ import type { WorkflowsSection } from "./section.svelte.ts";
 // The Inbox or the Runs: the list at the left, newest first (the Inbox
 // oldest first), the run picked on its page beside it.
 let { section }: { section: WorkflowsSection } = $props();
-const filters = [
-	{ value: "all", label: "All" },
-	{ value: "waiting", label: "Waiting" },
-	{ value: "failed", label: "Failed" },
-];
 const inInbox = $derived(section.place.kind === "inbox");
 </script>
 
@@ -19,15 +14,10 @@ const inInbox = $derived(section.place.kind === "inbox");
 	<section class="list" aria-label={inInbox ? "Inbox" : "Runs"}>
 		<header class="head">
 			<h1 class="title">{inInbox ? "Inbox" : "Runs"}</h1>
-			{#if !inInbox}
-				<Segmented
-					value={section.filter}
-					options={filters}
-					label="Which runs"
-					onchange={section.setFilter}
-				/>
-			{/if}
 		</header>
+		{#if !inInbox}
+			<RunFilters {section} />
+		{/if}
 		<div class="rows">
 			{#each section.listed as run (run.id)}
 				<RunRow
@@ -40,9 +30,11 @@ const inInbox = $derived(section.place.kind === "inbox");
 				<p class="empty">
 					{inInbox
 						? "Nothing waits on you."
-						: section.feed.loaded
-							? "No runs here. Start one with Run a workflow in a project."
-							: "Reading the runs…"}
+						: !section.feed.loaded
+							? "Reading the runs…"
+							: section.feed.runs.length > 0
+								? "No run matches these filters."
+								: "No runs here. Start one with Run a workflow in a project."}
 				</p>
 			{/each}
 		</div>
@@ -54,10 +46,15 @@ const inInbox = $derived(section.place.kind === "inbox");
 				<RunPage
 					{run}
 					now={section.now}
-					onopen={section.openWorktree}
-					onrun={section.openRun}
-					onact={(action, from) => section.feed.act(run.id, action, from)}
-					onanswer={(values, reply) => section.feed.answer(run, values, reply)}
+					handlers={{
+						onopen: section.openWorktree,
+						onrun: section.openRun,
+						onact: (action, from) => section.feed.act(run.id, action, from),
+						onanswer: (values, reply) =>
+							section.feed.answer(run, values, reply),
+						onedit: (definition) => section.feed.editStep(run, definition),
+						readUsage: () => section.feed.usage(run.id),
+					}}
 				/>
 			{/key}
 		{:else}

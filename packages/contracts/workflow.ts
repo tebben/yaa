@@ -98,7 +98,20 @@ export const outputField = z.strictObject({
 
 export const askField = z.strictObject({
 	id: name,
-	type: z.enum(["text", "longText", "choice", "yesNo"]),
+	// A number, a date (YYYY-MM-DD), an issue key, one of the project's
+	// worktrees by branch, or a file's path in the worktree (W4) besides
+	// text, long text, a choice and yes or no.
+	type: z.enum([
+		"text",
+		"longText",
+		"choice",
+		"yesNo",
+		"number",
+		"date",
+		"issue",
+		"worktree",
+		"file",
+	]),
 	label: z.string().min(1),
 	default: template.optional(),
 	options: z.array(z.string().min(1)).min(1).optional(),
@@ -117,6 +130,14 @@ const askSettings = {
 	body: template.optional(),
 	fields: z.array(askField).default([]),
 	show: z.array(askShow).default([]),
+	// Unanswered for this long, the run goes on through `port` with the
+	// fields' defaults.
+	timeout: z
+		.strictObject({
+			minutes: z.number().positive().max(43_200),
+			port: z.string().min(1),
+		})
+		.optional(),
 };
 
 // The next step: one for a step with one way out, or one per port.
@@ -137,6 +158,14 @@ const step = <T extends string, S extends z.ZodRawShape>(
 		with: z.strictObject(settings),
 		next,
 		at: position.optional(),
+		// Runs the step again when it fails, after a pause; never for agent,
+		// git and change request steps.
+		retry: z
+			.strictObject({
+				attempts: z.number().int().min(1).max(5),
+				backoffSeconds: z.number().int().min(1).max(3600).default(30),
+			})
+			.optional(),
 	});
 
 export const workflowStep = z.discriminatedUnion("type", [
@@ -189,7 +218,42 @@ export const workflowStep = z.discriminatedUnion("type", [
 		workflow: name,
 		inputs: z.record(name, template).default({}),
 	}),
+	// A web request; the body is parsed as JSON when it is JSON.
+	step("http", {
+		method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("GET"),
+		url: template,
+		headers: z.record(z.string(), template).default({}),
+		body: template.optional(),
+		allowFailure: z.boolean().default(false),
+		timeoutSeconds: z.number().int().min(1).max(300).default(30),
+	}),
+	// Waits a number of minutes, or for an app event that `when` (over
+	// `event.*` and the run context) accepts, going on through `timeout`
+	// when none comes in time.
+	step("wait", {
+		minutes: z.number().positive().max(10_080).optional(),
+		event: appEventType.optional(),
+		when: condition.optional(),
+		timeoutMinutes: z.number().positive().max(43_200).default(1440),
+	}),
 	step("if", { condition }),
+	// Goes on through the port named like the value, or `default`.
+	step("switch", {
+		value: template,
+		cases: z.array(z.string().min(1)).min(1),
+	}),
+	// Runs its body once per item of the list at `items`, a path of the run
+	// context, which the body reads as `loops.<id>.item` and `.index`.
+	step("forEach", {
+		items: z.string().min(1),
+		body: name,
+		limit: z.number().int().min(1).max(100),
+	}),
+	// Runs each branch at once as a run of its own in the same worktree, and
+	// goes on once all have succeeded: its next step is the join.
+	step("parallel", {
+		branches: z.array(name).min(2).max(8),
+	}),
 	step("repeat", {
 		// The first step of the loop's body; the body ends where a step has no
 		// next step.
@@ -242,8 +306,12 @@ export const workflowDefinition = z.strictObject({
 	steps: z.record(name, workflowStep),
 });
 
-// The ports each step type has: one way out, or the named ones.
-export const STEP_PORTS: Record<WorkflowStep["type"], readonly string[]> = {
+// The ports each step type has: one way out, or the named ones. A switch's
+// are its cases and `default`.
+const STEP_PORTS: Record<
+	Exclude<WorkflowStep["type"], "switch">,
+	readonly string[]
+> = {
 	"worktree.create": ["next"],
 	"agent.prompt": ["next"],
 	"agent.review": ["next"],
@@ -261,8 +329,32 @@ export const STEP_PORTS: Record<WorkflowStep["type"], readonly string[]> = {
 	"kb.ingest": ["next"],
 	"kb.remember": ["next"],
 	"workflow.run": ["next"],
+	http: ["next"],
+	wait: ["next", "timeout"],
 	if: ["true", "false"],
 	repeat: ["next"],
+	forEach: ["next"],
+	parallel: ["next"],
+};
+
+export const stepPorts = (step: WorkflowStep): readonly string[] =>
+	step.type === "switch"
+		? [...step.with.cases, "default"]
+		: STEP_PORTS[step.type];
+
+// The steps a step runs inside it: a loop's body, or the branches of a
+// parallel step.
+export const innerStarts = (step: WorkflowStep): readonly string[] =>
+	step.type === "repeat" || step.type === "forEach"
+		? [step.with.body]
+		: step.type === "parallel"
+			? step.with.branches
+			: [];
+
+// The ports of each step type, for the guide agents read.
+export const PORTS_BY_TYPE = {
+	...STEP_PORTS,
+	switch: ["<each case>", "default"],
 };
 
 // The next step of each port the step names.
@@ -271,8 +363,7 @@ export const stepEdges = (
 ): [port: string, target: string][] => {
 	const { next } = step;
 	if (next === undefined) return [];
-	if (typeof next === "string")
-		return [[STEP_PORTS[step.type][0] ?? "next", next]];
+	if (typeof next === "string") return [[stepPorts(step)[0] ?? "next", next]];
 	return Object.entries(next);
 };
 
