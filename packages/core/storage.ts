@@ -13,6 +13,7 @@ export {
 	createContextStore,
 } from "./lib/storage/context-store.ts";
 export { openDatabase } from "./lib/storage/database.ts";
+export { createDoctorStore } from "./lib/storage/doctor-store.ts";
 export {
 	createEventLog,
 	type EventLog,

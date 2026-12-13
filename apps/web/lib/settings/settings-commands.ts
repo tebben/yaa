@@ -55,16 +55,22 @@ export const settingsCommands = ({
 		category: "Preferences",
 		icon: SwatchBook,
 		enabled: () => settings.saved !== undefined,
-		run: () => {
-			const current = settings.saved?.["appearance.theme"];
-			pick(
-				themeSource({
-					current: typeof current === "string" ? current : undefined,
-					set: settings.set,
-					preview: settings.preview,
-					endPreview: settings.endPreview,
-				}),
-			);
-		},
+		// Lists the theme files anew first, so a file just saved is there.
+		run: () =>
+			void settings.themes.read().then(() => {
+				const key = settings.themeKey;
+				const current = settings.saved?.[key];
+				pick(
+					themeSource({
+						key,
+						choices: settings.themes.choices,
+						problems: settings.themes.problems,
+						current: typeof current === "string" ? current : undefined,
+						set: settings.set,
+						preview: settings.preview,
+						endPreview: settings.endPreview,
+					}),
+				);
+			}),
 	},
 ];

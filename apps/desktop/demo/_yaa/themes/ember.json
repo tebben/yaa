@@ -1,0 +1,9 @@
+{
+	"name": "Demo Ember",
+	"kind": "dark",
+	"color": {
+		"accent": "#f0a060",
+		"accentSoft": "#33281f",
+		"focus": "#9c6a44"
+	}
+}

@@ -8,6 +8,7 @@
 				"id": "antigravity",
 				"title": "Antigravity",
 				"icon": "icon.svg",
+				"install": "https://antigravity.google/docs/cli/install",
 				"login": "agy acp --login",
 				"capabilities": [
 					"resume",

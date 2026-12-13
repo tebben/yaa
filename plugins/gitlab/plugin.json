@@ -9,6 +9,7 @@
 				"title": "GitLab",
 				"description": "Merge requests, GitLab CI/CD pipelines and issues via the glab CLI.",
 				"icon": "icon.svg",
+				"install": "https://docs.gitlab.com/cli",
 				"categories": ["source-control", "issue-tracker"],
 				"issuePanels": { "project": "issues", "worktree": "issues.issue" },
 				"auth": {

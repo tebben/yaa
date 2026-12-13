@@ -99,7 +99,8 @@ export const serviceHello = z.object({
 // in front, at start and on each change, and `notification-clicked` which
 // worktree's notification was clicked. `picked` answers the core's `pick`
 // with the same id: the paths chosen, none when the dialog was cancelled.
-// `log` forwards a line from main. `secret-ok` and `secret-error` answer a
+// `sandbox` says whether the app runs inside Chromium's sandbox, once the
+// core is first told. `log` forwards a line from main. `secret-ok` and `secret-error` answer a
 // `secret-decrypt` of a secret Electron's safeStorage kept before the core
 // kept them in the keyring itself. `quit` asks the core to stop, as the app
 // quits without the background setting.
@@ -107,6 +108,7 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("log"), record: logRecord }),
 	z.object({ kind: z.literal("update"), state: updateState }),
 	z.object({ kind: z.literal("window-focus"), focused: z.boolean() }),
+	z.object({ kind: z.literal("sandbox"), sandboxed: z.boolean() }),
 	z.object({
 		kind: z.literal("notification-clicked"),
 		worktree: z.string(),

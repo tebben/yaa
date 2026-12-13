@@ -10,6 +10,7 @@ import {
 	numberSetting,
 	soundSetting,
 	textSetting,
+	themeSetting,
 } from "./lib/settings/setting-spec.ts";
 import { EVENT_LABELS } from "./notifications.ts";
 import { PERMISSION_MODE_LABELS, permissionMode } from "./permission-modes.ts";
@@ -76,11 +77,23 @@ export const coreSettings = {
 			"Text at the top of the open left menu. An empty value shows yaa!.",
 		default: "yaa!",
 	}),
-	"appearance.theme": choiceSetting({
+	"appearance.theme": themeSetting({
 		title: "Theme",
-		description: "The colours of the whole app.",
+		description:
+			"The colours of the whole app. While it follows the system, the theme for dark mode.",
 		default: "yaa",
-		options: themeChoices,
+	}),
+	"appearance.followSystem": booleanSetting({
+		title: "Follow the system",
+		description:
+			"Switch between the dark and the light theme as the system's light or dark mode does.",
+		default: false,
+	}),
+	"appearance.lightTheme": themeSetting({
+		title: "Light theme",
+		description: "The theme while the system is in light mode.",
+		default: "catppuccin-latte",
+		enabledBy: "appearance.followSystem",
 	}),
 	"appearance.customAccent": booleanSetting({
 		title: "Custom accent colour",

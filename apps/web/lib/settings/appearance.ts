@@ -1,11 +1,10 @@
 import type { CoreSettings } from "@yaa/contracts/settings";
 import { fontStack } from "@yaa/ui";
-import { type Theme, themes } from "@yaa/ui/themes";
+import type { Theme } from "@yaa/ui/themes";
 import { tokenValues } from "@yaa/ui/tokens";
 
 export type AppearanceSettings = Pick<
 	CoreSettings,
-	| "appearance.theme"
 	| "appearance.customAccent"
 	| "appearance.accent"
 	| "appearance.monoFileIcons"
@@ -53,12 +52,12 @@ const px = (value: number) => `${Number(value.toFixed(2))}px`;
 
 // The CSS variables the appearance settings set over the base tokens
 // (docs/spec/01-ui-layout-theming.md), by name without the leading `--`: the
-// chosen theme's, then the other settings' over those. A setting left at
-// "the theme's", such as an empty font, sets none.
+// theme's, then the other settings' over those. A setting left at "the
+// theme's", such as an empty font, sets none.
 export const appearanceVariables = (
 	settings: AppearanceSettings,
+	theme: Theme,
 ): Record<string, string> => {
-	const theme: Theme = themes[settings["appearance.theme"]];
 	const variables: Record<string, string> = {
 		...theme.variables,
 		// Not a token: styles.css gives the page the theme's colour scheme.

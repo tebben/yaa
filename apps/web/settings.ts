@@ -1,5 +1,5 @@
-// The settings screen's pages, search and model choices, and the appearance
-// settings as CSS variables.
+// The settings screen's pages, search and model choices, the appearance
+// settings as CSS variables, and the themes to choose from.
 export { appearanceVariables, mixColors } from "./lib/settings/appearance.ts";
 export {
 	type ConnectorGroup,
@@ -12,3 +12,8 @@ export {
 	pluginPages,
 	searchSettings,
 } from "./lib/settings/settings-pages.ts";
+export {
+	themeChoicesOf,
+	themeKey,
+	themeOptions,
+} from "./lib/settings/theme-choices.ts";

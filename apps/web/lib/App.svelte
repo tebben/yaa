@@ -3,6 +3,7 @@ import { keyParts } from "@yaa/commands/key-chord";
 import { ContextMenu, TooltipProvider } from "@yaa/ui";
 import { untrack } from "svelte";
 import Docks from "./Docks.svelte";
+import { Doctor } from "./doctor/index.ts";
 import { Flash } from "./flash/index.ts";
 import { LeaderMenu } from "./leader/index.ts";
 import { CreatedToast, NewIssue } from "./new-issue/index.ts";
@@ -242,6 +243,7 @@ const sectionShortcut = (section: SectionItem) =>
 		<OverlayHost {overlays} />
 		<Switcher switcher={workbench.switcher} />
 		<ArchiveOrDelete end={worktrees.end} />
+		<Doctor doctor={workbench.doctor} />
 		<NewIssue
 			form={workbench.newIssue}
 			projects={projects.projects}

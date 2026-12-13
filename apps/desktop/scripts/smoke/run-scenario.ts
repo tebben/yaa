@@ -6,6 +6,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, quit, running } from "./app.ts";
+import { closeFirstRunCheck } from "./doctor.ts";
 import { chosen } from "./options.ts";
 import { addRepo, openProject } from "./projects.ts";
 import { scenarios } from "./scenarios.ts";
@@ -24,6 +25,8 @@ try {
 	await scenario.prepare?.(dataDir, repo);
 	const app = await launch(dataDir);
 	console.log("The app started.");
+	await closeFirstRunCheck(app.page);
+	console.log("The first start's environment check listed git.");
 	await openProject(app.page);
 	console.log("The project's overview, search and main checkout opened.");
 	const left = await scenario.run({

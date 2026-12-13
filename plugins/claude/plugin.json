@@ -9,6 +9,7 @@
 				"id": "claude",
 				"title": "Claude Code",
 				"icon": "icon.svg",
+				"install": "https://code.claude.com/docs/en/setup",
 				"login": "claude auth login",
 				"capabilities": [
 					"resume",

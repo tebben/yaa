@@ -24,6 +24,29 @@ const messages = (manifest: unknown) => {
 };
 
 describe("plugin manifest schema", () => {
+	it("takes theme files with names of their own and https install pages", () => {
+		const themed = (themes: string[], install: string) =>
+			messages({
+				...hello,
+				contributes: {
+					themes,
+					providers: [{ id: "hello", title: "Hello", install }],
+				},
+			});
+		expect(
+			themed(["themes/dusk.json", "themes/dawn.json"], "https://example.com"),
+		).toEqual([]);
+		expect(
+			themed(["themes/dusk.json", "more/dusk.json"], "https://a.io"),
+		).toEqual([
+			"Theme hello.dusk is listed twice: theme files need different names",
+		]);
+		expect(themed(["themes/dusk.css"], "https://a.io")).toEqual([
+			"Expected a .json file",
+		]);
+		expect(themed([], "http://a.io")).toHaveLength(1);
+	});
+
 	it("accepts a plugin with a command, a key and a panel", () => {
 		expect(messages(hello)).toEqual([]);
 	});
@@ -53,6 +76,7 @@ describe("plugin manifest schema", () => {
 				workflowEvents: [],
 				workflowViews: [],
 				workflowTemplates: [],
+				themes: [],
 			},
 		});
 	});

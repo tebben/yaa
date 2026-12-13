@@ -9,6 +9,7 @@
 				"id": "pi",
 				"title": "Pi",
 				"icon": "icon.svg",
+				"install": "https://github.com/earendil-works/pi",
 				"login": "pi",
 				"capabilities": [
 					"resume",

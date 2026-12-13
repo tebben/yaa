@@ -6,6 +6,7 @@
 	"exports": {
 		"./connector-choices": "./connector-choices.ts",
 		"./countdown": "./countdown.ts",
+		"./doctor": "./doctor.ts",
 		"./failure-list": "./failure-list.ts",
 		"./flash-labels": "./flash-labels.ts",
 		"./issue-form": "./issue-form.ts",

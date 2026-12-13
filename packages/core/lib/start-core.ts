@@ -42,6 +42,7 @@ import { createConnectorsService } from "./connectors/connectors-service.ts";
 import { createMergeWatcher } from "./connectors/merge-watcher.ts";
 import { createRequestSync } from "./connectors/request-sync.ts";
 import { createCoreServer } from "./core-server.ts";
+import { createDoctor } from "./doctor/doctor.ts";
 import { createEventBus } from "./events/event-bus.ts";
 import { noRequestsSeen, requestEvents } from "./events/request-events.ts";
 import { createWorktreeFiles } from "./files/file-operations.ts";
@@ -98,6 +99,7 @@ import { createBotStore } from "./storage/bot-store.ts";
 import { createChatStore } from "./storage/chat-store.ts";
 import { createContextStore } from "./storage/context-store.ts";
 import { openDatabase } from "./storage/database.ts";
+import { createDoctorStore } from "./storage/doctor-store.ts";
 import { createEventLog } from "./storage/event-log.ts";
 import { createMenuStore } from "./storage/menu-store.ts";
 import { createNewIssueStore } from "./storage/new-issue-store.ts";
@@ -116,6 +118,7 @@ import { createWorkflowArmingStore } from "./storage/workflow-arming-store.ts";
 import { createWorkflowOffStore } from "./storage/workflow-off-store.ts";
 import { createWorkflowRunStore } from "./storage/workflow-run-store.ts";
 import { createTerminals } from "./terminals/terminals.ts";
+import { createThemes } from "./themes/themes.ts";
 import { createUpdates } from "./updates/updates.ts";
 import { createPriceSource } from "./usage/price-source.ts";
 import { createQuotas } from "./usage/quotas.ts";
@@ -182,6 +185,8 @@ export type Core = {
 	log(record: LogRecord): void;
 	// How main says whether the window is in front.
 	windowFocus(focused: boolean): void;
+	// How main says whether the app runs in Chromium's sandbox.
+	appSandbox(sandboxed: boolean): void;
 	// How main says a worktree's notification was clicked.
 	notificationClicked(worktree: string): void;
 	// yaa-kb's commands, and the MCP server `yaa-kb mcp` serves.
@@ -1218,7 +1223,24 @@ export const startCore = ({
 		...bots.readers(),
 		{ principal: KB_CLIENT_PRINCIPAL, kind: "client" as const, name: "yaa-kb" },
 	]);
+	let sandboxed: boolean | undefined;
 	const server = createCoreServer({
+		doctor: createDoctor({
+			machine: localMachine,
+			manifests: () => plugins.plugins,
+			checkProvider: (provider) => providerStatuses.check(provider, undefined),
+			inspectConnector: (connector) => connectors.inspect(connector),
+			sandboxed: () => sandboxed,
+		}),
+		doctorStore: createDoctorStore(db),
+		themes: createThemes({
+			appDir: join(dataDir, "themes"),
+			appFiles: localMachine.files,
+			projects: () => projects.list(),
+			filesAt,
+			plugins,
+			log,
+		}),
 		kbRequests,
 		notifier,
 		artifacts,
@@ -1316,6 +1338,9 @@ export const startCore = ({
 		reportUpdate: updates.report,
 		log: write,
 		windowFocus: notifier.focus,
+		appSandbox: (value) => {
+			sandboxed = value;
+		},
 		notificationClicked: (worktree) =>
 			server.emit("notifications.opened", { worktree }),
 	};

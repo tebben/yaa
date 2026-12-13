@@ -15,11 +15,14 @@ import type { AgentsController } from "./agents.svelte.ts";
 import ListControl from "./ListControl.svelte";
 import ModelControl from "./ModelControl.svelte";
 import SoundControl from "./SoundControl.svelte";
+import { themeOptions } from "./theme-choices.ts";
+import type { ThemesController } from "./themes.svelte.ts";
 
 // The control for a setting's type. A choice of up to three options shows
 // them side by side; more go in a list.
 let {
 	agents,
+	themes,
 	spec,
 	value,
 	disabled,
@@ -29,6 +32,8 @@ let {
 }: {
 	// The agents a model setting picks from.
 	agents: AgentsController;
+	// The themes a theme setting picks from.
+	themes: ThemesController;
 	// Plays a sound setting's choice.
 	play: (sound: NotificationSound) => void;
 	spec: SettingSpec;
@@ -69,6 +74,16 @@ const text = (fallback: string) =>
 		<Select
 			value={text(spec.default)}
 			options={spec.options}
+			label={spec.title}
+			{disabled}
+			{onchange}
+		/>
+	</div>
+{:else if spec.type === "theme"}
+	<div class="w-field">
+		<Select
+			value={text(spec.default)}
+			options={themeOptions(themes, text(spec.default))}
 			label={spec.title}
 			{disabled}
 			{onchange}
