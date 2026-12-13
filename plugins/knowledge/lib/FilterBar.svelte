@@ -1,13 +1,21 @@
 <script lang="ts">
-import { X } from "@lucide/svelte";
+import { Folder, X } from "@lucide/svelte";
 import type { Facets } from "@yaa/contracts/kb";
 import { kindName, languageName, SINCE, sinceName } from "../format.ts";
 import Chip from "./Chip.svelte";
 import type { Filters } from "./filters.svelte.ts";
 
-// Chips that narrow documents by date, kind, language and tag, offering the
-// values the documents have, each with how many have it.
-let { facets, filters }: { facets: Facets; filters: Filters } = $props();
+// Chips that narrow documents by date, kind, language, tag and folder,
+// offering the values the documents have, each with how many have it.
+let {
+	facets,
+	filters,
+	sourceName,
+}: {
+	facets: Facets;
+	filters: Filters;
+	sourceName: (id: number) => string;
+} = $props();
 
 const picked = $derived(filters.selection);
 </script>
@@ -47,6 +55,18 @@ const picked = $derived(filters.selection);
 				pressed={picked.tags.includes(value)}
 				onclick={() => filters.toggleTag(value)}
 				>#{value}<span class="n">{documents}</span></Chip
+			>
+		{/each}
+	{/if}
+	{#if facets.sources.length > 0}
+		<span class="sep" aria-hidden="true"></span>
+		{#each facets.sources as { value, documents } (value)}
+			<Chip
+				pressed={picked.sources.includes(value)}
+				onclick={() => filters.toggleSource(value)}
+				><Folder size={12} />{sourceName(value)}<span class="n"
+					>{documents}</span
+				></Chip
 			>
 		{/each}
 	{/if}

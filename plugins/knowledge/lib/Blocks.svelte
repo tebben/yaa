@@ -3,14 +3,15 @@ import type { Block } from "@yaa/contracts/kb";
 import { tableCells } from "../format.ts";
 
 // A document as the knowledge base keeps it: its blocks by type, with a mark
-// where each page starts, or `empty` when it has none.
+// where each page starts, which says its page in `data-page`, or `empty`
+// when it has none.
 let { blocks, empty }: { blocks: readonly Block[]; empty: string } = $props();
 </script>
 
 <div class="blocks">
 	{#each blocks as block, index (index)}
 		{#if block.page !== null && block.page !== blocks[index - 1]?.page}
-			<div class="page">Page {block.page}</div>
+			<div class="page" data-page={block.page}>Page {block.page}</div>
 		{/if}
 		{#if block.type === "heading"}
 			<svelte:element

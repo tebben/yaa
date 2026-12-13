@@ -1,18 +1,23 @@
+import type { Passage } from "@yaa/contracts/kb";
 import {
 	appliesText,
 	bySpace,
 	byteSize,
 	engineOptions,
+	expiryDays,
+	expiryValue,
 	factFields,
 	factFromFields,
 	homePath,
 	languageName,
 	lastPart,
 	NO_SELECTION,
+	pageAt,
 	pageLabel,
 	parseDay,
 	parseTags,
 	plainMarked,
+	scoreText,
 	segments,
 	selectionFilter,
 	shortDate,
@@ -21,6 +26,27 @@ import {
 	toggled,
 } from "@yaa/plugin-knowledge/format";
 import { describe, expect, it } from "vitest";
+
+const passageBase: Passage = {
+	chunk: 1,
+	document: {
+		id: 1,
+		title: "Deploy rules",
+		kind: "text",
+		space: "work",
+		date: null,
+		sourceUri: null,
+	},
+	headingPath: [],
+	pageFrom: null,
+	pageTo: null,
+	snippet: { text: "", marks: [] },
+	before: null,
+	after: null,
+	score: 0,
+	relevance: null,
+	ranks: { keyword: null, vector: null },
+};
 
 describe("segments", () => {
 	it("splits a text at its marks", () => {
@@ -175,7 +201,7 @@ describe("tableCells", () => {
 });
 
 describe("engineOptions", () => {
-	it("names what the default stands for, and offers each downloaded model", () => {
+	it("names what the default stands for, offers the agent and each downloaded model", () => {
 		const model = {
 			id: "lighton",
 			name: "LightOnOCR-2-1B",
@@ -185,13 +211,24 @@ describe("engineOptions", () => {
 			error: null,
 		};
 		expect(
-			engineOptions([{ ...model, state: "ready" }], "ocr").map((o) => o.label),
-		).toEqual(["Default: LightOnOCR-2-1B", "Off", "LightOnOCR-2-1B"]);
-		expect(
-			engineOptions([{ ...model, state: "absent" }], "text").map(
+			engineOptions([{ ...model, state: "ready" }], "ocr", true).map(
 				(o) => o.label,
 			),
-		).toEqual(["Default: none downloaded", "Off: rules only"]);
+		).toEqual([
+			"Default: LightOnOCR-2-1B",
+			"Off",
+			"Your agent",
+			"LightOnOCR-2-1B",
+		]);
+		expect(
+			engineOptions([{ ...model, state: "absent" }], "text", false).map(
+				(o) => o.label,
+			),
+		).toEqual([
+			"Default: none downloaded",
+			"Off: rules only",
+			"Your agent: not while local only",
+		]);
 	});
 });
 
@@ -205,7 +242,39 @@ describe("selectionFilter", () => {
 				now,
 			),
 		).toEqual({ tags: ["deploy"], from: now - 30 * 24 * 60 * 60 * 1000 });
+		expect(selectionFilter({ ...NO_SELECTION, sources: [3] }, now)).toEqual({
+			sources: [3],
+		});
 		expect(toggled(toggled(["a"], "b"), "a")).toEqual(["b"]);
+	});
+});
+
+describe("pageAt", () => {
+	it("takes the last page mark above the reading line, or the first page", () => {
+		const marks = [
+			{ page: 1, top: -900 },
+			{ page: 2, top: 30 },
+			{ page: 3, top: 400 },
+		];
+		expect(pageAt(marks, 48)).toBe(2);
+		expect(pageAt(marks, 10)).toBe(1);
+		expect(pageAt([{ page: 4, top: 200 }], 48)).toBe(4);
+		expect(pageAt([], 48)).toBe(1);
+	});
+});
+
+describe("scoreText and expiry", () => {
+	it("says where a passage ranked, and reads the expiry choice", () => {
+		const passage = {
+			score: 0.0325,
+			relevance: 0.91,
+			ranks: { keyword: 3, vector: null },
+		};
+		expect(scoreText({ ...passageBase, ...passage })).toBe(
+			"keyword #3 · vector – · fused 0.0325 · rerank 0.91",
+		);
+		expect(expiryDays(expiryValue(30))).toBe(30);
+		expect(expiryDays(expiryValue(null))).toBeNull();
 	});
 });
 

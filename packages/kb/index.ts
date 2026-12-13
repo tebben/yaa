@@ -1,9 +1,11 @@
+export { type Agent, unfenced } from "./lib/agent.ts";
 export { chunkBlocks } from "./lib/chunk.ts";
 export {
 	describePrompt,
 	detectLanguage,
 	enrich,
 	findDate,
+	parseDescription,
 	withDescription,
 } from "./lib/enrich.ts";
 export { extractHtml } from "./lib/extract/html.ts";

@@ -7,6 +7,7 @@ import Drawer from "./Drawer.svelte";
 import FactsView from "./FactsView.svelte";
 import InboxView from "./InboxView.svelte";
 import { createKnowledge } from "./knowledge.svelte.ts";
+import ModelsView from "./ModelsView.svelte";
 import SearchView from "./SearchView.svelte";
 import SpaceView from "./SpaceView.svelte";
 import { registerSectionKeys } from "./section-keys.svelte.ts";
@@ -31,6 +32,8 @@ onDestroy(knowledge.dispose);
 		<InboxView {knowledge} {keys} />
 	{:else if knowledge.place.kind === "activity"}
 		<ActivityView {knowledge} />
+	{:else if knowledge.place.kind === "models"}
+		<ModelsView {knowledge} />
 	{:else if knowledge.place.kind === "space"}
 		<SpaceView {knowledge} space={knowledge.place.space} />
 	{:else}

@@ -262,6 +262,13 @@ export const coreSettings = {
 		required: true,
 		multiline: true,
 	}),
+	// What reads scans and summarises documents in the knowledge base's
+	// spaces that pick the agent (docs/spec/16-knowledge-base.md).
+	"generate.knowledgeModel": modelSetting({
+		title: "Model",
+		description:
+			"Reads scans and summarises documents in the knowledge spaces that pick your agent. Only spaces that allow agents can.",
+	}),
 	// How an agent reviews a branch (docs/spec/14-review.md). Core adds the
 	// review's facts below it.
 	"review.prompt": textSetting({

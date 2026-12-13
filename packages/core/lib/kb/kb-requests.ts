@@ -23,8 +23,16 @@ export const createKbRequests = (
 		"kb.grant": (params) => kb().request("kb.grant", params),
 		"kb.space.update": (params) => kb().request("kb.space.update", params),
 		"kb.facets": (params) => kb().request("kb.facets", params),
+		"kb.suggestions": (params) => kb().request("kb.suggestions", params),
+		"kb.suggestion.accept": (params) =>
+			kb().request("kb.suggestion.accept", params),
+		"kb.suggestion.dismiss": (params) =>
+			kb().request("kb.suggestion.dismiss", params),
 		"kb.documents": (params) => kb().request("kb.documents", params),
 		"kb.document": (params) => kb().request("kb.document", params),
+		"kb.document.chunks": (params) =>
+			kb().request("kb.document.chunks", params),
+		"kb.document.page": (params) => kb().request("kb.document.page", params),
 		"kb.document.update": (params) =>
 			kb().request("kb.document.update", params),
 		"kb.document.delete": (params) =>

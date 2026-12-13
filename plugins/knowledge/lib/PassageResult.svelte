@@ -1,7 +1,7 @@
 <script lang="ts">
-import { Bookmark, FileStack } from "@lucide/svelte";
+import { Bookmark, FileStack, ListOrdered } from "@lucide/svelte";
 import type { Passage } from "@yaa/contracts/kb";
-import { pageLabel, shortDate } from "../format.ts";
+import { pageLabel, scoreText, shortDate } from "../format.ts";
 import { kindIcon } from "./kind-icon.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import MarkedText from "./MarkedText.svelte";
@@ -45,6 +45,9 @@ const Kind = $derived(kindIcon(passage.document.kind));
 		{/if}
 		{#if passage.headingPath.length > 0}
 			<MetaItem icon={Bookmark} text={passage.headingPath.join(" › ")} />
+		{/if}
+		{#if knowledge.showRanks}
+			<MetaItem icon={ListOrdered} text={scoreText(passage)} />
 		{/if}
 	{/snippet}
 	{#if knowledge.selected === index && passage.before !== null}

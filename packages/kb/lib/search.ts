@@ -200,7 +200,12 @@ export const search = async ({
 	const marked = new Map(
 		keywords.map((hit) => [hit.chunk, parseMarks(hit.marked)]),
 	);
-	let ranked = fuseRanks([keywords.map((hit) => hit.chunk), near]);
+	const byKeyword = keywords.map((hit) => hit.chunk);
+	const rankIn = (list: readonly number[], id: number) => {
+		const index = list.indexOf(id);
+		return index === -1 ? null : index + 1;
+	};
+	let ranked = fuseRanks([byKeyword, near]);
 	const relevance = new Map<number, number>();
 	if (reranker !== undefined && ranked.length > 1) {
 		const top = ranked.slice(0, RERANK_TOP);
@@ -269,6 +274,7 @@ export const search = async ({
 				: null,
 			score,
 			relevance: relevance.get(id) ?? null,
+			ranks: { keyword: rankIn(byKeyword, id), vector: rankIn(near, id) },
 		};
 	});
 	return {

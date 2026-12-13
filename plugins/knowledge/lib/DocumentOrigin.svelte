@@ -1,14 +1,8 @@
 <script lang="ts">
 import type { DocumentContent } from "@yaa/contracts/kb";
-import {
-	count,
-	homePath,
-	languageName,
-	lastPart,
-	stageName,
-} from "../format.ts";
+import { count, homePath, languageName, lastPart } from "../format.ts";
 
-// Where a document came from, and what processing it went through.
+// What enrichment found about a document, and where it came from.
 let { content }: { content: DocumentContent } = $props();
 
 const document = $derived(content.document);
@@ -36,6 +30,10 @@ const document = $derived(content.document);
 		<dt>Author</dt>
 		<dd>{document.author}</dd>
 	{/if}
+	{#if document.suggestedTags.length > 0}
+		<dt>Suggested</dt>
+		<dd>{document.suggestedTags.map((tag) => `#${tag}`).join(" ")}</dd>
+	{/if}
 	{#if document.waitingOcr > 0}
 		<dt>OCR</dt>
 		<dd>
@@ -50,20 +48,6 @@ const document = $derived(content.document);
 		})}
 	</dd>
 </dl>
-<div class="history">
-	<div class="label">History</div>
-	{#each content.history as step, index (index)}
-		<div class="step">
-			<span class="stage">{stageName(step.stage)}</span
-			><span class="ms">{Math.round(step.ms)} ms</span
-			><span class="note">{step.note}</span>
-		</div>
-	{/each}
-	{#if document.error !== null}
-		<p class="error">{document.error}</p>
-	{/if}
-</div>
-
 <style>
 .facts {
 	display: grid;
@@ -72,8 +56,7 @@ const document = $derived(content.document);
 	margin: 0;
 	font-size: var(--text-xs);
 }
-dt,
-.label {
+dt {
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
 }
@@ -85,33 +68,5 @@ dd {
 }
 .mono {
 	font-family: var(--font-mono);
-}
-.history {
-	display: flex;
-	flex-direction: column;
-	gap: var(--spacing-1_5);
-}
-.step {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	column-gap: var(--spacing-2);
-	color: var(--color-text-soft);
-	font-size: var(--text-xs);
-}
-.stage {
-	color: var(--color-text);
-}
-.note {
-	grid-row: 2;
-	color: var(--color-text-muted);
-}
-.ms {
-	color: var(--color-text-muted);
-	font-variant-numeric: tabular-nums;
-}
-.error {
-	margin: 0;
-	color: var(--color-state-error);
-	font-size: var(--text-xs);
 }
 </style>

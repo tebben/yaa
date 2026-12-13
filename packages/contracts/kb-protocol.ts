@@ -1,10 +1,12 @@
 import * as z from "zod";
 import {
 	activity,
+	documentChunk,
 	documentContent,
 	documentFilter,
 	documentPatch,
 	facets,
+	facetValue,
 	factInput,
 	factStatus,
 	kbChange,
@@ -21,6 +23,8 @@ import {
 	syncMode,
 } from "./kb.ts";
 import { defineProtocol } from "./lib/define.ts";
+import type { Port } from "./lib/port.ts";
+import { splitPort } from "./lib/split-port.ts";
 import { logRecord } from "./log.ts";
 
 const done = z.object({});
@@ -56,6 +60,22 @@ export const kbRequests = {
 		params: spacePatch.extend({ space: z.string() }),
 		result: done,
 	},
+	// New tags a summary model suggested for a space's documents, with how
+	// many suggested each.
+	"kb.suggestions": {
+		params: z.object({ space: z.string() }),
+		result: z.object({ tags: z.array(facetValue) }),
+	},
+	// Accept adds the tag to the space's vocabulary and to the documents it
+	// was suggested for; dismiss drops it, and it is not suggested again.
+	"kb.suggestion.accept": {
+		params: z.object({ space: z.string(), tag: z.string() }),
+		result: done,
+	},
+	"kb.suggestion.dismiss": {
+		params: z.object({ space: z.string(), tag: z.string() }),
+		result: done,
+	},
 	// The values the filters can take in these spaces, with counts.
 	"kb.facets": {
 		params: z.object({ spaces: z.array(z.string()) }),
@@ -66,7 +86,7 @@ export const kbRequests = {
 		params: documentFilter.extend({
 			space: z.string(),
 			offset: z.number().int().min(0).default(0),
-			limit: z.number().int().min(1).max(500).default(200),
+			limit: z.number().int().min(1).max(1000).default(200),
 		}),
 		result: z.object({
 			documents: z.array(kbDocument),
@@ -74,6 +94,17 @@ export const kbRequests = {
 		}),
 	},
 	"kb.document": { params: byId, result: documentContent },
+	// Its passages in order, as they are indexed and embedded.
+	"kb.document.chunks": {
+		params: byId,
+		result: z.object({ chunks: z.array(documentChunk) }),
+	},
+	// One page of a PDF or an image as the original shows it: a PNG, in
+	// base64.
+	"kb.document.page": {
+		params: byId.extend({ page: z.number().int().min(1) }),
+		result: z.object({ png: z.string() }),
+	},
 	"kb.document.update": { params: documentPatch, result: done },
 	// Its blob goes once no document uses it.
 	"kb.document.delete": { params: byId, result: done },
@@ -197,6 +228,33 @@ export const kbProtocol = defineProtocol({
 });
 
 export type KbProtocol = typeof kbProtocol;
+
+// Requests from the KB process to core: the user's agent reads a space's
+// scans and summarises its documents through core's one-shot, which core
+// runs only for a space that allows agents.
+export const kbCoreProtocol = defineProtocol({
+	requests: {
+		"kb.agent.complete": {
+			params: z.object({
+				space: z.string(),
+				prompt: z.string(),
+				// PNGs, in base64.
+				images: z.array(z.string()),
+			}),
+			result: z.object({ text: z.string() }),
+		},
+	},
+	events: {},
+});
+
+export type KbCoreProtocol = typeof kbCoreProtocol;
+
+// The KB process's port carries both: core's requests to it, and its own to
+// core.
+export const kbChannels = (port: Port): { kb: Port; core: Port } => {
+	const [kb, core] = splitPort(port, "kb", "core");
+	return { kb, core };
+};
 
 // What core adds for the Knowledge section: the system's pickers, which only
 // main can show, before ingesting what was picked.

@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import {
 	type Space,
 	type SpacePatch,
+	type SpacePrivacy,
 	type SpaceSettings,
 	spaceKind,
 	spacePrivacy,
@@ -18,27 +19,45 @@ const spaceRow = z.object({
 	ocr: z.string(),
 	summary: z.string(),
 	vocabulary: z.string(),
+	expiry_days: z.number().nullable(),
 });
 
 const settingsRow = spaceRow.pick({
 	ocr: true,
 	summary: true,
 	vocabulary: true,
+	expiry_days: true,
 });
+
+const tagList = z.array(z.string());
 
 const toSettings = (row: z.infer<typeof settingsRow>): SpaceSettings => ({
 	ocr: row.ocr,
 	summary: row.summary,
-	vocabulary: z.array(z.string()).parse(JSON.parse(row.vocabulary)),
+	vocabulary: tagList.parse(JSON.parse(row.vocabulary)),
+	expiryDays: row.expiry_days,
 });
 
 const readSettings = (db: DatabaseSync, id: string): SpaceSettings => {
 	const raw = db
-		.prepare("SELECT ocr, summary, vocabulary FROM spaces WHERE id = ?")
+		.prepare(
+			"SELECT ocr, summary, vocabulary, expiry_days FROM spaces WHERE id = ?",
+		)
 		.get(id);
 	if (raw === undefined) throw new Error(`No space ${id}`);
 	return toSettings(settingsRow.parse(raw));
 };
+
+const dismissedRow = z.object({ dismissed: z.string() });
+
+const readDismissed = (db: DatabaseSync, id: string): string[] =>
+	tagList.parse(
+		JSON.parse(
+			dismissedRow.parse(
+				db.prepare("SELECT dismissed FROM spaces WHERE id = ?").get(id),
+			).dismissed,
+		),
+	);
 
 export type SpaceSpec = Pick<Space, "id" | "kind" | "name" | "privacy">;
 
@@ -48,7 +67,7 @@ export const createSpaces = (db: DatabaseSync) => ({
 	list(): Space[] {
 		return db
 			.prepare(
-				`SELECT s.id, s.kind, s.name, s.privacy, s.ocr, s.summary, s.vocabulary,
+				`SELECT s.id, s.kind, s.name, s.privacy, s.ocr, s.summary, s.vocabulary, s.expiry_days,
 				(SELECT count(*) FROM documents d WHERE d.space = s.id) AS documents,
 				(SELECT count(*) FROM facts f WHERE f.space = s.id AND f.status = 'active') AS facts
 				FROM spaces s
@@ -69,11 +88,33 @@ export const createSpaces = (db: DatabaseSync) => ({
 			});
 	},
 	settings: (id: string) => readSettings(db, id),
-	update(id: string, settings: SpacePatch) {
+	privacy(id: string): SpacePrivacy {
+		const raw = db.prepare("SELECT privacy FROM spaces WHERE id = ?").get(id);
+		if (raw === undefined) throw new Error(`No space ${id}`);
+		return z.object({ privacy: spacePrivacy }).parse(raw).privacy;
+	},
+	update(id: string, { privacy, ...settings }: SpacePatch) {
 		const next = { ...readSettings(db, id), ...settings };
 		db.prepare(
-			"UPDATE spaces SET ocr = ?, summary = ?, vocabulary = ? WHERE id = ?",
-		).run(next.ocr, next.summary, JSON.stringify(next.vocabulary), id);
+			"UPDATE spaces SET ocr = ?, summary = ?, vocabulary = ?, expiry_days = ? WHERE id = ?",
+		).run(
+			next.ocr,
+			next.summary,
+			JSON.stringify(next.vocabulary),
+			next.expiryDays,
+			id,
+		);
+		if (privacy !== undefined) {
+			db.prepare("UPDATE spaces SET privacy = ? WHERE id = ?").run(privacy, id);
+		}
+	},
+	// The tags the user dismissed as suggestions in the space.
+	dismissed: (id: string) => readDismissed(db, id),
+	dismiss(id: string, tag: string) {
+		db.prepare("UPDATE spaces SET dismissed = ? WHERE id = ?").run(
+			JSON.stringify([...new Set([...readDismissed(db, id), tag])]),
+			id,
+		);
 	},
 	// Adds the spaces missing, and renames those whose name changed; the
 	// privacy the user set is kept.

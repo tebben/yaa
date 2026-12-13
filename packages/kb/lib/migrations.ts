@@ -157,4 +157,11 @@ export const migrations: Migrations = [
 	`ALTER TABLE spaces ADD COLUMN ocr TEXT NOT NULL DEFAULT 'default';
 	ALTER TABLE spaces ADD COLUMN summary TEXT NOT NULL DEFAULT 'default';
 	ALTER TABLE spaces ADD COLUMN vocabulary TEXT NOT NULL DEFAULT '[]';`,
+	// How many days a space keeps documents added by hand (null for ever),
+	// the tags the user dismissed as suggestions there, and the new tags a
+	// summary model suggested for a document, as JSON arrays.
+	`ALTER TABLE spaces ADD COLUMN expiry_days INTEGER;
+	ALTER TABLE spaces ADD COLUMN dismissed TEXT NOT NULL DEFAULT '[]';
+	ALTER TABLE documents ADD COLUMN suggested_tags TEXT NOT NULL DEFAULT '[]';
+	CREATE INDEX documents_by_source ON documents (source);`,
 ];

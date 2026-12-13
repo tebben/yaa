@@ -4,11 +4,13 @@ import type { Snippet } from "svelte";
 // A view of the section, as the mockup draws one
 // (docs/design/mockups/Knowledge.png): a header bar with its title, a muted
 // line after it and its actions at the end, then its content in a centred
-// column that scrolls. `foot` stays under the scrolling part.
+// column that scrolls, which `scroller` is. `foot` stays under the
+// scrolling part.
 let {
 	title,
 	description = "",
 	wide = false,
+	scroller = $bindable(),
 	actions,
 	children,
 	foot,
@@ -16,6 +18,7 @@ let {
 	title: string;
 	description?: string;
 	wide?: boolean;
+	scroller?: HTMLElement | undefined;
 	actions?: Snippet;
 	children: Snippet;
 	foot?: Snippet;
@@ -32,7 +35,7 @@ let {
 			<span class="actions">{@render actions()}</span>
 		{/if}
 	</header>
-	<div class="scroll">
+	<div class="scroll" bind:this={scroller}>
 		<div class="column" class:wide>{@render children()}</div>
 	</div>
 	{#if foot}

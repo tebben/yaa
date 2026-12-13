@@ -1,12 +1,16 @@
 import {
+	AGENT_ENGINE,
 	type AppliesTo,
 	type DocumentFilter,
 	type DocumentKind,
 	FACT_MAX_LENGTH,
 	type Fact,
 	type FactInput,
+	type KbDocument,
 	type Marked,
 	type ModelState,
+	type Passage,
+	type Space,
 } from "@yaa/contracts/kb";
 
 export type Segment = { text: string; marked: boolean };
@@ -236,11 +240,12 @@ const MODEL_COPY = {
 } satisfies Record<ModelState["purpose"], unknown>;
 
 // A space's choices for what reads its scans or summarises it: the default,
-// which names the downloaded model it stands for, off, and each downloaded
-// model by name.
+// which names the downloaded model it stands for, off, the user's agent,
+// which a local-only space keeps waiting, and each downloaded model by name.
 export const engineOptions = (
 	models: readonly ModelState[],
 	purpose: "ocr" | "text",
+	agents: boolean,
 ) => {
 	const ready = models.filter(
 		(model) => model.purpose === purpose && model.state === "ready",
@@ -255,9 +260,37 @@ export const engineOptions = (
 					: `Default: ${first.name}`,
 		},
 		{ value: "off", label: purpose === "ocr" ? "Off" : "Off: rules only" },
+		{
+			value: AGENT_ENGINE,
+			label: agents ? "Your agent" : "Your agent: not while local only",
+		},
 		...ready.map((model) => ({ value: model.id, label: model.name })),
 	];
 };
+
+// How long a space keeps documents added by hand.
+export const EXPIRY_OPTIONS = [
+	{ value: "never", label: "Keep them" },
+	{ value: "7", label: "Forget after a week" },
+	{ value: "30", label: "Forget after 30 days" },
+	{ value: "90", label: "Forget after 90 days" },
+	{ value: "365", label: "Forget after a year" },
+] as const;
+
+export const expiryValue = (days: number | null): string =>
+	days === null ? "never" : String(days);
+
+export const expiryDays = (value: string): number | null =>
+	value === "never" ? null : Number(value);
+
+// Where a passage ranked: by keyword, by meaning, fused and reranked.
+export const scoreText = ({ ranks, score, relevance }: Passage): string =>
+	[
+		`keyword ${ranks.keyword === null ? "–" : `#${ranks.keyword}`}`,
+		`vector ${ranks.vector === null ? "–" : `#${ranks.vector}`}`,
+		`fused ${score.toFixed(4)}`,
+		...(relevance === null ? [] : [`rerank ${relevance.toFixed(2)}`]),
+	].join(" · ");
 
 export const modelCopy = (purpose: ModelState["purpose"]) =>
 	MODEL_COPY[purpose];
@@ -298,6 +331,7 @@ export type Selection = {
 	kinds: DocumentKind[];
 	languages: string[];
 	tags: string[];
+	sources: number[];
 	since: Since;
 };
 
@@ -305,6 +339,7 @@ export const NO_SELECTION: Selection = {
 	kinds: [],
 	languages: [],
 	tags: [],
+	sources: [],
 	since: "any",
 };
 
@@ -319,6 +354,7 @@ export const selectionFilter = (
 		? { languages: [...selection.languages] }
 		: {}),
 	...(selection.tags.length > 0 ? { tags: [...selection.tags] } : {}),
+	...(selection.sources.length > 0 ? { sources: [...selection.sources] } : {}),
 	...(selection.since === "any"
 		? {}
 		: { from: now - (selection.since === "month" ? 30 : 365) * DAY_MS }),
@@ -329,3 +365,48 @@ export const toggled = <T>(list: readonly T[], value: T): T[] =>
 	list.includes(value)
 		? list.filter((item) => item !== value)
 		: [...list, value];
+
+// The page being read: that of the last page mark at or above the reading
+// line, each mark's top measured from the top of the view; the first page
+// when none is.
+export const pageAt = (
+	marks: readonly { page: number; top: number }[],
+	line: number,
+): number => {
+	let page = marks[0]?.page ?? 1;
+	for (const mark of marks) {
+		if (mark.top <= line) page = mark.page;
+	}
+	return page;
+};
+
+// What the header of an open document says about it: its space, kind,
+// pages and size.
+export const documentDescription = (
+	document: KbDocument,
+	spaceName: (id: string) => string,
+): string =>
+	[
+		spaceName(document.space),
+		document.kind.toUpperCase(),
+		document.pages === null ? "" : count(document.pages, "page", "pages"),
+		byteSize(document.bytes),
+	]
+		.filter((part) => part !== "")
+		.join(" · ");
+
+// Which spaces agents never read, as the drawer's foot says it; empty when
+// all allow agents.
+export const localNote = (spaces: readonly Space[]): string => {
+	const local = spaces
+		.filter((space) => space.privacy === "local")
+		.map((space) => space.name);
+	if (local.length === 0) return "";
+	const names =
+		local.length === 1
+			? local[0]
+			: `${local.slice(0, -1).join(", ")} and ${local.at(-1)}`;
+	return local.length === 1
+		? `${names} is local only: agents never read it.`
+		: `${names} are local only: agents never read them.`;
+};

@@ -11,13 +11,17 @@ export const filterSql = (
 ): { sql: string; params: SQLInputValue[] } => {
 	const parts: string[] = [];
 	const params: SQLInputValue[] = [];
-	const any = (column: string, values: readonly string[] | undefined) => {
+	const any = (
+		column: string,
+		values: readonly SQLInputValue[] | undefined,
+	) => {
 		if (values === undefined || values.length === 0) return;
 		parts.push(`AND ${column} IN (${placeholders(values)})`);
 		params.push(...values);
 	};
 	any("d.kind", filter.kinds);
 	any("d.language", filter.languages);
+	any("d.source", filter.sources);
 	const { tags, from, to } = filter;
 	if (tags !== undefined && tags.length > 0) {
 		parts.push(

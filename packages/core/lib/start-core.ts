@@ -367,6 +367,10 @@ export const startCore = ({
 		agents: scratchAgents,
 	});
 	const projectConnectors = createProjectConnectorStore(db);
+	const oneShot = createOneShot({
+		agents: scratchAgents,
+		permissionModes: (provider) => plugins.permissionModes(provider),
+	});
 	const generate = createGeneratedText({
 		// Read only once a client asks for text, after `settings` exists.
 		settings: () => settings.current().values,
@@ -377,10 +381,7 @@ export const startCore = ({
 			if (found === undefined) throw new Error(`No project ${id}`);
 			return found.path;
 		},
-		complete: createOneShot({
-			agents: scratchAgents,
-			permissionModes: (provider) => plugins.permissionModes(provider),
-		}),
+		complete: (choice, prompt) => oneShot(choice, prompt, []),
 		git,
 		files,
 	});
@@ -494,6 +495,26 @@ export const startCore = ({
 		write,
 		log,
 		projects: () => projects.list(),
+		// The agent reads scans and summarises documents on the model picked
+		// under Generated text (docs/spec/16-knowledge-base.md, Ingest).
+		agent(prompt, images) {
+			const choice = settings.current().values["generate.knowledgeModel"];
+			if (choice === null) {
+				throw new Error(
+					"Pick a model for the knowledge base in Settings, under Generated text",
+				);
+			}
+			return oneShot(
+				choice,
+				prompt,
+				images.map((data, index) => ({
+					type: "image",
+					name: `page-${index + 1}.png`,
+					mimeType: "image/png",
+					data,
+				})),
+			);
+		},
 		// Sent only once a client asked for the KB, when `server` exists.
 		onChange: (change) => server.emit("kb.changed", change),
 	});

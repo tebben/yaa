@@ -32,17 +32,19 @@ const documentRow = z.object({
 	changed_at: z.number().nullable(),
 	added_at: z.number(),
 	tags: z.string(),
+	suggested_tags: z.string(),
 	ocr_pages: z.string(),
 	job_state: z.string().nullable(),
 	job_error: z.string().nullable(),
 });
 
 const pageList = z.array(z.number().int());
+const tagList = z.array(z.string());
 
 // A document's status is its job's: none left means ready.
 export const SELECT_DOCUMENT = `SELECT d.id, d.space, d.source, d.title, d.kind,
 	d.source_uri, d.hash, d.bytes, d.pages, d.author, d.summary, d.language, d.date, d.changed_at,
-	d.added_at, d.tags, d.ocr_pages, j.state AS job_state, j.error AS job_error
+	d.added_at, d.tags, d.suggested_tags, d.ocr_pages, j.state AS job_state, j.error AS job_error
 	FROM documents d LEFT JOIN jobs j ON j.document = d.id`;
 
 export const toDocument = (raw: unknown): KbDocument => {
@@ -63,7 +65,8 @@ export const toDocument = (raw: unknown): KbDocument => {
 		date: row.date,
 		changedAt: row.changed_at,
 		addedAt: row.added_at,
-		tags: z.array(z.string()).parse(JSON.parse(row.tags)),
+		tags: tagList.parse(JSON.parse(row.tags)),
+		suggestedTags: tagList.parse(JSON.parse(row.suggested_tags)),
 		status:
 			row.job_state === null
 				? "ready"
@@ -92,6 +95,15 @@ const idRow = z.object({ id: z.number() });
 const hashRow = z.object({ hash: z.string() });
 const countRow = z.object({ n: z.number() });
 const ocrRow = z.object({ ocr_pages: z.string() });
+const chunkRow = z.object({
+	id: z.number(),
+	ord: z.number(),
+	heading_path: z.string(),
+	text: z.string(),
+	context: z.string(),
+	page_from: z.number().nullable(),
+	page_to: z.number().nullable(),
+});
 const blockRow = z.object({
 	type: z.string(),
 	level: z.number(),
@@ -137,8 +149,8 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			);
 			return { documents, total: n };
 		},
-		// The kinds, languages and tags these spaces' documents have, most
-		// common first.
+		// The kinds, languages, tags and sources these spaces' documents have,
+		// most common first.
 		facets(spaces: readonly string[]): Facets {
 			const inSpaces = `d.space IN (${spaces.map(() => "?").join(", ")})`;
 			const count = (column: string, from: string): unknown[] =>
@@ -155,7 +167,37 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				kinds: count("d.kind", "documents d"),
 				languages: count("d.language", "documents d"),
 				tags: count("t.value", "documents d, json_each(d.tags) t"),
+				sources: count("d.source", "documents d"),
 			});
+		},
+		// The new tags suggested for a space's documents, with how many
+		// suggested each, most first.
+		suggestions(space: string) {
+			return db
+				.prepare(
+					`SELECT t.value AS value, count(*) AS documents
+					FROM documents d, json_each(d.suggested_tags) t WHERE d.space = ?
+					GROUP BY t.value ORDER BY documents DESC, value`,
+				)
+				.all(space)
+				.map((raw) =>
+					z.object({ value: z.string(), documents: z.number() }).parse(raw),
+				);
+		},
+		// The tag is no longer suggested in the space; where it was, the
+		// documents get it when `accepted`.
+		settleSuggestion(space: string, tag: string, accepted: boolean) {
+			db.prepare(
+				`UPDATE documents SET
+				tags = CASE WHEN ?3 THEN (
+					SELECT json_group_array(value) FROM (
+						SELECT value FROM json_each(tags) UNION SELECT ?2)
+				) ELSE tags END,
+				suggested_tags = (
+					SELECT coalesce(json_group_array(value), '[]') FROM json_each(suggested_tags) WHERE value != ?2
+				)
+				WHERE space = ?1 AND EXISTS (SELECT 1 FROM json_each(suggested_tags) WHERE value = ?2)`,
+			).run(space, tag, accepted ? 1 : 0);
 		},
 		// The document a folder source keeps for this file, if any.
 		bySource(source: number, uri: string): KbDocument | undefined {
@@ -231,7 +273,8 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 		// What enrichment found. The rules' title is taken over the file's name
 		// or an earlier enrichment's, a summary model's over any but the
 		// user's; a date only when the document has none; tags join those it
-		// has. `model` is the summary model that took part, if one did.
+		// has. `model` is the summary model that took part, if one did; its
+		// suggestions replace the earlier ones.
 		setEnriched(id: number, found: Enrichment, model: string | null) {
 			const current = get(id);
 			if (current === undefined) throw new Error(`No document ${id}`);
@@ -241,7 +284,8 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				title_by = CASE WHEN ?1 IS NOT NULL AND (title_by IN ('name', 'enrich') OR (?5 IS NOT NULL AND title_by = 'file')) THEN 'enrich' ELSE title_by END,
 				title = CASE WHEN title_by IN ('name', 'enrich') OR (?5 IS NOT NULL AND title_by = 'file') THEN coalesce(?1, title) ELSE title END,
 				summary = ?2, language = ?3, date = coalesce(date, ?4), described_by = ?5,
-				tags = ?7 WHERE id = ?6`,
+				tags = ?7, suggested_tags = CASE WHEN ?5 IS NULL THEN suggested_tags ELSE ?8 END
+				WHERE id = ?6`,
 			).run(
 				found.title,
 				found.summary,
@@ -250,6 +294,7 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				model,
 				id,
 				JSON.stringify(tags),
+				JSON.stringify(found.suggested),
 			);
 		},
 		// Adds tags to those the document has.
@@ -316,6 +361,37 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			});
 		},
 		blocks: readBlocks,
+		// Its passages in order, each with its chunk's id.
+		chunks(id: number) {
+			return db
+				.prepare(
+					`SELECT id, ord, heading_path, text, context, page_from, page_to
+					FROM chunks WHERE document = ? ORDER BY ord`,
+				)
+				.all(id)
+				.map((raw) => {
+					const row = chunkRow.parse(raw);
+					return {
+						id: row.id,
+						ord: row.ord,
+						headingPath: tagList.parse(JSON.parse(row.heading_path)),
+						text: row.text,
+						context: row.context,
+						pageFrom: row.page_from,
+						pageTo: row.page_to,
+					};
+				});
+		},
+		// A space's documents added by hand before this time; a source keeps
+		// its own.
+		addedBefore(space: string, time: number): number[] {
+			return db
+				.prepare(
+					"SELECT id FROM documents WHERE space = ? AND source IS NULL AND added_at < ? ORDER BY id",
+				)
+				.all(space, time)
+				.map((raw) => idRow.parse(raw).id);
+		},
 		update(patch: DocumentPatch) {
 			inTransaction(db, () => {
 				if (patch.title !== undefined) {
