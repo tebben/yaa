@@ -298,6 +298,11 @@ export const createCoreServer = ({
 				menu.saveWidth(width);
 				return {};
 			},
+			"menu.getFolded": () => ({ projects: [...menu.getFolded()] }),
+			"menu.saveFolded": ({ project, folded }) => {
+				menu.saveFolded(project, folded);
+				return {};
+			},
 			"scenes.getOpen": () => ({ ids: [...scenes.getOpen()] }),
 			"scenes.saveOpen": ({ ids }) => {
 				scenes.saveOpen(ids);
