@@ -37,6 +37,13 @@ const TERMINAL_SIZE = `(() => {
 	return screen.clientWidth + "x" + screen.clientHeight;
 })()`;
 
+// The groups on screen, with their tabs and sizes, for a failure to tell.
+const LAYOUT = `[...(${DOCK}).querySelectorAll(".dv-groupview")].filter((group) => group.offsetParent !== null).map((group) => {
+	const { width, height } = group.getBoundingClientRect();
+	const tabs = [...group.querySelectorAll(".dv-tab")].map((tab) => tab.textContent.trim()).join(", ");
+	return tabs + " " + Math.round(width) + "x" + Math.round(height);
+}).join("; ")`;
+
 const shot = async (page: Connection, name: string) => {
 	const folder = process.env["YAA_SHOTS"];
 	if (folder === undefined) return;
@@ -59,6 +66,7 @@ export const useViews = async (page: Connection) => {
 	await shot(page, "1-code");
 	// The terminal's size, which a view without it must leave alone.
 	const size = await evaluate(page, TERMINAL_SIZE, z.string());
+	const layout = await evaluate(page, LAYOUT, z.string());
 	// Marks the editor's element, to know it again.
 	await evaluate(page, `void (${EDITOR}.yaaMark = "kept")`, z.undefined());
 
@@ -104,7 +112,10 @@ export const useViews = async (page: Connection) => {
 	await waitFor(page, `(${TERMINAL_SIZE}) === "${size}"`).catch(
 		async (error: unknown) => {
 			const now = await evaluate(page, TERMINAL_SIZE, z.string());
-			throw new Error(`${String(error)}\nThe terminal is ${now} now`);
+			const nowLaid = await evaluate(page, LAYOUT, z.string());
+			throw new Error(
+				`${String(error)}\nThe terminal is ${now} now, in ${nowLaid}; it was in ${layout}`,
+			);
 		},
 	);
 	await shot(page, "5-code-again");
