@@ -55,7 +55,11 @@ import {
 	SWITCH_TARGET_MS,
 	WARM_LAUNCHES,
 } from "./timing.ts";
-import { addUserPlugin, useUserPlugin } from "./user-plugin.ts";
+import {
+	addUserPlugin,
+	userPluginBuilt,
+	useUserPlugin,
+} from "./user-plugin.ts";
 import { useViews } from "./views.ts";
 
 export type Run = {
@@ -81,6 +85,7 @@ const workbench: Scenario = {
 	async run({ app, dataDir, repo, logFile, say }) {
 		const { page } = app;
 		reportTime("First launch, new data folder", app.launchMs, LAUNCH_TARGET_MS);
+		await userPluginBuilt(logFile);
 		await useLeaderMenu(page);
 		say("The leader menu walked its groups and ran a command.");
 		await useGit(page, repo);
