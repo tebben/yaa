@@ -227,6 +227,12 @@ const MODEL_COPY = {
 			"Writes a title and a one-line summary for each document and tells its language, in most languages. Without it, simple rules do this. Nothing leaves this computer.",
 		on: "On: each document is summarised as it comes in; the ones you had are done in the background.",
 	},
+	rerank: {
+		title: "Sharper result order",
+		offer:
+			"Reads the top 40 passages of a search against your query and puts the best answers first, in English, Dutch, French and more. Nothing leaves this computer.",
+		on: "On: the top passages of each search are put in order by how well they answer it.",
+	},
 } satisfies Record<ModelState["purpose"], unknown>;
 
 // A space's choices for what reads its scans or summarises it: the default,

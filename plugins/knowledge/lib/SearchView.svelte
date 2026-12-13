@@ -28,7 +28,7 @@ const totals = $derived(
 const detail = $derived(
 	result === undefined
 		? `across ${totals}`
-		: `${count(result.facts.length, "fact", "facts")} · ${count(result.passages.length, "passage", "passages")} · ${result.semantic ? "by meaning and keywords" : "by keywords"} · ${Math.round(result.tookMs)} ms`,
+		: `${count(result.facts.length, "fact", "facts")} · ${count(result.passages.length, "passage", "passages")} · ${result.semantic ? "by meaning and keywords" : "by keywords"}${result.reranked ? ", reranked" : ""} · ${Math.round(result.tookMs)} ms`,
 );
 </script>
 

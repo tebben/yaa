@@ -315,6 +315,7 @@ export const openKnowledgeBase = ({
 					limit,
 				},
 				semantic,
+				reranker: models.reranker(),
 				onError,
 			});
 		},

@@ -161,7 +161,10 @@ export const passage = z.object({
 	// The neighbouring chunks' text, cut short; null at the document's ends.
 	before: z.string().nullable(),
 	after: z.string().nullable(),
+	// Its fused rank score, and the reranker's match probability from 0 to
+	// 1 when one took part.
 	score: z.number(),
+	relevance: z.number().nullable(),
 });
 
 export const factHit = z.object({
@@ -208,6 +211,8 @@ export const searchResult = z.object({
 	// Whether the embedding model ranked passages by meaning beside the
 	// keywords; false while it is off or could not answer.
 	semantic: z.boolean(),
+	// Whether the reranker put the top passages in order.
+	reranked: z.boolean(),
 	tookMs: z.number(),
 });
 
@@ -254,7 +259,7 @@ export const documentPatch = z.object({
 export const modelState = z.object({
 	id: z.string(),
 	name: z.string(),
-	purpose: z.enum(["embedding", "ocr", "text"]),
+	purpose: z.enum(["embedding", "ocr", "text", "rerank"]),
 	bytes: z.number().int(),
 	state: z.enum(["absent", "downloading", "ready", "failed"]),
 	received: z.number().int(),

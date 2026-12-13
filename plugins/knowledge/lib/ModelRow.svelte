@@ -1,5 +1,10 @@
 <script lang="ts">
-import { BrainCircuit, ScanText, TextQuote } from "@lucide/svelte";
+import {
+	ArrowDownWideNarrow,
+	BrainCircuit,
+	ScanText,
+	TextQuote,
+} from "@lucide/svelte";
 import type { ModelState } from "@yaa/contracts/kb";
 import { Button } from "@yaa/ui";
 import { byteSize, modelCopy } from "../format.ts";
@@ -22,6 +27,8 @@ const share = $derived(
 			<ScanText size={16} />
 		{:else if model.purpose === "text"}
 			<TextQuote size={16} />
+		{:else if model.purpose === "rerank"}
+			<ArrowDownWideNarrow size={16} />
 		{:else}
 			<BrainCircuit size={16} />
 		{/if}

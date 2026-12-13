@@ -16,6 +16,7 @@ import {
 	type OcrModel,
 	OFFERED,
 	type OfferedModel,
+	type RerankModel,
 	runtimeFor,
 	type TextModel,
 } from "./catalog.ts";
@@ -53,6 +54,14 @@ export type Describer = {
 	): Promise<Description>;
 };
 
+// Scores passages against a query, for the order search shows them in.
+export type Reranker = {
+	model: string;
+	name: string;
+	// Each text's score, in their order.
+	rerank(query: string, texts: readonly string[]): Promise<number[]>;
+};
+
 export type Models = {
 	list(): ModelState[];
 	// Settles once the model and its runtime are downloaded and checked.
@@ -65,6 +74,8 @@ export type Models = {
 	reader(choice: string): PageReader | undefined;
 	// The summary model a space's choice names, the same way.
 	describer(choice: string): Describer | undefined;
+	// The reranker, once it is downloaded.
+	reranker(): Reranker | undefined;
 	close(): void;
 };
 
@@ -257,6 +268,19 @@ export const createModels = ({
 				name: spec.name,
 				read: async (png) =>
 					ocrBlocks(spec.output, await server.read(png, spec.prompt)),
+			};
+		},
+		reranker() {
+			const spec = offered.find(
+				(model): model is RerankModel =>
+					model.purpose === "rerank" && ready(model),
+			);
+			if (spec === undefined) return undefined;
+			const server = serve(entry(spec.id));
+			return {
+				model: spec.id,
+				name: spec.name,
+				rerank: (query, texts) => server.rerank(query, texts),
 			};
 		},
 		describer(choice) {

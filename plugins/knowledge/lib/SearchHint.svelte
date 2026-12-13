@@ -2,12 +2,17 @@
 import type { Knowledge } from "./knowledge.svelte.ts";
 import ModelRow from "./ModelRow.svelte";
 
-// What Search shows before a query: the embedding model while it is not on,
-// and how a query matches.
+// What Search shows before a query: the models that change how it ranks,
+// the embedding model and the reranker, while they are not on, and how a
+// query matches.
 let { knowledge }: { knowledge: Knowledge } = $props();
 
 const offered = $derived(
-	knowledge.models.filter((model) => model.state !== "ready"),
+	knowledge.models.filter(
+		(model) =>
+			(model.purpose === "embedding" || model.purpose === "rerank") &&
+			model.state !== "ready",
+	),
 );
 </script>
 
