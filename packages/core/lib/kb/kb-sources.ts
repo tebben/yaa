@@ -16,7 +16,7 @@ const PAGE = 25;
 
 type Connectors = Pick<
 	ConnectorsService,
-	"resolveIssueTracker" | "resolveSourceControl" | "call" | "projectConfig"
+	"resolveIssueTracker" | "resolveSourceControl" | "call" | "projectAnswers"
 >;
 
 const option = (kind: SourceKind, ref: string, name: string) => ({
@@ -54,15 +54,7 @@ export const createKbSources = ({
 	): Promise<SourcePage> => {
 		const match = await connectors.resolveIssueTracker(project);
 		if (match === null) throw new Error("The project has no issue tracker");
-		const prefix = `${match.connector}.`;
-		const answers = Object.fromEntries(
-			Object.entries(connectors.projectConfig(project).config).flatMap(
-				([key, value]) =>
-					key.startsWith(prefix) && typeof value === "string"
-						? [[key.slice(prefix.length), value]]
-						: [],
-			),
-		);
+		const answers = connectors.projectAnswers(project, match.connector);
 		const { result } = await connectors.call({
 			connector: match.connector,
 			method: "issues.changed",

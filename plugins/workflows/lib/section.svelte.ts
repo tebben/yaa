@@ -4,11 +4,13 @@ import type { PickItem, SectionContext } from "@yaa/plugin-api/ui";
 import { createClock, registerCommands } from "@yaa/ui";
 import { filterRuns, groupWorkflows, inbox, type RunFilter } from "../runs.ts";
 import { createRunFeed } from "./runs.svelte.ts";
+import { createTriggerFeed } from "./triggers.svelte.ts";
 
 // Where the section is: a drawer entry, a run, or a workflow.
 export type Place =
 	| { kind: "inbox"; run?: string | undefined }
 	| { kind: "runs"; run?: string | undefined }
+	| { kind: "triggers" }
 	| { kind: "workflow"; file: string };
 
 const matches = (item: PickItem, query: string) =>
@@ -20,6 +22,7 @@ const matches = (item: PickItem, query: string) =>
 // the Inbox, the runs of every project, and the workflows by app and project.
 export const createWorkflowsSection = (section: SectionContext) => {
 	const feed = createRunFeed(section.workflows);
+	const triggers = createTriggerFeed(section.workflows, feed.fail);
 	const clock = createClock();
 	let place = $state<Place>({ kind: "inbox" });
 	let filter = $state<RunFilter>("all");
@@ -35,7 +38,9 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		place.kind === "inbox" ? waiting : filterRuns(feed.runs, filter),
 	);
 	const opened = $derived(
-		place.kind === "workflow" ? undefined : feed.run(place.run),
+		place.kind === "inbox" || place.kind === "runs"
+			? feed.run(place.run)
+			: undefined,
 	);
 	const workflow = $derived.by(() => {
 		const at = place;
@@ -52,7 +57,9 @@ export const createWorkflowsSection = (section: SectionContext) => {
 						? "Inbox"
 						: place.kind === "runs"
 							? "Runs"
-							: (workflow?.name ?? "Workflow"),
+							: place.kind === "triggers"
+								? "Triggers"
+								: (workflow?.name ?? "Workflow"),
 			},
 		]);
 	});
@@ -124,12 +131,16 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		"workflows.runs": () => {
 			place = { kind: "runs" };
 		},
+		"workflows.triggers": () => {
+			place = { kind: "triggers" };
+		},
 		"workflows.addTemplate": addTemplate,
 		"workflows.openWorktree": openWorktree,
 	});
 
 	return {
 		feed,
+		triggers,
 		get now() {
 			return clock.now;
 		},
@@ -170,7 +181,19 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		projectName,
 		openRun(run: string) {
 			place =
-				place.kind === "workflow" ? { kind: "runs", run } : { ...place, run };
+				place.kind === "inbox" || place.kind === "runs"
+					? { ...place, run }
+					: { kind: "runs", run };
+		},
+		// The workflow of a trigger entry, by its file.
+		openWorkflow(entry: { workflow: string; scope: string; project: string }) {
+			const found = feed.workflows.find(
+				(one) =>
+					one.id === entry.workflow &&
+					one.scope === entry.scope &&
+					(one.project === null || one.project === entry.project),
+			);
+			if (found !== undefined) place = { kind: "workflow", file: found.file };
 		},
 		openWorktree,
 		addTemplate,
@@ -179,6 +202,7 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		},
 		dispose() {
 			feed.dispose();
+			triggers.dispose();
 			watching.dispose();
 		},
 	};

@@ -162,9 +162,10 @@ const sourcesOf = ({ chats, steps, done, runs }: Sources): Source[] => [
 	...[...runs.values()].map(runSource),
 ];
 
-// The label of the worktree's run, if one goes on.
+// The label of the worktree's run, if one goes on: the latest, such as a
+// child run its parent waits for.
 export const runLabelOf = ({ runs }: Sources) => {
-	const [run] = runs.values();
+	const run = [...runs.values()].at(-1);
 	return run === undefined ? undefined : { label: run.label, state: run.state };
 };
 

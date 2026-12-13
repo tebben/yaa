@@ -76,6 +76,8 @@ const started: RunEvent = {
 	inputs: {},
 	values: {},
 	trigger: { kind: "manual" },
+	guard: null,
+	queued: false,
 };
 
 const contextOf = (run: ReturnType<typeof play>) => ({ steps: run.outputs });

@@ -48,7 +48,7 @@ One line per term. Code, specs and agents use these names; add a term when a new
 - **Ask:** a step that waits for the user's answer to a form; **Approve** is an Ask with Approve and Reject.
 - **Interrupted:** a step cut off by yaa closing; it waits for the user instead of running again.
 - **Take over:** stopping a run's turn so the worktree is the user's; Resume hands it back.
-- **Trigger:** what starts a run: manual, schedule, event or sensor. A **sensor** polls a connector and emits events.
+- **Trigger:** what starts a run: manual, schedule, interval or event. A **sensor** polls a connector and emits events, such as `issue.assigned`. A trigger is **armed** per project before it fires; a triggered run past its limits is **queued**.
 - **Machine:** where a project's worktrees live and everything in them runs: this machine, or an SSH host.
 - **SSH project:** a project on an SSH host, reached through the system's `ssh`.
 - **Setup steps:** per-project files to copy and commands to run when a worktree is created.

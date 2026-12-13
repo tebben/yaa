@@ -196,6 +196,16 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 		})),
 	});
 
+	const moveTo = (
+		found: JiraIssueDetail,
+		move: (typeof WORKFLOW)[number],
+	): JiraIssueDetail => {
+		found.state = move.toStatus;
+		found.stateCategory = move.toCategory;
+		found.updatedAt = now();
+		return read(found);
+	};
+
 	const typeOf = (values: CreateFieldValues) => {
 		const wanted = values["issuetype"];
 		if (wanted === undefined) return STORY;
@@ -375,7 +385,7 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 		"jira.listIssues": () => ({
 			issues: [...tickets.values()].map(toSummary),
 		}),
-		"jira.comment": ({ key, body }) => {
+		"issues.comment": ({ key, body }) => {
 			const found = find(key);
 			const comment = {
 				id: `jc-${nextCommentId++}`,
@@ -387,18 +397,38 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 			found.updatedAt = comment.createdAt;
 			return { comment };
 		},
-		"jira.transition": ({ key, transitionId }) => {
+		"issues.move": ({ key, to }) => {
 			const found = find(key);
+			const move = WORKFLOW.find(
+				({ toStatus }) => toStatus.toLowerCase() === to.trim().toLowerCase(),
+			);
+			if (move === undefined) {
+				throw new ConnectorError(
+					"error",
+					`${key} cannot move to ${to}: it can move to ${WORKFLOW.map(({ toStatus }) => toStatus).join(", ")}`,
+				);
+			}
+			return { issue: toSummary(moveTo(found, move)) };
+		},
+		// The signed-in user is demo-user.
+		"issues.assigned": () => ({
+			issues: [...tickets.values()]
+				.filter(
+					(item) =>
+						item.assignee === "demo-user" && item.stateCategory !== "done",
+				)
+				.sort((a, b) => b.createdAt - a.createdAt)
+				.slice(0, 50)
+				.map(toSummary),
+		}),
+		"jira.transition": ({ key, transitionId }) => {
 			const move = WORKFLOW.find(
 				({ toStatus }) => `t-${toStatus}` === transitionId,
 			);
 			if (move === undefined) {
 				throw new ConnectorError("error", `No move ${transitionId}`);
 			}
-			found.state = move.toStatus;
-			found.stateCategory = move.toCategory;
-			found.updatedAt = now();
-			return { issue: read(found) };
+			return { issue: moveTo(find(key), move) };
 		},
 		"jira.assign": ({ key, accountId }) => {
 			const found = find(key);

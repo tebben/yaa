@@ -53,7 +53,7 @@ export const createTicket = (
 	const postComment = () =>
 		tracked.change(async (found, key) => {
 			if (comment.trim() === "") return;
-			await client(found).request("jira.comment", {
+			await client(found).request("issues.comment", {
 				key,
 				body: comment.trim(),
 			});

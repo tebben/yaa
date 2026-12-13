@@ -84,6 +84,8 @@ type WorktreesOptions = {
 	>;
 	settings(): Pick<CoreSettings, "worktree.directory">;
 	steps: Pick<StepsRunner, "setup" | "teardown" | "stop">;
+	// A worktree was made in the project, as its setup starts.
+	onCreated(project: string, worktree: Worktree): void;
 	// The machine a project's or worktree's folder is on: its files, and
 	// what a leading ~ in a path stands for there.
 	machineAt(dir: string): { home: string; files: Pick<MachineFiles, "stat"> };
@@ -110,6 +112,7 @@ export const createWorktrees = ({
 	git,
 	settings,
 	steps,
+	onCreated,
 	machineAt,
 	claim,
 	newId = randomUUID,
@@ -335,6 +338,7 @@ export const createWorktrees = ({
 			path,
 			checkout: repo.path,
 		});
+		onCreated(repo.id, added);
 		return { worktree: added };
 	};
 

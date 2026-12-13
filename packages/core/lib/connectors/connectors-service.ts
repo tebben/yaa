@@ -241,6 +241,22 @@ export const createConnectorsService = ({
 			plugins.connectorCall(connector, method, params),
 		projectConfig: (projectId: string): ProjectConnectorConfig =>
 			projectConnectors.get(projectId),
+		// The project's answers to the connector's `projectFields`, such as
+		// Jira's project keys, by field.
+		projectAnswers(
+			projectId: string,
+			connector: string,
+		): Record<string, string> {
+			const prefix = `${connector}.`;
+			return Object.fromEntries(
+				Object.entries(projectConnectors.get(projectId).config).flatMap(
+					([key, value]) =>
+						key.startsWith(prefix) && typeof value === "string"
+							? [[key.slice(prefix.length), value]]
+							: [],
+				),
+			);
+		},
 		setProjectConfig(projectId: string, config: ProjectConnectorConfig): void {
 			projectConnectors.set(projectId, config);
 			onProjectConfigChanged({ project: projectId, config });

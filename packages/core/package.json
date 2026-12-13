@@ -28,7 +28,8 @@
 		"./notifications": "./notifications.ts",
 		"./artifacts": "./artifacts.ts",
 		"./kb": "./kb.ts",
-		"./workflows": "./workflows.ts"
+		"./workflows": "./workflows.ts",
+		"./events": "./events.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

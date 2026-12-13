@@ -1,6 +1,7 @@
 import {
 	createdIssueNumber,
 	type GitIssuesProtocol,
+	openOrClosed,
 } from "@yaa/contracts/issue-tracker";
 import type { Handlers } from "@yaa/contracts/server";
 import type {
@@ -390,6 +391,25 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 		return repo;
 	};
 
+	const setState = async (
+		repo: RepoTarget,
+		key: string,
+		state: "open" | "closed",
+	) => {
+		const iid = resolveGlabIssueId(key);
+		await runGlab(
+			[
+				"issue",
+				state === "closed" ? "close" : "reopen",
+				iid,
+				"-R",
+				glabRepoArg(repo),
+			],
+			{ host: repo.host },
+		);
+		return getIssue(repo, iid);
+	};
+
 	const issues: Handlers<GitIssuesProtocol> = {
 		"issues.resolveId": ({ input }) => ({ key: resolveGlabIssueId(input) }),
 		"issues.get": async ({ repo, key }) => ({
@@ -516,7 +536,8 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 				counts: parseGlabIssueCounts(statsOut),
 			};
 		},
-		"issues.comment": async ({ repo, key, body }) => {
+		"issues.comment": async ({ repo: given, key, body }) => {
+			const repo = target(given);
 			const iid = resolveGlabIssueId(key);
 			await runGlab(["issue", "note", iid, "-R", glabRepoArg(repo)], {
 				input: body,
@@ -532,19 +553,40 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 			}
 			return { comment };
 		},
-		"issues.setState": async ({ repo, key, state }) => {
-			const iid = resolveGlabIssueId(key);
-			await runGlab(
-				[
-					"issue",
-					state === "closed" ? "close" : "reopen",
-					iid,
-					"-R",
-					glabRepoArg(repo),
-				],
-				{ host: repo.host },
-			);
-			return { issue: await getIssue(repo, iid) };
+		"issues.setState": async ({ repo, key, state }) => ({
+			issue: await setState(repo, key, state),
+		}),
+		"issues.move": async ({ repo, key, to }) => {
+			const state = openOrClosed(to);
+			if (state === undefined) {
+				throw new ConnectorError(
+					"error",
+					`A GitLab issue is open or closed, not ${to}`,
+				);
+			}
+			return { issue: await setState(target(repo), key, state) };
+		},
+		// glab lists the newest first and only open issues unless told.
+		"issues.assigned": async ({ repo }) => {
+			const found = target(repo);
+			return {
+				issues: parseGlabIssueList(
+					await runGlab(
+						[
+							"issue",
+							"list",
+							"-R",
+							glabRepoArg(found),
+							"--output",
+							"json",
+							"-P",
+							"50",
+							"--assignee=@me",
+						],
+						{ host: found.host },
+					),
+				),
+			};
 		},
 		"issues.assign": async ({ repo, key, assignee }) => {
 			const iid = resolveGlabIssueId(key);

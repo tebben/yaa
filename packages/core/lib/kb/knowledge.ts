@@ -26,7 +26,13 @@ import { createChildSupervisor } from "../child-supervisor.ts";
 
 type SpaceSpec = z.infer<typeof spaceSpec>;
 
-export const projectSpace = (project: string) => `project:${project}`;
+const PROJECT_SPACE = "project:";
+
+export const projectSpace = (project: string) => `${PROJECT_SPACE}${project}`;
+
+// The project whose space it is; null for any other space.
+export const spaceProject = (space: string): string | null =>
+	space.startsWith(PROJECT_SPACE) ? space.slice(PROJECT_SPACE.length) : null;
 
 // The spaces yaa keeps: Personal, local only; Work; one per project; and
 // those plugins declare (docs/spec/16-knowledge-base.md, Spaces and grants).
@@ -247,7 +253,7 @@ export const createKnowledge = ({
 			const client = supervisor.client();
 			const [{ spaces }, { grants }] = await Promise.all([
 				client.request("kb.spaces", {}),
-				client.request("kb.granted", { principal: `project:${project}` }),
+				client.request("kb.granted", { principal: projectSpace(project) }),
 			]);
 			const allowed = new Set([
 				projectSpace(project),

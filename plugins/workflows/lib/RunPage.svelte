@@ -5,6 +5,7 @@ import { runStateLabel, runSubject, runTone, span } from "../runs.ts";
 import AskForm from "./AskForm.svelte";
 import RunActions from "./RunActions.svelte";
 import RunGraph from "./RunGraph.svelte";
+import RunOrigin from "./RunOrigin.svelte";
 import StateGlyph from "./StateGlyph.svelte";
 import StepDetail from "./StepDetail.svelte";
 import Timeline from "./Timeline.svelte";
@@ -18,10 +19,13 @@ let {
 	onopen,
 	onact,
 	onanswer,
+	onrun,
 }: {
 	run: WorkflowRun;
 	now: number;
 	onopen: () => void;
+	// Opens another run: the one that started this, or the one it waits for.
+	onrun?: ((run: string) => void) | undefined;
 	onact: (action: RunAction, from?: string) => void;
 	onanswer: (
 		values: Record<string, string>,
@@ -68,7 +72,8 @@ const tabs = [
 					onselect={(index) => (picked = index)}
 				/>
 				<p class="meta">
-					Started {new Date(run.startedAt).toLocaleString()} ·
+					<RunOrigin {run} {onrun} />
+					· {new Date(run.startedAt).toLocaleString()} ·
 					{span((run.endedAt ?? now) - run.startedAt)}
 					{#if run.change}
 						· <a href={run.change.url}>#{run.change.number}</a>

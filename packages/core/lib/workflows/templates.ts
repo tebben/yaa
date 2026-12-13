@@ -295,7 +295,61 @@ const reviewAPr: WorkflowDefinitionIn = {
 	},
 };
 
+const keepTicketStatus: WorkflowDefinitionIn = {
+	id: "keep-ticket-status",
+	name: "Keep the ticket's status",
+	description:
+		"Moves an issue on as its work goes: to In Progress when a worktree is made from it, to In Review when its change request opens. Arm it in a project to run it.",
+	inputs: {
+		issue: { type: "issue", title: "Issue" },
+		started: {
+			type: "text",
+			title: "Status once started",
+			default: "In Progress",
+		},
+		review: { type: "text", title: "Status in review", default: "In Review" },
+	},
+	triggers: [
+		{
+			type: "event",
+			event: "worktree.created",
+			when: { path: "event.issue", op: "truthy" },
+		},
+		{
+			type: "event",
+			event: "change.opened",
+			when: { path: "event.issue", op: "truthy" },
+		},
+	],
+	start: "which",
+	steps: {
+		which: {
+			type: "if",
+			title: "Started or in review?",
+			with: {
+				condition: {
+					path: "trigger.event.type",
+					op: "eq",
+					value: "worktree.created",
+				},
+			},
+			next: { true: "start", false: "review" },
+		},
+		start: {
+			type: "issue.move",
+			title: "Move to started",
+			with: { key: "{{ inputs.issue.key }}", to: "{{ inputs.started }}" },
+		},
+		review: {
+			type: "issue.move",
+			title: "Move to review",
+			with: { key: "{{ inputs.issue.key }}", to: "{{ inputs.review }}" },
+		},
+	},
+};
+
 export const TEMPLATES: readonly WorkflowDefinitionIn[] = [
 	pickUpAnIssue,
 	reviewAPr,
+	keepTicketStatus,
 ];

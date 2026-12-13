@@ -4,7 +4,11 @@ import type {
 	OutputField,
 	WorkflowStep,
 } from "@yaa/contracts/workflow";
-import type { AskView, WaitReason } from "@yaa/contracts/workflow-run";
+import type {
+	AskView,
+	RunGuard,
+	WaitReason,
+} from "@yaa/contracts/workflow-run";
 import { branchName } from "@yaa/contracts/worktree-name";
 import type { AgentTurns } from "./agent-turns.ts";
 import { replyAfter } from "./agent-turns.ts";
@@ -25,6 +29,12 @@ export type StepContext = {
 	worktree: WorkflowWorktree | null;
 	// The run's context, as templates read it.
 	context: unknown;
+	// What a run nobody started by hand may not do; null when a person did.
+	guard: RunGuard;
+	// The run made the worktree it works in.
+	madeWorktree: boolean;
+	// The run may push without asking first.
+	pushAllowed: boolean;
 	// The agent input values, by input name.
 	agents: Record<string, AgentChoice>;
 	chats: Record<string, string>;
@@ -105,6 +115,8 @@ const slug = (title: string) =>
 		.slice(0, 40)
 		.replace(/-$/, "");
 
+const PUSH = "Push";
+
 const yes = (value: unknown) =>
 	value === true ||
 	(typeof value === "string" && /^(yes|true)$/i.test(value.trim()));
@@ -119,11 +131,15 @@ export const createStepRunners = (
 		return { id: found.id, path: found.path, branch: found.branch };
 	};
 
-	const settled = async (context: StepContext, worktree: WorkflowWorktree) => {
+	const settled = async (
+		context: StepContext,
+		worktree: WorkflowWorktree,
+		created: boolean,
+	) => {
 		const problem = await ports.setupDone(worktree.id);
 		if (problem !== undefined) throw new Error(`Setup failed: ${problem}`);
 		context.setWorktree(worktree);
-		return { output: { ...worktree } };
+		return { output: { ...worktree, created } };
 	};
 
 	const fromIssue = async (context: StepContext, from: string) => {
@@ -171,7 +187,7 @@ export const createStepRunners = (
 				};
 			}
 			if (context.answer["use"] !== "Make a new one") {
-				return settled(context, before);
+				return settled(context, before, false);
 			}
 		}
 		const named =
@@ -195,12 +211,12 @@ export const createStepRunners = (
 			issue: { tracker, key: issue.key, title, url },
 		});
 		if ("problem" in created) throw new Error(created.problem);
-		return settled(context, created.worktree);
+		return settled(context, created.worktree, true);
 	};
 
 	const fromChange = async (context: StepContext, from: string) => {
 		const before = context.existing(from);
-		if (before !== undefined) return settled(context, before);
+		if (before !== undefined) return settled(context, before, false);
 		const change = context.input(from);
 		const number =
 			typeof change === "object" && change !== null && "number" in change
@@ -217,7 +233,57 @@ export const createStepRunners = (
 			ref: request.fetchRef,
 		});
 		if ("problem" in created) throw new Error(created.problem);
-		return settled(context, created.worktree);
+		return settled(context, created.worktree, true);
+	};
+
+	// A run nobody started by hand never lets an agent ask for nothing.
+	const allowedMode = (context: StepContext, choice: AgentChoice) => {
+		if (context.guard !== null && choice.permissionMode === "allow") {
+			throw new Error(
+				"A run nobody started by hand cannot use Bypass: pick Manual or Auto for the agent",
+			);
+		}
+		return choice.permissionMode;
+	};
+
+	// Before a run nobody started by hand pushes: it pushes only a branch it
+	// made, and asks first unless allowed (docs/spec/10-workflows.md,
+	// Guardrails).
+	const pushGate = (
+		context: StepContext,
+		worktree: WorkflowWorktree,
+	): StepResult | undefined => {
+		if (context.guard === null) return undefined;
+		if (!context.madeWorktree) {
+			throw new Error(
+				`A run nobody started by hand pushes only a branch it made, not ${worktree.branch}`,
+			);
+		}
+		if (context.pushAllowed) return undefined;
+		if (context.answer === undefined) {
+			return {
+				wait: "ask",
+				ask: {
+					title: `Push ${worktree.branch}?`,
+					body: "This run started by itself. It asks once before it pushes or opens a change request; arm it with Push without asking to skip this.",
+					fields: [
+						{
+							id: "push",
+							type: "choice",
+							label: "Push",
+							options: [PUSH, "Stop here"],
+							default: PUSH,
+						},
+					],
+					show: ["changes"],
+					approve: false,
+				},
+			};
+		}
+		if (context.answer["push"] !== PUSH) {
+			throw new Error("You chose not to push");
+		}
+		return undefined;
 	};
 
 	// A turn in the run's chat for the agent input, started as needed.
@@ -237,7 +303,10 @@ export const createStepRunners = (
 		}
 		const choice = context.agents[agent];
 		if (choice === undefined) throw new Error(`Input ${agent} has no agent`);
-		await ports.agents.setPermissionMode(worktree.id, choice.permissionMode);
+		await ports.agents.setPermissionMode(
+			worktree.id,
+			allowedMode(context, choice),
+		);
 		const chat = await ports.agents.start(worktree.id, choice.provider, {
 			...(choice.model === undefined ? {} : { model: choice.model }),
 			...(choice.effort === undefined ? {} : { effort: choice.effort }),
@@ -342,7 +411,10 @@ export const createStepRunners = (
 		};
 		const before = ports.reviews.get(worktree.id);
 		if (before === null) {
-			await ports.agents.setPermissionMode(worktree.id, choice.permissionMode);
+			await ports.agents.setPermissionMode(
+				worktree.id,
+				allowedMode(context, choice),
+			);
 			const prepared = await ports.reviews.prepare(worktree.id);
 			await waitFor(["start"], () =>
 				ports.reviews.start(worktree.id, {
@@ -432,6 +504,10 @@ export const createStepRunners = (
 		step: Extract<WorkflowStep, { type: "git" }>,
 	) => {
 		const worktree = needWorktree(context);
+		if (step.with.action !== "commit") {
+			const gate = pushGate(context, worktree);
+			if (gate !== undefined) return gate;
+		}
 		let commit: string | undefined;
 		if (step.with.action !== "push") {
 			const message =
@@ -455,6 +531,8 @@ export const createStepRunners = (
 		step: Extract<WorkflowStep, { type: "change.create" }>,
 	) => {
 		const worktree = needWorktree(context);
+		const gate = pushGate(context, worktree);
+		if (gate !== undefined) return gate;
 		const existing = await ports.sourceControl.request(context.project.id, {
 			branch: worktree.branch,
 		});
@@ -567,7 +645,7 @@ export const createStepRunners = (
 						typeof input === "object" && input !== null && "id" in input
 							? String(input.id)
 							: "";
-					return settled(context, worktreeOf(id, context.project));
+					return settled(context, worktreeOf(id, context.project), false);
 				}
 				case "agent.prompt":
 					return prompt(context, step);
@@ -593,8 +671,64 @@ export const createStepRunners = (
 					);
 					return { output: {} };
 				}
+				case "issue.read": {
+					const issue = await ports.sourceControl.issue(
+						context.project.id,
+						text(step.with.key, context).trim(),
+					);
+					const { tracker: _tracker, ...output } = issue;
+					return { output };
+				}
+				case "issue.comment":
+					return {
+						output: await ports.sourceControl.comment(
+							context.project.id,
+							text(step.with.key, context).trim(),
+							text(step.with.body, context),
+						),
+					};
+				case "issue.move":
+					return {
+						output: {
+							state: await ports.sourceControl.move(
+								context.project.id,
+								text(step.with.key, context).trim(),
+								text(step.with.to, context).trim(),
+							),
+						},
+					};
+				case "kb.search":
+					return {
+						output: await ports.knowledge.search(
+							context.project.id,
+							text(step.with.query, context),
+							step.with.limit,
+						),
+					};
+				case "kb.ingest":
+					return {
+						output: {
+							document: await ports.knowledge.ingest(
+								context.project.id,
+								text(step.with.title, context),
+								text(step.with.text, context),
+							),
+						},
+					};
+				case "kb.remember":
+					return {
+						output: {
+							fact: await ports.knowledge.remember(
+								context.project.id,
+								text(step.with.title, context),
+								text(step.with.body, context),
+								`workflow run ${context.run}`,
+							),
+						},
+					};
 				case "if":
 				case "repeat":
+				case "workflow.run":
 					throw new Error(`${step.type} is run by the engine`);
 			}
 		},

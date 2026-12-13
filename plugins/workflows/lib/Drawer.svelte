@@ -5,13 +5,15 @@ import {
 	List,
 	Plus,
 	Workflow,
+	Zap,
 } from "@lucide/svelte";
 import { IconButton } from "@yaa/ui";
 import DrawerRow from "./DrawerRow.svelte";
 import type { WorkflowsSection } from "./section.svelte.ts";
 
-// The section's drawer: Inbox with its count, Runs, then the workflows by
-// App and by project, an invalid or drafted one marked.
+// The section's drawer: Inbox with its count, Runs, Triggers with how many
+// are armed, then the workflows by App and by project, an invalid or
+// drafted one marked.
 let { section }: { section: WorkflowsSection } = $props();
 </script>
 
@@ -39,6 +41,15 @@ let { section }: { section: WorkflowsSection } = $props();
 		label="Runs"
 		selected={section.isAt("runs")}
 		onclick={() => section.go({ kind: "runs" })}
+	/>
+	<DrawerRow
+		icon={Zap}
+		label="Triggers"
+		detail={section.triggers.armed > 0
+			? `${section.triggers.armed} armed`
+			: undefined}
+		selected={section.isAt("triggers")}
+		onclick={() => section.go({ kind: "triggers" })}
 	/>
 	{#each section.groups as group (group.title)}
 		<div class="heading">{group.title}</div>
