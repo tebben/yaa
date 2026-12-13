@@ -32,6 +32,10 @@ export const spawnLocalPty: SpawnPty = ({
 		env: { ...ownEnv(), ...env },
 		cols,
 		rows,
+		// On Windows, the ConPTY node-pty ships rather than the system's:
+		// ending a terminal with the system's starts a helper that cannot
+		// attach to the console, and the core then does not quit.
+		useConptyDll: true,
 	});
 	// Until the program writes, it may not have changed to its directory yet:
 	// the system then still reports the directory core runs in.

@@ -73,6 +73,7 @@ Linux is the platform yaa is built on; macOS and Windows get the same app from t
   - Notifications while no window runs: `notify-send` on Linux, `osascript` on macOS, none on Windows.
   - `yaa-kb` (`16-knowledge-base.md`, Without yaa): a shell script, on Windows a batch file, `yaa-kb.cmd`.
   - The menu: none, but on macOS the app and edit menus (`01-ui-layout-theming.md`).
+  - Terminals on Windows use the ConPTY that node-pty ships, not the system's, whose ending of a terminal can leave the core unable to quit.
   - A terminal's folder: only Linux tells it, so only there a tab shows it and a restart opens the terminal in it again.
 - **Desktop integration:** a desktop entry with icon and categories, and a URL scheme handler for deep links, for example opening a worktree from a link.
 - **Outside the archive:** programs cannot run from inside the asar archive, so ripgrep and node-pty are unpacked beside it and core is given ripgrep's path. The built-in plugins are plain folders in the app's resources.
