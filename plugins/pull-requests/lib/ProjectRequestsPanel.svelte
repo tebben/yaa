@@ -59,6 +59,7 @@ const checkStatus = {
 				<li
 					class="item yaa-row yaa-row-focus-within"
 					data-request-number={row.request.number}
+					{@attach requests.rowMenu}
 				>
 					<button
 						type="button"

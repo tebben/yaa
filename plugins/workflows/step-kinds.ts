@@ -7,14 +7,19 @@ import {
 	FileText,
 	GitBranch,
 	GitCommitHorizontal,
+	GitFork,
 	GitPullRequest,
+	Globe,
 	Hand,
+	Hourglass,
 	ListChecks,
+	ListOrdered,
 	type LucideIcon,
 	MessageSquare,
 	Repeat,
 	ScanSearch,
 	Search,
+	Signpost,
 	Split,
 	SquareTerminal,
 	ThumbsUp,
@@ -147,10 +152,40 @@ export const STEP_KINDS: Record<StepType, StepKind> = {
 		icon: Workflow,
 		group: "flow",
 	},
+	http: {
+		label: "Web request",
+		description: "Calls a URL; its status and body, parsed when JSON",
+		icon: Globe,
+		group: "shell",
+	},
+	wait: {
+		label: "Wait",
+		description: "Waits some minutes, or for an event, up to a timeout",
+		icon: Hourglass,
+		group: "flow",
+	},
 	if: {
 		label: "If",
 		description: "Goes one way or the other on a condition",
 		icon: Split,
+		group: "flow",
+	},
+	switch: {
+		label: "Switch",
+		description: "Goes the way its value names, or default",
+		icon: Signpost,
+		group: "flow",
+	},
+	forEach: {
+		label: "For each",
+		description: "Runs its body once per item of a list, up to a limit",
+		icon: ListOrdered,
+		group: "flow",
+	},
+	parallel: {
+		label: "Parallel",
+		description: "Runs branches at once and goes on when all have succeeded",
+		icon: GitFork,
 		group: "flow",
 	},
 	repeat: {
@@ -203,5 +238,17 @@ export const stepSummary = (step: WorkflowStep): string => {
 			return "condition";
 		case "repeat":
 			return `until · max ${step.with.limit}`;
+		case "http":
+			return `${step.with.method} ${step.with.url}`;
+		case "wait":
+			return step.with.event === undefined
+				? `${step.with.minutes ?? 0} min`
+				: `for ${step.with.event}`;
+		case "switch":
+			return `${firstLine(step.with.value)} · ${step.with.cases.join(", ")}`;
+		case "forEach":
+			return `${step.with.items} · max ${step.with.limit}`;
+		case "parallel":
+			return step.with.branches.join(" · ");
 	}
 };

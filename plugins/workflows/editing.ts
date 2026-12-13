@@ -1,8 +1,9 @@
 import {
 	behaviourOf,
-	STEP_PORTS,
+	innerStarts,
 	type StepPosition,
 	stepEdges,
+	stepPorts,
 	type WorkflowDefinition,
 	type WorkflowStep,
 	workflowStep,
@@ -96,6 +97,18 @@ const startingSettings = (
 			return { workflow: definition.id };
 		case "if":
 			return { condition: { path: "steps", op: "truthy" } };
+		case "http":
+			return { url: "https://" };
+		case "wait":
+			return { minutes: 5 };
+		case "switch":
+			return { value: "", cases: ["yes"] };
+		case "forEach":
+			// The body's first step is picked in the settings.
+			return { items: "steps", body: "body", limit: 10 };
+		case "parallel":
+			// Each branch's first step is connected from the step.
+			return { branches: ["left", "right"] };
 		case "repeat":
 			// The body's first step is picked in the settings.
 			return { body: "body", until: { path: "steps", op: "truthy" }, limit: 3 };
@@ -119,7 +132,7 @@ export const withPort = (
 	port: string,
 	target: string | null,
 ): WorkflowStep => {
-	const ports = STEP_PORTS[step.type];
+	const ports = stepPorts(step);
 	if (ports.length === 1) {
 		const { next: _next, ...rest } = step;
 		return target === null ? rest : { ...rest, next: target };
@@ -136,7 +149,7 @@ export const withPort = (
 export const portsOf = (
 	step: WorkflowStep,
 ): { port: string; target: string | undefined }[] =>
-	STEP_PORTS[step.type].map((port) => ({
+	stepPorts(step).map((port) => ({
 		port,
 		target: targetOf(step, port),
 	}));
@@ -150,11 +163,54 @@ const replaceStep = (
 	steps: { ...definition.steps, [id]: step },
 });
 
-// The steps after `from`, through ports and repeat bodies.
+// The steps after `from`, through ports, loop bodies and branches.
 const successors = (step: WorkflowStep) => [
 	...stepEdges(step).map(([, target]) => target),
-	...(step.type === "repeat" ? [step.with.body] : []),
+	...innerStarts(step),
 ];
+
+// A loop with its body starting at `body`.
+const withBody = (step: WorkflowStep, body: string): WorkflowStep => {
+	if (step.type === "repeat") return { ...step, with: { ...step.with, body } };
+	if (step.type === "forEach") return { ...step, with: { ...step.with, body } };
+	return step;
+};
+
+// The step leads into its inside from its right: a loop into its body, a
+// parallel step into each branch.
+export const hasInside = (type: StepType) =>
+	type === "repeat" || type === "forEach" || type === "parallel";
+
+// Leads a loop's body to `target`, or adds it as a parallel step's branch.
+export const setInside = (
+	definition: WorkflowDefinition,
+	id: string,
+	target: string,
+): WorkflowDefinition => {
+	const step = definition.steps[id];
+	if (step === undefined || target === "") {
+		throw new Error("Pick the step it leads into");
+	}
+	switch (step.type) {
+		case "repeat":
+		case "forEach":
+			return replaceStep(definition, id, withBody(step, target));
+		case "parallel": {
+			const { branches } = step.with;
+			return replaceStep(definition, id, {
+				...step,
+				with: {
+					...step.with,
+					branches: branches.includes(target)
+						? branches
+						: [...branches, target],
+				},
+			});
+		}
+		default:
+			throw new Error("Only loops and parallel steps lead into steps");
+	}
+};
 
 // Whether `to` can be reached from `from`, so an edge back would loop.
 export const reaches = (
@@ -208,7 +264,7 @@ export const addStep = (
 	const linked =
 		old === undefined
 			? fresh
-			: withPort(fresh, STEP_PORTS[type][0] ?? "next", old);
+			: withPort(fresh, stepPorts(fresh)[0] ?? "next", old);
 	// It joins the stage of the step it follows.
 	const step =
 		before?.stage === undefined ? linked : { ...linked, stage: before.stage };
@@ -237,11 +293,17 @@ const relink = (
 			for (const [port, target] of stepEdges(step)) {
 				if (target === from) changed = withPort(changed, port, to);
 			}
-			if (changed.type === "repeat" && changed.with.body === from) {
-				changed = {
-					...changed,
-					with: { ...changed.with, body: to ?? "body" },
-				};
+			if (
+				(changed.type === "repeat" || changed.type === "forEach") &&
+				changed.with.body === from
+			) {
+				changed = withBody(changed, to ?? "body");
+			}
+			if (changed.type === "parallel" && changed.with.branches.includes(from)) {
+				const branches = changed.with.branches.flatMap((branch) =>
+					branch !== from ? [branch] : to === null ? [] : [to],
+				);
+				changed = { ...changed, with: { ...changed.with, branches } };
 			}
 			if (changed.type === "ask" || changed.type === "approve") {
 				const show = changed.with.show.flatMap((one) =>
@@ -342,8 +404,8 @@ export type OutlineRow =
 	| { kind: "port"; label: string; depth: number; from: string };
 
 // The workflow as a list, in the order a run goes: after a step with more
-// than one port, each port's steps nested under its name; a repeat's body
-// nested under it. A step two ways reach is listed where it is first met;
+// than one port, each port's steps nested under its name; a loop's body
+// and a parallel step's branches nested under it. A step two ways reach is listed where it is first met;
 // steps no way reaches come last.
 export const outline = (definition: WorkflowDefinition): OutlineRow[] => {
 	const rows: OutlineRow[] = [];
@@ -355,9 +417,21 @@ export const outline = (definition: WorkflowDefinition): OutlineRow[] => {
 			if (step === undefined) return;
 			seen.add(id);
 			rows.push({ kind: "step", id, depth, number: seen.size });
-			if (step.type === "repeat") walk(step.with.body, depth + 1);
+			if (step.type === "parallel") {
+				for (const branch of step.with.branches) {
+					rows.push({
+						kind: "port",
+						label: "branch",
+						depth: depth + 1,
+						from: id,
+					});
+					walk(branch, depth + 1);
+				}
+			} else {
+				for (const inner of innerStarts(step)) walk(inner, depth + 1);
+			}
 			const edges = stepEdges(step);
-			if (STEP_PORTS[step.type].length > 1) {
+			if (stepPorts(step).length > 1) {
 				for (const [port, target] of edges) {
 					rows.push({ kind: "port", label: port, depth: depth + 1, from: id });
 					walk(target, depth + 1);

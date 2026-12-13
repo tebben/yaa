@@ -1,13 +1,15 @@
 <script lang="ts">
-import type { RunAction, WorkflowRun } from "@yaa/contracts/workflow-run";
+import type { WorkflowRun } from "@yaa/contracts/workflow-run";
 import { Segmented } from "@yaa/ui";
-import { runStateLabel, runSubject, runTone, span } from "../runs.ts";
+import { editableStep, runStateLabel, runSubject, runTone } from "../runs.ts";
 import AskForm from "./AskForm.svelte";
 import RunActions from "./RunActions.svelte";
 import RunGraph from "./RunGraph.svelte";
-import RunOrigin from "./RunOrigin.svelte";
+import RunMeta from "./RunMeta.svelte";
+import type { RunHandlers } from "./run-handlers.ts";
 import StateGlyph from "./StateGlyph.svelte";
 import StepDetail from "./StepDetail.svelte";
+import StepEdit from "./StepEdit.svelte";
 import Timeline from "./Timeline.svelte";
 
 // A run on its own page: its header with state, then the timeline (or the
@@ -16,22 +18,12 @@ import Timeline from "./Timeline.svelte";
 let {
 	run,
 	now,
-	onopen,
-	onact,
-	onanswer,
-	onrun,
-}: {
-	run: WorkflowRun;
-	now: number;
-	onopen: () => void;
-	// Opens another run: the one that started this, or the one it waits for.
-	onrun?: ((run: string) => void) | undefined;
-	onact: (action: RunAction, from?: string) => void;
-	onanswer: (
-		values: Record<string, string>,
-		reply?: { approved: boolean; note?: string },
-	) => Promise<unknown>;
-} = $props();
+	handlers,
+}: { run: WorkflowRun; now: number; handlers: RunHandlers } = $props();
+const { onopen, onrun, onact, onanswer, onedit, readUsage } =
+	$derived(handlers);
+
+const editing = $derived(editableStep(run));
 
 let tab = $state("timeline");
 let picked = $state<number>();
@@ -71,17 +63,7 @@ const tabs = [
 					{selected}
 					onselect={(index) => (picked = index)}
 				/>
-				<p class="meta">
-					<RunOrigin {run} {onrun} />
-					· {new Date(run.startedAt).toLocaleString()} ·
-					{span((run.endedAt ?? now) - run.startedAt)}
-					{#if run.change}
-						· <a href={run.change.url}>#{run.change.number}</a>
-					{/if}
-					{#if run.definitionChanged}
-						· the workflow's file changed since, this run keeps its own
-					{/if}
-				</p>
+				<RunMeta {run} {now} {onrun} {readUsage} />
 			</div>
 			<div class="detail">
 				{#if run.waiting?.ask}
@@ -90,6 +72,11 @@ const tabs = [
 					{/key}
 				{/if}
 				<RunActions {run} {onopen} {onact} />
+				{#if editing}
+					{#key `${run.current}-${run.steps.length}`}
+						<StepEdit step={editing} {onedit} />
+					{/key}
+				{/if}
 				{#if step}
 					<StepDetail {run} {step} />
 				{/if}
@@ -160,15 +147,5 @@ const tabs = [
 	flex: 1;
 	padding: var(--spacing-4);
 	overflow: auto;
-}
-.meta {
-	margin: 0;
-	padding: var(--spacing-3);
-	border-top: 1px solid var(--color-border);
-	color: var(--color-text-muted);
-	font-size: var(--text-xs);
-}
-.meta a {
-	color: var(--color-accent);
 }
 </style>

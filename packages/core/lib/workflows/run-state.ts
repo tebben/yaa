@@ -1,4 +1,4 @@
-import type { WorkflowDefinition } from "@yaa/contracts/workflow";
+import type { WorkflowDefinition, WorkflowStep } from "@yaa/contracts/workflow";
 import type {
 	AskView,
 	InputValue,
@@ -37,6 +37,11 @@ export type RunCore = {
 		ask: AskView | null;
 		// The child run a `run` wait is for.
 		child: string | null;
+		// The runs a `run` wait waits for: the child, or a parallel step's
+		// branches.
+		children: string[];
+		// When a timed wait ends.
+		until: number | null;
 	} | null;
 	error: string | null;
 	pauseRequested: boolean;
@@ -156,7 +161,7 @@ export const reduceRun = (
 		case "step.started": {
 			const step = definition.steps[event.step];
 			const loops =
-				step?.type === "repeat"
+				step?.type === "repeat" || step?.type === "forEach"
 					? [
 							...run.loops.filter(({ step: id }) => id !== event.step),
 							{ step: event.step, round: 1 },
@@ -198,8 +203,13 @@ export const reduceRun = (
 		case "step.waiting": {
 			const index = latest(run, event.step);
 			const running = run.timeline[index]?.state === "running";
+			// A step to retry failed this attempt; the next is an entry of its own.
 			const timeline = running
-				? updated(run, event.step, (one) => ({ ...one, state: "waiting" }))
+				? updated(run, event.step, (one) =>
+						event.reason === "retry"
+							? { ...one, state: "failed", endedAt: at }
+							: { ...one, state: "waiting" },
+					)
 				: [
 						...run.timeline,
 						// Waiting before it started: endedAt marks it as not started.
@@ -217,6 +227,9 @@ export const reduceRun = (
 					step: event.step,
 					ask: event.ask ?? null,
 					child: event.child ?? null,
+					children:
+						event.children ?? (event.child === undefined ? [] : [event.child]),
+					until: event.until ?? null,
 				},
 				timeline,
 				pauseRequested: event.reason === "paused" ? false : run.pauseRequested,
@@ -249,9 +262,13 @@ export const reduceRun = (
 					error: null,
 					marked: event.marked === true,
 				})),
-				outputs: { ...run.outputs, [event.step]: event.output },
+				outputs: {
+					...run.outputs,
+					...event.merged,
+					[event.step]: event.output,
+				},
 				loops:
-					step?.type === "repeat"
+					step?.type === "repeat" || step?.type === "forEach"
 						? run.loops.filter(({ step: id }) => id !== event.step)
 						: run.loops,
 				state: "running",
@@ -274,6 +291,29 @@ export const reduceRun = (
 					error: event.reason,
 				})),
 			};
+		case "step.skipped": {
+			const exists = latest(run, event.step) >= 0;
+			const base = exists
+				? run.timeline
+				: [...run.timeline, entry(definition, run, event.step, at, "running")];
+			return {
+				...run,
+				timeline: updated({ ...run, timeline: base }, event.step, (one) => ({
+					...one,
+					state: "skipped",
+					endedAt: at,
+					error: null,
+				})),
+				outputs: { ...run.outputs, [event.step]: {} },
+				loops: run.loops.filter(({ step: id }) => id !== event.step),
+				state: "running",
+				current: null,
+				waiting: null,
+				error: null,
+			};
+		}
+		case "run.edited":
+			return run;
 		case "step.log":
 			return {
 				...run,
@@ -313,3 +353,52 @@ export const isActive = (state: RunState) =>
 	state === "running" ||
 	state === "waiting" ||
 	state === "failed";
+
+// How often the step was retried since it last started fresh: the `retry`
+// waits after the latest step that ended, or another step that started.
+export const retriesOf = (
+	events: readonly LoggedRunEvent[],
+	step: string,
+): number => {
+	let count = 0;
+	for (let index = events.length - 1; index >= 0; index -= 1) {
+		const event = events[index]?.event;
+		if (event === undefined) break;
+		if (event.type === "step.waiting" && event.step === step) {
+			if (event.reason === "retry") count += 1;
+			continue;
+		}
+		if (
+			event.type === "step.succeeded" ||
+			event.type === "step.failed" ||
+			event.type === "step.skipped" ||
+			(event.type === "step.started" && event.step !== step)
+		) {
+			break;
+		}
+	}
+	return count;
+};
+
+// The definition with one step changed, as Edit and continue does.
+export const withStep = (
+	definition: WorkflowDefinition,
+	id: string,
+	step: WorkflowStep,
+): WorkflowDefinition => ({
+	...definition,
+	steps: { ...definition.steps, [id]: step },
+});
+
+// The definition a run runs: its workflow's, with the run's edits.
+export const editedDefinition = (
+	definition: WorkflowDefinition,
+	events: readonly LoggedRunEvent[],
+): WorkflowDefinition =>
+	events.reduce(
+		(current, { event }) =>
+			event.type === "run.edited"
+				? withStep(current, event.step, event.definition)
+				: current,
+		definition,
+	);

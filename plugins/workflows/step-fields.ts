@@ -64,7 +64,8 @@ const namesFor = (
 			.map(([id]) => id);
 	if (key === "agent") return inputs(["agent"]);
 	if (key === "from") return inputs(["issue", "change", "worktree"]);
-	if (type === "repeat" && key === "body") return Object.keys(definition.steps);
+	if ((type === "repeat" || type === "forEach") && key === "body")
+		return Object.keys(definition.steps);
 	return [];
 };
 
@@ -136,4 +137,17 @@ export const parseJsonSetting = (
 	} catch {
 		return { problem: "This is not valid JSON" };
 	}
+};
+
+// A whole step typed as JSON, as Edit and continue takes it: the step, or
+// why it is not one.
+export const parseStepJson = (
+	text: string,
+): { step: WorkflowStep } | { problem: string } => {
+	const parsed = parseJsonSetting(text);
+	if ("problem" in parsed) return parsed;
+	const step = workflowStep.safeParse(parsed.value);
+	return step.success
+		? { step: step.data }
+		: { problem: step.error.issues[0]?.message ?? "This is not a step" };
 };

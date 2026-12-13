@@ -55,4 +55,9 @@ export const createWorkflowRequests = (
 		workflows.act(run, action, from);
 		return done;
 	},
+	"workflows.editStep": ({ run, step, definition }) => {
+		workflows.editStep(run, step, definition);
+		return done;
+	},
+	"workflows.usage": ({ run }) => workflows.usage(run),
 });

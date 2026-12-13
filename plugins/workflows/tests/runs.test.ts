@@ -6,18 +6,25 @@ import type { WorkflowRun } from "@yaa/contracts/workflow-run";
 import { describe, expect, it } from "vitest";
 import { workflowGraph } from "../graph.ts";
 import {
+	ANY_RUN,
 	cardAction,
+	editableStep,
 	filterRuns,
 	inbox,
 	needsYou,
+	queryRuns,
+	type RunQuery,
 	runActions,
 	runLine,
 	runTone,
+	runWorkflows,
 	span,
 	stageColumns,
 	stageMarks,
 	stateColumns,
 	timeInStage,
+	usageLine,
+	withoutBranches,
 } from "../runs.ts";
 
 const definition: WorkflowDefinition = workflowDefinition.parse({
@@ -113,13 +120,22 @@ const asking = run({
 			approve: true,
 		},
 		child: null,
+		children: [],
+		until: null,
 	},
 });
 const failed = run({ id: "r3", state: "failed", error: "make: no rule" });
 const checks = run({
 	id: "r4",
 	state: "waiting",
-	waiting: { reason: "checks", step: "build", ask: null, child: null },
+	waiting: {
+		reason: "checks",
+		step: "build",
+		ask: null,
+		child: null,
+		children: [],
+		until: null,
+	},
 });
 const merged = run({
 	id: "r5",
@@ -161,8 +177,14 @@ describe("run states", () => {
 			runActions(of).map(({ action }) => action);
 		expect(labels(run())).toEqual(["pause", "takeOver", "cancel"]);
 		expect(labels(run({ pauseRequested: true }))[0]).toBe("unpause");
-		expect(labels(failed)).toEqual(["retry", "markDone", "takeOver", "cancel"]);
-		expect(labels(asking)).toEqual(["takeOver", "cancel"]);
+		expect(labels(failed)).toEqual([
+			"retry",
+			"markDone",
+			"skip",
+			"takeOver",
+			"cancel",
+		]);
+		expect(labels(asking)).toEqual(["skip", "takeOver", "cancel"]);
 		expect(labels(merged)).toEqual([]);
 	});
 
@@ -217,7 +239,69 @@ describe("the board", () => {
 	it("filters the list and fills the Inbox", () => {
 		expect(filterRuns(all, "waiting").map(({ id }) => id)).toEqual(["r2"]);
 		expect(filterRuns(all, "failed").map(({ id }) => id)).toEqual(["r3"]);
+		expect(filterRuns(all, "succeeded").map(({ id }) => id)).toEqual(["r5"]);
 		expect(inbox(all).map(({ id }) => id)).toEqual(["r2", "r3"]);
+	});
+});
+
+describe("history", () => {
+	const day = 86_400_000;
+	const older = run({
+		id: "old",
+		project: "q",
+		startedAt: 0,
+		trigger: { kind: "schedule", at: 0 },
+		workflow: { id: "nightly", name: "Nightly", scope: "app" },
+	});
+	const recent = run({ id: "new", startedAt: 9 * day });
+	const both = [older, recent];
+	const ids = (query: Partial<RunQuery>) =>
+		queryRuns(both, { ...ANY_RUN, ...query }, 10 * day).map(({ id }) => id);
+
+	it("filters runs by workflow, project, start and age", () => {
+		expect(ids({})).toEqual(["old", "new"]);
+		expect(ids({ workflow: "app:nightly" })).toEqual(["old"]);
+		expect(ids({ project: "p" })).toEqual(["new"]);
+		expect(ids({ trigger: "schedule" })).toEqual(["old"]);
+		expect(ids({ days: 7 })).toEqual(["new"]);
+		expect(runWorkflows(both).map(({ label }) => label)).toEqual([
+			"Nightly",
+			"Pick up an issue",
+		]);
+	});
+
+	it("leaves parallel branches off the board, shown by their parent", () => {
+		const parallel = workflowDefinition.parse({
+			id: "par",
+			name: "Par",
+			start: "split",
+			steps: {
+				split: { type: "parallel", with: { branches: ["a", "b"] } },
+				a: { type: "notify", with: { title: "A" } },
+				b: { type: "notify", with: { title: "B" } },
+			},
+		});
+		const parent = run({ id: "parent", definition: parallel });
+		const branch = run({
+			id: "branch",
+			trigger: { kind: "workflow", run: "parent", step: "split" },
+		});
+		const child = run({
+			id: "child",
+			trigger: { kind: "workflow", run: "r1", step: "build" },
+		});
+		expect(
+			withoutBranches([parent, branch, child, run()]).map(({ id }) => id),
+		).toEqual(["parent", "child", "r1"]);
+	});
+
+	it("lets the stopped step be edited, and sums agent use", () => {
+		expect(editableStep(failed)).toMatchObject({ type: "shell" });
+		expect(editableStep(run())).toBeUndefined();
+		expect(usageLine({ inputTokens: 0, outputTokens: 0, agentMs: 0 })).toBe("");
+		expect(
+			usageLine({ inputTokens: 9000, outputTokens: 3400, agentMs: 180_000 }),
+		).toBe("12.4k tokens · 3m agent time");
 	});
 });
 

@@ -5,7 +5,14 @@ import type {
 } from "@yaa/contracts/workflow-run";
 import type { PickItem, SectionContext } from "@yaa/plugin-api/ui";
 import { createClock, registerCommands } from "@yaa/ui";
-import { filterRuns, groupWorkflows, inbox, type RunFilter } from "../runs.ts";
+import {
+	ANY_RUN,
+	groupWorkflows,
+	inbox,
+	queryRuns,
+	type RunQuery,
+	withoutBranches,
+} from "../runs.ts";
 import { createEditor, type Editor } from "./editor.svelte.ts";
 import { createRunFeed } from "./runs.svelte.ts";
 import { createTriggerFeed } from "./triggers.svelte.ts";
@@ -29,7 +36,7 @@ export const createWorkflowsSection = (section: SectionContext) => {
 	const triggers = createTriggerFeed(section.workflows, feed.fail);
 	const clock = createClock();
 	let place = $state<Place>({ kind: "inbox" });
-	let filter = $state<RunFilter>("all");
+	let query = $state<RunQuery>(ANY_RUN);
 	let projects = $state.raw<readonly Project[]>([]);
 	const watching = section.projects.watch((state) => {
 		projects = state.projects;
@@ -39,7 +46,9 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		projects.find((project) => project.id === id)?.name ?? id;
 	const waiting = $derived(inbox(feed.runs));
 	const listed = $derived(
-		place.kind === "inbox" ? waiting : filterRuns(feed.runs, filter),
+		place.kind === "inbox"
+			? waiting
+			: queryRuns(withoutBranches(feed.runs), query, clock.now),
 	);
 	const opened = $derived(
 		place.kind === "inbox" || place.kind === "runs"
@@ -187,11 +196,11 @@ export const createWorkflowsSection = (section: SectionContext) => {
 					(place.kind === "workflow" && place.file === file))
 			);
 		},
-		get filter() {
-			return filter;
+		get query() {
+			return query;
 		},
-		setFilter(next: string) {
-			filter = next === "waiting" || next === "failed" ? next : "all";
+		setQuery(next: Partial<RunQuery>) {
+			query = { ...query, ...next };
 		},
 		get waiting() {
 			return waiting;
@@ -209,6 +218,9 @@ export const createWorkflowsSection = (section: SectionContext) => {
 			return groupWorkflows(feed.workflows, projectName);
 		},
 		projectName,
+		get projects() {
+			return projects;
+		},
 		openRun,
 		editorFor,
 		// The workflow's runs, newest first.

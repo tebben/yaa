@@ -611,6 +611,12 @@ export const createStepRunners = (
 		}
 	};
 
+	// A worktree field offers the project's worktrees by branch.
+	const worktreeOptions = (context: StepContext) =>
+		context.project.worktrees
+			.filter(({ archived }) => !archived)
+			.map(({ branch }) => branch);
+
 	const ask = (
 		context: StepContext,
 		step: Extract<WorkflowStep, { type: "ask" | "approve" }>,
@@ -624,11 +630,50 @@ export const createStepRunners = (
 				...(field.default === undefined
 					? {}
 					: { default: text(field.default, context) }),
+				...(field.type === "worktree"
+					? { options: worktreeOptions(context) }
+					: {}),
 			})),
 			show: step.with.show,
 			approve: step.type === "approve",
 		},
 	});
+
+	// A web request (docs/spec/10-workflows.md, Steps): its status, and its
+	// body, parsed when it is JSON.
+	const http = async (
+		context: StepContext,
+		step: Extract<WorkflowStep, { type: "http" }>,
+	) => {
+		const url = text(step.with.url, context);
+		context.log(`${step.with.method} ${url}\n`);
+		const timeout = AbortSignal.timeout(step.with.timeoutSeconds * 1000);
+		const response = await ports.fetch(url, {
+			method: step.with.method,
+			headers: Object.fromEntries(
+				Object.entries(step.with.headers).map(([name, value]) => [
+					name,
+					text(value, context),
+				]),
+			),
+			...(step.with.body === undefined
+				? {}
+				: { body: text(step.with.body, context) }),
+			signal: AbortSignal.any([context.signal, timeout]),
+		});
+		const raw = await response.text();
+		context.log(`${response.status} ${response.statusText}\n`);
+		if (!response.ok && !step.with.allowFailure) {
+			throw new Error(`${response.status} ${response.statusText}`);
+		}
+		let body: unknown = raw;
+		try {
+			body = JSON.parse(raw);
+		} catch {
+			// Not JSON: the text itself.
+		}
+		return { output: { status: response.status, ok: response.ok, body } };
+	};
 
 	return {
 		async run(step, context) {
@@ -726,8 +771,14 @@ export const createStepRunners = (
 							),
 						},
 					};
+				case "http":
+					return http(context, step);
 				case "if":
+				case "switch":
 				case "repeat":
+				case "forEach":
+				case "parallel":
+				case "wait":
 				case "workflow.run":
 					throw new Error(`${step.type} is run by the engine`);
 			}

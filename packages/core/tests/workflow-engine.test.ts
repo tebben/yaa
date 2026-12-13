@@ -1,9 +1,12 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { WorkflowDefinitionIn } from "@yaa/contracts/workflow";
+import {
+	type WorkflowDefinitionIn,
+	workflowStep,
+} from "@yaa/contracts/workflow";
 import type { WorkflowRun } from "@yaa/contracts/workflow-run";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEventBus } from "../events.ts";
 import { localMachine } from "../machine.ts";
 import { openDatabase } from "../storage.ts";
@@ -23,7 +26,8 @@ const noLog = {
 	forWorktree: () => noLog,
 };
 
-// The steps here are Asks and child runs, which use no port but projects.
+// The steps here are Asks, child runs and web requests, which use no port
+// but projects and fetch.
 const unused = (): never => {
 	throw new Error("Not used in these tests");
 };
@@ -42,7 +46,7 @@ const asking = (
 // An engine over a project folder holding the workflows.
 const setup = (
 	files: WorkflowDefinitionIn[],
-	options: { maxTriggeredRuns?: number } = {},
+	options: { maxTriggeredRuns?: number; fetch?: WorkflowPorts["fetch"] } = {},
 ) => {
 	const dir = mkdtempSync(join(tmpdir(), "yaa-workflows-"));
 	mkdirSync(join(dir, ".yaa", "workflows"), { recursive: true });
@@ -101,8 +105,10 @@ const setup = (
 		knowledge: { search: unused, ingest: unused, remember: unused },
 		shell: unused,
 		notify: unused,
+		fetch: options.fetch ?? unused,
 	};
 	const runs = new Map<string, WorkflowRun>();
+	const bus = createEventBus({ changed: () => {}, failed: () => {} });
 	const workflows = createWorkflows({
 		store: createWorkflowRunStore(db),
 		ports,
@@ -114,9 +120,11 @@ const setup = (
 		listChanged: () => {},
 		historyDays: () => 90,
 		maxTriggeredRuns: () => options.maxTriggeredRuns ?? 2,
+		events: bus,
+		usage: () => ({ inputTokens: 0, outputTokens: 0, agentMs: 0 }),
 		log: noLog,
 	});
-	return { workflows, runs, db, write, project };
+	return { workflows, runs, db, write, project, bus };
 };
 
 const until = (check: () => void) => vi.waitFor(check, { timeout: 2000 });
@@ -328,17 +336,16 @@ describe("editing", () => {
 describe("triggers", () => {
 	const setupTriggers = (files: WorkflowDefinitionIn[]) => {
 		const engine = setup(files);
-		const bus = createEventBus({ changed: () => {}, failed: () => {} });
 		const triggers = createTriggers({
 			workflows: engine.workflows,
 			store: createWorkflowArmingStore(engine.db),
-			bus,
+			bus: engine.bus,
 			projects: () => [engine.project],
 			assigned: async () => [],
 			changed: () => {},
 			log: noLog,
 		});
-		return { ...engine, bus, triggers };
+		return { ...engine, triggers };
 	};
 	const onSync = asking("on-sync", {
 		triggers: [{ type: "event", event: "kb.source.synced" }],
@@ -409,5 +416,412 @@ describe("triggers", () => {
 				pushWithoutAsking: false,
 			}),
 		).rejects.toThrow(/Bypass/);
+	});
+});
+
+const ask = (title: string, next?: string) => ({
+	type: "ask" as const,
+	with: { title },
+	...(next === undefined ? {} : { next }),
+});
+
+const startRun = (
+	workflows: ReturnType<typeof setup>["workflows"],
+	workflow: string,
+) => workflows.start({ project: "p", scope: "project", workflow, inputs: {} });
+
+// A fetch that answers each call with the next of the responses.
+const answering = (...responses: [status: number, body: string][]) => {
+	const calls: string[] = [];
+	const fetch = async (url: string) => {
+		calls.push(url);
+		const [status, body] = responses[calls.length - 1] ??
+			responses.at(-1) ?? [200, ""];
+		return new Response(body, { status });
+	};
+	return { fetch, calls };
+};
+
+describe("flow control", () => {
+	it("goes on through the switch case the value names, or default", async () => {
+		const { workflows, runs } = setup([
+			{
+				id: "sw",
+				name: "Switch",
+				start: "pick",
+				steps: {
+					pick: {
+						type: "switch",
+						with: { value: "{{ run.workflow }}", cases: ["Other", "Switch"] },
+						next: { Switch: "matched", default: "fallback" },
+					},
+					matched: ask("Matched"),
+					fallback: ask("Fallback"),
+				},
+			},
+		]);
+		const run = await startRun(workflows, "sw");
+		await until(() => expect(runs.get(run)?.waiting?.step).toBe("matched"));
+	});
+
+	it("runs a forEach body per item, with the item and its index", async () => {
+		const { fetch } = answering([200, '["a","b"]']);
+		const { workflows, runs } = setup(
+			[
+				{
+					id: "each",
+					name: "Each",
+					start: "get",
+					steps: {
+						get: {
+							type: "http",
+							with: { url: "https://x.test" },
+							next: "loop",
+						},
+						loop: {
+							type: "forEach",
+							with: { items: "steps.get.body", body: "one", limit: 5 },
+							next: "after",
+						},
+						one: ask("{{ loops.loop.item }} {{ loops.loop.index }}"),
+						after: ask("{{ steps.loop.count }} done"),
+					},
+				},
+			],
+			{ fetch },
+		);
+		const run = await startRun(workflows, "each");
+		const title = () => runs.get(run)?.waiting?.ask?.title;
+		await until(() => expect(title()).toBe("a 0"));
+		workflows.answer(run, "one", {}, undefined, undefined);
+		await until(() => expect(title()).toBe("b 1"));
+		expect(runs.get(run)?.round).toBe("2");
+		workflows.answer(run, "one", {}, undefined, undefined);
+		await until(() => expect(title()).toBe("2 done"));
+	});
+
+	it("fails a forEach with more items than its limit", async () => {
+		const { fetch } = answering([200, "[1,2,3]"]);
+		const { workflows, runs } = setup(
+			[
+				{
+					id: "each",
+					name: "Each",
+					start: "get",
+					steps: {
+						get: {
+							type: "http",
+							with: { url: "https://x.test" },
+							next: "loop",
+						},
+						loop: {
+							type: "forEach",
+							with: { items: "steps.get.body", body: "one", limit: 2 },
+						},
+						one: ask("One"),
+					},
+				},
+			],
+			{ fetch },
+		);
+		const run = await startRun(workflows, "each");
+		await until(() => expect(runs.get(run)?.state).toBe("failed"));
+		expect(runs.get(run)?.error).toMatch(/3 items, over its limit of 2/);
+	});
+
+	const parallel: WorkflowDefinitionIn = {
+		id: "par",
+		name: "Par",
+		start: "split",
+		steps: {
+			split: {
+				type: "parallel",
+				with: { branches: ["left", "right"] },
+				next: "join",
+			},
+			left: {
+				type: "ask",
+				with: {
+					title: "Left",
+					fields: [{ id: "name", type: "text", label: "Name" }],
+				},
+			},
+			right: {
+				type: "ask",
+				with: {
+					title: "Right",
+					fields: [{ id: "name", type: "text", label: "Name" }],
+				},
+			},
+			join: ask("{{ steps.left.name }} and {{ steps.right.name }}"),
+		},
+	};
+
+	const branchesOf = async (
+		runs: Map<string, WorkflowRun>,
+		run: string,
+	): Promise<[string, string]> => {
+		await until(() => expect(runs.get(run)?.waiting?.children).toHaveLength(2));
+		const [left = "", right = ""] = runs.get(run)?.waiting?.children ?? [];
+		await until(() => expect(runs.get(right)?.state).toBe("waiting"));
+		return [left, right];
+	};
+
+	it("runs parallel branches as runs of their own and joins their outputs", async () => {
+		const { workflows, runs } = setup([parallel]);
+		const run = await startRun(workflows, "par");
+		const [left, right] = await branchesOf(runs, run);
+		expect(runs.get(left)?.waiting?.ask?.title).toBe("Left");
+		workflows.answer(left, "left", { name: "Ada" }, undefined, undefined);
+		await until(() => expect(runs.get(left)?.state).toBe("succeeded"));
+		expect(runs.get(run)?.state).toBe("waiting");
+		workflows.answer(right, "right", { name: "Bo" }, undefined, undefined);
+		await until(() =>
+			expect(runs.get(run)?.waiting?.ask?.title).toBe("Ada and Bo"),
+		);
+	});
+
+	it("fails the parallel step when a branch is cancelled, and cancels the others", async () => {
+		const { workflows, runs } = setup([parallel]);
+		const run = await startRun(workflows, "par");
+		const [left, right] = await branchesOf(runs, run);
+		workflows.act(left, "cancel", undefined);
+		await until(() => expect(runs.get(run)?.state).toBe("failed"));
+		expect(runs.get(run)?.error).toMatch(/Branch left was cancelled/);
+		expect(runs.get(right)?.state).toBe("cancelled");
+	});
+});
+
+describe("waits, timeouts and retries", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("waits a number of minutes", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+		const { workflows, runs } = setup([
+			{
+				id: "later",
+				name: "Later",
+				start: "pause",
+				steps: {
+					pause: { type: "wait", with: { minutes: 5 }, next: "after" },
+					after: ask("After"),
+				},
+			},
+		]);
+		const run = await startRun(workflows, "later");
+		await until(() => expect(runs.get(run)?.waiting?.reason).toBe("time"));
+		await vi.advanceTimersByTimeAsync(4 * 60_000);
+		expect(runs.get(run)?.waiting?.reason).toBe("time");
+		await vi.advanceTimersByTimeAsync(60_000);
+		await until(() => expect(runs.get(run)?.waiting?.step).toBe("after"));
+	});
+
+	const onEvent: WorkflowDefinitionIn = {
+		id: "on-event",
+		name: "On event",
+		start: "hold",
+		steps: {
+			hold: {
+				type: "wait",
+				with: {
+					event: "kb.source.synced",
+					when: { path: "event.queued", op: "eq", value: 0 },
+					timeoutMinutes: 10,
+				},
+				next: { next: "came", timeout: "late" },
+			},
+			came: ask("Came"),
+			late: ask("Late"),
+		},
+	};
+
+	it("waits for an event its condition accepts", async () => {
+		const { workflows, runs, bus } = setup([onEvent]);
+		const run = await startRun(workflows, "on-event");
+		await until(() => expect(runs.get(run)?.waiting?.reason).toBe("event"));
+		bus.publish({ ...event, queued: 3 });
+		bus.publish({ ...event, project: "other" });
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(runs.get(run)?.waiting?.reason).toBe("event");
+		bus.publish(event);
+		await until(() => expect(runs.get(run)?.waiting?.step).toBe("came"));
+	});
+
+	it("goes on through timeout when no event comes in time", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+		const { workflows, runs } = setup([onEvent]);
+		const run = await startRun(workflows, "on-event");
+		await until(() => expect(runs.get(run)?.waiting?.reason).toBe("event"));
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+		await until(() => expect(runs.get(run)?.waiting?.step).toBe("late"));
+	});
+
+	it("answers an Ask with its defaults when its time is up", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+		const { workflows, runs } = setup([
+			{
+				id: "timed",
+				name: "Timed",
+				start: "check",
+				steps: {
+					check: {
+						type: "approve",
+						with: {
+							title: "Ship?",
+							timeout: { minutes: 30, port: "rejected" },
+						},
+						next: { approved: "ship", rejected: "hold" },
+					},
+					ship: ask("Ship"),
+					hold: ask("Hold: {{ steps.check.note }}"),
+				},
+			},
+		]);
+		const run = await startRun(workflows, "timed");
+		await until(() => expect(runs.get(run)?.waiting?.until).toBeTruthy());
+		await vi.advanceTimersByTimeAsync(30 * 60_000);
+		await until(() =>
+			expect(runs.get(run)?.waiting?.ask?.title).toBe(
+				"Hold: No answer in time",
+			),
+		);
+	});
+
+	it("checks the answers of number and date fields", async () => {
+		const { workflows, runs } = setup([
+			{
+				id: "form",
+				name: "Form",
+				start: "fill",
+				steps: {
+					fill: {
+						type: "ask",
+						with: {
+							title: "Fill",
+							fields: [
+								{ id: "count", type: "number", label: "Count" },
+								{ id: "day", type: "date", label: "Day" },
+							],
+						},
+					},
+				},
+			},
+		]);
+		const run = await startRun(workflows, "form");
+		await until(() => expect(runs.get(run)?.state).toBe("waiting"));
+		const answer = (values: Record<string, string>) => () =>
+			workflows.answer(run, "fill", values, undefined, undefined);
+		expect(answer({ count: "many" })).toThrow(/Count must be a number/);
+		expect(answer({ day: "13-12-2026" })).toThrow(/Day must be a date/);
+		answer({ count: "3", day: "2026-12-13" })();
+		await until(() => expect(runs.get(run)?.state).toBe("succeeded"));
+	});
+
+	it("retries a failing step after its backoff, and fails once out of attempts", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+		const flaky = answering([500, ""], [500, ""], [200, "ok"]);
+		const { workflows, runs } = setup(
+			[
+				{
+					id: "flaky",
+					name: "Flaky",
+					start: "get",
+					steps: {
+						get: {
+							type: "http",
+							with: { url: "https://x.test" },
+							retry: { attempts: 1, backoffSeconds: 5 },
+						},
+					},
+				},
+			],
+			{ fetch: flaky.fetch },
+		);
+		const run = await startRun(workflows, "flaky");
+		await until(() => expect(runs.get(run)?.waiting?.reason).toBe("retry"));
+		await vi.advanceTimersByTimeAsync(5000);
+		await until(() => expect(runs.get(run)?.state).toBe("failed"));
+		expect(flaky.calls).toHaveLength(2);
+		expect(runs.get(run)?.steps.map(({ state }) => state)).toEqual([
+			"failed",
+			"failed",
+		]);
+		workflows.act(run, "retry", undefined);
+		await until(() => expect(runs.get(run)?.state).toBe("succeeded"));
+	});
+});
+
+describe("stepping in", () => {
+	it("skips a step through its first port", async () => {
+		const { workflows, runs } = setup([
+			{
+				id: "skip",
+				name: "Skip",
+				start: "first",
+				steps: { first: ask("First", "second"), second: ask("Second") },
+			},
+		]);
+		const run = await startRun(workflows, "skip");
+		await until(() => expect(runs.get(run)?.waiting?.step).toBe("first"));
+		workflows.act(run, "skip", undefined);
+		await until(() => expect(runs.get(run)?.waiting?.step).toBe("second"));
+		expect(runs.get(run)?.steps[0]?.state).toBe("skipped");
+	});
+
+	it("retries from an earlier step", async () => {
+		const { workflows, runs } = setup([
+			{
+				id: "back",
+				name: "Back",
+				start: "first",
+				steps: { first: ask("First", "second"), second: ask("Second") },
+			},
+		]);
+		const run = await startRun(workflows, "back");
+		await until(() => expect(runs.get(run)?.waiting?.step).toBe("first"));
+		workflows.answer(run, "first", {}, undefined, undefined);
+		await until(() => expect(runs.get(run)?.waiting?.step).toBe("second"));
+		workflows.act(run, "retry", "first");
+		await until(() => expect(runs.get(run)?.waiting?.step).toBe("first"));
+	});
+
+	it("edits the failed step for this run only and runs it again", async () => {
+		const { fetch, calls } = answering([404, ""], [200, "ok"]);
+		const { workflows, runs, write } = setup(
+			[
+				{
+					id: "edit",
+					name: "Edit",
+					start: "get",
+					steps: { get: { type: "http", with: { url: "https://x.test/a" } } },
+				},
+			],
+			{ fetch },
+		);
+		const run = await startRun(workflows, "edit");
+		await until(() => expect(runs.get(run)?.state).toBe("failed"));
+		const edit = (step: unknown) => () =>
+			workflows.editStep(run, "get", workflowStep.parse(step));
+		expect(edit({ type: "notify", with: { title: "x", body: "" } })).toThrow(
+			/Keep the step's type/,
+		);
+		edit({ type: "http", with: { url: "https://x.test/b" } })();
+		await until(() => expect(runs.get(run)?.state).toBe("succeeded"));
+		expect(calls).toEqual(["https://x.test/a", "https://x.test/b"]);
+		expect(runs.get(run)?.definition.steps["get"]).toMatchObject({
+			with: { url: "https://x.test/b" },
+		});
+		write({
+			id: "edit",
+			name: "Edit",
+			start: "get",
+			steps: { get: { type: "http", with: { url: "https://x.test/a" } } },
+		});
+		const [entry] = await workflows.list("p");
+		expect(entry?.definition?.steps["get"]).toMatchObject({
+			with: { url: "https://x.test/a" },
+		});
 	});
 });

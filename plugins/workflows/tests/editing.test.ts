@@ -9,8 +9,10 @@ import {
 	graphChange,
 	outline,
 	placeStep,
+	portsOf,
 	removeStep,
 	renameStep,
+	setInside,
 	tidy,
 } from "../editing.ts";
 import { canvasEdges, layoutSteps } from "../layout.ts";
@@ -144,7 +146,7 @@ describe("the canvas", () => {
 		const edges = canvasEdges(workflow());
 		expect(edges.filter(({ kind }) => kind !== "port")).toEqual([
 			{
-				id: "loop:body",
+				id: "loop:body:check",
 				from: "loop",
 				to: "check",
 				port: "body",
@@ -163,6 +165,61 @@ describe("the canvas", () => {
 		const make = placed.get("make");
 		const ok = placed.get("ok");
 		expect(make && ok && make.y < ok.y).toBe(true);
+	});
+});
+
+describe("flow steps", () => {
+	const split = () => {
+		const added = addStep(workflow(), "parallel", null).definition;
+		return setInside(
+			setInside(
+				{
+					...added,
+					steps: {
+						...added.steps,
+						parallel: {
+							type: "parallel",
+							with: { branches: ["check"] },
+						},
+					},
+				},
+				"parallel",
+				"tell",
+			),
+			"parallel",
+			"tell",
+		);
+	};
+
+	it("adds a parallel step's branches once, and drops a removed one", () => {
+		const definition = split();
+		expect(definition.steps["parallel"]).toMatchObject({
+			with: { branches: ["check", "tell"] },
+		});
+		expect(
+			canvasEdges(definition)
+				.filter(({ from, kind }) => from === "parallel" && kind === "body")
+				.map(({ to }) => to),
+		).toEqual(["check", "tell"]);
+		expect(removeStep(definition, "tell").steps["parallel"]).toMatchObject({
+			with: { branches: ["check"] },
+		});
+	});
+
+	it("nests a parallel step's branches in the outline", () => {
+		const rows = outline({ ...split(), start: "parallel" });
+		expect(rows.slice(0, 3)).toEqual([
+			{ kind: "step", id: "parallel", depth: 0, number: 1 },
+			{ kind: "port", label: "branch", depth: 1, from: "parallel" },
+			{ kind: "step", id: "check", depth: 1, number: 2 },
+		]);
+	});
+
+	it("gives a switch a port per case and default", () => {
+		const { definition, id } = addStep(workflow(), "switch", null);
+		const step = definition.steps[id];
+		if (step === undefined) throw new Error("The switch was not added");
+		expect(portsOf(step).map(({ port }) => port)).toEqual(["yes", "default"]);
 	});
 });
 

@@ -1,6 +1,6 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { createClock } from "@yaa/ui";
-import { isActive } from "../runs.ts";
+import { isActive, withoutBranches } from "../runs.ts";
 import { createRunFeed } from "./runs.svelte.ts";
 
 // The Run panel of a worktree (docs/spec/10-workflows.md, In the project):
@@ -10,7 +10,9 @@ export const createRunPanel = (panel: PanelContext) => {
 	const clock = createClock();
 	let picked = $state<string>();
 	const own = $derived(
-		feed.runs.filter(({ worktree }) => worktree === panel.worktree.id),
+		withoutBranches(feed.runs).filter(
+			({ worktree }) => worktree === panel.worktree.id,
+		),
 	);
 	const run = $derived(
 		own.find(({ id }) => id === picked) ?? own.find(isActive) ?? own[0],

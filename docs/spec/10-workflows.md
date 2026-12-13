@@ -21,7 +21,7 @@ Lands in: W1, apart from what names a later slice.
 
 Lands in: W1 for the steps marked W1; the rest in the slice named.
 
-Each step has an id, a type and typed settings. A step type declares its settings schema, its output schema and its ports: most have one way out, Ask has approved and rejected, If has true and false.
+Each step has an id, a type and typed settings. A step type declares its settings schema, its output schema and its ports: most have one way out, Approve has approved and rejected, If has true and false, Switch one per case and default, Wait next and timeout.
 
 | Group | Step | Slice |
 | --- | --- | --- |
@@ -32,10 +32,14 @@ Each step has an id, a type and typed settings. A step type declares its setting
 | People | `ask` (a form), `approve` (an Ask with Approve and Reject), `notify` | W1 |
 | Flow | `if`, `repeat` (until a condition, with a required limit) | W1 |
 | Flow | `workflow.run`: a child run of another workflow the project offers (its own before the app's), which the step waits for with the reason Running another workflow. Its `inputs` are templates giving an issue key, a change request's number, a worktree id, text or a choice; inputs left out take the parent's worktree, its issue and its agents of the same name, then the defaults. The child may work in the parent's worktree. It succeeds with `run` and `state`; a cancelled child fails the step; a failed child keeps the parent waiting until the child is retried or cancelled; cancelling the parent cancels the child | W2 |
-| Flow | `switch`, `forEach` (with a limit), `parallel` and `join`, `wait` (a time or an event) | W4 |
+| Flow | `switch`: renders `value` and goes on through the case port of that name, else `default`; outputs `value` | W4 |
+| Flow | `forEach`: runs its `body` once per item of the list at `items` (a context path), which the body reads as `loops.<id>.item`, `.index` and `.round`; more items than its `limit` fails the step, none goes straight on; outputs `count` | W4 |
+| Flow | `parallel`: starts each of its `branches` (2 to 8 first steps) at once as a run of its own, in the same worktree, with the run's inputs and outputs so far (Started by another run). A branch ends where its chain ends. The step's `next` is the join: it runs once every branch succeeded, with the steps the branches ran in `steps.<id>`; the step outputs `branches` (first step to run id). Branch runs stay off the board, the Run panel and the Runs list, which show the parent; its run page links them while it waits, and the Inbox lists a branch that waits on the user. A cancelled branch fails the step and cancels the others; a failed branch keeps the parent waiting; cancelling the parent cancels them. There is no separate `join` step, and a branch does not see the loops around its parallel step | W4 |
+| Flow | `wait`: `minutes` (the worktree is Idle, Waiting), or an app `event` that its `when` condition over `event.*` and the run context accepts, going on through `timeout` after `timeoutMinutes` (1440 by default). An event of another project never matches. Outputs `event` | W4 |
 | Issues | `issue.read` (key, title, description, state, url, labels, assignee, comments), `issue.comment`, `issue.move` (to a status by name), through the project's tracker (`04-connectors.md`) | W2 |
 | Knowledge | `kb.search` (the spaces the project may read, facts first; `text` and `found`), `kb.ingest` (text into the project's space), `kb.remember` (proposes a fact to the KB inbox) | W2 |
-| Escape hatch | HTTP request, plugin step | W4, W5 |
+| Escape hatch | `http`: `method`, `url`, `headers` and `body` (templates), `timeoutSeconds`; outputs `status`, `ok` and `body`, parsed when it is JSON; a status that is not ok fails it unless `allowFailure` | W4 |
+| Escape hatch | plugin step | W5 |
 
 The graph has no cycles: loops are `repeat` and `forEach` steps with a limit, so a run always ends.
 
@@ -43,7 +47,7 @@ The graph has no cycles: loops are `repeat` and `forEach` steps with a limit, so
 
 Lands in: W1.
 
-- Every run carries `inputs`, `trigger` (the person or the event) and `steps.<id>` with each finished step's outputs. Settings are templates over it: `{{ path }}` and the functions `quote`, `json`, `default` and `join`. Conditions in If, Repeat and Switch compare paths; they are not code.
+- Every run carries `inputs`, `trigger` (the person or the event), `steps.<id>` with each finished step's outputs, and `loops.<id>` for the loops it is in (W4). Settings are templates over it: `{{ path }}` and the functions `quote`, `json`, `default` and `join`. Conditions in If, Repeat and Switch compare paths; they are not code.
 - Text from outside (an issue, a pull request, a CI log, mail) is marked untrusted in the context, and `quote()` fences it in a prompt as quoted data. The permission mode is the real control (Guardrails).
 - **Structured output.** An agent step may declare an `output` schema. The agent then has a `workflow_output` tool on the `yaa` MCP server and must call it with JSON that matches before its turn ends; core validates it and answers an invalid call with the errors. A turn that ends without a valid output gets one visible corrective prompt, then the step fails.
 - **Scripts are shell steps** in any language, from the repository or anywhere on disk. There is no inline code step; logic many workflows share becomes a plugin step (W5).
@@ -52,8 +56,8 @@ Lands in: W1.
 
 Lands in: W1.
 
-- **Pick the workflow, then its inputs.** The Workflows panel's Run button, the Run panel, the palette's Run a workflow and `leader w r` list the project's workflows: its own and the app's, every app workflow offered in every project with its `project` input filled in. The inputs follow, one at a time in the palette: an `issue` input searches the tracker by key or by words of the title; a `change` input takes the change request's number; a `worktree` input lists the project's worktrees; a `text` or `choice` input starts at its default. An `agent` input takes the file's default in W1; picking another agent as the run starts comes in W4. Enter on the last input starts the run, and the app opens the run's worktree with its Run panel as soon as it has one.
-- **From an item.** Run a workflow… in the context menu of an issue row in the Issues panel, or of a worktree in the left menu, opens the same picker on the workflows with an input of that kind, the item filled in. A change request's menu offers it in W4. The Issues panel keeps its New worktree button; it asks the plugin API's `workflows.start` and knows nothing more about workflows.
+- **Pick the workflow, then its inputs.** The Workflows panel's Run button, the Run panel, the palette's Run a workflow and `leader w r` list the project's workflows: its own and the app's, every app workflow offered in every project with its `project` input filled in. The inputs follow, one at a time in the palette: an `issue` input searches the tracker by key or by words of the title; a `change` input takes the change request's number; a `worktree` input lists the project's worktrees; a `text` or `choice` input starts at its default. An `agent` input offers the file's agent first, then the project's other ready agents with the same permission mode (W4). Enter on the last input starts the run, and the app opens the run's worktree with its Run panel as soon as it has one.
+- **From an item.** Run a workflow… in the context menu of an issue row in the Issues panel, or of a worktree in the left menu, opens the same picker on the workflows with an input of that kind, the item filled in. A change request row's menu in the Pull requests panel offers it too (W4). The Issues panel keeps its New worktree button; it asks the plugin API's `workflows.start` and knows nothing more about workflows.
 - **One active run per worktree.** A worktree with an active run refuses another. `worktree.create` for an issue that already has a worktree asks once: use it, or make a new one.
 - Manual runs start at once and are never queued.
 
@@ -61,8 +65,8 @@ Lands in: W1.
 
 Lands in: W1.
 
-- **Run states:** Queued (a triggered run over its limits, which only Cancel acts on), Running, Waiting, Succeeded, Failed, Cancelled. Waiting has a reason: an Ask, Interrupted, Paused, Taken over, a time or event (checks running), or a child run. A run page says what started it: the user, an agent, a schedule, an event, another run, or a test run from a step (W3), with a link to that run and to the child run it waits for. Step states: Pending, Running, Waiting, Succeeded, Failed, Skipped, Cancelled.
-- **Durable.** Core appends every step event to a run log in its database and derives the run from it, as worktree states are derived (`02-worktrees.md`). After a restart it replays the log, re-arms waits and goes on. A step cut off mid-flight (an agent turn, a shell command) becomes Interrupted and waits for the user; nothing re-runs on its own unless its step type says it is safe to repeat.
+- **Run states:** Queued (a triggered run over its limits, which only Cancel acts on), Running, Waiting, Succeeded, Failed, Cancelled. Waiting has a reason: an Ask, Interrupted, Paused, Taken over, checks running, a time or an event (a wait step), a declared retry's backoff, or child runs. A run page says what started it: the user, an agent, a schedule, an event, another run, or a test run from a step (W3), with a link to that run and to the child run it waits for. Step states: Pending, Running, Waiting, Succeeded, Failed, Skipped, Cancelled.
+- **Durable.** Core appends every step event to a run log in its database and derives the run from it, as worktree states are derived (`02-worktrees.md`). After a restart it replays the log, re-arms waits (timers that passed while yaa was closed end at once) and goes on. A step cut off mid-flight (an agent turn, a shell command) becomes Interrupted and waits for the user; nothing re-runs on its own unless its step type says it is safe to repeat.
 - **A run sets its worktree's state**, as one of the worktree's state sources (`02-worktrees.md`):
 
 | Run | Worktree state | Left menu label |
@@ -70,11 +74,12 @@ Lands in: W1.
 | Running a step | Running | the stage and loop round (Build 2/3) |
 | Waiting on the user (Ask, Interrupted, Paused, Taken over) | Needs attention, with the Ask's title or the reason as its reason | the stage, with the hand icon |
 | Waiting on a time or an event | Idle | the stage (CI) |
+| Waiting to retry | Running, Retrying | the stage |
 | Failed | Error, until dismissed or acted on | the stage, in the error colour |
 | Succeeded or Cancelled | none from the run | none |
 
   The switcher, the rail badge and OS notifications follow from these states (`11-platform-services.md`), so runs add no notification path of their own; finished checks already notify.
-- **History.** Runs stay in the database with their definition, step outputs, logs (capped per step), the chats they used, and tokens and agent time from the usage table (`08-usage-cost.md`). The `workflows.historyDays` setting keeps 90 days. Filters by workflow, project, state, trigger and date come in W4.
+- **History.** Runs stay in the database with their definition, step outputs, logs (capped per step), the chats they used, and tokens and agent time from the usage table (`08-usage-cost.md`). The `workflows.historyDays` setting keeps 90 days. The Runs list filters by state, workflow, project, what started the run and age (W4).
 
 ### Chats and the user in the worktree
 
@@ -89,7 +94,8 @@ Lands in: W1.
 Lands in: W1; timeouts and the other field types in W4.
 
 - An **Ask** pauses the run and shows a form built from its fields, in the Inbox, on the run page and on the overview card. Fields have defaults from the run context, so the agent's summary arrives as an editable commit message. The answer is the step's output and its port picks the next edge. **Approve** is an Ask with Approve and Reject.
-- W1 fields: text, long text (Markdown), choice, yes or no. W4 adds number, date and pickers for an issue, a worktree and a file, and a timeout that picks a port.
+- W1 fields: text, long text (Markdown), choice, yes or no. W4 adds number, date (YYYY-MM-DD), issue (a key), worktree (a pick of the project's worktrees by branch) and file (a path in the worktree); core refuses a number, date or pick that is not one. Answers stay text.
+- **Timeout** (W4): `timeout: { minutes, port }` answers an Ask nobody answered in time with its fields' defaults and goes on through the port it names; the output has `timedOut: true`. An Approve that times out to `rejected` carries the note "No answer in time" and does not cancel the run.
 - An Ask names what to show beside the form: the changes, a step's output, the chat. A step type may name a view a plugin contributes instead (the review panel); a workflow file never carries markup of its own.
 - **Reject** asks for an optional note. With a note, the note goes to the run's chat as a prompt and the run returns to the step the workflow names (the check, or the plan's rewrite). Without a note the run ends Cancelled and the worktree stays, for the user to archive or delete.
 - The push Ask holds the commit message and a Draft switch. The branch is the one `worktree.create` made.
@@ -101,7 +107,9 @@ Lands in: W1; Retry from a chosen step, Skip, and Edit and continue in W4.
 - **Pause after step** lets the current step finish, then waits (Paused).
 - **Take over** stops the running turn and waits (Taken over); the worktree is the user's, as if made by hand.
 - **Resume** opens a step picker that starts at the step after the current one.
-- **Retry step**, **Mark done** and **Cancel** act on a waiting or failed step.
+- **Retry step**, **Mark done** and **Cancel** act on a waiting or failed step. Retry may go on at a step picked instead (Retry from a step, W4).
+- **Skip step** (W4) ends the waiting or failed step as Skipped, with no output, and goes on through its first port.
+- **Edit and continue** (W4) shows the step the run stopped at (failed, or waiting but not on child runs) as JSON; saved, it replaces the step for this run only (`run.edited` in the log, so a restart keeps it) and the step runs again. It keeps its type, and its problems are refused as the editor's are. The file stays as it is.
 
 | What happens | What the run does |
 | --- | --- |
@@ -113,7 +121,7 @@ Lands in: W1; Retry from a chosen step, Skip, and Edit and continue in W4.
 | yaa closes mid-step | Interrupted: Retry step, Mark done or Cancel |
 | The workflow file changes | the run keeps its own definition |
 
-Retries the workflow declares (`retry: { attempts, backoff }`) come in W4. Agent, git and change request steps never retry on their own, and every attempt shows in the timeline: nothing retries silently.
+A step may declare `retry: { attempts, backoffSeconds }` (W4; 1 to 5 attempts, 30 seconds by default): when it fails, its log says why and when it tries again, it waits Retrying for the backoff and starts again as a new attempt, and it fails as usual once out of attempts. Agent, git and change request steps never retry on their own (the file has a problem if they declare it), and every attempt shows in the timeline: nothing retries silently.
 
 ### Finishing
 
@@ -129,7 +137,7 @@ Lands in: W1 for Inbox, Runs and the workflow list; W2 for Triggers.
 A rail section (`docs/decisions/0082-sections-and-left-rail.md`) for what crosses projects and for building workflows. Its drawer:
 
 - **Inbox,** with its count: the runs waiting on the user (an Ask, Interrupted, Paused, Taken over) and failed runs, across projects, oldest first, each opening on the run page. The KB keeps its own inbox (`16-knowledge-base.md`).
-- **Runs:** newest first, filtered All, Waiting or Failed. A run page shows the step timeline with state, duration, round and attempt, and beside it the Ask, the run's actions and the selected step's settings, output and log, then when it started, its change request and whether its file changed since; a read-only graph is its second tab. Its actions: Open worktree, Retry step, Mark done, Take over, Resume (at the next step or one picked), Pause after step, Cancel. Agent time and tokens per run come with the usage filters in W4.
+- **Runs:** newest first, filtered by state (any, waiting on you, failed, succeeded, cancelled), workflow, project, what started it and age (today, 7 or 30 days). A run page shows the step timeline with state, duration, round and attempt, and beside it the Ask, the run's actions and the selected step's settings, output and log, then when it started, its change request and whether its file changed since; a read-only graph is its second tab. Its actions: Open worktree, Retry step (on this step or one picked), Mark done, Skip step, Take over, Resume (at the next step or one picked), Pause after step, Cancel, and Edit and continue. The meta line adds the tokens and agent time of the run's chats and its child runs' (W4).
 - **Workflows,** grouped by App and by project; an invalid or agent-drafted workflow carries a badge. A workflow's page shows its file, inputs, stages, its triggers in words with an Arm switch and a Push without asking switch per project, problems by step, its runs, Run, and Keep draft for a draft. The drawer's + (and Add a workflow from a template in the palette) copies a built-in template into a project's `.yaa/workflows` or the app's folder.
 - **Triggers** (W2), with the number armed in the drawer: each workflow with triggers in each project, armed or not (or why it cannot be: a problem in its file, Bypass, a file changed since it was armed), with the next and last schedule time; the sensors with their last poll and error; and the latest events with the runs each started, which open on click, or why it started none.
 
@@ -148,10 +156,10 @@ Lands in: W3.
 
 - **A workflow's page is its editor,** with the tabs Graph, JSON and Runs over one working copy. The header has the name and file, Unsaved while the copy differs from the file, Undo and Redo (Ctrl Z, Ctrl Shift Z), Lay out every step again, Describe a change (Ctrl G), Save (Ctrl S), Keep draft for an agent's draft, and Run. The working copy stays while the user looks elsewhere in the section.
 - **Graph** has the step outline at the left, the canvas (Svelte Flow, `@xyflow/svelte`, laid out top to bottom by `@dagrejs/dagre`) in the middle, and at the right the selected step's settings or, with none selected, the workflow's description, inputs, stages, triggers with their Arm switches, and the problems no one step has.
-- **The outline** is the graph as a list in the order a run goes: after a step with more than one port, each port's steps nested under its name; a repeat's body nested under it; a step two ways reach where it is first met; unreached steps last. Up and down select a step.
-- **The canvas** draws a node per step, edged in its group's colour, with a handle per port; a repeat's body leaves from its right and the body's last steps come back to it dashed. Dragging a step keeps its place in the file (`at`); dragging from a port to a step links them; clicking selects a step or a link. It lays itself out after each change, apart from dragged steps; Lay out every step again forgets every place.
+- **The outline** is the graph as a list in the order a run goes: after a step with more than one port, each port's steps nested under its name; a loop's body nested under it, and a parallel step's branches each under a branch row; a step two ways reach where it is first met; unreached steps last. Up and down select a step.
+- **The canvas** draws a node per step, edged in its group's colour, with a handle per port; a loop's body (repeat, forEach) and a parallel step's branches leave from its right, and a loop body's last steps come back to it dashed; connecting from that right handle sets the body or adds a branch. Dragging a step keeps its place in the file (`at`); dragging from a port to a step links them; clicking selects a step or a link. It lays itself out after each change, apart from dragged steps; Lay out every step again forgets every place.
 - **Settings** come from the step type's schema in `contracts`: text for templates, a name with the inputs or steps it may name, numbers, switches and choices, and JSON for the rest, such as a condition. A value that does not fit the schema is not applied and the field says why. Each step also has its id (renaming it renames every link to it), its title, its stage, and where each port leads. Core checks the working copy after each change and lists the problems by step, on the step, its node and its outline row.
-- **Keys,** named in a keys bar at the foot: `a` adds a step of a type picked by name after the selected step's first free port (between it and the step it led to, in its stage); `c` connects a port of the selected step, picked when it has more than one, to a step picked by name, or to nowhere; Enter edits the selected step's settings; `d` deletes the selected link or step, and what led to the step leads on to its next step when it had one way out; `t` test-runs from the selected step. A link back to an earlier step is refused, as loops are repeat steps.
+- **Keys,** named in a keys bar at the foot: `a` adds a step of a type picked by name after the selected step's first free port (between it and the step it led to, in its stage); `c` connects a port of the selected step, picked when it has more than one, to a step picked by name, or to nowhere; Enter edits the selected step's settings; `d` deletes the selected link or step, and what led to the step leads on to its next step when it had one way out; `t` test-runs from the selected step. A link back to an earlier step is refused, as loops are repeat and forEach steps.
 - **Save** writes the file, a draft staying a draft. A file that does not fit the schema is not written; one with problems is, and shows them. Saving a change to what an armed workflow does says that its triggers are disarmed until armed again, as for any change to the file.
 - **Test run** (`t`): runs the saved workflow from the selected step with the inputs, worktree and step outputs of its latest run in the project (an app workflow asks which project), so a late step can be tried without the steps before it. It needs a saved file and a latest run that is not active; it is a run the user started, shown as a test run with a link to the run whose context it took. A test run from inside a repeat's body ends at the body's end.
 - **Ctrl G** asks the workflow model (`generate.workflowModel` and its prompt, under Generated text; `docs/decisions/0061-generated-text.md`) to change the workflow as the typed sentence says. It gets the workflow guide and schema the `workflow_schema` tool gives agents, and the workflow. Its reply is shown on the canvas as a change to keep or drop: added steps edged in the done colour, changed ones in attention, and a bar naming what it adds, changes and removes. Kept, it joins the working copy like any edit, to undo or save. The workflow keeps its id.

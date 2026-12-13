@@ -57,7 +57,8 @@ const roundOf = (run: RunCore, definition: WorkflowDefinition) => {
 	const loop = run.loops.at(-1);
 	if (loop === undefined) return null;
 	const step = definition.steps[loop.step];
-	return step?.type === "repeat" ? `${loop.round}/${step.with.limit}` : null;
+	if (step?.type === "repeat") return `${loop.round}/${step.with.limit}`;
+	return step?.type === "forEach" ? `${loop.round}` : null;
 };
 
 // The run as views see it.
@@ -110,6 +111,9 @@ const REASONS = {
 	takenOver: "Taken over",
 	checks: "Waiting for checks",
 	run: "",
+	time: "Waiting",
+	event: "Waiting for an event",
+	retry: "Retrying",
 } as const;
 
 // What a run makes of its worktree's state (docs/spec/10-workflows.md, Runs),
@@ -128,8 +132,16 @@ export const worktreeRunState = (
 		case "waiting": {
 			const waiting = run.waiting;
 			if (waiting === null) return { state: "attention", reason: "", label };
-			if (waiting.reason === "checks") {
-				return { state: "idle", reason: REASONS.checks, label };
+			// Waits on time or the outside world leave the worktree idle.
+			if (
+				waiting.reason === "checks" ||
+				waiting.reason === "time" ||
+				waiting.reason === "event"
+			) {
+				return { state: "idle", reason: REASONS[waiting.reason], label };
+			}
+			if (waiting.reason === "retry") {
+				return { state: "running", reason: REASONS.retry, label };
 			}
 			// The child run says what goes on in the worktree.
 			if (waiting.reason === "run") {

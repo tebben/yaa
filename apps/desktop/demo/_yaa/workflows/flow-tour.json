@@ -1,0 +1,94 @@
+{
+	"id": "flow-tour",
+	"name": "Flow tour",
+	"description": "Tries the flow steps in a worktree: an Ask with a timeout, a loop over a list, a switch, parallel branches and a wait.",
+	"inputs": {
+		"worktree": {
+			"type": "worktree",
+			"title": "Worktree"
+		}
+	},
+	"start": "pick",
+	"steps": {
+		"pick": {
+			"type": "ask",
+			"title": "How big a run?",
+			"with": {
+				"title": "How big a run?",
+				"fields": [
+					{
+						"id": "size",
+						"type": "choice",
+						"label": "Size",
+						"options": ["small", "big"],
+						"default": "big"
+					},
+					{
+						"id": "when",
+						"type": "date",
+						"label": "For the day"
+					}
+				],
+				"timeout": { "minutes": 60, "port": "next" }
+			},
+			"next": "list"
+		},
+		"list": {
+			"type": "shell",
+			"title": "List the files",
+			"with": {
+				"command": "printf '{\"files\": [\"README.md\", \"package.json\"]}'",
+				"output": "json"
+			},
+			"next": "each"
+		},
+		"each": {
+			"type": "forEach",
+			"title": "Each file",
+			"with": { "items": "steps.list.files", "body": "count", "limit": 10 },
+			"next": "route"
+		},
+		"count": {
+			"type": "shell",
+			"title": "Count its lines",
+			"with": { "command": "wc -l {{ loops.each.item }}" },
+			"retry": { "attempts": 2, "backoffSeconds": 5 }
+		},
+		"route": {
+			"type": "switch",
+			"title": "Big or small",
+			"with": { "value": "{{ steps.pick.size }}", "cases": ["big"] },
+			"next": { "big": "both", "default": "breather" }
+		},
+		"both": {
+			"type": "parallel",
+			"title": "Two at once",
+			"with": { "branches": ["status", "log"] },
+			"next": "done"
+		},
+		"status": {
+			"type": "shell",
+			"title": "Git status",
+			"with": { "command": "git status --short" }
+		},
+		"log": {
+			"type": "shell",
+			"title": "Git log",
+			"with": { "command": "git log --oneline -3" }
+		},
+		"breather": {
+			"type": "wait",
+			"title": "Take a breath",
+			"with": { "minutes": 1 },
+			"next": "done"
+		},
+		"done": {
+			"type": "notify",
+			"title": "Tell me",
+			"with": {
+				"title": "Flow tour finished",
+				"body": "{{ steps.each.count }} files counted."
+			}
+		}
+	}
+}

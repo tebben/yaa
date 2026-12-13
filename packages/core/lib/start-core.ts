@@ -905,7 +905,10 @@ export const startCore = ({
 			},
 			notify: (worktree, title, body) =>
 				notifier.message(worktree, title, body),
+			fetch: (url, init) => fetch(url, init),
 		},
+		events: bus,
+		usage: (chats, since, until) => usage.chats(chats, since, until),
 		record: states.append,
 		// Runs change only after core started them or read them, once `server`
 		// exists.

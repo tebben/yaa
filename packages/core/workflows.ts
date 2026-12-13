@@ -5,9 +5,15 @@ export {
 export { createWorkflowRunStore } from "./lib/storage/workflow-run-store.ts";
 export { advance } from "./lib/workflows/advance.ts";
 export { createAgentTurns, replyAfter } from "./lib/workflows/agent-turns.ts";
+export { answerProblems } from "./lib/workflows/ask-answers.ts";
 export { holds } from "./lib/workflows/condition.ts";
 export { inputsFromText } from "./lib/workflows/given-inputs.ts";
-export { emptyRun, reduceRun, replayRun } from "./lib/workflows/run-state.ts";
+export {
+	emptyRun,
+	reduceRun,
+	replayRun,
+	retriesOf,
+} from "./lib/workflows/run-state.ts";
 export { runView, worktreeRunState } from "./lib/workflows/run-view.ts";
 export { nextFire, scheduleDue } from "./lib/workflows/schedule.ts";
 export { outputRequest } from "./lib/workflows/step-runners.ts";
