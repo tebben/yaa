@@ -64,6 +64,24 @@ describe("menu width", () => {
 	});
 });
 
+describe("folded projects", () => {
+	it("restores the folded projects in a new store and drops a removed one", () => {
+		const db = openDatabase(":memory:");
+		db.exec(`INSERT INTO projects VALUES ('p', '/p', 'p', 'main', 0, NULL);
+			INSERT INTO projects VALUES ('q', '/q', 'q', 'main', 1, NULL);`);
+		const menu = createMenuStore(db);
+		expect(menu.getFolded()).toEqual([]);
+		menu.saveFolded("p", true);
+		menu.saveFolded("p", true);
+		menu.saveFolded("q", true);
+		expect([...createMenuStore(db).getFolded()].sort()).toEqual(["p", "q"]);
+		menu.saveFolded("q", false);
+		expect(createMenuStore(db).getFolded()).toEqual(["p"]);
+		db.exec("DELETE FROM projects WHERE id = 'p'");
+		expect(createMenuStore(db).getFolded()).toEqual([]);
+	});
+});
+
 describe("migrate", () => {
 	const migrations = [
 		"CREATE TABLE a (x INTEGER)",
