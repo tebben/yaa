@@ -65,7 +65,7 @@ try {
 		// What a picture from CI may not be at hand for: the shown terminal's text.
 		await evaluate(
 			shown.page,
-			`[...document.querySelectorAll(".xterm-rows")].filter((rows) => rows.offsetParent !== null).map((rows) => [...rows.children].map((row) => row.textContent.trimEnd()).join("\\n").trim()).join("\\n---\\n")`,
+			`[...document.querySelectorAll(".xterm-screen")].filter((screen) => screen.offsetParent !== null).map((screen) => [...screen.children].map((child) => child.tagName + "." + child.className).join(" ") + "\\n" + [...(screen.querySelector(".xterm-rows")?.children ?? [])].map((row) => row.textContent.trimEnd()).join("\\n").trim()).join("\\n---\\n")`,
 			z.string(),
 		)
 			.then((text) => console.error(`The terminals showed:\n${text}`))
