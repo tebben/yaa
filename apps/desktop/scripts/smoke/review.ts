@@ -54,7 +54,12 @@ const menuItem = (name: string) =>
 	`[...document.querySelectorAll('[role^="menuitem"]')].find((item) => item.textContent.includes(${JSON.stringify(name)}))`;
 
 const pickFakeAgentAndStart = async (page: Connection) => {
-	await waitFor(page, `${REVIEW}?.textContent.includes("Check against")`);
+	// The references the branch read adds go above the picker and move it,
+	// which would close its menu before the click on an option lands.
+	await waitFor(
+		page,
+		`${REVIEW}?.textContent.includes("Check against") && !${REVIEW}.textContent.includes("Reading the branch")`,
+	);
 	await clickElement(
 		page,
 		`${REVIEW}.querySelector('button[aria-label="Agent"]')`,
