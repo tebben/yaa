@@ -1,0 +1,15 @@
+diff --git a/scripts/post-install.js b/scripts/post-install.js
+index 8dbac507ea9c64169ea500a0115816056c0bc309..16f7e27875679ce8e8a30828004cd945c733653f 100644
+--- a/scripts/post-install.js
++++ b/scripts/post-install.js
+@@ -50,6 +50,10 @@ try {
+ console.log(`\x1b[32m> Moving conpty.dll...\x1b[0m`);
+ if (os.platform() !== 'win32') {
+   console.log('  SKIPPED (not Windows)');
++  // yaa: the npm package's prebuilt spawn-helper is not executable, which
++  // makes every spawn fail with "posix_spawnp failed" on macOS.
++  const helper = path.join(__dirname, '../prebuilds', `${process.platform}-${process.arch}`, 'spawn-helper');
++  if (fs.existsSync(helper)) fs.chmodSync(helper, 0o755);
+ } else {
+   let windowsArch;
+   if (process.env.npm_config_arch) {

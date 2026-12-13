@@ -2,10 +2,11 @@
 // `run-scenario.ts [program] --scenario <name>`. smoke.ts starts one for
 // each scenario.
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { launch, quit, running } from "./app.ts";
+import { z } from "zod";
+import { type App, launch, quit, running } from "./app.ts";
 import { closeFirstRunCheck } from "./doctor.ts";
 import { chosen } from "./options.ts";
 import { addRepo, openProject } from "./projects.ts";
@@ -20,10 +21,15 @@ if (name === undefined || scenario === undefined || chosen.length !== 1) {
 const dataDir = await mkdtemp(join(tmpdir(), `yaa-smoke-${name}-`));
 const logFile = join(dataDir, "logs", "yaa.log");
 const repo = join(dataDir, "repo");
+// Where a failed scenario leaves a picture of its window, which CI keeps.
+const FAILURES = join(import.meta.dirname, "..", "..", "smoke-failures");
+const screenshot = z.object({ data: z.string() });
+let shown: App | undefined;
 try {
 	await addRepo(dataDir, repo);
 	await scenario.prepare?.(dataDir, repo);
 	const app = await launch(dataDir);
+	shown = app;
 	console.log("The app started.");
 	await closeFirstRunCheck(app.page);
 	console.log("The first start's environment check listed git.");
@@ -40,6 +46,22 @@ try {
 	console.log("Passed.");
 } catch (error) {
 	console.error(await readFile(logFile, "utf8").catch(() => "No log file."));
+	if (shown !== undefined) {
+		const picture = join(FAILURES, `${name}.png`);
+		await shown.page
+			.send("Page.captureScreenshot")
+			.then(async (taken) => {
+				await mkdir(FAILURES, { recursive: true });
+				await writeFile(
+					picture,
+					Buffer.from(screenshot.parse(taken).data, "base64"),
+				);
+				console.error(`The window as it failed: ${picture}`);
+			})
+			.catch((why: unknown) =>
+				console.error(`No picture of the window: ${String(why)}`),
+			);
+	}
 	throw error;
 } finally {
 	if (running && running.exitCode === null && running.signalCode === null) {
