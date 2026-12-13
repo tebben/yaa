@@ -10,7 +10,7 @@ import * as z from "zod";
 import { FACT_COLUMNS, toFact } from "./facts.ts";
 import { filterSql } from "./filter.ts";
 import { fuseRanks } from "./fuse.ts";
-import type { Embedder } from "./models/models.ts";
+import type { Embedder, Reranker } from "./models/models.ts";
 import {
 	cropMarked,
 	MARK_CLOSE,
@@ -19,7 +19,7 @@ import {
 	parseMarks,
 	queryTerms,
 } from "./query.ts";
-import type { Vectors } from "./vectors.ts";
+import { passageText, type Vectors } from "./vectors.ts";
 
 const SNIPPET_LENGTH = 320;
 const NEIGHBOUR_LENGTH = 240;
@@ -29,6 +29,8 @@ const CANDIDATES = 50;
 // How many more neighbours are asked for when a filter that the vectors
 // cannot apply themselves will drop some.
 const OVERSAMPLE = 4;
+// How many of the fused passages the reranker puts in order.
+const RERANK_TOP = 40;
 
 const passageRow = z.object({
 	chunk: z.number(),
@@ -56,6 +58,8 @@ const textRow = z.object({ text: z.string() });
 
 const chunkRow = z.object({ chunk: z.number() });
 
+const contextRow = z.object({ context: z.string(), text: z.string() });
+
 const placeholders = (values: readonly unknown[]) =>
 	values.map(() => "?").join(", ");
 
@@ -79,23 +83,34 @@ export type SearchOptions = {
 // reciprocal rank. The spaces and the filter apply in SQL before the
 // ranks are fused (docs/spec/16-knowledge-base.md, Search); the vectors
 // filter by space and kind themselves, and the rest after, from more
-// neighbours. Facts are narrowed by tags only, the one filter they have. All words must match; when none
+// neighbours. Facts are narrowed by tags only, the one filter they have.
+// A reranker, when there is one, then puts the top fused passages in order
+// of how well each answers the query; when it fails, the fused order
+// stands. All words must match; when none
 // does, any may. Without `semantic`, or when it fails, keywords rank alone.
 export const search = async ({
 	db,
 	options: { query, spaces, filter, limit },
 	semantic,
+	reranker,
 	onError,
 }: {
 	db: DatabaseSync;
 	options: SearchOptions;
 	semantic: Semantic | undefined;
+	reranker: Reranker | undefined;
 	onError(message: string, error: unknown): void;
 }): Promise<SearchResult> => {
 	const started = performance.now();
 	const terms = queryTerms(query);
 	if (terms.length === 0 || spaces.length === 0) {
-		return { facts: [], passages: [], semantic: false, tookMs: 0 };
+		return {
+			facts: [],
+			passages: [],
+			semantic: false,
+			reranked: false,
+			tookMs: 0,
+		};
 	}
 	const narrowed = filterSql(filter);
 	const factTags = filter.tags ?? [];
@@ -185,10 +200,33 @@ export const search = async ({
 	const marked = new Map(
 		keywords.map((hit) => [hit.chunk, parseMarks(hit.marked)]),
 	);
-	const fused = fuseRanks([keywords.map((hit) => hit.chunk), near]).slice(
-		0,
-		limit,
-	);
+	let ranked = fuseRanks([keywords.map((hit) => hit.chunk), near]);
+	const relevance = new Map<number, number>();
+	if (reranker !== undefined && ranked.length > 1) {
+		const top = ranked.slice(0, RERANK_TOP);
+		const passage = db.prepare("SELECT context, text FROM chunks WHERE id = ?");
+		try {
+			const scores = await reranker.rerank(
+				query,
+				top.map(({ id }) => {
+					const { context, text } = contextRow.parse(passage.get(id));
+					return passageText(context, text);
+				}),
+			);
+			top.forEach(({ id }, index) => {
+				relevance.set(id, scores[index] ?? 0);
+			});
+			ranked = [
+				...top.toSorted(
+					(a, b) => (relevance.get(b.id) ?? 0) - (relevance.get(a.id) ?? 0),
+				),
+				...ranked.slice(RERANK_TOP),
+			];
+		} catch (error) {
+			onError("reranking failed; fused order", error);
+		}
+	}
+	const fused = ranked.slice(0, limit);
 	const row = db.prepare(
 		`SELECT c.id AS chunk, c.ord, d.id AS document, d.title, d.kind, d.space,
 		d.date, d.source_uri, c.heading_path, c.page_from, c.page_to, c.text
@@ -230,12 +268,14 @@ export const search = async ({
 				? cut(after.data.text, NEIGHBOUR_LENGTH, false)
 				: null,
 			score,
+			relevance: relevance.get(id) ?? null,
 		};
 	});
 	return {
 		facts,
 		passages,
 		semantic: byMeaning,
+		reranked: relevance.size > 0,
 		tookMs: performance.now() - started,
 	};
 };

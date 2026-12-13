@@ -32,6 +32,7 @@ import {
 	openKnowledgeBase,
 	type PageReader,
 	parseMarks,
+	type Reranker,
 	toInt8,
 	withDescription,
 } from "@yaa/kb";
@@ -343,6 +344,14 @@ const fakeDescriber: Describer = {
 	},
 };
 
+// Ranks a passage by how often it says "night".
+const fakeReranker: Reranker = {
+	model: "fake-rerank",
+	name: "Fake reranker",
+	rerank: async (_query, texts) =>
+		texts.map((text) => (text.match(/night/g) ?? []).length / 10),
+};
+
 const fakeModels = (): Models & { on: Set<string> } => {
 	const models = {
 		on: new Set<string>(),
@@ -356,6 +365,7 @@ const fakeModels = (): Models & { on: Set<string> } => {
 		embedder: () => (models.on.has("fake") ? fakeEmbedder : undefined),
 		reader: (choice: string) =>
 			models.on.has("fake-ocr") && choice !== "off" ? fakeReader : undefined,
+		reranker: () => (models.on.has("fake-rerank") ? fakeReranker : undefined),
 		describer: (choice: string) =>
 			models.on.has("fake-text") && choice !== "off"
 				? fakeDescriber
@@ -716,6 +726,32 @@ describe("openKnowledgeBase", () => {
 			],
 		});
 		expect(kb.facets([])).toEqual({ kinds: [], languages: [], tags: [] });
+		kb.close();
+	});
+
+	it("puts the top passages in the reranker's order once it is there", async () => {
+		const models = fakeModels();
+		const kb = open(models);
+		kb.ingestText("work", "Day", "The car park is open by day.");
+		kb.ingestText(
+			"work",
+			"Night",
+			"The car park closes at night, every night.",
+		);
+		await kb.idle();
+		const fused = await kb.search({ query: "car park" });
+		expect(fused.reranked).toBe(false);
+		expect(fused.passages[0]?.relevance).toBeNull();
+
+		models.on.add("fake-rerank");
+		const found = await kb.search({ query: "car park" });
+		expect(found.reranked).toBe(true);
+		expect(found.passages.map((p) => p.document.title)).toEqual([
+			"Night",
+			"Day",
+		]);
+		// Its summary, in the context header, says it twice more.
+		expect(found.passages[0]?.relevance).toBeCloseTo(0.4);
 		kb.close();
 	});
 

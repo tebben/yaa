@@ -94,7 +94,7 @@ export type ModelPaths = { weights: string; projector: string | null };
 export type ModelSpec = {
 	id: string;
 	name: string;
-	purpose: "embedding" | "ocr" | "text";
+	purpose: "embedding" | "ocr" | "text" | "rerank";
 	licence: string;
 	weights: Artifact;
 	projector: Artifact | null;
@@ -276,11 +276,46 @@ export const SUMMARY_MODEL: TextModel = {
 	],
 };
 
-export type OfferedModel = EmbeddingModel | OcrModel | TextModel;
+// A model that scores how well each passage answers a query.
+export type RerankModel = ModelSpec & { purpose: "rerank" };
+
+// Qwen3-Reranker-0.6B (multilingual) at 8-bit, from ggml-org's own GGUF,
+// pinned by revision and SHA-256.
+export const RERANK_MODEL: RerankModel = {
+	id: "qwen3-reranker-0.6b",
+	name: "Qwen3-Reranker-0.6B",
+	purpose: "rerank",
+	licence: "Apache-2.0",
+	weights: huggingFace(
+		"ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF",
+		"a02f48bb4f057028298c21fa033da2b30d7742d5",
+		"qwen3-reranker-0.6b-q8_0.gguf",
+		"22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48",
+		639_153_184,
+	),
+	projector: null,
+	// Four slots of 2048 tokens, as for embeddings: a query and a passage.
+	args: ({ weights }) => [
+		"--model",
+		weights,
+		"--reranking",
+		"--ctx-size",
+		"8192",
+		"--parallel",
+		"4",
+		"--batch-size",
+		"2048",
+		"--ubatch-size",
+		"2048",
+	],
+};
+
+export type OfferedModel = EmbeddingModel | OcrModel | TextModel | RerankModel;
 
 // What the Knowledge section offers.
 export const OFFERED: readonly OfferedModel[] = [
 	EMBEDDING_MODEL,
 	LIGHTON_OCR,
 	SUMMARY_MODEL,
+	RERANK_MODEL,
 ];

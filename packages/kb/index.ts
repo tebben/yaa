@@ -27,6 +27,7 @@ export {
 	type Embedder,
 	type Models,
 	type PageReader,
+	type Reranker,
 } from "./lib/models/models.ts";
 export { characterErrorRate, docTagsBlocks, ocrBlocks } from "./lib/ocr.ts";
 export { cropMarked, matchExpression, parseMarks } from "./lib/query.ts";

@@ -13,6 +13,12 @@ const completion = z.object({
 	choices: z.array(z.object({ message: z.object({ content: z.string() }) })),
 });
 
+const reranked = z.object({
+	results: z.array(
+		z.object({ index: z.number().int(), relevance_score: z.number() }),
+	),
+});
+
 const embeddings = z.object({
 	data: z.array(
 		z.object({ index: z.number(), embedding: z.array(z.number()) }),
@@ -38,6 +44,9 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export type LlamaServer = {
 	// The model's vectors for these texts, in their order, normalised.
 	embed(texts: readonly string[]): Promise<number[][]>;
+	// A reranker's score for each document against the query, in their
+	// order: the match probability, from 0 to 1.
+	rerank(query: string, documents: readonly string[]): Promise<number[]>;
 	// A vision model's answer about a PNG, with an optional prompt, greedy.
 	read(png: Uint8Array, prompt: string | null): Promise<string>;
 	// A text model's answer to a prompt, held to a JSON schema.
@@ -174,6 +183,17 @@ export const createLlamaServer = ({
 			return data
 				.toSorted((a, b) => a.index - b.index)
 				.map((item) => item.embedding);
+		},
+		async rerank(query, documents) {
+			if (documents.length === 0) return [];
+			const { results } = reranked.parse(
+				await post("/v1/rerank", { query, documents }),
+			);
+			const scores = documents.map(() => 0);
+			for (const { index, relevance_score } of results) {
+				scores[index] = relevance_score;
+			}
+			return scores;
 		},
 		async read(png, prompt) {
 			const image = {
