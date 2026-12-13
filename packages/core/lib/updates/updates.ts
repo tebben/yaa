@@ -23,10 +23,11 @@ export const createUpdates = ({
 	let timer: NodeJS.Timeout | undefined;
 
 	// A check under way, and a release already downloaded, make another one
-	// pointless.
+	// pointless; one to download by hand may have been followed by another.
 	const wanted = () =>
 		state.kind === "idle" ||
 		state.kind === "current" ||
+		state.kind === "available" ||
 		state.kind === "failed";
 
 	const later = (ms: number) => {
@@ -54,7 +55,9 @@ export const createUpdates = ({
 			if (wanted()) check();
 		},
 		install() {
-			if (state.kind !== "ready") throw new Error("No update is ready");
+			if (state.kind !== "ready" && state.kind !== "available") {
+				throw new Error("No update is ready");
+			}
 			install();
 		},
 		onChange(listener: (state: UpdateState) => void) {

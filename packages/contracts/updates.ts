@@ -18,6 +18,9 @@ export const updateState = z.discriminatedUnion("kind", [
 	}),
 	// Downloaded; installing it restarts the app.
 	z.object({ kind: z.literal("ready"), version: z.string() }),
+	// Newer than the one running, in a build that cannot replace itself, as
+	// an unsigned macOS app cannot: the user downloads it from its release.
+	z.object({ kind: z.literal("available"), version: z.string() }),
 	// A check, download or install that failed.
 	z.object({ kind: z.literal("failed"), reason: z.string() }),
 ]);
@@ -29,7 +32,8 @@ export const updateRequests = {
 	},
 	// Starts a check; `updates.changed` says how it goes.
 	"updates.check": { params: z.object({}), result: z.object({}) },
-	// Restarts the app into the downloaded release.
+	// Restarts the app into the downloaded release, or opens the page of one
+	// the user downloads.
 	"updates.install": { params: z.object({}), result: z.object({}) },
 };
 

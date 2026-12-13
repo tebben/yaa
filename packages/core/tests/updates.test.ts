@@ -80,4 +80,15 @@ describe("createUpdates", () => {
 		updates.install();
 		expect(install).toHaveBeenCalledTimes(1);
 	});
+
+	it("opens a release to download by hand, and looks for a newer one", () => {
+		const check = vi.fn();
+		const install = vi.fn();
+		const updates = createUpdates({ automatic: () => true, check, install });
+		updates.report({ kind: "available", version: "1.0.0" });
+		updates.install();
+		expect(install).toHaveBeenCalledTimes(1);
+		vi.advanceTimersByTime(5 * HOUR);
+		expect(check).toHaveBeenCalled();
+	});
 });

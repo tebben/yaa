@@ -1,5 +1,5 @@
-# The Linux packages (docs/spec/12-stack-packaging.md). Run
-# `pnpm run package:linux`, which builds first.
+# The packages for Linux, macOS and Windows (docs/spec/12-stack-packaging.md),
+# each built on its own system. Run `pnpm run package`, which builds first.
 appId: io.github.tebben.yaa
 productName: yaa
 copyright: Copyright © 2026 Tim Ebben
@@ -13,8 +13,10 @@ files:
   - "!dist/plugin-modules/**"
   - "!dist/third-party-licences.txt"
   - package.json
-  # What node-pty is built from, and its programs for other systems.
-  - "!**/node_modules/node-pty/{deps,prebuilds,scripts,src,third_party}/**"
+  # What node-pty is built from. On Linux it is built when installed; on
+  # macOS and Windows it ships programs, of which each keeps its own
+  # system's.
+  - "!**/node_modules/node-pty/{deps,scripts,src,third_party}/**"
   - "!**/node_modules/node-addon-api/**"
   # The program esbuild's install copies into its own package, a second time:
   # the app runs the one of the platform's package.
@@ -34,6 +36,9 @@ extraResources:
 # Programs are not run from inside the archive.
 asarUnpack:
   - node_modules/@vscode/ripgrep*/**
+  # node-pty's helper programs: spawn-helper on macOS, the console host on
+  # Windows.
+  - node_modules/node-pty/prebuilds/**
   - node_modules/@esbuild/**
   - node_modules/sqlite-vec-*/**
   - node_modules/@napi-rs/**
@@ -52,6 +57,8 @@ linux:
   # No version in the name: an update keeps the AppImage's path, and the
   # latest release has fixed download addresses.
   artifactName: yaa-linux-${arch}.${ext}
+  files:
+    - "!**/node_modules/node-pty/prebuilds/**"
   category: Development
   icon: build/icon.png
   synopsis: The agent workspace you set up your way
@@ -83,6 +90,34 @@ rpm:
     - libuuid
     - mesa-libgbm
     - alsa-lib
+# Unsigned: ad-hoc signed only, which Apple silicon needs to run the app at
+# all, and without the hardened runtime, which an ad-hoc signature cannot
+# satisfy. Gatekeeper asks the user once (docs/install.md). The zip is what
+# electron-updater reads a release from.
+mac:
+  target:
+    - dmg
+    - zip
+  identity: "-"
+  hardenedRuntime: false
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+  artifactName: yaa-macos-${arch}.${ext}
+  files:
+    - "!**/node_modules/node-pty/prebuilds/{linux,win32}-*/**"
+# Unsigned: SmartScreen warns on a new version (docs/install.md). Installed
+# for the user alone, so an update needs no administrator.
+win:
+  target:
+    - nsis
+  icon: build/icon.png
+  artifactName: yaa-windows-${arch}.${ext}
+  files:
+    - "!**/node_modules/node-pty/prebuilds/{darwin,linux}-*/**"
+    - "!**/node_modules/node-pty/prebuilds/**/*.pdb"
+nsis:
+  oneClick: true
+  perMachine: false
 publish:
   provider: github
   owner: tebben

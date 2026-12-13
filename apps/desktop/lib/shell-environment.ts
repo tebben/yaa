@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
+import { userInfo } from "node:os";
 import type { LogRecord } from "@yaa/contracts/log";
 import {
 	environmentCommand,
@@ -52,9 +53,13 @@ export const childEnvironment = async ({
 	stored: string;
 	log(record: LogRecord): void;
 }): Promise<NodeJS.ProcessEnv> => {
-	if (!packaged) return launched;
+	// Windows starts an app with the user's whole environment, and has no
+	// login shell to ask.
+	if (!packaged || process.platform === "win32") return launched;
 	const own = withoutAppImage(launched);
-	const shell = own["SHELL"] || "/bin/sh";
+	// The user's shell, also where an app started from the Finder may not be
+	// told it.
+	const shell = own["SHELL"] || userInfo().shell || "/bin/sh";
 	const warn = (message: string, error: unknown) =>
 		log({
 			at: Date.now(),

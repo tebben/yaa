@@ -70,16 +70,21 @@ const inherited = (name: string) =>
 
 // The app runs as on a fresh machine, the same here as in CI: a home folder
 // of its own, bash without the user's configuration, and a PATH without the
-// user's own programs, such as their agents' CLIs.
+// user's own programs, such as their agents' CLIs. Windows keeps its PATH,
+// where git and its bash are, and finds the home folder by USERPROFILE.
 const cleanEnvironment = (dataDir: string): NodeJS.ProcessEnv => ({
 	...Object.fromEntries(
 		Object.entries(process.env).filter(([name]) => inherited(name)),
 	),
 	HOME: join(dataDir, "home"),
-	// The X server's cookie, which X clients look for in the home folder.
-	XAUTHORITY: process.env["XAUTHORITY"] ?? join(homedir(), ".Xauthority"),
-	SHELL: "/bin/bash",
-	PATH: "/usr/local/bin:/usr/bin:/bin",
+	...(process.platform === "win32"
+		? { USERPROFILE: join(dataDir, "home") }
+		: {
+				// The X server's cookie, which X clients look for in the home folder.
+				XAUTHORITY: process.env["XAUTHORITY"] ?? join(homedir(), ".Xauthority"),
+				SHELL: "/bin/bash",
+				PATH: "/usr/local/bin:/usr/bin:/bin",
+			}),
 	YAA_DEV: "1",
 	// The dev-only plugins the tests use, which a package does not ship.
 	YAA_DEV_PLUGINS_DIR: join(outDir, "dev-plugins"),

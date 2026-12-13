@@ -140,7 +140,7 @@ pnpm install
 pnpm run dev            # dev mode with hot reload and a seeded demo project
 pnpm run check          # lint, typecheck, boundaries, docs and tests of changed packages
 pnpm run check:all      # full check suite as CI runs it on main
-pnpm run package:linux  # build AppImage, deb and rpm packages
+pnpm run package        # build this system's packages (AppImage, deb and rpm on Linux)
 ```
 
 Each worktree's dev app keeps its own data directory. Run `pnpm run dev --fresh` after closing the dev app to recreate the demo project, or use `pnpm run app` to drive a running dev instance.

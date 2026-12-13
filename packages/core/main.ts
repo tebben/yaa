@@ -113,14 +113,39 @@ const askApp = <T extends string[] | string>(
 	});
 
 // With no app to show it, a notification goes to the desktop's own
-// notifier, where there is one; clicking it opens nothing.
+// notifier, where there is one; clicking it opens nothing. The title and
+// body are arguments, never part of a script.
+const NOTIFIERS: Partial<
+	Record<
+		NodeJS.Platform,
+		(title: string, body: string) => { program: string; args: string[] }
+	>
+> = {
+	linux: (title, body) => ({
+		program: "notify-send",
+		args: ["--app-name=yaa", title, body],
+	}),
+	darwin: (title, body) => ({
+		program: "osascript",
+		args: [
+			"-e",
+			"on run argv",
+			"-e",
+			"display notification (item 2 of argv) with title (item 1 of argv)",
+			"-e",
+			"end run",
+			title,
+			body,
+		],
+	}),
+};
 const notifyWithoutApp = (notification: Notification) => {
-	if (process.platform !== "linux") return;
-	const shown = spawn(
-		"notify-send",
-		["--app-name=yaa", notification.title, notification.body ?? ""],
-		{ stdio: "ignore" },
+	const command = NOTIFIERS[process.platform]?.(
+		notification.title,
+		notification.body ?? "",
 	);
+	if (command === undefined) return;
+	const shown = spawn(command.program, command.args, { stdio: "ignore" });
 	shown.on("error", () => undefined);
 };
 

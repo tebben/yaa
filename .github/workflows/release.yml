@@ -53,14 +53,21 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: linux-packages
+          pattern: "*-packages"
+          merge-multiple: true
           path: packages-built
+      - name: Write checksums
+        working-directory: packages-built
+        run: sha256sum *.AppImage *.deb *.rpm *.dmg *.zip *.exe > SHA256SUMS
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             packages-built/*.AppImage
             packages-built/*.deb
             packages-built/*.rpm
+            packages-built/*.dmg
+            packages-built/*.zip
+            packages-built/*.exe
       - name: Attach the files and publish the release
         env:
           GH_TOKEN: ${{ github.token }}

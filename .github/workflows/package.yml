@@ -1,4 +1,5 @@
-# Builds the Linux packages and runs the smoke test against the AppImage.
+# Builds the packages for Linux, macOS and Windows, each on its own system,
+# and runs the smoke test against the AppImage and the macOS and Windows apps.
 # check.yml runs it on main and on pull requests that change what the packages
 # are made from, so a change that breaks packaging fails before a release;
 # release.yml runs it and publishes what it built.
@@ -12,7 +13,7 @@ on:
         type: string
         default: ""
       targets:
-        description: The packages to build, such as `AppImage deb`; all when empty.
+        description: The Linux packages to build, such as `AppImage deb`; all when empty.
         type: string
         default: ""
 
@@ -70,14 +71,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run package:linux ${{ inputs.targets }}
+      - run: pnpm run package ${{ inputs.targets }}
       - run: node apps/desktop/scripts/check-glibc.ts
-      - name: Write checksums
-        working-directory: apps/desktop/release
-        shell: bash
-        run: |
-          shopt -s nullglob
-          sha256sum *.AppImage *.deb *.rpm > SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
           name: linux-packages
@@ -86,7 +81,6 @@ jobs:
             apps/desktop/release/*.deb
             apps/desktop/release/*.rpm
             apps/desktop/release/latest-linux.yml
-            apps/desktop/release/SHA256SUMS
           if-no-files-found: error
 
   smoke:
@@ -115,3 +109,49 @@ jobs:
       - run: chmod +x packages-built/yaa-linux-x86_64.AppImage
       - run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" pnpm run smoke:package packages-built/yaa-linux-x86_64.AppImage
         timeout-minutes: 5
+
+  # macOS and Windows build on GitHub's runners for each system, and the
+  # smoke test runs the app as packaged, before its installer would put it
+  # in place: the app bundle on macOS, the unpacked folder on Windows.
+  others:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: macos
+            runner: macos-15
+            app: apps/desktop/release/mac-arm64/yaa.app/Contents/MacOS/yaa
+            files: |
+              apps/desktop/release/*.dmg
+              apps/desktop/release/*.zip
+              apps/desktop/release/*.blockmap
+              apps/desktop/release/latest-mac.yml
+          - system: windows
+            runner: windows-2025
+            app: apps/desktop/release/win-unpacked/yaa.exe
+            files: |
+              apps/desktop/release/*.exe
+              apps/desktop/release/*.blockmap
+              apps/desktop/release/latest.yml
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.system }}-packages
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+      # The dev-only plugins the smoke test uses; the packages do not have them.
+      - run: node apps/desktop/scripts/build-plugins.ts
+      - run: pnpm run smoke:package ${{ matrix.app }}
+        timeout-minutes: 10

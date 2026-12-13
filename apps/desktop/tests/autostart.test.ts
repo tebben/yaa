@@ -1,6 +1,8 @@
 import {
 	autostartEntry,
 	BACKGROUND_FLAG,
+	LAUNCH_AGENT,
+	launchAgent,
 	loginProgram,
 } from "@yaa/desktop/autostart";
 import { describe, expect, it } from "vitest";
@@ -28,5 +30,16 @@ describe("autostartEntry", () => {
 		expect(autostartEntry("yaa", '/home/a b/y"a$a')).toContain(
 			'Exec="/home/a b/y\\"a\\$a" --background',
 		);
+	});
+});
+
+describe("launchAgent", () => {
+	it("starts the app in the background at load, its path escaped", () => {
+		const agent = launchAgent("/Applications/a&b.app/Contents/MacOS/yaa");
+		expect(agent).toContain(`<string>${LAUNCH_AGENT}</string>`);
+		expect(agent).toContain(
+			"<string>/Applications/a&amp;b.app/Contents/MacOS/yaa</string>\n\t\t<string>--background</string>",
+		);
+		expect(agent).toContain("<key>RunAtLoad</key>\n\t<true/>");
 	});
 });
