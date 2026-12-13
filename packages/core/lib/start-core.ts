@@ -37,6 +37,7 @@ import { createAnnotations } from "./annotations/annotations.ts";
 import { createArtifactStore } from "./artifacts/artifact-store.ts";
 import { artifactTools } from "./artifacts/artifact-tools.ts";
 import { createArtifacts } from "./artifacts/artifacts.ts";
+import { createBots } from "./bots/bots.ts";
 import { createConnectorsService } from "./connectors/connectors-service.ts";
 import { createMergeWatcher } from "./connectors/merge-watcher.ts";
 import { createRequestSync } from "./connectors/request-sync.ts";
@@ -93,6 +94,7 @@ import { copyFilesOn } from "./steps/copy-files.ts";
 import { readStepsOn } from "./steps/read-steps.ts";
 import { createStepsRunner } from "./steps/worktree-steps.ts";
 import { createAnnotationStore } from "./storage/annotation-store.ts";
+import { createBotStore } from "./storage/bot-store.ts";
 import { createChatStore } from "./storage/chat-store.ts";
 import { createContextStore } from "./storage/context-store.ts";
 import { openDatabase } from "./storage/database.ts";
@@ -118,6 +120,7 @@ import { createUpdates } from "./updates/updates.ts";
 import { createPriceSource } from "./usage/price-source.ts";
 import { createQuotas } from "./usage/quotas.ts";
 import { createUsageRecorder } from "./usage/usage-recorder.ts";
+import { triggeredInputs } from "./workflows/trigger-match.ts";
 import { createTriggers } from "./workflows/triggers.ts";
 import { createWorkflowHost } from "./workflows/workflow-host.ts";
 import { workflowTools } from "./workflows/workflow-tools.ts";
@@ -552,6 +555,8 @@ export const startCore = ({
 		write,
 		log,
 		projects: () => projects.list(),
+		// Read only once the KB opens, after `bots` exists.
+		bots: () => bots.spaces(),
 		// The agent reads scans and summarises documents on the model picked
 		// under Generated text (docs/spec/16-knowledge-base.md, Ingest).
 		agent(prompt, images) {
@@ -613,7 +618,7 @@ export const startCore = ({
 					),
 				),
 	});
-	projects.onChange(knowledge.projectsChanged);
+	projects.onChange(knowledge.spacesChanged);
 	const pluginKb = createPluginKb({
 		knowledge,
 		manifests: () => plugins.plugins,
@@ -951,6 +956,13 @@ export const startCore = ({
 						forThisProject: true,
 					}),
 			},
+			// Read only once a bot's run gets to its steps, after `bots` exists.
+			bots: {
+				answer: (message, instructions) => bots.answer(message, instructions),
+				repliesAsk: (bot) => bots.repliesAsk(bot),
+				reply: (message, text) => bots.reply(message, text),
+				name: (bot) => bots.name(bot),
+			},
 			shell: (dir, command) => {
 				const machine = machineAt(dir);
 				return machine.start(machine.shell, ["-lc", command], { cwd: dir });
@@ -1004,6 +1016,20 @@ export const startCore = ({
 		log,
 	});
 	process.on("exit", triggers.stop);
+	const bots = createBots({
+		store: createBotStore(db),
+		projects: () => projects.list(),
+		connectors,
+		knowledge,
+		workflows,
+		triggeredInputs,
+		publish: (event) => bus.publish(event),
+		complete: (choice, prompt) => oneShot(choice, prompt, []),
+		// Sent only once bots changed, after `server` exists.
+		onChange: () => server.emit("bots.changed", {}),
+		log,
+	});
+	process.on("exit", bots.stop);
 	const worktreeToolsHandle = createWorktreeTools({
 		projectOf,
 		states: states.states,
@@ -1191,6 +1217,7 @@ export const startCore = ({
 			kind: "project" as const,
 			name: project.name,
 		})),
+		...bots.readers(),
 		{ principal: KB_CLIENT_PRINCIPAL, kind: "client" as const, name: "yaa-kb" },
 	]);
 	const server = createCoreServer({
@@ -1205,6 +1232,7 @@ export const startCore = ({
 		reviews,
 		workflows,
 		triggers,
+		bots,
 		generate,
 		newIssues,
 		issueDrafts,

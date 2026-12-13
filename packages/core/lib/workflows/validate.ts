@@ -105,6 +105,10 @@ const outputsOf = (
 			return ["document"];
 		case "kb.remember":
 			return ["fact"];
+		case "bot.answer":
+			return ["text", "found"];
+		case "message.reply":
+			return ["message", "sent"];
 		case "workflow.run":
 			return ["run", "state"];
 		case "notify":
@@ -156,6 +160,10 @@ const templatesOf = (step: WorkflowStep): string[] => {
 			return [step.with.title, step.with.text];
 		case "kb.remember":
 			return [step.with.title, step.with.body];
+		case "bot.answer":
+			return [step.with.instructions];
+		case "message.reply":
+			return [step.with.text];
 		case "workflow.run":
 			return Object.values(step.with.inputs);
 		case "http":

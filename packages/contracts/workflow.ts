@@ -310,6 +310,12 @@ export const workflowStep = z.discriminatedUnion("type", [
 	}),
 	step("kb.ingest", { title: template, text: template }),
 	step("kb.remember", { title: template, body: template }),
+	// A bot's run (docs/spec/16-knowledge-base.md, Bots): an answer to the
+	// message that started it, from the bot's model and the spaces it reads,
+	// and the reply in its thread. The reply waits for the user's approval
+	// while the bot reads more than its scratch space.
+	step("bot.answer", { instructions: template.default("") }),
+	step("message.reply", { text: template }),
 	// Another workflow as a child run; this run waits for it.
 	step("workflow.run", {
 		workflow: name,
@@ -487,6 +493,8 @@ const STEP_PORTS: Record<
 	"kb.search": ["next"],
 	"kb.ingest": ["next"],
 	"kb.remember": ["next"],
+	"bot.answer": ["next"],
+	"message.reply": ["next"],
 	"workflow.run": ["next"],
 	http: ["next"],
 	wait: ["next", "timeout"],

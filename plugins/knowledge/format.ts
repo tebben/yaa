@@ -357,6 +357,7 @@ const KIND_NAMES: Record<DocumentKind, string> = {
 	file: "File",
 	issue: "Issue",
 	request: "Change request",
+	message: "Message",
 };
 
 export const kindName = (kind: DocumentKind): string => KIND_NAMES[kind];

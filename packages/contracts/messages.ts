@@ -79,6 +79,19 @@ export const messagesProtocol = defineProtocol({
 	events: {},
 });
 
+// A knowledge base source's ref for a channel: `<connector>/<channel>`. A
+// connector's id has no slash; a channel's, such as a mail folder, may.
+export const channelRef = (connector: string, channel: string) =>
+	`${connector}/${channel}`;
+
+export const parseChannelRef = (ref: string) => {
+	const at = ref.indexOf("/");
+	if (at <= 0 || at === ref.length - 1) {
+		throw new Error(`Not a channel: ${ref}`);
+	}
+	return { connector: ref.slice(0, at), channel: ref.slice(at + 1) };
+};
+
 // The text of a thread as the knowledge base keeps it and a bot reads it:
 // the subject, then each message under who wrote it and when.
 export const threadMarkdown = (thread: MessageThread): string => {

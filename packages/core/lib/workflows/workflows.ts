@@ -57,7 +57,11 @@ import {
 	type WorkflowFolder,
 	writeWorkflow,
 } from "./workflow-files.ts";
-import type { WorkflowPorts, WorkflowWorktree } from "./workflow-ports.ts";
+import type {
+	HeardMessage,
+	WorkflowPorts,
+	WorkflowWorktree,
+} from "./workflow-ports.ts";
 
 export type WorkflowsOptions = {
 	store: WorkflowRunStore;
@@ -409,6 +413,17 @@ export const createWorkflows = ({
 	const parentOf = (entry: Entry) =>
 		entry.core.trigger.kind === "workflow" ? entry.core.trigger.run : null;
 
+	// The message a bot heard that started the run, or the run it is part of.
+	const heardBy = (entry: Entry): HeardMessage | null => {
+		const { trigger } = entry.core;
+		if (trigger.kind === "event" && trigger.event.type === "message.received") {
+			return trigger.event;
+		}
+		const parent = parentOf(entry);
+		const above = parent === null ? undefined : runs.get(parent);
+		return above === undefined ? null : heardBy(above);
+	};
+
 	// The run made the worktree it works in, rather than reusing one.
 	const madeWorktree = (core: RunCore) =>
 		core.timeline.some(
@@ -498,6 +513,7 @@ export const createWorkflows = ({
 			},
 			existing: existing(entry, project),
 			input: (name) => entry.core.values[name],
+			message: heardBy(entry),
 		});
 		result
 			.then((done) => {

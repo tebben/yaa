@@ -99,6 +99,7 @@ const itemKind = (
 ): DocumentKind | undefined => {
 	if (source.kind === "issues") return "issue";
 	if (source.kind === "requests") return "request";
+	if (source.kind === "messages") return "message";
 	return item.content.type === "markdown"
 		? "markdown"
 		: kindOf(item.content.name, extensions);

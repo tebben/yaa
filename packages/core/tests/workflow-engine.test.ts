@@ -108,6 +108,7 @@ const setup = (
 			refresh: unused,
 		},
 		knowledge: { search: unused, ingest: unused, remember: unused },
+		bots: { answer: unused, repliesAsk: unused, reply: unused, name: unused },
 		shell: unused,
 		notify: unused,
 		fetch: options.fetch ?? unused,

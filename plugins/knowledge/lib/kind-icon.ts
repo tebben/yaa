@@ -6,6 +6,7 @@ import {
 	FileText,
 	GitPullRequest,
 	Globe,
+	MessagesSquare,
 	NotebookText,
 } from "@lucide/svelte";
 import type { DocumentKind } from "@yaa/contracts/kb";
@@ -21,4 +22,5 @@ export const kindIcon = (kind: DocumentKind) =>
 		file: File,
 		issue: CircleDot,
 		request: GitPullRequest,
+		message: MessagesSquare,
 	})[kind];

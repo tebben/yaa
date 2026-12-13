@@ -602,6 +602,10 @@ export const createPluginManager = ({
 			connectors
 				.get(connector)
 				?.contributes.connectors.find(({ id }) => id === connector),
+		connectorDefs: () =>
+			[...connectors.entries()].flatMap(([connector, plugin]) =>
+				plugin.contributes.connectors.filter(({ id }) => id === connector),
+			),
 		async connectorStatus(connector: string) {
 			await connecting(connector);
 			return host.client().request("connector.status", { connector });

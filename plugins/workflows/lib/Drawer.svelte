@@ -1,5 +1,6 @@
 <script lang="ts">
 import {
+	Bot,
 	FileExclamationPoint,
 	Inbox,
 	List,
@@ -12,8 +13,8 @@ import DrawerRow from "./DrawerRow.svelte";
 import type { WorkflowsSection } from "./section.svelte.ts";
 
 // The section's drawer: Inbox with its count, Runs, Triggers with how many
-// are armed, then the workflows by App and by project, an invalid or
-// drafted one marked.
+// are armed, Bots with how many listen, then the workflows by App and by
+// project, an invalid or drafted one marked.
 let { section }: { section: WorkflowsSection } = $props();
 </script>
 
@@ -50,6 +51,15 @@ let { section }: { section: WorkflowsSection } = $props();
 			: undefined}
 		selected={section.isAt("triggers")}
 		onclick={() => section.go({ kind: "triggers" })}
+	/>
+	<DrawerRow
+		icon={Bot}
+		label="Bots"
+		detail={section.bots.listening > 0
+			? `${section.bots.listening} listening`
+			: undefined}
+		selected={section.isAt("bots") || section.isAt("bot")}
+		onclick={() => section.go({ kind: "bots" })}
 	/>
 	{#each section.groups as group (group.title)}
 		<div class="heading">{group.title}</div>

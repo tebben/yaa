@@ -1,5 +1,6 @@
 import type { AgentEvent, QueuedPrompt } from "@yaa/contracts/agent-events";
 import type { Annotation } from "@yaa/contracts/annotations";
+import type { AppEvent } from "@yaa/contracts/app-events";
 import type { IssueRef } from "@yaa/contracts/issue-tracker";
 import type { PermissionMode } from "@yaa/contracts/permission-modes";
 import type {
@@ -13,6 +14,8 @@ import type { WorkflowCatalog } from "@yaa/contracts/workflow";
 import type { MachineProcess } from "../machine/machine.ts";
 
 // What workflows need from the rest of core, each as a run sees it.
+
+export type HeardMessage = Extract<AppEvent, { type: "message.received" }>;
 
 export type WorkflowAgents = {
 	start(
@@ -121,6 +124,19 @@ export type WorkflowKnowledge = {
 // What plugins add to workflows (docs/spec/10-workflows.md, Plugins): their
 // step types, events and views, the templates they offer, and running their
 // steps in the plugin host.
+// A bot's run answering the message that started it
+// (docs/spec/16-knowledge-base.md, Bots).
+export type WorkflowBots = {
+	answer(
+		message: HeardMessage,
+		instructions: string,
+	): Promise<{ text: string; found: number }>;
+	// Whether its replies wait for the user's approval.
+	repliesAsk(bot: string): Promise<boolean>;
+	reply(message: HeardMessage, text: string): Promise<{ message: string }>;
+	name(bot: string): string;
+};
+
 export type WorkflowPlugins = {
 	catalog(): WorkflowCatalog;
 	templates(): Promise<{ plugin: string; data: unknown }[]>;
@@ -161,6 +177,7 @@ export type WorkflowPorts = {
 	git: WorkflowGit;
 	sourceControl: WorkflowSourceControl;
 	knowledge: WorkflowKnowledge;
+	bots: WorkflowBots;
 	// Starts a shell command in the folder, on the folder's machine.
 	shell(dir: string, command: string): MachineProcess;
 	notify(worktree: string, title: string, body: string): void;

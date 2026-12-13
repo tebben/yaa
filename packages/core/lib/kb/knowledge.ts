@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { Client } from "@yaa/contracts/client";
 import {
+	botSpace,
 	extractedFile,
 	type KbChange,
 	type KbContributions,
@@ -39,6 +40,7 @@ export const spaceProject = (space: string): string | null =>
 export const spacesFor = (
 	projects: readonly Project[],
 	plugins: readonly PluginManifest[],
+	bots: readonly { id: string; name: string }[] = [],
 ): SpaceSpec[] => [
 	{ id: "personal", kind: "personal", name: "Personal", privacy: "local" },
 	{ id: "work", kind: "work", name: "Work", privacy: "agents" },
@@ -59,6 +61,14 @@ export const spacesFor = (
 				privacy: space.privacy,
 			}),
 		),
+	),
+	...bots.map(
+		(bot): SpaceSpec => ({
+			id: botSpace(bot.id),
+			kind: "bot",
+			name: bot.name,
+			privacy: "agents",
+		}),
 	),
 ];
 
@@ -95,6 +105,8 @@ export type KnowledgeOptions = {
 	log: Logger;
 	projects(): readonly Project[];
 	plugins(): readonly PluginManifest[];
+	// The bots, whose scratch spaces the KB keeps.
+	bots(): readonly { id: string; name: string }[];
 	// A one-shot on the agent's model for the knowledge base, with PNGs in
 	// base64.
 	agent(prompt: string, images: readonly string[]): Promise<string>;
@@ -123,7 +135,8 @@ export type Knowledge = {
 	client(): Client<KbProtocol>;
 	attach(port: Port, id: number): void;
 	// The projects changed: their spaces follow.
-	projectsChanged(): void;
+	// The projects or bots changed: the spaces they own.
+	spacesChanged(): void;
 	// The plugins changed: their spaces follow, and the KB uses what they
 	// contribute now.
 	pluginsChanged(): void;
@@ -144,6 +157,7 @@ export const createKnowledge = ({
 	log,
 	projects,
 	plugins,
+	bots,
 	agent,
 	extract,
 	ocr,
@@ -206,7 +220,7 @@ export const createKnowledge = ({
 				.request("kb.open", {
 					dir: join(dataDir, "kb"),
 					vecExtension,
-					spaces: spacesFor(projects(), plugins()),
+					spaces: spacesFor(projects(), plugins(), bots()),
 					contributions: contributionsOf(plugins()),
 				})
 				.catch((error: unknown) =>
@@ -226,7 +240,7 @@ export const createKnowledge = ({
 		supervisor
 			.client()
 			.request("kb.spaces.ensure", {
-				spaces: spacesFor(projects(), plugins()),
+				spaces: spacesFor(projects(), plugins(), bots()),
 			})
 			.catch((error: unknown) =>
 				log.error("updating the knowledge spaces failed", errorData(error)),
@@ -235,7 +249,7 @@ export const createKnowledge = ({
 	return {
 		client: supervisor.client,
 		attach: supervisor.attach,
-		projectsChanged: ensureSpaces,
+		spacesChanged: ensureSpaces,
 		pluginsChanged() {
 			ensureSpaces();
 			if (!supervisor.isRunning()) return;

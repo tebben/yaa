@@ -61,6 +61,24 @@ export const createConnectors = ({
 		}
 	};
 
+	// A device sign-in waits on the user at the service's page: check every
+	// few seconds until it is done or its code expires.
+	const DEVICE_POLL_MS = 3000;
+	const awaitDevice = (id: string) => {
+		const again = () => {
+			const report = reports.get(id);
+			if (
+				report?.state !== "signed-out" ||
+				report.device === undefined ||
+				report.device.expiresAt < Date.now()
+			) {
+				return;
+			}
+			setTimeout(() => void check(id).then(again), DEVICE_POLL_MS);
+		};
+		again();
+	};
+
 	const openForm = (id: string) => {
 		formErrors.delete(id);
 		formOpen.add(id);
@@ -111,6 +129,10 @@ export const createConnectors = ({
 			return listed;
 		},
 		report: (id: string) => reports.get(id),
+		copy: (text: string) =>
+			client
+				.request("clipboard.write", { text })
+				.catch((reason: unknown) => report(errorMessage(reason))),
 		checking: (id: string) => checking.has(id),
 		busy: (id: string) => busy.has(id),
 		isFormOpen: (id: string) => formOpen.has(id),
@@ -140,7 +162,12 @@ export const createConnectors = ({
 					formOpen.delete(id);
 					formErrors.delete(id);
 				} else if (reply.report.state === "signed-out") {
-					formErrors.set(id, reply.report.how);
+					if (reply.report.device === undefined) {
+						formErrors.set(id, reply.report.how);
+					} else {
+						formOpen.delete(id);
+						awaitDevice(id);
+					}
 				} else {
 					formErrors.set(id, reply.report.problem);
 				}

@@ -1,0 +1,38 @@
+{
+	"id": "microsoft365",
+	"version": "0.1.0",
+	"main": "dist/main.js",
+	"contributes": {
+		"connectors": [
+			{
+				"id": "microsoft365",
+				"title": "Microsoft 365",
+				"description": "Teams channels and the Outlook inbox through Microsoft Graph, for knowledge sources and bots. Reading channel messages needs your tenant admin's consent; mail and replies do not.",
+				"icon": "icon.svg",
+				"categories": ["messages"],
+				"auth": {
+					"kind": "form",
+					"submitLabel": "Get a sign-in code",
+					"fields": [
+						{
+							"key": "clientId",
+							"label": "Application (client) id",
+							"kind": "text",
+							"placeholder": "00000000-0000-0000-0000-000000000000",
+							"description": "From an app registration in Microsoft Entra with Allow public client flows on and the delegated Graph permissions User.Read, Team.ReadBasic.All, Channel.ReadBasic.All, ChannelMessage.Read.All, ChannelMessage.Send, Mail.Read and Mail.Send.",
+							"required": true
+						},
+						{
+							"key": "tenant",
+							"label": "Tenant",
+							"kind": "text",
+							"placeholder": "organizations",
+							"description": "Your tenant's id or domain; leave empty for any work or school account.",
+							"required": false
+						}
+					]
+				}
+			}
+		]
+	}
+}

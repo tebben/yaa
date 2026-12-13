@@ -51,6 +51,13 @@
 				"reveal": true
 			},
 			{
+				"id": "workflows.bots",
+				"title": "Show the bots",
+				"category": "Workflow",
+				"section": "workflows",
+				"reveal": true
+			},
+			{
 				"id": "workflows.addTemplate",
 				"title": "Add a workflow from a template",
 				"category": "Workflow",

@@ -72,6 +72,7 @@ const extract = async (
 		}
 		case "issue":
 		case "request":
+		case "message":
 		case "markdown": {
 			const found = extractMarkdown(decoder.decode(bytes));
 			return { ...found, note: `${found.blocks.length} blocks` };

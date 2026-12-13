@@ -17,6 +17,7 @@ import { createSignIn } from "./agents/sign-in.ts";
 import { createAnnotationRequests } from "./annotations/annotation-requests.ts";
 import type { Annotations } from "./annotations/annotations.ts";
 import type { Artifacts } from "./artifacts/artifacts.ts";
+import type { Bots } from "./bots/bots.ts";
 import { createConnectorRequests } from "./connectors/connector-requests.ts";
 import type { ConnectorsService } from "./connectors/connectors-service.ts";
 import type { WorktreeRequestHandlers } from "./files/worktree-requests.ts";
@@ -85,6 +86,7 @@ export type CoreServerOptions = {
 	reviews: Reviews;
 	workflows: Workflows;
 	triggers: Triggers;
+	bots: Bots;
 	generate: Pick<
 		GeneratedText,
 		"worktreeName" | "reviewSummary" | "issueDraft" | "workflowChange"
@@ -140,6 +142,7 @@ export const createCoreServer = ({
 	reviews,
 	workflows,
 	triggers,
+	bots,
 	generate,
 	newIssues,
 	issueDrafts,
@@ -198,6 +201,13 @@ export const createCoreServer = ({
 			...createAnnotationRequests(annotations),
 			...createReviewRequests(reviews, generate),
 			...createWorkflowRequests(workflows, triggers, generate),
+			"bots.list": async () => ({ bots: await bots.list() }),
+			"bots.save": async ({ id, bot }) => ({ bot: await bots.save(id, bot) }),
+			"bots.remove": ({ id }) => {
+				bots.remove(id);
+				return {};
+			},
+			"bots.channels": async () => ({ connectors: await bots.channels() }),
 			...worktreeRequests,
 			...gitRequests,
 			...createUsageRequests(usage, prices),

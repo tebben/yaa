@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { appEvent, loggedEvent } from "./app-events.ts";
+import { botEvents, botRequests } from "./bots.ts";
 import { defineProtocol } from "./lib/define.ts";
 import {
 	agentChoice,
@@ -493,9 +494,10 @@ export const workflowEvents = {
 
 // The part of core's protocol the workflows plugin and the app's start flow
 // speak, which the plugin API's `workflows` namespace exposes.
+// What the Workflows section asks of core, its bots included.
 export const workflowUserProtocol = defineProtocol({
-	requests: workflowRequests,
-	events: workflowEvents,
+	requests: { ...workflowRequests, ...botRequests },
+	events: { ...workflowEvents, ...botEvents },
 });
 
 export type InputValue = z.infer<typeof inputValue>;

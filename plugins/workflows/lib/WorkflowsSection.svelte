@@ -1,6 +1,8 @@
 <script lang="ts">
 import type { SectionProps } from "@yaa/plugin-api/ui";
 import { onDestroy, untrack } from "svelte";
+import BotPage from "./BotPage.svelte";
+import BotsView from "./BotsView.svelte";
 import Drawer from "./Drawer.svelte";
 import RunsView from "./RunsView.svelte";
 import { createWorkflowsSection } from "./section.svelte.ts";
@@ -25,6 +27,10 @@ onDestroy(section.dispose);
 		{/if}
 	{:else if section.place.kind === "triggers"}
 		<TriggersView {section} />
+	{:else if section.place.kind === "bots"}
+		<BotsView {section} />
+	{:else if section.place.kind === "bot"}
+		<BotPage {section} id={section.place.id} />
 	{:else}
 		<RunsView {section} />
 	{/if}

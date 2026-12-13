@@ -30,7 +30,8 @@
 		"./kb": "./kb.ts",
 		"./workflows": "./workflows.ts",
 		"./events": "./events.ts",
-		"./service": "./service.ts"
+		"./service": "./service.ts",
+		"./bots": "./bots.ts"
 	},
 	"scripts": {
 		"test": "vitest run --passWithNoTests"

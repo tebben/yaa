@@ -340,4 +340,13 @@ export const migrations: Migrations = [
 		workflow_id TEXT NOT NULL,
 		PRIMARY KEY (project_id, workflow_id)
 	) STRICT;`,
+	// 33: bots, what the user set on each, and where its listening got to on
+	// each channel (docs/spec/16-knowledge-base.md, Bots).
+	`CREATE TABLE bots (
+		id TEXT PRIMARY KEY,
+		project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+		definition TEXT NOT NULL,
+		listening TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	) STRICT;`,
 ];

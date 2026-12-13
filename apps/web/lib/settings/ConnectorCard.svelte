@@ -10,6 +10,7 @@ import {
 	type ListedConnector,
 } from "./connector-groups.ts";
 import type { ConnectorsController } from "./connectors.svelte.ts";
+import DeviceSignIn from "./DeviceSignIn.svelte";
 
 // One connector: status, CLI hosts or account details, categories and auth.
 let {
@@ -120,6 +121,9 @@ const hasErrorHost = $derived(connectorHasErrorHost(report));
 	{/if}
 	{#if report?.state === "connected" || report?.state === "signed-out"}
 		<ConnectorReportDetails {report} />
+		{#if report.state === "signed-out" && report.device !== undefined}
+			<DeviceSignIn device={report.device} oncopy={connectors.copy} />
+		{/if}
 	{:else if report?.state === "missing" || report?.state === "failed"}
 		<p class="whitespace-pre-wrap text-text-soft select-text">
 			{report.problem}

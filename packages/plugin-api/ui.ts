@@ -1075,6 +1075,21 @@ export type KnowledgeBaseView = Pick<
 
 // What one top-level section gets. One component mounts the main content and
 // portals its left-menu drawer and header-end controls into the shell.
+// A model of a connected agent, which a section offers where a feature
+// runs on one, such as a bot.
+export type ModelOption = {
+	readonly provider: string;
+	readonly model: string;
+	// "<agent> · <model>", as Settings names it.
+	readonly label: string;
+};
+
+export type ViewModels = {
+	// The models every connected agent offers; each agent is checked, which
+	// takes seconds.
+	list(): Promise<readonly ModelOption[]>;
+};
+
 export type SectionContext = PluginViewContext & {
 	// Portals the section's left-menu content into the shell's drawer.
 	readonly menu: Attachment<HTMLElement>;
@@ -1086,6 +1101,7 @@ export type SectionContext = PluginViewContext & {
 	readonly storage: PluginStorage;
 	readonly projects: SectionProjects;
 	readonly kb: KnowledgeBaseView;
+	readonly models: ViewModels;
 };
 
 export type SectionProps = { section: SectionContext };

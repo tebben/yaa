@@ -348,8 +348,30 @@ const keepTicketStatus: WorkflowDefinitionIn = {
 	},
 };
 
+const answerAsABot: WorkflowDefinitionIn = {
+	id: "answer-as-a-bot",
+	name: "Answer as a bot",
+	description:
+		"What a bot does with each message it hears: answers from the spaces it reads, then replies in the thread. Pick it on a bot's page. While the bot reads spaces beyond its own, each reply waits for you in the Inbox.",
+	start: "answer",
+	steps: {
+		answer: {
+			type: "bot.answer",
+			title: "Answer the message",
+			with: {},
+			next: "reply",
+		},
+		reply: {
+			type: "message.reply",
+			title: "Reply in the thread",
+			with: { text: "{{ steps.answer.text }}" },
+		},
+	},
+};
+
 export const TEMPLATES: readonly WorkflowDefinitionIn[] = [
 	pickUpAnIssue,
 	reviewAPr,
 	keepTicketStatus,
+	answerAsABot,
 ];
