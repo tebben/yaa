@@ -70,6 +70,7 @@ import {
 } from "./projects/index.ts";
 import { createRequests } from "./requests/index.ts";
 import {
+	createFloor,
 	createSceneProps,
 	createScenes,
 	watchSurfaces,
@@ -141,6 +142,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 	});
 	const sceneProps = createSceneProps();
+	const floor = createFloor();
 	const overviewOnScreen = () =>
 		sections.activeId === "projects" && projects.view === "overview"
 			? projects.selected?.id
@@ -271,7 +273,10 @@ export const createWorkbench = (core: CoreConnection) => {
 			setCrumbs: sections.setPluginCrumbs,
 		},
 		scenes: { isOpen: scenes.isOpen, show: scenes.show },
-		watchSurfaces: watchSurfaces(() => dock()?.groups ?? []),
+		watchSurfaces: watchSurfaces(
+			() => dock()?.groups ?? [],
+			() => floor.top,
+		),
 		propsForScene: sceneProps.forScene,
 		projects: {
 			watch: (listener) => projects.watch(listener),
@@ -1003,6 +1008,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		overlays,
 		scenes,
 		sceneProps,
+		floor,
 		switcher,
 		newIssue,
 		doctor,
