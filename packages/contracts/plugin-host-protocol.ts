@@ -19,6 +19,7 @@ import {
 import { defineProtocol } from "./lib/define.ts";
 import type { Port } from "./lib/port.ts";
 import { splitPort } from "./lib/split-port.ts";
+import { yaaLink } from "./links.ts";
 import { logRecord } from "./log.ts";
 import { pluginId } from "./plugin-manifest.ts";
 import {
@@ -249,6 +250,17 @@ export const pluginCoreProtocol = defineProtocol({
 				plugin: pluginId,
 				key: z.string(),
 				value: z.string().nullable(),
+			}),
+			result: z.object({}),
+		},
+		// A notification from the plugin (docs/spec/03-plugins.md).
+		"notifications.post": {
+			params: z.object({
+				plugin: pluginId,
+				title: z.string(),
+				body: z.string(),
+				link: yaaLink.optional(),
+				key: z.string().optional(),
 			}),
 			result: z.object({}),
 		},

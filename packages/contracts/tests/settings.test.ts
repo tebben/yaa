@@ -6,6 +6,7 @@ import {
 import {
 	coreSettings,
 	originAt,
+	settingChange,
 	settingSpec,
 	settingSpecs,
 	valuesAt,
@@ -98,6 +99,12 @@ describe("plugin settings", () => {
 });
 
 describe("settings in layers", () => {
+	it("takes a change without a value, which removes the setting", () => {
+		// A value of undefined does not survive JSON, so it arrives absent.
+		const sent = JSON.parse(JSON.stringify({ key: "a.one", value: undefined }));
+		expect(settingChange.parse(sent)).toEqual({ key: "a.one" });
+	});
+
 	const state = {
 		values: { "a.one": 1, "a.two": 2, "a.three": 3 },
 		set: ["a.two"],

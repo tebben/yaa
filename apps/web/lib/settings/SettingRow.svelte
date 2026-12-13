@@ -31,13 +31,12 @@ const wide = $derived(
 );
 </script>
 
-<div
+<fieldset
 	class={[
-		"yaa-row flex gap-3 px-3 py-2",
+		"yaa-row flex min-w-0 gap-3 px-3 py-2",
 		wide ? "flex-col" : "items-center",
 		settings.selected === key && "yaa-row-selected",
 	]}
-	role="group"
 	aria-label={spec.title}
 	onfocusin={() => (settings.selected = key)}
 	onpointerdown={() => (settings.selected = key)}
@@ -81,4 +80,4 @@ const wide = $derived(
 			play={settings.playSound}
 		/>
 	</div>
-</div>
+</fieldset>

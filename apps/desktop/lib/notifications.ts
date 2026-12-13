@@ -33,9 +33,9 @@ type NotificationsOptions = {
 	// The app icon.
 	icon: string;
 	window(): BrowserWindow | undefined;
-	// A worktree's notification was clicked, after the window came to the
-	// front.
-	onClick(worktree: string): void;
+	// A notification was clicked, after the window came to the front, with
+	// its link when it has one.
+	onClick(link: string | undefined): void;
 };
 
 // Brings the window to the front. On Wayland a window takes the focus only
@@ -49,9 +49,9 @@ const bringToFront = (window: BrowserWindow) => {
 	window.focus();
 };
 
-// Shows the notifications core asks for, at most one per worktree, with the
-// app icon's ring in the state's colour; flashes the window's frame; and
-// sets the app's badge.
+// Shows the notifications core asks for, at most one per key, with the app
+// icon's ring in the state's colour; flashes the window's frame; and sets
+// the app's badge.
 export const createNotifications = ({
 	icon,
 	window,
@@ -59,14 +59,15 @@ export const createNotifications = ({
 }: NotificationsOptions) => {
 	// Kept, so that a click still reaches its handler.
 	const shown = new Map<string, Notification>();
-	const icons = new Map<WorktreeState, NativeImage>();
+	const icons = new Map<WorktreeState | undefined, NativeImage>();
 
-	const iconOf = (state: WorktreeState) => {
+	const iconOf = (state: WorktreeState | undefined) => {
 		const made = icons.get(state);
 		if (made !== undefined) return made;
 		// Read as a file, which works inside the app's archive too.
 		const base = nativeImage.createFromBuffer(readFileSync(icon));
-		const colour = hexRgb(tokenValues[STATE_TOKENS[state]]);
+		const colour =
+			state === undefined ? RING : hexRgb(tokenValues[STATE_TOKENS[state]]);
 		// Recoloured at full size, then scaled: scaling first overshoots the
 		// ring's colour at its edges, which then reads as no blend of it.
 		const image = nativeImage
@@ -86,8 +87,8 @@ export const createNotifications = ({
 	};
 
 	return {
-		show({ worktree, title, body, state }: Shown, flash: boolean) {
-			shown.get(worktree)?.close();
+		show({ key, title, body, link, state }: Shown, flash: boolean) {
+			shown.get(key)?.close();
 			const notification = new Notification({
 				title,
 				body,
@@ -96,12 +97,12 @@ export const createNotifications = ({
 			notification.on("click", () => {
 				const front = window();
 				if (front !== undefined) bringToFront(front);
-				onClick(worktree);
+				onClick(link);
 			});
 			notification.on("close", () => {
-				if (shown.get(worktree) === notification) shown.delete(worktree);
+				if (shown.get(key) === notification) shown.delete(key);
 			});
-			shown.set(worktree, notification);
+			shown.set(key, notification);
 			notification.show();
 			if (flash) window()?.flashFrame(true);
 		},

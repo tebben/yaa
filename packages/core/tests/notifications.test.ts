@@ -129,7 +129,7 @@ describe("the notifier", () => {
 	});
 
 	const setup = (
-		off: { event: string; worktree: string }[] = [],
+		off: { event: string; worktree?: string }[] = [],
 		initial: Record<string, WorktreeState> = {},
 	) => {
 		let states: Partial<Record<string, WorktreeState>> = initial;
@@ -173,7 +173,8 @@ describe("the notifier", () => {
 		set({ w1: "unread" });
 		set({ w1: "unread" });
 		expect(show).toHaveBeenCalledExactlyOnceWith({
-			worktree: "w1",
+			key: "worktree/w1",
+			link: "worktree/w1",
 			title: "demo · feat",
 			body: "Unread reply",
 			state: "unread",
@@ -231,10 +232,39 @@ describe("the notifier", () => {
 		notifier.listed(project, [request("feat", ["running"])]);
 		notifier.listed(project, [request("feat", ["passed"])]);
 		expect(show).toHaveBeenCalledExactlyOnceWith({
-			worktree: "w1",
+			key: "worktree/w1",
+			link: "worktree/w1",
 			title: "demo · feat",
 			body: "Checks passed: 1 passed",
 			state: "done",
 		});
+	});
+
+	it("links a workflow's Notify step to its run", () => {
+		const { notifier, show } = setup();
+		notifier.focus(false);
+		notifier.message("r1", "w1", "Plan ready", "Review it");
+		expect(show).toHaveBeenCalledExactlyOnceWith({
+			key: "worktree/w1",
+			link: "section/workflows/run/r1",
+			title: "Plan ready",
+			body: "Review it",
+			state: "attention",
+		});
+	});
+
+	it("shows a plugin's notification, one per key, unless From plugins is off", () => {
+		const { notifier, show } = setup();
+		notifier.focus(false);
+		notifier.post("bots", { title: "Answer", body: "Ready", key: "b1" });
+		expect(show).toHaveBeenCalledExactlyOnceWith({
+			key: "plugin/bots/b1",
+			title: "Answer",
+			body: "Ready",
+		});
+		const quiet = setup([{ event: "plugin" }]);
+		quiet.notifier.focus(false);
+		quiet.notifier.post("bots", { title: "Answer", body: "Ready" });
+		expect(quiet.show).not.toHaveBeenCalled();
 	});
 });

@@ -185,8 +185,8 @@ export type Core = {
 	windowFocus(focused: boolean): void;
 	// How main says whether the app runs in Chromium's sandbox.
 	appSandbox(sandboxed: boolean): void;
-	// How main says a worktree's notification was clicked.
-	notificationClicked(worktree: string): void;
+	// How main says a notification was clicked, or the OS handed yaa a link.
+	openLink(link: string): void;
 	// yaa-kb's commands, and the MCP server `yaa-kb mcp` serves.
 	connectKb(port: Port): void;
 	kbMcp(): McpServer;
@@ -674,6 +674,10 @@ export const startCore = ({
 				pluginAppStore.set({ plugin, key }, value);
 				return {};
 			},
+			"notifications.post": ({ plugin, ...notice }) => {
+				notifier.post(plugin, notice);
+				return {};
+			},
 			"connector.call": ({ connector, method, params }) =>
 				connectors.rawCall(connector, method, params),
 			...pluginKb.handlers,
@@ -974,8 +978,8 @@ export const startCore = ({
 				const machine = machineAt(dir);
 				return machine.start(machine.shell, ["-lc", command], { cwd: dir });
 			},
-			notify: (worktree, title, body) =>
-				notifier.message(worktree, title, body),
+			notify: (run, worktree, title, body) =>
+				notifier.message(run, worktree, title, body),
 			fetch: (url, init) => fetch(url, init),
 			plugins: {
 				catalog: () => plugins.workflowCatalog(),
@@ -1182,9 +1186,15 @@ export const startCore = ({
 		details: states.details,
 		on: () => settings.get("notifications.enabled"),
 		enabled: (event, id) =>
-			settings.get(`notifications.${event}`, { worktree: id }),
+			settings.get(
+				`notifications.${event}`,
+				id === undefined ? {} : { worktree: id },
+			),
 		sound: (event, id) => ({
-			sound: settings.get(`notifications.${event}Sound`, { worktree: id }),
+			sound: settings.get(
+				`notifications.${event}Sound`,
+				id === undefined ? {} : { worktree: id },
+			),
 			volume: settings.get("notifications.volume"),
 		}),
 		show: (notification) =>
@@ -1348,7 +1358,6 @@ export const startCore = ({
 		appSandbox: (value) => {
 			sandboxed = value;
 		},
-		notificationClicked: (worktree) =>
-			server.emit("notifications.opened", { worktree }),
+		openLink: (link) => server.emit("links.opened", { link }),
 	};
 };

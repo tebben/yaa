@@ -101,7 +101,8 @@ export type ServiceClient = {
 	windowFocus(focused: boolean): void;
 	// Whether the app runs inside Chromium's sandbox.
 	sandbox(sandboxed: boolean): void;
-	notificationClicked(worktree: string): void;
+	// Has the window open a link: a notification's, or one the OS handed yaa.
+	openLink(link: string): void;
 	// A new core is serving: windows need new ports.
 	onRestart(listener: () => void): void;
 	// The app quits: the core stops with it unless it runs in the background.
@@ -271,8 +272,7 @@ export const connectService = (options: ClientOptions): ServiceClient => {
 		log: (record) => send({ kind: "log", record }),
 		windowFocus: (focused) => send({ kind: "window-focus", focused }),
 		sandbox: (sandboxed) => send({ kind: "sandbox", sandboxed }),
-		notificationClicked: (worktree) =>
-			send({ kind: "notification-clicked", worktree }),
+		openLink: (link) => send({ kind: "open-link", link }),
 		onRestart(listener) {
 			restartListeners.add(listener);
 		},

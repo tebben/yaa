@@ -1098,6 +1098,12 @@ export type SectionContext = PluginViewContext & {
 	// Updates the breadcrumbs after the section's root crumb.
 	setCrumbs(crumbs: readonly SectionCrumb[]): void;
 	pick(source: PickSource): void;
+	// yaa links to the section, as in `section/<section>/<path>`, from a
+	// notification's click or from outside yaa: `listener` gets each path,
+	// first one that came before the section mounted (docs/spec/03-plugins.md).
+	readonly links: {
+		watch(listener: (path: string) => void): Disposable;
+	};
 	readonly storage: PluginStorage;
 	readonly projects: SectionProjects;
 	readonly kb: KnowledgeBaseView;

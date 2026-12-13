@@ -421,7 +421,10 @@ export const createSettings = ({
 		},
 		iconOf,
 		show(id?: string) {
-			if (id !== undefined) pageId = id;
+			if (id !== undefined && id !== pageId) {
+				pageId = id;
+				selected = undefined;
+			}
 			query = "";
 		},
 		// The header's path while the Settings section is active.

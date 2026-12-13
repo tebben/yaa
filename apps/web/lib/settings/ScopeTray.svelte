@@ -40,9 +40,8 @@ const place = $derived(settings.scopePlace);
 	</button>
 {/snippet}
 
-<div
-	class="flex items-center gap-0.5 rounded-control bg-menu p-0.5"
-	role="group"
+<fieldset
+	class="flex min-w-0 items-center gap-0.5 rounded-control bg-menu p-0.5"
 	aria-label="Scope"
 >
 	{@render scope("app", 1, "App", false)}
@@ -81,4 +80,4 @@ const place = $derived(settings.scopePlace);
 			align="end"
 		/>
 	{/if}
-</div>
+</fieldset>

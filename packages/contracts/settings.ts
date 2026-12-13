@@ -702,6 +702,19 @@ export const coreSettings = {
 		default: "pop",
 		enabledBy: "notifications.checks",
 	}),
+	"notifications.plugin": booleanSetting({
+		scope: "app",
+		title: EVENT_LABELS.plugin,
+		description: "A plugin posts one, such as a bot with an answer.",
+		default: true,
+		enabledBy: "notifications.enabled",
+	}),
+	"notifications.pluginSound": soundSetting({
+		scope: "app",
+		title: "Sound",
+		default: "pop",
+		enabledBy: "notifications.plugin",
+	}),
 	"notifications.volume": numberSetting({
 		scope: "app",
 		title: "Volume",
@@ -739,7 +752,7 @@ export type SettingsState = z.infer<typeof settingsState>;
 // layer below applies; in settings.json, so does its default.
 export const settingChange = z.object({
 	key: z.string(),
-	value: z.unknown(),
+	value: z.unknown().optional(),
 	layer: settingLayer.optional(),
 });
 

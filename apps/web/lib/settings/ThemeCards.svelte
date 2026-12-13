@@ -42,13 +42,12 @@ const listed = $derived(
 	</p>
 {/if}
 
-<div class="grid grid-cols-5 gap-2" role="radiogroup" aria-label={label}>
+<fieldset class="grid min-w-0 grid-cols-5 gap-2" aria-label={label}>
 	{#each listed as choice (choice.id)}
 		{@const chosen = choice.id === value}
 		<button
 			type="button"
-			role="radio"
-			aria-checked={chosen}
+			aria-pressed={chosen}
 			{disabled}
 			{@attach chosen ? navPrimary : undefined}
 			class={[
@@ -75,4 +74,4 @@ const listed = $derived(
 			>
 		</button>
 	{/each}
-</div>
+</fieldset>
