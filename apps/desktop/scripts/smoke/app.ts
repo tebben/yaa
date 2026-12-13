@@ -1,6 +1,6 @@
 // Starts and quits the app under test: the build in dist, or the packaged
 // app whose program is the smoke test's argument.
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -71,14 +71,15 @@ const inherited = (name: string) =>
 // The app runs as on a fresh machine, the same here as in CI: a home folder
 // of its own, bash without the user's configuration, and a PATH without the
 // user's own programs, such as their agents' CLIs. Windows keeps its PATH,
-// where git and its bash are, and finds the home folder by USERPROFILE.
+// where git is, finds the home folder by USERPROFILE, and has terminals run
+// Git for Windows' bash, which the terminal steps type for.
 const cleanEnvironment = (dataDir: string): NodeJS.ProcessEnv => ({
 	...Object.fromEntries(
 		Object.entries(process.env).filter(([name]) => inherited(name)),
 	),
 	HOME: join(dataDir, "home"),
 	...(process.platform === "win32"
-		? { USERPROFILE: join(dataDir, "home") }
+		? { USERPROFILE: join(dataDir, "home"), SHELL: gitBash() }
 		: {
 				// The X server's cookie, which X clients look for in the home folder.
 				XAUTHORITY: process.env["XAUTHORITY"] ?? join(homedir(), ".Xauthority"),
@@ -94,6 +95,18 @@ const cleanEnvironment = (dataDir: string): NodeJS.ProcessEnv => ({
 	// Where it is installed, it asks about every new AppImage first.
 	APPIMAGELAUNCHER_DISABLE: "1",
 });
+
+// Git for Windows' bash: in its installation's bin folder, three up from
+// where git keeps its own programs.
+const gitBash = () =>
+	join(
+		execFileSync("git", ["--exec-path"], { encoding: "utf8" }).trim(),
+		"..",
+		"..",
+		"..",
+		"bin",
+		"bash.exe",
+	);
 
 export const launch = async (dataDir: string): Promise<App> => {
 	await rm(join(dataDir, "DevToolsActivePort"), { force: true });

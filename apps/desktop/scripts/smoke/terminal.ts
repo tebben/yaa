@@ -65,14 +65,20 @@ export const useTerminal = async (page: Connection, dataDir: string) => {
 	await openSecondTerminal(page);
 };
 
+// Only Linux tells a shell's folder, which a terminal's tab shows and a
+// restart opens it in again (docs/spec/07-editor-files-terminal.md).
+export const FOLDER_KNOWN = process.platform === "linux";
+
 // From a terminal that went into `inner`, opens a second one and goes back to
 // the first.
 export const openSecondTerminal = async (page: Connection) => {
 	// Wait for the 500 ms cwd check to update the tab label before clicking + next to it.
-	await waitFor(
-		page,
-		`(${DOCK})?.querySelector('[role="tablist"][aria-label="Terminals"] [role="tab"]')?.textContent.includes("inner")`,
-	);
+	if (FOLDER_KNOWN) {
+		await waitFor(
+			page,
+			`(${DOCK})?.querySelector('[role="tablist"][aria-label="Terminals"] [role="tab"]')?.textContent.includes("inner")`,
+		);
+	}
 	await clickElement(page, NEW_TERMINAL);
 	await waitFor(page, `${terminalTabs(2)} && ${TERMINAL_INPUT}`);
 	const firstTab = `(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')[0]`;

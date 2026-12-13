@@ -40,6 +40,7 @@ import {
 	switchWithSwitcher,
 } from "./switching.ts";
 import {
+	FOLDER_KNOWN,
 	openSecondTerminal,
 	runInTerminal,
 	terminalTabs,
@@ -244,12 +245,14 @@ const switching: Scenario = {
 				await waitFor(app.page, terminalTabs(2));
 				await switchMs(app.page, MAIN);
 			});
-			await runInTerminal(
-				app.page,
-				'basename "$PWD"',
-				join(dataDir, `terminal-restart-${run}`),
-				"inner\n",
-			);
+			if (FOLDER_KNOWN) {
+				await runInTerminal(
+					app.page,
+					'basename "$PWD"',
+					join(dataDir, `terminal-restart-${run}`),
+					"inner\n",
+				);
+			}
 			// Last, as its long reply scrolls the switch's reply out of view.
 			if (run === WARM_LAUNCHES - 1) {
 				await resumeChat(app.page);

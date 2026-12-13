@@ -46,9 +46,10 @@ export type LocalShells = {
 };
 
 // The shells of this machine. On Unix, the user's shell for terminals and
-// for login command lines, and /bin/sh. On Windows, PowerShell for
-// terminals, its newer pwsh where installed, and Git for Windows' bash for
-// command lines, found once it is first asked for.
+// for login command lines, and /bin/sh. On Windows, the shell SHELL names,
+// where the user set it, else PowerShell, its newer pwsh where installed, for
+// terminals, and Git for Windows' bash for command lines, found once it is
+// first asked for.
 export const localShells = (
 	env: NodeJS.ProcessEnv = process.env,
 ): LocalShells => {
@@ -63,7 +64,7 @@ export const localShells = (
 	let bash: string | undefined;
 	return {
 		shell:
-			onPath("pwsh", env) ??
+			(env["SHELL"] || onPath("pwsh", env)) ??
 			onPath("powershell", env) ??
 			env["ComSpec"] ??
 			"cmd.exe",
