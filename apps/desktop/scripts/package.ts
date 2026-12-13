@@ -27,5 +27,6 @@ const { status, error } = spawn.sync(
 	[system.flag, ...process.argv.slice(2), system.arch, "--publish", "never"],
 	{ cwd: join(import.meta.dirname, ".."), stdio: "inherit" },
 );
-if (error !== undefined) throw error;
+// cross-spawn leaves the error null, not undefined, after a start.
+if (error instanceof Error) throw error;
 if (status !== 0) process.exit(status ?? 1);

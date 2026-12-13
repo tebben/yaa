@@ -21,7 +21,8 @@ export const shippedLicences = () => {
 		["--recursive", "licenses", "list", "--prod", "--json"],
 		{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 	);
-	if (error !== undefined) throw error;
+	// cross-spawn leaves the error null, not undefined, after a start.
+	if (error instanceof Error) throw error;
 	if (status !== 0) throw new Error(`pnpm licenses list exited with ${status}`);
 	return listed.parse(JSON.parse(stdout));
 };
