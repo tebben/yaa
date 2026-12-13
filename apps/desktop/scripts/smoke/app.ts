@@ -114,7 +114,14 @@ export const launch = async (dataDir: string): Promise<App> => {
 	const launchedAt = Date.now();
 	const child = spawn(
 		command,
-		[...appArgs, `--user-data-dir=${dataDir}`, "--remote-debugging-port=0"],
+		[
+			...appArgs,
+			`--user-data-dir=${dataDir}`,
+			"--remote-debugging-port=0",
+			// Scenarios run side by side, so windows cover each other, and
+			// Windows stops drawing a covered one, which no frame then reaches.
+			"--disable-features=CalculateNativeWinOcclusion",
+		],
 		// Dev mode echoes every log line; the log file is printed on failure.
 		{
 			stdio: ["ignore", "ignore", "inherit"],

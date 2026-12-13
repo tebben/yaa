@@ -179,7 +179,13 @@ export const createArchiveAndDeleteWorktree = async (
 		page,
 		`(${DOCK})?.querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]').length >= 1 && [...(${DOCK}).querySelectorAll('[role="tablist"][aria-label="Terminals"] [role="tab"]')].every((tab) => tab.textContent.trim() !== "setup")`,
 	);
-	await runInTerminal(page, "pwd", join(dataDir, "setup-pwd"), `${folder}\n`);
+	// The folder's name: Git's bash on Windows writes the path its own way.
+	await runInTerminal(
+		page,
+		'basename "$PWD"',
+		join(dataDir, "setup-pwd"),
+		"1-smoke\n",
+	);
 	// The dialog knows what deleting would lose once its Delete card is ready.
 	const ask = async () => {
 		await press(page, OPEN_PALETTE);

@@ -101,7 +101,12 @@ export const useViews = async (page: Connection) => {
 	await waitFor(page, shows("Scratch"));
 	await press(page, keyOf("alt+1"));
 	await waitFor(page, shows("Code"));
-	await waitFor(page, `(${TERMINAL_SIZE}) === "${size}"`);
+	await waitFor(page, `(${TERMINAL_SIZE}) === "${size}"`).catch(
+		async (error: unknown) => {
+			const now = await evaluate(page, TERMINAL_SIZE, z.string());
+			throw new Error(`${String(error)}\nThe terminal is ${now} now`);
+		},
+	);
 	await shot(page, "5-code-again");
 
 	await clickElement(page, view("Scratch"));
