@@ -130,7 +130,21 @@ export const clickElement = async (page: Connection, element: string) => {
 			const rect = target.getBoundingClientRect();
 			return target.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
 		})()`,
-	);
+	).catch(async (error: unknown) => {
+		// What is in the way, which a log from CI can only say in words.
+		const inTheWay = await evaluate(
+			page,
+			`(() => {
+				const target = (${element});
+				const rect = target.getBoundingClientRect();
+				const there = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+				const name = (node) => node ? node.tagName + "." + [...node.classList].join(".") + " " + (node.getAttribute("aria-label") ?? "") + " " + (node.textContent ?? "").trim().slice(0, 80) : "nothing";
+				return "Target " + name(target) + " at " + JSON.stringify(rect) + " in a window of " + innerWidth + "x" + innerHeight + "; at its centre: " + name(there) + ", in " + name(there?.parentElement);
+			})()`,
+			z.string(),
+		).catch((why: unknown) => `Nothing to say of it: ${String(why)}`);
+		throw new Error(`${String(error)}\n${inTheWay}`);
+	});
 	const { x, y } = await centre(page, element);
 	await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
 	await page.send("Input.dispatchMouseEvent", {
