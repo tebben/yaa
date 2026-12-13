@@ -39,6 +39,7 @@ describe("ripgrepArguments", () => {
 		expect(ripgrepArguments(query("-x"))).toEqual([
 			"--json",
 			"--no-config",
+			"--path-separator=/",
 			"--smart-case",
 			"--fixed-strings",
 			"--hidden",
