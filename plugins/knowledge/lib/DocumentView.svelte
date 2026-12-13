@@ -1,6 +1,6 @@
 <script lang="ts">
 import { ArrowLeft, Columns2, RotateCcw, Trash } from "@lucide/svelte";
-import { IconButton, Segmented } from "@yaa/ui";
+import { IconButton, Page, Segmented } from "@yaa/ui";
 import { untrack } from "svelte";
 import { documentDescription } from "../format.ts";
 import Blocks from "./Blocks.svelte";
@@ -10,7 +10,6 @@ import DocumentHistory from "./DocumentHistory.svelte";
 import { createDocumentView } from "./document-view.svelte.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import OriginalPage from "./OriginalPage.svelte";
-import Page from "./Page.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
 // A document opened from a search or a space: its text as extracted, its

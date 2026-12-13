@@ -36,6 +36,7 @@ export type { MenuItem, MenuSection } from "./lib/menu-item.ts";
 export { default as NoticeCard } from "./lib/NoticeCard.svelte";
 export { default as NumberField } from "./lib/NumberField.svelte";
 export type { Option } from "./lib/option.ts";
+export { default as Page } from "./lib/Page.svelte";
 export { default as Pane } from "./lib/Pane.svelte";
 export { default as RailButton } from "./lib/RailButton.svelte";
 export { default as RequestBadge } from "./lib/RequestBadge.svelte";

@@ -5,7 +5,7 @@ import {
 	FolderInput,
 	FolderSync,
 } from "@lucide/svelte";
-import { IconButton } from "@yaa/ui";
+import { IconButton, Page } from "@yaa/ui";
 import { count } from "../format.ts";
 import DocumentTable from "./DocumentTable.svelte";
 import DropHint from "./DropHint.svelte";
@@ -13,7 +13,6 @@ import { createDropZone } from "./drop-zone.svelte.ts";
 import FilterBar from "./FilterBar.svelte";
 import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
-import Page from "./Page.svelte";
 import PasteForm from "./PasteForm.svelte";
 import SourcePicker from "./SourcePicker.svelte";
 import SpaceAccess from "./SpaceAccess.svelte";

@@ -1,12 +1,11 @@
 <script lang="ts">
 import { Plus } from "@lucide/svelte";
-import { IconButton } from "@yaa/ui";
+import { IconButton, Page } from "@yaa/ui";
 import { bySpace, count } from "../format.ts";
 import FactEditor from "./FactEditor.svelte";
 import FactRow from "./FactRow.svelte";
 import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
-import Page from "./Page.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
 // The rules agents must get right, grouped by space; the open one is edited

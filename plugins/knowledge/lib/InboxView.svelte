@@ -1,12 +1,11 @@
 <script lang="ts">
 import { Check, Pencil, Trash } from "@lucide/svelte";
-import { Button } from "@yaa/ui";
+import { Button, Page } from "@yaa/ui";
 import { appliesText } from "../format.ts";
 import AccessAsks from "./AccessAsks.svelte";
 import FactEditor from "./FactEditor.svelte";
 import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
-import Page from "./Page.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
 // Plugins' asks for spaces, and facts agents proposed with kb_remember:

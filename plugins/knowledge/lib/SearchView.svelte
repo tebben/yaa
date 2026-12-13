@@ -1,13 +1,12 @@
 <script lang="ts">
 import { ListOrdered, Search } from "@lucide/svelte";
-import { IconButton, TextField } from "@yaa/ui";
+import { IconButton, Page, TextField } from "@yaa/ui";
 import { count } from "../format.ts";
 import Chip from "./Chip.svelte";
 import FactResult from "./FactResult.svelte";
 import FilterBar from "./FilterBar.svelte";
 import KeysBar from "./KeysBar.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
-import Page from "./Page.svelte";
 import PassageResult from "./PassageResult.svelte";
 import SearchHint from "./SearchHint.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
