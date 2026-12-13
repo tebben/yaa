@@ -1,6 +1,6 @@
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import type { DocumentKind } from "@yaa/contracts/kb";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { getDocument } from "./pdfjs.ts";
 
 // The longest side a page is drawn at for OCR: about 200 dpi for A4, and
 // what LightOnOCR was trained on.

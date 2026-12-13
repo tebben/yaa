@@ -1,6 +1,6 @@
 import type { Block } from "@yaa/contracts/kb";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { block, type Extracted } from "./extracted.ts";
+import { getDocument } from "./pdfjs.ts";
 
 type Line = { page: number; y: number; size: number; text: string };
 
