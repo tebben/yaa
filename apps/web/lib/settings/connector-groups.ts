@@ -39,23 +39,28 @@ export const connectorHasErrorHost = (
 	(report.hosts?.some(({ state }) => state === "error") ?? false);
 
 // Groups connectors by what they provide so the Settings page lists
-// source-control services, dual services and issue trackers in fixed order.
+// source-control services, dual services, issue trackers and message services
+// in fixed order. A connector sits in the first group its categories fit.
 export const groupConnectors = (
 	connectors: readonly ListedConnector[],
 ): ConnectorGroup[] => {
 	const sourceControl: ListedConnector[] = [];
 	const both: ListedConnector[] = [];
 	const issueTrackers: ListedConnector[] = [];
+	const messages: ListedConnector[] = [];
 	for (const connector of connectors) {
 		const hasSourceControl = connector.categories.includes("source-control");
 		const hasIssueTracker = connector.categories.includes("issue-tracker");
 		if (hasSourceControl && hasIssueTracker) both.push(connector);
 		else if (hasSourceControl) sourceControl.push(connector);
 		else if (hasIssueTracker) issueTrackers.push(connector);
+		else if (connector.categories.includes("messages"))
+			messages.push(connector);
 	}
 	return [
 		{ title: "Source control", connectors: sourceControl },
 		{ title: "Source control and issue trackers", connectors: both },
 		{ title: "Issue trackers", connectors: issueTrackers },
+		{ title: "Messages", connectors: messages },
 	].filter((group) => group.connectors.length > 0);
 };
