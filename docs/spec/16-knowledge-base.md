@@ -116,7 +116,7 @@ Each view follows the mockup: a header bar with its title, a muted line and its 
 - **Actions:** run a failed document again, delete a document or fact (`Shift+D`), back from a document (`Backspace`). A blob goes once no document uses it. A document's row in a space and its passages in search have a context menu (`knowledge.document`): Open, Open original, Process again, Move to space… (which picks the space in the palette) and Delete. Process again and Move act on the open document from the palette too.
 - **Activity:** what waits in each stage and how many failed; Pause or Resume and Retry the failed; then each batch, such as a sync or files added by hand, with its space, how many of its files are done and a bar, and each file it is working on, failed or does next, with its stages as steps, the page or passage it is at, and why it failed with a retry. Batches done in the last hour stay listed.
 - **Models:** each model's size and state, download and remove, and for each space what reads its scans and what summarises it.
-- **Links:** yaa links to the section show `document/<id>`, with `/original` also opening its original, `space/<id>` and `facts` (`11-platform-services.md`, Links), as a recall card in the chat does.
+- **Links:** yaa links to the section show `document/<id>`, with `/original` also opening its original, `space/<id>`, `facts` and `search/<query>`, a search of every space (`11-platform-services.md`, Links), as a recall card in the chat does.
 
 ### Without yaa
 

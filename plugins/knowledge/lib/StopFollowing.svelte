@@ -6,8 +6,8 @@ import { count, homePath } from "../format.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import Sheet from "./Sheet.svelte";
 
-// Stops following a source. Its documents stay by default, as added by
-// hand; or they go, but those the user renamed.
+// Stops following a source. Its documents stay by default, searchable as
+// they are; or they go with their passages, but those the user retitled.
 let {
 	knowledge,
 	source,
@@ -18,6 +18,7 @@ let keep = $state(true);
 const name = $derived(
 	source.kind === "folder" ? homePath(source.ref) : source.name,
 );
+const spaceName = $derived(knowledge.spaceName(source.space));
 const stop = () => {
 	onclose();
 	void knowledge.removeSource(source.id, keep ? "keep" : "remove");
@@ -26,20 +27,22 @@ const choices = $derived([
 	{
 		keep: true,
 		title: `Keep its ${count(source.documents, "document", "documents")}`,
-		text: "They stay in the space as if you had added them by hand, and are no longer updated.",
+		text: "They stay searchable, as they are now, but are no longer updated.",
 	},
 	{
 		keep: false,
 		title: `Remove its ${count(source.documents, "document", "documents")}`,
-		text: "They go from the space and from search. Those you renamed stay.",
+		text: "With their passages. Documents you retitled stay, as added by hand.",
 	},
 ]);
 </script>
 
 <Sheet
 	icon={Unlink}
-	title={`Stop following ${name}`}
-	description="Nothing new comes in from it after this."
+	title={source.kind === "folder"
+		? "Stop following this folder?"
+		: `Stop following ${source.name.charAt(0).toLowerCase()}${source.name.slice(1)}?`}
+	description={`yaa stops reading ${name} into ${spaceName}.`}
 	{onclose}
 	onsubmit={stop}
 >

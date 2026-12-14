@@ -39,7 +39,7 @@ const focus = (element: HTMLInputElement) => {
 <Sheet
 	icon={FolderPlus}
 	title="New space"
-	description="A space keeps documents and facts together, such as your company's rules or a hobby. You choose who reads it."
+	description="A place for documents and facts that belong together."
 	{onclose}
 	onsubmit={create}
 >
@@ -66,7 +66,7 @@ const focus = (element: HTMLInputElement) => {
 			{/each}
 		</fieldset>
 	</div>
-	<div class="field">
+	<div class="field top">
 		<span class="label">Who reads it</span>
 		<PrivacyChoice
 			value={privacy}
@@ -76,13 +76,10 @@ const focus = (element: HTMLInputElement) => {
 			}}
 		/>
 	</div>
-	{#snippet note()}
-		You can rename or delete it later in its settings.
-	{/snippet}
 	{#snippet actions()}
 		<Button variant="ghost" onclick={onclose}>Cancel</Button>
 		<Button variant="primary" disabled={!ready} onclick={create}
-			>Create space</Button
+			>Make space</Button
 		>
 		<Kbd keys={["Ctrl", "Enter"]} />
 	{/snippet}
@@ -91,10 +88,19 @@ const focus = (element: HTMLInputElement) => {
 <style>
 .field {
 	display: flex;
-	flex-direction: column;
-	gap: var(--spacing-1_5);
+	align-items: center;
+	gap: var(--spacing-3);
+}
+.field.top {
+	align-items: flex-start;
+}
+.field > :global(:last-child) {
+	flex: 1;
+	min-width: 0;
 }
 .label {
+	flex: none;
+	width: var(--spacing-sheet-label);
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
 }
@@ -113,7 +119,6 @@ const focus = (element: HTMLInputElement) => {
 	justify-content: center;
 	width: var(--spacing-control);
 	height: var(--spacing-control);
-	border: 1px solid var(--color-border);
 	border-radius: var(--radius-control);
 	color: var(--color-text-soft);
 }
@@ -122,7 +127,6 @@ const focus = (element: HTMLInputElement) => {
 	color: var(--color-text);
 }
 .icon.chosen {
-	border-color: var(--color-accent);
 	background: var(--color-selection);
 	color: var(--color-text);
 }

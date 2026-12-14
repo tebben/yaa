@@ -20,7 +20,7 @@ onDestroy(knowledge.dispose);
 </script>
 
 <div class="menu" {@attach section.menu}>
-	<Drawer {knowledge} />
+	<Drawer {knowledge} {keys} />
 </div>
 
 <div class="knowledge">

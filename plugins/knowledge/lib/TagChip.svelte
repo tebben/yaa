@@ -29,6 +29,7 @@ const actions = {
 <Menu
 	text={documents === undefined ? tag : `${tag} ${documents}`}
 	label={`Tag ${tag}`}
+	look="chip"
 	items={[
 		{ value: "show", label: "Show its documents", icon: Search },
 		{ value: "rename", label: "Rename…", icon: Pencil },

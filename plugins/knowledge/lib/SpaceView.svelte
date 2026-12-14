@@ -1,8 +1,8 @@
 <script lang="ts">
-import { Eye, Search } from "@lucide/svelte";
-import { TextField } from "@yaa/ui";
+import { Eye } from "@lucide/svelte";
 import { readersText } from "../format.ts";
 import AddMenu from "./AddMenu.svelte";
+import DocumentPreview from "./DocumentPreview.svelte";
 import DropHint from "./DropHint.svelte";
 import { createDropZone } from "./drop-zone.svelte.ts";
 import Group from "./Group.svelte";
@@ -12,6 +12,7 @@ import PasteForm from "./PasteForm.svelte";
 import SpaceDocuments from "./SpaceDocuments.svelte";
 import SpaceOverview from "./SpaceOverview.svelte";
 import SpaceSearch from "./SpaceSearch.svelte";
+import SpaceSearchField from "./SpaceSearchField.svelte";
 import SpaceSettings from "./SpaceSettings.svelte";
 import SpaceSources from "./SpaceSources.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
@@ -47,119 +48,119 @@ const tabs = $derived([
 ]);
 const searching = $derived(knowledge.spaceQuery.trim() !== "");
 const zone = createDropZone((files) => void knowledge.drop(space, files));
+// The document picked in the list shows beside the whole space.
+const previewing = $derived(
+	tab === "documents" && !searching && knowledge.preview !== undefined,
+);
 </script>
 
 <section
 	class="space"
+	class:previewing
 	aria-label={name}
 	ondragover={zone.ondragover}
 	ondragleave={zone.ondragleave}
 	ondrop={zone.ondrop}
 >
-	<header class="head">
-		<span class="icon"><Icon size={16} /></span>
-		<h1>{name}</h1>
-		{#if info !== undefined}
-			<button
-				type="button"
-				class="readers"
-				title="Who reads it: change it in Settings"
-				onclick={() => knowledge.openSpace(space, "settings")}
-			>
-				<Eye size={13} />
-				{readersText(info, knowledge.readers)}
-			</button>
-		{/if}
-		<span class="grow"></span>
-		<span class="search">
-			<TextField
-				icon={Search}
-				value={knowledge.spaceQuery}
-				placeholder={`Search ${name}`}
-				aria-label={`Search ${name}`}
-				oninput={(event) => knowledge.setSpaceQuery(event.currentTarget.value)}
-				onkeydown={(event) => {
-					if (event.key === "Escape" && knowledge.spaceQuery !== "") {
-						event.preventDefault();
-						event.stopPropagation();
-						knowledge.setSpaceQuery("");
-					}
+	<div class="main">
+		<header class="head">
+			<span class="icon"><Icon size={16} /></span>
+			<h1>{name}</h1>
+			{#if info !== undefined}
+				<button
+					type="button"
+					class="readers"
+					title="Who reads it: change it in Settings"
+					onclick={() => knowledge.openSpace(space, "settings")}
+				>
+					<Eye size={13} />
+					{readersText(info, knowledge.readers)}
+				</button>
+			{/if}
+			<span class="grow"></span>
+			<SpaceSearchField {knowledge} {keys} {name} {searching} />
+			<AddMenu
+				{knowledge}
+				{space}
+				bind:open={keys.adding}
+				onpaste={() => {
+					keys.pasting = true;
 				}}
-				{@attach keys.spaceSearch}
 			/>
-		</span>
-		<AddMenu
-			{knowledge}
-			{space}
-			bind:open={keys.adding}
-			onpaste={() => {
-				keys.pasting = true;
-			}}
-		/>
-	</header>
-	<div class="tabs" role="tablist" aria-label={`${name}'s views`}>
-		{#each tabs as entry, index (entry.id)}
-			<button
-				type="button"
-				role="tab"
-				class="tab"
-				aria-selected={!searching && tab === entry.id}
-				title={`${entry.label} (${index + 1})`}
-				onclick={() => {
-					knowledge.setSpaceQuery("");
-					knowledge.openSpace(space, entry.id);
-				}}
-			>
-				{entry.label}
-				{#if entry.count !== undefined}
-					<span class="count">{entry.count.toLocaleString("en")}</span>
-				{/if}
-			</button>
-		{/each}
-	</div>
-	<div class="body">
-		{#if keys.pasting}
-			<div class="paste">
-				<Group title="Paste text">
-					<PasteForm
-						oncancel={() => {
-							keys.pasting = false;
-						}}
-						onsave={(title, text) => {
-							keys.pasting = false;
-							void knowledge.pasteText(space, title, text);
-						}}
-					/>
-				</Group>
-			</div>
+		</header>
+		<div class="tabs" role="tablist" aria-label={`${name}'s views`}>
+			{#each tabs as entry, index (entry.id)}
+				<button
+					type="button"
+					role="tab"
+					class="tab"
+					aria-selected={!searching && tab === entry.id}
+					title={`${entry.label} (${index + 1})`}
+					onclick={() => {
+						knowledge.setSpaceQuery("");
+						knowledge.openSpace(space, entry.id);
+					}}
+				>
+					{entry.label}
+					{#if entry.count !== undefined}
+						<span class="count">{entry.count.toLocaleString("en")}</span>
+					{/if}
+				</button>
+			{/each}
+			{#if searching}
+				<span class="results-note">Results in {name} · Esc goes back</span>
+			{/if}
+		</div>
+		<div class="body">
+			{#if keys.pasting}
+				<div class="paste">
+					<Group title="Paste text">
+						<PasteForm
+							oncancel={() => {
+								keys.pasting = false;
+							}}
+							onsave={(title, text) => {
+								keys.pasting = false;
+								void knowledge.pasteText(space, title, text);
+							}}
+						/>
+					</Group>
+				</div>
+			{/if}
+			{#if searching}
+				<div class="scroll"><SpaceSearch {knowledge} {keys} /></div>
+			{:else if tab === "documents"}
+				<SpaceDocuments {knowledge} {keys} {space} />
+			{:else}
+				<div class="scroll">
+					{#if tab === "overview" && info !== undefined}
+						<SpaceOverview {knowledge} space={info} />
+					{:else if tab === "sources"}
+						<SpaceSources {knowledge} {space} />
+					{:else if tab === "settings" && info !== undefined}
+						{#key info.id}
+							<SpaceSettings {knowledge} space={info} />
+						{/key}
+					{/if}
+				</div>
+			{/if}
+		</div>
+		{#if tab !== "documents" || searching}
+			<KeysBar
+				keys={[
+					{ keys: ["1", "2", "3", "4"], label: "tabs" },
+					{ keys: ["/"], label: `search ${name}` },
+					{ keys: ["a"], label: "add" },
+					{
+						keys: keys.keys("knowledge.searchAll"),
+						label: "search all spaces",
+					},
+				]}
+			/>
 		{/if}
-		{#if searching}
-			<div class="scroll"><SpaceSearch {knowledge} {keys} /></div>
-		{:else if tab === "documents"}
-			<SpaceDocuments {knowledge} {keys} {space} />
-		{:else}
-			<div class="scroll">
-				{#if tab === "overview" && info !== undefined}
-					<SpaceOverview {knowledge} space={info} />
-				{:else if tab === "sources"}
-					<SpaceSources {knowledge} {space} />
-				{:else if tab === "settings" && info !== undefined}
-					{#key info.id}
-						<SpaceSettings {knowledge} space={info} />
-					{/key}
-				{/if}
-			</div>
-		{/if}
 	</div>
-	{#if tab !== "documents" || searching}
-		<KeysBar
-			keys={[
-				{ keys: ["1", "2", "3", "4"], label: "tabs" },
-				{ keys: ["/"], label: `search ${name}` },
-				{ keys: ["a"], label: "add" },
-				{ keys: keys.keys("knowledge.searchAll"), label: "search all spaces" },
-			]}
-		/>
+	{#if previewing && knowledge.preview !== undefined}
+		<DocumentPreview {knowledge} content={knowledge.preview} />
 	{/if}
 	{#if zone.dragging}
 		<DropHint {name} />
@@ -169,9 +170,18 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 <style>
 .space {
 	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	height: 100%;
+	min-height: 0;
+}
+.space.previewing {
+	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.main {
 	display: flex;
 	flex-direction: column;
-	height: 100%;
+	min-width: 0;
 	min-height: 0;
 }
 .head {
@@ -212,9 +222,6 @@ h1 {
 .grow {
 	flex: 1;
 }
-.search {
-	width: var(--spacing-field);
-}
 .tabs {
 	display: flex;
 	flex: none;
@@ -238,6 +245,16 @@ h1 {
 .tab[aria-selected="true"] {
 	border-bottom-color: var(--color-accent);
 	color: var(--color-text);
+}
+.results-note {
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.results-note {
+	align-self: center;
+	margin-left: auto;
 }
 .count {
 	color: var(--color-text-muted);

@@ -50,3 +50,59 @@ export const recallText = (item: RecallItem): string =>
 	item.kind === "fact"
 		? `${item.title}: ${item.body} ${item.token}`
 		: `${item.text} ${item.token}`;
+
+// The yaa link that searches every space for what the agent searched.
+export const recallSearchLink = (query: string): string =>
+	linkText({
+		kind: "section",
+		section: "knowledge",
+		path: `search/${encodeURIComponent(query)}`,
+	});
+
+// Where a recalled item is from, after its title: a fact's space, or a
+// passage's space, page and section, without the document's own title as
+// its first heading.
+export const recallWhere = (item: RecallItem): string => {
+	if (item.kind === "fact") return `fact · ${item.spaceName}`;
+	const headings =
+		item.headingPath[0] === item.title
+			? item.headingPath.slice(1)
+			: item.headingPath;
+	const page =
+		item.pageFrom === null
+			? []
+			: [
+					item.pageTo === null || item.pageTo === item.pageFrom
+						? `page ${item.pageFrom}`
+						: `pages ${item.pageFrom}–${item.pageTo}`,
+				];
+	return [
+		item.spaceName,
+		...page,
+		...(headings.length === 0 ? [] : [headings.join(" › ")]),
+	].join(" · ");
+};
+
+const counted = (n: number, one: string, many: string) =>
+	`${n} ${n === 1 ? one : many}`;
+
+// A recall card's head: how many facts and passages, from which spaces.
+export const recallSummary = (items: readonly RecallItem[]): string => {
+	const facts = items.filter((item) => item.kind === "fact").length;
+	const passages = items.length - facts;
+	const spaces = [...new Set(items.map((item) => item.spaceName))];
+	return [
+		[
+			...(facts === 0 ? [] : [counted(facts, "fact", "facts")]),
+			...(passages === 0 ? [] : [counted(passages, "passage", "passages")]),
+		].join(" · "),
+		`from ${spaces.join(", ")}`,
+	].join(" ");
+};
+
+// A recalled item's text as the card shows it: a fact's Markdown without
+// its marks, which two clamped lines cannot render.
+export const recallBody = (item: RecallItem): string =>
+	item.kind === "fact"
+		? item.body.replace(/(\*\*|__|`)/g, "").replace(/^#+\s+/gm, "")
+		: item.text;

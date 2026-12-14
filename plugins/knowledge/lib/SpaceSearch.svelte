@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Bookmark, FileStack, Pin } from "@lucide/svelte";
-import { count, pageLabel, shortDate } from "../format.ts";
+import { pageLabel, plainMarked, shortDate } from "../format.ts";
+import FilterBar from "./FilterBar.svelte";
 import { kindIcon } from "./kind-icon.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import MarkedText from "./MarkedText.svelte";
@@ -8,8 +9,9 @@ import MetaItem from "./MetaItem.svelte";
 import ResultCard from "./ResultCard.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
-// What a search inside a space found, in place of its tab: its facts, then
-// its passages. A press picks one, a second opens it.
+// What a search inside a space found, in place of its tab: the space's
+// filter chips, then its facts, then its passages. A press picks one, a
+// second opens it.
 let { knowledge, keys }: { knowledge: Knowledge; keys: SectionKeys } = $props();
 
 const result = $derived(knowledge.spaceResult);
@@ -17,16 +19,21 @@ let picked = $state<string | undefined>(undefined);
 </script>
 
 <div class="results">
+	<FilterBar
+		facets={knowledge.facets}
+		filters={knowledge.spaceFilters}
+		sources={knowledge.sources}
+	/>
 	{#if result === undefined}
 		<p class="hint">Searching…</p>
 	{:else if result.facts.length + result.passages.length === 0}
 		<p class="hint">Nothing here matches “{knowledge.spaceQuery}”.</p>
 	{:else}
-		<p class="summary">
-			{count(result.facts.length, "fact", "facts")} ·
-			{count(result.passages.length, "passage", "passages")} ·
-			{result.semantic ? "by meaning and keywords" : "by keywords"} · Esc clears
-		</p>
+		{#if result.facts.length > 0}
+			<h2 class="heading">
+				<Pin size={12} /> Facts <span>{result.facts.length}</span>
+			</h2>
+		{/if}
 		{#each result.facts as hit (hit.fact.id)}
 			<ResultCard
 				title={hit.fact.title}
@@ -46,9 +53,14 @@ let picked = $state<string | undefined>(undefined);
 				{#snippet meta()}
 					<MetaItem icon={Pin} text="Fact" first />
 				{/snippet}
-				<MarkedText marked={hit.body} />
+				<MarkedText marked={plainMarked(hit.body)} />
 			</ResultCard>
 		{/each}
+		{#if result.passages.length > 0}
+			<h2 class="heading">
+				<FileStack size={12} /> Passages <span>{result.passages.length}</span>
+			</h2>
+		{/if}
 		{#each result.passages as passage (passage.chunk)}
 			{@const Kind = kindIcon(passage.document.kind)}
 			{@const page = pageLabel(passage.pageFrom, passage.pageTo)}
@@ -89,7 +101,17 @@ let picked = $state<string | undefined>(undefined);
 	flex-direction: column;
 	gap: var(--spacing-2);
 }
-.summary,
+.heading {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-1_5);
+	margin: var(--spacing-2) 0 0;
+	color: var(--color-text-muted);
+	font-size: var(--text-2xs);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
 .hint {
 	margin: 0;
 	color: var(--color-text-muted);

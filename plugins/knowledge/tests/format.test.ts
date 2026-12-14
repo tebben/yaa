@@ -26,6 +26,8 @@ import {
 	segments,
 	selectionFilter,
 	shortDate,
+	shortTime,
+	sourceNote,
 	stageName,
 	stageStep,
 	startFilter,
@@ -368,7 +370,7 @@ describe("activity", () => {
 });
 
 describe("knowledgeLink", () => {
-	it("reads a link to a document, its original, a space or the facts", () => {
+	it("reads a link to a document, its original, a space, the facts or a search", () => {
 		expect(knowledgeLink("document/12")).toEqual({
 			kind: "document",
 			document: 12,
@@ -382,7 +384,33 @@ describe("knowledgeLink", () => {
 			space: "space:1",
 		});
 		expect(knowledgeLink("facts")).toEqual({ kind: "facts" });
+		expect(knowledgeLink("search/deploy%20rules")).toEqual({
+			kind: "search",
+			query: "deploy rules",
+		});
 		expect(knowledgeLink("document/x")).toBeUndefined();
 		expect(knowledgeLink("run/1")).toBeUndefined();
+	});
+});
+
+describe("shortTime", () => {
+	it("shows a time today as hours and minutes, else the day", () => {
+		const now = new Date(2026, 11, 14, 12, 0).getTime();
+		expect(shortTime(new Date(2026, 11, 14, 9, 5).getTime(), now)).toBe(
+			"09:05",
+		);
+		expect(shortTime(new Date(2026, 11, 13, 9, 5).getTime(), now)).toBe(
+			"Dec 13",
+		);
+	});
+});
+
+describe("sourceNote", () => {
+	it("says when a source last read, or that it has not", () => {
+		const now = new Date(2026, 11, 14, 12, 0).getTime();
+		expect(
+			sourceNote({ syncedAt: new Date(2026, 11, 14, 10, 42).getTime() }, now),
+		).toBe("last read 10:42");
+		expect(sourceNote({ syncedAt: null }, now)).toBe("not read yet");
 	});
 });

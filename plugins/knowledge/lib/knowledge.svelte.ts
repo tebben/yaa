@@ -711,7 +711,10 @@ export const createKnowledge = (section: SectionContext) => {
 		if (link === undefined) return;
 		if (link.kind === "facts") go({ kind: "facts" });
 		else if (link.kind === "space") api.openSpace(link.space);
-		else {
+		else if (link.kind === "search") {
+			go({ kind: "search" });
+			api.setQuery(link.query);
+		} else {
 			api.openDocument(link.document);
 			if (link.original) void api.openOriginal(link.document);
 		}

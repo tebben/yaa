@@ -1,6 +1,5 @@
 <script lang="ts">
 import BulkBar from "./BulkBar.svelte";
-import DocumentPreview from "./DocumentPreview.svelte";
 import DocumentTable from "./DocumentTable.svelte";
 import FilterBar from "./FilterBar.svelte";
 import KeysBar from "./KeysBar.svelte";
@@ -8,7 +7,7 @@ import type { Knowledge } from "./knowledge.svelte.ts";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
 // A space's documents: the filters, or what to do with those ticked, then
-// the list, with the one picked previewed beside it.
+// the list; the space shows the one picked beside it.
 let {
 	knowledge,
 	keys,
@@ -18,7 +17,7 @@ let {
 let scroller = $state<HTMLElement>();
 </script>
 
-<div class="documents" class:previewing={knowledge.preview !== undefined}>
+<div class="documents">
 	<div class="list">
 		{#if knowledge.selection.any}
 			<BulkBar {knowledge} {keys} {space} />
@@ -48,9 +47,6 @@ let scroller = $state<HTMLElement>();
 			]}
 		/>
 	</div>
-	{#if knowledge.preview !== undefined}
-		<DocumentPreview {knowledge} content={knowledge.preview} />
-	{/if}
 </div>
 
 <style>
@@ -59,9 +55,6 @@ let scroller = $state<HTMLElement>();
 	flex: 1;
 	grid-template-columns: minmax(0, 1fr);
 	min-height: 0;
-}
-.documents.previewing {
-	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }
 .list {
 	display: flex;

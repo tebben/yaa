@@ -63,6 +63,7 @@ const toggle = async (next: boolean) => {
 <Menu
 	icon={Plus}
 	text="Add"
+	look="button"
 	label={`Add to ${knowledge.spaceName(space)}`}
 	items={[
 		{ value: "files", label: "Files…", icon: FilePlus },
@@ -82,6 +83,7 @@ const toggle = async (next: boolean) => {
 				{
 					heading: "Follow",
 					items: follows,
+					layout: "dense",
 					value: "",
 					onselect: (value) => {
 						following = options.find((o) => `${o.kind}:${o.ref}` === value);

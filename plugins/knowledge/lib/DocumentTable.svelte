@@ -131,10 +131,14 @@ const press = (event: MouseEvent, document: KbDocument) => {
 .head {
 	font-size: var(--text-xs);
 }
-.ticked {
-	background: color-mix(in srgb, var(--color-selection) 60%, transparent);
+.row:not(.head) {
+	border-radius: var(--radius-control);
 }
-.focused {
+.row.ticked {
+	background: var(--color-selection);
+	color: var(--color-text-soft);
+}
+.row.focused {
 	outline: 1px solid var(--color-accent);
 	outline-offset: -1px;
 }

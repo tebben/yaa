@@ -10,16 +10,17 @@ import {
 	Search,
 } from "@lucide/svelte";
 import type { Space } from "@yaa/contracts/kb";
-import { IconButton } from "@yaa/ui";
+import { IconButton, Kbd } from "@yaa/ui";
 import { localNote } from "../format.ts";
 import DrawerRow from "./DrawerRow.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import NewSpace from "./NewSpace.svelte";
+import type { SectionKeys } from "./section-keys.svelte.ts";
 import { spaceIcon } from "./space-icon.ts";
 
-// The section's places, then the spaces: the user's own, with a button to
+// A field that searches every space, the section's places, then the spaces: the user's own, with a button to
 // make one, those of projects, and those of plugins and bots.
-let { knowledge }: { knowledge: Knowledge } = $props();
+let { knowledge, keys }: { knowledge: Knowledge; keys: SectionKeys } = $props();
 
 let making = $state(false);
 const own = $derived(knowledge.spaces.filter((s) => s.kind === "user"));
@@ -42,6 +43,11 @@ const { done, total } = $derived(knowledge.progress);
 {/snippet}
 
 <div class="head">Knowledge</div>
+<button type="button" class="everything" onclick={keys.searchAll}>
+	<Search size={14} />
+	<span class="hint">Search everything</span>
+	<Kbd keys={keys.keys("knowledge.searchAll")} />
+</button>
 <nav class="list" aria-label="Knowledge">
 	<DrawerRow
 		icon={Search}
@@ -60,6 +66,7 @@ const { done, total } = $derived(knowledge.progress);
 		icon={Inbox}
 		label="Inbox"
 		detail={knowledge.inboxCount > 0 ? String(knowledge.inboxCount) : undefined}
+		attention
 		selected={knowledge.isAt("inbox")}
 		onclick={() => knowledge.go({ kind: "inbox" })}
 	/>
@@ -145,6 +152,28 @@ const { done, total } = $derived(knowledge.progress);
 	height: var(--spacing-control);
 	margin-top: var(--spacing-2_5);
 	padding: 0 var(--spacing-1_5) 0 var(--spacing-3);
+}
+.everything {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--spacing-2);
+	height: var(--spacing-control);
+	margin: var(--spacing-2) var(--spacing-2) var(--spacing-1);
+	padding: 0 var(--spacing-1_5) 0 var(--spacing-2);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-control);
+	background: var(--color-raised);
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+}
+.everything:hover {
+	border-color: var(--color-focus);
+	color: var(--color-text-soft);
+}
+.hint {
+	flex: 1;
+	text-align: left;
 }
 .list {
 	display: flex;

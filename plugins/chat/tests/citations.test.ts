@@ -4,8 +4,12 @@ import {
 	appendEvents,
 	citedParts,
 	EMPTY_TRANSCRIPT,
+	recallBody,
 	recallLink,
+	recallSearchLink,
+	recallSummary,
 	recallText,
+	recallWhere,
 } from "../transcript.ts";
 
 const passage = {
@@ -72,6 +76,23 @@ describe("knowledge base recall in the chat", () => {
 		expect(recallLink(fact, false)).toBe("section/knowledge/facts");
 		expect(recallText(fact)).toBe(
 			"Deploy rule: Never deploy by hand. [fact:4]",
+		);
+	});
+
+	it("says where an item is from and what a card holds", () => {
+		expect(recallWhere(passage)).toBe("Company · page 3 · Releases");
+		expect(
+			recallWhere({ ...passage, headingPath: ["Handbook"], pageFrom: null }),
+		).toBe("Company");
+		expect(recallWhere(fact)).toBe("fact · Company");
+		expect(
+			recallSummary([fact, passage, { ...passage, spaceName: "Work" }]),
+		).toBe("1 fact · 2 passages from Company, Work");
+		expect(
+			recallBody({ ...fact, body: "Tag `v*`; needs **two** approvals." }),
+		).toBe("Tag v*; needs two approvals.");
+		expect(recallSearchLink("deploy rules")).toBe(
+			"section/knowledge/search/deploy%20rules",
 		);
 	});
 });

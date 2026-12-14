@@ -33,10 +33,10 @@ const name = $derived(
 	height: var(--spacing-4);
 	margin: 0 var(--spacing-0_5);
 	padding: 0 var(--spacing-1);
-	border: 1px solid var(--color-border-strong);
+	border: 1px solid transparent;
 	border-radius: var(--radius-chip);
-	background: var(--color-raised);
-	color: var(--color-text-soft);
+	background: var(--color-selection);
+	color: var(--color-accent);
 	font-size: var(--text-xs);
 	font-variant-numeric: tabular-nums;
 	line-height: 1;

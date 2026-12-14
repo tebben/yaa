@@ -61,6 +61,14 @@ export const shortDate = (at: number | null, now: number): string => {
 		: `${month} ${date.getFullYear()}`;
 };
 
+// A time today as hours and minutes, else its short date.
+export const shortTime = (at: number, now: number): string => {
+	const date = new Date(at);
+	return date.toDateString() === new Date(now).toDateString()
+		? `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
+		: shortDate(at, now);
+};
+
 export const pageLabel = (from: number | null, to: number | null): string =>
 	from === null
 		? ""
@@ -196,19 +204,14 @@ export const lastPart = (path: string): string =>
 		.split(/[/\\]/)
 		.at(-1) ?? path;
 
-// How a source keeps its space fed: once or in sync, what it gave and when
-// it last read.
+// When a source last read: the time today, else the day.
 export const sourceNote = (
-	source: Pick<KbSource, "mode" | "documents" | "syncedAt">,
+	source: Pick<KbSource, "syncedAt">,
 	now: number,
 ): string =>
-	[
-		source.mode === "watch" ? "Kept in sync" : "Read once",
-		count(source.documents, "document", "documents"),
-		...(source.syncedAt === null
-			? []
-			: [`read ${shortDate(source.syncedAt, now)}`]),
-	].join(" · ");
+	source.syncedAt === null
+		? "not read yet"
+		: `last read ${shortTime(source.syncedAt, now)}`;
 
 // What a plugin may do in a space, to follow "may" or "asks to".
 export const accessText = (rights: KbRights, space: string): string =>
@@ -353,6 +356,17 @@ export const stageName = (stage: string): string =>
 // The pipeline's stages in order, as @yaa/kb runs them
 // (docs/spec/16-knowledge-base.md, Pipeline).
 export const STAGES = ["extract", "ocr", "enrich", "chunk", "embed"] as const;
+
+// What each stage does, as Activity names it.
+const STAGE_WORDS: Readonly<Record<string, string>> = {
+	extract: "extract",
+	ocr: "read scans",
+	enrich: "describe",
+	chunk: "split",
+	embed: "embed",
+};
+
+export const stageWord = (stage: string): string => STAGE_WORDS[stage] ?? stage;
 
 // How far a stage is along the pipeline: those before it are done.
 export const stageStep = (stage: string): number =>
@@ -593,9 +607,10 @@ export const tagOriginName = (origin: TagOrigin): string =>
 
 // What a yaa link to the Knowledge section shows (docs/spec/16-knowledge-base.md,
 // Links): a document, opened with its original when the path ends in
-// `original`, a space, or the facts.
+// `original`, a space, the facts, or a search of every space.
 export type KnowledgeLink =
 	| { kind: "document"; document: number; original: boolean }
+	| { kind: "search"; query: string }
 	| { kind: "space"; space: string }
 	| { kind: "facts" };
 
@@ -604,6 +619,8 @@ export const knowledgeLink = (path: string): KnowledgeLink | undefined => {
 	if (kind === "facts") return { kind: "facts" };
 	if (id === undefined || id === "") return undefined;
 	if (kind === "space") return { kind: "space", space: decodeURIComponent(id) };
+	if (kind === "search")
+		return { kind: "search", query: decodeURIComponent(id) };
 	const document = Number(id);
 	if (kind !== "document" || !Number.isInteger(document)) return undefined;
 	return { kind: "document", document, original: extra === "original" };

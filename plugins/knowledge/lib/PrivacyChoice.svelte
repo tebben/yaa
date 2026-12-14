@@ -1,11 +1,12 @@
 <script lang="ts">
-import { Lock, Users } from "@lucide/svelte";
+import { Lock } from "@lucide/svelte";
 import type { SpacePrivacy } from "@yaa/contracts/kb";
 import type { Snippet } from "svelte";
 
 // Who reads a space: only the user, on this machine, or the user and the
 // readers they tick, which `readers` lists under that choice while it is
-// picked (docs/spec/16-knowledge-base.md, Spaces and grants).
+// picked (docs/spec/16-knowledge-base.md, Spaces and grants). Without
+// `readers`, as for a new space, the choices say the readers come later.
 let {
 	value,
 	name,
@@ -24,13 +25,19 @@ const choices = $derived([
 		value: "local" as const,
 		icon: Lock,
 		title: "Only you",
-		text: `Nothing in ${name} leaves this machine. Only local models read it.`,
+		text:
+			readers === undefined
+				? "Only local models read it. You can open it up later."
+				: "Nothing here leaves this machine. Only local models read it.",
 	},
 	{
 		value: "agents" as const,
-		icon: Users,
+		icon: undefined,
 		title: "You and the readers you tick",
-		text: "Their models may run in the cloud. Your own agent may then also read scans and describe documents here, if you pick it under Processing.",
+		text:
+			readers === undefined
+				? "Tick projects' agents, bots or yaa-kb apps next, in Settings."
+				: "Their models may run in the cloud. Your own agent may then also read scans and describe documents here, if you pick it under Processing.",
 	},
 ]);
 </script>
@@ -47,7 +54,12 @@ const choices = $derived([
 			>
 				<span class="dot" aria-hidden="true"></span>
 				<span class="text">
-					<span class="title"><choice.icon size={14} /> {choice.title}</span>
+					<span class="title"
+						>{#if choice.icon}
+							<choice.icon size={14} />
+						{/if}
+						{choice.title}</span
+					>
 					<span class="detail">{choice.text}</span>
 				</span>
 			</button>

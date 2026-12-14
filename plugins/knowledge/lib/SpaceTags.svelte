@@ -3,7 +3,7 @@ import { Info } from "@lucide/svelte";
 import type { Space } from "@yaa/contracts/kb";
 import { Button, Checkbox, Switch, TextField } from "@yaa/ui";
 import { SvelteSet } from "svelte/reactivity";
-import { parseTags } from "../format.ts";
+import { count, parseTags } from "../format.ts";
 import { leaveOnEnter } from "./document-fields.svelte.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import SettingsBlock from "./SettingsBlock.svelte";
@@ -162,7 +162,7 @@ const focus = (element: HTMLInputElement) => {
 						}}
 					/>
 					<span class="grow">{tag}</span>
-					<span class="n">{documents} docs</span>
+					<span class="n">{count(documents, "doc", "docs")}</span>
 				</label>
 			{/each}
 		</div>

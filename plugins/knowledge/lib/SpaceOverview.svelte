@@ -19,7 +19,11 @@ const TAGS = 16;
 	<SpaceStats {knowledge} {space} />
 	<div class="columns">
 		<div class="column">
-			<SettingsBlock title="Sources">
+			<SettingsBlock
+				title="Sources"
+				count={knowledge.sources.filter((source) => source.space === space.id)
+					.length}
+			>
 				{#snippet actions()}
 					<button
 						type="button"
@@ -31,7 +35,7 @@ const TAGS = 16;
 				{/snippet}
 				<SpaceSources {knowledge} space={space.id} compact />
 			</SettingsBlock>
-			<SettingsBlock title="Tags">
+			<SettingsBlock title="Tags" count={knowledge.facets.tags.length}>
 				{#snippet actions()}
 					{#if knowledge.suggestions.length > 0}
 						<button
@@ -88,7 +92,7 @@ const TAGS = 16;
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-4);
-	max-width: var(--spacing-reading);
+	max-width: var(--spacing-finder-width);
 	margin: 0 auto;
 }
 .columns {

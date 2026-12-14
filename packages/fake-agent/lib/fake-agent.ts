@@ -25,6 +25,7 @@ import {
 	issuesTurn,
 } from "../turns/issues.ts";
 import { markdownTurn } from "../turns/markdown.ts";
+import { recallTurn } from "../turns/recall.ts";
 import { replyTurn } from "../turns/reply.ts";
 import {
 	rereviewTurn,
@@ -84,6 +85,7 @@ const scripts: readonly TurnScript[] = [
 	issueDecidedTurn,
 	issueFormDraftTurn,
 	workflowTurn,
+	recallTurn,
 ];
 
 const promptText = (prompt: PromptRequest["prompt"]) => {
@@ -203,7 +205,8 @@ export const createFakeAgent = ({
 		return place;
 	};
 
-	// Calls each tool, shown as a tool call that ends with its answer.
+	// Calls each tool, shown as a tool call that ends with its answer; the
+	// answers' text.
 	const callTools = async (
 		client: AgentContext,
 		sessionId: string,
@@ -215,6 +218,7 @@ export const createFakeAgent = ({
 			throw RequestError.internalError(undefined, "No yaa tools were given");
 		}
 		place.tools ??= connectMcp(server);
+		const answers: string[] = [];
 		for (const { name, args } of calls) {
 			const toolCallId = randomUUID();
 			await client.notify("session/update", {
@@ -240,7 +244,9 @@ export const createFakeAgent = ({
 					],
 				},
 			});
+			answers.push(answer.text);
 		}
+		return answers;
 	};
 
 	const play = async (
@@ -251,12 +257,23 @@ export const createFakeAgent = ({
 		{
 			prompt = "",
 			scale = delayScale,
-		}: { prompt?: string; scale?: number } = {},
+			answers = [],
+		}: { prompt?: string; scale?: number; answers?: string[] } = {},
 	) => {
 		await wait(step.after * scale, signal);
 		if ("tools" in step) {
 			const context: TurnContext = { prompt, cwd: placeOf(sessionId).cwd };
-			await callTools(client, sessionId, step.tools(context));
+			answers.push(
+				...(await callTools(client, sessionId, step.tools(context))),
+			);
+		} else if ("reply" in step) {
+			await client.notify("session/update", {
+				sessionId,
+				update: {
+					sessionUpdate: "agent_message_chunk",
+					content: { type: "text", text: step.reply(answers) },
+				},
+			});
 		} else if ("claude" in step) {
 			await client.notify("_claude/sdkMessage", {
 				sessionId,
@@ -321,11 +338,14 @@ export const createFakeAgent = ({
 			if (turns.get(sessionId) === turn) turns.delete(sessionId);
 		};
 		let goesOn = false;
+		// What the turn's tool calls answered, for the steps after them.
+		const answers: string[] = [];
 		try {
 			for (const step of script.steps) {
 				await play(client, sessionId, step, turn.signal, {
 					prompt: text,
 					scale: script.paced === true ? 1 : delayScale,
+					answers,
 				});
 			}
 			if (script.later !== undefined) {

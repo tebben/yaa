@@ -14,7 +14,7 @@ import {
 } from "../format.ts";
 import type { Knowledge, SourceOption } from "./knowledge.svelte.ts";
 import Sheet from "./Sheet.svelte";
-import { sourceIcon } from "./source-icon.ts";
+import { itemIcon, sourceIcon } from "./source-icon.ts";
 
 // Follows a project's issues or change requests, or a plugin's source, in a
 // space, or changes what a followed one reads: which states, how far back,
@@ -154,7 +154,7 @@ const spaceName = $derived(knowledge.spaceName(space));
 					Everything it gives, one document each. It cannot tell how many ahead.
 				</p>
 			{:else}
-				<p>
+				<p class="headline">
 					<strong
 						>{count(preview.count, noun.replace(/s$/, ""), noun)} now</strong
 					>
@@ -163,8 +163,9 @@ const spaceName = $derived(knowledge.spaceName(space));
 				{#if preview.sample.length > 0}
 					<ul class="sample">
 						{#each preview.sample as item (item.title)}
+							{@const mark = itemIcon(kind, item.state)}
 							<li>
-								<Icon size={14} />
+								<mark.icon size={14} color={mark.tone} />
 								<span class="title">{item.title}</span>
 								<span class="muted"
 									>{[item.state, shortDate(item.changedAt, Date.now())]
@@ -205,14 +206,20 @@ const spaceName = $derived(knowledge.spaceName(space));
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-3);
+	padding-bottom: var(--spacing-3);
+	border-bottom: 1px solid var(--color-border);
 	font-size: var(--text-sm);
+}
+.line:last-child {
+	padding-bottom: 0;
+	border-bottom: none;
 }
 .line.top {
 	align-items: flex-start;
 }
 .label {
 	flex: none;
-	width: var(--spacing-short-field);
+	width: var(--spacing-sheet-label);
 	color: var(--color-text-soft);
 }
 .states {
@@ -248,6 +255,10 @@ const spaceName = $derived(knowledge.spaceName(space));
 }
 .adds p {
 	margin: 0;
+}
+.headline strong {
+	font-size: var(--text-base);
+	font-weight: var(--font-weight-semibold);
 }
 .muted {
 	color: var(--color-text-muted);

@@ -4,7 +4,6 @@ import {
 	Calendar,
 	ExternalLink,
 	RotateCcw,
-	Tag,
 	User,
 	X,
 } from "@lucide/svelte";
@@ -15,6 +14,7 @@ import Blocks from "./Blocks.svelte";
 import DocumentHistory from "./DocumentHistory.svelte";
 import DocumentOrigin from "./DocumentOrigin.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
+import PreviewFacts from "./PreviewFacts.svelte";
 
 // The document picked in a space's list, beside it: a preview of its first
 // page or its text, its details, or its history; to open it, open its
@@ -87,12 +87,6 @@ const status = $derived(
 					{shortDate(document.date, Date.now())}</span
 				>
 			{/if}
-			{#if document.tags.length > 0}
-				<span
-					><Tag size={12} />
-					{document.tags.map((tag) => tag.name).join(", ")}</span
-				>
-			{/if}
 		</p>
 		{#if link !== undefined}
 			<button
@@ -104,9 +98,7 @@ const status = $derived(
 			</button>
 		{/if}
 		{#if tab === "Preview"}
-			{#if document.summary !== null}
-				<p class="summary">{document.summary}</p>
-			{/if}
+			<PreviewFacts {document} />
 			{#if paged}
 				{#if page !== undefined}
 					<img class="page" src={page} alt={`Page 1 of ${document.title}`}>
@@ -215,11 +207,6 @@ h2 {
 .link:hover {
 	color: var(--color-text);
 	text-decoration: underline;
-}
-.summary {
-	margin: 0;
-	color: var(--color-text);
-	font-size: var(--text-sm);
 }
 .page {
 	max-width: 100%;

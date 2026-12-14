@@ -28,7 +28,10 @@ let { knowledge, space }: { knowledge: Knowledge; space: Space } = $props();
 <style>
 .settings {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(var(--spacing-switcher), 1fr));
+	grid-template-columns: repeat(
+			auto-fit,
+			minmax(var(--spacing-workflow-side), 1fr)
+		);
 	gap: var(--spacing-4);
 }
 .column {

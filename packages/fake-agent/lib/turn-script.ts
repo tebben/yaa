@@ -16,7 +16,8 @@ export type ToolCall = { name: string; args: Record<string, unknown> };
 
 // One step of a scripted turn, played `after` milliseconds after the one
 // before it: a session update, a permission request or a question the turn
-// waits on, or a failure that ends the turn with an error.
+// waits on, tool calls and a message made from their answers, or a failure
+// that ends the turn with an error.
 export type TurnStep = { after: number } & (
 	| { update: SessionUpdate }
 	| { permission: { toolCall: ToolCallUpdate; options: PermissionOption[] } }
@@ -26,6 +27,8 @@ export type TurnStep = { after: number } & (
 	| { claude: Record<string, unknown> }
 	// Calls of yaa's tools, one after the other, each shown as a tool call.
 	| { tools: (context: TurnContext) => ToolCall[] }
+	// A message made from what the turn's tool calls answered so far.
+	| { reply: (answers: readonly string[]) => string }
 );
 
 // A turn the fake agent replays. Its name is the slash command that plays

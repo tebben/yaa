@@ -125,10 +125,11 @@ export const registerSectionKeys = (
 		knowledge.go({ kind: "search" });
 		queueMicrotask(() => searchField?.focus());
 	});
-	commands.register("knowledge.searchAll", () => {
+	const searchAll = () => {
 		knowledge.go({ kind: "search" });
 		queueMicrotask(() => searchField?.focus());
-	});
+	};
+	commands.register("knowledge.searchAll", searchAll);
 	commands.register("knowledge.newFact", () => {
 		knowledge.go({ kind: "facts" });
 		knowledge.edit("new");
@@ -296,6 +297,8 @@ export const registerSectionKeys = (
 					menuTarget = undefined;
 				},
 			}),
+		// Search every space, as the drawer's field does.
+		searchAll,
 		// The first binding of a command, as key caps; none when unbound.
 		keys: (command: string): string[] => {
 			const [key] = commands.keysFor(command);
