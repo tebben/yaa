@@ -281,13 +281,11 @@ export const createSettings = ({
 
 	const basePages = corePages(coreSettingsSections, coreSettings);
 	let plugins = $state<readonly SettingsPage[]>([]);
-	// The scope's project has a page of what only a project chooses.
+	// Every project has a page of what only a project chooses.
 	const pages = $derived<readonly SettingsPage[]>([
 		...basePages,
 		...plugins,
-		...(scope !== "app" && scopePlace.project !== undefined
-			? projectPages([scopePlace.project])
-			: []),
+		...projectPages(projects()),
 	]);
 	const agents = createAgents({
 		client,
@@ -420,10 +418,17 @@ export const createSettings = ({
 			query = text;
 		},
 		iconOf,
+		// Shows a page; a project's page moves the scope to its project, so
+		// the scope tray and the strip name the project the page saves for.
 		show(id?: string) {
 			if (id !== undefined && id !== pageId) {
 				pageId = id;
 				selected = undefined;
+			}
+			const project = pages.find((page) => page.id === id)?.project;
+			if (project !== undefined) {
+				scope = "project";
+				picked = { project };
 			}
 			query = "";
 		},

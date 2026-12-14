@@ -5,8 +5,8 @@ import type { SettingsController } from "./settings.svelte.ts";
 import { pageAppOnly, type SettingsPage } from "./settings-pages.ts";
 
 // The left menu while the settings section is active: the search field and
-// the pages: core's, the plugins' and, at a project's or worktree's scope,
-// the project's own. At those scopes a page only the app sets is dimmed.
+// the pages: core's, the plugins' and each project's own. At a project's or
+// worktree's scope a page only the app sets is dimmed.
 let { settings }: { settings: SettingsController } = $props();
 
 const app = $derived(
@@ -39,20 +39,15 @@ const row =
 		{@render list("Plugins", plugins)}
 	{/if}
 	{#if projects.length > 0}
-		{@render list("Project", projects, settings.scopePlace.project?.name)}
+		{@render list("Projects", projects)}
 	{/if}
 </div>
 
-{#snippet list(title: string, pages: readonly SettingsPage[], name?: string)}
+{#snippet list(title: string, pages: readonly SettingsPage[])}
 	<h2
 		class="mt-2.5 flex items-baseline gap-1.5 px-3 pb-1 text-2xs font-semibold tracking-wider text-text-muted uppercase"
 	>
 		{title}
-		{#if name !== undefined}
-			<span class="truncate font-mono font-normal tracking-normal normal-case"
-				>{name}</span
-			>
-		{/if}
 	</h2>
 	<ul>
 		{#each pages as page (page.id)}
