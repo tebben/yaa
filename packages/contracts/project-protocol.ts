@@ -4,10 +4,13 @@ import { issueRef } from "./issue-tracker.ts";
 import { permissionMode } from "./permission-modes.ts";
 import {
 	addProjectResult,
+	adoptWorktreeResult,
 	branchStatus,
 	createWorktreeResult,
 	deleteCheck,
+	foundWorktree,
 	project,
+	refWorktreeResult,
 } from "./projects.ts";
 import { runLabel, stateDetail, worktreeState } from "./worktree-state.ts";
 
@@ -28,7 +31,9 @@ export const projectRequests = {
 		result: z.object({ projects: z.array(project) }),
 	},
 	// Adds the repository holding the folder, by its main checkout. A
-	// leading ~ is the home folder.
+	// leading ~ is the home folder. A folder in another checkout of the
+	// repository lists that checkout as a worktree too, and one of a project
+	// in the list adds only that.
 	"projects.add": {
 		params: z.object({ path: z.string() }),
 		result: addProjectResult,
@@ -99,15 +104,29 @@ export const projectRequests = {
 		}),
 		result: createWorktreeResult,
 	},
-	// Fetches `ref` of origin, such as `pull/12/head`, into a new local
-	// branch and creates a worktree on it.
-	"worktrees.createFromRef": {
+	// The worktree of a change request's branch whose head is `ref` of
+	// origin, such as `pull/12/head`: the one git has the branch checked out
+	// in, listed if yaa did not yet, or a new one with the branch fetched or
+	// fast-forwarded. Never a detached checkout.
+	"worktrees.forRef": {
 		params: z.object({
 			project: z.string(),
 			branch: z.string().min(1),
 			ref: z.string().min(1),
 		}),
-		result: createWorktreeResult,
+		result: refWorktreeResult,
+	},
+	// The checkouts git has of the project that yaa does not list.
+	"worktrees.found": {
+		params: z.object({ project: z.string() }),
+		result: z.object({ worktrees: z.array(foundWorktree) }),
+	},
+	// Lists the checkout holding the folder, made outside yaa, as a worktree
+	// of its project; a listed one is given back. A leading ~ is the home
+	// folder.
+	"worktrees.adopt": {
+		params: z.object({ path: z.string() }),
+		result: adoptWorktreeResult,
 	},
 	"worktrees.status": {
 		params: z.object({ id: z.string() }),

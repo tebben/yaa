@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { localBranch } from "@yaa/contracts/change-requests";
 import type { Project } from "@yaa/contracts/projects";
 import {
 	type AgentChoice,
@@ -258,13 +259,15 @@ export const createStepRunners = (
 		});
 		if (request === null)
 			throw new Error(`There is no change request ${number}`);
-		const created = await ports.createWorktreeFromRef({
+		// The worktree the branch is checked out in already, if any: the run
+		// did not make it, so it does not push there without asking.
+		const found = await ports.worktreeForRef({
 			project: context.project.id,
-			branch: request.sourceBranch,
+			branch: localBranch(request),
 			ref: request.fetchRef,
 		});
-		if ("problem" in created) throw new Error(created.problem);
-		return settled(context, created.worktree, true);
+		if ("problem" in found) throw new Error(found.problem);
+		return settled(context, found.worktree, found.how === "created");
 	};
 
 	// A run nobody started by hand never lets an agent ask for nothing.

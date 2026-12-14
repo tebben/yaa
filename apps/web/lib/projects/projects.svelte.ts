@@ -390,7 +390,8 @@ export const createProjects = ({
 			client.request("projects.remove", { id }).catch(fail);
 		},
 		// Asks for a folder with the system's picker and adds its repository,
-		// selecting the overview; the footer says why one cannot be added.
+		// selecting the overview, or the worktree the folder is in when it is
+		// not the main checkout; the footer says why one cannot be added.
 		add() {
 			client
 				.request("dialog.pickFolder", {})
@@ -405,7 +406,12 @@ export const createProjects = ({
 							return;
 						}
 						clear("project.add");
-						go({ project: result.project.id });
+						go({
+							project: result.project.id,
+							...(result.worktree === undefined
+								? {}
+								: { worktree: result.worktree.id }),
+						});
 					},
 					(reason: unknown) =>
 						report(`Projects: ${errorMessage(reason)}`, "project.add"),

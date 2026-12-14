@@ -83,6 +83,18 @@ const addToDatabase = async (
 			made.push({ scenario, worktree: result.worktree });
 		}
 		await pushTeammate(repository);
+		// A checkout made outside yaa, on request 11's branch: Add existing
+		// worktree lists it, and opening the request adds it.
+		await git.shared(repository.project, [
+			"worktree",
+			"add",
+			"--quiet",
+			"--track",
+			"-b",
+			"feature/ideas",
+			join(root, "outside", "feature-ideas"),
+			"origin/feature/ideas",
+		]);
 		const usage = createUsageStore(db);
 		const now = Date.now();
 		const main = added.project.worktrees[0];

@@ -23,7 +23,18 @@ export const createProjectRequests = ({
 	generate,
 }: Options): Pick<Handlers<CoreProtocol>, keyof typeof projectRequests> => ({
 	"projects.list": () => ({ projects: projects.list() }),
-	"projects.add": ({ path }) => projects.add(path),
+	// A folder in a checkout made outside yaa lists that checkout too, and
+	// for a project in the list only that.
+	"projects.add": async ({ path }) => {
+		const added = await projects.add(path);
+		const adopted = await worktrees.adopt(path);
+		if (adopted === undefined) return added;
+		if ("problem" in adopted) return adopted;
+		const project = projects.list().find(({ id }) => id === adopted.project);
+		return project === undefined
+			? added
+			: { project, worktree: adopted.worktree };
+	},
 	"projects.sshHosts": async () => ({ hosts: await projects.sshHosts() }),
 	"projects.addSsh": ({ host, path }) => projects.addSsh(host, path),
 	"projects.reconnect": ({ id }) => projects.reconnect(id),
@@ -43,7 +54,14 @@ export const createProjectRequests = ({
 		name: await generate.worktreeName(project, issue, hint),
 	}),
 	"worktrees.create": (params) => worktrees.create(params),
-	"worktrees.createFromRef": (params) => worktrees.createFromRef(params),
+	"worktrees.forRef": (params) => worktrees.forRef(params),
+	"worktrees.found": async ({ project }) => ({
+		worktrees: await worktrees.found(project),
+	}),
+	"worktrees.adopt": async ({ path }) =>
+		(await worktrees.adopt(path)) ?? {
+			problem: `${path} is in no worktree of a project in the list`,
+		},
 	"worktrees.status": ({ id }) => worktrees.status(id),
 	"worktrees.archive": async ({ id }) => {
 		await worktrees.archive(id);

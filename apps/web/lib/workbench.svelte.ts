@@ -233,8 +233,8 @@ export const createWorkbench = (core: CoreConnection) => {
 		},
 		archiveOrDeleteWorktree: (project, worktree) =>
 			worktrees.end.ask(project, worktree),
-		createWorktreeFromRef: (project, branch, ref, command) =>
-			worktrees.createFromRef(project, branch, ref, (worktree) =>
+		openWorktreeForRef: (project, branch, ref, command) =>
+			worktrees.forRef(project, branch, ref, (worktree) =>
 				runIn(project, worktree, command),
 			),
 		createWorktreeFromIssue: (project, issue) =>
@@ -976,17 +976,20 @@ export const createWorkbench = (core: CoreConnection) => {
 					action: { label: "Undo", command: "view.restore" },
 				};
 			}
-			return archived === undefined
-				? updates.notice
-				: {
-						text: `Archived ${archived}`,
-						action: { label: "Undo", command: "worktree.undoArchive" },
-					};
+			if (archived !== undefined) {
+				return {
+					text: `Archived ${archived}`,
+					action: { label: "Undo", command: "worktree.undoArchive" },
+				};
+			}
+			const found = worktrees.notice;
+			return found === undefined ? updates.notice : { text: found };
 		},
 		// The footer's Undo waits while the pointer or focus is on it.
 		holdNotice(held: boolean) {
 			views.holdUndo(held);
 			worktrees.end.holdUndo(held);
+			worktrees.holdNotice(held);
 		},
 		get dock() {
 			return dock();

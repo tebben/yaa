@@ -30,7 +30,7 @@ type ProjectPanelContextOptions = Omit<
 		listener: (snapshot: ProjectSnapshot) => void,
 	): Disposable;
 	openWorktree(worktree: string, command?: string): void;
-	createWorktreeFromRef(branch: string, ref: string, command?: string): void;
+	openWorktreeForRef(branch: string, ref: string, command?: string): void;
 	createWorktreeFromIssue(issue: IssueSummary): void;
 	chooseConnectors(): void;
 	newIssue: NewIssueHost;
@@ -46,7 +46,7 @@ export const createProjectPanelContext = ({
 	project,
 	watchProject,
 	openWorktree,
-	createWorktreeFromRef,
+	openWorktreeForRef,
 	createWorktreeFromIssue,
 	chooseConnectors,
 	newIssue,
@@ -100,7 +100,7 @@ export const createProjectPanelContext = ({
 			id: project.id,
 			watch: (listener) => track(watchProject(project.id, listener)),
 			openWorktree,
-			createWorktreeFromRef,
+			openWorktreeForRef,
 			createWorktreeFromIssue,
 			chooseConnectors,
 		},

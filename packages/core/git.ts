@@ -13,6 +13,9 @@ export {
 export { parseLog } from "./lib/git/parse-log.ts";
 export { parseStashes } from "./lib/git/parse-stashes.ts";
 export { parseStatus } from "./lib/git/parse-status.ts";
-export { mainWorktree } from "./lib/git/parse-worktree-list.ts";
+export {
+	type GitWorktree,
+	parseWorktreeList,
+} from "./lib/git/parse-worktree-list.ts";
 export type { RunGit } from "./lib/git/run-git.ts";
 export { outputTail } from "./lib/git/run-network-git.ts";

@@ -5,15 +5,19 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { IssueRef } from "@yaa/contracts/issue-tracker";
 import type { PermissionMode } from "@yaa/contracts/permission-modes";
 import type {
+	AdoptWorktreeResult,
 	BranchStatus,
 	CreateWorktreeResult,
 	DeleteCheck,
+	FoundWorktree,
+	RefWorktreeResult,
 	Worktree,
 	WorktreeRequest,
 } from "@yaa/contracts/projects";
 import type { CoreSettings } from "@yaa/contracts/settings";
 import { branchName } from "@yaa/contracts/worktree-name";
 import type { GitService } from "../git/git-service.ts";
+import type { GitWorktree } from "../git/parse-worktree-list.ts";
 import type { MachineFiles } from "../machine/machine.ts";
 import type { StepsRunner } from "../steps/worktree-steps.ts";
 import { createRemovedStore } from "../storage/removed-store.ts";
@@ -21,6 +25,7 @@ import {
 	expandHome,
 	type ProjectRow,
 	projectRow,
+	toWorktree,
 	WORKTREE_COLUMNS,
 	type WorktreeRow,
 	worktreeRow,
@@ -38,13 +43,29 @@ export type Worktrees = {
 		base: string;
 		issue?: IssueRef | undefined;
 	}): Promise<CreateWorktreeResult>;
-	// Fetches `ref` of origin into a new local branch and checks it out in a
-	// worktree, as for a change request, a fork's included.
-	createFromRef(params: {
+	// The worktree of a change request's branch, a fork's included, whose
+	// head is `ref` of origin. Where git has the branch checked out already,
+	// that worktree, adopted when yaa does not list it; otherwise a new one,
+	// with the branch fetched from `ref` or fast-forwarded to it. Never
+	// detached: a local branch the request's head would move back is kept as
+	// it is, and `note` says so, as it does for a checked out branch that is
+	// not at the request's head.
+	forRef(params: {
 		project: string;
 		branch: string;
 		ref: string;
-	}): Promise<CreateWorktreeResult>;
+	}): Promise<RefWorktreeResult>;
+	// The checkouts git has of the project that yaa does not list, wherever
+	// their folders are.
+	found(project: string): Promise<FoundWorktree[]>;
+	// Lists the checkout holding `path`, made outside yaa, as a worktree of
+	// its project, without running setup steps; one listed already is given
+	// back. Undefined when `path` is in no checkout of a listed project other
+	// than its main one.
+	adopt(path: string): Promise<AdoptWorktreeResult | undefined>;
+	// Reads the branch checked out in the worktree again, after git's view
+	// of it changed.
+	refreshBranch(id: string): Promise<void>;
 	// The worktree's folder.
 	folder(id: string): string;
 	status(id: string): Promise<BranchStatus>;
@@ -81,6 +102,9 @@ type WorktreesOptions = {
 		| "unpushed"
 		| "upstream"
 		| "commitOf"
+		| "mainCheckout"
+		| "worktrees"
+		| "currentBranch"
 	>;
 	// The settings in use at the project.
 	settings(project: string): Pick<CoreSettings, "worktree.directory">;
@@ -97,6 +121,17 @@ type WorktreesOptions = {
 	claim(dir: string, of: string): () => void;
 	newId?: () => string;
 	now?: () => number;
+};
+
+// Folders as git and the system's picker give them, compared alike.
+const samePath = (path: string) =>
+	path.replaceAll("\\", "/").replace(/\/+$/, "");
+
+// Whether `folder` is `path` or holds it.
+const holds = (folder: string, path: string) => {
+	const outer = samePath(folder);
+	const inner = samePath(path);
+	return inner === outer || inner.startsWith(`${outer}/`);
 };
 
 // The lowest index from 1 up that none of `taken` holds.
@@ -130,8 +165,18 @@ export const createWorktrees = ({
 	const selectWorktree = db.prepare(
 		`SELECT ${WORKTREE_COLUMNS} FROM worktrees WHERE id = ?`,
 	);
+	const selectProjectAt = db.prepare(
+		"SELECT id, path, name, default_branch, ssh_host FROM projects WHERE path = ?",
+	);
+	const selectListed = db.prepare(
+		`SELECT ${WORKTREE_COLUMNS} FROM worktrees WHERE project_id = ?`,
+	);
 	const selectIndexes = db.prepare(
 		"SELECT idx FROM worktrees WHERE project_id = ?",
+	);
+	// Written only when git has another branch there.
+	const setBranch = db.prepare(
+		"UPDATE worktrees SET branch = ? WHERE id = ? AND branch IS NOT ?",
 	);
 	const insert = db.prepare(
 		"INSERT INTO worktrees (id, project_id, branch, path, idx, created_at, issue) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -249,6 +294,92 @@ export const createWorktrees = ({
 		freeIndex(
 			new Set(selectIndexes.all(projectId).map((raw) => Number(raw["idx"]))),
 		);
+	const listed = (projectId: string) =>
+		selectListed.all(projectId).map((raw) => worktreeRow.parse(raw));
+	const listedAt = (projectId: string, path: string) =>
+		listed(projectId).find((one) => samePath(one.path) === samePath(path));
+	// Keeps each listed worktree's branch as git has it: a branch switched
+	// outside yaa shows, and a request finds the worktree its branch is in. A
+	// detached checkout, as in a rebase, keeps the branch it had.
+	const syncBranches = (repo: ProjectRow, entries: readonly GitWorktree[]) => {
+		let any = false;
+		for (const one of listed(repo.id)) {
+			const branch = entries.find(
+				(entry) => samePath(entry.path) === samePath(one.path),
+			)?.branch;
+			if (branch === undefined || branch === null) continue;
+			any = Number(setBranch.run(branch, one.id, branch).changes) > 0 || any;
+		}
+		if (any) changed();
+	};
+	// Lists a worktree on the list with the next free index.
+	const record = (
+		repo: ProjectRow,
+		branch: string,
+		path: string,
+		issue?: IssueRef,
+	): Worktree => {
+		const added: Worktree = {
+			id: newId(),
+			branch,
+			path,
+			index: nextIndex(repo.id),
+			archived: false,
+			...(issue === undefined ? {} : { issue }),
+		};
+		insert.run(
+			added.id,
+			repo.id,
+			added.branch,
+			path,
+			added.index,
+			now(),
+			issue === undefined ? null : JSON.stringify(issue),
+		);
+		changed();
+		return added;
+	};
+	// Lists a checkout git has and yaa does not. Its setup ran outside yaa,
+	// so no step runs, and it was not created, so nothing that waits for a
+	// new worktree starts.
+	const adoptEntry = (
+		repo: ProjectRow,
+		entry: GitWorktree,
+	): CreateWorktreeResult => {
+		const known = listedAt(repo.id, entry.path);
+		if (known !== undefined) return { worktree: toWorktree(known) };
+		if (entry.prunable) {
+			return {
+				problem: `${entry.path} is gone: git lists it until it is pruned`,
+			};
+		}
+		if (entry.branch === null) {
+			return {
+				problem: `${entry.path} is on no branch: check out a branch there, then add it`,
+			};
+		}
+		return { worktree: record(repo, entry.branch, entry.path) };
+	};
+	// Whether the branch is where the request's head is, said when it is not.
+	const compare = async (
+		repo: ProjectRow,
+		branch: string,
+		ref: string,
+		path: string,
+	): Promise<string | undefined> => {
+		try {
+			await git.remote(repo.path, ["fetch", "--quiet", "origin", ref]);
+		} catch (error) {
+			return `Could not fetch the request to compare ${branch} with it: ${errorMessage(error)}`;
+		}
+		const [head, tip] = await Promise.all([
+			git.commitOf(repo.path, "FETCH_HEAD"),
+			git.commitOf(repo.path, `refs/heads/${branch}`),
+		]);
+		return head === tip
+			? undefined
+			: `${branch} in ${path} is not at the request's head: pull or push there to line them up`;
+	};
 
 	// The worktree's branch, and what `git worktree add` gets before and
 	// after the path.
@@ -316,25 +447,8 @@ export const createWorktrees = ({
 			release();
 			return { problem: errorMessage(error) };
 		}
-		const added: Worktree = {
-			id: newId(),
-			branch: planned.branch,
-			path,
-			index: nextIndex(repo.id),
-			archived: false,
-			...(issue === undefined ? {} : { issue }),
-		};
-		insert.run(
-			added.id,
-			repo.id,
-			added.branch,
-			path,
-			added.index,
-			now(),
-			issue === undefined ? null : JSON.stringify(issue),
-		);
+		const added = record(repo, planned.branch, path, issue);
 		release();
-		changed();
 		// Setup may take long: the worktree is usable meanwhile, and the
 		// runner records how it went.
 		steps.setup({
@@ -363,52 +477,95 @@ export const createWorktrees = ({
 			if ("problem" in planned) return planned;
 			return add(repo, planned, issue);
 		},
-		async createFromRef({ project: projectId, branch, ref }) {
+		async forRef({ project: projectId, branch, ref }) {
 			const repo = project(projectId);
 			try {
-				const existsLocally = (await git.branches(repo.path)).local.includes(
-					branch,
+				const entries = await git.worktrees(repo.path);
+				syncBranches(repo, entries);
+				const holder = entries.find(
+					(entry) => entry.branch === branch && !entry.prunable,
 				);
-				if (existsLocally) {
-					// Fast-forward an existing local branch to the request's ref when
-					// possible; if it has local commits, diverged, or is checked out
-					// elsewhere, keep it as-is.
-					await git
-						.remote(repo.path, [
-							"fetch",
-							"--quiet",
-							"origin",
-							`${ref}:refs/heads/${branch}`,
-						])
-						.catch(() => undefined);
-				} else {
+				if (holder !== undefined) {
+					const known = listedAt(repo.id, holder.path);
+					const held =
+						known === undefined
+							? adoptEntry(repo, holder)
+							: { worktree: toWorktree(known) };
+					if ("problem" in held) return held;
+					const note = await compare(repo, branch, ref, holder.path);
+					return {
+						worktree: held.worktree,
+						how: known === undefined ? "adopted" : "listed",
+						...(note === undefined ? {} : { note }),
+					};
+				}
+				const local = (await git.branches(repo.path)).local.includes(branch);
+				let note: string | undefined;
+				try {
+					// Without a +, git only fast-forwards a branch that is there.
 					await git.remote(repo.path, [
 						"fetch",
 						"--quiet",
 						"origin",
 						`${ref}:refs/heads/${branch}`,
 					]);
+				} catch (error) {
+					if (!local) throw error;
+					// Fetching the ref alone tells a failed fetch from a branch
+					// that the request's head would move back.
+					await git.remote(repo.path, ["fetch", "--quiet", "origin", ref]);
+					note = `${branch} here has commits the request lacks, or the request was force-pushed, so it is kept as it is`;
 				}
+				const created = await add(repo, {
+					branch,
+					options: [],
+					start: branch,
+				});
+				if ("problem" in created) return created;
+				return {
+					worktree: created.worktree,
+					how: "created",
+					...(note === undefined ? {} : { note }),
+				};
 			} catch (error) {
 				return { problem: errorMessage(error) };
 			}
-			const result = await add(repo, { branch, options: [], start: branch });
-			if (
-				"problem" in result &&
-				/already (?:used by worktree|checked out)/i.test(result.problem)
-			) {
-				try {
-					await git.remote(repo.path, ["fetch", "--quiet", "origin", ref]);
-				} catch (error) {
-					return { problem: errorMessage(error) };
-				}
-				return add(repo, {
-					branch,
-					options: ["--detach"],
-					start: "FETCH_HEAD",
-				});
+		},
+		async found(projectId) {
+			const repo = project(projectId);
+			const entries = await git.worktrees(repo.path);
+			syncBranches(repo, entries);
+			const known = listed(repo.id).map(({ path }) => samePath(path));
+			return entries
+				.filter(
+					({ path, bare, prunable }) =>
+						!bare && !prunable && !known.includes(samePath(path)),
+				)
+				.map(({ path, branch }) => ({ path, branch }));
+		},
+		async adopt(given) {
+			const path = expandHome(given.trim(), machineAt(given).home);
+			const main = await git.mainCheckout(path).catch(() => undefined);
+			const found = main === undefined ? undefined : selectProjectAt.get(main);
+			if (found === undefined) return undefined;
+			const repo = projectRow.parse(found);
+			const entries = await git.worktrees(repo.path);
+			syncBranches(repo, entries);
+			// The innermost checkout, as one may sit in another's folder.
+			const [entry] = entries
+				.filter((one) => !one.bare && holds(one.path, path))
+				.sort((a, b) => b.path.length - a.path.length);
+			if (entry === undefined || samePath(entry.path) === samePath(repo.path)) {
+				return undefined;
 			}
-			return result;
+			const adopted = adoptEntry(repo, entry);
+			return "problem" in adopted ? adopted : { project: repo.id, ...adopted };
+		},
+		async refreshBranch(id) {
+			const found = worktree(id);
+			const branch = await git.currentBranch(found.path).catch(() => undefined);
+			if (branch === undefined) return;
+			if (Number(setBranch.run(branch, id, branch).changes) > 0) changed();
 		},
 		folder: (id) => worktree(id).path,
 		async status(id) {

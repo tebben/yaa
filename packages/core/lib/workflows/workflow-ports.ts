@@ -6,6 +6,7 @@ import type { PermissionMode } from "@yaa/contracts/permission-modes";
 import type {
 	CreateWorktreeResult,
 	Project,
+	RefWorktreeResult,
 	Worktree,
 } from "@yaa/contracts/projects";
 import type { ReviewReference, ReviewView } from "@yaa/contracts/review";
@@ -159,11 +160,11 @@ export type WorkflowPorts = {
 		base: string;
 		issue?: IssueRef;
 	}): Promise<CreateWorktreeResult>;
-	createWorktreeFromRef(params: {
+	worktreeForRef(params: {
 		project: string;
 		branch: string;
 		ref: string;
-	}): Promise<CreateWorktreeResult>;
+	}): Promise<RefWorktreeResult>;
 	// Ends when the worktree's setup steps end; their problem, if any.
 	setupDone(worktree: string): Promise<string | undefined>;
 	// A branch name for an issue by the project's automatic naming; undefined

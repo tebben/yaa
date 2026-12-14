@@ -19,6 +19,7 @@ import { parseBranchChanges } from "./parse-branch-changes.ts";
 import { parseBranches } from "./parse-branches.ts";
 import { parseFiles, parseIgnoredFiles, splitNul } from "./parse-files.ts";
 import { parseStatus } from "./parse-status.ts";
+import { type GitWorktree, parseWorktreeList } from "./parse-worktree-list.ts";
 import { createRefs, found } from "./refs.ts";
 import { createRepoState } from "./repo-state.ts";
 import { createRepository } from "./repository.ts";
@@ -44,6 +45,9 @@ export type GitService = WorktreeChanges &
 		remote(dir: string, args: readonly string[]): Promise<void>;
 		// The folder of the main checkout of the repository holding `dir`.
 		mainCheckout(dir: string): Promise<string>;
+		// Every checkout git has of the repository holding `dir`, the main one
+		// first, wherever its folder is.
+		worktrees(dir: string): Promise<GitWorktree[]>;
 		// The branch origin's HEAD points at; without one, the branch checked
 		// out in `repo`.
 		defaultBranch(repo: string): Promise<string>;
@@ -178,6 +182,8 @@ export const createGitService = ({
 		shared: (repo, args) => queue.run(repo, () => run(repo, args)),
 		remote: tasks.background,
 		mainCheckout,
+		worktrees: async (dir) =>
+			parseWorktreeList(await run(dir, ["worktree", "list", "--porcelain"])),
 		currentBranch: (dir) => symbolicRef(dir, "HEAD"),
 		async defaultBranch(repo) {
 			const remoteHead = await symbolicRef(

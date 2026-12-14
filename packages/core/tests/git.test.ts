@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	createGitService,
-	mainWorktree,
 	outputTail,
 	parseBranchChanges,
 	parseBranches,
@@ -14,6 +13,7 @@ import {
 	parseLog,
 	parseStashes,
 	parseStatus,
+	parseWorktreeList,
 } from "../git.ts";
 import { localMachine } from "../machine.ts";
 
@@ -159,16 +159,20 @@ describe("outputTail", () => {
 	});
 });
 
-describe("mainWorktree", () => {
-	it("takes the first entry of the worktree list", () => {
+describe("parseWorktreeList", () => {
+	it("reads each checkout with its branch, the main one first", () => {
 		const output =
-			"worktree /repo\nHEAD 1234\nbranch refs/heads/main\n\nworktree /wt/a\nHEAD 5678\nbranch refs/heads/a\n\n";
-		expect(mainWorktree(output)).toEqual({ path: "/repo", bare: false });
-		expect(mainWorktree("worktree /repo.git\nbare\n\n")).toEqual({
-			path: "/repo.git",
-			bare: true,
-		});
-		expect(mainWorktree("")).toBeUndefined();
+			"worktree /repo\nHEAD 1234\nbranch refs/heads/main\n\nworktree /wt/a\nHEAD 5678\nbranch refs/heads/f/a\n\nworktree /wt/b\nHEAD 9abc\ndetached\n\nworktree /wt/gone\nHEAD 9abc\nbranch refs/heads/gone\nprunable gitdir file points to non-existent location\n\n";
+		expect(parseWorktreeList(output)).toEqual([
+			{ path: "/repo", branch: "main", bare: false, prunable: false },
+			{ path: "/wt/a", branch: "f/a", bare: false, prunable: false },
+			{ path: "/wt/b", branch: null, bare: false, prunable: false },
+			{ path: "/wt/gone", branch: "gone", bare: false, prunable: true },
+		]);
+		expect(parseWorktreeList("worktree /repo.git\nbare\n\n")).toEqual([
+			{ path: "/repo.git", branch: null, bare: true, prunable: false },
+		]);
+		expect(parseWorktreeList("")).toEqual([]);
 	});
 });
 

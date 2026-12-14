@@ -960,10 +960,13 @@ export type ProjectPanelContext = CheckoutContext & {
 		// that is deleted stays as it is. `command`, one of a worktree panel's,
 		// then runs there, as from the palette.
 		openWorktree(worktree: string, command?: string): void;
-		// Creates a worktree on a new local branch fetched from `ref` of
-		// origin, such as a change request's head, and opens it, then runs
-		// `command` as `openWorktree` does. Problems are shown by the app.
-		createWorktreeFromRef(branch: string, ref: string, command?: string): void;
+		// Opens the worktree of a change request's branch whose head is `ref`
+		// of origin: the one git has the branch checked out in, listed first
+		// when made outside yaa, or a new one with the branch fetched or
+		// fast-forwarded, never detached. Then runs `command` as
+		// `openWorktree` does. The app says where it opened and shows
+		// problems.
+		openWorktreeForRef(branch: string, ref: string, command?: string): void;
 		// Opens the naming step for a new worktree started from the issue, which
 		// the worktree keeps. Problems are shown by the app.
 		createWorktreeFromIssue(issue: IssueSummary): void;

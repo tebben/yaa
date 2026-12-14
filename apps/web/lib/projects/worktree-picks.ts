@@ -4,7 +4,7 @@ import {
 	type PermissionMode,
 	permissionMode,
 } from "@yaa/contracts/permission-modes";
-import type { Project } from "@yaa/contracts/projects";
+import type { FoundWorktree, Project } from "@yaa/contracts/projects";
 import { branchName } from "@yaa/contracts/worktree-name";
 import type { PaletteItem, PaletteSource } from "../palette/index.ts";
 
@@ -145,6 +145,36 @@ export const archivedPick = (
 			const project = owners.get(id);
 			if (project !== undefined) accept(project, id);
 		},
+	};
+};
+
+// A checkout git has of the project that yaa does not list, by its branch
+// and folder, or any folder, picked with the system's picker. `accept` gets
+// the folder, or nothing for the picker.
+export const foundPick = (
+	found: readonly FoundWorktree[],
+	accept: (path: string | undefined) => void,
+): PaletteSource => {
+	const items: PaletteItem[] = found.map(({ path, branch }) => ({
+		id: path,
+		label: branch ?? "detached",
+		mono: true,
+		detail: path,
+	}));
+	// Folders are absolute, so no item of git's has this id.
+	const folder: PaletteItem = { id: "", label: "Choose a folder…" };
+	return {
+		label: "Add existing worktree",
+		placeholder: "Worktree git has that yaa does not list",
+		...(found.length === 0
+			? { notes: ["Git has no other worktrees of this project"] }
+			: {}),
+		items: (query) => [
+			...fuzzyMatch(query, items, ({ label, detail }) => `${label} ${detail}`),
+			folder,
+		],
+		empty: () => "No matching worktrees",
+		accept: ({ id }) => accept(id === "" ? undefined : id),
 	};
 };
 
