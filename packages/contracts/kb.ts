@@ -149,6 +149,9 @@ export const kbDocument = z.object({
 	kind: documentKind,
 	// The file or the address it came from, or null for pasted text.
 	sourceUri: z.string().nullable(),
+	// The name of the file it was made from; null for pasted text and for
+	// the items of sources such as issues.
+	fileName: z.string().nullable(),
 	// The source that keeps it in sync, if any.
 	source: z.number().int().nullable(),
 	hash: z.string(),
@@ -208,6 +211,8 @@ export const documentContent = z.object({
 			stage: z.string(),
 			at: z.number(),
 			note: z.string(),
+			// The model the stage ran, such as "Qwen3.5 2B"; null for rules.
+			model: z.string().nullable(),
 			ms: z.number(),
 		}),
 	),
@@ -304,8 +309,10 @@ export const documentFilter = z.object({
 	tags: z.array(z.string()).exactOptional(),
 	// The sources it came from, by id.
 	sources: z.array(z.number().int()).exactOptional(),
-	// Only documents added by hand, with no source.
-	byHand: z.literal(true).exactOptional(),
+	// Only uploads: documents with no source.
+	uploads: z.literal(true).exactOptional(),
+	// Only documents in these states.
+	statuses: z.array(documentStatus).exactOptional(),
 	// The document's date: from this time on, and before that one.
 	from: z.number().exactOptional(),
 	to: z.number().exactOptional(),
@@ -379,6 +386,8 @@ export const sourceFilter = z.object({
 	sinceDays: z.number().int().positive().nullable().default(null),
 	comments: z.boolean().default(true),
 	labelsAsTags: z.boolean().default(true),
+	// Whether a folder's subfolders are read too.
+	subfolders: z.boolean().default(true),
 });
 
 // What following a source would add now: how many items its filter keeps of
@@ -408,6 +417,19 @@ export const kbSource = sourceTarget.extend({
 	syncedAt: z.number().nullable(),
 	// Why its last sync failed; null once one works.
 	error: z.string().nullable(),
+	// A folder's files that no extractor reads, by name, as its last sync
+	// found them.
+	skipped: z.array(z.string()),
+	// Items the user deleted, which a sync does not add again.
+	deleted: z.number().int(),
+});
+
+// What a folder holds, before it is added: its files each extractor reads,
+// counted by extension, and the names of those none reads.
+export const folderScan = z.object({
+	files: z.number().int(),
+	extensions: z.record(z.string(), z.number().int()),
+	skipped: z.array(z.string()),
 });
 
 // An item a source that is not a folder gives: an issue with its comments,
@@ -640,6 +662,7 @@ export type SearchQuery = z.input<typeof searchQuery>;
 export type SearchResult = z.infer<typeof searchResult>;
 export type SyncMode = z.infer<typeof syncMode>;
 export type KbSource = z.infer<typeof kbSource>;
+export type FolderScan = z.infer<typeof folderScan>;
 export type GrantableReader = z.infer<typeof grantableReader>;
 export type SourceKind = z.infer<typeof sourceKind>;
 export type SourceTarget = z.infer<typeof sourceTarget>;

@@ -186,6 +186,9 @@ export const serveKnowledgeBase = (port: Port) => {
 					Buffer.from(base64, "base64"),
 				),
 			}),
+			"kb.ingest.url": async ({ space, url }) => ({
+				document: await opened().ingestUrl(space, url),
+			}),
 			"kb.ingest.text": ({ space, title, text }) => ({
 				document: opened().ingestText(space, title, text),
 			}),
@@ -218,10 +221,16 @@ export const serveKnowledgeBase = (port: Port) => {
 					filter,
 				),
 			}),
-			"kb.source.update": async ({ id, filter }) => {
-				await opened().updateSource(id, filter);
+			"kb.source.update": async ({ id, filter, ref }) => {
+				await opened().updateSource(id, filter, ref);
 				return {};
 			},
+			"kb.source.restore": async ({ id }) => {
+				await opened().restoreSource(id);
+				return {};
+			},
+			"kb.folder.scan": ({ path, subfolders }) =>
+				opened().scanFolder(path, subfolders),
 			"kb.source.remove": ({ id, documents }) => ({
 				removed: opened().removeSource(id, documents === "keep"),
 			}),

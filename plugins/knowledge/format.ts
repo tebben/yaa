@@ -587,6 +587,7 @@ export const startFilter = (kind: KbSource["kind"]): SourceFilter => ({
 	sinceDays: 90,
 	comments: true,
 	labelsAsTags: true,
+	subfolders: true,
 });
 
 // What a source gives, as the follow sheet counts it: its name before " of ",

@@ -1,9 +1,10 @@
 import { type FSWatcher, watch } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, extname, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import {
 	type DocumentKind,
+	type FolderScan,
 	type KbSource,
 	type SourceFilter,
 	type SourceItem,
@@ -29,11 +30,15 @@ const sourceRow = z.object({
 	synced_at: z.number().nullable(),
 	cursor: z.string().nullable(),
 	error: z.string().nullable(),
+	skipped: z.string(),
 	documents: z.number(),
+	deleted: z.number(),
 });
+const names = z.array(z.string());
 
 const SELECT_SOURCE = `SELECT s.id, s.kind, s.path, s.name, s.space, s.mode, s.filter, s.synced_at,
-	s.cursor, s.error, (SELECT count(*) FROM documents d WHERE d.source = s.id) AS documents
+	s.cursor, s.error, s.skipped, (SELECT count(*) FROM documents d WHERE d.source = s.id) AS documents,
+	(SELECT count(*) FROM source_deleted x WHERE x.source = s.id) AS deleted
 	FROM sources s`;
 
 // Where a source reads, unique among sources: a folder's path, else
@@ -59,6 +64,8 @@ const readSource = (
 			documents: row.documents,
 			syncedAt: row.synced_at,
 			error: row.error,
+			skipped: names.parse(JSON.parse(row.skipped)),
+			deleted: row.deleted,
 		},
 		cursor: row.cursor,
 	};
@@ -68,23 +75,52 @@ const readSource = (
 const skipped = (name: string) =>
 	name.startsWith(".") || name === "node_modules";
 
+// A folder's files: those an extractor reads, by path, and the names of
+// those none reads.
+type FolderFiles = { files: string[]; unread: string[] };
+
 const filesIn = async (
 	dir: string,
 	extensions: ReadonlySet<string>,
-): Promise<string[]> => {
+	subfolders: boolean,
+): Promise<FolderFiles> => {
 	const entries = await readdir(dir, { withFileTypes: true });
 	const nested = await Promise.all(
 		entries
 			.filter((entry) => !skipped(entry.name))
-			.map(async (entry) => {
+			.map(async (entry): Promise<FolderFiles> => {
 				const path = join(dir, entry.name);
-				if (entry.isDirectory()) return filesIn(path, extensions);
-				return entry.isFile() && kindOf(path, extensions) !== undefined
-					? [path]
-					: [];
+				if (entry.isDirectory()) {
+					return subfolders
+						? filesIn(path, extensions, true)
+						: { files: [], unread: [] };
+				}
+				if (!entry.isFile()) return { files: [], unread: [] };
+				return kindOf(path, extensions) === undefined
+					? { files: [], unread: [entry.name] }
+					: { files: [path], unread: [] };
 			}),
 	);
-	return nested.flat();
+	return {
+		files: nested.flatMap((found) => found.files),
+		unread: nested.flatMap((found) => found.unread),
+	};
+};
+
+// What a folder holds before it is added (`kb.folder.scan`): its files an
+// extractor reads, counted by extension, and the names of the others.
+export const scanFolder = async (
+	dir: string,
+	subfolders: boolean,
+	extensions: ReadonlySet<string>,
+): Promise<FolderScan> => {
+	const { files, unread } = await filesIn(dir, extensions, subfolders);
+	const counted: Record<string, number> = {};
+	for (const path of files) {
+		const extension = extname(path).toLowerCase();
+		counted[extension] = (counted[extension] ?? 0) + 1;
+	}
+	return { files: files.length, extensions: counted, skipped: unread };
 };
 
 // How long a watched folder stays quiet before it syncs: saving a file is
@@ -131,13 +167,16 @@ type Found = {
 // there when added or synced; Watch also follows changes: a folder by its
 // files, any other source by asking again every 15 minutes. A sync looks
 // at a file or item again only when its modified time moved, and runs it
-// again only when its content hash changed. What went at the source stays
-// in the KB. An issue or change request source reads what its filter keeps.
+// again only when its content hash changed. A Watch folder's documents go
+// when their files do; what went at any other source stays in the KB. What
+// the user deleted is not added again. An issue or change request source
+// reads what its filter keeps.
 export const createSources = ({
 	db,
 	blobs,
 	documents,
 	queue,
+	remove,
 	fetch,
 	extensions,
 	now,
@@ -150,6 +189,8 @@ export const createSources = ({
 	documents: DocumentStore;
 	// Queues a document the source added or changed.
 	queue(document: number, source: KbSource): void;
+	// Deletes documents whose files went from a Watch folder.
+	remove(ids: readonly number[]): void;
 	// The items of a source that is not a folder that the filter keeps, from
 	// the cursor on.
 	fetch(
@@ -165,6 +206,10 @@ export const createSources = ({
 	onError(source: KbSource, error: unknown): void;
 }) => {
 	const watchers = new Map<number, FSWatcher>();
+	const isDeleted = (source: number, uri: string) =>
+		db
+			.prepare("SELECT 1 FROM source_deleted WHERE source = ? AND uri = ?")
+			.get(source, uri) !== undefined;
 	const timers = new Map<number, NodeJS.Timeout>();
 
 	const read = (id: number) => {
@@ -178,6 +223,7 @@ export const createSources = ({
 	// What the source says of a document it has, its tags and details, is
 	// kept up to date even when its text did not change.
 	const keep = async (source: KbSource, found: Found): Promise<number> => {
+		if (isDeleted(source.id, found.uri)) return 0;
 		const known = documents.bySource(source.id, found.uri);
 		if (known !== undefined) {
 			documents.setFromSource(known.id, found.tags, found.details);
@@ -221,9 +267,28 @@ export const createSources = ({
 		return 1;
 	};
 
+	// A Watch folder's documents whose files went go too.
 	const syncFolder = async (source: KbSource): Promise<number> => {
 		let queued = 0;
-		for (const path of await filesIn(source.ref, extensions())) {
+		const { files, unread } = await filesIn(
+			source.ref,
+			extensions(),
+			source.filter.subfolders,
+		);
+		db.prepare("UPDATE sources SET skipped = ? WHERE id = ?").run(
+			JSON.stringify(unread),
+			source.id,
+		);
+		if (source.mode === "watch") {
+			const there = new Set(files);
+			remove(
+				documents
+					.ofSource(source.id)
+					.filter(({ uri }) => !there.has(uri))
+					.map(({ id }) => id),
+			);
+		}
+		for (const path of files) {
 			const kind = kindOf(path, extensions());
 			if (kind === undefined) continue;
 			const { mtimeMs } = await stat(path);
@@ -388,20 +453,41 @@ export const createSources = ({
 			startWatching(source);
 			return source;
 		},
-		// A new filter reads the source again from its start.
-		setFilter(id: number, filter: SourceFilter) {
-			get(id);
+		// A new filter, or a folder's new place, reads the source again from
+		// its start.
+		update(id: number, filter: SourceFilter, ref?: string) {
+			const source = get(id);
+			const path =
+				ref === undefined ? undefined : addressOf({ kind: source.kind, ref });
 			db.prepare(
-				"UPDATE sources SET filter = ?, cursor = NULL WHERE id = ?",
-			).run(JSON.stringify(filter), id);
+				"UPDATE sources SET filter = ?, path = coalesce(?, path), cursor = NULL WHERE id = ?",
+			).run(JSON.stringify(filter), path ?? null, id);
+			if (path !== undefined) {
+				stopWatching(id);
+				startWatching(get(id));
+			}
+		},
+		// The user deleted the source's item: its syncs no longer add it.
+		forget(id: number, uri: string) {
+			db.prepare(
+				"INSERT OR IGNORE INTO source_deleted (source, uri) VALUES (?, ?)",
+			).run(id, uri);
+		},
+		// Its syncs add what the user deleted again, from its start.
+		restore(id: number) {
+			get(id);
+			db.prepare("DELETE FROM source_deleted WHERE source = ?").run(id);
+			db.prepare("UPDATE sources SET cursor = NULL WHERE id = ?").run(id);
 		},
 		remove(id: number) {
 			stopWatching(id);
 			db.prepare("DELETE FROM sources WHERE id = ?").run(id);
 		},
-		// Watches the Watch sources, and syncs every source once, at open.
+		// Watches the Watch sources, and syncs each once, at open. A
+		// One-time source keeps what it added.
 		start() {
 			for (const source of list()) {
+				if (source.mode !== "watch") continue;
 				startWatching(source);
 				sync(source.id).catch((error: unknown) => onError(source, error));
 			}

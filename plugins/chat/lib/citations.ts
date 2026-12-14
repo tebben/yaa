@@ -33,15 +33,20 @@ export const citedParts = (
 };
 
 // The yaa link that shows a recalled item in the Knowledge section: a
-// passage's document, opened with its original when asked, or the facts.
+// passage's document at its page, opened with its original when asked, or
+// the fact among its space's facts.
 export const recallLink = (item: RecallItem, original: boolean): string =>
 	linkText({
 		kind: "section",
 		section: "knowledge",
 		path:
 			item.kind === "fact"
-				? "facts"
-				: `document/${item.document}${original ? "/original" : ""}`,
+				? `space/${encodeURIComponent(item.space)}/facts/${item.fact}`
+				: original
+					? `document/${item.document}/original`
+					: item.pageFrom === null
+						? `document/${item.document}`
+						: `document/${item.document}/page/${item.pageFrom}`,
 	});
 
 // What Copy puts on the clipboard: the item's text with its token, so a

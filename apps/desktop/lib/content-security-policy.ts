@@ -1,17 +1,23 @@
-import { artifactScheme, pluginsOrigin } from "@yaa/contracts/app-urls";
+import {
+	artifactScheme,
+	kbFileScheme,
+	pluginsOrigin,
+} from "@yaa/contracts/app-urls";
 
 const artifacts = `${artifactScheme}:`;
+const kbFiles = `${kbFileScheme}:`;
 
 // The renderer's CSP. Scripts only from the app itself and its plugin
 // folders, which also serve plugin styles and icons. Inline styles are
 // allowed because Svelte transitions, dockview's sashes and Vite's dev CSS
 // set them; scripts are the part that matters. A plugin's CSS may carry fonts
 // as data URLs.
-// Artifacts show as images, videos and frames, and their text is read. In
+// Artifacts show as images, videos and frames, and their text is read; the
+// KB's originals show as images and PDFs. In
 // dev mode, connect-src also allows the Vite dev server's HMR socket, and
 // nothing else.
 export const contentSecurityPolicy = (devServerUrl: string | undefined) => {
-	const connect = ["'self'", artifacts];
+	const connect = ["'self'", artifacts, kbFiles];
 	if (devServerUrl !== undefined) {
 		const url = new URL(devServerUrl);
 		connect.push(`ws://${url.host}`);
@@ -20,7 +26,7 @@ export const contentSecurityPolicy = (devServerUrl: string | undefined) => {
 		"default-src 'self'",
 		`script-src 'self' ${pluginsOrigin}`,
 		`style-src 'self' 'unsafe-inline' ${pluginsOrigin}`,
-		`img-src 'self' data: ${pluginsOrigin} ${artifacts}`,
+		`img-src 'self' data: ${pluginsOrigin} ${artifacts} ${kbFiles}`,
 		`media-src ${artifacts}`,
 		`frame-src ${artifacts}`,
 		"font-src 'self' data:",

@@ -68,12 +68,16 @@ describe("knowledge base recall in the chat", () => {
 		expect(citedParts("plain", citations)).toEqual([{ text: "plain" }]);
 	});
 
-	it("links a passage to its document and a fact to the facts", () => {
-		expect(recallLink(passage, false)).toBe("section/knowledge/document/12");
+	it("links a passage to its document's page and a fact to its space's facts", () => {
+		expect(recallLink(passage, false)).toBe(
+			"section/knowledge/document/12/page/3",
+		);
 		expect(recallLink(passage, true)).toBe(
 			"section/knowledge/document/12/original",
 		);
-		expect(recallLink(fact, false)).toBe("section/knowledge/facts");
+		expect(recallLink(fact, false)).toBe(
+			"section/knowledge/space/space%3A1/facts/4",
+		);
 		expect(recallText(fact)).toBe(
 			"Deploy rule: Never deploy by hand. [fact:4]",
 		);

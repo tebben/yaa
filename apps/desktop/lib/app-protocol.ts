@@ -1,12 +1,17 @@
 import { existsSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { appScheme, artifactScheme } from "@yaa/contracts/app-urls";
+import {
+	appScheme,
+	artifactScheme,
+	kbFileScheme,
+} from "@yaa/contracts/app-urls";
 import { net, protocol } from "electron";
 
 // Must run before the app is ready, once for every scheme. CORS is enabled
 // so the Vite dev server's page can import plugin modules in dev mode, and
-// read an artifact's text. Artifacts stream, for videos.
+// read an artifact's text. Artifacts stream, for videos, and the KB's
+// originals, for PDFs the viewer reads in parts.
 export const registerSchemes = () => {
 	protocol.registerSchemesAsPrivileged([
 		{
@@ -23,6 +28,16 @@ export const registerSchemes = () => {
 		},
 		{
 			scheme: artifactScheme,
+			privileges: {
+				standard: true,
+				secure: true,
+				supportFetchAPI: true,
+				corsEnabled: true,
+				stream: true,
+			},
+		},
+		{
+			scheme: kbFileScheme,
 			privileges: {
 				standard: true,
 				secure: true,

@@ -507,6 +507,9 @@ importers:
       marked:
         specifier: ^18.3.0
         version: 18.3.0
+      pdfjs-dist:
+        specifier: 6.5.438
+        version: 6.5.438
       svelte:
         specifier: ~5.59.1
         version: 5.59.1

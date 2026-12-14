@@ -1259,7 +1259,7 @@ export const startCore = ({
 				name: "yaa-kb",
 			},
 		],
-		(path) => reveal(path, true),
+		reveal,
 	);
 	let sandboxed: boolean | undefined;
 	const server = createCoreServer({

@@ -12,6 +12,7 @@ import {
 	facetValue,
 	factInput,
 	factStatus,
+	folderScan,
 	grantableReader,
 	kbChange,
 	kbContributions,
@@ -193,6 +194,11 @@ export const kbRequests = {
 		}),
 		result: z.object({ document: z.number().int() }),
 	},
+	// A web page, or a file on the web, by its address.
+	"kb.ingest.url": {
+		params: z.object({ space: z.string(), url: z.url() }),
+		result: z.object({ document: z.number().int() }),
+	},
 	"kb.ingest.text": {
 		params: z.object({
 			space: z.string(),
@@ -230,10 +236,21 @@ export const kbRequests = {
 		result: z.object({ source: kbSource }),
 	},
 	// A new filter reads the source again from its start; documents the
-	// filter now leaves out stay.
+	// filter now leaves out stay. A folder's `ref` is its new place, as when
+	// the folder moved.
 	"kb.source.update": {
-		params: byId.extend({ filter: sourceFilter }),
+		params: byId.extend({
+			filter: sourceFilter,
+			ref: z.string().min(1).exactOptional(),
+		}),
 		result: done,
+	},
+	// What the user deleted of the source, its syncs add again.
+	"kb.source.restore": { params: byId, result: done },
+	// What a folder holds, before it is added as a source.
+	"kb.folder.scan": {
+		params: z.object({ path: z.string().min(1), subfolders: z.boolean() }),
+		result: folderScan,
 	},
 	// Stops following it. Its documents stay, or go but those the user
 	// retitled, which stay as added by hand.
@@ -470,14 +487,16 @@ export const kbAppRequests = {
 		params: byId,
 		result: z.object({ url: z.string().nullable() }),
 	},
+	// Shows the file a document was made from in the system's file manager.
+	"kb.document.reveal": { params: byId, result: done },
 	"kb.pickFiles": {
 		params: z.object({ space: z.string() }),
 		result: z.object({ documents: z.array(z.number().int()) }),
 	},
-	// Adds the folder picked as a source; null when the picker was cancelled.
+	// The folder picked; null when the picker was cancelled.
 	"kb.pickFolder": {
-		params: z.object({ space: z.string(), mode: syncMode }),
-		result: z.object({ source: kbSource.nullable() }),
+		params: z.object({}),
+		result: z.object({ path: z.string().nullable() }),
 	},
 } as const;
 

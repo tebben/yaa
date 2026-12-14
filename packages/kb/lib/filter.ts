@@ -22,14 +22,25 @@ export const filterSql = (
 	any("d.kind", filter.kinds);
 	any("d.language", filter.languages);
 	any("d.source", filter.sources);
-	const { tags, from, to, byHand } = filter;
+	const { tags, from, to, uploads, statuses } = filter;
 	if (tags !== undefined && tags.length > 0) {
 		parts.push(
 			`AND EXISTS (SELECT 1 FROM document_tags t WHERE t.document = d.id AND t.tag IN (${placeholders(tags)}))`,
 		);
 		params.push(...tags);
 	}
-	if (byHand === true) parts.push("AND d.source IS NULL");
+	if (uploads === true) parts.push("AND d.source IS NULL");
+	if (statuses !== undefined && statuses.length > 0) {
+		// A document's status is its job's: none left means ready.
+		const states = statuses.map((status) =>
+			status === "ready"
+				? "NOT EXISTS (SELECT 1 FROM jobs s WHERE s.document = d.id)"
+				: status === "failed"
+					? "EXISTS (SELECT 1 FROM jobs s WHERE s.document = d.id AND s.state = 'failed')"
+					: "EXISTS (SELECT 1 FROM jobs s WHERE s.document = d.id AND s.state != 'failed')",
+		);
+		parts.push(`AND (${states.join(" OR ")})`);
+	}
 	if (from !== undefined) {
 		parts.push("AND d.date >= ?");
 		params.push(from);
