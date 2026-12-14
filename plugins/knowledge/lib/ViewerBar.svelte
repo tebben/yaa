@@ -175,9 +175,11 @@ const more = (value: string) => {
 	background: var(--color-panel-header);
 	white-space: nowrap;
 }
+.bar > :global(*:not(.name)) {
+	flex-shrink: 0;
+}
 .kind {
 	display: flex;
-	flex: none;
 }
 .name {
 	min-width: 0;

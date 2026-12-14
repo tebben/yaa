@@ -2,10 +2,11 @@ import { clearMarks, findRanges, markRanges } from "./find-ranges.svelte.ts";
 
 // What a viewer's find bar searches: the document as its view shows it.
 // `search` resolves to how many matches there are; `show` marks one and
-// scrolls it into view.
+// scrolls it into view; `first` is the first match on or after a page.
 export type Finder = {
 	search(query: string): Promise<number>;
 	show(index: number): Promise<void>;
+	first(page: number): number;
 	clear(): void;
 };
 
@@ -24,6 +25,7 @@ export const domFinder = (root: () => HTMLElement | undefined): Finder => {
 			markRanges(ranges, range);
 			range?.startContainer.parentElement?.scrollIntoView({ block: "center" });
 		},
+		first: () => 0,
 		clear() {
 			ranges = [];
 			clearMarks();

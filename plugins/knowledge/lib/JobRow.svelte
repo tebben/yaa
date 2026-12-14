@@ -35,7 +35,7 @@ const stepState = (index: number) => {
 		{:else if entry.state === "running"}
 			<LoaderCircle size={14} />
 		{:else}
-			<span class="ring"></span>
+			<span class="waiting"></span>
 		{/if}
 	</span>
 	<button
@@ -84,7 +84,7 @@ const stepState = (index: number) => {
 .state.failed {
 	color: var(--color-state-error);
 }
-.ring {
+.waiting {
 	width: var(--spacing-3);
 	height: var(--spacing-3);
 	border: 1px solid currentColor;

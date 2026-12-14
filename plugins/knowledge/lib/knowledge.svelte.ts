@@ -68,7 +68,9 @@ type Record = "push" | "replace" | "none";
 // what `kb.changed` says changed.
 export const createKnowledge = (section: SectionContext) => {
 	const { kb } = section;
-	let place = $state<Place>({ kind: "search", query: "", shown: null });
+	// The section opens on a search of every space.
+	const start: Place = { kind: "search", query: "", shown: null };
+	let place = $state<Place>(start);
 	let spaces = $state.raw<Space[]>([]);
 	let sources = $state.raw<KbSource[]>([]);
 	let facts = $state.raw<Fact[]>([]);
@@ -676,7 +678,7 @@ export const createKnowledge = (section: SectionContext) => {
 			void api.openOriginal(link.document);
 		}
 	});
-	section.links.visit(placePath(place), { replace: true });
+	section.links.visit(placePath(start), { replace: true });
 
 	return api;
 };

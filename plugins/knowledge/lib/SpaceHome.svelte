@@ -93,15 +93,15 @@ h2 {
 .icon {
 	display: grid;
 	place-items: center;
-	width: var(--spacing-control);
-	height: var(--spacing-control);
+	width: var(--spacing-rail-button);
+	height: var(--spacing-rail-button);
 	border-radius: var(--radius-control);
 	background: var(--color-accent-soft);
 	color: var(--color-accent);
 }
 .summary {
 	margin: var(--spacing-1_5) 0 0
-		calc(var(--spacing-control) + var(--spacing-2_5));
+		calc(var(--spacing-rail-button) + var(--spacing-2_5));
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
 }

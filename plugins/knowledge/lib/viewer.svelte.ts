@@ -47,7 +47,8 @@ export const createViewer = (content: DocumentContent, page: number | null) => {
 	let text = $state<string | undefined>(undefined);
 	let problem = $state<string | undefined>(undefined);
 	// Markdown and code show the file itself, read once.
-	if (document.kind === "markdown" || document.kind === "text") {
+	const fetched = document.kind === "markdown" || document.kind === "text";
+	if (fetched) {
 		void fetch(url)
 			.then(async (response) => {
 				if (!response.ok)
@@ -80,6 +81,12 @@ export const createViewer = (content: DocumentContent, page: number | null) => {
 		},
 		get problem() {
 			return problem ?? pdf?.problem;
+		},
+		// Whether the view has drawn what find searches.
+		get ready() {
+			return pdf !== undefined && mode === "original"
+				? pdf.ready
+				: body !== undefined && (fetched === false || text !== undefined);
 		},
 		// Where the view draws, for the find bar.
 		body: (element: HTMLElement) => {

@@ -7,10 +7,12 @@ import { getLoadablePath } from "sqlite-vec";
 
 const here = join(import.meta.dirname, "knowledge");
 
-// The demo's knowledge base: Work documents with tags and facts, a space of
-// the user's own for the company, the first project's docs folder as a
-// watched source, Work granted to that project, and a fact an agent
-// proposed waiting in the inbox (docs/spec/16-knowledge-base.md).
+// The demo's knowledge base: Work documents of each kind the viewer shows
+// (Markdown, a web page, text, a PDF, code and an image) with tags and
+// facts, a space of the user's own for the company, the first project's
+// docs folder as a watched source, Work granted to that project, and a
+// fact an agent proposed waiting in the inbox
+// (docs/spec/16-knowledge-base.md).
 export const seedKnowledge = async (
 	dataDir: string,
 	projects: readonly Project[],
@@ -46,11 +48,16 @@ export const seedKnowledge = async (
 		},
 	});
 	try {
-		const [handbook, freeze, onboarding] = await kb.ingestFiles(
+		const [handbook, freeze, onboarding, guide] = await kb.ingestFiles(
 			"work",
-			["platform-handbook.md", "change-freeze.html", "onboarding-nl.txt"].map(
-				(name) => join(here, name),
-			),
+			[
+				"platform-handbook.md",
+				"change-freeze.html",
+				"onboarding-nl.txt",
+				"platform-handbook.pdf",
+				"deploy.yaml",
+				"whiteboard-deploy-pipeline.png",
+			].map((name) => join(here, name)),
 		);
 		const tag = (id: number | undefined, name: string) => {
 			if (id !== undefined) kb.tagDocuments({ ids: [id] }, name, true);
@@ -59,6 +66,7 @@ export const seedKnowledge = async (
 		tag(handbook, "Deploys");
 		tag(freeze, "Deploys");
 		tag(onboarding, "Onboarding");
+		tag(guide, "Deploys");
 		const company = kb.createSpace({
 			name: "Company",
 			icon: "building-2",

@@ -51,10 +51,25 @@ const searching = $derived(place.query !== "");
 {:else if space !== undefined}
 	<FilterChips {knowledge} {space} {source} />
 	<DocTable {knowledge} {keys} {place} />
+{:else}
+	<p class="hint">Type to search all spaces</p>
 {/if}
-<LibraryFoot
-	{knowledge}
-	{keys}
-	paged={!searching && view?.kind !== "facts"}
-	{source}
-/>
+{#if space !== undefined || searching}
+	<LibraryFoot
+		{knowledge}
+		{keys}
+		paged={!searching && view?.kind !== "facts"}
+		{source}
+	/>
+{/if}
+
+<style>
+.hint {
+	flex: 1;
+	margin: 0;
+	padding: var(--spacing-4);
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+	text-align: center;
+}
+</style>

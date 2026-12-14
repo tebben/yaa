@@ -1,0 +1,17 @@
+# Promote a signed tag through staging to production
+name: deploy
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: make image TAG=${{ github.ref_name }}
+  staging:
+    needs: build
+    environment: staging
+  production:
+    needs: staging
+    environment: production # 2 required reviewers

@@ -58,7 +58,7 @@ const own = $derived(space.kind === "user");
 				align="end"
 			/>
 		{:else}
-			<span class="fixed">{space.name}</span>
+			<span class="locked">{space.name}</span>
 		{/if}
 	</div>
 </HomeGroup>
@@ -87,7 +87,7 @@ const own = $derived(space.kind === "user");
 .grow {
 	flex: 1;
 }
-.fixed {
+.locked {
 	font-size: var(--text-sm);
 }
 </style>

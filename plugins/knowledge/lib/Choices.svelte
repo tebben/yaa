@@ -92,6 +92,7 @@ let {
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-0_5);
+	line-height: var(--leading-tight);
 }
 .title {
 	font-size: var(--text-sm);

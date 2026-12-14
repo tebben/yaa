@@ -248,3 +248,16 @@ export const clockText = (at: number): string =>
 		hour: "2-digit",
 		minute: "2-digit",
 	});
+
+// What a document opened from search results marks: the query as typed,
+// then its longer words, longest first, for when the words are apart.
+export const seekTerms = (query: string): string[] => {
+	const whole = query
+		.replace(/["*()]/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+	const words = [...new Set(whole.split(" "))]
+		.filter((word) => word.length >= 4)
+		.sort((a, b) => b.length - a.length);
+	return [...new Set([whole, ...words])].filter((term) => term !== "");
+};

@@ -9,6 +9,7 @@ import {
 	processingSteps,
 	rangeText,
 	scanText,
+	seekTerms,
 } from "../table.ts";
 
 describe("table", () => {
@@ -82,5 +83,18 @@ describe("processingSteps", () => {
 			["Passages", "", "waiting"],
 			["Search index", "", "waiting"],
 		]);
+	});
+});
+
+describe("seekTerms", () => {
+	it("tries the query as typed, then its longer words, longest first", () => {
+		expect(seekTerms(' "rollback"  production in prod ')).toEqual([
+			"rollback production in prod",
+			"production",
+			"rollback",
+			"prod",
+		]);
+		expect(seekTerms("deploy")).toEqual(["deploy"]);
+		expect(seekTerms("  ")).toEqual([]);
 	});
 });

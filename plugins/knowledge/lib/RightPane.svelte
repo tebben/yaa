@@ -47,14 +47,38 @@ const open = $derived(
 			onclose={() => knowledge.setReading(false)}
 		>
 			{#key open.document.id}
-				<Viewer {knowledge} {keys} content={open} {shown} reading />
+				<Viewer
+					{knowledge}
+					{keys}
+					content={open}
+					{shown}
+					query={place.query}
+					reading
+				/>
 			{/key}
 		</ReadingMode>
 	{:else}
 		{#key open.document.id}
-			<Viewer {knowledge} {keys} content={open} {shown} reading={false} />
+			<Viewer
+				{knowledge}
+				{keys}
+				content={open}
+				{shown}
+				query={place.query}
+				reading={false}
+			/>
 		{/key}
 	{/if}
 {:else if place.shown === null && space !== undefined}
 	<SpaceHome {knowledge} {keys} {space} />
+{:else if place.shown === null}
+	<p class="none">No document open</p>
 {/if}
+
+<style>
+.none {
+	margin: auto;
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+}
+</style>

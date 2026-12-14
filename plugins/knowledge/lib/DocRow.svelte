@@ -119,6 +119,10 @@ const ticked = $derived(library.selection.has(document.id));
 	text-align: left;
 	cursor: default;
 }
+/* The row's own ring shows the focus. */
+.pick:focus-visible {
+	outline: none;
+}
 .pick.ticking {
 	grid-column: 2 / -1;
 }

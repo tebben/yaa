@@ -33,6 +33,24 @@ export const createFind = (finder: () => Finder) => {
 		get index() {
 			return index;
 		},
+		// Looks for the first of `candidates` the view has, and shows its
+		// first match on or after `page`: a search's words in the document
+		// opened from its results.
+		async seek(candidates: readonly string[], page: number | null) {
+			clearTimeout(timer);
+			const mine = ++asked;
+			for (const candidate of candidates) {
+				const found = await finder().search(candidate);
+				if (mine !== asked) return;
+				if (found === 0) continue;
+				query = candidate;
+				total = found;
+				index = page === null ? 0 : finder().first(page);
+				await finder().show(index);
+				return;
+			}
+			finder().clear();
+		},
 		step(by: number) {
 			if (total === 0) return;
 			index = (index + by + total) % total;

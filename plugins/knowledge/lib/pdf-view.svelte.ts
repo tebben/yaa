@@ -127,6 +127,12 @@ export const createPdfView = (url: string, start: number | null) => {
 			if (range instanceof Range)
 				range.startContainer.parentElement?.scrollIntoView({ block: "center" });
 		},
+		first(at) {
+			return Math.max(
+				0,
+				matches.findIndex((match) => match.page >= at),
+			);
+		},
 		clear() {
 			query = "";
 			matches = [];
@@ -141,6 +147,10 @@ export const createPdfView = (url: string, start: number | null) => {
 		},
 		get pages() {
 			return sizes.length;
+		},
+		// Whether the file is open, so find can read its pages.
+		get ready() {
+			return file !== undefined;
 		},
 		// The page numbers, 1 to the last.
 		get numbers() {

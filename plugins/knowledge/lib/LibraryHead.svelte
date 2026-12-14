@@ -19,16 +19,21 @@ let {
 	space: Space | undefined;
 	query: string;
 } = $props();
+// A narrow field says only "Search".
+const SHORT_FIELD = 170;
+let fieldWidth = $state(0);
 </script>
 
 <div class="head">
-	<label class="field">
+	<label class="field" bind:clientWidth={fieldWidth}>
 		<Search size={14} />
 		<input
 			type="search"
-			placeholder={space === undefined
-				? "Search all spaces"
-				: "Search this space"}
+			placeholder={fieldWidth < SHORT_FIELD
+				? "Search"
+				: space === undefined
+					? "Search all spaces"
+					: "Search this space"}
 			aria-label={space === undefined
 				? "Search all spaces"
 				: `Search ${space.name}`}

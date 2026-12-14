@@ -10,6 +10,11 @@ import RightPane from "./RightPane.svelte";
 import SpaceSheets from "./SpaceSheets.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
+// From how wide a screen the table takes two fifths of it, and below how
+// wide one it keeps to its narrowest, without the Source column.
+const WIDE_SCREEN = 2000;
+const NARROW_SCREEN = 1100;
+
 // A space as one screen (docs/spec/16-knowledge-base.md, Knowledge
 // section): its table on the left and, on the right, what the table picks:
 // the space's home, a document, the ticked documents' actions or a fact.
@@ -38,8 +43,19 @@ const empty = $derived(
 const zone = createDropZone((files) => {
 	if (space !== undefined) void knowledge.drop(space.id, files);
 });
-let width = $state(520);
+// The table's width as dragged; until then 520 px, two fifths of a wide
+// screen, where it has room for its Kind and Tags columns, or 360 px on a
+// narrow one.
+let dragged = $state<number | undefined>(undefined);
 let shell = $state(0);
+const width = $derived(
+	dragged ??
+		(shell >= WIDE_SCREEN
+			? Math.round(shell * 0.4)
+			: shell < NARROW_SCREEN
+				? 360
+				: 520),
+);
 </script>
 
 <section
@@ -64,7 +80,7 @@ let shell = $state(0);
 				max={Math.max(360, shell - 400)}
 				step={16}
 				onchange={(next) => {
-					width = next;
+					dragged = next;
 				}}
 			/>
 		</div>

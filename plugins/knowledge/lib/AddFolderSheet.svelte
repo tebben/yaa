@@ -40,7 +40,7 @@ const MODES = [
 			<TextField
 				bind:value={() => draft.path, (next) => (draft.path = next)}
 				aria-label="Folder"
-				placeholder="~/Documents/handbooks"
+				placeholder="Choose a folder"
 			/>
 			<Button onclick={() => void draft.choose()}>Choose…</Button>
 		</FormRow>
