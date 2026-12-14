@@ -1,3 +1,4 @@
+import { errorMessage } from "@yaa/contracts/errors";
 import { createKeyedQueue, type KeyedQueue } from "./keyed-queue.ts";
 import { parseWorktreeList } from "./parse-worktree-list.ts";
 import type { MachineAt, RunGit } from "./run-git.ts";
@@ -20,6 +21,9 @@ export type Repository = {
 	exclusive<T>(dir: string, task: () => Promise<T>): Promise<T>;
 };
 
+const notRepository = (dir: string) =>
+	`${dir} is not in a git repository. Choose a repository's folder, or run git init there.`;
+
 export const createRepository = (
 	machineAt: MachineAt,
 	run: RunGit,
@@ -27,10 +31,15 @@ export const createRepository = (
 	const queue = createKeyedQueue();
 	const indexes = createKeyedQueue();
 	const mainCheckout = async (dir: string) => {
-		const [main] = parseWorktreeList(
-			await run(dir, ["worktree", "list", "--porcelain"]),
+		const listed = await run(dir, ["worktree", "list", "--porcelain"]).catch(
+			(error: unknown) => {
+				throw /not a git repository/.test(errorMessage(error))
+					? new Error(notRepository(dir))
+					: error;
+			},
 		);
-		if (main === undefined) throw new Error(`No git repository at ${dir}`);
+		const [main] = parseWorktreeList(listed);
+		if (main === undefined) throw new Error(notRepository(dir));
 		if (main.bare) throw new Error(`${main.path} is a bare repository`);
 		return main.path;
 	};

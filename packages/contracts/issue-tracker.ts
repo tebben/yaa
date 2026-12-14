@@ -320,3 +320,6 @@ export type CreateFieldValue = z.infer<typeof createFieldValue>;
 export type CreateFieldValues = z.infer<typeof createFieldValues>;
 export type IssueTrackerProtocol = typeof issueTrackerProtocol;
 export type GitIssuesProtocol = typeof gitIssuesProtocol;
+export type IssueScope = z.infer<
+	(typeof issueTrackerProtocol.requests)["issues.scope"]["result"]
+>;

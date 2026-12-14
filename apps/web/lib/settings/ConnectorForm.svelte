@@ -1,6 +1,7 @@
 <script lang="ts">
+import ExternalLink from "@lucide/svelte/icons/external-link";
 import type { ConnectorAuth } from "@yaa/contracts/plugin-manifest";
-import { Button, TextField } from "@yaa/ui";
+import { Button, Icon, TextField } from "@yaa/ui";
 import { SvelteMap } from "svelte/reactivity";
 
 // Inline credential form for form-authenticated connectors (e.g. Jira Cloud).
@@ -15,7 +16,8 @@ let {
 	busy: boolean;
 	error: string | undefined;
 	onsubmit: (values: Record<string, string>) => void;
-	oncancel: () => void;
+	// Leaves the form; without it the form stays until signed in.
+	oncancel?: () => void;
 } = $props();
 
 const formId = $props.id();
@@ -34,10 +36,10 @@ const submit = (event: SubmitEvent) => {
 };
 </script>
 
-<form class="flex flex-col gap-3 border-t border-border pt-3" onsubmit={submit}>
-	{#each auth.fields as field (field.key)}
-		<div class="flex flex-col gap-1">
-			<label for={inputId(field.key)} class="text-sm font-medium text-text">
+<form class="flex flex-col gap-3" onsubmit={submit}>
+	<div class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+		{#each auth.fields as field (field.key)}
+			<label for={inputId(field.key)} class="text-sm text-text-soft">
 				{field.label}
 			</label>
 			<TextField
@@ -49,18 +51,35 @@ const submit = (event: SubmitEvent) => {
 				disabled={busy}
 				oninput={(event) => values.set(field.key, event.currentTarget.value)}
 			/>
-			{#if field.description}
-				<span class="text-sm text-text-muted">{field.description}</span>
+			{#if field.description || field.link}
+				<p class="col-start-2 flex flex-wrap gap-x-3 text-sm text-text-muted">
+					{#if field.link}
+						<a
+							class="inline-flex items-center gap-1 text-accent hover:underline"
+							href={field.link.url}
+							target="_blank"
+							rel="noreferrer"
+						>
+							{field.link.label}
+							<Icon icon={ExternalLink} class="size-3" />
+						</a>
+					{/if}
+					{#if field.description}
+						<span>{field.description}</span>
+					{/if}
+				</p>
 			{/if}
-		</div>
-	{/each}
+		{/each}
+	</div>
 	{#if error}
 		<p class="text-sm text-state-attention" role="alert">{error}</p>
 	{/if}
 	<div class="flex items-center gap-2">
 		<Button type="submit" variant="primary" disabled={busy}>
-			{auth.submitLabel ?? "Connect"}
+			{auth.submitLabel ?? "Sign in"}
 		</Button>
-		<Button disabled={busy} onclick={oncancel}>Cancel</Button>
+		{#if oncancel}
+			<Button disabled={busy} onclick={oncancel}>Cancel</Button>
+		{/if}
 	</div>
 </form>

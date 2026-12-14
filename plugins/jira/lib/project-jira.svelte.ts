@@ -29,6 +29,11 @@ import {
 	toggleStatus,
 } from "../board.ts";
 
+type StepState = "done" | "now" | "later";
+type Setup = {
+	steps: { label: string; state: StepState }[];
+	target: string;
+};
 type Listed = ResultOut<typeof jiraProtocol, "jira.listIssues">;
 export type View = "list" | "board";
 
@@ -46,6 +51,9 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 	let filter = $state<TicketFilter>({ query: "" });
 	let hidden = $state.raw<ReadonlySet<string> | undefined>();
 	let problem = $state<string>();
+	// Whether the tracker is signed in, once asked; asked again with each
+	// tracker found.
+	let signedIn = $state<boolean>();
 	let watching: (Disposable & { refresh(): Promise<void> }) | undefined;
 
 	const fail = (reason: unknown) => {
@@ -83,10 +91,14 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 	panel.connectors.watchIssueTracker(panel.project.id, (found) => {
 		match = found;
 		scope = undefined;
+		signedIn = undefined;
 		if (!found) {
 			watch();
 			return;
 		}
+		panel.connectors.status(found.connector).then((report) => {
+			signedIn = report.state === "connected";
+		}, fail);
 		panel.connectors.projectConfig(panel.project.id).then((config) => {
 			scope = scopeOf(config.config, found.connector);
 			watch();
@@ -131,6 +143,27 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 				? { kind: "loading" }
 				: absenceOf(match, snapshot),
 	);
+
+	const setup = $derived.by((): Setup | undefined => {
+		// Without a scope nothing is read, so only the check tells.
+		const signedOut = unscoped
+			? signedIn === false
+			: absence?.kind === "signed-out";
+		if (!unscoped && !signedOut) return undefined;
+		const signIn: StepState = signedOut
+			? "now"
+			: signedIn === undefined && unscoped
+				? "later"
+				: "done";
+		return {
+			steps: [
+				{ label: "Issue tracker: Jira Cloud", state: "done" },
+				{ label: "Sign in to Jira Cloud", state: signIn },
+				{ label: "Choose Jira projects", state: unscoped ? "later" : "done" },
+			],
+			target: signedOut ? "sign-in" : "projectKeys",
+		};
+	});
 
 	// The ticket whose details are open, by key: they stay open when a change
 	// made in them takes the ticket out of view, such as a move to done.
@@ -213,6 +246,11 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 					})),
 				}));
 		},
+		// What setting the panel up still takes, while it does: the steps,
+		// and the row of the project's settings the first one left is at.
+		get setup() {
+			return setup;
+		},
 		get unscoped() {
 			return unscoped;
 		},
@@ -242,7 +280,8 @@ export const createProjectJira = (panel: ProjectPanelContext) => {
 			opened = undefined;
 			act({ ticket, worktree });
 		},
-		choose: () => panel.project.chooseConnectors(),
-		signIn: () => panel.openSettings("connectors"),
+		// Shows the project's settings at the row `target` names.
+		openSettings: (target: string) => panel.project.openSettings(target),
+		signIn: () => panel.project.openSettings("sign-in"),
 	};
 };

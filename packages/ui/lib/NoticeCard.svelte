@@ -4,7 +4,8 @@ import Icon from "./Icon.svelte";
 import type { IconSource } from "./icon-source.ts";
 
 // Why a panel has nothing to show: one centred card with an icon on
-// `accentSoft`, a title, a sentence and, as children, the buttons that lead on.
+// `accentSoft`, a title, a sentence if it needs one and, as children, the
+// buttons that lead on.
 let {
 	icon,
 	title,
@@ -13,7 +14,7 @@ let {
 }: {
 	icon: IconSource;
 	title: string;
-	text: string;
+	text?: string | undefined;
 	children?: Snippet | undefined;
 } = $props();
 </script>
@@ -21,7 +22,9 @@ let {
 <div class="card" role="status">
 	<span class="icon"><Icon {icon} class="size-4" /></span>
 	<strong>{title}</strong>
-	<p>{text}</p>
+	{#if text}
+		<p>{text}</p>
+	{/if}
 	{@render children?.()}
 </div>
 

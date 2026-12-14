@@ -37,11 +37,11 @@
 				],
 				"auth": {
 					"kind": "form",
-					"submitLabel": "Connect",
+					"submitLabel": "Sign in",
 					"fields": [
 						{
 							"key": "siteUrl",
-							"label": "Jira Cloud site URL",
+							"label": "Site URL",
 							"kind": "url",
 							"placeholder": "https://your-org.atlassian.net",
 							"required": true
@@ -57,7 +57,11 @@
 							"key": "token",
 							"label": "API token",
 							"kind": "secret",
-							"description": "Created in Atlassian Account > Security > API tokens. Stored in your operating system keyring.",
+							"description": "Stored in your operating system keyring.",
+							"link": {
+								"label": "Create an API token",
+								"url": "https://id.atlassian.com/manage-profile/security/api-tokens"
+							},
 							"required": true
 						}
 					]

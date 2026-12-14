@@ -205,6 +205,10 @@ const connectorFormField = z.strictObject({
 	kind: z.enum(["text", "secret", "url"]),
 	placeholder: z.string().exactOptional(),
 	description: z.string().exactOptional(),
+	// A page where the user gets the value, such as the service's token page.
+	link: z
+		.strictObject({ label: z.string().min(1), url: z.url() })
+		.exactOptional(),
 	required: z.boolean().default(true),
 });
 

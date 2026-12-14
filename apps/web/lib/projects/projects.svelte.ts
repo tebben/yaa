@@ -394,7 +394,7 @@ export const createProjects = ({
 		// not the main checkout; the footer says why one cannot be added.
 		add() {
 			client
-				.request("dialog.pickFolder", {})
+				.request("dialog.pickFolder", { repository: true })
 				.then(({ path }) =>
 					path === null ? undefined : client.request("projects.add", { path }),
 				)

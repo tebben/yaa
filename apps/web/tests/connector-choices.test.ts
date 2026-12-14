@@ -1,9 +1,11 @@
 import {
 	eligibleTrackers,
 	projectFieldKey,
+	readChoiceList,
 	readChoices,
 	readFields,
 	withChoice,
+	writeChoiceList,
 } from "@yaa/web/connector-choices";
 import { describe, expect, it } from "vitest";
 
@@ -131,5 +133,19 @@ describe("choices", () => {
 				text: "  ",
 			}).config,
 		).toEqual({});
+	});
+});
+
+describe("choice lists", () => {
+	it("reads the values of a comma list, without blanks or spaces", () => {
+		expect(readChoiceList(" APP, WEB ,,")).toEqual(["APP", "WEB"]);
+		expect(readChoiceList("")).toEqual([]);
+	});
+
+	it("writes what it reads back", () => {
+		expect(readChoiceList(writeChoiceList(["APP", "WEB"]))).toEqual([
+			"APP",
+			"WEB",
+		]);
 	});
 });

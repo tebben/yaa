@@ -38,8 +38,7 @@ export const projectPages = (
 	projects.map(({ id, name }) => ({
 		id: `project:${id}`,
 		title: name,
-		description:
-			"The project's default agent, its issue tracker, how its requests are merged, and its branch names.",
+		description: "Project settings",
 		view: "project",
 		project: id,
 		groups: [],

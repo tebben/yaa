@@ -148,9 +148,10 @@ export const coreProtocol = defineProtocol({
 			result: z.object({}),
 		},
 		// The system's folder picker, shown by Electron main: the folder
-		// chosen, or null when cancelled.
+		// chosen, or null when cancelled. With `repository`, it is titled for
+		// adding a project.
 		"dialog.pickFolder": {
-			params: z.object({}),
+			params: z.object({ repository: z.boolean().default(false) }),
 			result: z.object({ path: z.string().nullable() }),
 		},
 		// The same dialog for files, any number of them; none when cancelled.

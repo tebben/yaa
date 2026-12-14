@@ -39,6 +39,7 @@ const wide = $derived(
 		settings.selected === key && "yaa-row-selected",
 	]}
 	aria-label={spec.title}
+	data-reveal={key}
 	onfocusin={() => (settings.selected = key)}
 	onpointerdown={() => (settings.selected = key)}
 >

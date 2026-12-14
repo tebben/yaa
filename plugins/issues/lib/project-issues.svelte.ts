@@ -3,6 +3,7 @@ import {
 	type IssueSummary,
 	type IssueTrackerMatch,
 } from "@yaa/contracts/issue-tracker";
+import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type { Disposable, ResultOut } from "@yaa/contracts/protocol";
 import type {
 	ProjectPanelContext,
@@ -52,9 +53,20 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 			},
 		);
 	};
+	// What the project can choose while it has no tracker.
+	let trackers = $state.raw<readonly PluginConnector[]>([]);
 	panel.connectors.watchIssueTracker(panel.project.id, (found) => {
 		match = found;
 		watch();
+		if (found !== undefined) return;
+		panel.project.issueTrackers().then(
+			(listed) => {
+				trackers = listed;
+			},
+			(reason: unknown) => {
+				problem = reason instanceof Error ? reason.message : String(reason);
+			},
+		);
 	});
 	panel.project.watch((next) => {
 		project = next;
@@ -198,7 +210,12 @@ export const createProjectIssues = (panel: ProjectPanelContext) => {
 			opened = undefined;
 			act({ issue, worktree });
 		},
-		choose: () => panel.project.chooseConnectors(),
-		signIn: () => panel.openSettings("connectors"),
+		get trackers() {
+			return trackers;
+		},
+		chooseTracker: (connector: string) =>
+			panel.project.chooseIssueTracker(connector),
+		choose: () => panel.project.openSettings("tracker"),
+		signIn: () => panel.project.openSettings("sign-in"),
 	};
 };

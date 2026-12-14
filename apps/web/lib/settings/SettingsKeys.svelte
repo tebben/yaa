@@ -23,7 +23,12 @@ const shown = $derived(
 	[
 		...(reach === "app" ? [] : layered),
 		...(reach === "worktree"
-			? [{ command: "settings.scope.worktree", label: "worktree, again to pick" }]
+			? [
+					{
+						command: "settings.scope.worktree",
+						label: "worktree, again to pick",
+					},
+				]
 			: []),
 		{ command: "settings.focusMenu", label: "pages" },
 	].flatMap(({ command, label }) => {
