@@ -58,9 +58,9 @@ export const createProjectRequests = ({
 	"worktrees.found": async ({ project }) => ({
 		worktrees: await worktrees.found(project),
 	}),
-	"worktrees.adopt": async ({ path }) =>
-		(await worktrees.adopt(path)) ?? {
-			problem: `${path} is in no worktree of a project in the list`,
+	"worktrees.adopt": async ({ project, path }) =>
+		(await worktrees.adopt(path, project)) ?? {
+			problem: `${path} is in no worktree of the project other than its main checkout`,
 		},
 	"worktrees.status": ({ id }) => worktrees.status(id),
 	"worktrees.archive": async ({ id }) => {

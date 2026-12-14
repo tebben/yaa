@@ -463,6 +463,31 @@ describe("worktrees", () => {
 		expect(shared).toEqual(["/repo fetch --quiet origin pull/42/head"]);
 	});
 
+	it("adopts a listed checkout by its project, where git cannot tell the folder's repository from here", async () => {
+		// As over SSH, or a folder git does not resolve to the main checkout
+		// alike: the project's own worktree list is what counts.
+		const { worktrees } = await withProject({
+			checkouts: [
+				{ path: "/elsewhere/x", branch: "x", bare: false, prunable: false },
+			],
+		});
+		await expect(worktrees.found("id1")).resolves.toEqual([
+			{ path: "/elsewhere/x", branch: "x" },
+		]);
+		await expect(worktrees.adopt("/elsewhere/x")).resolves.toBeUndefined();
+		await expect(worktrees.adopt("/elsewhere/x", "id1")).resolves.toEqual({
+			project: "id1",
+			worktree: {
+				id: "id3",
+				branch: "x",
+				path: "/elsewhere/x",
+				index: 1,
+				archived: false,
+			},
+		});
+		await expect(worktrees.adopt("/repo/src", "id1")).resolves.toBeUndefined();
+	});
+
 	it("lists the checkouts git has that yaa does not, and adopts the one holding a folder", async () => {
 		const checkouts = [
 			{ path: "/repo/wt/a", branch: "a", bare: false, prunable: false },
