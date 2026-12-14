@@ -803,6 +803,7 @@
 							]
 						},
 						"editor.wordWrapColumn": {
+							"scope": "project",
 							"type": "number",
 							"title": "Wrap column",
 							"description": "Where lines wrap when line wrap is set to Column.",
@@ -934,6 +935,7 @@
 							"default": true
 						},
 						"editor.ruler": {
+							"scope": "project",
 							"type": "number",
 							"title": "Ruler",
 							"description": "A thin line after this many letters. 0 shows none.",
@@ -954,12 +956,14 @@
 					"title": "Indentation",
 					"settings": {
 						"editor.detectIndentation": {
+							"scope": "project",
 							"type": "boolean",
 							"title": "Detect indentation",
 							"description": "Take tab size and tabs or spaces from each file's content, falling back to the settings below.",
 							"default": true
 						},
 						"editor.tabSize": {
+							"scope": "project",
 							"type": "number",
 							"title": "Tab size",
 							"default": 4,
@@ -968,6 +972,7 @@
 							"step": 1
 						},
 						"editor.insertSpaces": {
+							"scope": "project",
 							"type": "boolean",
 							"title": "Indent with spaces",
 							"default": true

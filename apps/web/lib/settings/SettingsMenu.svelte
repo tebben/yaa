@@ -2,11 +2,10 @@
 import Search from "@lucide/svelte/icons/search";
 import { Icon, TextField } from "@yaa/ui";
 import type { SettingsController } from "./settings.svelte.ts";
-import { pageAppOnly, type SettingsPage } from "./settings-pages.ts";
+import type { SettingsPage } from "./settings-pages.ts";
 
 // The left menu while the settings section is active: the search field and
-// the pages: core's, the plugins' and each project's own. At a project's or
-// worktree's scope a page only the app sets is dimmed.
+// the pages: each project's own, core's and the plugins'.
 let { settings }: { settings: SettingsController } = $props();
 
 const app = $derived(
@@ -34,12 +33,12 @@ const row =
 	/>
 </search>
 <div class="min-h-0 flex-1 overflow-y-auto">
+	{#if projects.length > 0}
+		{@render list("Projects", projects)}
+	{/if}
 	{@render list("App", app)}
 	{#if plugins.length > 0}
 		{@render list("Plugins", plugins)}
-	{/if}
-	{#if projects.length > 0}
-		{@render list("Projects", projects)}
 	{/if}
 </div>
 
@@ -52,7 +51,6 @@ const row =
 	<ul>
 		{#each pages as page (page.id)}
 			{@const current = settings.query === "" && settings.page?.id === page.id}
-			{@const appOnly = settings.scope !== "app" && pageAppOnly(page)}
 			<li>
 				<button
 					type="button"
@@ -64,14 +62,7 @@ const row =
 					onclick={() => settings.show(page.id)}
 				>
 					<Icon icon={settings.iconOf(page)} class="size-3.5 text-text-muted" />
-					<span class={["truncate", appOnly && "opacity-60"]}
-						>{page.title}</span
-					>
-					{#if appOnly}
-						<span class="ml-auto shrink-0 font-mono text-2xs text-text-muted"
-							>app only</span
-						>
-					{/if}
+					<span class="truncate">{page.title}</span>
 				</button>
 			</li>
 		{/each}

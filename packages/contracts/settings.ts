@@ -28,7 +28,9 @@ export {
 export {
 	type ModelChoice,
 	modelChoice,
+	type SettingScope,
 	type SettingSpec,
+	scopeAllows,
 	settingSchema,
 	settingSpec,
 	settingSpecs,
@@ -78,32 +80,32 @@ export const vimEscapeChoices = [
 export type VimEscape = (typeof vimEscapeChoices)[number]["value"];
 
 // The settings core defines; plugin settings join these with the settings
-// contribution point. The worktree settings are app-wide until the project
-// layer arrives (M6, docs/spec/11-platform-services.md). The appearance
+// contribution point. A setting is the app's alone unless its `scope` lets a
+// project, or a worktree too, set its own (docs/spec/11-platform-services.md).
+// The appearance
 // defaults are the yaa theme's tokens (docs/design/tokens.json).
 export const coreSettings = {
 	"appearance.title": textSetting({
-		scope: "app",
 		title: "Header title",
 		description:
 			"Text at the top of the open left menu. An empty value shows yaa!.",
 		default: "yaa!",
 	}),
 	"appearance.theme": themeSetting({
+		scope: "project",
 		title: "Theme",
 		description:
 			"The colours of the whole app. While it follows the system, the theme for dark mode.",
 		default: "yaa",
 	}),
 	"appearance.followSystem": booleanSetting({
-		scope: "app",
 		title: "Follow the system",
 		description:
 			"Switch between the dark and the light theme as the system's light or dark mode does.",
 		default: false,
 	}),
 	"appearance.lightTheme": themeSetting({
-		scope: "app",
+		scope: "project",
 		kind: "light",
 		title: "Light theme",
 		description: "The theme while the system is in light mode.",
@@ -111,11 +113,13 @@ export const coreSettings = {
 		enabledBy: "appearance.followSystem",
 	}),
 	"appearance.customAccent": booleanSetting({
+		scope: "project",
 		title: "Custom accent colour",
 		description: "Use your own colour in place of the theme's accent.",
 		default: false,
 	}),
 	"appearance.accent": colorSetting({
+		scope: "project",
 		title: "Accent colour",
 		description: "Selections, the cursor and the focus edge follow it.",
 		default: "#8f9dff",
@@ -187,14 +191,12 @@ export const coreSettings = {
 		unit: "%",
 	}),
 	"appearance.focusHeaderFooter": booleanSetting({
-		scope: "app",
 		title: "Focus header and footer with keyboard",
 		description:
 			"Include the header and footer when moving focus with Ctrl+J and Ctrl+K.",
 		default: false,
 	}),
 	"appearance.viewNames": choiceSetting({
-		scope: "app",
 		title: "View names",
 		description:
 			"Which views show their name in the header, beside their number.",
@@ -202,7 +204,6 @@ export const coreSettings = {
 		options: viewNameChoices,
 	}),
 	"appearance.projectIcons": booleanSetting({
-		scope: "app",
 		title: "Project icons",
 		description: "Show a folder icon before each project in the left menu.",
 		default: false,
@@ -210,6 +211,7 @@ export const coreSettings = {
 	// Where new worktrees go, as <directory>/<project>/<worktree>; a leading
 	// ~ is the home folder (docs/decisions/0010-worktree-location.md).
 	"worktree.directory": textSetting({
+		scope: "project",
 		title: "Worktree folder",
 		description:
 			"New worktrees go in <folder>/<project>/<worktree>. A leading ~ is your home folder.",
@@ -220,6 +222,7 @@ export const coreSettings = {
 	// The permission mode of every worktree that was not given its own
 	// (docs/spec/11-platform-services.md).
 	"agents.permissionMode": choiceSetting({
+		scope: "worktree",
 		title: "Default permission",
 		description:
 			"How far a chat's agent goes without asking. Manual asks for everything, Auto for risky actions and Bypass for nothing. It applies when an agent starts, unless its worktree has a mode of its own.",
@@ -233,6 +236,7 @@ export const coreSettings = {
 	// and skills panel switches it per layer while this is on
 	// (docs/spec/09-mcp-skills.md).
 	"agents.yaaTools": booleanSetting({
+		scope: "worktree",
 		title: "Give agents yaa's tools",
 		description:
 			"Adds the yaa MCP server (worktree, review and plugin tools) to each chat's agent. The MCP and skills panel can switch it off for one project or worktree. Off adds it nowhere. It applies when an agent starts.",
@@ -241,10 +245,12 @@ export const coreSettings = {
 	// Generated text (docs/spec/05-agents-chat.md): the model and the
 	// instructions of each task. Core adds what the task is about below them.
 	"generate.commitModel": modelSetting({
+		scope: "project",
 		title: "Model",
 		description: "Writes the commit message from the changes.",
 	}),
 	"generate.commitPrompt": textSetting({
+		scope: "project",
 		title: "Prompt",
 		description:
 			"The changes, the latest commit subjects and what you typed follow it.",
@@ -254,11 +260,13 @@ export const coreSettings = {
 		multiline: true,
 	}),
 	"generate.branchModel": modelSetting({
+		scope: "project",
 		title: "Model",
 		description:
 			"Default model for generating a branch name from an issue, when enabled for a project.",
 	}),
 	"generate.branchPrompt": textSetting({
+		scope: "project",
 		title: "Prompt",
 		description:
 			"Default instructions for generating a branch name from an issue. The issue's key, title and description follow it.",
@@ -268,10 +276,12 @@ export const coreSettings = {
 		multiline: true,
 	}),
 	"generate.requestModel": modelSetting({
+		scope: "project",
 		title: "Model",
 		description: "Writes the title and description of a pull or merge request.",
 	}),
 	"generate.requestPrompt": textSetting({
+		scope: "project",
 		title: "Prompt",
 		description: "The commit subjects and the changes follow it.",
 		default:
@@ -280,11 +290,13 @@ export const coreSettings = {
 		multiline: true,
 	}),
 	"generate.issueModel": modelSetting({
+		scope: "project",
 		title: "Model",
 		description:
 			"Drafts an issue from what you typed in New issue. A project can choose its own.",
 	}),
 	"generate.issuePrompt": textSetting({
+		scope: "project",
 		title: "Prompt",
 		description:
 			"What you typed, the quote, the repository's labels, similar issues and its issue templates follow it, then the format of the reply.",
@@ -296,13 +308,11 @@ export const coreSettings = {
 	// What drafts a change to a workflow in its editor
 	// (docs/spec/10-workflows.md, The editor).
 	"generate.workflowModel": modelSetting({
-		scope: "app",
 		title: "Model",
 		description:
 			"Drafts a change to a workflow from what you type after Ctrl G in its editor.",
 	}),
 	"generate.workflowPrompt": textSetting({
-		scope: "app",
 		title: "Prompt",
 		description:
 			"How a workflow is written, the workflow as it is and what you typed follow it.",
@@ -314,7 +324,6 @@ export const coreSettings = {
 	// What reads scans and summarises documents in the knowledge base's
 	// spaces that pick the agent (docs/spec/16-knowledge-base.md).
 	"generate.knowledgeModel": modelSetting({
-		scope: "app",
 		title: "Model",
 		description:
 			"Reads scans and summarises documents in the knowledge spaces that pick your agent. Only spaces that allow agents can.",
@@ -322,6 +331,7 @@ export const coreSettings = {
 	// How an agent reviews a branch (docs/spec/14-review.md). Core adds the
 	// review's facts below it.
 	"review.prompt": textSetting({
+		scope: "project",
 		title: "Review instructions",
 		description:
 			"What Start review asks the agent to do. The base, the diff command, the commits, the reference and the findings so far follow it.",
@@ -332,7 +342,6 @@ export const coreSettings = {
 	}),
 	// How long ended workflow runs are kept (docs/spec/10-workflows.md, Runs).
 	"workflows.historyDays": numberSetting({
-		scope: "app",
 		title: "Keep ended runs",
 		description: "Runs that ended longer ago are removed as yaa starts.",
 		default: 90,
@@ -344,7 +353,6 @@ export const coreSettings = {
 	// How many runs schedules and events may have going at once in a
 	// project; more wait as Queued (docs/spec/10-workflows.md, Triggers).
 	"workflows.maxTriggeredRuns": numberSetting({
-		scope: "app",
 		title: "Triggered runs at once",
 		description:
 			"Runs that schedules and events start in one project beyond this many wait as Queued.",
@@ -357,7 +365,6 @@ export const coreSettings = {
 	// The key `leader` stands for in keybindings
 	// (docs/spec/01-ui-layout-theming.md, Leader menu).
 	"keyboard.leader": keySetting({
-		scope: "app",
 		title: "Leader key",
 		description:
 			"Opens the leader menu where keys are not text, written as in keybindings.json, such as space or ctrl+space.",
@@ -367,14 +374,12 @@ export const coreSettings = {
 	// fields that are parked after Enter submits them
 	// (docs/spec/01-ui-layout-theming.md, docs/spec/07-editor-files-terminal.md).
 	"keyboard.vim": booleanSetting({
-		scope: "app",
 		title: "Vim keys",
 		description:
 			"Modal editing in the editor, with a status line under the text where :w saves. A text field stops taking text once Enter submits it, so keys act around it at once.",
 		default: true,
 	}),
 	"keyboard.vimEscape": choiceSetting({
-		scope: "app",
 		title: "Escape chord",
 		description:
 			"Two keys typed in a row that leave insert mode in the editor and stop editing a text field, like Escape.",
@@ -383,7 +388,6 @@ export const coreSettings = {
 		enabledBy: "keyboard.vim",
 	}),
 	"keyboard.vimEscapeTimeout": numberSetting({
-		scope: "app",
 		title: "Chord timeout",
 		description: "How long the second key of the chord may take.",
 		default: 200,
@@ -396,7 +400,6 @@ export const coreSettings = {
 	// The keys a terminal gives up to the app while it has focus; every other
 	// key goes to its program (docs/spec/01-ui-layout-theming.md).
 	"keyboard.terminalAppKeys": listSetting({
-		scope: "app",
 		title: "Keys the terminal gives up",
 		description:
 			"While a terminal has focus, these keys go to the app; every other key goes to the program in it.",
@@ -452,7 +455,6 @@ export const coreSettings = {
 	// The keys the code editor gives up to the app while it has focus; every
 	// other key goes to the editor and its vim keys.
 	"keyboard.editorAppKeys": listSetting({
-		scope: "app",
 		title: "Keys the editor gives up",
 		description:
 			"While the editor has focus, these keys go to the app; every other key goes to the editor.",
@@ -515,7 +517,6 @@ export const coreSettings = {
 	// What the code editor gives up besides, only while keys there are not
 	// text, as the leader is.
 	"keyboard.editorNormalKeys": listSetting({
-		scope: "app",
 		title: "Keys the editor gives up outside text",
 		description:
 			"These go to the app only while keys in the editor are not text: in vim's normal and visual mode and in a read-only file.",
@@ -527,7 +528,6 @@ export const coreSettings = {
 	// while it has focus, the leader among them; every other key goes to the
 	// page (docs/spec/01-ui-layout-theming.md).
 	"keyboard.frameAppKeys": listSetting({
-		scope: "app",
 		title: "Keys a page gives up",
 		description:
 			"While a page in the app, such as an artifact, has focus, the leader and these keys go to the app; every other key goes to the page.",
@@ -598,7 +598,6 @@ export const coreSettings = {
 	// up to the app while it has focus; every other key, Space and Escape
 	// included, goes to the game (docs/decisions/0123-yap-and-scenes.md).
 	"keyboard.gameAppKeys": listSetting({
-		scope: "app",
 		title: "Keys a game gives up",
 		description:
 			"While you play a game in the app, such as Yap, these keys go to the app; every other key goes to the game.",
@@ -607,7 +606,6 @@ export const coreSettings = {
 		default: ["ctrl+shift+p", "alt+space"],
 	}),
 	"updates.automatic": booleanSetting({
-		scope: "app",
 		title: "Check for updates automatically",
 		description:
 			"Looks for a new release after the start and every four hours, and downloads it. Installing waits until you restart or quit.",
@@ -616,14 +614,12 @@ export const coreSettings = {
 	// Whether the core runs on without the window, and starts at login
 	// (docs/decisions/0018-core-transport-messageport.md).
 	"service.keepRunning": booleanSetting({
-		scope: "app",
 		title: "Keep running when yaa closes",
 		description:
 			"The core goes on without the window: bots answer, schedules and triggers run, and the knowledge base syncs. Opening yaa shows what happened. Quit yaa from the palette to stop it.",
 		default: false,
 	}),
 	"service.startAtLogin": booleanSetting({
-		scope: "app",
 		title: "Start at login",
 		description:
 			"Starts the core without a window when you log in, so bots and schedules run before you open yaa. It keeps running until you quit yaa.",
@@ -633,14 +629,12 @@ export const coreSettings = {
 	// front, and their sounds (docs/spec/11-platform-services.md). A project
 	// can turn an event on or off for itself.
 	"notifications.enabled": booleanSetting({
-		scope: "app",
 		title: "Notifications",
 		description:
 			"Show notifications and play their sounds, flash the window, and count what waits on you on the app's badge.",
 		default: true,
 	}),
 	"notifications.flash": booleanSetting({
-		scope: "app",
 		title: "Flash the window",
 		description:
 			"Ask for attention when a notification shows, until you come back to yaa.",
@@ -648,75 +642,82 @@ export const coreSettings = {
 		enabledBy: "notifications.enabled",
 	}),
 	"notifications.attention": booleanSetting({
+		scope: "project",
 		title: EVENT_LABELS.attention,
 		description: "An agent asks a question or for permission.",
 		default: true,
 		enabledBy: "notifications.enabled",
 	}),
 	"notifications.attentionSound": soundSetting({
+		scope: "project",
 		title: "Sound",
 		default: "chime",
 		enabledBy: "notifications.attention",
 	}),
 	"notifications.error": booleanSetting({
+		scope: "project",
 		title: EVENT_LABELS.error,
 		description: "A turn or a setup step fails.",
 		default: true,
 		enabledBy: "notifications.enabled",
 	}),
 	"notifications.errorSound": soundSetting({
+		scope: "project",
 		title: "Sound",
 		default: "blip",
 		enabledBy: "notifications.error",
 	}),
 	"notifications.unread": booleanSetting({
+		scope: "project",
 		title: EVENT_LABELS.unread,
 		description: "An agent ends its turn.",
 		default: true,
 		enabledBy: "notifications.enabled",
 	}),
 	"notifications.unreadSound": soundSetting({
+		scope: "project",
 		title: "Sound",
 		default: "pop",
 		enabledBy: "notifications.unread",
 	}),
 	"notifications.done": booleanSetting({
+		scope: "project",
 		title: EVENT_LABELS.done,
 		description: "A worktree's request is merged.",
 		default: true,
 		enabledBy: "notifications.enabled",
 	}),
 	"notifications.doneSound": soundSetting({
+		scope: "project",
 		title: "Sound",
 		default: "chime",
 		enabledBy: "notifications.done",
 	}),
 	"notifications.checks": booleanSetting({
+		scope: "project",
 		title: EVENT_LABELS.checks,
 		description: "The checks of a worktree's request pass or fail.",
 		default: true,
 		enabledBy: "notifications.enabled",
 	}),
 	"notifications.checksSound": soundSetting({
+		scope: "project",
 		title: "Sound",
 		default: "pop",
 		enabledBy: "notifications.checks",
 	}),
 	"notifications.plugin": booleanSetting({
-		scope: "app",
 		title: EVENT_LABELS.plugin,
 		description: "A plugin posts one, such as a bot with an answer.",
 		default: true,
 		enabledBy: "notifications.enabled",
 	}),
 	"notifications.pluginSound": soundSetting({
-		scope: "app",
 		title: "Sound",
 		default: "pop",
 		enabledBy: "notifications.plugin",
 	}),
 	"notifications.volume": numberSetting({
-		scope: "app",
 		title: "Volume",
 		description: "How loud the sounds play.",
 		default: 60,

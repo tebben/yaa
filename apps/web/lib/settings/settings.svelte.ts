@@ -41,6 +41,7 @@ import { coreSettingsSections } from "./core-sections.ts";
 import { styleFrames } from "./frame-style.ts";
 import {
 	placeOf,
+	narrowerScope,
 	type ScopePlace,
 	type SettingsScope,
 	scopeAt,
@@ -50,6 +51,7 @@ import {
 import {
 	corePages,
 	keepSettings,
+	pagesReach,
 	pluginPages,
 	projectPages,
 	type SettingsPage,
@@ -144,9 +146,10 @@ export const createSettings = ({
 	const values = $derived<SettingsValues | undefined>(
 		saved && { ...saved, ...Object.fromEntries(previews) },
 	);
-	// The settings screen's scope and the project and worktree it was moved
-	// to; by default the open worktree's.
-	let scope = $state<SettingsScope>("app");
+	// The settings screen's scope as chosen, and the project and worktree it
+	// was moved to; by default the open worktree's. A page shows it only as
+	// far as its settings reach (`scope` below).
+	let chosen = $state<SettingsScope>("app");
 	let picked = $state<{ project?: string; worktree?: string }>({});
 	let onlySetHere = $state(false);
 	let picking = $state<"project" | "worktree">();
@@ -166,12 +169,6 @@ export const createSettings = ({
 			worktree: worktree && { id: worktree.id, branch: worktree.branch },
 		};
 	});
-	const scopeValues = $derived<SettingsValues | undefined>(
-		optimistic && {
-			...valuesAt(optimistic, scopeAt(scope, scopePlace)),
-			...Object.fromEntries(previews),
-		},
-	);
 	const listeners = new Set<(values: SettingsValues) => void>();
 	// The variables set the last time, to take out the ones no longer set.
 	let applied: readonly string[] = [];
@@ -313,6 +310,22 @@ export const createSettings = ({
 	let pageId = $state("appearance");
 	let query = $state("");
 	const page = $derived(pages.find(({ id }) => id === pageId) ?? pages[0]);
+	// What the page or the search shows, and how far its settings reach.
+	const listed = $derived(
+		query.trim() !== ""
+			? searchSettings(pages, query)
+			: page === undefined
+				? []
+				: [page],
+	);
+	const reach = $derived(pagesReach(listed));
+	const scope = $derived(narrowerScope(chosen, reach));
+	const scopeValues = $derived<SettingsValues | undefined>(
+		optimistic && {
+			...valuesAt(optimistic, scopeAt(scope, scopePlace)),
+			...Object.fromEntries(previews),
+		},
+	);
 	const iconOf = (page: SettingsPage): IconSource =>
 		page.project !== undefined
 			? Folder
@@ -401,15 +414,9 @@ export const createSettings = ({
 		},
 		// The pages the screen shows: the chosen one, or what the search found.
 		get shown(): readonly SettingsPage[] {
-			const found =
-				query.trim() !== ""
-					? searchSettings(pages, query)
-					: page === undefined
-						? []
-						: [page];
 			return onlySetHere
-				? keepSettings(found, ({ key }) => originOf(key) === scope)
-				: found;
+				? keepSettings(listed, ({ key }) => originOf(key) === scope)
+				: listed;
 		},
 		get query() {
 			return query;
@@ -427,7 +434,7 @@ export const createSettings = ({
 			}
 			const project = pages.find((page) => page.id === id)?.project;
 			if (project !== undefined) {
-				scope = "project";
+				chosen = "project";
 				picked = { project };
 			}
 			query = "";
@@ -462,7 +469,12 @@ export const createSettings = ({
 			return scope;
 		},
 		set scope(next: SettingsScope) {
-			scope = next;
+			chosen = next;
+		},
+		// The most specific scope the page's settings may be set in; the
+		// scope tray offers the scopes up to it.
+		get reach() {
+			return reach;
 		},
 		get scopePlace() {
 			return scopePlace;
@@ -470,8 +482,9 @@ export const createSettings = ({
 		// Moves the screen to a scope; to the one it is at, opens the list to
 		// pick another project or worktree.
 		selectScope(next: SettingsScope) {
+			if (narrowerScope(next, reach) !== next) return;
 			if (next === scope && next !== "app") picking = next;
-			else scope = next;
+			else chosen = next;
 		},
 		// Which list of the scope tray is open.
 		get picking() {

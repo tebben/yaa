@@ -13,9 +13,10 @@ const shared = {
 	// A boolean setting that has to be on for this one to apply, such as the
 	// switch that turns a custom colour on.
 	enabledBy: z.string().min(1).exactOptional(),
-	// Set for the whole app only: a project or a worktree cannot set its own,
-	// such as key bindings or what runs in the background.
-	scope: z.literal("app").exactOptional(),
+	// The most specific layer that may set it: a project, or a worktree too.
+	// Left out, it is set for the whole app only, such as key bindings or
+	// what runs in the background.
+	scope: z.enum(["app", "project", "worktree"]).exactOptional(),
 };
 
 const choiceOption = z.strictObject({
@@ -256,3 +257,19 @@ export const settingSchema = (spec: SettingSpec) => {
 			return modelSetting(spec);
 	}
 };
+
+// The layers settings live in, broadest first.
+export type SettingScope = "app" | "project" | "worktree";
+
+const DEPTH: Readonly<Record<SettingScope, number>> = {
+	app: 0,
+	project: 1,
+	worktree: 2,
+};
+
+// Whether a setting may be set in a layer: every setting in the app's, and
+// in a project's or a worktree's only as far down as its spec's `scope`.
+export const scopeAllows = (
+	spec: Pick<SettingSpec, "scope"> | undefined,
+	layer: SettingScope,
+) => DEPTH[layer] <= DEPTH[spec?.scope ?? "app"];

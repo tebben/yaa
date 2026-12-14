@@ -25,7 +25,9 @@ let {
 		aria-label="Settings"
 	>
 		<SettingsHead {settings} />
-		<ScopeStrip {settings} />
+		{#if settings.reach !== "app" || settings.page?.project !== undefined}
+			<ScopeStrip {settings} />
+		{/if}
 		<div class="min-h-0 flex-1 overflow-y-auto pb-3 [scrollbar-gutter:stable]">
 			<SettingsColumn>
 				{#each settings.shown as page (page.id)}
@@ -43,7 +45,9 @@ let {
 				{/each}
 			</SettingsColumn>
 		</div>
-		<SettingsKeys {shortcut} />
+		<SettingsKeys {shortcut} reach={settings.reach} />
 	</section>
-	<SettingDetails {settings} />
+	{#if settings.reach !== "app"}
+		<SettingDetails {settings} />
+	{/if}
 </div>

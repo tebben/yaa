@@ -6,6 +6,7 @@ import {
 	settingSpecs,
 } from "@yaa/contracts/settings";
 import type { SettingsSection } from "./core-sections.ts";
+import type { SettingsScope } from "./settings-layers.ts";
 
 // A setting with the switches it depends on: its `enabledBy`, that
 // switch's own, and so on. It is enabled while they are all on.
@@ -118,17 +119,16 @@ const haystack = (page: SettingsPage, group: string, setting: ListedSetting) =>
 		.join(" ")
 		.toLowerCase();
 
-// Whether a page has nothing a project or a worktree can set: one of the
-// app's own views, or only settings that are the app's alone.
-export const pageAppOnly = (page: SettingsPage) =>
-	page.view === "agents" ||
-	page.view === "connectors" ||
-	page.view === "background" ||
-	(page.view === undefined &&
-		page.groups.length > 0 &&
-		page.groups.every(({ settings }) =>
-			settings.every(({ spec }) => spec.scope === "app"),
-		));
+// The most specific scope any setting on the pages may be set in: the
+// settings screen offers only the scopes up to it. A project's own page
+// and the app's views hold no setting a layer sets.
+export const pagesReach = (pages: readonly SettingsPage[]): SettingsScope => {
+	const scopes = pages.flatMap(({ groups }) =>
+		groups.flatMap(({ settings }) => settings.map(({ spec }) => spec.scope)),
+	);
+	if (scopes.includes("worktree")) return "worktree";
+	return scopes.includes("project") ? "project" : "app";
+};
 
 // The pages with only the settings `keep` holds, and without their views;
 // pages and groups left with none go.

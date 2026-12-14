@@ -6,7 +6,8 @@ import type { SettingsScope } from "./settings-layers.ts";
 
 // The settings screen's scope, as the header's views are: the app, the
 // project and the worktree, each by its number; the project's and the
-// worktree's open a list to pick another (docs/design/ui.md).
+// worktree's open a list to pick another (docs/design/ui.md). The project
+// and worktree show as far as the page's settings reach.
 let {
 	settings,
 	projects,
@@ -62,7 +63,7 @@ const place = $derived(settings.scopePlace);
 			align="end"
 		/>
 	{/if}
-	{#if place.worktree !== undefined}
+	{#if place.worktree !== undefined && settings.reach === "worktree"}
 		{@render scope("worktree", 3, place.worktree.branch, true)}
 		<Menu
 			label="Pick a worktree"
