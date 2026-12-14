@@ -1,12 +1,14 @@
-// In-memory jump history across sections, project overviews, worktrees (with
-// their shown view) and settings pages (docs/spec/01-ui-layout-theming.md).
+// In-memory jump history across sections (with the page a plugin's shows),
+// project overviews, worktrees (with their shown view) and settings pages
+// (docs/spec/01-ui-layout-theming.md).
 export const MAX_HISTORY = 100;
 
 export type NavigationLocation =
 	| { kind: "overview"; project: string }
 	| { kind: "worktree"; project: string; worktree: string; view?: string }
 	| { kind: "settings"; page: string }
-	| { kind: "section"; section: string };
+	// `path` names the page a plugin's section shows, as its links do.
+	| { kind: "section"; section: string; path?: string };
 
 export type NavigationHistory = {
 	readonly entries: readonly NavigationLocation[];
@@ -33,36 +35,65 @@ export const sameLocation = (
 		case "settings":
 			return b.kind === "settings" && a.page === b.page;
 		case "section":
-			return b.kind === "section" && a.section === b.section;
+			return (
+				b.kind === "section" && a.section === b.section && a.path === b.path
+			);
 	}
 };
 
+// The detail a place learns after it shows: a worktree's view, which loads
+// with it, or the page a section names once it has mounted.
+const detailOf = (location: NavigationLocation): string | undefined => {
+	switch (location.kind) {
+		case "worktree":
+			return location.view;
+		case "section":
+			return location.path;
+		case "overview":
+		case "settings":
+			return undefined;
+	}
+};
+
+// Whether two locations are the same place, whatever detail each has.
+const samePlace = (a: NavigationLocation, b: NavigationLocation): boolean => {
+	if (a.kind === "worktree") {
+		return (
+			b.kind === "worktree" &&
+			a.project === b.project &&
+			a.worktree === b.worktree
+		);
+	}
+	if (a.kind === "section") {
+		return b.kind === "section" && a.section === b.section;
+	}
+	return sameLocation(a, b);
+};
+
 // Appends a newly visited location, truncating any forward branch and capping
-// at `limit`. When a worktree's views load asynchronously after opening it, the
-// current entry is refined in place rather than duplicated.
+// at `limit`. When a place learns its detail after it shows (a worktree's
+// view, a section's page), the current entry is refined in place rather than
+// duplicated, and a place shown again before it says its detail keeps the
+// entry's. With `replace`, a new detail of the current place takes its entry
+// too, as a section's list selection does.
 export const recordLocation = (
 	history: NavigationHistory,
 	location: NavigationLocation,
-	limit = MAX_HISTORY,
+	{ replace = false, limit = MAX_HISTORY } = {},
 ): NavigationHistory => {
 	if (limit <= 0) return EMPTY_HISTORY;
 	const current = history.entries[history.index];
 	if (current !== undefined) {
 		if (sameLocation(current, location)) return history;
-		if (
-			current.kind === "worktree" &&
-			location.kind === "worktree" &&
-			current.project === location.project &&
-			current.worktree === location.worktree
-		) {
-			if (current.view === undefined && location.view !== undefined) {
+		if (samePlace(current, location)) {
+			const had = detailOf(current);
+			const has = detailOf(location);
+			if (had !== undefined && has === undefined) return history;
+			if (had === undefined || replace) {
 				return {
 					entries: history.entries.with(history.index, location),
 					index: history.index,
 				};
-			}
-			if (current.view !== undefined && location.view === undefined) {
-				return history;
 			}
 		}
 	}

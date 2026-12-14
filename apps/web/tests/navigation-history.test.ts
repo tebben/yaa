@@ -27,10 +27,10 @@ const settings = (page: string): NavigationLocation => ({
 	page,
 });
 
-const section = (id: string): NavigationLocation => ({
-	kind: "section",
-	section: id,
-});
+const section = (id: string, path?: string): NavigationLocation =>
+	path === undefined
+		? { kind: "section", section: id }
+		: { kind: "section", section: id, path };
 
 const identity = (entry: NavigationLocation) => entry;
 
@@ -69,6 +69,51 @@ describe("recordLocation", () => {
 
 		const ignored = recordLocation(refined, worktree("p1", "w1"));
 		expect(ignored).toBe(refined);
+	});
+
+	it("records each page a section shows, refining its entry once the section says which", () => {
+		let history = recordLocation(EMPTY_HISTORY, worktree("p1", "w1", "v1"));
+		history = recordLocation(history, section("knowledge"));
+		history = recordLocation(history, section("knowledge", "search"));
+		history = recordLocation(history, section("knowledge", "document/7"));
+		expect(history.entries).toEqual([
+			worktree("p1", "w1", "v1"),
+			section("knowledge", "search"),
+			section("knowledge", "document/7"),
+		]);
+
+		const back = stepHistory(history, -1, identity);
+		expect(back?.target).toEqual(section("knowledge", "search"));
+		if (back === undefined) return;
+		// The section mounting again before it says its page keeps the entry.
+		expect(recordLocation(back.history, section("knowledge"))).toBe(
+			back.history,
+		);
+	});
+
+	it("lets a section's page take the place of its current entry when it replaces", () => {
+		let history = recordLocation(
+			EMPTY_HISTORY,
+			section("knowledge", "space/a"),
+		);
+		history = recordLocation(history, section("knowledge", "space/a?doc=1"));
+		history = recordLocation(history, section("knowledge", "space/a?doc=2"), {
+			replace: true,
+		});
+		expect(history.entries).toEqual([
+			section("knowledge", "space/a"),
+			section("knowledge", "space/a?doc=2"),
+		]);
+
+		// Replacing never reaches over another place's entry.
+		history = recordLocation(history, settings("appearance"));
+		history = recordLocation(history, section("knowledge", "search"), {
+			replace: true,
+		});
+		expect(history.entries.slice(-2)).toEqual([
+			settings("appearance"),
+			section("knowledge", "search"),
+		]);
 	});
 
 	it("truncates forward history when visiting a new location after going back", () => {

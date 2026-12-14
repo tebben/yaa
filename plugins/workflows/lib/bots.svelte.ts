@@ -27,7 +27,8 @@ export const createBots = (
 		"bots.changed",
 		() => void read(),
 	);
-	void read();
+	// The first read, which a bot's page opened before it waits for.
+	const loaded = read();
 
 	// What a bot may pick from, read when its page opens: the channels of
 	// every messages connector, and the connected agents' models.
@@ -56,6 +57,7 @@ export const createBots = (
 	};
 
 	return {
+		loaded,
 		get bots() {
 			return bots;
 		},

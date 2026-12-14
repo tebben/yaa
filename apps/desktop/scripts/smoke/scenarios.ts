@@ -215,7 +215,7 @@ const switching: Scenario = {
 		say("The worktree switcher switched there and back.");
 		await useNavigation(page);
 		say(
-			"Ctrl+O, Ctrl+I and mouse back/forward stepped through navigation history.",
+			"Ctrl+O, Ctrl+I and mouse back/forward stepped through navigation history, a section's pages included.",
 		);
 		const paletteTimes: number[] = [];
 		for (let run = 0; run < PALETTE_OPENS; run += 1) {
