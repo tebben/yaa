@@ -153,7 +153,8 @@ export const clickElement = async (page: Connection, element: string) => {
 				const rect = target.getBoundingClientRect();
 				const there = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
 				const name = (node) => node ? node.tagName + "." + [...node.classList].join(".") + " " + (node.getAttribute("aria-label") ?? "") + " " + (node.textContent ?? "").trim().slice(0, 80) : "nothing";
-				return "Target " + name(target) + " at " + JSON.stringify(rect) + " in a window of " + innerWidth + "x" + innerHeight + "; at its centre: " + name(there) + ", in " + name(there?.parentElement);
+				const disabled = target.disabled || target.getAttribute("aria-disabled") === "true";
+				return "Target " + name(target) + (disabled ? " (disabled)" : "") + " at " + JSON.stringify(rect) + " in a window of " + innerWidth + "x" + innerHeight + "; at its centre: " + name(there) + ", in " + name(there?.parentElement);
 			})()`,
 			z.string(),
 		).catch((why: unknown) => `Nothing to say of it: ${String(why)}`);
