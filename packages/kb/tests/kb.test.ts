@@ -11,11 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
-import type {
-	Block,
-	KbContributions,
-	SourcePage,
-	SourceTarget,
+import {
+	type Block,
+	type KbContributions,
+	type SourcePage,
+	type SourceTarget,
+	sourceFilter,
 } from "@yaa/contracts/kb";
 import {
 	type Agent,
@@ -47,6 +48,9 @@ import {
 } from "@yaa/kb";
 import { getLoadablePath } from "sqlite-vec";
 import { afterEach, describe, expect, it } from "vitest";
+
+// A source filter that keeps everything.
+const everything = sourceFilter.parse({});
 
 const paragraph = (text: string): Block => ({
 	type: "paragraph",
@@ -174,11 +178,10 @@ describe("enrich", () => {
 		expect(detectLanguage("Total due 42")).toBeNull();
 	});
 
-	it("takes the first heading as title and the first sentence as summary", () => {
+	it("takes the first heading as title and the first sentence as summary, and gives no tags", () => {
 		expect(
 			enrich({
 				fileName: "notes-20260301.txt",
-				vocabulary: ["Onboarding", "Laptop", "Payroll"],
 				blocks: [
 					paragraph("Short"),
 					{ type: "heading", text: "Onboarding", level: 1, page: null },
@@ -192,7 +195,7 @@ describe("enrich", () => {
 			summary: "New people get a laptop on their first day.",
 			date: Date.UTC(2026, 2, 1),
 			language: null,
-			tags: ["Onboarding", "Laptop"],
+			tags: [],
 			suggested: [],
 		});
 	});
@@ -200,7 +203,10 @@ describe("enrich", () => {
 
 describe("model enrichment", () => {
 	it("asks about the start of the document and takes the answer over the rules, but not a bad language or the date", () => {
-		const prompt = describePrompt([paragraph("x".repeat(10_000))], ["Café"]);
+		const prompt = describePrompt([paragraph("x".repeat(10_000))], {
+			vocabulary: ["Café"],
+			suggest: true,
+		});
 		expect(prompt.length).toBeLessThan(7000);
 		expect(prompt).toContain("ISO 639-1");
 		expect(prompt).toContain(": Café");
@@ -209,7 +215,7 @@ describe("model enrichment", () => {
 			summary: "First sentence.",
 			date: 5,
 			language: "en",
-			tags: ["Parking"],
+			tags: [],
 			suggested: [],
 		};
 		expect(
@@ -229,16 +235,49 @@ describe("model enrichment", () => {
 						"Extra",
 					],
 				},
-				{ vocabulary: ["Parking", "Café"], dismissed: ["opening hours"] },
+				{
+					vocabulary: ["Parking", "Café"],
+					suggest: true,
+					dismissed: ["opening hours"],
+				},
 			),
 		).toEqual({
 			title: "Parking hours",
 			summary: "First sentence.",
 			date: 5,
 			language: "en",
-			tags: ["Parking", "Café"],
+			tags: ["Café"],
 			suggested: ["Car park", "Fees", "Extra"],
 		});
+	});
+
+	it("suggests nothing new where the space does not ask for it", () => {
+		expect(
+			describePrompt([paragraph("Parking")], {
+				vocabulary: [],
+				suggest: false,
+			}),
+		).toContain("an empty list");
+		expect(
+			withDescription(
+				{
+					title: null,
+					summary: null,
+					date: null,
+					language: null,
+					tags: [],
+					suggested: [],
+				},
+				{
+					title: "Parking",
+					summary: "Parking.",
+					language: "en",
+					tags: ["Parking"],
+					suggested: ["Car park"],
+				},
+				{ vocabulary: ["Parking"], suggest: false, dismissed: [] },
+			),
+		).toMatchObject({ tags: ["Parking"], suggested: [] });
 	});
 });
 
@@ -451,6 +490,7 @@ describe("openKnowledgeBase", () => {
 				| "onIngested"
 				| "onSynced"
 				| "onAccessAnswered"
+				| "spaces"
 			>
 		> = {},
 	) => {
@@ -470,16 +510,9 @@ describe("openKnowledgeBase", () => {
 			onIngested: () => undefined,
 			onSynced: () => undefined,
 			onAccessAnswered: () => undefined,
+			// Personal and Work are there from the start.
+			spaces: [],
 			...outside,
-			spaces: [
-				{
-					id: "personal",
-					kind: "personal",
-					name: "Personal",
-					privacy: "local",
-				},
-				{ id: "work", kind: "work", name: "Work", privacy: "agents" },
-			],
 			onChange: () => undefined,
 			onError: (message, error) => {
 				throw new Error(message, { cause: error });
@@ -536,7 +569,7 @@ describe("openKnowledgeBase", () => {
 		});
 
 		kb.updateDocument({ id: id ?? 0, title: "Minutes", date: 0 });
-		kb.retryDocument(id ?? 0);
+		kb.retryDocuments({ ids: [id ?? 0] });
 		await kb.idle();
 		expect(kb.document(id ?? 0).document).toMatchObject({
 			title: "Minutes",
@@ -582,6 +615,7 @@ describe("openKnowledgeBase", () => {
 			"docs",
 			"work",
 			"once",
+			everything,
 		);
 		await kb.idle();
 		expect(source.documents).toBe(1);
@@ -594,7 +628,7 @@ describe("openKnowledgeBase", () => {
 		expect((await kb.search({ query: "beta" })).passages).toHaveLength(1);
 
 		const [document] = kb.documents("work", {}, 0, 10).documents;
-		kb.deleteDocument(document?.id ?? 0);
+		kb.deleteDocuments({ ids: [document?.id ?? 0] });
 		expect((await kb.search({ query: "beta" })).passages).toEqual([]);
 		kb.close();
 	});
@@ -607,7 +641,10 @@ describe("openKnowledgeBase", () => {
 		await kb.idle();
 		const { document } = kb.document(id ?? 0);
 		expect(document.status).toBe("failed");
-		expect(kb.activity().failed).toHaveLength(1);
+		expect(kb.activity()).toMatchObject({
+			jobs: [{ document: id, state: "failed", stage: "extract" }],
+			batches: [{ label: "Added by hand", total: 1, left: 1, failed: 1 }],
+		});
 		kb.close();
 	});
 
@@ -641,14 +678,14 @@ describe("openKnowledgeBase", () => {
 		).not.toContain("personal");
 
 		const [garage] = kb.documents("personal", {}, 0, 10).documents;
-		kb.updateDocument({ id: garage?.id ?? 0, space: "work" });
+		kb.moveDocuments({ ids: [garage?.id ?? 0] }, "work");
 		await kb.idle();
 		const moved = await kb.search({ query: "automobile", spaces: ["work"] });
 		expect(moved.passages.map((passage) => passage.document.title)).toContain(
 			"Garage",
 		);
 
-		kb.deleteDocument(found.passages[0]?.document.id ?? 0);
+		kb.deleteDocuments({ ids: [found.passages[0]?.document.id ?? 0] });
 		const gone = await kb.search({ query: "automobile", spaces: ["work"] });
 		expect(
 			gone.passages.map((passage) => passage.document.title),
@@ -698,7 +735,7 @@ describe("openKnowledgeBase", () => {
 		kb.close();
 	});
 
-	it("follows each space's settings: OCR and summaries off until picked, tags from its vocabulary", async () => {
+	it("follows each space's settings: OCR and summaries off until picked, and no tags from rules", async () => {
 		const models = fakeModels();
 		models.on.add("fake-ocr");
 		models.on.add("fake-text");
@@ -725,13 +762,14 @@ describe("openKnowledgeBase", () => {
 		);
 		expect(kb.document(note).document).toMatchObject({
 			summary: "The parking closes at night and opens at seven.",
-			tags: ["Parking"],
+			tags: [],
 		});
 		expect(kb.spaces().find((space) => space.id === "work")?.settings).toEqual({
 			ocr: "off",
 			summary: "off",
 			vocabulary: ["Parking", "Invoice"],
 			expiryDays: null,
+			suggestTags: false,
 		});
 
 		const handbook = kb.ingestText(
@@ -743,17 +781,18 @@ describe("openKnowledgeBase", () => {
 		kb.updateSpace("work", {
 			vocabulary: ["Parking", "Invoice", "onboarding"],
 		});
-		expect(kb.document(handbook).document.tags).toEqual(["onboarding"]);
+		// A new vocabulary tags no document already there.
+		expect(kb.document(handbook).document.tags).toEqual([]);
 
 		kb.updateSpace("work", { ocr: "default", summary: "default" });
 		await kb.idle();
 		expect(kb.document(scan).document).toMatchObject({
 			waitingOcr: 0,
-			tags: ["Invoice", "Parking"],
+			tags: [{ name: "Parking", origin: "model" }],
 		});
 		expect(kb.document(note).document).toMatchObject({
 			summary: "Cuándo cierra el aparcamiento.",
-			tags: ["Parking"],
+			tags: [{ name: "Parking", origin: "model" }],
 		});
 		kb.close();
 	});
@@ -783,6 +822,7 @@ describe("openKnowledgeBase", () => {
 		kb.updateDocument({ id: english, date: Date.UTC(2026, 0, 10) });
 		kb.updateDocument({ id: dutch, date: Date.UTC(2025, 5, 1) });
 		kb.updateDocument({ id: page, tags: ["Budget"] });
+		kb.tagDocuments({ ids: [english, dutch] }, "Deploy", true);
 
 		const titles = async (filter: object) =>
 			(await kb.search({ query: "deploy", ...filter })).passages
@@ -884,6 +924,7 @@ describe("openKnowledgeBase", () => {
 				ocr: "agent",
 				summary: "agent",
 				vocabulary: ["Parking"],
+				suggestTags: true,
 			});
 		}
 		const work = kb.ingestBytes("work", "scan.png", png);
@@ -893,7 +934,7 @@ describe("openKnowledgeBase", () => {
 		expect(kb.document(work).document).toMatchObject({
 			title: "Agent title",
 			summary: "What the agent says.",
-			tags: ["Parking"],
+			tags: [{ name: "Parking", origin: "model" }],
 			suggestedTags: ["Receipts"],
 			waitingOcr: 0,
 		});
@@ -914,40 +955,126 @@ describe("openKnowledgeBase", () => {
 		kb.close();
 	});
 
-	it("adds a suggested tag to the vocabulary and its documents once accepted, and never suggests a dismissed one again", async () => {
+	it("suggests new tags only where the space asks, shows those suggested for three documents, and accepting tags only those", async () => {
 		const models = fakeModels();
 		models.on.add("fake-text");
+		let suggested = ["Receipts", "Cards"];
 		const kb = open(models, {
 			complete: async () =>
-				'{"title": "Pay", "summary": "Pay.", "language": "en", "tags": [], "suggested": ["Receipts", "Cards"]}',
+				JSON.stringify({
+					title: "Pay",
+					summary: "Pay.",
+					language: "en",
+					tags: ["Receipts"],
+					suggested,
+				}),
 		});
 		kb.updateSpace("work", { summary: "agent" });
+		const quiet = kb.ingestText("work", "Quiet", "Paid in cash.");
+		await kb.idle();
+		expect(kb.document(quiet).document.suggestedTags).toEqual([]);
+
+		kb.updateSpace("work", { suggestTags: true });
 		const first = kb.ingestText("work", "One", "Paid at the desk.");
 		const second = kb.ingestText("work", "Two", "Paid by card.");
-		const other = kb.ingestText("personal", "Mine", "Opening hours.");
 		await kb.idle();
-		expect(kb.document(other).document.suggestedTags).toEqual([
-			"Opening hours",
-		]);
+		suggested = ["Receipts"];
+		const third = kb.ingestText("work", "Three", "Paid by phone.");
+		await kb.idle();
 		expect(kb.suggestions("work")).toEqual([
-			{ value: "Cards", documents: 2 },
-			{ value: "Receipts", documents: 2 },
+			{ value: "Receipts", documents: 3 },
+		]);
+		suggested = ["Receipts", "Cards"];
+		kb.retryDocuments({ ids: [third] });
+		await kb.idle();
+		expect(kb.suggestions("work")).toEqual([
+			{ value: "Cards", documents: 3 },
+			{ value: "Receipts", documents: 3 },
 		]);
 
-		kb.acceptSuggestion("work", "Receipts");
-		kb.dismissSuggestion("work", "Cards");
+		kb.acceptSuggestions("work", ["Receipts"]);
+		kb.dismissSuggestions("work", ["Cards"]);
 		expect(kb.suggestions("work")).toEqual([]);
-		expect(kb.document(first).document.tags).toEqual(["Receipts"]);
+		expect(kb.document(first).document.tags).toEqual([
+			{ name: "Receipts", origin: "model" },
+		]);
+		expect(kb.document(quiet).document.tags).toEqual([]);
 		expect(
 			kb.spaces().find((space) => space.id === "work")?.settings.vocabulary,
 		).toEqual(["Receipts"]);
 
-		kb.retryDocument(second);
+		kb.retryDocuments({ ids: [second, quiet] });
 		await kb.idle();
 		expect(kb.document(second).document).toMatchObject({
-			tags: ["Receipts"],
+			tags: [{ name: "Receipts", origin: "model" }],
 			suggestedTags: [],
 		});
+		expect(kb.document(quiet).document.tags).toEqual([
+			{ name: "Receipts", origin: "model" },
+		]);
+		kb.close();
+	});
+
+	it("keeps the user's tags over the model's, renames and removes a tag, and resets the model's", async () => {
+		const models = fakeModels();
+		models.on.add("fake-text");
+		const kb = open(models, {
+			complete: async () =>
+				'{"title": "Pay", "summary": "Pay.", "language": "en", "tags": ["Receipts"], "suggested": []}',
+		});
+		kb.updateSpace("work", { summary: "agent", vocabulary: ["Receipts"] });
+		const id = kb.ingestText("work", "One", "Paid at the desk.");
+		await kb.idle();
+		expect(kb.tagDocuments({ space: "work", filter: {} }, "Mine", true)).toBe(
+			1,
+		);
+		kb.renameTag("work", "Receipts", "Bills");
+		expect(kb.document(id).document.tags).toEqual([
+			{ name: "Bills", origin: "model" },
+			{ name: "Mine", origin: "user" },
+		]);
+		expect(
+			kb.spaces().find((space) => space.id === "work")?.settings.vocabulary,
+		).toEqual(["Bills"]);
+		kb.removeTag("work", "Bills");
+		kb.resetTags("work");
+		await kb.idle();
+		expect(kb.document(id).document.tags).toEqual([
+			{ name: "Mine", origin: "user" },
+		]);
+		kb.close();
+	});
+
+	it("makes, renames and deletes a space of the user's own, with its documents, but not one yaa keeps", async () => {
+		const kb = open(fakeModels(), fakeAgent(), {
+			spaces: [
+				{ id: "project:p1", kind: "project", name: "p1", privacy: "agents" },
+			],
+		});
+		const made = kb.createSpace({
+			name: "Company",
+			icon: "building-2",
+			privacy: "agents",
+		});
+		expect(made).toMatchObject({
+			kind: "user",
+			name: "Company",
+			icon: "building-2",
+		});
+		expect(kb.spaces().map((space) => space.name)).toEqual([
+			"Personal",
+			"Work",
+			"Company",
+			"p1",
+		]);
+		kb.updateSpace(made.id, { name: "Acme" });
+		kb.ingestText(made.id, "Policy", "Deploys need a review.");
+		await kb.idle();
+		expect(() => kb.updateSpace("project:p1", { name: "Other" })).toThrow();
+		expect(() => kb.deleteSpace("project:p1")).toThrow();
+		kb.deleteSpace(made.id);
+		expect(kb.spaces().map((space) => space.name)).not.toContain("Acme");
+		expect((await kb.search({ query: "review" })).passages).toEqual([]);
 		kb.close();
 	});
 
@@ -961,6 +1088,7 @@ describe("openKnowledgeBase", () => {
 			"docs",
 			"work",
 			"watch",
+			everything,
 		);
 		const note = kb.ingestText("work", "Scratch", "A note for this week.");
 		await kb.idle();
@@ -988,6 +1116,7 @@ describe("openKnowledgeBase", () => {
 			"docs",
 			"work",
 			"once",
+			everything,
 		);
 		kb.ingestText("work", "Deploy by hand", "Deploy on Friday.");
 		await kb.idle();
@@ -1052,6 +1181,7 @@ describe("openKnowledgeBase", () => {
 					date: 5,
 					changedAt,
 					tags: ["bug"],
+					details: [["State", "open"]],
 					content: { type: "markdown", text },
 				})),
 				cursor: String(Math.max(...issues.map(({ changedAt }) => changedAt))),
@@ -1068,6 +1198,7 @@ describe("openKnowledgeBase", () => {
 			"Issues of p1",
 			"work",
 			"watch",
+			everything,
 		);
 		await kb.idle();
 		expect(source).toMatchObject({
@@ -1084,7 +1215,8 @@ describe("openKnowledgeBase", () => {
 			kind: "issue",
 			author: "ann",
 			date: 5,
-			tags: ["bug"],
+			tags: [{ name: "bug", origin: "source" }],
+			details: [["State", "open"]],
 			sourceUri: "https://example.test/issues/1",
 		});
 		expect(ingested.sort()).toEqual(["#1 Login fails", "#2 Slow search"]);
@@ -1112,6 +1244,102 @@ describe("openKnowledgeBase", () => {
 		kb.close();
 	});
 
+	it("opens an item's web page, a folder's file where it is, and else a copy of the original under its name", async () => {
+		const kb = open();
+		const note = kb.ingestText("work", "Plan: Q3/Q4", "The plan.");
+		const file = join(dir, "kept.md");
+		writeFileSync(file, "# Kept");
+		const [kept] = await kb.ingestFiles("work", [file]);
+		await kb.idle();
+		const copy = kb.original(note);
+		expect(copy.url).toBeNull();
+		expect(copy.path?.endsWith("Plan- Q3-Q4.txt")).toBe(true);
+		expect(readFileSync(copy.path ?? "", "utf8")).toBe("The plan.");
+		expect(kb.original(kept ?? 0)).toEqual({ url: null, path: file });
+		kb.close();
+	});
+
+	it("groups queued documents in batches, pauses between jobs, and says how far each got", async () => {
+		const kb = open();
+		kb.pause(true);
+		const first = kb.ingestText("work", "One", "First note.");
+		kb.ingestText("work", "Two", "Second note.");
+		kb.ingestText("personal", "Mine", "A note of mine.");
+		await kb.idle();
+		const paused = kb.activity();
+		expect(paused).toMatchObject({ paused: true, leftMs: null });
+		expect(
+			paused.batches.map(({ label, space, total, left }) => ({
+				label,
+				space,
+				total,
+				left,
+			})),
+		).toEqual([
+			{ label: "Added by hand", space: "personal", total: 1, left: 1 },
+			{ label: "Added by hand", space: "work", total: 2, left: 2 },
+		]);
+		expect(paused.jobs.map((job) => [job.title, job.state])).toEqual([
+			["One", "queued"],
+			["Two", "queued"],
+			["Mine", "queued"],
+		]);
+		kb.retryDocuments({ ids: [first] });
+		expect(kb.activity().batches.map((batch) => batch.label)).toContain(
+			"Tried again",
+		);
+
+		kb.pause(false);
+		await kb.idle();
+		const done = kb.activity();
+		expect(done).toMatchObject({ paused: false, jobs: [] });
+		expect(done.leftMs).toBe(0);
+		expect(done.batches.every((batch) => batch.left === 0)).toBe(true);
+		kb.close();
+	});
+
+	it("reads a source again with a new filter, and stops following it keeping or removing its documents, but those the user retitled", async () => {
+		const filters: unknown[] = [];
+		const kb = open(fakeModels(), fakeAgent(), {
+			fetch: async (_target, _cursor, filter) => {
+				filters.push(filter);
+				return {
+					items: ["1", "2"].map((key) => ({
+						key,
+						title: `#${key}`,
+						url: null,
+						author: null,
+						date: null,
+						changedAt: 1,
+						tags: [],
+						details: [],
+						content: { type: "markdown", text: `Issue ${key}` },
+					})),
+					cursor: "end",
+					more: false,
+				};
+			},
+		});
+		const open1 = { ...everything, states: ["open" as const] };
+		const source = await kb.addSource(
+			{ kind: "issues", ref: "p1" },
+			"Issues",
+			"work",
+			"once",
+			open1,
+		);
+		await kb.idle();
+		expect(kb.sources()[0]?.filter).toEqual(open1);
+		await kb.updateSource(source.id, everything);
+		expect(filters).toEqual([open1, everything]);
+		const [named] = kb.documents("work", {}, 0, 10).documents;
+		kb.updateDocument({ id: named?.id ?? 0, title: "Mine now" });
+		expect(kb.removeSource(source.id, false)).toBe(1);
+		const left = kb.documents("work", {}, 0, 10).documents;
+		expect(left.map((d) => [d.title, d.source])).toEqual([["Mine now", null]]);
+		kb.close();
+	});
+
 	it("says why a source failed, and keeps the error until a sync works", async () => {
 		let fail = true;
 		const kb = open(fakeModels(), fakeAgent(), {
@@ -1121,7 +1349,13 @@ describe("openKnowledgeBase", () => {
 			},
 		});
 		await expect(
-			kb.addSource({ kind: "requests", ref: "p1" }, "PRs", "work", "once"),
+			kb.addSource(
+				{ kind: "requests", ref: "p1" },
+				"PRs",
+				"work",
+				"once",
+				everything,
+			),
 		).rejects.toThrow("Signed out");
 		const [source] = kb.sources();
 		expect(source?.error).toBe("Signed out");

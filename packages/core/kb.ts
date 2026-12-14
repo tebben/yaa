@@ -6,5 +6,13 @@ export {
 export {
 	changedRequests,
 	issueItem,
+	keeps,
 	requestItem,
+	startOf,
 } from "./lib/kb/source-items.ts";
+export {
+	factToken,
+	formatSearch,
+	passageToken,
+	searchRecall,
+} from "./lib/kb/kb-tools.ts";

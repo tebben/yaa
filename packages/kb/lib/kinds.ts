@@ -27,3 +27,27 @@ export const kindOf = (
 		BY_EXTENSION[extension] ?? (plugins.has(extension) ? "file" : undefined)
 	);
 };
+
+// The extension to give a copy of an original that has no file name, so the
+// system opens it with an app for its kind.
+const EXTENSION: Record<DocumentKind, string> = {
+	markdown: ".md",
+	issue: ".md",
+	request: ".md",
+	message: ".md",
+	text: ".txt",
+	html: ".html",
+	pdf: ".pdf",
+	image: ".png",
+	file: "",
+};
+
+// A file name for a document's original: its own, or its title made safe
+// with the extension of its kind.
+export const originalName = (
+	fileName: string | null,
+	title: string,
+	kind: DocumentKind,
+): string =>
+	fileName ??
+	`${title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").slice(0, 120)}${EXTENSION[kind]}`;

@@ -6,9 +6,11 @@ import {
 	type DocumentKind,
 	type DocumentPatch,
 	documentKind,
+	documentTag,
 	type Facets,
 	type KbDocument,
 	facets as kbFacets,
+	type TagOrigin,
 } from "@yaa/contracts/kb";
 import { inTransaction } from "@yaa/core/storage";
 import * as z from "zod";
@@ -32,6 +34,7 @@ const documentRow = z.object({
 	changed_at: z.number().nullable(),
 	added_at: z.number(),
 	tags: z.string(),
+	meta: z.string(),
 	suggested_tags: z.string(),
 	ocr_pages: z.string(),
 	job_state: z.string().nullable(),
@@ -40,11 +43,19 @@ const documentRow = z.object({
 
 const pageList = z.array(z.number().int());
 const tagList = z.array(z.string());
+const documentTags = z.array(documentTag);
+export type Details = [string, string][];
+// What `meta` keeps: what the document's source says of it beyond its text.
+const meta = z.object({
+	details: z.array(z.tuple([z.string(), z.string()])).default([]),
+});
 
 // A document's status is its job's: none left means ready.
 export const SELECT_DOCUMENT = `SELECT d.id, d.space, d.source, d.title, d.kind,
 	d.source_uri, d.hash, d.bytes, d.pages, d.author, d.summary, d.language, d.date, d.changed_at,
-	d.added_at, d.tags, d.suggested_tags, d.ocr_pages, j.state AS job_state, j.error AS job_error
+	d.added_at, d.meta, d.suggested_tags, d.ocr_pages, j.state AS job_state, j.error AS job_error,
+	(SELECT coalesce(json_group_array(json_object('name', tag, 'origin', origin)), '[]')
+		FROM (SELECT tag, origin FROM document_tags WHERE document = d.id ORDER BY tag)) AS tags
 	FROM documents d LEFT JOIN jobs j ON j.document = d.id`;
 
 export const toDocument = (raw: unknown): KbDocument => {
@@ -65,7 +76,7 @@ export const toDocument = (raw: unknown): KbDocument => {
 		date: row.date,
 		changedAt: row.changed_at,
 		addedAt: row.added_at,
-		tags: tagList.parse(JSON.parse(row.tags)),
+		tags: documentTags.parse(JSON.parse(row.tags)),
 		suggestedTags: tagList.parse(JSON.parse(row.suggested_tags)),
 		status:
 			row.job_state === null
@@ -75,6 +86,7 @@ export const toDocument = (raw: unknown): KbDocument => {
 					: "processing",
 		error: row.job_error,
 		waitingOcr: pageList.parse(JSON.parse(row.ocr_pages)).length,
+		details: meta.parse(JSON.parse(row.meta)).details,
 	};
 };
 
@@ -96,10 +108,14 @@ export type NewDocument = {
 	// does not.
 	date: number | null;
 	author: string | null;
+	// Its source's tags.
 	tags: readonly string[];
+	details: Details;
 };
 
 const idRow = z.object({ id: z.number() });
+const placeholders = (values: readonly unknown[]) =>
+	values.map(() => "?").join(", ");
 const hashRow = z.object({ hash: z.string() });
 const countRow = z.object({ n: z.number() });
 const ocrRow = z.object({ ocr_pages: z.string() });
@@ -123,6 +139,19 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 	const get = (id: number): KbDocument | undefined => {
 		const row = db.prepare(`${SELECT_DOCUMENT} WHERE d.id = ?`).get(id);
 		return row === undefined ? undefined : toDocument(row);
+	};
+	// The document's tags from this origin become these; a tag it has from
+	// another origin keeps that one.
+	const setTags = (id: number, origin: TagOrigin, tags: readonly string[]) => {
+		inTransaction(db, () => {
+			db.prepare(
+				"DELETE FROM document_tags WHERE document = ? AND origin = ?",
+			).run(id, origin);
+			const insert = db.prepare(
+				"INSERT OR IGNORE INTO document_tags (document, tag, origin) VALUES (?, ?, ?)",
+			);
+			for (const tag of tags) insert.run(id, tag, origin);
+		});
 	};
 	const readBlocks = (id: number): Block[] =>
 		db
@@ -174,38 +203,45 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			return kbFacets.parse({
 				kinds: count("d.kind", "documents d"),
 				languages: count("d.language", "documents d"),
-				tags: count("t.value", "documents d, json_each(d.tags) t"),
+				tags: count(
+					"t.tag",
+					"documents d JOIN document_tags t ON t.document = d.id",
+				),
 				sources: count("d.source", "documents d"),
 			});
 		},
-		// The new tags suggested for a space's documents, with how many
-		// suggested each, most first.
-		suggestions(space: string) {
+		// The new tags suggested for at least `least` of a space's documents,
+		// with how many each was suggested for, most first.
+		suggestions(space: string, least: number) {
 			return db
 				.prepare(
 					`SELECT t.value AS value, count(*) AS documents
 					FROM documents d, json_each(d.suggested_tags) t WHERE d.space = ?
-					GROUP BY t.value ORDER BY documents DESC, value`,
+					GROUP BY t.value HAVING count(*) >= ? ORDER BY documents DESC, value`,
 				)
-				.all(space)
+				.all(space, least)
 				.map((raw) =>
 					z.object({ value: z.string(), documents: z.number() }).parse(raw),
 				);
 		},
 		// The tag is no longer suggested in the space; where it was, the
-		// documents get it when `accepted`.
+		// documents get it, as the model's, when `accepted`.
 		settleSuggestion(space: string, tag: string, accepted: boolean) {
-			db.prepare(
-				`UPDATE documents SET
-				tags = CASE WHEN ?3 THEN (
-					SELECT json_group_array(value) FROM (
-						SELECT value FROM json_each(tags) UNION SELECT ?2)
-				) ELSE tags END,
-				suggested_tags = (
-					SELECT coalesce(json_group_array(value), '[]') FROM json_each(suggested_tags) WHERE value != ?2
-				)
-				WHERE space = ?1 AND EXISTS (SELECT 1 FROM json_each(suggested_tags) WHERE value = ?2)`,
-			).run(space, tag, accepted ? 1 : 0);
+			const suggested = `SELECT id FROM documents WHERE space = ?1
+				AND EXISTS (SELECT 1 FROM json_each(suggested_tags) WHERE value = ?2)`;
+			inTransaction(db, () => {
+				if (accepted) {
+					db.prepare(
+						`INSERT OR IGNORE INTO document_tags (document, tag, origin)
+						SELECT id, ?2, 'model' FROM (${suggested})`,
+					).run(space, tag);
+				}
+				db.prepare(
+					`UPDATE documents SET suggested_tags = (
+						SELECT coalesce(json_group_array(value), '[]') FROM json_each(suggested_tags) WHERE value != ?2
+					) WHERE id IN (${suggested})`,
+				).run(space, tag);
+			});
 		},
 		// The document a folder source keeps for this file, if any.
 		bySource(source: number, uri: string): KbDocument | undefined {
@@ -218,7 +254,7 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			const { id } = idRow.parse(
 				db
 					.prepare(
-						`INSERT INTO documents (space, source, title, title_by, kind, source_uri, file_name, hash, bytes, changed_at, date, author, tags, added_at)
+						`INSERT INTO documents (space, source, title, title_by, kind, source_uri, file_name, hash, bytes, changed_at, date, author, meta, added_at)
 						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 					)
 					.get(
@@ -234,11 +270,20 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 						document.changedAt,
 						document.date,
 						document.author,
-						JSON.stringify(document.tags),
+						JSON.stringify({ details: document.details }),
 						now(),
 					),
 			);
+			setTags(id, "source", document.tags);
 			return id;
+		},
+		// What its source says of it now: its tags and details.
+		setFromSource(id: number, tags: readonly string[], details: Details) {
+			setTags(id, "source", tags);
+			db.prepare("UPDATE documents SET meta = ? WHERE id = ?").run(
+				JSON.stringify({ details }),
+				id,
+			);
 		},
 		// A file of a source changed: its new content, run again.
 		replaceContent(
@@ -296,19 +341,17 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 		},
 		// What enrichment found. The rules' title is taken over the file's name
 		// or an earlier enrichment's, a summary model's over any but the
-		// user's; a date only when the document has none; tags join those it
-		// has. `model` is the summary model that took part, if one did; its
-		// suggestions replace the earlier ones.
+		// user's; a date only when the document has none. `model` is the
+		// summary model that took part, if one did: its tags replace those it
+		// gave before, and its suggestions the earlier ones.
 		setEnriched(id: number, found: Enrichment, model: string | null) {
-			const current = get(id);
-			if (current === undefined) throw new Error(`No document ${id}`);
-			const tags = [...new Set([...current.tags, ...found.tags])];
+			if (model !== null) setTags(id, "model", found.tags);
 			db.prepare(
 				`UPDATE documents SET
 				title_by = CASE WHEN ?1 IS NOT NULL AND (title_by IN ('name', 'enrich') OR (?5 IS NOT NULL AND title_by = 'file')) THEN 'enrich' ELSE title_by END,
 				title = CASE WHEN title_by IN ('name', 'enrich') OR (?5 IS NOT NULL AND title_by = 'file') THEN coalesce(?1, title) ELSE title END,
 				summary = ?2, language = ?3, date = coalesce(date, ?4), described_by = ?5,
-				tags = ?7, suggested_tags = CASE WHEN ?5 IS NULL THEN suggested_tags ELSE ?8 END
+				suggested_tags = CASE WHEN ?5 IS NULL THEN suggested_tags ELSE ?7 END
 				WHERE id = ?6`,
 			).run(
 				found.title,
@@ -317,24 +360,84 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				found.date,
 				model,
 				id,
-				JSON.stringify(tags),
 				JSON.stringify(found.suggested),
 			);
 		},
-		// Adds tags to those the document has.
-		addTags(id: number, tags: readonly string[]) {
-			const current = get(id);
-			if (current === undefined) throw new Error(`No document ${id}`);
-			db.prepare("UPDATE documents SET tags = ? WHERE id = ?").run(
-				JSON.stringify([...new Set([...current.tags, ...tags])]),
-				id,
-			);
+		// The ids of a space's documents that the filter keeps.
+		matching(space: string, filter: DocumentFilter): number[] {
+			const { sql, params } = filterSql(filter);
+			return db
+				.prepare(
+					`SELECT d.id FROM documents d WHERE d.space = ? ${sql} ORDER BY d.id`,
+				)
+				.all(space, ...params)
+				.map((raw) => idRow.parse(raw).id);
+		},
+		// Adds the tag, as the user's, to these documents, or takes it off.
+		tag(ids: readonly number[], tag: string, add: boolean) {
+			inTransaction(db, () => {
+				const statement = add
+					? db.prepare(
+							"INSERT OR IGNORE INTO document_tags (document, tag, origin) VALUES (?, ?, 'user')",
+						)
+					: db.prepare(
+							"DELETE FROM document_tags WHERE document = ? AND tag = ?",
+						);
+				for (const id of ids) statement.run(id, tag);
+			});
+		},
+		// Renames a tag on a space's documents; one that has both keeps one.
+		renameTag(space: string, from: string, to: string) {
+			const inSpace = "document IN (SELECT id FROM documents WHERE space = ?1)";
+			inTransaction(db, () => {
+				db.prepare(
+					`INSERT OR IGNORE INTO document_tags (document, tag, origin)
+					SELECT document, ?3, origin FROM document_tags WHERE tag = ?2 AND ${inSpace}`,
+				).run(space, from, to);
+				db.prepare(
+					`DELETE FROM document_tags WHERE tag = ?2 AND ${inSpace}`,
+				).run(space, from);
+			});
+		},
+		// Takes tags off a space's documents: one by its name, or every one
+		// from these origins.
+		untag(
+			space: string,
+			which: { tag: string } | { origins: readonly TagOrigin[] },
+		) {
+			const inSpace = "document IN (SELECT id FROM documents WHERE space = ?)";
+			if ("tag" in which) {
+				db.prepare(
+					`DELETE FROM document_tags WHERE ${inSpace} AND tag = ?`,
+				).run(space, which.tag);
+				return;
+			}
+			db.prepare(
+				`DELETE FROM document_tags WHERE ${inSpace} AND origin IN (${placeholders(which.origins)})`,
+			).run(space, ...which.origins);
 		},
 		// The ids of a space's documents.
 		inSpace(space: string): number[] {
 			return db
 				.prepare("SELECT id FROM documents WHERE space = ? ORDER BY id")
 				.all(space)
+				.map((raw) => idRow.parse(raw).id);
+		},
+		// The name of the file it was made from; null for text.
+		fileName(id: number): string | null {
+			return z
+				.object({ file_name: z.string().nullable() })
+				.parse(
+					db.prepare("SELECT file_name FROM documents WHERE id = ?").get(id),
+				).file_name;
+		},
+		// The documents a source added, but those the user retitled.
+		fromSource(source: number): number[] {
+			return db
+				.prepare(
+					"SELECT id FROM documents WHERE source = ? AND title_by != 'user' ORDER BY id",
+				)
+				.all(source)
 				.map((raw) => idRow.parse(raw).id);
 		},
 		// A space's documents this summary model has not described yet.
@@ -430,16 +533,23 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 					);
 				}
 				if (patch.tags !== undefined) {
-					db.prepare("UPDATE documents SET tags = ? WHERE id = ?").run(
-						JSON.stringify(patch.tags),
-						patch.id,
-					);
-				}
-				if (patch.space !== undefined) {
 					db.prepare(
-						"UPDATE documents SET space = ?, source = NULL WHERE id = ?",
-					).run(patch.space, patch.id);
+						`DELETE FROM document_tags WHERE document = ? AND tag NOT IN (${placeholders(patch.tags)})`,
+					).run(patch.id, ...patch.tags);
+					const insert = db.prepare(
+						"INSERT OR IGNORE INTO document_tags (document, tag, origin) VALUES (?, ?, 'user')",
+					);
+					for (const tag of patch.tags) insert.run(patch.id, tag);
 				}
+			});
+		},
+		// Moves documents to another space; they leave their source.
+		move(ids: readonly number[], space: string) {
+			inTransaction(db, () => {
+				const statement = db.prepare(
+					"UPDATE documents SET space = ?, source = NULL WHERE id = ?",
+				);
+				for (const id of ids) statement.run(space, id);
 			});
 		},
 		// Deletes the document; returns its hash when no other document uses

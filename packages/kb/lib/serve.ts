@@ -65,8 +65,8 @@ export const serveKnowledgeBase = (port: Port) => {
 							).markdown,
 					},
 					contributions,
-					fetch: (target, cursor) =>
-						core.request("kb.source.fetch", { target, cursor }),
+					fetch: (target, cursor, filter) =>
+						core.request("kb.source.fetch", { target, cursor, filter }),
 					spaces,
 					onChange: (change) => server.emit("kb.changed", change),
 					onIngested: (event) => server.emit("kb.document.ingested", event),
@@ -87,6 +87,11 @@ export const serveKnowledgeBase = (port: Port) => {
 				return {};
 			},
 			"kb.spaces": () => ({ spaces: opened().spaces() }),
+			"kb.space.create": (space) => ({ space: opened().createSpace(space) }),
+			"kb.space.delete": ({ space }) => {
+				opened().deleteSpace(space);
+				return {};
+			},
 			"kb.contributions.set": (contributions) => {
 				opened().setContributions(contributions);
 				return {};
@@ -137,12 +142,24 @@ export const serveKnowledgeBase = (port: Port) => {
 			"kb.suggestions": ({ space }) => ({
 				tags: opened().suggestions(space),
 			}),
-			"kb.suggestion.accept": ({ space, tag }) => {
-				opened().acceptSuggestion(space, tag);
+			"kb.suggestion.accept": ({ space, tags }) => {
+				opened().acceptSuggestions(space, tags);
 				return {};
 			},
-			"kb.suggestion.dismiss": ({ space, tag }) => {
-				opened().dismissSuggestion(space, tag);
+			"kb.suggestion.dismiss": ({ space, tags }) => {
+				opened().dismissSuggestions(space, tags);
+				return {};
+			},
+			"kb.tag.rename": ({ space, from, to }) => {
+				opened().renameTag(space, from, to);
+				return {};
+			},
+			"kb.tag.remove": ({ space, tag }) => {
+				opened().removeTag(space, tag);
+				return {};
+			},
+			"kb.tags.reset": ({ space }) => {
+				opened().resetTags(space);
 				return {};
 			},
 			"kb.document": ({ id }) => opened().document(id),
@@ -154,14 +171,19 @@ export const serveKnowledgeBase = (port: Port) => {
 				opened().updateDocument(patch);
 				return {};
 			},
-			"kb.document.delete": ({ id }) => {
-				opened().deleteDocument(id);
-				return {};
-			},
-			"kb.document.retry": ({ id }) => {
-				opened().retryDocument(id);
-				return {};
-			},
+			"kb.document.original": ({ id }) => opened().original(id),
+			"kb.documents.delete": ({ selection }) => ({
+				count: opened().deleteDocuments(selection),
+			}),
+			"kb.documents.move": ({ selection, space }) => ({
+				count: opened().moveDocuments(selection, space),
+			}),
+			"kb.documents.tag": ({ selection, tag, add }) => ({
+				count: opened().tagDocuments(selection, tag, add),
+			}),
+			"kb.documents.retry": ({ selection }) => ({
+				count: opened().retryDocuments(selection),
+			}),
 			"kb.ingest.files": async ({ space, paths }) => ({
 				documents: await opened().ingestFiles(space, paths),
 			}),
@@ -195,18 +217,31 @@ export const serveKnowledgeBase = (port: Port) => {
 			}),
 			"kb.search": (query) => opened().search(query),
 			"kb.sources": () => ({ sources: opened().sources() }),
-			"kb.source.add": async ({ kind, ref, name, space, mode }) => ({
-				source: await opened().addSource({ kind, ref }, name, space, mode),
+			"kb.source.add": async ({ kind, ref, name, space, mode, filter }) => ({
+				source: await opened().addSource(
+					{ kind, ref },
+					name,
+					space,
+					mode,
+					filter,
+				),
 			}),
-			"kb.source.remove": ({ id }) => {
-				opened().removeSource(id);
+			"kb.source.update": async ({ id, filter }) => {
+				await opened().updateSource(id, filter);
 				return {};
 			},
+			"kb.source.remove": ({ id, documents }) => ({
+				removed: opened().removeSource(id, documents === "keep"),
+			}),
 			"kb.source.sync": async ({ id }) => {
 				await opened().syncSource(id);
 				return {};
 			},
 			"kb.activity": () => opened().activity(),
+			"kb.activity.pause": ({ paused }) => {
+				opened().pause(paused);
+				return {};
+			},
 			"kb.models": () => ({ models: opened().models() }),
 			"kb.model.download": ({ id }) => {
 				opened().downloadModel(id);

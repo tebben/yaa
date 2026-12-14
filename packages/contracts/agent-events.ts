@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { issueVisibility } from "./issue-tracker.ts";
+import { documentKind } from "./kb.ts";
 
 // The normalized events of an agent session (docs/spec/05-agents-chat.md).
 // Core turns each agent's ACP messages into these; the chat, worktree state
@@ -235,7 +236,50 @@ export const issueDraftDecision = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("discarded") }),
 ]);
 
+// What yaa's knowledge base tools gave the agent, which the chat shows as
+// recall cards under the tool's row (docs/spec/05-agents-chat.md, Knowledge
+// recall). Each item has the token the agent cites it by, such as
+// `[kb:12 p.3]` or `[fact:4]`; the chat shows those tokens in its replies as
+// numbered chips. Only results go here: a search that found nothing or a
+// read that was refused sends none.
+export const recallPassage = z.object({
+	kind: z.literal("passage"),
+	token: z.string(),
+	document: z.number().int(),
+	title: z.string(),
+	documentKind,
+	space: z.string(),
+	spaceName: z.string(),
+	headingPath: z.array(z.string()),
+	pageFrom: z.number().int().nullable(),
+	pageTo: z.number().int().nullable(),
+	// Plain text, the start of the passage or page.
+	text: z.string(),
+	sourceUri: z.string().nullable(),
+});
+
+export const recallFact = z.object({
+	kind: z.literal("fact"),
+	token: z.string(),
+	fact: z.number().int(),
+	title: z.string(),
+	body: z.string(),
+	space: z.string(),
+	spaceName: z.string(),
+});
+
+export const kbRecall = z.object({
+	type: z.literal("kbRecall"),
+	tool: z.enum(["kb_search", "kb_get"]),
+	// What kb_search was asked; null for kb_get.
+	query: z.string().nullable(),
+	items: z.array(z.discriminatedUnion("kind", [recallPassage, recallFact])),
+});
+
 export type IssueDraft = z.infer<typeof issueDraft>;
+export type KbRecall = z.infer<typeof kbRecall>;
+export type RecallPassage = z.infer<typeof recallPassage>;
+export type RecallFact = z.infer<typeof recallFact>;
 export type IssueDraftDecision = z.infer<typeof issueDraftDecision>;
 
 const events = z.discriminatedUnion("type", [
@@ -377,6 +421,7 @@ const events = z.discriminatedUnion("type", [
 		source: z.string(),
 	}),
 	issueDraft,
+	kbRecall,
 	// The draft is decided, or a later draft replaced it; either way its card
 	// waits no more.
 	z.object({

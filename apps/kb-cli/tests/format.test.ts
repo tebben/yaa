@@ -6,6 +6,7 @@ const settings = {
 	summary: "default",
 	vocabulary: [],
 	expiryDays: null,
+	suggestTags: false,
 };
 
 describe("formatSpaces", () => {
@@ -13,20 +14,28 @@ describe("formatSpaces", () => {
 		const text = formatSpaces([
 			{
 				id: "personal",
-				kind: "personal",
+				kind: "user",
 				name: "Personal",
+				icon: "user",
 				privacy: "local",
 				documents: 3,
 				facts: 0,
+				passages: 9,
+				processing: 0,
+				failed: 0,
 				settings,
 			},
 			{
 				id: "work",
-				kind: "work",
+				kind: "user",
 				name: "Work",
+				icon: "briefcase",
 				privacy: "agents",
 				documents: 12,
 				facts: 2,
+				passages: 40,
+				processing: 1,
+				failed: 0,
 				settings,
 			},
 		]);

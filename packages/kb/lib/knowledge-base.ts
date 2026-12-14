@@ -1,19 +1,23 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { basename } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import {
 	AGENT_ENGINE,
 	type DocumentChunk,
 	type DocumentContent,
 	type DocumentFilter,
 	type DocumentPatch,
+	type DocumentSelection,
 	type FactInput,
 	type FactStatus,
 	type KbChange,
 	type KbContributions,
 	type KbRights,
 	type KbSource,
+	type NewSpace,
 	pluginPrincipal,
 	type SearchQuery,
+	type SourceFilter,
 	type SourcePage,
 	type SourceTarget,
 	type SpacePatch,
@@ -24,12 +28,11 @@ import { type Agent, agentDescriber, agentReader } from "./agent.ts";
 import { createBlobs } from "./blobs.ts";
 import { openKbDatabase } from "./database.ts";
 import { createDocumentStore } from "./documents.ts";
-import { ruleTags } from "./enrich.ts";
 import { pageImage } from "./extract/page-image.ts";
 import { createFactStore } from "./facts.ts";
-import { kindOf } from "./kinds.ts";
+import { kindOf, originalName } from "./kinds.ts";
 import type { Models } from "./models/models.ts";
-import { createPipeline, type Engines } from "./pipeline.ts";
+import { type BatchOf, createPipeline, type Engines } from "./pipeline.ts";
 import {
 	extractWithPlugin,
 	type Plugins,
@@ -57,8 +60,12 @@ export type KnowledgeBaseOptions = {
 	// What plugins contribute when the KB opens; `setContributions` changes
 	// it.
 	contributions: KbContributions;
-	// The items of a source that is not a folder.
-	fetch(target: SourceTarget, cursor: string | null): Promise<SourcePage>;
+	// The items of a source that is not a folder that the filter keeps.
+	fetch(
+		target: SourceTarget,
+		cursor: string | null,
+		filter: SourceFilter,
+	): Promise<SourcePage>;
 	spaces: readonly SpaceSpec[];
 	onChange(change: KbChange): void;
 	// A document finished ingest.
@@ -79,6 +86,21 @@ export type KnowledgeBaseOptions = {
 	onError(message: string, error: unknown): void;
 	now?: () => number;
 };
+
+// A source's batch, and files added by hand to a space.
+const syncOf = (source: KbSource): BatchOf => ({
+	label: source.name,
+	space: source.space,
+	source: source.id,
+});
+const byHand = (space: string): BatchOf => ({
+	label: "Added by hand",
+	space,
+	source: null,
+});
+// Suggested tags show once the model suggested them for this many of a
+// space's documents.
+const SUGGESTED_FOR = 3;
 
 const historyRow = z.object({
 	stage: z.string(),
@@ -174,8 +196,8 @@ export const openKnowledgeBase = ({
 		db,
 		blobs,
 		documents,
-		queue: (document) => {
-			pipeline.queue(document);
+		queue: (document, source) => {
+			pipeline.queue(document, syncOf(source));
 			work();
 		},
 		fetch,
@@ -197,12 +219,21 @@ export const openKnowledgeBase = ({
 		for (const { id } of spaces.list()) {
 			const { reader, describer } = engines(id);
 			if (reader !== undefined) {
-				pipeline.queueFrom("ocr", documents.waitingOcr(id));
+				pipeline.queueFrom("ocr", documents.waitingOcr(id), {
+					label: `Reading scans with ${reader.name}`,
+					space: id,
+					source: null,
+				});
 			}
 			if (describer !== undefined) {
 				pipeline.queueFrom(
 					"enrich",
 					documents.undescribed(describer.model, id),
+					{
+						label: `Summarising with ${describer.name}`,
+						space: id,
+						source: null,
+					},
 				);
 			}
 		}
@@ -210,7 +241,11 @@ export const openKnowledgeBase = ({
 		if (embedder !== undefined) {
 			const vectors = openVectors(db, embedder.model, embedder.dimensions);
 			semantic = { embedder, vectors };
-			pipeline.queueFrom("embed", vectors.documentsMissing());
+			pipeline.queueFrom("embed", vectors.documentsMissing(), {
+				label: `Embedding with ${embedder.name}`,
+				space: null,
+				source: null,
+			});
 		}
 		changed("jobs");
 		work();
@@ -220,6 +255,26 @@ export const openKnowledgeBase = ({
 	const remove = (id: number) => {
 		const unused = documents.remove(id);
 		if (unused !== undefined) blobs.remove(unused);
+	};
+	const removeAll = (ids: readonly number[]) => {
+		for (const id of ids) remove(id);
+		pipeline.settle();
+		changed("documents");
+		changed("spaces");
+		changed("jobs");
+	};
+	const selected = (selection: DocumentSelection): number[] => {
+		if ("ids" in selection) {
+			for (const id of selection.ids) documents.require(id);
+			return selection.ids;
+		}
+		requireSpace(selection.space);
+		return documents.matching(selection.space, selection.filter);
+	};
+	const requireOwn = (space: string) => {
+		if (spaces.kind(space) !== "user") {
+			throw new Error("Only a space of your own can be renamed or deleted");
+		}
 	};
 	// Deletes the documents added by hand longer ago than their space keeps
 	// them.
@@ -246,7 +301,11 @@ export const openKnowledgeBase = ({
 	expiring.unref();
 	// Documents chunked before the pipeline changed are run again from
 	// enrich, which chunks and embeds them anew.
-	pipeline.queueFrom("enrich", pipeline.outdated());
+	pipeline.queueFrom("enrich", pipeline.outdated(), {
+		label: "Processing again after an update",
+		space: null,
+		source: null,
+	});
 	useModels();
 	sources.start();
 	work();
@@ -274,39 +333,51 @@ export const openKnowledgeBase = ({
 			date: null,
 			author: null,
 			tags: [],
+			details: [],
 		});
-		pipeline.queue(id);
+		pipeline.queue(id, byHand(space));
 		return id;
 	};
 
-	// Picks what processes the space, who may read it and how long it
-	// keeps documents added by hand; what it now picks gets to work. A
-	// new vocabulary tags the documents there whose title, headings or
-	// summary name one of its tags.
-	const updateSpace = (space: string, settings: SpacePatch) => {
+	// Picks what processes the space, who may read it, how long it keeps
+	// documents added by hand, and the name and icon of a space of the
+	// user's; what it now picks gets to work. A new vocabulary tags no
+	// document already there: the summary model picks from it as it
+	// describes documents.
+	const updateSpace = (space: string, patch: SpacePatch) => {
 		requireSpace(space);
-		spaces.update(space, settings);
-		if (settings.expiryDays !== undefined) expire();
-		const { vocabulary } = settings;
-		if (vocabulary !== undefined) {
-			for (const id of documents.inSpace(space)) {
-				const { title, summary } = documents.require(id);
-				documents.addTags(
-					id,
-					ruleTags(
-						{ title, summary, blocks: documents.blocks(id) },
-						vocabulary,
-					),
-				);
-			}
-			changed("documents");
+		if (patch.name !== undefined || patch.icon !== undefined) {
+			requireOwn(space);
 		}
+		spaces.update(space, patch);
+		if (patch.expiryDays !== undefined) expire();
 		changed("spaces");
 		useModels();
 	};
+	const vocabularyOf = (space: string) => spaces.settings(space).vocabulary;
 
 	return {
 		spaces: () => spaces.list(),
+		createSpace(space: NewSpace) {
+			const id = spaces.create(space);
+			changed("spaces");
+			const made = spaces.list().find((found) => found.id === id);
+			if (made === undefined) throw new Error(`No space ${id}`);
+			return made;
+		},
+		// A space of the user's goes with its documents, facts and sources.
+		deleteSpace(space: string) {
+			requireOwn(space);
+			for (const source of sources.list()) {
+				if (source.space === space) sources.remove(source.id);
+			}
+			removeAll(documents.inSpace(space));
+			spaces.remove(space);
+			pipeline.settle();
+			changed("spaces");
+			changed("sources");
+			changed("facts");
+		},
 		ensureSpaces(list: readonly SpaceSpec[]) {
 			spaces.ensure(list);
 			changed("spaces");
@@ -314,21 +385,66 @@ export const openKnowledgeBase = ({
 		updateSpace,
 		suggestions(space: string) {
 			requireSpace(space);
-			return documents.suggestions(space);
+			return documents.suggestions(space, SUGGESTED_FOR);
 		},
-		// The tag joins the space's vocabulary, so enrichment and the rules
-		// apply it from now on, and the documents it was suggested for get it.
-		acceptSuggestion(space: string, tag: string) {
-			const { vocabulary } = spaces.settings(space);
-			documents.settleSuggestion(space, tag, true);
-			updateSpace(space, { vocabulary: [...new Set([...vocabulary, tag])] });
-		},
-		dismissSuggestion(space: string, tag: string) {
+		// The tags join the space's vocabulary, so the summary model may pick
+		// them from now on, and the documents they were suggested for get
+		// them; no other document does.
+		acceptSuggestions(space: string, tags: readonly string[]) {
 			requireSpace(space);
-			spaces.dismiss(space, tag);
-			documents.settleSuggestion(space, tag, false);
+			for (const tag of tags) documents.settleSuggestion(space, tag, true);
+			spaces.update(space, {
+				vocabulary: [...new Set([...vocabularyOf(space), ...tags])],
+			});
 			changed("documents");
 			changed("spaces");
+		},
+		dismissSuggestions(space: string, tags: readonly string[]) {
+			requireSpace(space);
+			for (const tag of tags) {
+				spaces.dismiss(space, tag);
+				documents.settleSuggestion(space, tag, false);
+			}
+			changed("documents");
+			changed("spaces");
+		},
+		renameTag(space: string, from: string, to: string) {
+			requireSpace(space);
+			documents.renameTag(space, from, to);
+			spaces.update(space, {
+				vocabulary: [
+					...new Set(
+						vocabularyOf(space).map((tag) => (tag === from ? to : tag)),
+					),
+				],
+			});
+			changed("documents");
+			changed("spaces");
+		},
+		removeTag(space: string, tag: string) {
+			requireSpace(space);
+			documents.untag(space, { tag });
+			spaces.update(space, {
+				vocabulary: vocabularyOf(space).filter((kept) => kept !== tag),
+			});
+			changed("documents");
+			changed("spaces");
+		},
+		// Tags from before yaa kept their origin, and the model's, go; the
+		// summary model, if the space has one, tags the documents again.
+		resetTags(space: string) {
+			requireSpace(space);
+			documents.untag(space, { origins: ["earlier", "model"] });
+			if (engines(space).describer !== undefined) {
+				pipeline.queueFrom("enrich", documents.inSpace(space), {
+					label: "Tagging again",
+					space,
+					source: null,
+				});
+				work();
+				changed("jobs");
+			}
+			changed("documents");
 		},
 		granted: (principal: string) => spaces.granted(principal),
 		grantees: (space: string) => spaces.grantees(space),
@@ -407,14 +523,8 @@ export const openKnowledgeBase = ({
 			};
 		},
 		updateDocument(patch: DocumentPatch) {
-			if (patch.space !== undefined) requireSpace(patch.space);
+			documents.require(patch.id);
 			documents.update(patch);
-			// A moved document lost its vectors.
-			if (patch.space !== undefined && semantic !== undefined) {
-				pipeline.queueFrom("embed", [patch.id]);
-				work();
-				changed("jobs");
-			}
 			changed("documents");
 		},
 		// Its passages, each saying whether the embedding model that is on
@@ -436,16 +546,78 @@ export const openKnowledgeBase = ({
 			const { kind, hash } = documents.require(id);
 			return pageImage(kind, blobs.read(hash), page);
 		},
-		deleteDocument(id: number) {
-			remove(id);
-			changed("documents");
-			changed("jobs");
+		// Its web page; else the file a folder read, if it is still there;
+		// else a copy of the stored original under its name, in `opened/`.
+		original(id: number): { url: string | null; path: string | null } {
+			const { sourceUri, hash, title, kind } = documents.require(id);
+			if (sourceUri !== null && /^https?:\/\//.test(sourceUri)) {
+				return { url: sourceUri, path: null };
+			}
+			if (
+				sourceUri !== null &&
+				isAbsolute(sourceUri) &&
+				existsSync(sourceUri)
+			) {
+				return { url: null, path: sourceUri };
+			}
+			const folder = join(dir, "opened", hash.slice(0, 16));
+			const path = join(
+				folder,
+				basename(originalName(documents.fileName(id), title, kind)),
+			);
+			if (!existsSync(path)) {
+				mkdirSync(folder, { recursive: true });
+				writeFileSync(path, blobs.read(hash));
+			}
+			return { url: null, path };
 		},
-		retryDocument(id: number) {
-			documents.require(id);
-			pipeline.queue(id);
+		deleteDocuments(selection: DocumentSelection): number {
+			const ids = selected(selection);
+			removeAll(ids);
+			return ids.length;
+		},
+		// Moved documents leave their source, and lose their vectors, so they
+		// are embedded again.
+		moveDocuments(selection: DocumentSelection, space: string): number {
+			requireSpace(space);
+			const ids = selected(selection);
+			documents.move(ids, space);
+			if (semantic !== undefined) {
+				pipeline.queueFrom("embed", ids, {
+					label: "Moved here",
+					space,
+					source: null,
+				});
+				work();
+				changed("jobs");
+			}
+			changed("documents");
+			changed("spaces");
+			return ids.length;
+		},
+		tagDocuments(
+			selection: DocumentSelection,
+			tag: string,
+			add: boolean,
+		): number {
+			const ids = selected(selection);
+			documents.tag(ids, tag, add);
+			changed("documents");
+			return ids.length;
+		},
+		retryDocuments(selection: DocumentSelection): number {
+			const ids = selected(selection);
+			for (const id of ids) {
+				pipeline.queue(id, {
+					label: "Tried again",
+					space: documents.require(id).space,
+					source: null,
+				});
+			}
 			work();
 			changed("jobs");
+			changed("documents");
+			return ids.length;
 		},
 		async ingestFiles(space: string, paths: readonly string[]) {
 			requireSpace(space);
@@ -481,8 +653,9 @@ export const openKnowledgeBase = ({
 				date: null,
 				author: null,
 				tags: [],
+				details: [],
 			});
-			pipeline.queue(id);
+			pipeline.queue(id, byHand(space));
 			changed("documents");
 			work();
 			return id;
@@ -541,19 +714,36 @@ export const openKnowledgeBase = ({
 			name: string,
 			space: string,
 			mode: "once" | "watch",
+			filter: SourceFilter,
 		) {
 			requireSpace(space);
-			const source = sources.add(target, name, space, mode);
+			const source = sources.add(target, name, space, mode, filter);
 			changed("sources");
 			await sources.sync(source.id);
 			return sources.list().find((s) => s.id === source.id) ?? source;
 		},
-		removeSource(id: number) {
-			sources.remove(id);
+		// Reads the source again from its start with the new filter.
+		async updateSource(id: number, filter: SourceFilter) {
+			sources.setFilter(id, filter);
 			changed("sources");
+			await sources.sync(id);
+		},
+		// Stops following the source; its documents stay, or go but those
+		// the user retitled. The number that went.
+		removeSource(id: number, keep: boolean): number {
+			const gone = keep ? [] : documents.fromSource(id);
+			sources.remove(id);
+			if (gone.length > 0) removeAll(gone);
+			changed("sources");
+			return gone.length;
 		},
 		syncSource: (id: number) => sources.sync(id),
 		activity: () => pipeline.activity(),
+		pause(paused: boolean) {
+			pipeline.pause(paused);
+			if (!paused) work();
+			changed("jobs");
+		},
 		models: () => models.list(),
 		// Starts the download; the model is put to work once it is done.
 		downloadModel(id: string) {

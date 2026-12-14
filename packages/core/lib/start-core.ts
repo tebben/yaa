@@ -588,7 +588,7 @@ export const startCore = ({
 		extract: (extractor, name, base64) =>
 			plugins.kbExtract(extractor, name, base64),
 		ocr: (engine, png) => plugins.kbOcr(engine, png),
-		fetch: (target, cursor) => kbSources.fetch(target, cursor),
+		fetch: (target, cursor, filter) => kbSources.fetch(target, cursor, filter),
 		// Sent only once a client asked for the KB, when `server` exists.
 		onChange: (change) => server.emit("kb.changed", change),
 		onIngested: (event) => {
@@ -1108,6 +1108,7 @@ export const startCore = ({
 						author: `agent in ${project.name}/${worktree.branch}`,
 					};
 				},
+				recall: (id, event) => agents.add(id, event),
 			}),
 		]),
 		log,
@@ -1233,15 +1234,25 @@ export const startCore = ({
 		.catch((error: unknown) =>
 			log.warn("updating the yaa-kb command failed", errorData(error)),
 		);
-	const kbRequests = createKbRequests(knowledge, pick, kbSources, () => [
-		...projects.list().map((project) => ({
-			principal: projectPrincipal(project.id),
-			kind: "project" as const,
-			name: project.name,
-		})),
-		...bots.readers(),
-		{ principal: KB_CLIENT_PRINCIPAL, kind: "client" as const, name: "yaa-kb" },
-	]);
+	const kbRequests = createKbRequests(
+		knowledge,
+		pick,
+		kbSources,
+		() => [
+			...projects.list().map((project) => ({
+				principal: projectPrincipal(project.id),
+				kind: "project" as const,
+				name: project.name,
+			})),
+			...bots.readers(),
+			{
+				principal: KB_CLIENT_PRINCIPAL,
+				kind: "client" as const,
+				name: "yaa-kb",
+			},
+		],
+		(path) => reveal(path, true),
+	);
 	let sandboxed: boolean | undefined;
 	const server = createCoreServer({
 		doctor: createDoctor({

@@ -4,27 +4,35 @@ import {
 	accessRequest,
 	type KbRights,
 	kbRights,
+	type NewSpace,
 	pluginPrincipal,
 	type Space,
 	type SpacePatch,
 	type SpacePrivacy,
 	type SpaceSettings,
+	spaceIcon,
 	spaceKind,
 	spacePrivacy,
 } from "@yaa/contracts/kb";
+import { randomUUID } from "node:crypto";
 import * as z from "zod";
 
 const spaceRow = z.object({
 	id: z.string(),
 	kind: spaceKind,
 	name: z.string(),
+	icon: spaceIcon.nullable(),
 	privacy: spacePrivacy,
 	documents: z.number(),
 	facts: z.number(),
+	passages: z.number(),
+	processing: z.number(),
+	failed: z.number(),
 	ocr: z.string(),
 	summary: z.string(),
 	vocabulary: z.string(),
 	expiry_days: z.number().nullable(),
+	suggest_tags: z.number(),
 });
 
 const settingsRow = spaceRow.pick({
@@ -32,6 +40,7 @@ const settingsRow = spaceRow.pick({
 	summary: true,
 	vocabulary: true,
 	expiry_days: true,
+	suggest_tags: true,
 });
 
 const tagList = z.array(z.string());
@@ -41,12 +50,13 @@ const toSettings = (row: z.infer<typeof settingsRow>): SpaceSettings => ({
 	summary: row.summary,
 	vocabulary: tagList.parse(JSON.parse(row.vocabulary)),
 	expiryDays: row.expiry_days,
+	suggestTags: row.suggest_tags === 1,
 });
 
 const readSettings = (db: DatabaseSync, id: string): SpaceSettings => {
 	const raw = db
 		.prepare(
-			"SELECT ocr, summary, vocabulary, expiry_days FROM spaces WHERE id = ?",
+			"SELECT ocr, summary, vocabulary, expiry_days, suggest_tags FROM spaces WHERE id = ?",
 		)
 		.get(id);
 	if (raw === undefined) throw new Error(`No space ${id}`);
@@ -77,17 +87,27 @@ export type Grant = z.infer<typeof grantRow>;
 
 export type SpaceSpec = Pick<Space, "id" | "kind" | "name" | "privacy">;
 
-// Spaces (docs/spec/16-knowledge-base.md, Spaces and grants). Core says
-// which exist; a space's documents and facts go with it.
+// Spaces (docs/spec/16-knowledge-base.md, Spaces and grants). The user
+// makes and deletes their own; core says which of the others exist. A
+// space's documents, facts and sources go with it.
 export const createSpaces = (db: DatabaseSync) => ({
+	// The user's spaces in the order they made them, then the others by
+	// name.
 	list(): Space[] {
 		return db
 			.prepare(
-				`SELECT s.id, s.kind, s.name, s.privacy, s.ocr, s.summary, s.vocabulary, s.expiry_days,
+				`SELECT s.id, s.kind, s.name, s.icon, s.privacy, s.ocr, s.summary, s.vocabulary,
+				s.expiry_days, s.suggest_tags,
 				(SELECT count(*) FROM documents d WHERE d.space = s.id) AS documents,
-				(SELECT count(*) FROM facts f WHERE f.space = s.id AND f.status = 'active') AS facts
+				(SELECT count(*) FROM facts f WHERE f.space = s.id AND f.status = 'active') AS facts,
+				(SELECT count(*) FROM chunks c JOIN documents d ON d.id = c.document WHERE d.space = s.id) AS passages,
+				(SELECT count(*) FROM jobs j JOIN documents d ON d.id = j.document
+					WHERE d.space = s.id AND j.state != 'failed') AS processing,
+				(SELECT count(*) FROM jobs j JOIN documents d ON d.id = j.document
+					WHERE d.space = s.id AND j.state = 'failed') AS failed
 				FROM spaces s
-				ORDER BY CASE s.kind WHEN 'personal' THEN 0 WHEN 'work' THEN 1 ELSE 2 END, s.name`,
+				ORDER BY CASE s.kind WHEN 'user' THEN 0 WHEN 'project' THEN 1 ELSE 2 END,
+				CASE s.kind WHEN 'user' THEN s.rowid ELSE 0 END, s.name`,
 			)
 			.all()
 			.map((raw) => {
@@ -96,12 +116,33 @@ export const createSpaces = (db: DatabaseSync) => ({
 					id: row.id,
 					kind: row.kind,
 					name: row.name,
+					icon: row.icon,
 					privacy: row.privacy,
 					documents: row.documents,
 					facts: row.facts,
+					passages: row.passages,
+					processing: row.processing,
+					failed: row.failed,
 					settings: toSettings(row),
 				};
 			});
+	},
+	// A space of the user's own.
+	create({ name, icon, privacy }: NewSpace): string {
+		const id = `space:${randomUUID()}`;
+		db.prepare(
+			"INSERT INTO spaces (id, kind, name, privacy, icon) VALUES (?, 'user', ?, ?, ?)",
+		).run(id, name, privacy, icon);
+		return id;
+	},
+	kind(id: string) {
+		const raw = db.prepare("SELECT kind FROM spaces WHERE id = ?").get(id);
+		if (raw === undefined) throw new Error(`No space ${id}`);
+		return z.object({ kind: spaceKind }).parse(raw).kind;
+	},
+	// Deletes the space; its documents, facts, sources and grants go with it.
+	remove(id: string) {
+		db.prepare("DELETE FROM spaces WHERE id = ?").run(id);
 	},
 	settings: (id: string) => readSettings(db, id),
 	privacy(id: string): SpacePrivacy {
@@ -109,19 +150,26 @@ export const createSpaces = (db: DatabaseSync) => ({
 		if (raw === undefined) throw new Error(`No space ${id}`);
 		return z.object({ privacy: spacePrivacy }).parse(raw).privacy;
 	},
-	update(id: string, { privacy, ...settings }: SpacePatch) {
+	update(id: string, { privacy, name, icon, ...settings }: SpacePatch) {
 		const next = { ...readSettings(db, id), ...settings };
 		db.prepare(
-			"UPDATE spaces SET ocr = ?, summary = ?, vocabulary = ?, expiry_days = ? WHERE id = ?",
+			"UPDATE spaces SET ocr = ?, summary = ?, vocabulary = ?, expiry_days = ?, suggest_tags = ? WHERE id = ?",
 		).run(
 			next.ocr,
 			next.summary,
 			JSON.stringify(next.vocabulary),
 			next.expiryDays,
+			next.suggestTags ? 1 : 0,
 			id,
 		);
 		if (privacy !== undefined) {
 			db.prepare("UPDATE spaces SET privacy = ? WHERE id = ?").run(privacy, id);
+		}
+		if (name !== undefined) {
+			db.prepare("UPDATE spaces SET name = ? WHERE id = ?").run(name, id);
+		}
+		if (icon !== undefined) {
+			db.prepare("UPDATE spaces SET icon = ? WHERE id = ?").run(icon, id);
 		}
 	},
 	// The tags the user dismissed as suggestions in the space.

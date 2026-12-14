@@ -18,17 +18,21 @@ export type KbHandlers = Pick<
 // The Knowledge section's requests: the user may do anything, so core
 // passes them on to the KB process unchanged, after the system's picker for
 // the two that pick; core says what sources other than folders a space can
-// follow.
+// follow and what following one would add, and opens originals.
 export const createKbRequests = (
 	knowledge: Knowledge,
 	pick: (target: PickTarget) => Promise<string[]>,
-	sources: Pick<KbSources, "options">,
+	sources: Pick<KbSources, "options" | "preview">,
 	// Everyone a space may be granted to, but a project's own agents.
 	readers: () => readonly KbReaderOption[],
+	// Opens a file in the system's app for it.
+	open: (path: string) => void,
 ): KbHandlers => {
 	const kb = () => knowledge.client();
 	return {
 		"kb.spaces": (params) => kb().request("kb.spaces", params),
+		"kb.space.create": (params) => kb().request("kb.space.create", params),
+		"kb.space.delete": (params) => kb().request("kb.space.delete", params),
 		"kb.grants": (params) => kb().request("kb.grants", params),
 		// Privacy follows where the reader's model runs: every reader but the
 		// user is a cloud reader, so a local-only space is granted to none.
@@ -75,6 +79,9 @@ export const createKbRequests = (
 			kb().request("kb.suggestion.accept", params),
 		"kb.suggestion.dismiss": (params) =>
 			kb().request("kb.suggestion.dismiss", params),
+		"kb.tag.rename": (params) => kb().request("kb.tag.rename", params),
+		"kb.tag.remove": (params) => kb().request("kb.tag.remove", params),
+		"kb.tags.reset": (params) => kb().request("kb.tags.reset", params),
 		"kb.documents": (params) => kb().request("kb.documents", params),
 		"kb.document": (params) => kb().request("kb.document", params),
 		"kb.document.chunks": (params) =>
@@ -82,9 +89,18 @@ export const createKbRequests = (
 		"kb.document.page": (params) => kb().request("kb.document.page", params),
 		"kb.document.update": (params) =>
 			kb().request("kb.document.update", params),
-		"kb.document.delete": (params) =>
-			kb().request("kb.document.delete", params),
-		"kb.document.retry": (params) => kb().request("kb.document.retry", params),
+		"kb.documents.delete": (params) =>
+			kb().request("kb.documents.delete", params),
+		"kb.documents.move": (params) => kb().request("kb.documents.move", params),
+		"kb.documents.tag": (params) => kb().request("kb.documents.tag", params),
+		"kb.documents.retry": (params) =>
+			kb().request("kb.documents.retry", params),
+		// A web page the window opens; any other original core opens.
+		"kb.document.open": async ({ id }) => {
+			const { url, path } = await kb().request("kb.document.original", { id });
+			if (path !== null) open(path);
+			return { url };
+		},
 		"kb.ingest.files": (params) => kb().request("kb.ingest.files", params),
 		"kb.ingest.text": (params) => kb().request("kb.ingest.text", params),
 		"kb.ingest.bytes": (params) => kb().request("kb.ingest.bytes", params),
@@ -111,9 +127,14 @@ export const createKbRequests = (
 		"kb.search": (params) => kb().request("kb.search", params),
 		"kb.sources": (params) => kb().request("kb.sources", params),
 		"kb.source.add": (params) => kb().request("kb.source.add", params),
+		"kb.source.update": (params) => kb().request("kb.source.update", params),
 		"kb.source.remove": (params) => kb().request("kb.source.remove", params),
+		"kb.source.preview": async ({ target, filter }) => ({
+			preview: await sources.preview(target, filter),
+		}),
 		"kb.source.sync": (params) => kb().request("kb.source.sync", params),
 		"kb.activity": (params) => kb().request("kb.activity", params),
+		"kb.activity.pause": (params) => kb().request("kb.activity.pause", params),
 		"kb.models": (params) => kb().request("kb.models", params),
 		"kb.model.download": (params) => kb().request("kb.model.download", params),
 		"kb.model.remove": (params) => kb().request("kb.model.remove", params),
