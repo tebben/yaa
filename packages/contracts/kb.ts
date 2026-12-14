@@ -537,7 +537,9 @@ export const job = z.object({
 	error: z.string().nullable(),
 	at: z.number(),
 	// Pages read or passages embedded so far, while the stage counts them.
-	progress: z.object({ done: z.number().int(), total: z.number().int() }).nullable(),
+	progress: z
+		.object({ done: z.number().int(), total: z.number().int() })
+		.nullable(),
 	// The batch that queued it, if it is still kept.
 	batch: z.number().int().nullable(),
 });

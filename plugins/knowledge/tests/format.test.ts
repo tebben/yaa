@@ -8,9 +8,11 @@ import {
 	expiryValue,
 	factFields,
 	factFromFields,
+	filterText,
 	homePath,
 	languageName,
 	lastPart,
+	leftText,
 	NO_SELECTION,
 	originName,
 	pageAt,
@@ -18,11 +20,14 @@ import {
 	parseDay,
 	parseTags,
 	plainMarked,
+	rangeBetween,
 	scoreText,
 	segments,
 	selectionFilter,
 	shortDate,
 	stageName,
+	stageStep,
+	startFilter,
 	tableCells,
 	toggled,
 } from "@yaa/plugin-knowledge/format";
@@ -326,5 +331,37 @@ describe("byteSize", () => {
 	it("goes up to gigabytes", () => {
 		expect(byteSize(2048)).toBe("2 KB");
 		expect(byteSize(1_458_756_704)).toBe("1.36 GB");
+	});
+});
+
+describe("rangeBetween", () => {
+	it("ticks the rows from the last ticked one to the pressed one, either way", () => {
+		const order = [5, 4, 3, 2, 1];
+		expect(rangeBetween(order, 4, 2)).toEqual([4, 3, 2]);
+		expect(rangeBetween(order, 2, 4)).toEqual([4, 3, 2]);
+		expect(rangeBetween(order, 9, 3)).toEqual([3]);
+		expect(rangeBetween(order, 4, 9)).toEqual([]);
+	});
+});
+
+describe("source filters", () => {
+	it("starts a pull request source on open and merged ones of the last 90 days", () => {
+		const filter = startFilter("requests");
+		expect(filter).toMatchObject({ states: ["open", "merged"], sinceDays: 90 });
+		expect(filterText(filter, "requests")).toBe(
+			"open and merged · last 90 days · with comments",
+		);
+		expect(filterText(filter, "folder")).toBe("everything");
+	});
+});
+
+describe("activity", () => {
+	it("places a stage in the pipeline and says how long is left", () => {
+		expect(stageStep("extract")).toBe(0);
+		expect(stageStep("embed")).toBe(4);
+		expect(leftText(null)).toBe("");
+		expect(leftText(20_000)).toBe("less than a minute left");
+		expect(leftText(5 * 60_000)).toBe("about 5 min left");
+		expect(leftText(90 * 60_000)).toBe("about 1.5 h left");
 	});
 });

@@ -35,7 +35,12 @@ onDestroy(knowledge.dispose);
 	{:else if knowledge.place.kind === "models"}
 		<ModelsView {knowledge} />
 	{:else if knowledge.place.kind === "space"}
-		<SpaceView {knowledge} {keys} space={knowledge.place.space} />
+		<SpaceView
+			{knowledge}
+			{keys}
+			space={knowledge.place.space}
+			tab={knowledge.place.tab}
+		/>
 	{:else}
 		<DocumentView {knowledge} {keys} />
 	{/if}

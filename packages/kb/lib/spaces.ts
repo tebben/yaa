@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import {
 	type AccessRequest,
@@ -14,7 +15,6 @@ import {
 	spaceKind,
 	spacePrivacy,
 } from "@yaa/contracts/kb";
-import { randomUUID } from "node:crypto";
 import * as z from "zod";
 
 const spaceRow = z.object({

@@ -12,6 +12,8 @@ const fact = {
 	space: "work",
 	title: "Deploy from main",
 	body: "Never deploy by hand.",
+	tags: [],
+	reviewAt: null,
 	appliesTo: { projects: [], paths: [], keywords: [] },
 	status: "active" as const,
 	author: "user",

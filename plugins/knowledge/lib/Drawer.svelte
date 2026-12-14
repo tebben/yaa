@@ -2,101 +2,124 @@
 import {
 	Activity,
 	Boxes,
-	FolderPlus,
 	Inbox,
 	LoaderCircle,
 	Lock,
 	Pin,
+	Plus,
 	Search,
 } from "@lucide/svelte";
+import type { Space } from "@yaa/contracts/kb";
 import { IconButton } from "@yaa/ui";
-import { homePath, localNote } from "../format.ts";
+import { localNote } from "../format.ts";
 import DrawerRow from "./DrawerRow.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
-import { sourceIcon } from "./source-icon.ts";
+import NewSpace from "./NewSpace.svelte";
 import { spaceIcon } from "./space-icon.ts";
 
+// The section's places, then the spaces: the user's own, with a button to
+// make one, those of projects, and those of plugins and bots.
 let { knowledge }: { knowledge: Knowledge } = $props();
+
+let making = $state(false);
+const own = $derived(knowledge.spaces.filter((s) => s.kind === "user"));
+const projects = $derived(knowledge.spaces.filter((s) => s.kind === "project"));
+const others = $derived(
+	knowledge.spaces.filter((s) => s.kind === "plugin" || s.kind === "bot"),
+);
+const { done, total } = $derived(knowledge.progress);
 </script>
+
+{#snippet spaceRow(space: Space)}
+	<DrawerRow
+		icon={spaceIcon(space)}
+		label={space.name}
+		detail={space.documents.toLocaleString("en")}
+		local={space.privacy === "local"}
+		selected={knowledge.isAt("space", space.id)}
+		onclick={() => knowledge.openSpace(space.id)}
+	/>
+{/snippet}
 
 <div class="head">Knowledge</div>
 <nav class="list" aria-label="Knowledge">
 	<DrawerRow
 		icon={Search}
 		label="Search"
-		selected={knowledge.isAt({ kind: "search" })}
+		selected={knowledge.isAt("search")}
 		onclick={() => knowledge.go({ kind: "search" })}
 	/>
 	<DrawerRow
 		icon={Pin}
 		label="Facts"
 		detail={String(knowledge.facts.length)}
-		selected={knowledge.isAt({ kind: "facts" })}
+		selected={knowledge.isAt("facts")}
 		onclick={() => knowledge.go({ kind: "facts" })}
 	/>
 	<DrawerRow
 		icon={Inbox}
 		label="Inbox"
 		detail={knowledge.inboxCount > 0 ? String(knowledge.inboxCount) : undefined}
-		selected={knowledge.isAt({ kind: "inbox" })}
+		selected={knowledge.isAt("inbox")}
 		onclick={() => knowledge.go({ kind: "inbox" })}
 	/>
 	<DrawerRow
 		icon={knowledge.busy ? LoaderCircle : Activity}
 		label="Activity"
-		detail={knowledge.activity.failed.length > 0
-			? `${knowledge.activity.failed.length} failed`
-			: undefined}
-		selected={knowledge.isAt({ kind: "activity" })}
+		detail={knowledge.failedCount > 0
+			? `${knowledge.failedCount} failed`
+			: total > 0 && done < total
+				? `${done}/${total}`
+				: undefined}
+		selected={knowledge.isAt("activity")}
 		onclick={() => knowledge.go({ kind: "activity" })}
 	/>
 	<DrawerRow
 		icon={Boxes}
 		label="Models"
 		detail={`${knowledge.readyModels} of ${knowledge.models.length}`}
-		selected={knowledge.isAt({ kind: "models" })}
+		selected={knowledge.isAt("models")}
 		onclick={() => knowledge.go({ kind: "models" })}
 	/>
 
-	<div class="heading">Spaces</div>
-	{#each knowledge.spaces as space (space.id)}
-		<DrawerRow
-			icon={spaceIcon(space.kind)}
-			label={space.name}
-			detail={space.documents.toLocaleString("en")}
-			local={space.privacy === "local"}
-			selected={knowledge.isAt({ kind: "space", space: space.id })}
-			onclick={() => knowledge.go({ kind: "space", space: space.id })}
-		/>
-	{/each}
-
 	<div class="heading">
-		<span>Sources</span>
+		<span>Spaces</span>
 		<IconButton
-			icon={FolderPlus}
-			label="Watch a folder in Work"
-			onclick={() => void knowledge.addFolder("work", "watch")}
+			icon={Plus}
+			label="New space"
+			onclick={() => {
+				making = true;
+			}}
 		/>
 	</div>
-	{#each knowledge.sources as source (source.id)}
-		<DrawerRow
-			icon={sourceIcon(source)}
-			label={source.name}
-			detail={source.error === null
-				? knowledge.spaceName(source.space)
-				: "Failed"}
-			title={source.error ??
-				(source.kind === "folder" ? homePath(source.ref) : source.name)}
-			onclick={() => knowledge.go({ kind: "space", space: source.space })}
-		/>
-	{:else}
-		<p class="empty">
-			No sources yet. Follow a folder, or a project's issues from its space.
-		</p>
+	{#each own as space (space.id)}
+		{@render spaceRow(space)}
 	{/each}
+
+	{#if projects.length > 0}
+		<div class="heading">Projects</div>
+		{#each projects as space (space.id)}
+			{@render spaceRow(space)}
+		{/each}
+	{/if}
+
+	{#if others.length > 0}
+		<div class="heading">Plugins and bots</div>
+		{#each others as space (space.id)}
+			{@render spaceRow(space)}
+		{/each}
+	{/if}
 </nav>
 {#if localNote(knowledge.spaces) !== ""}
 	<p class="foot"><Lock size={12} /> {localNote(knowledge.spaces)}</p>
+{/if}
+{#if making}
+	<NewSpace
+		{knowledge}
+		onclose={() => {
+			making = false;
+		}}
+	/>
 {/if}
 
 <style>
@@ -131,7 +154,6 @@ let { knowledge }: { knowledge: Knowledge } = $props();
 	padding: var(--spacing-1) 0 var(--spacing-2);
 	overflow: hidden auto;
 }
-.empty,
 .foot {
 	display: flex;
 	align-items: center;

@@ -48,6 +48,12 @@ export const originalName = (
 	fileName: string | null,
 	title: string,
 	kind: DocumentKind,
-): string =>
-	fileName ??
-	`${title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").slice(0, 120)}${EXTENSION[kind]}`;
+): string => fileName ?? `${safeName(title).slice(0, 120)}${EXTENSION[kind]}`;
+
+// Characters no file system takes in a name, control characters included,
+// become dashes.
+const UNSAFE = new Set('\\/:*?"<>|');
+const safeName = (text: string): string =>
+	[...text]
+		.map((char) => (UNSAFE.has(char) || char.charCodeAt(0) < 32 ? "-" : char))
+		.join("");
