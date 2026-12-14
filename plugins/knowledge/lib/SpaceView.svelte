@@ -1,13 +1,13 @@
 <script lang="ts">
 import { Eye } from "@lucide/svelte";
-import { readersText } from "../format.ts";
+import { readersText, type SpaceTab } from "../format.ts";
 import AddMenu from "./AddMenu.svelte";
 import DocumentPreview from "./DocumentPreview.svelte";
 import DropHint from "./DropHint.svelte";
 import { createDropZone } from "./drop-zone.svelte.ts";
 import Group from "./Group.svelte";
 import KeysBar from "./KeysBar.svelte";
-import type { Knowledge, SpaceTab } from "./knowledge.svelte.ts";
+import type { Knowledge } from "./knowledge.svelte.ts";
 import PasteForm from "./PasteForm.svelte";
 import SpaceDocuments from "./SpaceDocuments.svelte";
 import SpaceOverview from "./SpaceOverview.svelte";

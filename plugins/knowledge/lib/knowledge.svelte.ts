@@ -24,32 +24,14 @@ import type {
 } from "@yaa/contracts/kb";
 import type { Project } from "@yaa/contracts/projects";
 import type { SectionContext } from "@yaa/plugin-api/ui";
-import { knowledgeLink } from "../format.ts";
+import {
+	knowledgeLink,
+	type Place,
+	placePath,
+	type SpaceTab,
+} from "../format.ts";
 import { createDocumentSelection } from "./document-selection.svelte.ts";
 import { createFilters } from "./filters.svelte.ts";
-
-// A space's tabs, in the order 1 to 4 pick them.
-export const SPACE_TABS = [
-	"overview",
-	"documents",
-	"sources",
-	"settings",
-] as const;
-export type SpaceTab = (typeof SPACE_TABS)[number];
-
-// Where the section is: a drawer entry, or a document opened from one.
-export type Place =
-	| { kind: "search" }
-	| { kind: "facts" }
-	| { kind: "inbox" }
-	| { kind: "activity" }
-	| { kind: "models" }
-	| { kind: "space"; space: string; tab: SpaceTab }
-	| {
-			kind: "document";
-			document: number;
-			back: Exclude<Place, { kind: "document" }>;
-	  };
 
 const SEARCH_DELAY_MS = 120;
 // How many of a space's documents are read at a time, as the list scrolls.
@@ -519,11 +501,11 @@ export const createKnowledge = (section: SectionContext) => {
 			return true;
 		},
 		openDocument(document: number) {
-			const back = place.kind === "document" ? place.back : place;
-			go({ kind: "document", document, back });
+			go({ kind: "document", document });
 		},
+		// Where the user was before, as Go back takes them.
 		back() {
-			if (place.kind === "document") go(place.back);
+			section.commands.run("navigation.back");
 		},
 		saveFact: (id: number | undefined, fact: FactInput) =>
 			attempt(() =>
@@ -538,7 +520,7 @@ export const createKnowledge = (section: SectionContext) => {
 		deleteDocument: (id: number) =>
 			attempt(async () => {
 				await kb.request("kb.documents.delete", { selection: { ids: [id] } });
-				if (place.kind === "document" && place.document === id) go(place.back);
+				if (place.kind === "document" && place.document === id) api.back();
 				if (focused === id) focused = undefined;
 			}),
 		// Bulk actions on the documents ticked in the space; the selection
@@ -701,20 +683,22 @@ export const createKnowledge = (section: SectionContext) => {
 			clearTimeout(spaceTimer);
 		},
 	};
-	// yaa links to the section, such as a recall card's in the chat.
+	// Paths sent to the section: yaa links, such as a recall card's in the
+	// chat, and the places Go back and Go forward return to.
 	section.links.watch((path) => {
 		const link = knowledgeLink(path);
 		if (link === undefined) return;
-		if (link.kind === "facts") go({ kind: "facts" });
-		else if (link.kind === "space") api.openSpace(link.space);
-		else if (link.kind === "search") {
+		if (link.kind === "place") go(link.place);
+		else if (link.kind === "query") {
 			go({ kind: "search" });
 			api.setQuery(link.query);
 		} else {
-			api.openDocument(link.document);
-			if (link.original) void api.openOriginal(link.document);
+			go({ kind: "document", document: link.document });
+			void api.openOriginal(link.document);
 		}
 	});
+	// Each place the section shows is a step of navigation history.
+	$effect(() => section.links.visit(placePath(place)));
 
 	return api;
 };

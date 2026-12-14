@@ -605,23 +605,74 @@ export const tagOriginName = (origin: TagOrigin): string =>
 		earlier: "before",
 	})[origin];
 
-// What a yaa link to the Knowledge section shows (docs/spec/16-knowledge-base.md,
-// Links): a document, opened with its original when the path ends in
-// `original`, a space, the facts, or a search of every space.
+// A space's tabs, in the order 1 to 4 pick them.
+export const SPACE_TABS = [
+	"overview",
+	"documents",
+	"sources",
+	"settings",
+] as const;
+export type SpaceTab = (typeof SPACE_TABS)[number];
+
+// Where the Knowledge section is: a drawer entry, a space on a tab, or a
+// document.
+export type Place =
+	| { kind: "search" }
+	| { kind: "facts" }
+	| { kind: "inbox" }
+	| { kind: "activity" }
+	| { kind: "models" }
+	| { kind: "space"; space: string; tab: SpaceTab }
+	| { kind: "document"; document: number };
+
+// The path of a place, as yaa links to the section and navigation history
+// name it (docs/spec/16-knowledge-base.md, Links).
+export const placePath = (place: Place): string => {
+	switch (place.kind) {
+		case "space":
+			return `space/${encodeURIComponent(place.space)}/${place.tab}`;
+		case "document":
+			return `document/${place.document}`;
+		default:
+			return place.kind;
+	}
+};
+
+// What a path to the Knowledge section shows (docs/spec/16-knowledge-base.md,
+// Links): a place, a document with its original when the path ends in
+// `original`, or a search of every space for the query it names.
 export type KnowledgeLink =
-	| { kind: "document"; document: number; original: boolean }
-	| { kind: "search"; query: string }
-	| { kind: "space"; space: string }
-	| { kind: "facts" };
+	| { kind: "place"; place: Place }
+	| { kind: "original"; document: number }
+	| { kind: "query"; query: string };
+
+const isSpaceTab = (text: string | undefined): text is SpaceTab =>
+	SPACE_TABS.some((tab) => tab === text);
 
 export const knowledgeLink = (path: string): KnowledgeLink | undefined => {
 	const [kind, id, extra] = path.split("/");
-	if (kind === "facts") return { kind: "facts" };
-	if (id === undefined || id === "") return undefined;
-	if (kind === "space") return { kind: "space", space: decodeURIComponent(id) };
+	if (id === undefined || id === "") {
+		return kind === "search" ||
+			kind === "facts" ||
+			kind === "inbox" ||
+			kind === "activity" ||
+			kind === "models"
+			? { kind: "place", place: { kind } }
+			: undefined;
+	}
+	if (kind === "space") {
+		const tab = extra === undefined ? "overview" : extra;
+		if (!isSpaceTab(tab)) return undefined;
+		return {
+			kind: "place",
+			place: { kind: "space", space: decodeURIComponent(id), tab },
+		};
+	}
 	if (kind === "search")
-		return { kind: "search", query: decodeURIComponent(id) };
+		return { kind: "query", query: decodeURIComponent(id) };
 	const document = Number(id);
 	if (kind !== "document" || !Number.isInteger(document)) return undefined;
-	return { kind: "document", document, original: extra === "original" };
+	return extra === "original"
+		? { kind: "original", document }
+		: { kind: "place", place: { kind: "document", document } };
 };

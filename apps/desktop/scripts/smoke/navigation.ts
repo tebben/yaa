@@ -1,5 +1,6 @@
 // Navigation history: stepping back and forward with Ctrl+O, Ctrl+I and mouse
-// back/forward buttons, including while focus is in the editor.
+// back/forward buttons, including while focus is in the editor, and through
+// the pages of a plugin's section.
 import { z } from "zod";
 import { type Connection, evaluate } from "../cdp.ts";
 import { keyOf } from "../key.ts";
@@ -18,6 +19,11 @@ import { MAIN } from "./switching.ts";
 
 const SETTINGS_SECTION = `document.querySelector('nav[aria-label="Sections"] button[aria-label="Settings"]')`;
 const PROJECTS_SECTION = `document.querySelector('nav[aria-label="Sections"] button[aria-label="Projects"]')`;
+const WORKFLOWS_SECTION = `document.querySelector('nav[aria-label="Sections"] button[aria-label="Workflows"]')`;
+const workflowsRow = (label: string) =>
+	`[...document.querySelectorAll('nav[aria-label="Workflows"] button')].find((button) => button.textContent.trim().startsWith(${JSON.stringify(label)}))`;
+const heading = (title: string) =>
+	`[...document.querySelectorAll("main h1")].some((h1) => h1.textContent.trim() === ${JSON.stringify(title)})`;
 const SETTINGS_SCREEN = `document.querySelector('section[aria-label="Settings"]')`;
 const settingsPage = (title: string) =>
 	`${SETTINGS_SCREEN}?.querySelector("h1")?.textContent.trim() === ${JSON.stringify(title)}`;
@@ -82,12 +88,33 @@ export const useNavigation = async (page: Connection) => {
 	await press(page, keyOf("ctrl+i"));
 	await waitFor(page, onMain);
 
+	// A plugin section's pages are steps too, and it shows the page it had
+	// when stepped back into: main -> Inbox -> Runs -> Triggers.
+	await clickElement(page, WORKFLOWS_SECTION);
+	await waitFor(page, heading("Inbox"));
+	await clickElement(page, workflowsRow("Runs"));
+	await waitFor(page, heading("Runs"));
+	await clickElement(page, workflowsRow("Triggers"));
+	await waitFor(page, heading("Triggers"));
+	await press(page, keyOf("ctrl+o"));
+	await waitFor(page, heading("Runs"));
+	await press(page, keyOf("ctrl+o"));
+	await waitFor(page, heading("Inbox"));
+	await press(page, keyOf("ctrl+o"));
+	await waitFor(page, onMain);
+	await press(page, keyOf("ctrl+i"));
+	await waitFor(page, heading("Inbox"));
+	await press(page, keyOf("ctrl+i"));
+	await waitFor(page, heading("Runs"));
+	await clickElement(page, PROJECTS_SECTION);
+	await waitFor(page, onMain);
+
 	// Ctrl+O and Ctrl+I pass through the editor by default.
 	const editor = `(${DOCK}).querySelector(".cm-editor")`;
 	await clickElement(page, editor);
 	await waitFor(page, `document.activeElement?.closest(".cm-editor")`);
 	await press(page, keyOf("ctrl+o"));
-	await waitFor(page, settingsPage("Keyboard"));
+	await waitFor(page, heading("Runs"));
 	await press(page, keyOf("ctrl+i"));
 	await waitFor(page, onMain);
 

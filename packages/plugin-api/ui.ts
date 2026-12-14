@@ -1105,11 +1105,20 @@ export type SectionContext = PluginViewContext & {
 	// Updates the breadcrumbs after the section's root crumb.
 	setCrumbs(crumbs: readonly SectionCrumb[]): void;
 	pick(source: PickSource): void;
-	// yaa links to the section, as in `section/<section>/<path>`, from a
-	// notification's click or from outside yaa: `listener` gets each path,
-	// first one that came before the section mounted (docs/spec/03-plugins.md).
+	// The section's pages, each named by a path, as in the yaa link
+	// `section/<section>/<path>` (docs/spec/03-plugins.md).
 	readonly links: {
+		// Shows the page of each path sent to the section: a yaa link's, from
+		// a notification's click or from outside yaa, or a page Go back or Go
+		// forward returns to. `listener` gets one that came before the section
+		// mounted first.
 		watch(listener: (path: string) => void): Disposable;
+		// Says which page the section shows, as the path `watch` would get to
+		// show it again, each time it changes: navigation history records each
+		// page, so Go back and Go forward step through them. With `replace`,
+		// the page takes the place of the section's current entry instead of
+		// adding one, as when moving the selection through a list.
+		visit(path: string, options?: { replace?: boolean }): void;
 	};
 	readonly storage: PluginStorage;
 	readonly projects: SectionProjects;

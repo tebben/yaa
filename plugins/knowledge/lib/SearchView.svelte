@@ -99,7 +99,7 @@ const detail = $derived(
 			keys={[
 				{ keys: ["↑", "↓"], label: "move" },
 				{ keys: ["Enter"], label: "open" },
-				{ keys: keys.keys("knowledge.back"), label: "back from a document" },
+				{ keys: keys.keys("knowledge.back"), label: "go back" },
 				{ keys: keys.keys("knowledge.newFact"), label: "new fact" },
 				{ keys: keys.keys("knowledge.search"), label: "search" },
 			]}

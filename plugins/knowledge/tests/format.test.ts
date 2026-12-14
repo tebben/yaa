@@ -16,10 +16,12 @@ import {
 	leftText,
 	NO_SELECTION,
 	originName,
+	type Place,
 	pageAt,
 	pageLabel,
 	parseDay,
 	parseTags,
+	placePath,
 	plainMarked,
 	rangeBetween,
 	scoreText,
@@ -372,24 +374,44 @@ describe("activity", () => {
 describe("knowledgeLink", () => {
 	it("reads a link to a document, its original, a space, the facts or a search", () => {
 		expect(knowledgeLink("document/12")).toEqual({
-			kind: "document",
-			document: 12,
-			original: false,
+			kind: "place",
+			place: { kind: "document", document: 12 },
 		});
-		expect(knowledgeLink("document/12/original")).toMatchObject({
-			original: true,
+		expect(knowledgeLink("document/12/original")).toEqual({
+			kind: "original",
+			document: 12,
 		});
 		expect(knowledgeLink("space/space%3A1")).toEqual({
-			kind: "space",
-			space: "space:1",
+			kind: "place",
+			place: { kind: "space", space: "space:1", tab: "overview" },
 		});
-		expect(knowledgeLink("facts")).toEqual({ kind: "facts" });
+		expect(knowledgeLink("facts")).toEqual({
+			kind: "place",
+			place: { kind: "facts" },
+		});
 		expect(knowledgeLink("search/deploy%20rules")).toEqual({
-			kind: "search",
+			kind: "query",
 			query: "deploy rules",
 		});
 		expect(knowledgeLink("document/x")).toBeUndefined();
+		expect(knowledgeLink("space/a/nowhere")).toBeUndefined();
 		expect(knowledgeLink("run/1")).toBeUndefined();
+	});
+
+	it("reads back the path of every place the section shows", () => {
+		const places: Place[] = [
+			{ kind: "search" },
+			{ kind: "facts" },
+			{ kind: "inbox" },
+			{ kind: "activity" },
+			{ kind: "models" },
+			{ kind: "space", space: "project:a/b", tab: "documents" },
+			{ kind: "space", space: "work", tab: "settings" },
+			{ kind: "document", document: 7 },
+		];
+		for (const place of places) {
+			expect(knowledgeLink(placePath(place))).toEqual({ kind: "place", place });
+		}
 	});
 });
 

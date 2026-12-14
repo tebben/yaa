@@ -618,7 +618,12 @@ export const createWorkbench = (core: CoreConnection) => {
 				? undefined
 				: { kind: "settings", page: settings.page.id };
 		}
-		return { kind: "section", section: sections.activeId };
+		const path = plugins.sectionPage(sections.activeId)?.path;
+		return {
+			kind: "section",
+			section: sections.activeId,
+			...(path === undefined ? {} : { path }),
+		};
 	};
 	const applyLocation = (
 		target: NavigationLocation,
@@ -662,6 +667,12 @@ export const createWorkbench = (core: CoreConnection) => {
 				showSection("settings");
 				return undefined;
 			case "section":
+				if (
+					target.path !== undefined &&
+					plugins.sectionPage(target.section)?.path !== target.path
+				) {
+					plugins.openSectionLink(target.section, target.path);
+				}
 				showSection(target.section);
 				return undefined;
 		}
@@ -682,7 +693,12 @@ export const createWorkbench = (core: CoreConnection) => {
 	const requests = createRequests({ core });
 	$effect.root(() => {
 		$effect(() => requests.sync(projects.projects));
-		$effect(() => navigation.record(currentLocation()));
+		$effect(() =>
+			navigation.record(
+				currentLocation(),
+				plugins.sectionPage(sections.activeId)?.replace,
+			),
+		);
 		// A worktree's grid, or a project overview's, which views its main
 		// checkout.
 		$effect(() => {

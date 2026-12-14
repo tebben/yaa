@@ -14,8 +14,9 @@ type NavigationOptions = {
 	): Promise<void> | undefined;
 };
 
-// Session navigation history across sections, project overviews, worktrees
-// (with their active view) and settings pages (docs/spec/01-ui-layout-theming.md).
+// Session navigation history across sections (with the page a plugin's
+// shows), project overviews, worktrees (with their active view) and settings
+// pages (docs/spec/01-ui-layout-theming.md).
 export const createNavigation = ({
 	current,
 	resolve,
@@ -26,7 +27,10 @@ export const createNavigation = ({
 	let jumpToken = 0;
 	let pendingJump: { token: number; target: NavigationLocation } | undefined;
 
-	const record = (location: NavigationLocation | undefined) => {
+	const record = (
+		location: NavigationLocation | undefined,
+		replace = false,
+	) => {
 		if (location === undefined) return;
 		if (pendingJump !== undefined) {
 			if (
@@ -40,7 +44,7 @@ export const createNavigation = ({
 			jumpToken += 1;
 			pendingJump = undefined;
 		}
-		history = recordLocation(history, location);
+		history = recordLocation(history, location, { replace });
 	};
 
 	const step = (direction: -1 | 1) => {
