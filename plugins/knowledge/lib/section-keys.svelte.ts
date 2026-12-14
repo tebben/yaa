@@ -1,11 +1,8 @@
 import { keyParts } from "@yaa/commands/key-chord";
 import type { KbDocument } from "@yaa/contracts/kb";
 import type { SectionContext } from "@yaa/plugin-api/ui";
-import {
-	type Knowledge,
-	SPACE_TABS,
-	type SpaceTab,
-} from "./knowledge.svelte.ts";
+import { SPACE_TABS, type SpaceTab } from "../format.ts";
+import type { Knowledge } from "./knowledge.svelte.ts";
 
 // What the document commands act on: where a context menu opened, else the
 // document previewed in a space's list, else the open document.

@@ -6,6 +6,7 @@ import type {
 import type { PickItem, SectionContext } from "@yaa/plugin-api/ui";
 import { createClock, registerCommands } from "@yaa/ui";
 import { BOT_TEMPLATE, blankBot } from "../bots.ts";
+import { type Place, placePath, workflowsLink } from "../places.ts";
 import {
 	ANY_RUN,
 	groupWorkflows,
@@ -18,16 +19,6 @@ import { createBots } from "./bots.svelte.ts";
 import { createEditor, type Editor } from "./editor.svelte.ts";
 import { createRunFeed } from "./runs.svelte.ts";
 import { createTriggerFeed } from "./triggers.svelte.ts";
-
-// Where the section is: a drawer entry, a run, or a workflow.
-export type Place =
-	| { kind: "inbox"; run?: string | undefined }
-	| { kind: "runs"; run?: string | undefined }
-	| { kind: "triggers" }
-	| { kind: "bots" }
-	// A bot's page; a new bot without an id.
-	| { kind: "bot"; id?: string | undefined }
-	| { kind: "workflow"; file: string };
 
 const matches = (item: PickItem, query: string) =>
 	`${item.label} ${item.detail ?? ""}`
@@ -193,21 +184,30 @@ export const createWorkflowsSection = (section: SectionContext) => {
 		"workflows.openWorktree": openWorktree,
 	});
 
-	// yaa links to the section: `run/<id>` opens the run's page, as a
-	// workflow's Notify step links to it.
-	const linked = section.links.watch((path) => {
-		const [kind, id] = path.split("/");
-		if (kind === "run" && id !== undefined && id !== "") {
-			openRun(decodeURIComponent(id));
-		}
-	});
-
-	// A bot's page, or a new bot's in the first project.
+	// A bot's page, or a new bot's in the first project. The page shows at
+	// once, and its draft once the bots are read, as when Go back returns to
+	// it before they are.
 	const openBot = (id?: string) => {
-		const bot = bots.bot(id);
-		bots.edit(bot, blankBot(projects[0]?.id ?? ""));
-		place = { kind: "bot", id: bot?.id };
+		place = { kind: "bot", id };
+		void bots.loaded.then(() => {
+			if (place.kind !== "bot" || place.id !== id) return;
+			const bot = bots.bot(id);
+			bots.edit(bot, blankBot(projects[0]?.id ?? ""));
+		});
 	};
+
+	// Paths sent to the section: yaa links, such as `run/<id>` that a
+	// workflow's Notify step links to, and the places Go back and Go forward
+	// return to.
+	const linked = section.links.watch((path) => {
+		const link = workflowsLink(path);
+		if (link === undefined) return;
+		if (link.kind === "run") openRun(link.run);
+		else if (link.place.kind === "bot") openBot(link.place.id);
+		else place = link.place;
+	});
+	// Each place the section shows is a step of navigation history.
+	$effect(() => section.links.visit(placePath(place)));
 
 	return {
 		feed,

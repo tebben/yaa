@@ -624,6 +624,8 @@ export const createPlugins = ({
 			sectionLinks.send(section, path);
 			sections.show(section);
 		},
+		// The page a mounted plugin section says it shows.
+		sectionPage: sectionLinks.shown,
 		mountScene,
 		showTerminal,
 		get footerItems() {

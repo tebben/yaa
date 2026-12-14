@@ -92,6 +92,7 @@ export const createSectionContext = ({
 }: SectionContextOptions): { context: SectionContext; dispose(): void } => {
 	const { client } = core;
 	const { track, dispose } = createTracking();
+	track({ dispose: () => links.leave(sectionId) });
 	const rootCrumb: Crumb = { icon: sectionIcon, label: sectionTitle };
 	onCrumbs([rootCrumb]);
 
@@ -129,6 +130,8 @@ export const createSectionContext = ({
 		openLink,
 		links: {
 			watch: (listener) => track(links.watch(sectionId, listener)),
+			visit: (path, options) =>
+				links.visit(sectionId, path, options?.replace ?? false),
 		},
 		list: (navigation) =>
 			track(lists.register(SECTION_SCOPE, sectionId, navigation)),

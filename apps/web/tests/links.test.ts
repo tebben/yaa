@@ -66,4 +66,19 @@ describe("section links", () => {
 		links.send("workflows", "run/r4");
 		expect(heard.mock.calls).toEqual([["run/r2"], ["run/r3"]]);
 	});
+
+	it("keeps the page each mounted section shows until it leaves", () => {
+		const links = createSectionLinks();
+		expect(links.shown("knowledge")).toBeUndefined();
+		links.visit("knowledge", "search");
+		links.visit("knowledge", "document/7", true);
+		expect(links.shown("knowledge")).toEqual({
+			path: "document/7",
+			replace: true,
+		});
+		links.visit("knowledge", "document/7");
+		expect(links.shown("knowledge")?.replace).toBe(true);
+		links.leave("knowledge");
+		expect(links.shown("knowledge")).toBeUndefined();
+	});
 });
