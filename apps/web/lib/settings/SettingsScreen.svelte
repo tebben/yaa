@@ -1,6 +1,7 @@
 <script lang="ts">
 import ScopeStrip from "./ScopeStrip.svelte";
 import SettingDetails from "./SettingDetails.svelte";
+import SettingsColumn from "./SettingsColumn.svelte";
 import SettingsHead from "./SettingsHead.svelte";
 import SettingsKeys from "./SettingsKeys.svelte";
 import SettingsPageView from "./SettingsPageView.svelte";
@@ -26,19 +27,21 @@ let {
 		<SettingsHead {settings} />
 		<ScopeStrip {settings} />
 		<div class="min-h-0 flex-1 overflow-y-auto pb-3 [scrollbar-gutter:stable]">
-			{#each settings.shown as page (page.id)}
-				<SettingsPageView
-					{settings}
-					{page}
-					search={settings.query.trim() !== ""}
-				/>
-			{:else}
-				<p class="px-3 pt-3 text-text-muted">
-					{settings.onlySetHere
-						? "This scope sets nothing here."
-						: "No setting matches."}
-				</p>
-			{/each}
+			<SettingsColumn>
+				{#each settings.shown as page (page.id)}
+					<SettingsPageView
+						{settings}
+						{page}
+						search={settings.query.trim() !== ""}
+					/>
+				{:else}
+					<p class="px-3 pt-3 text-text-muted">
+						{settings.onlySetHere
+							? "This scope sets nothing here."
+							: "No setting matches."}
+					</p>
+				{/each}
+			</SettingsColumn>
 		</div>
 		<SettingsKeys {shortcut} />
 	</section>
