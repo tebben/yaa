@@ -16,21 +16,23 @@
 				"projectFields": [
 					{
 						"key": "projectKeys",
-						"label": "Project keys",
-						"description": "The Jira projects whose tickets the overview shows, separated by commas.",
-						"placeholder": "APP, WEB"
+						"label": "Jira projects",
+						"description": "Show tickets from these Jira projects.",
+						"placeholder": "Search projects",
+						"kind": "choices"
 					},
 					{
 						"key": "parent",
-						"label": "Parent",
-						"description": "Only the tickets under this epic or parent.",
-						"placeholder": "APP-1"
+						"label": "Parent ID",
+						"description": "Optional. Only show tickets under this epic or parent.",
+						"placeholder": "e.g. APP-12"
 					},
 					{
 						"key": "jql",
-						"label": "JQL",
-						"description": "A query that replaces the keys and the parent.",
-						"placeholder": "project = APP AND sprint in openSprints()"
+						"label": "JQL query",
+						"description": "Replaces the Jira projects and Parent ID.",
+						"placeholder": "project = APP AND sprint in openSprints()",
+						"advanced": true
 					}
 				],
 				"auth": {

@@ -566,6 +566,8 @@ export const createGlabClient = (programs: PluginContext["programs"]) => {
 			}
 			return { issue: await setState(target(repo), key, state) };
 		},
+		// GitLab asks nothing of a project, and the panel counts its issues.
+		"issues.scope": async () => ({ choices: {}, open: null }),
 		// glab lists the newest first and only open issues unless told.
 		"issues.assigned": async ({ repo }) => {
 			const found = target(repo);

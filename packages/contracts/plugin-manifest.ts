@@ -217,6 +217,12 @@ const connectorProjectField = z.strictObject({
 	label: z.string().min(1),
 	description: z.string().min(1),
 	placeholder: z.string().exactOptional(),
+	// `choices` picks any of the options the tracker's `issues.scope` lists,
+	// kept as one text separated by commas; `text` by default.
+	kind: z.enum(["text", "choices"]).exactOptional(),
+	// Folded under its label until opened, for a field that replaces the
+	// others, such as a query.
+	advanced: z.boolean().exactOptional(),
 });
 
 // How a user signs in to a connector.

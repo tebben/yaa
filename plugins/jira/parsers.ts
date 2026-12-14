@@ -15,6 +15,7 @@ export {
 	buildJql,
 	mapStatusCategory,
 	normalizeSiteUrl,
+	openJql,
 	parseJiraComment,
 	parseJiraError,
 	parseJiraIssueDetail,
