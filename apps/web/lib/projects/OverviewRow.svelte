@@ -30,7 +30,7 @@ let { selected, onselect }: { selected: boolean; onselect: () => void } =
 			aria-hidden="true"
 		>
 			<path class="stroke-border-strong" d="M13.5 0V26" fill="none" />
-			<LayoutDashboard x="27" y="7" width="12" height="12" />
+			<LayoutDashboard x="28" y="8" width="10" height="10" />
 		</svg>
 		overview
 	</button>
