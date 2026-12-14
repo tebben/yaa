@@ -1,84 +1,92 @@
 <script lang="ts">
-import { Lock } from "@lucide/svelte";
+import { Info } from "@lucide/svelte";
 import type { Space } from "@yaa/contracts/kb";
-import { Switch } from "@yaa/ui";
-import { readerNote } from "../format.ts";
-import Group from "./Group.svelte";
+import { Checkbox } from "@yaa/ui";
+import { readerName, readerNote } from "../format.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
+import PrivacyChoice from "./PrivacyChoice.svelte";
+import SettingsBlock from "./SettingsBlock.svelte";
 
-// Who reads a space: whether agents may at all, then a switch per reader
-// that may be granted it: each project's agents (but in a project's own
-// space, which its agents read), each bot, and yaa-kb's MCP clients.
+// Who reads a space: only the user, or the user and the readers ticked:
+// each project's agents (a project's own space is always read by its own),
+// each bot, and yaa-kb's MCP clients. All of them ask through MCP; this
+// list decides which spaces each one sees.
 let { knowledge, space }: { knowledge: Knowledge; space: Space } = $props();
 </script>
 
-<Group title="Access">
-	<div class="row">
-		<span class="text">
-			<span class="name">Agents may read it</span>
-			<span class="note"
-				>Off keeps it local only: no cloud agent, agent OCR or agent summary
-				ever reads it.</span
-			>
-		</span>
-		<Switch
-			checked={space.privacy === "agents"}
-			label={`Agents may read ${space.name}`}
-			onchange={(on) =>
-				void knowledge.updateSpace(space.id, {
-					privacy: on ? "agents" : "local",
-				})}
-		/>
-	</div>
-	{#if space.privacy === "local"}
-		<p class="row note">
-			<Lock size={14} /> Only you and local models read {space.name}. Agents
-			never do.
-		</p>
-	{:else}
-		{#if space.kind === "project"}
-			<p class="row note">
-				The agents of this project's worktrees read it. Other projects never do.
+<SettingsBlock title={`Who reads ${space.name}`}>
+	<PrivacyChoice
+		value={space.privacy}
+		name={space.name}
+		onchange={(privacy) => void knowledge.updateSpace(space.id, { privacy })}
+	>
+		{#snippet readers()}
+			{#if space.kind === "project"}
+				<p class="row own">Agents in {space.name} always read it.</p>
+			{/if}
+			{#each knowledge.readers as reader (reader.principal)}
+				<label class="row">
+					<Checkbox
+						checked={reader.granted}
+						label={`${readerName(reader)} read ${space.name}`}
+						onchange={(on) =>
+							void knowledge.grant(space.id, reader.principal, on)}
+					/>
+					<span class="text">
+						<span class="name">{readerName(reader)}</span>
+						<span class="note">{readerNote(reader)}</span>
+					</span>
+				</label>
+			{/each}
+			<p class="row explain">
+				<Info size={14} />
+				<span
+					>Every reader asks through MCP: yaa's agents through yaa's own MCP
+					server, other apps through <code>yaa-kb mcp</code>. MCP is the door;
+					this list decides which spaces each one sees. Plugins you allowed are
+					listed below Processing.</span
+				>
 			</p>
-		{/if}
-		{#each knowledge.readers as reader (reader.principal)}
-			<div class="row">
-				<span class="text">
-					<span class="name">{reader.name}</span>
-					<span class="note">{readerNote(reader, space.name)}</span>
-				</span>
-				<Switch
-					checked={reader.granted}
-					label={`${reader.name} may read ${space.name}`}
-					onchange={(on) =>
-						void knowledge.grant(space.id, reader.principal, on)}
-				/>
-			</div>
-		{:else}
-			<p class="row note">Add a project to let its agents read {space.name}.</p>
-		{/each}
-	{/if}
-</Group>
+		{/snippet}
+	</PrivacyChoice>
+</SettingsBlock>
 
 <style>
 .row {
 	display: flex;
-	align-items: center;
-	gap: var(--spacing-2);
+	align-items: flex-start;
+	gap: var(--spacing-3);
 	margin: 0;
-	padding: var(--spacing-2_5) var(--spacing-3_5);
+	padding: var(--spacing-2_5) var(--spacing-3);
+	border-bottom: 1px solid var(--color-border);
+	font-size: var(--text-sm);
+}
+label.row {
+	cursor: pointer;
+}
+label.row:hover {
+	background: var(--color-hover);
 }
 .text {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
-	min-width: 0;
+	gap: var(--spacing-0_5);
 }
-.name {
-	color: var(--color-text);
+.note,
+.own {
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
 }
-.note {
+.explain {
+	border-bottom: none;
 	color: var(--color-text-soft);
-	font-size: var(--text-sm);
+	font-size: var(--text-xs);
+}
+.explain :global(svg) {
+	flex: none;
+	margin-top: var(--spacing-0_5);
+}
+code {
+	font-family: var(--font-mono);
 }
 </style>

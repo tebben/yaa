@@ -8,12 +8,17 @@ export type Enrichment = {
 	summary: string | null;
 	date: number | null;
 	language: string | null;
-	// From the space's vocabulary; added to the tags the document has.
+	// The tags a summary model picked from those the space's documents
+	// already have; the rules pick none.
 	tags: string[];
-	// New tags a summary model suggested, outside the vocabulary; the rules
-	// suggest none.
+	// New tags a summary model suggested, which no document of the space
+	// has, where the space lets it.
 	suggested: string[];
 };
+
+// How a summary model tags in a space: from the tags its documents already
+// have, and whether it may suggest new ones.
+export type Tagging = { existing: readonly string[]; suggest: boolean };
 
 const MAX_TITLE = 80;
 const MAX_SUMMARY = 200;
@@ -221,17 +226,16 @@ const firstSentence = (text: string): string => {
 
 // Rules first: a title from the first heading or a short first line, a
 // summary from the first paragraph's first sentence, the date from the
-// file's name or the top of the text, the language, and the vocabulary's
-// tags that the title, headings or summary name. The store keeps a title
-// the user set and a date the document has.
+// file's name or the top of the text, and the language. They give no tags:
+// words in titles and summaries tagged too much, as documents of one source
+// share them. The store keeps a title the user set and a date the document
+// has.
 export const enrich = ({
 	fileName,
 	blocks,
-	vocabulary,
 }: {
 	fileName: string;
 	blocks: readonly Block[];
-	vocabulary: readonly string[];
 }): Enrichment => {
 	const text = blocks.map((block) => block.text).join("\n");
 	const first = blocks[0];
@@ -252,46 +256,9 @@ export const enrich = ({
 		summary,
 		date: findDate(fileName) ?? findDate(text.slice(0, DATE_SAMPLE)),
 		language: detectLanguage(text),
-		tags: ruleTags({ title, summary, blocks }, vocabulary),
+		tags: [],
 		suggested: [],
 	};
-};
-
-// The vocabulary's tags that a document's title, headings or summary name.
-export const ruleTags = (
-	{
-		title,
-		summary,
-		blocks,
-	}: { title: string; summary: string | null; blocks: readonly Block[] },
-	vocabulary: readonly string[],
-): string[] =>
-	tagsIn(
-		[
-			title,
-			summary ?? "",
-			...blocks
-				.filter((block) => block.type === "heading")
-				.map((block) => block.text),
-		].join("\n"),
-		vocabulary,
-	);
-
-// The vocabulary's tags written as words in the text, ignoring case and
-// accents.
-export const tagsIn = (
-	text: string,
-	vocabulary: readonly string[],
-): string[] => {
-	const fold = (value: string) =>
-		value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-	const words = ` ${fold(text).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
-	return vocabulary.filter((tag) => {
-		const phrase = fold(tag)
-			.replace(/[^\p{L}\p{N}]+/gu, " ")
-			.trim();
-		return phrase !== "" && words.includes(` ${phrase} `);
-	});
 };
 
 // How much of a document a summary model reads: its start says most of
@@ -312,9 +279,10 @@ export type Description = z.infer<typeof description>;
 const MAX_SUGGESTED = 3;
 const MAX_TAG = 30;
 
-// The JSON Schema its server holds the answer to: tags only from the
-// vocabulary, at most five.
-export const descriptionSchema = (vocabulary: readonly string[]) => ({
+// The JSON Schema its server holds the answer to: tags only from those the
+// space's documents have, at most five, and new ones only where the space
+// asks.
+export const descriptionSchema = ({ existing, suggest }: Tagging) => ({
 	type: "object",
 	properties: {
 		title: { type: "string" },
@@ -322,14 +290,13 @@ export const descriptionSchema = (vocabulary: readonly string[]) => ({
 		language: { type: "string" },
 		tags: {
 			type: "array",
-			items:
-				vocabulary.length === 0 ? { type: "string" } : { enum: vocabulary },
-			maxItems: vocabulary.length === 0 ? 0 : 5,
+			items: existing.length === 0 ? { type: "string" } : { enum: existing },
+			maxItems: existing.length === 0 ? 0 : 5,
 		},
 		suggested: {
 			type: "array",
 			items: { type: "string", maxLength: MAX_TAG },
-			maxItems: MAX_SUGGESTED,
+			maxItems: suggest ? MAX_SUGGESTED : 0,
 		},
 	},
 	required: ["title", "summary", "language", "tags", "suggested"],
@@ -339,17 +306,19 @@ export const descriptionSchema = (vocabulary: readonly string[]) => ({
 // What a summary model is asked about a document.
 export const describePrompt = (
 	blocks: readonly Block[],
-	vocabulary: readonly string[],
+	{ existing, suggest }: Tagging,
 ): string =>
 	[
 		"Describe the document below for a search index. Answer in JSON with:",
 		"- title: a short title, at most 8 words, in the document's language",
 		"- summary: one sentence of at most 30 words on what it is and what it is for, in the document's language",
 		'- language: the document\'s main language as an ISO 639-1 code, such as "en", "nl" or "fr"',
-		vocabulary.length === 0
+		existing.length === 0
 			? "- tags: an empty list"
-			: `- tags: those of these that fit the document, if any: ${vocabulary.join(", ")}`,
-		`- suggested: up to ${MAX_SUGGESTED} short new tags, not in that list, that would help find this document and others like it; an empty list when none would`,
+			: `- tags: those of these that fit the document, if any: ${existing.join(", ")}`,
+		suggest
+			? `- suggested: up to ${MAX_SUGGESTED} short new tags, not in that list, that would help find this document and others like it; an empty list when none would`
+			: "- suggested: an empty list",
 		"",
 		"<document>",
 		blocks
@@ -379,21 +348,19 @@ export const parseDescription = (reply: string): Description => {
 const fold = (tag: string) => tag.trim().toLowerCase();
 
 // A summary model's answer over the rules' findings: its title, summary and
-// language where it gave them, the rules' where it did not, and the tags of
-// both. The date stays the rules', which read it as written. The new tags
-// it suggests are kept unless the vocabulary has them or the user
+// language where it gave them, the rules' where it did not, and the tags it
+// picked of those the space's documents have. The date stays the rules',
+// which read it as written. The new tags it suggests are kept where the
+// space asks for them, unless a document there has them or the user
 // dismissed them.
 export const withDescription = (
 	rules: Enrichment,
 	answer: Description,
-	{
-		vocabulary,
-		dismissed,
-	}: { vocabulary: readonly string[]; dismissed: readonly string[] },
+	{ existing, suggest, dismissed }: Tagging & { dismissed: readonly string[] },
 ): Enrichment => {
-	const known = new Set([...vocabulary, ...dismissed].map(fold));
+	const known = new Set([...existing, ...dismissed].map(fold));
 	const suggested = new Map<string, string>();
-	for (const tag of answer.suggested) {
+	for (const tag of suggest ? answer.suggested : []) {
 		const name = clean(tag, MAX_TAG);
 		if (name !== null && !known.has(fold(name)) && !suggested.has(fold(name))) {
 			suggested.set(fold(name), name);
@@ -405,14 +372,9 @@ export const withDescription = (
 		summary: clean(answer.summary, MAX_SUMMARY) ?? rules.summary,
 		date: rules.date,
 		language: /^[a-z]{2}$/.test(language) ? language : rules.language,
-		tags: [
-			...new Set([
-				...rules.tags,
-				...vocabulary.filter((tag) =>
-					answer.tags.some((given) => fold(given) === fold(tag)),
-				),
-			]),
-		],
+		tags: existing.filter((tag) =>
+			answer.tags.some((given) => fold(given) === fold(tag)),
+		),
 		suggested: [...suggested.values()].slice(0, MAX_SUGGESTED),
 	};
 };

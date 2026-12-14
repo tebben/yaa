@@ -1,16 +1,20 @@
 <script lang="ts">
+import type { Snippet } from "svelte";
 import type { HTMLInputAttributes } from "svelte/elements";
 import Icon from "./Icon.svelte";
 import type { IconSource } from "./icon-source.ts";
 
-// A one-line text input, with an icon before the text. Other attributes,
-// attachments included, go to the input.
+// A one-line text input, with an icon before the text and `end` after it,
+// such as the key that focuses it. Other attributes, attachments included, go
+// to the input.
 let {
 	icon,
+	end,
 	value = $bindable(""),
 	...input
 }: Omit<HTMLInputAttributes, "class" | "children"> & {
 	icon?: IconSource;
+	end?: Snippet;
 } = $props();
 </script>
 
@@ -26,4 +30,7 @@ let {
 		{...input}
 		bind:value
 	>
+	{#if end}
+		{@render end()}
+	{/if}
 </div>

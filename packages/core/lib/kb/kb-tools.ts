@@ -1,5 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import type { Fact, SearchResult } from "@yaa/contracts/kb";
+import type { KbRecall } from "@yaa/contracts/agent-events";
+import type {
+	Fact,
+	KbDocument,
+	Passage,
+	SearchResult,
+} from "@yaa/contracts/kb";
 import {
 	FACT_MAX_LENGTH,
 	KB_CLIENT_PRINCIPAL,
@@ -9,29 +15,51 @@ import * as z from "zod";
 import { type ToolPart, text } from "../agent-tools/yaa-tools.ts";
 import { type Knowledge, projectSpace } from "./knowledge.ts";
 
-const INSTRUCTIONS =
-	"The user keeps a knowledge base of documents, notes and facts that are not in this repository: company rules, how to deploy, specs, decisions. Before you plan a task, call kb_search with its subject; a fact it returns is a rule you must follow. Cite what you use from it by document and page. When you learn a rule the user will want followed again, propose it with kb_remember; the user reviews it first.";
+const CITE =
+	"Cite what you use with its token exactly as given, in square brackets, such as [kb:12 p.3] or [fact:4]; yaa shows each as a link to its source.";
 
-const page = (from: number | null, to: number | null) =>
+const INSTRUCTIONS = `The user keeps a knowledge base of documents, notes and facts that are not in this repository: company rules, how to deploy, specs, decisions. Before you plan a task, call kb_search with its subject; a fact it returns is a rule you must follow. ${CITE} When you learn a rule the user will want followed again, propose it with kb_remember; the user reviews it first.`;
+
+// The token an agent cites a passage or a fact by: `[kb:12]`,
+// `[kb:12 p.3]`, `[kb:12 p.3-4]` or `[fact:4]`
+// (docs/spec/05-agents-chat.md, Knowledge recall).
+export const passageToken = (
+	document: number,
+	from: number | null,
+	to: number | null,
+) =>
 	from === null
-		? ""
+		? `[kb:${document}]`
 		: from === to || to === null
-			? `, p. ${from}`
-			: `, pp. ${from}-${to}`;
+			? `[kb:${document} p.${from}]`
+			: `[kb:${document} p.${from}-${to}]`;
+
+export const factToken = (fact: number) => `[fact:${fact}]`;
 
 const factText = (fact: Fact) =>
-	`- ${fact.title} (fact ${fact.id}, space ${fact.space})\n  ${fact.body.replace(/\n/g, "\n  ")}`;
+	`- ${factToken(fact.id)} ${fact.title} (space ${fact.space})\n  ${fact.body.replace(/\n/g, "\n  ")}`;
 
-// The answer to kb_search as the agent reads it: facts, then passages with
-// their citation and the text around them.
-export const formatSearch = (result: SearchResult, pinned: readonly Fact[]) => {
+// How much of a passage or page a recall card shows.
+const RECALL_TEXT = 400;
+const clip = (text: string) =>
+	text.length > RECALL_TEXT ? `${text.slice(0, RECALL_TEXT).trimEnd()}…` : text;
+
+// The facts a search shows: those pinned to the project, then those it
+// found.
+const factsOf = (result: SearchResult, pinned: readonly Fact[]) => {
 	const shown = new Set(pinned.map((fact) => fact.id));
-	const facts = [
+	return [
 		...pinned,
 		...result.facts
 			.map((hit) => hit.fact)
 			.filter((fact) => !shown.has(fact.id)),
 	];
+};
+
+// The answer to kb_search as the agent reads it: facts, then passages with
+// their citation token and the text around them.
+export const formatSearch = (result: SearchResult, pinned: readonly Fact[]) => {
+	const facts = factsOf(result, pinned);
 	const parts: string[] = [];
 	if (facts.length > 0) {
 		parts.push(`Facts to follow:\n${facts.map(factText).join("\n")}`);
@@ -44,7 +72,7 @@ export const formatSearch = (result: SearchResult, pinned: readonly Fact[]) => {
 					const body = [hit.before, hit.snippet.text, hit.after]
 						.filter((part) => part !== null)
 						.join("\n");
-					return `- [document ${hit.document.id}${page(hit.pageFrom, hit.pageTo)}] ${where}\n  ${body.replace(/\n/g, "\n  ")}`;
+					return `- ${passageToken(hit.document.id, hit.pageFrom, hit.pageTo)} ${where}\n  ${body.replace(/\n/g, "\n  ")}`;
 				})
 				.join("\n")}`,
 		);
@@ -54,8 +82,72 @@ export const formatSearch = (result: SearchResult, pinned: readonly Fact[]) => {
 
 const MAX_DOCUMENT_CHARS = 30_000;
 
-const CLIENT_INSTRUCTIONS =
-	"The user's knowledge base from yaa: documents, notes and facts. Search it with kb_search before you answer from memory, and read a document with kb_get. A fact it returns is a rule to follow. Cite what you use by document and page.";
+const CLIENT_INSTRUCTIONS = `The user's knowledge base from yaa: documents, notes and facts. Search it with kb_search before you answer from memory, and read a document with kb_get. A fact it returns is a rule to follow. ${CITE}`;
+
+// What a search gave, as recall cards; null when it found nothing.
+export const searchRecall = (
+	query: string,
+	result: SearchResult,
+	pinned: readonly Fact[],
+	spaceName: (space: string) => string,
+): KbRecall | null => {
+	const items: KbRecall["items"] = [
+		...factsOf(result, pinned).map((fact) => ({
+			kind: "fact" as const,
+			token: factToken(fact.id),
+			fact: fact.id,
+			title: fact.title,
+			body: clip(fact.body),
+			space: fact.space,
+			spaceName: spaceName(fact.space),
+		})),
+		...result.passages.map((hit: Passage) => ({
+			kind: "passage" as const,
+			token: passageToken(hit.document.id, hit.pageFrom, hit.pageTo),
+			document: hit.document.id,
+			title: hit.document.title,
+			documentKind: hit.document.kind,
+			space: hit.document.space,
+			spaceName: spaceName(hit.document.space),
+			headingPath: hit.headingPath,
+			pageFrom: hit.pageFrom,
+			pageTo: hit.pageTo,
+			text: clip(hit.snippet.text),
+			sourceUri: hit.document.sourceUri,
+		})),
+	];
+	return items.length === 0
+		? null
+		: { type: "kbRecall", tool: "kb_search", query, items };
+};
+
+// What a read gave, as one recall card.
+export const readRecall = (
+	document: KbDocument,
+	page: number | null,
+	text: string,
+	spaceName: string,
+): KbRecall => ({
+	type: "kbRecall",
+	tool: "kb_get",
+	query: null,
+	items: [
+		{
+			kind: "passage",
+			token: passageToken(document.id, page, page),
+			document: document.id,
+			title: document.title,
+			documentKind: document.kind,
+			space: document.space,
+			spaceName,
+			headingPath: [],
+			pageFrom: page,
+			pageTo: page,
+			text: clip(text),
+			sourceUri: document.sourceUri,
+		},
+	],
+});
 
 // Who reads the knowledge base through core: a project's agents and runs,
 // a bot, or yaa-kb's MCP clients (docs/spec/16-knowledge-base.md, Spaces and
@@ -91,6 +183,12 @@ export const readerKnowledge = (knowledge: Knowledge, reader: KbReader) => {
 		}
 		return reader.writesTo;
 	};
+	// Space names for recall cards.
+	const names = async () => {
+		const { spaces: all } = await kb().request("kb.spaces", {});
+		const byId = new Map(all.map((space) => [space.id, space.name]));
+		return (space: string) => byId.get(space) ?? space;
+	};
 	return {
 		spaces,
 		async search(query: string, limit: number) {
@@ -108,9 +206,11 @@ export const readerKnowledge = (knowledge: Knowledge, reader: KbReader) => {
 				result,
 				text: formatSearch(result, pinned),
 				found: result.passages.length + result.facts.length + pinned.length,
+				recall: searchRecall(query, result, pinned, await names()),
 			};
 		},
-		// The document's text, or one page of it; null outside its spaces.
+		// The document's text, or one page of it, and its recall card; null
+		// outside its spaces.
 		async read(document: number, page: number | undefined) {
 			const readable = await spaces();
 			const content = await kb().request("kb.document", { id: document });
@@ -127,7 +227,16 @@ export const readerKnowledge = (knowledge: Knowledge, reader: KbReader) => {
 				body.length > MAX_DOCUMENT_CHARS
 					? `${body.slice(0, MAX_DOCUMENT_CHARS)}\n\n[cut; read one page at a time]`
 					: body;
-			return `${content.document.title}\n\n${cut}`;
+			const token = passageToken(document, page ?? null, page ?? null);
+			return {
+				text: `${token} ${content.document.title}\n\n${cut}`,
+				recall: readRecall(
+					content.document,
+					page ?? null,
+					body,
+					(await names())(content.document.space),
+				),
+			};
 		},
 		async ingest(title: string, text: string) {
 			const { document } = await kb().request("kb.ingest.text", {
@@ -167,11 +276,13 @@ export const readerKnowledge = (knowledge: Knowledge, reader: KbReader) => {
 // The knowledge base's tools on an MCP server
 // (docs/spec/16-knowledge-base.md, Agents and plugins): kb_search and
 // kb_get within the reader's spaces, and kb_remember for a reader that
-// writes somewhere, whose facts wait for the user in the inbox.
+// writes somewhere, whose facts wait for the user in the inbox. What the
+// first two find goes to `recall`, for a chat to show.
 export const registerKbTools = (
 	server: McpServer,
 	knowledge: Knowledge,
 	reader: KbReader,
+	recall: (event: KbRecall) => void,
 ) => {
 	const ours = readerKnowledge(knowledge, reader);
 	server.registerTool(
@@ -185,12 +296,16 @@ export const registerKbTools = (
 			}),
 			annotations: { readOnlyHint: true },
 		},
-		async ({ query, limit }) =>
-			text(
-				(await ours.spaces()).length === 0
-					? `${reader.author} may read no spaces yet. The user grants it spaces under Access on a space's page in yaa's Knowledge section.`
-					: (await ours.search(query, limit ?? 8)).text,
-			),
+		async ({ query, limit }) => {
+			if ((await ours.spaces()).length === 0) {
+				return text(
+					`${reader.author} may read no spaces yet. The user lets it read a space under Who reads it, in the space's Settings in yaa's Knowledge section.`,
+				);
+			}
+			const found = await ours.search(query, limit ?? 8);
+			if (found.recall !== null) recall(found.recall);
+			return text(found.text);
+		},
 	);
 	server.registerTool(
 		"kb_get",
@@ -203,11 +318,14 @@ export const registerKbTools = (
 			}),
 			annotations: { readOnlyHint: true },
 		},
-		async ({ document, page }) =>
-			text(
-				(await ours.read(document, page)) ??
-					`Document ${document} is not one you may read.`,
-			),
+		async ({ document, page }) => {
+			const read = await ours.read(document, page);
+			if (read === null) {
+				return text(`Document ${document} is not one you may read.`);
+			}
+			recall(read.recall);
+			return text(read.text);
+		},
 	);
 	if (reader.writesTo === null) return;
 	server.registerTool(
@@ -238,19 +356,26 @@ export const registerKbTools = (
 };
 
 // The knowledge base's part of yaa's MCP server, for a worktree's agent,
-// which reads as its project.
+// which reads as its project; what it recalls shows in its chat.
 export const kbTools = ({
 	knowledge,
 	locate,
+	recall,
 }: {
 	knowledge: Knowledge;
 	// The worktree's project and a name for its agent as an author.
 	locate(worktree: string): { project: string; author: string };
+	recall(sessionId: string, event: KbRecall): void;
 }): ToolPart => ({
 	instructions: INSTRUCTIONS,
-	register(server, { worktree }) {
+	register(server, { worktree, sessionId }) {
 		const { project, author } = locate(worktree);
-		registerKbTools(server, knowledge, projectReader(project, author));
+		registerKbTools(
+			server,
+			knowledge,
+			projectReader(project, author),
+			(event) => recall(sessionId, event),
+		);
 	},
 });
 
@@ -261,12 +386,17 @@ export const kbClientServer = (knowledge: Knowledge): McpServer => {
 		{ name: "yaa-kb", version: "1.0.0" },
 		{ instructions: CLIENT_INSTRUCTIONS },
 	);
-	registerKbTools(server, knowledge, {
-		principal: KB_CLIENT_PRINCIPAL,
-		own: [],
-		project: null,
-		writesTo: null,
-		author: "yaa-kb",
-	});
+	registerKbTools(
+		server,
+		knowledge,
+		{
+			principal: KB_CLIENT_PRINCIPAL,
+			own: [],
+			project: null,
+			writesTo: null,
+			author: "yaa-kb",
+		},
+		() => undefined,
+	);
 	return server;
 };

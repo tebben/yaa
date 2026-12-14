@@ -36,6 +36,7 @@ export type CheckoutContextOptions = {
 	keysFor(command: string): readonly string[];
 	contextMenu: PluginViewContext["contextMenu"];
 	runCommand(command: string): void;
+	openLink(link: string): void;
 	openDocument(document: OpenDocument): void;
 	openSettings(page: string): void;
 	lists: ListViews;
@@ -74,6 +75,7 @@ export const createCheckoutContext = ({
 	keysFor,
 	contextMenu,
 	runCommand,
+	openLink,
 	openDocument,
 	openSettings,
 	lists,
@@ -116,6 +118,7 @@ export const createCheckoutContext = ({
 		openDocument,
 		openSettings,
 		contextMenu,
+		openLink,
 		async copy(text) {
 			await client.request("clipboard.write", { text });
 		},

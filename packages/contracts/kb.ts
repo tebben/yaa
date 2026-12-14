@@ -3,12 +3,25 @@ import * as z from "zod";
 // The knowledge base's data as the KB process, core and the Knowledge
 // section see it (docs/spec/16-knowledge-base.md).
 
-export const spaceKind = z.enum([
-	"personal",
-	"work",
-	"project",
-	"plugin",
-	"bot",
+// `user` spaces are the user's own, such as Personal and Work: made,
+// renamed and deleted by them. yaa keeps the others: one per project, per
+// plugin space and per bot.
+export const spaceKind = z.enum(["user", "project", "plugin", "bot"]);
+
+// The icons a user's space may have, by lucide name.
+export const spaceIcon = z.enum([
+	"folder",
+	"user",
+	"briefcase",
+	"building-2",
+	"book-open",
+	"house",
+	"heart-pulse",
+	"graduation-cap",
+	"wallet",
+	"chef-hat",
+	"flask-conical",
+	"plane",
 ]);
 
 // Where a space's readers may run: `local` is read only by local code and
@@ -30,18 +43,31 @@ export const expiryDays = z.number().int().positive().nullable();
 export const spaceSettings = z.object({
 	ocr: engineChoice,
 	summary: engineChoice,
-	// The tags its documents may get from enrichment.
-	vocabulary: z.array(z.string()),
 	expiryDays,
+	// Whether the summary model may suggest new tags, beyond those the
+	// space's documents already have; off by default.
+	suggestTags: z.boolean(),
 });
 
-// What the user changes of a space's settings, and its privacy.
+const spaceName = z.string().trim().min(1).max(60);
+
+// What the user changes of a space's settings, and its privacy; the name
+// and icon only of a space of theirs.
 export const spacePatch = z.object({
+	name: spaceName.exactOptional(),
+	icon: spaceIcon.exactOptional(),
 	ocr: engineChoice.exactOptional(),
 	summary: engineChoice.exactOptional(),
-	vocabulary: z.array(z.string()).exactOptional(),
 	expiryDays: expiryDays.exactOptional(),
+	suggestTags: z.boolean().exactOptional(),
 	privacy: spacePrivacy.exactOptional(),
+});
+
+// A space the user makes.
+export const newSpace = z.object({
+	name: spaceName,
+	icon: spaceIcon,
+	privacy: spacePrivacy,
 });
 
 // A plugin as the principal of a grant.
@@ -76,14 +102,20 @@ export const pluginSpaceId = (plugin: string, name: string) =>
 	`plugin:${plugin}/${name}`;
 
 export const space = z.object({
-	// "personal", "work", "project:<project id>", "bot:<bot id>" or
-	// "plugin:<plugin id>/<name>".
+	// A user's space: "personal", "work" or "space:<uuid>"; else
+	// "project:<project id>", "bot:<bot id>" or "plugin:<plugin id>/<name>".
 	id: z.string(),
 	kind: spaceKind,
 	name: z.string(),
+	// A user's space's icon; null for the others, whose kind gives theirs.
+	icon: spaceIcon.nullable(),
 	privacy: spacePrivacy,
 	documents: z.number().int(),
 	facts: z.number().int(),
+	passages: z.number().int(),
+	// Documents waiting for or in a stage, and those that failed one.
+	processing: z.number().int(),
+	failed: z.number().int(),
 	settings: spaceSettings,
 });
 
@@ -103,6 +135,12 @@ export const documentKind = z.enum([
 ]);
 
 export const documentStatus = z.enum(["processing", "ready", "failed"]);
+
+// Where a document's tag came from: its source (an issue's labels), the
+// user, the summary model, or from before yaa kept where tags came from.
+export const tagOrigin = z.enum(["source", "user", "model", "earlier"]);
+
+export const documentTag = z.object({ name: z.string(), origin: tagOrigin });
 
 export const kbDocument = z.object({
 	id: z.number().int(),
@@ -126,14 +164,17 @@ export const kbDocument = z.object({
 	date: z.number().nullable(),
 	changedAt: z.number().nullable(),
 	addedAt: z.number(),
-	tags: z.array(z.string()),
-	// New tags a summary model suggested, outside the space's vocabulary,
-	// waiting for the user to confirm them.
+	tags: z.array(documentTag),
+	// New tags a summary model suggested, which no document of the space
+	// had, waiting for the user to confirm them.
 	suggestedTags: z.array(z.string()),
 	status: documentStatus,
 	error: z.string().nullable(),
 	// Pages with no text yet, waiting for an OCR model.
 	waitingOcr: z.number().int(),
+	// What its source says of it beyond its text, such as a pull request's
+	// state and branches, in the order to show.
+	details: z.array(z.tuple([z.string(), z.string()])),
 });
 
 // DocLang's element types (docs/decisions/0131-knowledge-base.md).
@@ -263,10 +304,19 @@ export const documentFilter = z.object({
 	tags: z.array(z.string()).exactOptional(),
 	// The sources it came from, by id.
 	sources: z.array(z.number().int()).exactOptional(),
+	// Only documents added by hand, with no source.
+	byHand: z.literal(true).exactOptional(),
 	// The document's date: from this time on, and before that one.
 	from: z.number().exactOptional(),
 	to: z.number().exactOptional(),
 });
+
+// The documents a bulk action is for: these, or every one of a space that
+// the filter keeps.
+export const documentSelection = z.union([
+	z.object({ ids: z.array(z.number().int()).min(1) }),
+	z.object({ space: z.string(), filter: documentFilter }),
+]);
 
 export const searchQuery = documentFilter.extend({
 	query: z.string(),
@@ -320,12 +370,40 @@ export const sourceTarget = z.object({
 	ref: z.string().min(1),
 });
 
+// What a source of issues or change requests reads: the states it keeps,
+// all when empty; how many days back it starts, all when null; whether it
+// reads the comments; and whether an issue's labels become its tags. Other
+// sources read everything.
+export const sourceFilter = z.object({
+	states: z.array(z.enum(["open", "merged", "closed"])).default([]),
+	sinceDays: z.number().int().positive().nullable().default(null),
+	comments: z.boolean().default(true),
+	labelsAsTags: z.boolean().default(true),
+});
+
+// What following a source would add now: how many items its filter keeps of
+// all it has, and the first few; null where it cannot tell ahead.
+export const sourcePreview = z
+	.object({
+		count: z.number().int(),
+		total: z.number().int(),
+		sample: z.array(
+			z.object({
+				title: z.string(),
+				state: z.string().nullable(),
+				changedAt: z.number().nullable(),
+			}),
+		),
+	})
+	.nullable();
+
 export const kbSource = sourceTarget.extend({
 	id: z.number().int(),
 	// What the user reads, such as "Issues of notes-api".
 	name: z.string(),
 	space: z.string(),
 	mode: syncMode,
+	filter: sourceFilter,
 	documents: z.number().int(),
 	syncedAt: z.number().nullable(),
 	// Why its last sync failed; null once one works.
@@ -346,6 +424,8 @@ export const sourceItem = z.object({
 	date: z.number().nullable(),
 	changedAt: z.number().nullable(),
 	tags: z.array(z.string()).default([]),
+	// What it is beyond its text, such as its state, in the order to show.
+	details: z.array(z.tuple([z.string(), z.string()])).default([]),
 	content: z.discriminatedUnion("type", [
 		z.object({ type: z.literal("markdown"), text: z.string() }),
 		// A file, its bytes in base64, read by its extension.
@@ -444,28 +524,61 @@ export const kbPluginEvent = z.discriminatedUnion("type", [
 
 export const jobState = z.enum(["queued", "running", "failed"]);
 
+// A document's next stage, and how far it got in it.
 export const job = z.object({
 	document: z.number().int(),
 	title: z.string(),
+	kind: documentKind,
 	stage: z.string(),
 	state: jobState,
 	error: z.string().nullable(),
 	at: z.number(),
+	// Pages read or passages embedded so far, while the stage counts them.
+	progress: z
+		.object({ done: z.number().int(), total: z.number().int() })
+		.nullable(),
+	// The batch that queued it, if it is still kept.
+	batch: z.number().int().nullable(),
+});
+
+// What queued documents together: a sync, files added by hand, a model put
+// to work. `total` counts every document it queued, `left` those still
+// waiting or failed.
+export const batch = z.object({
+	id: z.number().int(),
+	label: z.string(),
+	// Null for one over every space, such as a model put to work.
+	space: z.string().nullable(),
+	source: z.number().int().nullable(),
+	at: z.number(),
+	total: z.number().int(),
+	left: z.number().int(),
+	failed: z.number().int(),
 });
 
 export const activity = z.object({
 	// Jobs waiting or running, by stage.
 	stages: z.record(z.string(), z.number().int()),
-	running: z.array(job),
-	failed: z.array(job),
+	// Batches with documents left, then those done in the last hour,
+	// newest first.
+	batches: z.array(batch),
+	// Each batch's running and failed jobs and its next few queued ones, and
+	// the jobs of no batch.
+	jobs: z.array(job),
+	// Whether the queue waits until the user resumes it.
+	paused: z.boolean(),
+	// About how long what is left takes, from recent documents; null before
+	// any finished.
+	leftMs: z.number().nullable(),
 });
 
+// The user's own tags replace those they removed; a tag that stays keeps
+// where it came from.
 export const documentPatch = z.object({
 	id: z.number().int(),
 	title: z.string().min(1).exactOptional(),
 	date: z.number().nullable().exactOptional(),
 	tags: z.array(z.string()).exactOptional(),
-	space: z.string().exactOptional(),
 });
 
 // A model the KB can download and run (docs/spec/16-knowledge-base.md,
@@ -495,6 +608,14 @@ export const kbChange = z.object({
 });
 
 export type SpaceKind = z.infer<typeof spaceKind>;
+export type SpaceIcon = z.infer<typeof spaceIcon>;
+export type NewSpace = z.infer<typeof newSpace>;
+export type TagOrigin = z.infer<typeof tagOrigin>;
+export type DocumentTag = z.infer<typeof documentTag>;
+export type DocumentSelection = z.infer<typeof documentSelection>;
+export type SourceFilter = z.infer<typeof sourceFilter>;
+export type SourcePreview = z.infer<typeof sourcePreview>;
+export type Batch = z.infer<typeof batch>;
 export type SpacePrivacy = z.infer<typeof spacePrivacy>;
 export type Space = z.infer<typeof space>;
 export type SpaceSettings = z.infer<typeof spaceSettings>;

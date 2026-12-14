@@ -1,24 +1,43 @@
 <script lang="ts">
-import { CircleX, LoaderCircle, RotateCcw } from "@lucide/svelte";
+import { CircleX, LoaderCircle } from "@lucide/svelte";
 import type { Job } from "@yaa/contracts/kb";
-import { IconButton } from "@yaa/ui";
-import { stageName } from "../format.ts";
+import { Button } from "@yaa/ui";
+import { STAGES, stageStep, stageWord } from "../format.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 
-// A document being processed, or one that failed with why and a retry.
-let {
-	knowledge,
-	entry,
-	failed,
-}: { knowledge: Knowledge; entry: Job; failed: boolean } = $props();
+// A file in a batch: whether it waits, runs or failed, its stages as a bar
+// (done, running, failed, to do), what it is doing or why it failed, and a
+// retry for one that failed.
+let { knowledge, entry }: { knowledge: Knowledge; entry: Job } = $props();
+
+const step = $derived(stageStep(entry.stage));
+const detail = $derived.by(() => {
+	if (entry.state === "failed") return entry.error ?? "failed";
+	if (entry.state === "queued")
+		return step <= 0 ? "waiting" : `next: ${stageWord(entry.stage)}`;
+	const progress = entry.progress;
+	const unit = entry.stage === "embed" ? "passage" : "page";
+	return progress === null
+		? stageWord(entry.stage)
+		: `${stageWord(entry.stage)} · ${unit} ${progress.done} of ${progress.total}`;
+});
+const stepState = (index: number) => {
+	if (index < step) return "done";
+	if (index > step) return "todo";
+	return entry.state === "queued" ? "todo" : entry.state;
+};
 </script>
 
 <div class="job">
-	{#if failed}
-		<span class="failed"><CircleX size={14} /></span>
-	{:else}
-		<span class="running"><LoaderCircle size={14} /></span>
-	{/if}
+	<span class={["state", entry.state]}>
+		{#if entry.state === "failed"}
+			<CircleX size={14} />
+		{:else if entry.state === "running"}
+			<LoaderCircle size={14} />
+		{:else}
+			<span class="ring"></span>
+		{/if}
+	</span>
 	<button
 		type="button"
 		class="title"
@@ -26,55 +45,89 @@ let {
 	>
 		{entry.title}
 	</button>
-	<span class="stage">{stageName(entry.stage)}</span>
-	{#if failed}
-		<span class="error" title={entry.error}>{entry.error}</span>
-		<IconButton
-			icon={RotateCcw}
-			label="Run again"
-			size="row"
-			onclick={() => void knowledge.retryDocument(entry.document)}
-		/>
-	{/if}
+	<span class="bar" aria-hidden="true">
+		{#each STAGES as stage, index (stage)}
+			<span class={["step", stepState(index)]}></span>
+		{/each}
+	</span>
+	<span class="detail" title={detail}>{detail}</span>
+	<span class="action">
+		{#if entry.state === "failed"}
+			<Button onclick={() => void knowledge.retryDocument(entry.document)}
+				>Retry</Button
+			>
+		{/if}
+	</span>
 </div>
 
 <style>
 .job {
-	display: flex;
+	display: grid;
+	grid-template-columns:
+		var(--spacing-4) minmax(0, 1fr) auto minmax(0, 1fr)
+		auto;
 	align-items: center;
-	gap: var(--spacing-2_5);
-	min-height: var(--spacing-row);
-	padding: var(--spacing-1_5) var(--spacing-2) var(--spacing-1_5)
-		var(--spacing-3_5);
+	gap: var(--spacing-3);
+	min-height: var(--spacing-panel-header);
+	padding: var(--spacing-1) var(--spacing-3);
+	border-top: 1px solid var(--color-border);
 	font-size: var(--text-sm);
 }
-.failed,
-.running {
+.state {
 	display: flex;
-	flex: none;
-	color: var(--color-state-error);
+	justify-content: center;
+	color: var(--color-text-muted);
 }
-.running {
+.state.running {
 	color: var(--color-state-running);
 }
+.state.failed {
+	color: var(--color-state-error);
+}
+.ring {
+	width: var(--spacing-3);
+	height: var(--spacing-3);
+	border: 1px solid currentColor;
+	border-radius: 50%;
+}
 .title {
+	overflow: hidden;
 	color: var(--color-text);
 	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .title:hover {
 	text-decoration: underline;
 }
-.stage {
-	color: var(--color-text-muted);
-	font-size: var(--text-xs);
+.bar {
+	display: flex;
+	gap: var(--spacing-1);
 }
-.error {
-	flex: 1;
-	min-width: 0;
+.step {
+	width: var(--spacing-switch);
+	height: var(--spacing-1);
+	border-radius: var(--radius-chip);
+	background: var(--color-border-strong);
+}
+.step.done {
+	background: var(--color-state-done);
+}
+.step.running {
+	background: var(--color-state-running);
+}
+.step.failed {
+	background: var(--color-state-error);
+}
+.detail {
 	overflow: hidden;
-	color: var(--color-text-soft);
+	color: var(--color-text-muted);
 	font-size: var(--text-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+.action {
+	display: flex;
+	justify-content: flex-end;
 }
 </style>

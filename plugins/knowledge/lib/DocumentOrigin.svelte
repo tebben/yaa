@@ -1,6 +1,12 @@
 <script lang="ts">
 import type { DocumentContent } from "@yaa/contracts/kb";
-import { count, homePath, languageName, originName } from "../format.ts";
+import {
+	count,
+	homePath,
+	languageName,
+	originName,
+	tagOriginName,
+} from "../format.ts";
 
 // What enrichment found about a document, and where it came from.
 let { content }: { content: DocumentContent } = $props();
@@ -16,6 +22,18 @@ const document = $derived(content.document);
 	{#if document.language !== null}
 		<dt>Language</dt>
 		<dd>{languageName(document.language)}</dd>
+	{/if}
+	{#each document.details as [label, value] (label)}
+		<dt>{label}</dt>
+		<dd>{value}</dd>
+	{/each}
+	{#if document.tags.length > 0}
+		<dt>Tags from</dt>
+		<dd>
+			{document.tags
+				.map((tag) => `${tag.name} (${tagOriginName(tag.origin)})`)
+				.join(", ")}
+		</dd>
 	{/if}
 	<dt>From</dt>
 	<dd

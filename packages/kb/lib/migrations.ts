@@ -189,4 +189,45 @@ export const migrations: Migrations = [
 		at INTEGER NOT NULL,
 		PRIMARY KEY (plugin, space)
 	) STRICT;`,
+	// A document's tags move to a table of their own, each saying where it
+	// came from; those it had already came from before that was kept.
+	// Personal and Work become spaces of the user's own, made here once, as
+	// core no longer keeps them; a user's space has an icon. Whether a
+	// space's summary model suggests new tags. A source's filter. Batches
+	// say what queued documents together, and a job how far its stage got.
+	`CREATE TABLE document_tags (
+		document INTEGER NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+		tag TEXT NOT NULL,
+		origin TEXT NOT NULL,
+		PRIMARY KEY (document, tag)
+	) STRICT;
+	CREATE INDEX document_tags_by_tag ON document_tags (tag);
+	INSERT OR IGNORE INTO document_tags (document, tag, origin)
+		SELECT d.id, t.value, 'earlier' FROM documents d, json_each(d.tags) t;
+	ALTER TABLE documents DROP COLUMN tags;
+	ALTER TABLE spaces ADD COLUMN icon TEXT;
+	ALTER TABLE spaces ADD COLUMN suggest_tags INTEGER NOT NULL DEFAULT 0;
+	UPDATE spaces SET kind = 'user', icon = CASE kind WHEN 'personal' THEN 'user' ELSE 'briefcase' END
+		WHERE kind IN ('personal', 'work');
+	INSERT OR IGNORE INTO spaces (id, kind, name, privacy, icon) VALUES
+		('personal', 'user', 'Personal', 'local', 'user'),
+		('work', 'user', 'Work', 'agents', 'briefcase');
+	ALTER TABLE sources ADD COLUMN filter TEXT NOT NULL DEFAULT '{}';
+	CREATE TABLE batches (
+		id INTEGER PRIMARY KEY,
+		label TEXT NOT NULL,
+		-- Null for a batch over every space, such as a model put to work.
+		space TEXT REFERENCES spaces (id) ON DELETE CASCADE,
+		source INTEGER REFERENCES sources (id) ON DELETE SET NULL,
+		at INTEGER NOT NULL,
+		total INTEGER NOT NULL DEFAULT 0,
+		-- When its last document left the queue; null while some wait.
+		done_at INTEGER
+	) STRICT;
+	ALTER TABLE jobs ADD COLUMN batch INTEGER REFERENCES batches (id) ON DELETE SET NULL;
+	ALTER TABLE jobs ADD COLUMN done INTEGER;
+	ALTER TABLE jobs ADD COLUMN total INTEGER;`,
+	// Tags live on documents only: a space has no list of its own, and the
+	// summary model picks from the tags its documents already have.
+	`ALTER TABLE spaces DROP COLUMN vocabulary;`,
 ];

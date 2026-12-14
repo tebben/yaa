@@ -14,7 +14,9 @@ import {
 	type Marked,
 	type ModelState,
 	type Passage,
+	type SourceFilter,
 	type Space,
+	type TagOrigin,
 } from "@yaa/contracts/kb";
 
 export type Segment = { text: string; marked: boolean };
@@ -57,6 +59,14 @@ export const shortDate = (at: number | null, now: number): string => {
 	return date.getFullYear() === new Date(now).getFullYear()
 		? `${month} ${date.getDate()}`
 		: `${month} ${date.getFullYear()}`;
+};
+
+// A time today as hours and minutes, else its short date.
+export const shortTime = (at: number, now: number): string => {
+	const date = new Date(at);
+	return date.toDateString() === new Date(now).toDateString()
+		? `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
+		: shortDate(at, now);
 };
 
 export const pageLabel = (from: number | null, to: number | null): string =>
@@ -194,19 +204,14 @@ export const lastPart = (path: string): string =>
 		.split(/[/\\]/)
 		.at(-1) ?? path;
 
-// How a source keeps its space fed: once or in sync, what it gave and when
-// it last read.
+// When a source last read: the time today, else the day.
 export const sourceNote = (
-	source: Pick<KbSource, "mode" | "documents" | "syncedAt">,
+	source: Pick<KbSource, "syncedAt">,
 	now: number,
 ): string =>
-	[
-		source.mode === "watch" ? "Kept in sync" : "Read once",
-		count(source.documents, "document", "documents"),
-		...(source.syncedAt === null
-			? []
-			: [`read ${shortDate(source.syncedAt, now)}`]),
-	].join(" · ");
+	source.syncedAt === null
+		? "not read yet"
+		: `last read ${shortTime(source.syncedAt, now)}`;
 
 // What a plugin may do in a space, to follow "may" or "asks to".
 export const accessText = (rights: KbRights, space: string): string =>
@@ -348,6 +353,35 @@ export const languageName = (code: string): string =>
 export const stageName = (stage: string): string =>
 	stage === "ocr" ? "OCR" : `${stage.charAt(0).toUpperCase()}${stage.slice(1)}`;
 
+// The pipeline's stages in order, as @yaa/kb runs them
+// (docs/spec/16-knowledge-base.md, Pipeline).
+export const STAGES = ["extract", "ocr", "enrich", "chunk", "embed"] as const;
+
+// What each stage does, as Activity names it.
+const STAGE_WORDS: Readonly<Record<string, string>> = {
+	extract: "extract",
+	ocr: "read scans",
+	enrich: "describe",
+	chunk: "split",
+	embed: "embed",
+};
+
+export const stageWord = (stage: string): string => STAGE_WORDS[stage] ?? stage;
+
+// How far a stage is along the pipeline: those before it are done.
+export const stageStep = (stage: string): number =>
+	STAGES.findIndex((name) => name === stage);
+
+// About how long what is left takes, as people read it.
+export const leftText = (ms: number | null): string => {
+	if (ms === null) return "";
+	const minutes = Math.round(ms / 60_000);
+	if (minutes < 1) return "less than a minute left";
+	if (minutes < 60) return `about ${minutes} min left`;
+	const hours = Math.round(minutes / 6) / 10;
+	return `about ${hours} h left`;
+};
+
 const KIND_NAMES: Record<DocumentKind, string> = {
 	markdown: "Markdown",
 	text: "Text",
@@ -452,25 +486,142 @@ export const localNote = (spaces: readonly Space[]): string => {
 		local.length === 1
 			? local[0]
 			: `${local.slice(0, -1).join(", ")} and ${local.at(-1)}`;
-	return local.length === 1
-		? `${names} is local only: agents never read it.`
-		: `${names} are local only: agents never read them.`;
+	return `Only you read ${names}. No agent, bot or app does.`;
 };
 
 // What a reader's switch on a space's page says it does.
-export const readerNote = (reader: GrantableReader, space: string): string => {
-	switch (reader.kind) {
-		case "project":
-			return reader.granted
-				? `Its agents read ${space}.`
-				: `Its agents do not read ${space}.`;
-		case "bot":
-			return reader.granted
-				? `The bot reads ${space} to answer.`
-				: `The bot does not read ${space}.`;
-		case "client":
-			return reader.granted
-				? `MCP clients you give yaa-kb mcp read ${space}.`
-				: `MCP clients you give yaa-kb mcp do not read ${space}.`;
-	}
+export const readerNote = (reader: GrantableReader): string =>
+	({
+		project: "read, and suggest facts to your Inbox",
+		bot: "answers with what it reads",
+		client: "any MCP client outside yaa, started with yaa-kb mcp",
+	})[reader.kind];
+
+// A reader as the space's settings list it.
+export const readerName = (reader: Pick<GrantableReader, "kind" | "name">) =>
+	({
+		project: `Agents in ${reader.name}`,
+		bot: `Bot: ${reader.name}`,
+		client: "yaa-kb apps",
+	})[reader.kind];
+
+// Who reads a space, in a few words for its header: the user, then the
+// readers granted it, a project's own agents first.
+export const readersText = (
+	space: Pick<Space, "kind" | "name" | "privacy">,
+	readers: readonly GrantableReader[],
+): string => {
+	if (space.privacy === "local") return "Only you";
+	const granted = readers.filter((reader) => reader.granted);
+	const projects =
+		granted.filter((reader) => reader.kind === "project").length +
+		(space.kind === "project" ? 1 : 0);
+	const bots = granted.filter((reader) => reader.kind === "bot").length;
+	return [
+		"You",
+		...(space.kind === "project" && projects === 1
+			? [`${space.name}'s agents`]
+			: projects > 0
+				? [`${projects} ${projects === 1 ? "project's" : "projects'"} agents`]
+				: []),
+		...(bots > 0 ? [`${bots} ${bots === 1 ? "bot" : "bots"}`] : []),
+		...(granted.some((reader) => reader.kind === "client")
+			? ["yaa-kb apps"]
+			: []),
+	].join(" · ");
+};
+
+// The ids from one to the other in the list's order, both included; just
+// the last when the first is not in the list.
+export const rangeBetween = (
+	order: readonly number[],
+	from: number,
+	to: number,
+): number[] => {
+	const start = order.indexOf(from);
+	const end = order.indexOf(to);
+	if (end === -1) return [];
+	if (start === -1) return [to];
+	return order.slice(Math.min(start, end), Math.max(start, end) + 1);
+};
+
+// How far back following a source starts, as the follow sheet offers it.
+export const SINCE_DAYS = [
+	{ value: "30", label: "30 days" },
+	{ value: "90", label: "90 days" },
+	{ value: "365", label: "A year" },
+	{ value: "all", label: "All" },
+] as const;
+
+export const sinceDaysValue = (days: number | null): string =>
+	days === null ? "all" : String(days);
+
+export const sinceDaysOf = (value: string): number | null =>
+	value === "all" ? null : Number(value);
+
+// What a source of issues or change requests reads, in a few words, such as
+// "merged and open · last 90 days · with comments".
+export const filterText = (
+	filter: SourceFilter,
+	kind: KbSource["kind"],
+): string => {
+	if (kind !== "issues" && kind !== "requests") return "everything";
+	const states =
+		filter.states.length === 0
+			? "all"
+			: filter.states.length === 1
+				? (filter.states[0] ?? "")
+				: `${filter.states.slice(0, -1).join(", ")} and ${filter.states.at(-1)}`;
+	return [
+		states,
+		filter.sinceDays === null ? "any date" : `last ${filter.sinceDays} days`,
+		filter.comments ? "with comments" : "without comments",
+		...(kind === "issues" && filter.labelsAsTags ? ["labels as tags"] : []),
+	].join(" · ");
+};
+
+// The first filter the follow sheet offers: open and merged change
+// requests, or open issues, of the last 90 days, with their comments.
+export const startFilter = (kind: KbSource["kind"]): SourceFilter => ({
+	states: kind === "requests" ? ["open", "merged"] : ["open"],
+	sinceDays: 90,
+	comments: true,
+	labelsAsTags: true,
+});
+
+// What a source gives, as the follow sheet counts it: its name before " of ",
+// such as "pull requests", else "items".
+export const itemNoun = (name: string, kind: KbSource["kind"]): string =>
+	kind === "issues" || kind === "requests"
+		? (name.split(" of ")[0] ?? name).toLowerCase()
+		: "items";
+
+// Where a document's tag came from, in a word.
+export const tagOriginName = (origin: TagOrigin): string =>
+	({
+		source: "its source",
+		user: "you",
+		model: "the model",
+		earlier: "before",
+	})[origin];
+
+// What a yaa link to the Knowledge section shows (docs/spec/16-knowledge-base.md,
+// Links): a document, opened with its original when the path ends in
+// `original`, a space, the facts, or a search of every space.
+export type KnowledgeLink =
+	| { kind: "document"; document: number; original: boolean }
+	| { kind: "search"; query: string }
+	| { kind: "space"; space: string }
+	| { kind: "facts" };
+
+export const knowledgeLink = (path: string): KnowledgeLink | undefined => {
+	const [kind, id, extra] = path.split("/");
+	if (kind === "facts") return { kind: "facts" };
+	if (id === undefined || id === "") return undefined;
+	if (kind === "space") return { kind: "space", space: decodeURIComponent(id) };
+	if (kind === "search")
+		return { kind: "search", query: decodeURIComponent(id) };
+	const document = Number(id);
+	if (kind !== "document" || !Number.isInteger(document)) return undefined;
+	return { kind: "document", document, original: extra === "original" };
 };

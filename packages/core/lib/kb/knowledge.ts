@@ -7,6 +7,7 @@ import {
 	type KbContributions,
 	type KbRights,
 	pluginSpaceId,
+	type SourceFilter,
 	type SourcePage,
 	type SourceTarget,
 } from "@yaa/contracts/kb";
@@ -35,15 +36,14 @@ export const projectSpace = (project: string) => `${PROJECT_SPACE}${project}`;
 export const spaceProject = (space: string): string | null =>
 	space.startsWith(PROJECT_SPACE) ? space.slice(PROJECT_SPACE.length) : null;
 
-// The spaces yaa keeps: Personal, local only; Work; one per project; and
-// those plugins declare (docs/spec/16-knowledge-base.md, Spaces and grants).
+// The spaces yaa keeps: one per project, those plugins declare, and one
+// per bot (docs/spec/16-knowledge-base.md, Spaces and grants). The user's
+// own, such as Personal and Work, the KB keeps itself.
 export const spacesFor = (
 	projects: readonly Project[],
 	plugins: readonly PluginManifest[],
 	bots: readonly { id: string; name: string }[] = [],
 ): SpaceSpec[] => [
-	{ id: "personal", kind: "personal", name: "Personal", privacy: "local" },
-	{ id: "work", kind: "work", name: "Work", privacy: "agents" },
 	...projects.map(
 		(project): SpaceSpec => ({
 			id: projectSpace(project.id),
@@ -113,8 +113,12 @@ export type KnowledgeOptions = {
 	// Plugins' extractors and OCR engines, with bytes in base64.
 	extract(extractor: string, name: string, base64: string): Promise<unknown>;
 	ocr(engine: string, png: string): Promise<{ markdown: string }>;
-	// The items of a source that is not a folder.
-	fetch(target: SourceTarget, cursor: string | null): Promise<SourcePage>;
+	// The items of a source that is not a folder that the filter keeps.
+	fetch(
+		target: SourceTarget,
+		cursor: string | null,
+		filter: SourceFilter,
+	): Promise<SourcePage>;
 	onChange(change: KbChange): void;
 	onIngested(event: {
 		document: number;
@@ -198,7 +202,8 @@ export const createKnowledge = ({
 				}
 				return ocr(engine, png);
 			},
-			"kb.source.fetch": ({ target, cursor }) => fetch(target, cursor),
+			"kb.source.fetch": ({ target, cursor, filter }) =>
+				fetch(target, cursor, filter),
 		},
 		{
 			onError: (error) =>
