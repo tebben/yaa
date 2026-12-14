@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/tebben/yaa/compare/v0.3.1...v0.4.0) (2026-12-14)
+
+
+### Features
+
+* **knowledge:** your own spaces, bulk actions, source filters, per-file activity and recall cards in chat ([#409](https://github.com/tebben/yaa/issues/409)) ([23cd45f](https://github.com/tebben/yaa/commit/23cd45f4cee05b6e6f0e7e71d7e78855cf691686))
+
+
+### Bug Fixes
+
+* **settings:** keep the settings page in a centred column on wide windows ([#413](https://github.com/tebben/yaa/issues/413)) ([7d209cf](https://github.com/tebben/yaa/commit/7d209cfd86dae8319fcadb4cf293e2f66f8106aa))
+* **settings:** list Microsoft 365 and IMAP on the Connectors page ([#412](https://github.com/tebben/yaa/issues/412)) ([40135c8](https://github.com/tebben/yaa/commit/40135c8e06e7d09a831489928e88e2ce478b27b3))
+* **worktrees:** add an existing worktree by the project it was listed under ([#410](https://github.com/tebben/yaa/issues/410)) ([5b237eb](https://github.com/tebben/yaa/commit/5b237eb26b6489c21e4aa7a2f8b4c94a53802e15))
+
 ## [0.3.1](https://github.com/tebben/yaa/compare/v0.3.0...v0.3.1) (2026-12-14)
 
 
