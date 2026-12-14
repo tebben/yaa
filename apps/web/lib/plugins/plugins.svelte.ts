@@ -3,6 +3,7 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { IssueSummary } from "@yaa/contracts/issue-tracker";
 import type {
 	PanelScope,
+	PluginConnector,
 	PluginManifest,
 } from "@yaa/contracts/plugin-manifest";
 import type { PluginsState } from "@yaa/contracts/plugins";
@@ -76,8 +77,8 @@ type PluginsOptions = {
 	project(id: string): Project | undefined;
 	// The project a listed worktree belongs to.
 	projectOf(worktree: string): Project | undefined;
-	// Shows a page of the settings screen.
-	openSettings(page: string): void;
+	// Shows a page of the settings screen, at the row `target` names.
+	openSettings(page: string, target?: string): void;
 	// Asks whether to archive the worktree or delete it.
 	archiveOrDeleteWorktree(project: string, worktree: string): void;
 	// Opens the worktree of a change request's branch, whose head is a ref of
@@ -90,8 +91,12 @@ type PluginsOptions = {
 	): void;
 	// Opens the naming step for a worktree started from an issue.
 	createWorktreeFromIssue(project: string, issue: IssueSummary): void;
-	// Opens the project's connector choices.
-	chooseConnectors(project: string): void;
+	// Shows the project's page in the settings screen, at the row `target`
+	// names.
+	openProjectSettings(project: string, target?: string): void;
+	// The issue trackers a project can choose, and choosing one.
+	issueTrackers(project: string): Promise<readonly PluginConnector[]>;
+	chooseIssueTracker(project: string, connector: string): void;
 	newIssue: NewIssueHost;
 	// The app's Run workflow picker.
 	workflows: WorkflowStarter;
@@ -161,7 +166,9 @@ export const createPlugins = ({
 	archiveOrDeleteWorktree,
 	openWorktreeForRef,
 	createWorktreeFromIssue,
-	chooseConnectors,
+	openProjectSettings,
+	issueTrackers,
+	chooseIssueTracker,
 	newIssue,
 	workflows: starter,
 	openOverview,
@@ -366,7 +373,11 @@ export const createPlugins = ({
 								openWorktreeForRef(projectId, branch, ref, command),
 							createWorktreeFromIssue: (issue) =>
 								createWorktreeFromIssue(projectId, issue),
-							chooseConnectors: () => chooseConnectors(projectId),
+							openProjectSettings: (target) =>
+								openProjectSettings(projectId, target),
+							issueTrackers: () => issueTrackers(projectId),
+							chooseIssueTracker: (connector) =>
+								chooseIssueTracker(projectId, connector),
 							newIssue,
 							pick: (source) => {
 								if (

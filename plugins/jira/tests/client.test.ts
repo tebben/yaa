@@ -92,7 +92,7 @@ describe("Jira scoped API token gateway fallback", () => {
 		});
 		expect(status).toEqual({
 			state: "connected",
-			account: "Teebs (teebs@example.com)",
+			account: "Teebs (sogelink.atlassian.net)",
 			details: {
 				Site: "https://sogelink.atlassian.net",
 				Email: "teebs@example.com",

@@ -16,25 +16,25 @@ const projectPage = $derived(settings.page?.project !== undefined);
 const saving = $derived(
 	projectPage
 		? {
-				lead: `Saving ${place.project?.name ?? "the project"}'s own choices`,
-				note: "kept by yaa on this computer, not in the repository",
+				lead: `Settings for ${place.project?.name ?? "the project"}`,
+				note: "stored on this computer, not in the repository",
 				file: undefined,
 			}
 		: settings.scope === "worktree" && place.worktree !== undefined
 			? {
-					lead: `Saving for ${place.worktree.branch} only`,
-					note: "kept by yaa on this computer, not in the repository, and gone with the worktree",
+					lead: `Settings for ${place.worktree.branch} only`,
+					note: "stored on this computer, not in the repository, and removed with the worktree",
 					file: `${dir}/worktrees/${place.worktree.id}.json`,
 				}
 			: settings.scope === "project" && place.project !== undefined
 				? {
-						lead: `Saving for ${place.project.name} and its worktrees`,
-						note: "kept by yaa on this computer, not in the repository",
+						lead: `Settings for ${place.project.name}`,
+						note: "stored on this computer, not in the repository",
 						file: `${dir}/projects/${place.project.id}.json`,
 					}
 				: {
-						lead: "Saving for the whole app",
-						note: "where a project or worktree sets none of its own",
+						lead: "Settings for the whole app",
+						note: "a project can set its own",
 						file: `${dir}/settings.json`,
 					},
 );

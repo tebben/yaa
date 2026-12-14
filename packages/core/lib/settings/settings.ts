@@ -68,14 +68,15 @@ export const createSettings = <D extends SettingDefinitions>({
 	const previous = file.text();
 	const migrated = migrateSettingsText(previous);
 	if (migrated !== undefined && migrated !== previous) file.write(migrated);
-	const layerOptions = (folder: string) => ({
+	const layerOptions = (kind: SettingLayer["kind"], folder: string) => ({
+		kind,
 		dir: join(dir, folder),
 		definitions: () => currentDefinitions,
 		log,
 	});
 	const layers = {
-		project: createLayerFiles(layerOptions("projects")),
-		worktree: createLayerFiles(layerOptions("worktrees")),
+		project: createLayerFiles(layerOptions("project", "projects")),
+		worktree: createLayerFiles(layerOptions("worktree", "worktrees")),
 	};
 
 	const current = (): SettingsState => ({
@@ -126,8 +127,8 @@ export const createSettings = <D extends SettingDefinitions>({
 		},
 		set({ key, value, layer }: SettingChange) {
 			const schema = schemaOf(key);
-			if (layer !== undefined && !isLayered(schema)) {
-				throw new Error(`${key} is set for the whole app only`);
+			if (layer !== undefined && !isLayered(schema, layer.kind)) {
+				throw new Error(`${key} cannot be set for a ${layer.kind}`);
 			}
 			const checked = value === undefined ? undefined : schema.safeParse(value);
 			if (checked !== undefined && !checked.success) {

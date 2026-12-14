@@ -1,5 +1,8 @@
 import type { IssueSummary } from "@yaa/contracts/issue-tracker";
-import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
+import type {
+	PluginConnector,
+	PluginProvider,
+} from "@yaa/contracts/plugin-manifest";
 import type { Project } from "@yaa/contracts/projects";
 import type { Disposable } from "@yaa/contracts/protocol";
 import type {
@@ -32,7 +35,9 @@ type ProjectPanelContextOptions = Omit<
 	openWorktree(worktree: string, command?: string): void;
 	openWorktreeForRef(branch: string, ref: string, command?: string): void;
 	createWorktreeFromIssue(issue: IssueSummary): void;
-	chooseConnectors(): void;
+	openProjectSettings(target?: string): void;
+	issueTrackers(): Promise<readonly PluginConnector[]>;
+	chooseIssueTracker(connector: string): void;
 	newIssue: NewIssueHost;
 	providers(): Promise<readonly PluginProvider[]>;
 	pick(source: PickSource): void;
@@ -48,7 +53,9 @@ export const createProjectPanelContext = ({
 	openWorktree,
 	openWorktreeForRef,
 	createWorktreeFromIssue,
-	chooseConnectors,
+	openProjectSettings,
+	issueTrackers,
+	chooseIssueTracker,
 	newIssue,
 	providers,
 	pick,
@@ -102,7 +109,9 @@ export const createProjectPanelContext = ({
 			openWorktree,
 			openWorktreeForRef,
 			createWorktreeFromIssue,
-			chooseConnectors,
+			openSettings: openProjectSettings,
+			issueTrackers,
+			chooseIssueTracker,
 		},
 		providers,
 		usage: createProjectUsage({ core, project: project.id, track }),

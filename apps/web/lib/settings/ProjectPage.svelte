@@ -1,15 +1,16 @@
 <script lang="ts">
 import { mergeMethod } from "@yaa/contracts/source-control";
-import { type Option, Select, Switch, TextField } from "@yaa/ui";
+import { type Option, Select, Switch } from "@yaa/ui";
 import {
 	MERGE_METHOD_LABELS,
 	readChoices,
-	readFields,
 } from "../overview/connector-choices.ts";
 import type { ProjectConnectors } from "../overview/index.ts";
 import type { AgentsController } from "./agents.svelte.ts";
+import type { ConnectorsController } from "./connectors.svelte.ts";
 import ProjectRow from "./ProjectRow.svelte";
 import SettingsGroup from "./SettingsGroup.svelte";
+import TrackerSetup from "./TrackerSetup.svelte";
 
 // What only a project chooses: the agent its new chats start with, where
 // its issues are, how its requests are merged and against which branch,
@@ -18,29 +19,21 @@ import SettingsGroup from "./SettingsGroup.svelte";
 let {
 	project,
 	connectors,
+	accounts,
 	agents,
 }: {
 	project: string;
 	connectors: ProjectConnectors;
+	accounts: ConnectorsController;
 	agents: AgentsController;
 } = $props();
 
 const config = $derived(connectors.config(project));
 const choices = $derived(config && readChoices(config));
-const tracker = $derived(connectors.trackerOf(project));
-const fieldValues = $derived(
-	tracker && config ? readFields(config, tracker) : {},
-);
 const defaultBranch = $derived(connectors.defaultBranch(project) ?? "");
 const agentOptions = $derived<Option[]>([
 	{ value: "", label: "Ask each time" },
 	...agents.listed.map(({ id, title }) => ({ value: id, label: title })),
-]);
-const trackers = $derived<Option[]>([
-	{ value: "", label: "None" },
-	...connectors
-		.trackers(project)
-		.map(({ id, title }) => ({ value: id, label: title })),
 ]);
 const methods = mergeMethod.options.map((value) => ({
 	value,
@@ -56,63 +49,11 @@ const targets = $derived<Option[]>([
 </script>
 
 {#if choices}
-	<SettingsGroup title="Agents">
-		<ProjectRow
-			title="Default agent"
-			description="New chat starts with it when it is ready. New chat with… still asks."
-		>
-			<div class="w-field">
-				<Select
-					label="Default agent"
-					value={choices.defaultAgent ?? ""}
-					options={agentOptions}
-					onchange={(value) =>
-						connectors.setDefaultAgent(
-							project,
-							value === "" ? undefined : value,
-						)}
-				/>
-			</div>
-		</ProjectRow>
-	</SettingsGroup>
 	<SettingsGroup title="Issues">
-		<ProjectRow
-			title="Issue tracker"
-			description="Where the project's issues are. Its panel joins the overview."
-		>
-			<div class="w-field">
-				<Select
-					label="Issue tracker"
-					value={choices.tracker ?? ""}
-					options={trackers}
-					onchange={(value) =>
-						connectors.setTracker(project, value === "" ? null : value)}
-				/>
-			</div>
-		</ProjectRow>
-		{#if tracker}
-			{#each tracker.projectFields ?? [] as field (field.key)}
-				<ProjectRow title={field.label} description={field.description}>
-					<div class="w-field">
-						<TextField
-							aria-label={field.label}
-							placeholder={field.placeholder}
-							value={fieldValues[field.key] ?? ""}
-							onchange={(event) =>
-								connectors.setField(
-									project,
-									tracker.id,
-									field.key,
-									event.currentTarget.value,
-								)}
-						/>
-					</div>
-				</ProjectRow>
-			{/each}
-		{/if}
+		<TrackerSetup {project} {connectors} {accounts} />
 		<ProjectRow
 			title="Use issue templates"
-			description="Draft with AI follows the repository's issue templates, from .github/ISSUE_TEMPLATE or .gitlab/issue_templates."
+			description="Use the repository's issue templates when drafting issues."
 		>
 			<Switch
 				checked={choices.issueDrafting.templates}
@@ -149,6 +90,25 @@ const targets = $derived<Option[]>([
 					options={targets}
 					onchange={(value) =>
 						connectors.setTarget(project, value === "" ? undefined : value)}
+				/>
+			</div>
+		</ProjectRow>
+	</SettingsGroup>
+	<SettingsGroup title="Agents">
+		<ProjectRow
+			title="Default agent"
+			description="The agent a new chat starts with."
+		>
+			<div class="w-field">
+				<Select
+					label="Default agent"
+					value={choices.defaultAgent ?? ""}
+					options={agentOptions}
+					onchange={(value) =>
+						connectors.setDefaultAgent(
+							project,
+							value === "" ? undefined : value,
+						)}
 				/>
 			</div>
 		</ProjectRow>

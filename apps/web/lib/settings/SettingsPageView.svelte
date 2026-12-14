@@ -52,7 +52,11 @@ let {
 		{#if page.view === "agents"}
 			<AgentsPage agents={settings.agents} />
 		{:else if page.view === "connectors"}
-			<ConnectorsPage connectors={settings.connectors} />
+			<ConnectorsPage
+				connectors={settings.connectors}
+				usedBy={settings.trackedBy}
+				onopen={(project) => settings.show(`project:${project}`, "tracker")}
+			/>
 		{:else if page.view === "background"}
 			<BackgroundPage
 				background={settings.background}
@@ -64,6 +68,7 @@ let {
 		<ProjectPage
 			project={page.project}
 			connectors={settings.projectConnectors}
+			accounts={settings.connectors}
 			agents={settings.agents}
 		/>
 	{/if}

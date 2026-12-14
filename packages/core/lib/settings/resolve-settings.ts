@@ -1,23 +1,33 @@
 import type { FileProblem } from "@yaa/contracts/file-problem";
-import { type SettingDefinitions, settingSpecs } from "@yaa/contracts/settings";
+import {
+	type SettingDefinitions,
+	type SettingLayer,
+	scopeAllows,
+	settingSpecs,
+} from "@yaa/contracts/settings";
 import * as z from "zod";
 import { issueProblems } from "./issue-problems.ts";
 import { parseJson } from "./parse-json.ts";
 
 const settingsObject = z.record(z.string(), z.unknown());
 
-// Whether a project or a worktree may set the setting for itself.
-export const isLayered = (schema: z.ZodDefault) =>
-	settingSpecs.get(schema)?.scope !== "app";
+// Whether a project's or a worktree's file may set the setting.
+export const isLayered = (schema: z.ZodDefault, kind: SettingLayer["kind"]) =>
+	scopeAllows(settingSpecs.get(schema), kind);
+
+const tooDeep = (kind: SettingLayer["kind"]) =>
+	kind === "project"
+		? "Set for the whole app only, in settings.json"
+		: "Set for the whole app or a project, not a worktree";
 
 // A settings file's text to the values it sets: each setting is checked on
 // its own, so one bad value is left out without losing the rest of the
-// file. A project's or worktree's file (`layer`) cannot set the settings
-// that are the app's alone.
+// file. A project's or worktree's file (`layer`) sets only the settings
+// whose scope reaches it.
 export const checkSettings = (
 	definitions: SettingDefinitions,
 	text: string | undefined,
-	layer = false,
+	layer?: SettingLayer["kind"],
 ) => {
 	const problems: FileProblem[] = [];
 	const accepted: Record<string, unknown> = {};
@@ -36,11 +46,8 @@ export const checkSettings = (
 					problems.push({ path: [key], message: "Unknown setting" });
 					continue;
 				}
-				if (layer && !isLayered(schema)) {
-					problems.push({
-						path: [key],
-						message: "Set for the whole app only, in settings.json",
-					});
+				if (layer !== undefined && !isLayered(schema, layer)) {
+					problems.push({ path: [key], message: tooDeep(layer) });
 					continue;
 				}
 				const result = schema.safeParse(value);

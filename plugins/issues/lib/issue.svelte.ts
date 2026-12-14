@@ -183,7 +183,7 @@ export const createIssue = (
 		refresh: tracked.refresh,
 		fail: tracked.fail,
 		clearProblem: tracked.clearProblem,
-		signIn: () => context.openSettings("connectors"),
+		signIn: () => context.openSettings("connectors", tracked.match?.connector),
 		dispose: tracked.dispose,
 	};
 };

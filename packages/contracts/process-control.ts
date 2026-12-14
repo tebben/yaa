@@ -129,8 +129,9 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("quit") }),
 ]);
 
-// What the system's picker chooses: one folder, or any number of files.
-const pickTarget = z.enum(["folder", "files"]);
+// What the system's picker chooses: one folder, the folder of a git
+// repository to add as a project, or any number of files.
+const pickTarget = z.enum(["folder", "repository", "files"]);
 
 // Core to app. `pick` asks for the system's picker of a folder or of files,
 // which only main can show. `check-for-update` and `install-update` ask main

@@ -180,31 +180,55 @@ describe("resolveKeybindings", () => {
 
 describe("a project's or worktree's settings file", () => {
 	const layered = {
-		...definitions,
+		"notifications.done": coreSettings["notifications.done"],
+		"agents.permissionMode": coreSettings["agents.permissionMode"],
 		"service.keepRunning": coreSettings["service.keepRunning"],
 	};
+	const file = JSON.stringify({
+		"notifications.done": false,
+		"agents.permissionMode": "allow",
+		"service.keepRunning": true,
+	});
 
-	it("sets only what it names, without defaults, and none of the app's own", () => {
-		expect(
-			checkSettings(
-				layered,
-				JSON.stringify({
-					"editor.wrap": true,
-					"service.keepRunning": true,
-					"editor.fontSize": 2,
-				}),
-				true,
-			),
-		).toEqual({
-			values: { "editor.wrap": true },
+	it("sets in a project's file only what a project may set", () => {
+		expect(checkSettings(layered, file, "project")).toEqual({
+			values: {
+				"notifications.done": false,
+				"agents.permissionMode": "allow",
+			},
 			problems: [
 				{
 					path: ["service.keepRunning"],
 					message: "Set for the whole app only, in settings.json",
 				},
-				expect.objectContaining({ path: ["editor.fontSize"] }),
 			],
 		});
+	});
+
+	it("sets in a worktree's file only what a worktree may set", () => {
+		expect(checkSettings(layered, file, "worktree")).toEqual({
+			values: { "agents.permissionMode": "allow" },
+			problems: [
+				{
+					path: ["notifications.done"],
+					message: "Set for the whole app or a project, not a worktree",
+				},
+				{
+					path: ["service.keepRunning"],
+					message: "Set for the whole app or a project, not a worktree",
+				},
+			],
+		});
+	});
+
+	it("rejects a value its schema rejects", () => {
+		expect(
+			checkSettings(
+				layered,
+				JSON.stringify({ "notifications.done": 2 }),
+				"project",
+			).problems,
+		).toEqual([expect.objectContaining({ path: ["notifications.done"] })]);
 	});
 
 	it("lets settings.json set the app's own", () => {

@@ -796,8 +796,9 @@ export type PluginViewContext = {
 export type CheckoutContext = PluginViewContext & {
 	// Shows the panel that opens files, with the file in it.
 	openDocument(document: OpenDocument): void;
-	// Shows a page of the settings screen, such as `connectors`.
-	openSettings(page: string): void;
+	// Shows a page of the settings screen, such as `connectors`, at the row
+	// `target` names, such as a setting's key or a connector's id.
+	openSettings(page: string, target?: string): void;
 	// Puts text on the system's clipboard, which web content cannot do itself.
 	copy(text: string): Promise<void>;
 	// The checkout's git, files and search, which core does, and what the
@@ -974,9 +975,14 @@ export type ProjectPanelContext = CheckoutContext & {
 		// Opens the naming step for a new worktree started from the issue, which
 		// the worktree keeps. Problems are shown by the app.
 		createWorktreeFromIssue(issue: IssueSummary): void;
-		// Shows the project's page in the settings screen: issue tracker, merge
-		// method and target branch.
-		chooseConnectors(): void;
+		// Shows the project's page in the settings screen at the row `target`
+		// names: `tracker`, `sign-in` for signing in to the chosen tracker, or
+		// the key of one of the tracker's `projectFields`.
+		openSettings(target?: string): void;
+		// The issue trackers the project can choose, as its page lists them.
+		issueTrackers(): Promise<readonly PluginConnector[]>;
+		// Makes the connector the project's issue tracker.
+		chooseIssueTracker(connector: string): void;
 	};
 	readonly providers: PanelAgents["providers"];
 	readonly usage: ProjectUsage;

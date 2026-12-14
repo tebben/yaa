@@ -24,7 +24,7 @@ const rows = $derived(
 			values: settings.layersOf(setting.key),
 			fallback: setting.spec.default,
 			origin: settings.originOf(setting.key),
-			appOnly: setting.spec.scope === "app",
+			reach: setting.spec.scope ?? "app",
 		}),
 );
 const below = $derived(rows && layerBelow(rows));

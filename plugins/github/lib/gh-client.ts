@@ -544,6 +544,8 @@ export const createGhClient = (programs: PluginContext["programs"]) => {
 			}
 			return { issue: await setState(target(repo), key, state) };
 		},
+		// GitHub asks nothing of a project, and the panel counts its issues.
+		"issues.scope": async () => ({ choices: {}, open: null }),
 		"issues.assigned": async ({ repo }) => ({
 			issues: parseGhIssueList(
 				await runGh([

@@ -205,6 +205,10 @@ const connectorFormField = z.strictObject({
 	kind: z.enum(["text", "secret", "url"]),
 	placeholder: z.string().exactOptional(),
 	description: z.string().exactOptional(),
+	// A page where the user gets the value, such as the service's token page.
+	link: z
+		.strictObject({ label: z.string().min(1), url: z.url() })
+		.exactOptional(),
 	required: z.boolean().default(true),
 });
 
@@ -217,6 +221,12 @@ const connectorProjectField = z.strictObject({
 	label: z.string().min(1),
 	description: z.string().min(1),
 	placeholder: z.string().exactOptional(),
+	// `choices` picks any of the options the tracker's `issues.scope` lists,
+	// kept as one text separated by commas; `text` by default.
+	kind: z.enum(["text", "choices"]).exactOptional(),
+	// Folded under its label until opened, for a field that replaces the
+	// others, such as a query.
+	advanced: z.boolean().exactOptional(),
 });
 
 // How a user signs in to a connector.

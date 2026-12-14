@@ -38,7 +38,7 @@ export type CheckoutContextOptions = {
 	runCommand(command: string): void;
 	openLink(link: string): void;
 	openDocument(document: OpenDocument): void;
-	openSettings(page: string): void;
+	openSettings(page: string, target?: string): void;
 	lists: ListViews;
 	worktrees: ViewWorktrees;
 	// The panel kind or overlay id of this view.

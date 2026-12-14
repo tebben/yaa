@@ -16,30 +16,32 @@
 				"projectFields": [
 					{
 						"key": "projectKeys",
-						"label": "Project keys",
-						"description": "The Jira projects whose tickets the overview shows, separated by commas.",
-						"placeholder": "APP, WEB"
+						"label": "Jira projects",
+						"description": "Show tickets from these Jira projects.",
+						"placeholder": "Search projects",
+						"kind": "choices"
 					},
 					{
 						"key": "parent",
-						"label": "Parent",
-						"description": "Only the tickets under this epic or parent.",
-						"placeholder": "APP-1"
+						"label": "Parent ID",
+						"description": "Optional. Only show tickets under this epic or parent.",
+						"placeholder": "e.g. APP-12"
 					},
 					{
 						"key": "jql",
-						"label": "JQL",
-						"description": "A query that replaces the keys and the parent.",
-						"placeholder": "project = APP AND sprint in openSprints()"
+						"label": "JQL query",
+						"description": "Replaces the Jira projects and Parent ID.",
+						"placeholder": "project = APP AND sprint in openSprints()",
+						"advanced": true
 					}
 				],
 				"auth": {
 					"kind": "form",
-					"submitLabel": "Connect",
+					"submitLabel": "Sign in",
 					"fields": [
 						{
 							"key": "siteUrl",
-							"label": "Jira Cloud site URL",
+							"label": "Site URL",
 							"kind": "url",
 							"placeholder": "https://your-org.atlassian.net",
 							"required": true
@@ -55,7 +57,11 @@
 							"key": "token",
 							"label": "API token",
 							"kind": "secret",
-							"description": "Created in Atlassian Account > Security > API tokens. Stored in your operating system keyring.",
+							"description": "Stored in your operating system keyring.",
+							"link": {
+								"label": "Create an API token",
+								"url": "https://id.atlassian.com/manage-profile/security/api-tokens"
+							},
 							"required": true
 						}
 					]

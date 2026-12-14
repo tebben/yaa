@@ -40,6 +40,7 @@ import { createConnectors } from "./connectors.svelte.ts";
 import { coreSettingsSections } from "./core-sections.ts";
 import { styleFrames } from "./frame-style.ts";
 import {
+	narrowerScope,
 	placeOf,
 	type ScopePlace,
 	type SettingsScope,
@@ -50,6 +51,7 @@ import {
 import {
 	corePages,
 	keepSettings,
+	pagesReach,
 	pluginPages,
 	projectPages,
 	type SettingsPage,
@@ -144,13 +146,16 @@ export const createSettings = ({
 	const values = $derived<SettingsValues | undefined>(
 		saved && { ...saved, ...Object.fromEntries(previews) },
 	);
-	// The settings screen's scope and the project and worktree it was moved
-	// to; by default the open worktree's.
-	let scope = $state<SettingsScope>("app");
+	// The settings screen's scope as chosen, and the project and worktree it
+	// was moved to; by default the open worktree's. A page shows it only as
+	// far as its settings reach (`scope` below).
+	let chosen = $state<SettingsScope>("app");
 	let picked = $state<{ project?: string; worktree?: string }>({});
 	let onlySetHere = $state(false);
 	let picking = $state<"project" | "worktree">();
 	let selected = $state<string>();
+	// The row a link asked the screen to bring into view, until it has.
+	let revealing = $state<string>();
 	const scopePlace = $derived.by<ScopePlace>(() => {
 		const all = projects();
 		const project =
@@ -166,12 +171,6 @@ export const createSettings = ({
 			worktree: worktree && { id: worktree.id, branch: worktree.branch },
 		};
 	});
-	const scopeValues = $derived<SettingsValues | undefined>(
-		optimistic && {
-			...valuesAt(optimistic, scopeAt(scope, scopePlace)),
-			...Object.fromEntries(previews),
-		},
-	);
 	const listeners = new Set<(values: SettingsValues) => void>();
 	// The variables set the last time, to take out the ones no longer set.
 	let applied: readonly string[] = [];
@@ -281,13 +280,11 @@ export const createSettings = ({
 
 	const basePages = corePages(coreSettingsSections, coreSettings);
 	let plugins = $state<readonly SettingsPage[]>([]);
-	// The scope's project has a page of what only a project chooses.
+	// Every project has a page of what only a project chooses.
 	const pages = $derived<readonly SettingsPage[]>([
 		...basePages,
 		...plugins,
-		...(scope !== "app" && scopePlace.project !== undefined
-			? projectPages([scopePlace.project])
-			: []),
+		...projectPages(projects()),
 	]);
 	const agents = createAgents({
 		client,
@@ -315,6 +312,22 @@ export const createSettings = ({
 	let pageId = $state("appearance");
 	let query = $state("");
 	const page = $derived(pages.find(({ id }) => id === pageId) ?? pages[0]);
+	// What the page or the search shows, and how far its settings reach.
+	const listed = $derived(
+		query.trim() !== ""
+			? searchSettings(pages, query)
+			: page === undefined
+				? []
+				: [page],
+	);
+	const reach = $derived(pagesReach(listed));
+	const scope = $derived(narrowerScope(chosen, reach));
+	const scopeValues = $derived<SettingsValues | undefined>(
+		optimistic && {
+			...valuesAt(optimistic, scopeAt(scope, scopePlace)),
+			...Object.fromEntries(previews),
+		},
+	);
 	const iconOf = (page: SettingsPage): IconSource =>
 		page.project !== undefined
 			? Folder
@@ -403,15 +416,9 @@ export const createSettings = ({
 		},
 		// The pages the screen shows: the chosen one, or what the search found.
 		get shown(): readonly SettingsPage[] {
-			const found =
-				query.trim() !== ""
-					? searchSettings(pages, query)
-					: page === undefined
-						? []
-						: [page];
 			return onlySetHere
-				? keepSettings(found, ({ key }) => originOf(key) === scope)
-				: found;
+				? keepSettings(listed, ({ key }) => originOf(key) === scope)
+				: listed;
 		},
 		get query() {
 			return query;
@@ -420,10 +427,23 @@ export const createSettings = ({
 			query = text;
 		},
 		iconOf,
-		show(id?: string) {
+		// Shows a page; a project's page moves the scope to its project, so
+		// the scope tray and the strip name the project the page saves for.
+		// `target` names a row to bring into view and focus: a setting's key,
+		// or a row a page marks with `data-reveal`.
+		show(id?: string, target?: string) {
 			if (id !== undefined && id !== pageId) {
 				pageId = id;
 				selected = undefined;
+			}
+			if (target !== undefined) {
+				selected = target;
+				revealing = target;
+			}
+			const project = pages.find((page) => page.id === id)?.project;
+			if (project !== undefined) {
+				chosen = "project";
+				picked = { project };
 			}
 			query = "";
 		},
@@ -457,7 +477,12 @@ export const createSettings = ({
 			return scope;
 		},
 		set scope(next: SettingsScope) {
-			scope = next;
+			chosen = next;
+		},
+		// The most specific scope the page's settings may be set in; the
+		// scope tray offers the scopes up to it.
+		get reach() {
+			return reach;
 		},
 		get scopePlace() {
 			return scopePlace;
@@ -465,8 +490,9 @@ export const createSettings = ({
 		// Moves the screen to a scope; to the one it is at, opens the list to
 		// pick another project or worktree.
 		selectScope(next: SettingsScope) {
+			if (narrowerScope(next, reach) !== next) return;
 			if (next === scope && next !== "app") picking = next;
-			else scope = next;
+			else chosen = next;
 		},
 		// Which list of the scope tray is open.
 		get picking() {
@@ -474,6 +500,12 @@ export const createSettings = ({
 		},
 		set picking(next: "project" | "worktree" | undefined) {
 			picking = next;
+		},
+		// The projects whose issues the connector serves, for its card.
+		trackedBy(connector: string): readonly { id: string; name: string }[] {
+			return projects().filter(
+				({ id }) => projectConnectors.config(id)?.issueTracker === connector,
+			);
 		},
 		// The projects the scope tray picks from, and the scope project's
 		// worktrees.
@@ -550,6 +582,13 @@ export const createSettings = ({
 		},
 		set onlySetHere(next: boolean) {
 			onlySetHere = next;
+		},
+		// The row a link asked for, until the screen has shown it.
+		get revealing() {
+			return revealing;
+		},
+		revealed() {
+			revealing = undefined;
 		},
 		// The setting the screen's details are about.
 		get selected() {

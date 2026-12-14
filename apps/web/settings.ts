@@ -11,6 +11,7 @@ export { modelOptions } from "./lib/settings/model-options.ts";
 export {
 	detailLayers,
 	layerBelow,
+	narrowerScope,
 	placeOf,
 	scopeAt,
 	scopeLayer,
@@ -18,7 +19,7 @@ export {
 } from "./lib/settings/settings-layers.ts";
 export {
 	corePages,
-	pageAppOnly,
+	pagesReach,
 	pluginPages,
 	searchSettings,
 } from "./lib/settings/settings-pages.ts";

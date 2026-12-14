@@ -95,6 +95,16 @@ export const changedJql = (
 	return `(${condition})${since} ORDER BY updated ASC`;
 };
 
+// The scope's open tickets, without an order, for counting them.
+export const openJql = (
+	scope: Parameters<typeof buildJql>[0],
+): string | undefined => {
+	const jql = buildJql(scope);
+	if (jql === undefined) return undefined;
+	const condition = jql.replace(/\s+ORDER\s+BY\s[\s\S]*$/i, "");
+	return `(${condition}) AND statusCategory != Done`;
+};
+
 // The scope's open tickets assigned to the signed-in user, newest first.
 export const assignedJql = (
 	scope: Parameters<typeof buildJql>[0],
