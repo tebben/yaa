@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/tebben/yaa/compare/v0.3.0...v0.3.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **worktrees:** adopt existing git worktrees and open requests where their branch is checked out ([#407](https://github.com/tebben/yaa/issues/407)) ([d61b967](https://github.com/tebben/yaa/commit/d61b967e44f884656029d364f2e78347ccc7ddf6))
+
 ## [0.3.0](https://github.com/tebben/yaa/compare/v0.2.0...v0.3.0) (2026-12-13)
 
 
