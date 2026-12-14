@@ -201,6 +201,16 @@ export const projectCommands = ({
 			},
 		},
 		{
+			id: "worktree.addExisting",
+			title: "Add existing worktree",
+			category: "Worktree",
+			when: "project.selected",
+			run: () => {
+				const { selected } = projects;
+				if (selected !== undefined) worktrees.pickFound(selected.id);
+			},
+		},
+		{
 			id: "worktree.newFromIssue",
 			title: "New worktree from issue",
 			category: "Worktree",

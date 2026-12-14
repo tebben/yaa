@@ -1,5 +1,5 @@
 import { createKeyedQueue, type KeyedQueue } from "./keyed-queue.ts";
-import { mainWorktree } from "./parse-worktree-list.ts";
+import { parseWorktreeList } from "./parse-worktree-list.ts";
 import type { MachineAt, RunGit } from "./run-git.ts";
 
 // What the parts of the git service share. All worktrees of a project share
@@ -27,7 +27,7 @@ export const createRepository = (
 	const queue = createKeyedQueue();
 	const indexes = createKeyedQueue();
 	const mainCheckout = async (dir: string) => {
-		const main = mainWorktree(
+		const [main] = parseWorktreeList(
 			await run(dir, ["worktree", "list", "--porcelain"]),
 		);
 		if (main === undefined) throw new Error(`No git repository at ${dir}`);

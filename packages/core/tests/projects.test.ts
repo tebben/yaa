@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createGitService } from "../git.ts";
+import { createGitService, type GitWorktree } from "../git.ts";
 import { createMachines, localMachine } from "../machine.ts";
 import { createProjects, createWorktrees } from "../projects.ts";
 import {
@@ -25,9 +25,11 @@ const FOLDER = { kind: "folder", size: 0, mtimeMs: 0 } as const;
 
 // `missing` are revisions that name no commit, such as a remote branch the
 // host deleted.
+// `checkouts` are what `git worktree list` gives besides the main checkout.
 const fakeGit = (
 	failing: readonly string[] = [],
 	missing: readonly string[] = [],
+	checkouts: readonly GitWorktree[] = [],
 ) => {
 	const shared: string[] = [];
 	const record = async (repo: string, args: readonly string[]) => {
@@ -46,6 +48,11 @@ const fakeGit = (
 				return "/repo";
 			},
 			defaultBranch: async () => "main",
+			worktrees: async () => [
+				{ path: "/repo", branch: "main", bare: false, prunable: false },
+				...checkouts,
+			],
+			currentBranch: async () => "main",
 			status: async () => ({
 				branch: "main",
 				upstream: null,
@@ -60,7 +67,10 @@ const fakeGit = (
 				remote: ["origin/fix", "origin/main"],
 			}),
 			unpushed: async () => 2,
-			commitOf: async (_dir: string, revision: string) =>
+			commitOf: async (
+				_dir: string,
+				revision: string,
+			): Promise<string | undefined> =>
 				missing.includes(revision) ? undefined : "tip",
 			upstream: async (_repo: string, branch: string) =>
 				branch === "feature"
@@ -74,6 +84,8 @@ const fakeGit = (
 	};
 };
 
+type FakeGit = ReturnType<typeof fakeGit>["git"];
+
 const settings = () => ({
 	"worktree.directory": "~/wt",
 });
@@ -85,10 +97,15 @@ const setup = ({
 	// The folders that exist; a test adds one after creating its worktree.
 	folders = new Set<string>(),
 	teardownProblem = undefined as string | undefined,
+	checkouts = [] as readonly GitWorktree[],
+	// Changes what the fake git does, given the commands it records.
+	wrap = (git: FakeGit, _shared: string[]): FakeGit => git,
 } = {}) => {
 	let id = 0;
 	const newId = () => `id${++id}`;
-	const { git, shared } = fakeGit(failing, missing);
+	const faked = fakeGit(failing, missing, checkouts);
+	const { shared } = faked;
+	const git = wrap(faked.git, shared);
 	const ran: string[] = [];
 	const projects = createProjects({ db, git, home: "/repo", machines, newId });
 	const worktrees = createWorktrees({
@@ -336,17 +353,21 @@ describe("worktrees", () => {
 		expect(projects.list()[0]?.worktrees).toEqual([main]);
 	});
 
-	it("creates a worktree from a request ref even when the local branch exists already", async () => {
+	it("creates a worktree for a request's branch checked out nowhere, fast-forwarding the local branch", async () => {
 		const { worktrees, shared } = await withProject();
-		const created = await worktrees.createFromRef({
+		const created = await worktrees.forRef({
 			project: "id1",
 			branch: "feature",
 			ref: "pull/42/head",
 		});
-		expect(created).toMatchObject({
+		expect(created).toEqual({
+			how: "created",
 			worktree: {
+				id: "id3",
 				branch: "feature",
 				path: "/home/me/wt/repo/feature",
+				index: 1,
+				archived: false,
 			},
 		});
 		expect(shared).toEqual([
@@ -355,80 +376,134 @@ describe("worktrees", () => {
 		]);
 	});
 
-	it("falls back to a detached checkout when the branch is already used by another worktree", async () => {
-		const { db, projects, shared, folders } = setup();
-		await projects.add("/repo");
-		let firstAdd = true;
-		const worktrees = createWorktrees({
-			db,
-			onCreated: () => {},
-			onRemoved: () => {},
-			git: {
-				branches: async () => ({
-					local: ["main", "feature"],
-					remote: [],
-				}),
-				shared: async (dir, args) => {
-					shared.push(`${dir} ${args.join(" ")}`);
-					if (args[0] === "worktree" && args[1] === "add" && firstAdd) {
-						firstAdd = false;
-						throw new Error(
-							"fatal: 'feature' is already used by worktree at '/other'",
-						);
-					}
-					return "";
-				},
-				remote: async (dir, args) => {
-					shared.push(`${dir} ${args.join(" ")}`);
-				},
-				status: async () => ({
-					branch: "feature",
-					upstream: null,
-					ahead: 0,
-					behind: 0,
-					changes: 0,
-					conflicts: 0,
-					operation: null,
-				}),
-				unpushed: async () => 0,
-				commitOf: async () => undefined,
-				upstream: async () => undefined,
-			},
-			settings: () => ({
-				"worktree.directory": "~/wt",
-			}),
-			steps: {
-				setup: async () => ({}),
-				teardown: async () => ({}),
-				stop: async () => {},
-			},
-			machineAt: () => ({
-				home: "/home/me",
-				files: {
-					stat: async (path) => (folders.has(path) ? FOLDER : undefined),
+	it("keeps a local branch the request's head would move back, and says so", async () => {
+		let fetches = 0;
+		const { worktrees, shared } = await withProject({
+			wrap: (git, recorded) => ({
+				...git,
+				async remote(dir, args) {
+					fetches += 1;
+					recorded.push(`${dir} ${args.join(" ")}`);
+					if (fetches === 1) throw new Error("rejected (non-fast-forward)");
 				},
 			}),
-			claim: () => () => {},
-			newId: () => "id-detached",
 		});
-		const created = await worktrees.createFromRef({
+		const created = await worktrees.forRef({
 			project: "id1",
 			branch: "feature",
 			ref: "pull/42/head",
 		});
 		expect(created).toMatchObject({
-			worktree: {
-				branch: "feature",
-				path: "/home/me/wt/repo/feature",
-			},
+			how: "created",
+			worktree: { branch: "feature" },
+			note: "feature here has commits the request lacks, or the request was force-pushed, so it is kept as it is",
 		});
-		expect(shared.slice(-2)).toEqual([
+		expect(shared.slice(-3)).toEqual([
+			"/repo fetch --quiet origin pull/42/head:refs/heads/feature",
 			"/repo fetch --quiet origin pull/42/head",
-			"/repo worktree add --detach /home/me/wt/repo/feature FETCH_HEAD",
+			"/repo worktree add /home/me/wt/repo/feature feature",
 		]);
 	});
 
-	it("creates a detached review worktree with real git when another worktree already checks out the branch", async () => {
+	it("opens a request where git has its branch checked out, listing a worktree made outside yaa, never detached", async () => {
+		const { worktrees, shared, ran, projects } = await withProject({
+			checkouts: [
+				{
+					path: "/elsewhere/feature",
+					branch: "feature",
+					bare: false,
+					prunable: false,
+				},
+			],
+		});
+		const found = await worktrees.forRef({
+			project: "id1",
+			branch: "feature",
+			ref: "pull/42/head",
+		});
+		const adopted = {
+			id: "id3",
+			branch: "feature",
+			path: "/elsewhere/feature",
+			index: 1,
+			archived: false,
+		};
+		expect(found).toEqual({ how: "adopted", worktree: adopted });
+		// Fetched only to compare; no worktree added, no setup run.
+		expect(shared).toEqual(["/repo fetch --quiet origin pull/42/head"]);
+		expect(ran).toEqual([]);
+		expect(projects.list()[0]?.worktrees).toEqual([main, adopted]);
+		// Listed now, it is the one opened again.
+		await expect(
+			worktrees.forRef({
+				project: "id1",
+				branch: "feature",
+				ref: "pull/42/head",
+			}),
+		).resolves.toEqual({ how: "listed", worktree: adopted });
+	});
+
+	it("says when the checked out branch is not at the request's head", async () => {
+		const { worktrees: behind, shared } = await withProject({
+			checkouts: [
+				{ path: "/repo/wt", branch: "feature", bare: false, prunable: false },
+			],
+			wrap: (git) => ({
+				...git,
+				commitOf: async (_dir: string, revision: string) =>
+					revision === "FETCH_HEAD" ? "new" : "old",
+			}),
+		});
+		await expect(
+			behind.forRef({ project: "id1", branch: "feature", ref: "pull/42/head" }),
+		).resolves.toMatchObject({
+			how: "adopted",
+			note: "feature in /repo/wt is not at the request's head: pull or push there to line them up",
+		});
+		expect(shared).toEqual(["/repo fetch --quiet origin pull/42/head"]);
+	});
+
+	it("lists the checkouts git has that yaa does not, and adopts the one holding a folder", async () => {
+		const checkouts = [
+			{ path: "/repo/wt/a", branch: "a", bare: false, prunable: false },
+			{ path: "/repo/wt/b", branch: null, bare: false, prunable: false },
+			{ path: "/repo/wt/gone", branch: "g", bare: false, prunable: true },
+		];
+		const { worktrees, ran } = await withProject({ checkouts });
+		await expect(worktrees.found("id1")).resolves.toEqual([
+			{ path: "/repo/wt/a", branch: "a" },
+			{ path: "/repo/wt/b", branch: null },
+		]);
+		const adopted = {
+			id: "id3",
+			branch: "a",
+			path: "/repo/wt/a",
+			index: 1,
+			archived: false,
+		};
+		await expect(worktrees.adopt("/repo/wt/a/src/")).resolves.toEqual({
+			project: "id1",
+			worktree: adopted,
+		});
+		// Listed already, it is given back.
+		await expect(worktrees.adopt("/repo/wt/a")).resolves.toEqual({
+			project: "id1",
+			worktree: adopted,
+		});
+		await expect(worktrees.found("id1")).resolves.toEqual([
+			{ path: "/repo/wt/b", branch: null },
+		]);
+		await expect(worktrees.adopt("/repo/wt/b")).resolves.toEqual({
+			problem:
+				"/repo/wt/b is on no branch: check out a branch there, then add it",
+		});
+		// The main checkout and a folder of no listed project are not for it.
+		await expect(worktrees.adopt("/repo/src")).resolves.toBeUndefined();
+		await expect(worktrees.adopt("/other")).resolves.toBeUndefined();
+		expect(ran).toEqual([]);
+	});
+
+	it("reviews in the worktree that already checks out the branch, with real git", async () => {
 		const root = mkdtempSync(join(tmpdir(), "yaa-worktree-detached-"));
 		try {
 			const git = createGitService({ machineAt: () => localMachine });
@@ -497,17 +572,19 @@ describe("worktrees", () => {
 				newId,
 			});
 
-			const created = await worktrees.createFromRef({
+			const created = await worktrees.forRef({
 				project: added.project.id,
 				branch: "f/INNO-1094-usage-billing",
 				ref: "merge-requests/42/head",
 			});
 			expect(created).toMatchObject({
+				how: "adopted",
 				worktree: {
 					branch: "f/INNO-1094-usage-billing",
-					path: join(wtRoot, "companion-parent", "f-INNO-1094-usage-billing"),
+					path: external,
 				},
 			});
+			expect(created).not.toHaveProperty("note");
 			if ("problem" in created) throw new Error(created.problem);
 			expect(existsSync(join(created.worktree.path, "billing.txt"))).toBe(true);
 			expect(
@@ -521,11 +598,7 @@ describe("worktrees", () => {
 			const changes = await git.branchChanges(created.worktree.path, "dev");
 			expect(changes.files.map((f) => f.path)).toEqual(["billing.txt"]);
 			const state = await git.state(created.worktree.path, "dev");
-			expect(state.branch).toBeNull();
-
-			await expect(
-				worktrees.remove(created.worktree.id, false),
-			).resolves.toEqual({});
+			expect(state.branch).toBe("f/INNO-1094-usage-billing");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

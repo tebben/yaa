@@ -1,18 +1,21 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import type { IssueRef, IssueSummary } from "@yaa/contracts/issue-tracker";
-import type { CreateWorktreeResult, Worktree } from "@yaa/contracts/projects";
+import type { Worktree } from "@yaa/contracts/projects";
 import { coreSettings } from "@yaa/contracts/settings";
 import { readBranchNaming } from "@yaa/contracts/worktree-name";
 import * as z from "zod";
 import type { CoreClient } from "../core-connection.ts";
 import type { PaletteController } from "../palette/index.ts";
+import { createTimeout } from "../shell/timeout.svelte.ts";
 import type { IssueLookup } from "./issue-lookup.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
+import { refNotice } from "./ref-notice.ts";
 import { legendPick } from "./state-legend.ts";
 import { createWorktreeEnd } from "./worktree-end.svelte.ts";
 import {
 	archivedPick,
 	branchPick,
+	foundPick,
 	issueIdPick,
 	namePick,
 	permissionModePick,
@@ -36,6 +39,9 @@ const settings = z.object(coreSettings);
 // A worktree on its way: the branch it is making, under its project.
 export type Pending = { project: string; branch: string };
 
+// How long the footer says where a worktree was found.
+const NOTICE_MS = 10_000;
+
 // Creating worktrees by the palette's steps, and archiving, restoring and
 // deleting them (docs/spec/02-worktrees.md). Core does the work; the tree
 // shows what is under way until the project list comes back changed.
@@ -50,6 +56,17 @@ export const createWorktrees = ({
 }: WorktreesOptions) => {
 	let defaultMode = coreSettings["agents.permissionMode"].parse(undefined);
 	let creating = $state.raw<readonly Pending[]>([]);
+	// What the footer says, for a while, about a worktree that was found
+	// rather than made.
+	let notice = $state.raw<string>();
+	const forgetNotice = createTimeout(() => {
+		notice = undefined;
+	});
+	const tell = (text: string | undefined) => {
+		if (text === undefined) return;
+		notice = text;
+		forgetNotice.start(NOTICE_MS);
+	};
 
 	const fail = (reason: unknown) =>
 		report(`Worktrees: ${errorMessage(reason)}`);
@@ -65,13 +82,28 @@ export const createWorktrees = ({
 	const find = (id: string) =>
 		projects.projects.find((project) => project.id === id);
 
+	// Opens a listed worktree, restoring an archived one first.
+	const open = (
+		project: string,
+		worktree: Worktree,
+		opened?: (worktree: string) => void,
+	) => {
+		if (worktree.archived) {
+			restore(project, worktree.id, () => opened?.(worktree.id));
+			return;
+		}
+		projects.go({ project, worktree: worktree.id });
+		opened?.(worktree.id);
+	};
+
 	// Shows the branch as under way until core answers, then opens the
 	// worktree.
-	const start = (
+	const start = <Found extends { worktree: Worktree }>(
 		project: string,
 		branch: string,
-		request: Promise<CreateWorktreeResult>,
+		request: Promise<Found | { problem: string }>,
 		opened?: (worktree: string) => void,
+		then?: (found: Found) => void,
 	) => {
 		const pending = { project, branch };
 		const key = `worktree.create:${project}:${branch}`;
@@ -84,8 +116,8 @@ export const createWorktrees = ({
 						return;
 					}
 					clear(key);
-					projects.go({ project, worktree: result.worktree.id });
-					opened?.(result.worktree.id);
+					open(project, result.worktree, opened);
+					then?.(result);
 				},
 				(reason: unknown) => report(`Worktrees: ${errorMessage(reason)}`, key),
 			)
@@ -200,6 +232,19 @@ export const createWorktrees = ({
 		}, fail);
 	};
 
+	const adopt = (path: string) => {
+		const key = `worktree.adopt:${path}`;
+		client.request("worktrees.adopt", { path }).then((result) => {
+			if ("problem" in result) {
+				report(result.problem, key);
+				return;
+			}
+			clear(key);
+			open(result.project, result.worktree);
+			tell(`Added the worktree at ${result.worktree.path}`);
+		}, fail);
+	};
+
 	const restore = (project: string, id: string, opened?: () => void) => {
 		client.request("worktrees.restore", { id }).then(({ problem }) => {
 			if (problem !== undefined) {
@@ -244,9 +289,9 @@ export const createWorktrees = ({
 				}),
 			);
 		},
-		// From a ref of origin, such as a change request's head, fetched into a
-		// new local branch.
-		createFromRef: (
+		// The worktree of a change request's branch, whose head is a ref of
+		// origin: where git has the branch already, or a new one.
+		forRef: (
 			project: string,
 			branch: string,
 			ref: string,
@@ -255,9 +300,32 @@ export const createWorktrees = ({
 			start(
 				project,
 				branch,
-				client.request("worktrees.createFromRef", { project, branch, ref }),
+				client.request("worktrees.forRef", { project, branch, ref }),
 				opened,
+				(found) => tell(refNotice(found)),
 			),
+		// Lists a worktree made outside yaa: one git has of the project, or the
+		// one holding a folder picked with the system's picker.
+		pickFound(project: string) {
+			client.request("worktrees.found", { project }).then(({ worktrees }) => {
+				palette.pick(
+					foundPick(worktrees, (path) => {
+						if (path !== undefined) {
+							adopt(path);
+							return;
+						}
+						client.request("dialog.pickFolder", {}).then(({ path }) => {
+							if (path !== null) adopt(path);
+						}, fail);
+					}),
+				);
+			}, fail);
+		},
+		// What the footer says about a worktree that was found.
+		get notice() {
+			return notice;
+		},
+		holdNotice: forgetNotice.hold,
 		createFromIssue: fromIssue,
 		// By the id of an issue, typed.
 		pickIssue(project: string) {

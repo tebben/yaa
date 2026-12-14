@@ -17,8 +17,9 @@ export const worktreeRequest = z.object({
 
 // A git worktree of a project (docs/spec/02-worktrees.md). `index` is its
 // stable YAA_WORKTREE_INDEX: 0 for the project's main checkout, and for a
-// worktree yaa created the lowest number from 1 up that no other worktree
-// of the project held when it was created. An archived worktree is put away:
+// worktree yaa created or adopted the lowest number from 1 up that no other
+// worktree of the project held when it was listed. `branch` is the one git
+// has checked out there, as core last read it. An archived worktree is put away:
 // nothing runs in it, and its folder, branch, chats and layout are kept
 // until it is restored or deleted. Its agents run in its permission mode,
 // or without one in the default of the `agents.permissionMode` setting. A
@@ -65,14 +66,41 @@ export const project = z.object({
 });
 
 // Adding fails, with a reason the user can act on, when the folder is not
-// in a git repository or the project is already in the list.
+// in a git repository or the project is already in the list. A folder in a
+// checkout of the project other than its main one adds that checkout as a
+// worktree too, `worktree`, as adopting it does.
 export const addProjectResult = z.union([
-	z.object({ project }),
+	z.object({ project, worktree: worktree.exactOptional() }),
 	z.object({ problem: z.string() }),
 ]);
 
 export const createWorktreeResult = z.union([
 	z.object({ worktree }),
+	z.object({ problem: z.string() }),
+]);
+
+// A checkout git has of a project that yaa does not list: its folder and
+// the branch there, null when detached.
+export const foundWorktree = z.object({
+	path: z.string(),
+	branch: z.string().nullable(),
+});
+
+// A checkout made outside yaa, now listed as a worktree of `project`.
+export const adoptWorktreeResult = z.union([
+	z.object({ project: z.string(), worktree }),
+	z.object({ problem: z.string() }),
+]);
+
+// The worktree of a change request's branch, and how it came to be: one yaa
+// listed, one git had that yaa now lists, or a new one. `note` says what
+// the user should know, such as a branch that is not at the request's head.
+export const refWorktreeResult = z.union([
+	z.object({
+		worktree,
+		how: z.enum(["listed", "adopted", "created"]),
+		note: z.string().exactOptional(),
+	}),
 	z.object({ problem: z.string() }),
 ]);
 
@@ -120,5 +148,8 @@ export type Project = z.infer<typeof project>;
 export type SshConnection = z.infer<typeof sshConnection>;
 export type AddProjectResult = z.infer<typeof addProjectResult>;
 export type CreateWorktreeResult = z.infer<typeof createWorktreeResult>;
+export type FoundWorktree = z.infer<typeof foundWorktree>;
+export type AdoptWorktreeResult = z.infer<typeof adoptWorktreeResult>;
+export type RefWorktreeResult = z.infer<typeof refWorktreeResult>;
 export type BranchStatus = z.infer<typeof branchStatus>;
 export type DeleteCheck = z.infer<typeof deleteCheck>;

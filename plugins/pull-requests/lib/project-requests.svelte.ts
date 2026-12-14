@@ -40,9 +40,11 @@ export const createProjectRequests = (panel: ProjectPanelContext) => {
 	});
 
 	const requests = $derived(news?.snapshot.data?.requests ?? []);
+	// The listed worktree on the request's branch, the main checkout
+	// included; core finds one yaa does not list as the request opens.
 	const worktreeOf = (request: ChangeRequest) =>
 		snapshot?.project.worktrees.find(
-			({ branch, index }) => index > 0 && branch === localBranch(request),
+			({ branch }) => branch === localBranch(request),
 		);
 	const rows = $derived(
 		requests
@@ -75,11 +77,11 @@ export const createProjectRequests = (panel: ProjectPanelContext) => {
 	});
 
 	type Row = (typeof rows)[number];
-	// Opens the request's worktree, or makes one on its branch, and then runs
-	// `command` there.
+	// Opens the request's worktree: the listed one on its branch, or the one
+	// core finds or makes. Then runs `command` there.
 	const open = ({ request, worktree }: Row, command?: string) => {
 		if (worktree === undefined) {
-			panel.project.createWorktreeFromRef(
+			panel.project.openWorktreeForRef(
 				localBranch(request),
 				request.fetchRef,
 				command,

@@ -80,8 +80,9 @@ type PluginsOptions = {
 	openSettings(page: string): void;
 	// Asks whether to archive the worktree or delete it.
 	archiveOrDeleteWorktree(project: string, worktree: string): void;
-	// Creates a worktree from a ref of the project's origin and opens it.
-	createWorktreeFromRef(
+	// Opens the worktree of a change request's branch, whose head is a ref of
+	// the project's origin.
+	openWorktreeForRef(
 		project: string,
 		branch: string,
 		ref: string,
@@ -156,7 +157,7 @@ export const createPlugins = ({
 	projectOf,
 	openSettings,
 	archiveOrDeleteWorktree,
-	createWorktreeFromRef,
+	openWorktreeForRef,
 	createWorktreeFromIssue,
 	chooseConnectors,
 	newIssue,
@@ -356,8 +357,8 @@ export const createPlugins = ({
 							watchProject,
 							openWorktree: (worktreeId, command) =>
 								openProjectWorktree(projectId, worktreeId, command),
-							createWorktreeFromRef: (branch, ref, command) =>
-								createWorktreeFromRef(projectId, branch, ref, command),
+							openWorktreeForRef: (branch, ref, command) =>
+								openWorktreeForRef(projectId, branch, ref, command),
 							createWorktreeFromIssue: (issue) =>
 								createWorktreeFromIssue(projectId, issue),
 							chooseConnectors: () => chooseConnectors(projectId),

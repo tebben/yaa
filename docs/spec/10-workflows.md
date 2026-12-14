@@ -25,7 +25,7 @@ Each step has an id, a type and typed settings. A step type declares its setting
 
 | Group | Step | Slice |
 | --- | --- | --- |
-| Worktree | `worktree.create` from an issue, a branch or a change request, using the project's naming strategy; it ends when the setup steps end, and a failed setup fails it | W1 |
+| Worktree | `worktree.create` from an issue, a branch or a change request, using the project's naming strategy; it ends when the setup steps end, and a failed setup fails it. A change request opens where its branch is checked out, as from the requests panel (`06-git-review-pr.md`), and only a new worktree counts as one the run made (see Guardrails) | W1 |
 | Agent | `agent.prompt`: a turn in a chat with the agent input's provider, model, effort and permission mode; the prompt is a template over the run context | W1 |
 | Agent | `agent.review`: starts or continues the worktree's review (`14-review.md`) instead of a prompt of its own | W1 |
 | Code | `shell` (with `output: "json"` to parse stdout as its output), `git` (stage, commit, push; never a force-push), `change.create`, `change.waitChecks` | W1 |

@@ -507,6 +507,14 @@ export const startCore = ({
 				annotations: [...list],
 			}),
 	});
+	// A branch switched in a watched worktree shows on the list.
+	watches.onChange((id) => {
+		worktrees.refreshBranch(id).catch((error: unknown) => {
+			log
+				.forWorktree(id)
+				.warn("reading the worktree's branch failed", errorData(error));
+		});
+	});
 	watches.onChange((id) => {
 		annotations.refresh(id).catch((error: unknown) => {
 			log
@@ -886,7 +894,7 @@ export const startCore = ({
 		ports: {
 			projects: () => projects.list(),
 			createWorktree: (params) => worktrees.create(params),
-			createWorktreeFromRef: (params) => worktrees.createFromRef(params),
+			worktreeForRef: (params) => worktrees.forRef(params),
 			async setupDone(id) {
 				const status = steps.setupStatus(id);
 				return status === undefined ? undefined : (await status.done).problem;

@@ -18,7 +18,7 @@ A review checks a worktree's branch against its intended change. The agent write
 
 ### Starting a review
 
-- From the overview's requests panel, a row checks the request out into a new worktree (`06-git-review-pr.md`), and its Review button (V on the row) does the same and then shows the review panel, in the project's view that has it (the Review preset's, `01-ui-layout-theming.md`), with the start card. A request that has a worktree shows that worktree, and its review when it has one.
+- From the overview's requests panel, a row opens the request in the worktree its branch is checked out in, or in a new one (`06-git-review-pr.md`), and its Review button (V on the row) does the same and then shows the review panel, in the project's view that has it (the Review preset's, `01-ui-layout-theming.md`), with the start card. A request that has a worktree shows that worktree, and its review when it has one.
 - From any worktree, with or without a change request: Start review in the palette and the review panel, and Review this branch in the pull request panel (V). With a review there already, these show it; Start again is in the panel's menu. A review of one's own work in progress is the same review, and its findings go straight to the review chat to fix (see Whose change it is).
 - From the palette and the leader menu (R, V): Start review.
 - **Before the request:** while the branch has none, the pull request panel's create form offers Review first, and once there is a review it says how many Must findings are open, or the verdict, with Show, so a branch can be checked before anyone else sees it.

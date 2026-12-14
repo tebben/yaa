@@ -77,7 +77,7 @@ const setup = (
 	const ports: WorkflowPorts = {
 		projects: () => [project],
 		createWorktree: unused,
-		createWorktreeFromRef: unused,
+		worktreeForRef: unused,
 		setupDone: unused,
 		branchName: unused,
 		agents: {
