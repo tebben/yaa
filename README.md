@@ -30,8 +30,6 @@ yaa is a keyboard-first desktop app for running coding agents side by side, each
   <img src="docs/screenshot-knowledge.png" alt="A knowledge base search for deploy: a pinned fact and passages from a handbook, a change freeze note and a Dutch onboarding page" width="49%">
 </p>
 
-`main` is ahead of the [latest release](https://github.com/tebben/yaa/releases/latest): workflows, the knowledge base, the settings redesign and yaa Light ship in the next one.
-
 ## Install
 
 Linux x86-64 with glibc 2.35 or newer (Ubuntu 22.04+, Fedora, Arch), macOS on Apple silicon, or Windows x86-64. You need `git` and a signed-in agent CLI.
