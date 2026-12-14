@@ -554,7 +554,7 @@ describe("openKnowledgeBase", () => {
 		kb.close();
 	});
 
-	it("names a file by its first heading and dates it by its name, but keeps what the user set", async () => {
+	it("names a file by its first heading and dates it by its name, but keeps what the user set, the summary until handed back", async () => {
 		const kb = open();
 		const file = join(dir, "minutes-2026-03-15.txt");
 		writeFileSync(
@@ -568,13 +568,26 @@ describe("openKnowledgeBase", () => {
 			date: Date.UTC(2026, 2, 15),
 		});
 
-		kb.updateDocument({ id: id ?? 0, title: "Minutes", date: 0 });
+		kb.updateDocument({
+			id: id ?? 0,
+			title: "Minutes",
+			date: 0,
+			summary: "The budget.",
+		});
 		kb.retryDocuments({ ids: [id ?? 0] });
 		await kb.idle();
 		expect(kb.document(id ?? 0).document).toMatchObject({
 			title: "Minutes",
 			date: 0,
+			summary: "The budget.",
 		});
+
+		kb.updateDocument({ id: id ?? 0, summary: null });
+		kb.retryDocuments({ ids: [id ?? 0] });
+		await kb.idle();
+		expect(kb.document(id ?? 0).document.summary).toBe(
+			"The board agreed on the budget for next year.",
+		);
 	});
 
 	it("puts matching facts first, keeps proposed ones out until accepted, and pins them to projects", async () => {
@@ -630,6 +643,56 @@ describe("openKnowledgeBase", () => {
 		const [document] = kb.documents("work", {}, 0, 10).documents;
 		kb.deleteDocuments({ ids: [document?.id ?? 0] });
 		expect((await kb.search({ query: "beta" })).passages).toEqual([]);
+		kb.close();
+	});
+
+	it("scans a folder before it is added, keeps a Watch folder in step with its files, and does not add what the user deleted until restored", async () => {
+		const kb = open();
+		const folder = join(dir, "handbooks");
+		mkdirSync(join(folder, "legal"), { recursive: true });
+		writeFileSync(join(folder, "a.md"), "# Alpha\n\nKeep the alpha.");
+		writeFileSync(join(folder, "b.txt"), "Beta notes.");
+		writeFileSync(join(folder, "legal", "c.md"), "# Gamma\n\nTerms.");
+		writeFileSync(join(folder, "budget.xlsx"), "not read");
+		expect(await kb.scanFolder(folder, true)).toEqual({
+			files: 3,
+			extensions: { ".md": 2, ".txt": 1 },
+			skipped: ["budget.xlsx"],
+		});
+		expect((await kb.scanFolder(folder, false)).files).toBe(2);
+
+		const source = await kb.addSource(
+			{ kind: "folder", ref: folder },
+			"handbooks",
+			"work",
+			"watch",
+			{ ...everything, subfolders: false },
+		);
+		await kb.idle();
+		expect(source).toMatchObject({ documents: 2, skipped: ["budget.xlsx"] });
+
+		const titles = () =>
+			kb
+				.documents("work", {}, 0, 10)
+				.documents.map((d) => d.fileName)
+				.sort();
+		const [alpha] = kb
+			.documents("work", {}, 0, 10)
+			.documents.filter((d) => d.fileName === "a.md");
+		kb.deleteDocuments({ ids: [alpha?.id ?? 0] });
+		rmSync(join(folder, "b.txt"));
+		await kb.syncSource(source.id);
+		expect(titles()).toEqual([]);
+		expect(kb.sources()[0]?.deleted).toBe(1);
+
+		await kb.restoreSource(source.id);
+		expect(titles()).toEqual(["a.md"]);
+		expect(kb.sources()[0]?.deleted).toBe(0);
+		await kb.idle();
+		expect(kb.documents("work", { statuses: ["ready"] }, 0, 10).total).toBe(1);
+		expect(
+			kb.documents("work", { statuses: ["failed", "processing"] }, 0, 10).total,
+		).toBe(0);
 		kb.close();
 	});
 

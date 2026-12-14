@@ -44,6 +44,7 @@ Read `docs/README.md` first; it says which doc wins and where each topic lives.
 - You may change a package's entry points or `contracts` when the task needs it; say so in your summary. Changing the architecture in docs/spec/00-overview.md or anything a decision file records: ask first.
 - Extend an existing building block before writing a new one; extract on the second use.
 - Colours and spacing come from tokens, never literals; icons from @lucide/svelte.
+- UI text is labels and instructions, never explanatory prose: follow "UI text" in docs/design/ui.md.
 - Keep .svelte files thin: logic in .svelte.ts controllers or pure .ts.
 - Tests only for pure logic, contracts and the workflow engine; no component or wiring tests.
 - Behaviour change: update the owning spec in the same commit (docs/rules/docs.md).

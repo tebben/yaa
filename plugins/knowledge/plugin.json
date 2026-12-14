@@ -15,7 +15,14 @@
 		"commands": [
 			{
 				"id": "knowledge.search",
-				"title": "Search the knowledge base",
+				"title": "Search the open space",
+				"category": "Knowledge",
+				"section": "knowledge",
+				"reveal": true
+			},
+			{
+				"id": "knowledge.searchAll",
+				"title": "Search all spaces",
 				"category": "Knowledge",
 				"section": "knowledge",
 				"reveal": true
@@ -28,20 +35,37 @@
 				"reveal": true
 			},
 			{
-				"id": "knowledge.addFiles",
-				"title": "Add files to the knowledge base",
+				"id": "knowledge.upload",
+				"title": "Upload files to the open space",
 				"category": "Knowledge",
-				"section": "knowledge",
-				"reveal": true
+				"section": "knowledge"
 			},
 			{
 				"id": "knowledge.delete",
-				"title": "Delete the open document or fact",
+				"title": "Delete the open document",
 				"category": "Knowledge",
 				"section": "knowledge"
 			},
 			{
 				"id": "knowledge.open",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.reading",
+				"title": "Read the open document",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.details",
+				"title": "Show the open document's details",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.find",
+				"title": "Find in the open document",
 				"category": "Knowledge",
 				"section": "knowledge"
 			},
@@ -59,43 +83,6 @@
 			},
 			{
 				"id": "knowledge.back",
-				"category": "Knowledge",
-				"section": "knowledge"
-			},
-			{
-				"id": "knowledge.searchAll",
-				"title": "Search every space",
-				"category": "Knowledge",
-				"section": "knowledge",
-				"reveal": true
-			},
-			{
-				"id": "knowledge.add",
-				"title": "Add to the open space",
-				"category": "Knowledge",
-				"section": "knowledge"
-			},
-			{
-				"id": "knowledge.tab.overview",
-				"title": "Show the space overview",
-				"category": "Knowledge",
-				"section": "knowledge"
-			},
-			{
-				"id": "knowledge.tab.documents",
-				"title": "Show the space documents",
-				"category": "Knowledge",
-				"section": "knowledge"
-			},
-			{
-				"id": "knowledge.tab.sources",
-				"title": "Show the space sources",
-				"category": "Knowledge",
-				"section": "knowledge"
-			},
-			{
-				"id": "knowledge.tab.settings",
-				"title": "Show the space settings",
 				"category": "Knowledge",
 				"section": "knowledge"
 			},
@@ -138,8 +125,18 @@
 				"when": "!inputFocus"
 			},
 			{
+				"key": "ctrl+/",
+				"command": "knowledge.searchAll",
+				"when": "!inputFocus"
+			},
+			{
 				"key": "n",
 				"command": "knowledge.newFact",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "u",
+				"command": "knowledge.upload",
 				"when": "!inputFocus"
 			},
 			{
@@ -153,33 +150,18 @@
 				"when": "!inputFocus"
 			},
 			{
-				"key": "ctrl+/",
-				"command": "knowledge.searchAll",
+				"key": "f",
+				"command": "knowledge.reading",
 				"when": "!inputFocus"
 			},
 			{
-				"key": "a",
-				"command": "knowledge.add",
+				"key": "d",
+				"command": "knowledge.details",
 				"when": "!inputFocus"
 			},
 			{
-				"key": "1",
-				"command": "knowledge.tab.overview",
-				"when": "!inputFocus"
-			},
-			{
-				"key": "2",
-				"command": "knowledge.tab.documents",
-				"when": "!inputFocus"
-			},
-			{
-				"key": "3",
-				"command": "knowledge.tab.sources",
-				"when": "!inputFocus"
-			},
-			{
-				"key": "4",
-				"command": "knowledge.tab.settings",
+				"key": "ctrl+f",
+				"command": "knowledge.find",
 				"when": "!inputFocus"
 			},
 			{
@@ -222,7 +204,7 @@
 			{
 				"menu": "knowledge.document",
 				"command": "knowledge.open",
-				"title": "Open",
+				"title": "Show",
 				"group": "open"
 			},
 			{
@@ -240,7 +222,7 @@
 			{
 				"menu": "knowledge.document",
 				"command": "knowledge.move",
-				"title": "Move to space…",
+				"title": "Move to space\u2026",
 				"group": "edit"
 			},
 			{

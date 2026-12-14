@@ -12,11 +12,7 @@ let {
 	purpose,
 }: { knowledge: Knowledge; space: Space; purpose: "ocr" | "text" } = $props();
 
-const label = $derived(
-	purpose === "ocr"
-		? `What reads scans and photos in ${space.name}`
-		: `What summarises documents in ${space.name}`,
-);
+const label = $derived(purpose === "ocr" ? "OCR model" : "Summary model");
 </script>
 
 <Select

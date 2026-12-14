@@ -17,3 +17,9 @@ export const pluginFileUrl = (
 // Artifacts agents publish, each stored version a host of its own:
 // yaa-artifact://<folder>/<file> (docs/spec/05-agents-chat.md).
 export const artifactScheme = "yaa-artifact";
+
+// The originals the knowledge base keeps, each by its SHA-256:
+// yaa-kb://blob/<hash>, for the Knowledge section's viewer
+// (docs/spec/16-knowledge-base.md, Viewer).
+export const kbFileScheme = "yaa-kb";
+export const kbFileUrl = (hash: string) => `${kbFileScheme}://blob/${hash}`;

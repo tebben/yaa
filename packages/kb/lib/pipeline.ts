@@ -82,6 +82,9 @@ const nextRow = z.object({
 
 const decoder = new TextDecoder();
 
+// What a stage did, in a few words, and the model it ran, if any.
+type Step = { note: string; model: string | null };
+
 // Reads a file of a format plugins read, by the extension of its name.
 export type ExtractFile = (
 	name: string,
@@ -119,11 +122,11 @@ const extract = async (
 			const found = await extractPdf(bytes);
 			const scanned =
 				found.scanned.length > 0
-					? `, ${found.scanned.length} without text left for OCR`
+					? ` · ${found.scanned.length} without text`
 					: "";
 			return {
 				...found,
-				note: `text layer, ${found.pages ?? 0} pages${scanned}`,
+				note: `PDF text layer · ${found.pages ?? 0} pages${scanned}`,
 			};
 		}
 		case "image":
@@ -134,7 +137,7 @@ const extract = async (
 				author: null,
 				date: null,
 				scanned: [1],
-				note: "an image, left for OCR",
+				note: "Image",
 			};
 	}
 };
@@ -209,12 +212,17 @@ export const createPipeline = ({
 	// A run was asked for while one ran: it looks again before it ends.
 	let again = false;
 
-	const record = (document: number, stage: Stage, note: string, ms: number) =>
+	const record = (
+		document: number,
+		stage: Stage,
+		{ note, model }: Step,
+		ms: number,
+	) =>
 		db
 			.prepare(
-				"INSERT INTO history (document, stage, at, note, ms) VALUES (?, ?, ?, ?, ?)",
+				"INSERT INTO history (document, stage, at, note, model, ms) VALUES (?, ?, ?, ?, ?, ?)",
 			)
-			.run(document, stage, now(), note, ms);
+			.run(document, stage, now(), note, model, ms);
 
 	const advance = (document: number, stage: Stage) => {
 		const next = STAGES[STAGES.indexOf(stage) + 1];
@@ -276,7 +284,7 @@ export const createPipeline = ({
 
 	// Embeds the chunks that have no vector yet, a batch at a time, so a quit
 	// halfway keeps what was done.
-	const embed = async (document: number): Promise<string> => {
+	const embed = async (document: number): Promise<Step> => {
 		let embedded = 0;
 		let name: string | undefined;
 		const total = semantic()?.vectors.missing(document).length ?? 0;
@@ -302,9 +310,8 @@ export const createPipeline = ({
 			embedded += batch.length;
 			progress(document, embedded, total);
 		}
-		if (name === undefined)
-			return "skipped: no embedding model, so keywords only";
-		return `${embedded} ${embedded === 1 ? "passage" : "passages"} embedded with ${name}`;
+		if (name === undefined) return { note: "Keywords only", model: null };
+		return { note: "Keywords and meaning", model: name };
 	};
 
 	// Reads the pages with no text, one at a time, so a quit halfway keeps
@@ -315,12 +322,12 @@ export const createPipeline = ({
 		space: string,
 		kind: DocumentKind,
 		hash: string,
-	): Promise<string> => {
+	): Promise<Step> => {
 		const pages = documents.ocrPages(document);
-		if (pages.length === 0) return "no pages to read";
+		if (pages.length === 0) return { note: "Not needed", model: null };
 		const { reader: engine, waitingFor } = engines(space);
 		const waiting = `${pages.length} ${pages.length === 1 ? "page waits" : "pages wait"} ${waitingFor}`;
-		if (engine === undefined) return waiting;
+		if (engine === undefined) return { note: waiting, model: null };
 		const bytes = blobs.read(hash);
 		progress(document, 0, pages.length);
 		for (const [index, page] of pages.entries()) {
@@ -328,7 +335,10 @@ export const createPipeline = ({
 			documents.addPage(document, page, blocks);
 			progress(document, index + 1, pages.length);
 		}
-		return `${pages.length} ${pages.length === 1 ? "page" : "pages"} read with ${engine.name}`;
+		return {
+			note: `${pages.length} ${pages.length === 1 ? "page" : "pages"}`,
+			model: engine.name,
+		};
 	};
 
 	// Rules first; the space's summary model, if it has one, writes the
@@ -337,7 +347,7 @@ export const createPipeline = ({
 	// ones. If it fails,
 	// the rules' stand, the history says why, and the model tries again when
 	// the KB next opens.
-	const enrichDocument = async (id: number): Promise<string> => {
+	const enrichDocument = async (id: number): Promise<Step> => {
 		const document = documents.require(id);
 		const fileName =
 			document.sourceUri === null
@@ -357,6 +367,8 @@ export const createPipeline = ({
 		let found = rules;
 		let by = "by rules";
 		let described: string | null = null;
+		// The model that wrote them; null when the rules did.
+		let writer: string | null = null;
 		if (model !== undefined && blocks.length > 0) {
 			try {
 				found = withDescription(rules, await model.describe(blocks, tagging), {
@@ -365,6 +377,7 @@ export const createPipeline = ({
 				});
 				by = `by ${model.name}`;
 				described = model.model;
+				writer = model.name;
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
 				by = `by rules, as ${model.name} failed: ${message}`;
@@ -381,10 +394,13 @@ export const createPipeline = ({
 			found.suggested.length > 0 &&
 				`suggested tags ${found.suggested.join(", ")}`,
 		].filter((part) => part !== false);
-		return what.length === 0 ? "nothing found" : `${what.join(", ")}, ${by}`;
+		return {
+			note: what.length === 0 ? "nothing found" : `${what.join(", ")}, ${by}`,
+			model: writer,
+		};
 	};
 
-	const runStage = async (job: z.infer<typeof nextRow>): Promise<string> => {
+	const runStage = async (job: z.infer<typeof nextRow>): Promise<Step> => {
 		const { kind, space } = documents.require(job.document);
 		switch (job.stage) {
 			case "extract": {
@@ -395,7 +411,7 @@ export const createPipeline = ({
 					extractFile,
 				);
 				documents.setExtracted(job.document, found, found.blocks);
-				return found.note;
+				return { note: found.note, model: null };
 			}
 			case "enrich":
 				return enrichDocument(job.document);
@@ -425,7 +441,10 @@ export const createPipeline = ({
 						);
 					});
 				});
-				return `${chunks.length} ${chunks.length === 1 ? "passage" : "passages"}, indexed for keyword search`;
+				return {
+					note: `${chunks.length} ${chunks.length === 1 ? "passage" : "passages"}`,
+					model: null,
+				};
 			}
 			case "ocr":
 				return ocr(job.document, space, kind, job.hash);
@@ -452,15 +471,20 @@ export const createPipeline = ({
 		onChange();
 		const started = performance.now();
 		try {
-			const note = await runStage(job);
-			record(job.document, job.stage, note, performance.now() - started);
+			const step = await runStage(job);
+			record(job.document, job.stage, step, performance.now() - started);
 			advance(job.document, job.stage);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			db.prepare(
 				"UPDATE jobs SET state = 'failed', error = ?, at = ? WHERE document = ?",
 			).run(message, now(), job.document);
-			record(job.document, job.stage, `failed: ${message}`, 0);
+			record(
+				job.document,
+				job.stage,
+				{ note: `failed: ${message}`, model: null },
+				0,
+			);
 		}
 		settle();
 		onChange();

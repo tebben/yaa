@@ -24,6 +24,7 @@ const documentRow = z.object({
 	title: z.string(),
 	kind: documentKind,
 	source_uri: z.string().nullable(),
+	file_name: z.string().nullable(),
 	hash: z.string(),
 	bytes: z.number(),
 	pages: z.number().nullable(),
@@ -52,7 +53,7 @@ const meta = z.object({
 
 // A document's status is its job's: none left means ready.
 export const SELECT_DOCUMENT = `SELECT d.id, d.space, d.source, d.title, d.kind,
-	d.source_uri, d.hash, d.bytes, d.pages, d.author, d.summary, d.language, d.date, d.changed_at,
+	d.source_uri, d.file_name, d.hash, d.bytes, d.pages, d.author, d.summary, d.language, d.date, d.changed_at,
 	d.added_at, d.meta, d.suggested_tags, d.ocr_pages, j.state AS job_state, j.error AS job_error,
 	(SELECT coalesce(json_group_array(json_object('name', tag, 'origin', origin)), '[]')
 		FROM (SELECT tag, origin FROM document_tags WHERE document = d.id ORDER BY tag)) AS tags
@@ -67,6 +68,7 @@ export const toDocument = (raw: unknown): KbDocument => {
 		title: row.title,
 		kind: row.kind,
 		sourceUri: row.source_uri,
+		fileName: row.file_name,
 		hash: row.hash,
 		bytes: row.bytes,
 		pages: row.pages,
@@ -352,7 +354,8 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 		},
 		// What enrichment found. The rules' title is taken over the file's name
 		// or an earlier enrichment's, a summary model's over any but the
-		// user's; a date only when the document has none. `model` is the
+		// user's; the summary unless the user wrote it; a date only when the
+		// document has none. `model` is the
 		// summary model that took part, if one did: its tags replace those it
 		// gave before, and its suggestions the earlier ones.
 		setEnriched(id: number, found: Enrichment, model: string | null) {
@@ -361,7 +364,7 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				`UPDATE documents SET
 				title_by = CASE WHEN ?1 IS NOT NULL AND (title_by IN ('name', 'enrich') OR (?5 IS NOT NULL AND title_by = 'file')) THEN 'enrich' ELSE title_by END,
 				title = CASE WHEN title_by IN ('name', 'enrich') OR (?5 IS NOT NULL AND title_by = 'file') THEN coalesce(?1, title) ELSE title END,
-				summary = ?2, language = ?3, date = coalesce(date, ?4), described_by = ?5,
+				summary = CASE WHEN summary_by = 'user' THEN summary ELSE ?2 END, language = ?3, date = coalesce(date, ?4), described_by = ?5,
 				suggested_tags = CASE WHEN ?5 IS NULL THEN suggested_tags ELSE ?7 END
 				WHERE id = ?6`,
 			).run(
@@ -419,6 +422,15 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				).file_name;
 		},
 		// The documents a source added, but those the user retitled.
+		// A source's documents and where each came from.
+		ofSource(source: number): { id: number; uri: string }[] {
+			return db
+				.prepare(
+					"SELECT id, source_uri AS uri FROM documents WHERE source = ? AND source_uri IS NOT NULL",
+				)
+				.all(source)
+				.map((raw) => z.object({ id: z.number(), uri: z.string() }).parse(raw));
+		},
 		fromSource(source: number): number[] {
 			return db
 				.prepare(
@@ -512,6 +524,16 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 					db.prepare(
 						"UPDATE documents SET title = ?, title_by = 'user' WHERE id = ?",
 					).run(patch.title, patch.id);
+				}
+				// A null summary hands it back to enrichment, to write again.
+				if (patch.summary === null) {
+					db.prepare(
+						"UPDATE documents SET summary_by = 'enrich' WHERE id = ?",
+					).run(patch.id);
+				} else if (patch.summary !== undefined) {
+					db.prepare(
+						"UPDATE documents SET summary = ?, summary_by = 'user' WHERE id = ?",
+					).run(patch.summary, patch.id);
 				}
 				if (patch.date !== undefined) {
 					db.prepare("UPDATE documents SET date = ? WHERE id = ?").run(

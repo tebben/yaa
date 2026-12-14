@@ -1,4 +1,3 @@
-import { basename } from "node:path";
 import type { CoreProtocol } from "@yaa/contracts/core-protocol";
 import { type GrantableReader, projectPrincipal } from "@yaa/contracts/kb";
 import type { kbAppRequests, kbRequests } from "@yaa/contracts/kb-protocol";
@@ -25,8 +24,8 @@ export const createKbRequests = (
 	sources: Pick<KbSources, "options" | "preview">,
 	// Everyone a space may be granted to, but a project's own agents.
 	readers: () => readonly KbReaderOption[],
-	// Opens a file in the system's app for it.
-	open: (path: string) => void,
+	// Opens a file in the system's app for it, or shows it in its folder.
+	reveal: (path: string, open: boolean) => void,
 ): KbHandlers => {
 	const kb = () => knowledge.client();
 	return {
@@ -96,27 +95,26 @@ export const createKbRequests = (
 		// A web page the window opens; any other original core opens.
 		"kb.document.open": async ({ id }) => {
 			const { url, path } = await kb().request("kb.document.original", { id });
-			if (path !== null) open(path);
+			if (path !== null) reveal(path, true);
 			return { url };
+		},
+		"kb.document.reveal": async ({ id }) => {
+			const { path } = await kb().request("kb.document.original", { id });
+			if (path !== null) reveal(path, false);
+			return {};
 		},
 		"kb.ingest.files": (params) => kb().request("kb.ingest.files", params),
 		"kb.ingest.text": (params) => kb().request("kb.ingest.text", params),
+		"kb.ingest.url": (params) => kb().request("kb.ingest.url", params),
 		"kb.ingest.bytes": (params) => kb().request("kb.ingest.bytes", params),
 		"kb.pickFiles": async ({ space }) => {
 			const paths = await pick("files");
 			if (paths.length === 0) return { documents: [] };
 			return kb().request("kb.ingest.files", { space, paths });
 		},
-		"kb.pickFolder": async ({ space, mode }) => {
+		"kb.pickFolder": async () => {
 			const [path] = await pick("folder");
-			if (path === undefined) return { source: null };
-			return kb().request("kb.source.add", {
-				kind: "folder",
-				ref: path,
-				name: basename(path),
-				space,
-				mode,
-			});
+			return { path: path ?? null };
 		},
 		"kb.facts": (params) => kb().request("kb.facts", params),
 		"kb.fact.save": (params) => kb().request("kb.fact.save", params),
@@ -126,6 +124,8 @@ export const createKbRequests = (
 		"kb.sources": (params) => kb().request("kb.sources", params),
 		"kb.source.add": (params) => kb().request("kb.source.add", params),
 		"kb.source.update": (params) => kb().request("kb.source.update", params),
+		"kb.source.restore": (params) => kb().request("kb.source.restore", params),
+		"kb.folder.scan": (params) => kb().request("kb.folder.scan", params),
 		"kb.source.remove": (params) => kb().request("kb.source.remove", params),
 		"kb.source.preview": async ({ target, filter }) => ({
 			preview: await sources.preview(target, filter),

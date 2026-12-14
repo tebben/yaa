@@ -11,15 +11,20 @@ let {
 	knowledge,
 	keys,
 	fact,
-}: { knowledge: Knowledge; keys: SectionKeys; fact: Fact | undefined } =
-	$props();
+	onclose,
+}: {
+	knowledge: Knowledge;
+	keys: SectionKeys;
+	fact: Fact | undefined;
+	onclose: () => void;
+} = $props();
 </script>
 
 <div class="buttons">
 	<Button type="submit" variant="primary"
 		>{fact === undefined ? "Add fact" : "Save"}</Button
 	>
-	<Button onclick={() => knowledge.edit(undefined)}>Cancel</Button>
+	<Button onclick={onclose}>Cancel</Button>
 	<span class="hint"><Kbd keys={["Ctrl", "Enter"]} /> saves</span>
 	{#if fact !== undefined}
 		<span class="delete">
@@ -29,7 +34,7 @@ let {
 				shortcut={keys.keys("knowledge.delete")}
 				onclick={() => {
 					void knowledge.deleteFact(fact.id);
-					knowledge.edit(undefined);
+					onclose();
 				}}
 			/>
 		</span>

@@ -8,7 +8,8 @@ import type { Attachment } from "svelte/attachments";
 // menu open in it. A `large` one scrolls as a whole; a `medium` one, for reading
 // one thing, is at most 80% of the window high and its content lays itself
 // out in that height, scrolling a part of its own. A `small` one, for a
-// question, is as wide as the palette. `onkeydown` gets the keys typed
+// question, is as wide as the palette. A `full` one fills the window but
+// for the inset, for reading a document. `onkeydown` gets the keys typed
 // anywhere in it, for a dialog with keys of its own.
 let {
 	label,
@@ -18,7 +19,7 @@ let {
 	children,
 }: {
 	label: string;
-	size?: "large" | "medium" | "small";
+	size?: "large" | "medium" | "small" | "full";
 	onclose: () => void;
 	onkeydown?: ((event: KeyboardEvent) => void) | undefined;
 	children: Snippet;
@@ -69,8 +70,16 @@ const open: Attachment<HTMLDialogElement> = (dialog) => {
 	);
 	background: var(--color-overlay);
 }
+.modal.full {
+	width: calc(100% - 2 * var(--spacing-modal-inset));
+	height: calc(100% - 2 * var(--spacing-modal-inset));
+	max-height: none;
+	border-radius: var(--radius-panel);
+	overflow: hidden;
+}
 /* Only while open: the browser hides a closed dialog by its display. */
-.modal.medium[open] {
+.modal.medium[open],
+.modal.full[open] {
 	display: flex;
 	flex-direction: column;
 }

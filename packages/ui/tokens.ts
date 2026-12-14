@@ -72,6 +72,17 @@ export type TokenName =
 	| "spacing-tab"
 	| "spacing-pager"
 	| "spacing-reading"
+	| "spacing-library"
+	| "spacing-library-min"
+	| "spacing-doc-details"
+	| "spacing-pdf-page"
+	| "spacing-space-home"
+	| "spacing-outline"
+	| "spacing-find-bar"
+	| "spacing-file-card"
+	| "spacing-card-row"
+	| "spacing-add-card"
+	| "spacing-form-label"
 	| "color-chrome"
 	| "color-grid"
 	| "color-menu"
@@ -216,6 +227,17 @@ export const tokenValues = {
 	"spacing-tab": "240px",
 	"spacing-pager": "32px",
 	"spacing-reading": "880px",
+	"spacing-library": "520px",
+	"spacing-library-min": "360px",
+	"spacing-doc-details": "420px",
+	"spacing-pdf-page": "900px",
+	"spacing-space-home": "600px",
+	"spacing-outline": "220px",
+	"spacing-find-bar": "380px",
+	"spacing-file-card": "48px",
+	"spacing-card-row": "40px",
+	"spacing-add-card": "720px",
+	"spacing-form-label": "130px",
 	"color-chrome": "#0a0c10",
 	"color-grid": "#1e2330",
 	"color-menu": "#0e1117",

@@ -32,6 +32,7 @@ import {
 } from "./lib/content-security-policy.ts";
 import { routeFrameKeys } from "./lib/frame-keys.ts";
 import { styleFrames } from "./lib/frame-style.ts";
+import { serveKbFileScheme } from "./lib/kb-file-protocol.ts";
 import { createKeyring } from "./lib/keyring.ts";
 import { createNotifications } from "./lib/notifications.ts";
 import { createOsLinks } from "./lib/os-links.ts";
@@ -140,6 +141,8 @@ function start() {
 	});
 	// Core keeps them there (packages/core/lib/start-core.ts).
 	serveArtifactScheme(join(data, "artifacts"), page);
+	// The KB keeps its originals there (packages/core/lib/kb/knowledge.ts).
+	serveKbFileScheme(join(data, "kb"), page);
 
 	const environment = childEnvironment({
 		own: process.env,

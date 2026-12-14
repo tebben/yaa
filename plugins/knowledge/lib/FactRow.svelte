@@ -4,15 +4,20 @@ import type { Fact } from "@yaa/contracts/kb";
 import { appliesText, plainMarked, shortDate } from "../format.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 
-// A fact in its space's group: its title and first line, what it applies to
-// and when to review it. A press opens it for editing in its place.
-let { knowledge, fact }: { knowledge: Knowledge; fact: Fact } = $props();
+// A fact in its space's list: its title and first line, what it applies to
+// and when to review it. A press opens it beside the list.
+let {
+	knowledge,
+	fact,
+	shown,
+}: { knowledge: Knowledge; fact: Fact; shown: boolean } = $props();
 </script>
 
 <button
 	type="button"
-	class="yaa-row fact"
-	onclick={() => knowledge.edit(fact.id)}
+	class={["yaa-row fact", { "yaa-row-selected": shown }]}
+	aria-pressed={shown}
+	onclick={() => knowledge.showFact(fact.id)}
 >
 	<span class="pin"><Pin size={14} /></span>
 	<span class="text">

@@ -2,14 +2,13 @@
 import type { SectionProps } from "@yaa/plugin-api/ui";
 import { onDestroy, untrack } from "svelte";
 import ActivityView from "./ActivityView.svelte";
-import DocumentView from "./DocumentView.svelte";
 import Drawer from "./Drawer.svelte";
-import FactsView from "./FactsView.svelte";
+import HeaderEnd from "./HeaderEnd.svelte";
 import InboxView from "./InboxView.svelte";
 import { createKnowledge } from "./knowledge.svelte.ts";
 import ModelsView from "./ModelsView.svelte";
-import SearchView from "./SearchView.svelte";
-import SpaceView from "./SpaceView.svelte";
+import SpaceScreen from "./SpaceScreen.svelte";
+import SpaceSettings from "./SpaceSettings.svelte";
 import { registerSectionKeys } from "./section-keys.svelte.ts";
 
 let { section }: SectionProps = $props();
@@ -22,27 +21,28 @@ onDestroy(knowledge.dispose);
 <div class="menu" {@attach section.menu}>
 	<Drawer {knowledge} {keys} />
 </div>
+<div class="end" {@attach section.headerEnd}>
+	<HeaderEnd {knowledge} />
+</div>
 
 <div class="knowledge">
-	{#if knowledge.place.kind === "search"}
-		<SearchView {knowledge} {keys} />
-	{:else if knowledge.place.kind === "facts"}
-		<FactsView {knowledge} {keys} />
-	{:else if knowledge.place.kind === "inbox"}
+	{#if knowledge.place.kind === "inbox"}
 		<InboxView {knowledge} {keys} />
 	{:else if knowledge.place.kind === "activity"}
 		<ActivityView {knowledge} />
 	{:else if knowledge.place.kind === "models"}
 		<ModelsView {knowledge} />
-	{:else if knowledge.place.kind === "space"}
-		<SpaceView
-			{knowledge}
-			{keys}
-			space={knowledge.place.space}
-			tab={knowledge.place.tab}
-		/>
+	{:else if knowledge.place.kind === "settings"}
+		{@const space = knowledge.spaceOf(knowledge.place.space)}
+		{#if space !== undefined}
+			<div class="panels">
+				{#key space.id}
+					<SpaceSettings {knowledge} {space} />
+				{/key}
+			</div>
+		{/if}
 	{:else}
-		<DocumentView {knowledge} {keys} />
+		<SpaceScreen {knowledge} {keys} place={knowledge.place} />
 	{/if}
 	{#if knowledge.problem}
 		<p class="problem" role="alert">{knowledge.problem}</p>
@@ -56,12 +56,23 @@ onDestroy(knowledge.dispose);
 	height: 100%;
 	min-height: 0;
 }
+.end {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-1);
+}
 .knowledge {
 	position: relative;
 	display: flex;
 	flex-direction: column;
 	height: 100%;
 	min-height: 0;
+}
+.panels {
+	height: 100%;
+	min-height: 0;
+	padding: var(--spacing-panel-gap);
+	background: var(--color-grid);
 }
 .problem {
 	flex: none;

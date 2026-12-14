@@ -27,6 +27,7 @@ export const sharedModules = [
 	"@yaa/ui/images",
 	"@yaa/ui/markdown",
 	"@yaa/ui/menu-keys",
+	"@yaa/ui/pdf",
 	"@yaa/ui/scroll",
 	// The app's highlighter and its grammars, and the schemas' library, which
 	// a plugin would otherwise bundle again.

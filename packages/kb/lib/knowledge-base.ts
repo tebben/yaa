@@ -6,6 +6,7 @@ import {
 	type DocumentChunk,
 	type DocumentContent,
 	type DocumentFilter,
+	type DocumentKind,
 	type DocumentPatch,
 	type DocumentSelection,
 	type FactInput,
@@ -40,7 +41,7 @@ import {
 	pluginReader,
 } from "./plugins.ts";
 import { type Semantic, search } from "./search.ts";
-import { createSources } from "./sources.ts";
+import { createSources, scanFolder } from "./sources.ts";
 import { createSpaces, type SpaceSpec } from "./spaces.ts";
 import { openVectors } from "./vectors.ts";
 
@@ -102,10 +103,23 @@ const byHand = (space: string): BatchOf => ({
 // space's documents.
 const SUGGESTED_FOR = 3;
 
+// The kind of document a web address gave, by its content type.
+const webKind = (type: string): DocumentKind =>
+	type.includes("pdf")
+		? "pdf"
+		: type.startsWith("image/")
+			? "image"
+			: type.includes("markdown")
+				? "markdown"
+				: type.includes("html")
+					? "html"
+					: "text";
+
 const historyRow = z.object({
 	stage: z.string(),
 	at: z.number(),
 	note: z.string(),
+	model: z.string().nullable(),
 	ms: z.number(),
 });
 
@@ -200,6 +214,9 @@ export const openKnowledgeBase = ({
 			pipeline.queue(document, syncOf(source));
 			work();
 		},
+		remove: (ids) => {
+			if (ids.length > 0) removeAll(ids);
+		},
 		fetch,
 		extensions,
 		now,
@@ -270,6 +287,14 @@ export const openKnowledgeBase = ({
 		}
 		requireSpace(selection.space);
 		return documents.matching(selection.space, selection.filter);
+	};
+	const forgetAtSource = (ids: readonly number[]) => {
+		for (const id of ids) {
+			const { source, sourceUri } = documents.require(id);
+			if (source !== null && sourceUri !== null)
+				sources.forget(source, sourceUri);
+		}
+		changed("sources");
 	};
 	const requireOwn = (space: string) => {
 		if (spaces.kind(space) !== "user") {
@@ -487,7 +512,7 @@ export const openKnowledgeBase = ({
 				blocks: documents.blocks(id),
 				history: db
 					.prepare(
-						"SELECT stage, at, note, ms FROM history WHERE document = ? ORDER BY at, rowid",
+						"SELECT stage, at, note, model, ms FROM history WHERE document = ? ORDER BY at, rowid",
 					)
 					.all(id)
 					.map((raw) => historyRow.parse(raw)),
@@ -542,16 +567,19 @@ export const openKnowledgeBase = ({
 			}
 			return { url: null, path };
 		},
+		// A deleted document of a source is not added again by its syncs.
 		deleteDocuments(selection: DocumentSelection): number {
 			const ids = selected(selection);
+			forgetAtSource(ids);
 			removeAll(ids);
 			return ids.length;
 		},
-		// Moved documents leave their source, and lose their vectors, so they
-		// are embedded again.
+		// Moved documents leave their source, which no longer adds them, and
+		// lose their vectors, so they are embedded again.
 		moveDocuments(selection: DocumentSelection, space: string): number {
 			requireSpace(space);
 			const ids = selected(selection);
+			forgetAtSource(ids);
 			documents.move(ids, space);
 			if (semantic !== undefined) {
 				pipeline.queueFrom("embed", ids, {
@@ -603,6 +631,36 @@ export const openKnowledgeBase = ({
 		ingestBytes(space: string, name: string, bytes: Uint8Array): number {
 			requireSpace(space);
 			const id = addBytes(space, name, null, bytes);
+			changed("documents");
+			work();
+			return id;
+		},
+		// A web page, or a file on the web, as its address gave it.
+		async ingestUrl(space: string, url: string): Promise<number> {
+			requireSpace(space);
+			const response = await globalThis.fetch(url);
+			if (!response.ok) {
+				throw new Error(`${url} answered ${response.status}`);
+			}
+			const type = response.headers.get("content-type") ?? "";
+			const bytes = new Uint8Array(await response.arrayBuffer());
+			const id = documents.add({
+				space,
+				source: null,
+				title: url,
+				titleBy: "name",
+				kind: webKind(type),
+				sourceUri: url,
+				fileName: null,
+				hash: blobs.put(bytes),
+				bytes: bytes.length,
+				changedAt: null,
+				date: null,
+				author: null,
+				tags: [],
+				details: [],
+			});
+			pipeline.queue(id, byHand(space));
 			changed("documents");
 			work();
 			return id;
@@ -693,12 +751,21 @@ export const openKnowledgeBase = ({
 			await sources.sync(source.id);
 			return sources.list().find((s) => s.id === source.id) ?? source;
 		},
-		// Reads the source again from its start with the new filter.
-		async updateSource(id: number, filter: SourceFilter) {
-			sources.setFilter(id, filter);
+		// Reads the source again from its start with the new filter, or a
+		// folder from its new place.
+		async updateSource(id: number, filter: SourceFilter, ref?: string) {
+			sources.update(id, filter, ref);
 			changed("sources");
 			await sources.sync(id);
 		},
+		// Adds what the user deleted of the source again.
+		async restoreSource(id: number) {
+			sources.restore(id);
+			changed("sources");
+			await sources.sync(id);
+		},
+		scanFolder: (path: string, subfolders: boolean) =>
+			scanFolder(path, subfolders, extensions()),
 		// Stops following the source; its documents stay, or go but those
 		// the user retitled. The number that went.
 		removeSource(id: number, keep: boolean): number {

@@ -3,8 +3,8 @@ import { type LucideIcon, X } from "@lucide/svelte";
 import { IconButton, Modal } from "@yaa/ui";
 import type { Snippet } from "svelte";
 
-// A dialog of the Knowledge section: its icon, title and what it does, then
-// its fields, then a note and its buttons. Ctrl Enter presses the main one,
+// A dialog of the Knowledge section: its icon and title, then its fields,
+// then a note and its buttons. Ctrl Enter presses the main one,
 // `onsubmit`.
 let {
 	icon: Icon,
@@ -18,7 +18,7 @@ let {
 }: {
 	icon: LucideIcon;
 	title: string;
-	description: string;
+	description?: string | undefined;
 	onclose: () => void;
 	onsubmit: () => void;
 	children: Snippet;
@@ -39,10 +39,12 @@ let {
 	}}
 >
 	<header>
-		<span class="icon"><Icon size={18} /></span>
+		<span class="icon"><Icon size={16} /></span>
 		<div class="text">
 			<h2>{title}</h2>
-			<p>{description}</p>
+			{#if description !== undefined}
+				<p>{description}</p>
+			{/if}
 		</div>
 		<IconButton icon={X} label="Close" onclick={onclose} />
 	</header>
@@ -63,17 +65,17 @@ let {
 header {
 	display: flex;
 	flex: none;
-	align-items: flex-start;
+	align-items: center;
 	gap: var(--spacing-3);
-	padding: var(--spacing-4);
+	padding: var(--spacing-3) var(--spacing-3) var(--spacing-3) var(--spacing-4);
 	border-bottom: 1px solid var(--color-border);
 }
 .icon {
 	display: flex;
 	flex: none;
-	padding: var(--spacing-2);
+	padding: var(--spacing-1_5);
 	border-radius: var(--radius-control);
-	background: var(--color-raised);
+	background: var(--color-accent-soft);
 	color: var(--color-accent);
 }
 .text {
@@ -84,6 +86,7 @@ h2 {
 	margin: 0;
 	font-size: var(--text-base);
 	font-weight: var(--font-weight-semibold);
+	line-height: var(--leading-base);
 }
 p {
 	margin: var(--spacing-1) 0 0;
