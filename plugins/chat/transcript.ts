@@ -26,6 +26,13 @@ export {
 	configOption,
 	optionLabel,
 } from "./lib/chat-summary.ts";
+export {
+	type Citation,
+	citedParts,
+	type RecallItem,
+	recallLink,
+	recallText,
+} from "./lib/citations.ts";
 export { type EditedFile, editedFiles } from "./lib/edited-files.ts";
 export {
 	PROMPT_FINDINGS,

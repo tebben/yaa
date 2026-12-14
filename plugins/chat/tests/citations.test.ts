@@ -1,7 +1,12 @@
 import type { AgentEvent } from "@yaa/contracts/agent-events";
 import { describe, expect, it } from "vitest";
-import { citedParts, recallLink, recallText } from "../lib/citations.ts";
-import { appendEvents, EMPTY_TRANSCRIPT } from "../lib/transcript.ts";
+import {
+	appendEvents,
+	citedParts,
+	EMPTY_TRANSCRIPT,
+	recallLink,
+	recallText,
+} from "../transcript.ts";
 
 const passage = {
 	kind: "passage" as const,
