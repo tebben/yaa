@@ -590,3 +590,21 @@ export const tagOriginName = (origin: TagOrigin): string =>
 		model: "the model",
 		earlier: "before",
 	})[origin];
+
+// What a yaa link to the Knowledge section shows (docs/spec/16-knowledge-base.md,
+// Links): a document, opened with its original when the path ends in
+// `original`, a space, or the facts.
+export type KnowledgeLink =
+	| { kind: "document"; document: number; original: boolean }
+	| { kind: "space"; space: string }
+	| { kind: "facts" };
+
+export const knowledgeLink = (path: string): KnowledgeLink | undefined => {
+	const [kind, id, extra] = path.split("/");
+	if (kind === "facts") return { kind: "facts" };
+	if (id === undefined || id === "") return undefined;
+	if (kind === "space") return { kind: "space", space: decodeURIComponent(id) };
+	const document = Number(id);
+	if (kind !== "document" || !Number.isInteger(document)) return undefined;
+	return { kind: "document", document, original: extra === "original" };
+};

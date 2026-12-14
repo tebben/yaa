@@ -4,6 +4,7 @@ import type {
 	QuestionField,
 } from "@yaa/contracts/agent-events";
 import { optionLabel } from "./chat-summary.ts";
+import type { Citation } from "./citations.ts";
 import type { TurnStats } from "./turn-stats.ts";
 
 type Event<T extends AgentEvent["type"]> = Extract<AgentEvent, { type: T }>;
@@ -81,6 +82,8 @@ export type TranscriptItem = {
 			of: number;
 			outcome: Event<"issueDraft.resolved">["outcome"] | undefined;
 	  }
+	// What the knowledge base gave the agent, as cards.
+	| { kind: "recall"; recall: Event<"kbRecall"> }
 	// The agent started again for the chat.
 	| { kind: "resumed" }
 	| { kind: "error"; message: string }
@@ -113,6 +116,9 @@ export type Transcript = {
 	working: boolean;
 	waiting: Event<"agent.waiting">["tasks"];
 	queued: Event<"queue">["messages"];
+	// Each knowledge base item recalled in the chat, by the token agents cite
+	// it with.
+	citations: Readonly<Record<string, Citation>>;
 	// Where the running turn started: when, and what the session had cost.
 	turnStart: { at: number | undefined; cost: number | undefined } | undefined;
 };
@@ -132,11 +138,28 @@ export const EMPTY_TRANSCRIPT: Transcript = {
 	working: false,
 	waiting: [],
 	queued: [],
+	citations: {},
 	turnStart: undefined,
 };
 
 // A transcript being extended.
 type Draft = Transcript & { items: TranscriptItem[] };
+
+// The citations with a recall's items the chat had not recalled yet, numbered
+// on from the last.
+const cite = (
+	citations: Transcript["citations"],
+	recall: Event<"kbRecall">,
+): Transcript["citations"] => {
+	const next = { ...citations };
+	let number = Object.keys(next).length;
+	for (const item of recall.items) {
+		if (next[item.token] !== undefined) continue;
+		number += 1;
+		next[item.token] = { number, item };
+	}
+	return next;
+};
 
 const appendText = (
 	items: TranscriptItem[],
@@ -437,6 +460,10 @@ const apply = (draft: Draft, event: AgentEvent) => {
 			break;
 		case "issueDraft":
 			addDraft(items, key, at, event);
+			break;
+		case "kbRecall":
+			items.push({ key, at, until: at, kind: "recall", recall: event });
+			draft.citations = cite(draft.citations, event);
 			break;
 		case "issueDraft.resolved": {
 			const index = items.findLastIndex(

@@ -770,6 +770,10 @@ export type PluginViewContext = {
 		// Runs any command, as the palette does, such as another plugin's.
 		run(command: string): void;
 	};
+	// Opens a yaa link, as a notification's click does: a worktree, a
+	// project, or a section with a path, such as another plugin's page
+	// (docs/spec/11-platform-services.md, Links).
+	openLink(link: string): void;
 	// Gives the app's list keys to the view's list while the view is in front:
 	// its panel focused, its overlay open or its section shown. One list per
 	// view.

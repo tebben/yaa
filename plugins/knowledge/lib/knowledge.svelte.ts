@@ -24,6 +24,7 @@ import type {
 } from "@yaa/contracts/kb";
 import type { Project } from "@yaa/contracts/projects";
 import type { SectionContext } from "@yaa/plugin-api/ui";
+import { knowledgeLink } from "../format.ts";
 import { createDocumentSelection } from "./document-selection.svelte.ts";
 import { createFilters } from "./filters.svelte.ts";
 
@@ -346,7 +347,7 @@ export const createKnowledge = (section: SectionContext) => {
 		void loadPlace();
 	};
 
-	return {
+	const api = {
 		get place() {
 			return place;
 		},
@@ -704,6 +705,19 @@ export const createKnowledge = (section: SectionContext) => {
 			clearTimeout(spaceTimer);
 		},
 	};
+	// yaa links to the section, such as a recall card's in the chat.
+	section.links.watch((path) => {
+		const link = knowledgeLink(path);
+		if (link === undefined) return;
+		if (link.kind === "facts") go({ kind: "facts" });
+		else if (link.kind === "space") api.openSpace(link.space);
+		else {
+			api.openDocument(link.document);
+			if (link.original) void api.openOriginal(link.document);
+		}
+	});
+
+	return api;
 };
 
 const toBase64 = (bytes: Uint8Array): string => {

@@ -10,6 +10,7 @@ import {
 	factFromFields,
 	filterText,
 	homePath,
+	knowledgeLink,
 	languageName,
 	lastPart,
 	leftText,
@@ -363,5 +364,25 @@ describe("activity", () => {
 		expect(leftText(20_000)).toBe("less than a minute left");
 		expect(leftText(5 * 60_000)).toBe("about 5 min left");
 		expect(leftText(90 * 60_000)).toBe("about 1.5 h left");
+	});
+});
+
+describe("knowledgeLink", () => {
+	it("reads a link to a document, its original, a space or the facts", () => {
+		expect(knowledgeLink("document/12")).toEqual({
+			kind: "document",
+			document: 12,
+			original: false,
+		});
+		expect(knowledgeLink("document/12/original")).toMatchObject({
+			original: true,
+		});
+		expect(knowledgeLink("space/space%3A1")).toEqual({
+			kind: "space",
+			space: "space:1",
+		});
+		expect(knowledgeLink("facts")).toEqual({ kind: "facts" });
+		expect(knowledgeLink("document/x")).toBeUndefined();
+		expect(knowledgeLink("run/1")).toBeUndefined();
 	});
 });

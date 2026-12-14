@@ -267,6 +267,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		keysFor: (command) => commands.keysFor(command),
 		contextMenu: (location, options) => contextMenus.on(location, options),
 		runCommand: (command) => commands.run(command),
+		openLink: (link) => links.open(link),
 		sections: {
 			activeId: () => sections.activeId,
 			show: (id) => openSection(id),
