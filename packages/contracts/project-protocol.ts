@@ -122,10 +122,10 @@ export const projectRequests = {
 		result: z.object({ worktrees: z.array(foundWorktree) }),
 	},
 	// Lists the checkout holding the folder, made outside yaa, as a worktree
-	// of its project; a listed one is given back. A leading ~ is the home
+	// of the project; a listed one is given back. A leading ~ is the home
 	// folder.
 	"worktrees.adopt": {
-		params: z.object({ path: z.string() }),
+		params: z.object({ project: z.string(), path: z.string() }),
 		result: adoptWorktreeResult,
 	},
 	"worktrees.status": {

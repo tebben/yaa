@@ -60,9 +60,14 @@ export type Worktrees = {
 	found(project: string): Promise<FoundWorktree[]>;
 	// Lists the checkout holding `path`, made outside yaa, as a worktree of
 	// its project, without running setup steps; one listed already is given
-	// back. Undefined when `path` is in no checkout of a listed project other
-	// than its main one.
-	adopt(path: string): Promise<AdoptWorktreeResult | undefined>;
+	// back. With `project`, git is asked there, on the project's machine, as
+	// `found` lists them; without, the project is the listed one whose main
+	// checkout holds `path`. Undefined when `path` is in no checkout of that
+	// project other than its main one.
+	adopt(
+		path: string,
+		project?: string,
+	): Promise<AdoptWorktreeResult | undefined>;
 	// Reads the branch checked out in the worktree again, after git's view
 	// of it changed.
 	refreshBranch(id: string): Promise<void>;
@@ -165,8 +170,8 @@ export const createWorktrees = ({
 	const selectWorktree = db.prepare(
 		`SELECT ${WORKTREE_COLUMNS} FROM worktrees WHERE id = ?`,
 	);
-	const selectProjectAt = db.prepare(
-		"SELECT id, path, name, default_branch, ssh_host FROM projects WHERE path = ?",
+	const selectProjects = db.prepare(
+		"SELECT id, path, name, default_branch, ssh_host FROM projects",
 	);
 	const selectListed = db.prepare(
 		`SELECT ${WORKTREE_COLUMNS} FROM worktrees WHERE project_id = ?`,
@@ -360,6 +365,15 @@ export const createWorktrees = ({
 		}
 		return { worktree: record(repo, entry.branch, entry.path) };
 	};
+	// The listed project whose main checkout git names for the folder.
+	const projectOf = async (path: string) => {
+		const main = await git.mainCheckout(path).catch(() => undefined);
+		if (main === undefined) return undefined;
+		return selectProjects
+			.all()
+			.map((raw) => projectRow.parse(raw))
+			.find((one) => samePath(one.path) === samePath(main));
+	};
 	// Whether the branch is where the request's head is, said when it is not.
 	const compare = async (
 		repo: ProjectRow,
@@ -543,12 +557,15 @@ export const createWorktrees = ({
 				)
 				.map(({ path, branch }) => ({ path, branch }));
 		},
-		async adopt(given) {
-			const path = expandHome(given.trim(), machineAt(given).home);
-			const main = await git.mainCheckout(path).catch(() => undefined);
-			const found = main === undefined ? undefined : selectProjectAt.get(main);
-			if (found === undefined) return undefined;
-			const repo = projectRow.parse(found);
+		async adopt(given, projectId) {
+			const listedRepo =
+				projectId === undefined ? undefined : project(projectId);
+			const path = expandHome(
+				given.trim(),
+				machineAt(listedRepo?.path ?? given).home,
+			);
+			const repo = listedRepo ?? (await projectOf(path));
+			if (repo === undefined) return undefined;
 			const entries = await git.worktrees(repo.path);
 			syncBranches(repo, entries);
 			// The innermost checkout, as one may sit in another's folder.

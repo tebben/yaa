@@ -232,9 +232,9 @@ export const createWorktrees = ({
 		}, fail);
 	};
 
-	const adopt = (path: string) => {
+	const adopt = (project: string, path: string) => {
 		const key = `worktree.adopt:${path}`;
-		client.request("worktrees.adopt", { path }).then((result) => {
+		client.request("worktrees.adopt", { project, path }).then((result) => {
 			if ("problem" in result) {
 				report(result.problem, key);
 				return;
@@ -311,11 +311,11 @@ export const createWorktrees = ({
 				palette.pick(
 					foundPick(worktrees, (path) => {
 						if (path !== undefined) {
-							adopt(path);
+							adopt(project, path);
 							return;
 						}
 						client.request("dialog.pickFolder", {}).then(({ path }) => {
-							if (path !== null) adopt(path);
+							if (path !== null) adopt(project, path);
 						}, fail);
 					}),
 				);
