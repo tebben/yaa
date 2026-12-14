@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Kbd } from "@yaa/ui";
+import SettingsColumn from "./SettingsColumn.svelte";
 
 // The keys of the settings screen, at the foot of its panel.
 let {
@@ -21,10 +22,10 @@ const shown = $derived(
 );
 </script>
 
-<div
-	class="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t border-border px-3 py-1.5 text-xs text-text-muted"
->
-	{#each shown as { keys, label } (label)}
-		<span class="flex items-center gap-1"><Kbd {keys} /> {label}</span>
-	{/each}
+<div class="shrink-0 border-t border-border text-xs text-text-muted">
+	<SettingsColumn class="flex flex-wrap gap-x-4 gap-y-1 px-3 py-1.5">
+		{#each shown as { keys, label } (label)}
+			<span class="flex items-center gap-1"><Kbd {keys} /> {label}</span>
+		{/each}
+	</SettingsColumn>
 </div>

@@ -2,6 +2,7 @@
 import Search from "@lucide/svelte/icons/search";
 import { Icon } from "@yaa/ui";
 import ScopeTray from "./ScopeTray.svelte";
+import SettingsColumn from "./SettingsColumn.svelte";
 import type { SettingsController } from "./settings.svelte.ts";
 
 // The settings panel's header: the page, or how many settings the search
@@ -28,26 +29,26 @@ const worktrees = $derived(
 );
 </script>
 
-<div
-	class="flex h-panel-header shrink-0 items-center gap-2 border-b border-border bg-panel-header pr-1.5 pl-3"
->
-	{#if searching}
-		<Icon icon={Search} class="size-3.5 shrink-0 text-text-soft" />
-		<h1 class="truncate font-medium">
-			{found === 1 ? "1 setting matches" : `${found} settings match`}
-			<span class="font-mono text-sm">{settings.query.trim()}</span>
-		</h1>
-	{:else if settings.page}
-		<Icon
-			icon={settings.iconOf(settings.page)}
-			class="size-3.5 shrink-0 text-text-soft"
-		/>
-		<h1 class="shrink-0 font-medium">{settings.page.title}</h1>
-		<p class="min-w-0 truncate text-xs text-text-muted">
-			{settings.page.description}
-		</p>
-	{/if}
-	<div class="ml-auto shrink-0">
-		<ScopeTray {settings} {projects} {worktrees} />
-	</div>
+<div class="h-panel-header shrink-0 border-b border-border bg-panel-header">
+	<SettingsColumn class="flex h-full items-center gap-2 pr-1.5 pl-3">
+		{#if searching}
+			<Icon icon={Search} class="size-3.5 shrink-0 text-text-soft" />
+			<h1 class="truncate font-medium">
+				{found === 1 ? "1 setting matches" : `${found} settings match`}
+				<span class="font-mono text-sm">{settings.query.trim()}</span>
+			</h1>
+		{:else if settings.page}
+			<Icon
+				icon={settings.iconOf(settings.page)}
+				class="size-3.5 shrink-0 text-text-soft"
+			/>
+			<h1 class="shrink-0 font-medium">{settings.page.title}</h1>
+			<p class="min-w-0 truncate text-xs text-text-muted">
+				{settings.page.description}
+			</p>
+		{/if}
+		<div class="ml-auto shrink-0">
+			<ScopeTray {settings} {projects} {worktrees} />
+		</div>
+	</SettingsColumn>
 </div>
