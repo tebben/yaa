@@ -5,13 +5,15 @@ import type { Snippet } from "svelte";
 // A submit button needs no onclick: its form handles the submit. A `primary`
 // button is the one action a view is for, in the accent colour. A `ghost`
 // button is only its text until hovered, for one among many, such as a
-// picker in a toolbar. `title` says on hover what the text does not.
+// picker in a toolbar. `title` says on hover what the text does not. A
+// `small` one sits in a row or a card, beside the text it acts on.
 let {
 	children,
 	onclick,
 	type = "button",
 	disabled = false,
 	variant = "default",
+	size = "normal",
 	title,
 }: {
 	children: Snippet;
@@ -19,6 +21,7 @@ let {
 	type?: "button" | "submit";
 	disabled?: boolean;
 	variant?: "default" | "primary" | "ghost";
+	size?: "normal" | "small";
 	title?: string | undefined;
 } = $props();
 
@@ -34,7 +37,8 @@ const looks = {
 
 <Button.Root
 	class={[
-		"inline-flex h-control items-center justify-center gap-1.5 rounded-control border text-sm outline-focus focus-visible:outline-1 disabled:text-text-muted",
+		"inline-flex items-center justify-center gap-1.5 rounded-control border outline-focus focus-visible:outline-1 disabled:text-text-muted",
+		size === "small" ? "h-row text-xs" : "h-control text-sm",
 		looks[variant],
 	]}
 	{type}

@@ -61,7 +61,7 @@ export const openPdf = async (bytes: Uint8Array): Promise<PdfFile> => {
 				transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
 			}).promise;
 			text.replaceChildren();
-			text.style.setProperty("--scale-factor", String(scale));
+			text.style.setProperty("--total-scale-factor", String(scale));
 			await new library.TextLayer({
 				textContentSource: proxy.streamTextContent(),
 				container: text,
@@ -72,6 +72,6 @@ export const openPdf = async (bytes: Uint8Array): Promise<PdfFile> => {
 			const content = await (await pdf.getPage(page)).getTextContent();
 			return pageText(content.items);
 		},
-		close: () => void pdf.destroy(),
+		close: () => void pdf.loadingTask.destroy(),
 	};
 };

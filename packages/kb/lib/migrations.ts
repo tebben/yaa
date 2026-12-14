@@ -232,7 +232,10 @@ export const migrations: Migrations = [
 	`ALTER TABLE spaces DROP COLUMN vocabulary;`,
 	// The model each processing step ran. A folder's files no extractor
 	// reads. The items of a source the user deleted, which its syncs skip.
+	// Who wrote a document's summary: enrichment, or the user, whose summary
+	// enrichment keeps.
 	`ALTER TABLE history ADD COLUMN model TEXT;
+	ALTER TABLE documents ADD COLUMN summary_by TEXT NOT NULL DEFAULT 'enrich';
 	ALTER TABLE sources ADD COLUMN skipped TEXT NOT NULL DEFAULT '[]';
 	CREATE TABLE source_deleted (
 		source INTEGER NOT NULL REFERENCES sources (id) ON DELETE CASCADE,

@@ -3,6 +3,7 @@ import {
 	type AppliesTo,
 	type DocumentFilter,
 	type DocumentKind,
+	type DocumentStatus,
 	FACT_MAX_LENGTH,
 	type Fact,
 	type FactInput,
@@ -13,11 +14,14 @@ import {
 	type KbSource,
 	type Marked,
 	type ModelState,
-	type Passage,
 	type SourceFilter,
 	type Space,
 	type TagOrigin,
 } from "@yaa/contracts/kb";
+
+const INLINE_MARKUP = /\*\*|__|`/g;
+
+const languages = new Intl.DisplayNames(["en"], { type: "language" });
 
 export type Segment = { text: string; marked: boolean };
 
@@ -69,36 +73,6 @@ export const shortTime = (at: number, now: number): string => {
 		: shortDate(at, now);
 };
 
-export const pageLabel = (from: number | null, to: number | null): string =>
-	from === null
-		? ""
-		: to === null || to === from
-			? `Page ${from}`
-			: `Pages ${from}–${to}`;
-
-export const byteSize = (bytes: number): string =>
-	bytes < 1024
-		? `${bytes} B`
-		: bytes < 1024 * 1024
-			? `${Math.round(bytes / 1024)} KB`
-			: bytes < 1024 * 1024 * 1024
-				? `${(bytes / 1024 / 1024).toFixed(1)} MB`
-				: `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
-
-export const count = (n: number, one: string, many: string) =>
-	`${n.toLocaleString("en")} ${n === 1 ? one : many}`;
-
-// A date field's text as a time: yyyy-mm-dd, or empty for none; undefined
-// when it is neither.
-export const parseDay = (text: string): number | null | undefined => {
-	const trimmed = text.trim();
-	if (trimmed === "") return null;
-	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-	if (match === null) return undefined;
-	const at = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-	return Number.isNaN(at) ? undefined : at;
-};
-
 export const dayText = (at: number | null): string =>
 	at === null ? "" : new Date(at).toISOString().slice(0, 10);
 
@@ -119,37 +93,6 @@ export const appliesText = (
 ): string => {
 	const parts = [...projects.map(projectName), ...paths, ...keywords];
 	return parts.length === 0 ? "all chats in its space" : parts.join(", ");
-};
-
-// The facts grouped by space, in the order the spaces are listed.
-export const bySpace = (
-	facts: readonly Fact[],
-	spaces: readonly string[],
-): { space: string; facts: Fact[] }[] =>
-	spaces
-		.map((space) => ({
-			space,
-			facts: facts.filter((fact) => fact.space === space),
-		}))
-		.filter((group) => group.facts.length > 0);
-
-// A line of words typed in a field, as a list: split at commas.
-export const splitList = (text: string): string[] =>
-	text
-		.split(",")
-		.map((part) => part.trim())
-		.filter((part) => part !== "");
-
-// A fact editor's fields as typed.
-export type FactFields = {
-	space: string;
-	title: string;
-	body: string;
-	tags: string;
-	projects: readonly string[];
-	paths: string;
-	keywords: string;
-	reviewAt: string;
 };
 
 export const factFields = (
@@ -203,32 +146,6 @@ export const lastPart = (path: string): string =>
 		.replace(/[/\\]+$/, "")
 		.split(/[/\\]/)
 		.at(-1) ?? path;
-
-// When a source last read: the time today, else the day.
-export const sourceNote = (
-	source: Pick<KbSource, "syncedAt">,
-	now: number,
-): string =>
-	source.syncedAt === null
-		? "not read yet"
-		: `last read ${shortTime(source.syncedAt, now)}`;
-
-// What a plugin may do in a space, to follow "may" or "asks to".
-export const accessText = (rights: KbRights, space: string): string =>
-	rights === "write" ? `read and add to ${space}` : `read ${space}`;
-
-// Where a document came from, in a word: the file's name, the issue or
-// change request by its number, or "pasted".
-export const originName = (
-	document: Pick<KbDocument, "kind" | "sourceUri">,
-): string =>
-	document.sourceUri === null
-		? "pasted"
-		: document.kind === "issue" || document.kind === "request"
-			? `${kindName(document.kind)} ${lastPart(document.sourceUri)}`
-			: lastPart(document.sourceUri);
-
-const INLINE_MARKUP = /\*\*|__|`/g;
 
 // A marked Markdown text without its inline markup (bold and code marks), as
 // a result's body reads, its marks moved to match.
@@ -317,11 +234,11 @@ export const engineOptions = (
 
 // How long a space keeps documents added by hand.
 export const EXPIRY_OPTIONS = [
-	{ value: "never", label: "Keep them" },
-	{ value: "7", label: "Forget after a week" },
-	{ value: "30", label: "Forget after 30 days" },
-	{ value: "90", label: "Forget after 90 days" },
-	{ value: "365", label: "Forget after a year" },
+	{ value: "never", label: "Never" },
+	{ value: "7", label: "A week" },
+	{ value: "30", label: "30 days" },
+	{ value: "90", label: "90 days" },
+	{ value: "365", label: "A year" },
 ] as const;
 
 export const expiryValue = (days: number | null): string =>
@@ -330,32 +247,11 @@ export const expiryValue = (days: number | null): string =>
 export const expiryDays = (value: string): number | null =>
 	value === "never" ? null : Number(value);
 
-// Where a passage ranked: by keyword, by meaning, fused and reranked.
-export const scoreText = ({ ranks, score, relevance }: Passage): string =>
-	[
-		`keyword ${ranks.keyword === null ? "–" : `#${ranks.keyword}`}`,
-		`vector ${ranks.vector === null ? "–" : `#${ranks.vector}`}`,
-		`fused ${score.toFixed(4)}`,
-		...(relevance === null ? [] : [`rerank ${relevance.toFixed(2)}`]),
-	].join(" · ");
-
-export const modelCopy = (purpose: ModelState["purpose"]) =>
-	MODEL_COPY[purpose];
-
-const languages = new Intl.DisplayNames(["en"], { type: "language" });
-
 // A language's ISO 639-1 code by its English name.
 export const languageName = (code: string): string =>
 	languages.of(code) ?? code;
 
 // A pipeline stage as people read it.
-
-export const stageName = (stage: string): string =>
-	stage === "ocr" ? "OCR" : `${stage.charAt(0).toUpperCase()}${stage.slice(1)}`;
-
-// The pipeline's stages in order, as @yaa/kb runs them
-// (docs/spec/16-knowledge-base.md, Pipeline).
-export const STAGES = ["extract", "ocr", "enrich", "chunk", "embed"] as const;
 
 // What each stage does, as Activity names it.
 const STAGE_WORDS: Readonly<Record<string, string>> = {
@@ -396,48 +292,30 @@ const KIND_NAMES: Record<DocumentKind, string> = {
 
 export const kindName = (kind: DocumentKind): string => KIND_NAMES[kind];
 
-// How far back a filter looks by the document's date.
-export const SINCE = ["any", "month", "year"] as const;
-export type Since = (typeof SINCE)[number];
-
-export const sinceName = (since: Since): string =>
-	({ any: "Any date", month: "Past 30 days", year: "Past year" })[since];
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-// What the user picked to narrow documents: values of each kind of filter,
-// and how far back to look.
+// What the user picked to narrow documents, by the table's filter chips.
 export type Selection = {
 	kinds: DocumentKind[];
-	languages: string[];
 	tags: string[];
 	sources: number[];
-	since: Since;
+	statuses: DocumentStatus[];
 };
 
 export const NO_SELECTION: Selection = {
 	kinds: [],
-	languages: [],
 	tags: [],
 	sources: [],
-	since: "any",
+	statuses: [],
 };
 
 // The filter a selection asks for, leaving out what it does not narrow;
 // its lists are copies, so they can be sent.
-export const selectionFilter = (
-	selection: Selection,
-	now: number,
-): DocumentFilter => ({
+export const selectionFilter = (selection: Selection): DocumentFilter => ({
 	...(selection.kinds.length > 0 ? { kinds: [...selection.kinds] } : {}),
-	...(selection.languages.length > 0
-		? { languages: [...selection.languages] }
-		: {}),
 	...(selection.tags.length > 0 ? { tags: [...selection.tags] } : {}),
 	...(selection.sources.length > 0 ? { sources: [...selection.sources] } : {}),
-	...(selection.since === "any"
-		? {}
-		: { from: now - (selection.since === "month" ? 30 : 365) * DAY_MS }),
+	...(selection.statuses.length > 0
+		? { statuses: [...selection.statuses] }
+		: {}),
 });
 
 // A list with the value added, or taken out when it was there.
@@ -445,91 +323,6 @@ export const toggled = <T>(list: readonly T[], value: T): T[] =>
 	list.includes(value)
 		? list.filter((item) => item !== value)
 		: [...list, value];
-
-// The page being read: that of the last page mark at or above the reading
-// line, each mark's top measured from the top of the view; the first page
-// when none is.
-export const pageAt = (
-	marks: readonly { page: number; top: number }[],
-	line: number,
-): number => {
-	let page = marks[0]?.page ?? 1;
-	for (const mark of marks) {
-		if (mark.top <= line) page = mark.page;
-	}
-	return page;
-};
-
-// What the header of an open document says about it: its space, kind,
-// pages and size.
-export const documentDescription = (
-	document: KbDocument,
-	spaceName: (id: string) => string,
-): string =>
-	[
-		spaceName(document.space),
-		document.kind.toUpperCase(),
-		document.pages === null ? "" : count(document.pages, "page", "pages"),
-		byteSize(document.bytes),
-	]
-		.filter((part) => part !== "")
-		.join(" · ");
-
-// Which spaces agents never read, as the drawer's foot says it; empty when
-// all allow agents.
-export const localNote = (spaces: readonly Space[]): string => {
-	const local = spaces
-		.filter((space) => space.privacy === "local")
-		.map((space) => space.name);
-	if (local.length === 0) return "";
-	const names =
-		local.length === 1
-			? local[0]
-			: `${local.slice(0, -1).join(", ")} and ${local.at(-1)}`;
-	return `Only you read ${names}. No agent, bot or app does.`;
-};
-
-// What a reader's switch on a space's page says it does.
-export const readerNote = (reader: GrantableReader): string =>
-	({
-		project: "read, and suggest facts to your Inbox",
-		bot: "answers with what it reads",
-		client: "any MCP client outside yaa, started with yaa-kb mcp",
-	})[reader.kind];
-
-// A reader as the space's settings list it.
-export const readerName = (reader: Pick<GrantableReader, "kind" | "name">) =>
-	({
-		project: `Agents in ${reader.name}`,
-		bot: `Bot: ${reader.name}`,
-		client: "yaa-kb apps",
-	})[reader.kind];
-
-// Who reads a space, in a few words for its header: the user, then the
-// readers granted it, a project's own agents first.
-export const readersText = (
-	space: Pick<Space, "kind" | "name" | "privacy">,
-	readers: readonly GrantableReader[],
-): string => {
-	if (space.privacy === "local") return "Only you";
-	const granted = readers.filter((reader) => reader.granted);
-	const projects =
-		granted.filter((reader) => reader.kind === "project").length +
-		(space.kind === "project" ? 1 : 0);
-	const bots = granted.filter((reader) => reader.kind === "bot").length;
-	return [
-		"You",
-		...(space.kind === "project" && projects === 1
-			? [`${space.name}'s agents`]
-			: projects > 0
-				? [`${projects} ${projects === 1 ? "project's" : "projects'"} agents`]
-				: []),
-		...(bots > 0 ? [`${bots} ${bots === 1 ? "bot" : "bots"}`] : []),
-		...(granted.some((reader) => reader.kind === "client")
-			? ["yaa-kb apps"]
-			: []),
-	].join(" · ");
-};
 
 // The ids from one to the other in the list's order, both included; just
 // the last when the first is not in the list.
@@ -559,27 +352,6 @@ export const sinceDaysValue = (days: number | null): string =>
 export const sinceDaysOf = (value: string): number | null =>
 	value === "all" ? null : Number(value);
 
-// What a source of issues or change requests reads, in a few words, such as
-// "merged and open · last 90 days · with comments".
-export const filterText = (
-	filter: SourceFilter,
-	kind: KbSource["kind"],
-): string => {
-	if (kind !== "issues" && kind !== "requests") return "everything";
-	const states =
-		filter.states.length === 0
-			? "all"
-			: filter.states.length === 1
-				? (filter.states[0] ?? "")
-				: `${filter.states.slice(0, -1).join(", ")} and ${filter.states.at(-1)}`;
-	return [
-		states,
-		filter.sinceDays === null ? "any date" : `last ${filter.sinceDays} days`,
-		filter.comments ? "with comments" : "without comments",
-		...(kind === "issues" && filter.labelsAsTags ? ["labels as tags"] : []),
-	].join(" · ");
-};
-
 // The first filter the follow sheet offers: open and merged change
 // requests, or open issues, of the last 90 days, with their comments.
 export const startFilter = (kind: KbSource["kind"]): SourceFilter => ({
@@ -606,74 +378,324 @@ export const tagOriginName = (origin: TagOrigin): string =>
 		earlier: "before",
 	})[origin];
 
-// A space's tabs, in the order 1 to 4 pick them.
-export const SPACE_TABS = [
-	"overview",
-	"documents",
-	"sources",
-	"settings",
-] as const;
-export type SpaceTab = (typeof SPACE_TABS)[number];
+// What a space's list shows: all its documents, those of one source, its
+// uploads, or its facts.
+export type SpaceView =
+	| { kind: "all" }
+	| { kind: "source"; source: number }
+	| { kind: "uploads" }
+	| { kind: "facts" };
 
-// Where the Knowledge section is: a drawer entry, a space on a tab, or a
-// document.
+// The document open beside a list: on its Details tab or not, in reading
+// mode or not, at a page to go to, as a passage cites it.
+export type Shown = {
+	document: number;
+	details: boolean;
+	reading: boolean;
+	page: number | null;
+};
+
+// Where the Knowledge section is (docs/spec/16-knowledge-base.md, Knowledge
+// section): a search of every space, a drawer entry, a space's list with
+// what it shows beside it, or a space's settings.
 export type Place =
-	| { kind: "search" }
-	| { kind: "facts" }
+	| { kind: "search"; query: string; shown: Shown | null }
 	| { kind: "inbox" }
 	| { kind: "activity" }
 	| { kind: "models" }
-	| { kind: "space"; space: string; tab: SpaceTab }
-	| { kind: "document"; document: number };
+	| {
+			kind: "space";
+			space: string;
+			view: SpaceView;
+			query: string;
+			shown: Shown | null;
+			// The fact open beside a space's facts.
+			fact: number | "new" | null;
+	  }
+	| { kind: "settings"; space: string };
+
+export const spacePlace = (
+	space: string,
+	view: SpaceView = { kind: "all" },
+): Extract<Place, { kind: "space" }> => ({
+	kind: "space",
+	space,
+	view,
+	query: "",
+	shown: null,
+	fact: null,
+});
+
+export const shown = (document: number, page: number | null = null): Shown => ({
+	document,
+	details: false,
+	reading: false,
+	page,
+});
+
+const viewPath = (view: SpaceView): string =>
+	view.kind === "all"
+		? ""
+		: view.kind === "source"
+			? `/source/${view.source}`
+			: `/${view.kind}`;
+
+const shownPath = (open: Shown | null): string =>
+	open === null
+		? ""
+		: `/document/${open.document}${open.page === null ? "" : `/page/${open.page}`}${open.details ? "/details" : ""}${open.reading ? "/reading" : ""}`;
+
+const queryPath = (query: string): string =>
+	query === "" ? "" : `/search/${encodeURIComponent(query)}`;
 
 // The path of a place, as yaa links to the section and navigation history
 // name it (docs/spec/16-knowledge-base.md, Links).
 export const placePath = (place: Place): string => {
 	switch (place.kind) {
+		case "search":
+			return `search${place.query === "" ? "" : `/${encodeURIComponent(place.query)}`}${shownPath(place.shown)}`;
 		case "space":
-			return `space/${encodeURIComponent(place.space)}/${place.tab}`;
-		case "document":
-			return `document/${place.document}`;
+			return `space/${encodeURIComponent(place.space)}${viewPath(place.view)}${
+				place.view.kind === "facts" && place.fact !== null
+					? `/${place.fact}`
+					: ""
+			}${queryPath(place.query)}${shownPath(place.shown)}`;
+		case "settings":
+			return `space/${encodeURIComponent(place.space)}/settings`;
 		default:
 			return place.kind;
 	}
 };
 
 // What a path to the Knowledge section shows (docs/spec/16-knowledge-base.md,
-// Links): a place, a document with its original when the path ends in
-// `original`, or a search of every space for the query it names.
+// Links): a place, or a document by its id alone, which opens in its space,
+// at a page, or with its original in the system's app.
 export type KnowledgeLink =
 	| { kind: "place"; place: Place }
-	| { kind: "original"; document: number }
-	| { kind: "query"; query: string };
+	| { kind: "document"; document: number; page: number | null }
+	| { kind: "original"; document: number };
 
-const isSpaceTab = (text: string | undefined): text is SpaceTab =>
-	SPACE_TABS.some((tab) => tab === text);
+const whole = (text: string | undefined): number | undefined => {
+	const n = Number(text);
+	return text !== undefined && text !== "" && Number.isInteger(n) && n >= 0
+		? n
+		: undefined;
+};
+
+// Reads `[search/<query>]` then `[document/<id>[/page/<n>][/details][/reading]]`
+// from the parts; undefined when something else is left.
+const readRest = (
+	parts: readonly string[],
+): { query: string; shown: Shown | null } | undefined => {
+	let at = 0;
+	let query = "";
+	if (parts[at] === "search") {
+		query = decodeURIComponent(parts[at + 1] ?? "");
+		at += 2;
+	}
+	if (at >= parts.length) return { query, shown: null };
+	if (parts[at] !== "document") return undefined;
+	const document = whole(parts[at + 1]);
+	if (document === undefined) return undefined;
+	at += 2;
+	let page: number | null = null;
+	if (parts[at] === "page") {
+		page = whole(parts[at + 1]) ?? null;
+		at += 2;
+	}
+	const details = parts[at] === "details";
+	if (details) at += 1;
+	const reading = parts[at] === "reading";
+	if (reading) at += 1;
+	if (at !== parts.length) return undefined;
+	return { query, shown: { document, details, reading, page } };
+};
+
+const readSpace = (space: string, parts: string[]): Place | undefined => {
+	const [first, second] = parts;
+	if (first === "settings" && second === undefined)
+		return { kind: "settings", space };
+	let view: SpaceView = { kind: "all" };
+	let rest = parts;
+	let fact: number | "new" | null = null;
+	if (first === "source") {
+		const source = whole(second);
+		if (source === undefined) return undefined;
+		view = { kind: "source", source };
+		rest = parts.slice(2);
+	} else if (first === "uploads") {
+		view = { kind: "uploads" };
+		rest = parts.slice(1);
+	} else if (first === "facts") {
+		view = { kind: "facts" };
+		rest = parts.slice(1);
+		const id = second === "new" ? "new" : whole(second);
+		if (id !== undefined) {
+			fact = id;
+			rest = parts.slice(2);
+		}
+	}
+	const found = readRest(rest);
+	return found === undefined
+		? undefined
+		: { kind: "space", space, view, fact, ...found };
+};
 
 export const knowledgeLink = (path: string): KnowledgeLink | undefined => {
-	const [kind, id, extra] = path.split("/");
-	if (id === undefined || id === "") {
-		return kind === "search" ||
-			kind === "facts" ||
-			kind === "inbox" ||
-			kind === "activity" ||
-			kind === "models"
-			? { kind: "place", place: { kind } }
-			: undefined;
+	const [kind = "", ...parts] = path.split("/");
+	if (kind === "inbox" || kind === "activity" || kind === "models") {
+		return parts.length === 0 ? { kind: "place", place: { kind } } : undefined;
+	}
+	if (kind === "search") {
+		// search[/<query>][/document/…]
+		const found = readRest(
+			parts[0] === undefined || parts[0] === "document"
+				? parts
+				: ["search", ...parts],
+		);
+		return found === undefined
+			? undefined
+			: { kind: "place", place: { kind: "search", ...found } };
 	}
 	if (kind === "space") {
-		const tab = extra === undefined ? "overview" : extra;
-		if (!isSpaceTab(tab)) return undefined;
-		return {
-			kind: "place",
-			place: { kind: "space", space: decodeURIComponent(id), tab },
-		};
+		const [id, ...rest] = parts;
+		if (id === undefined || id === "") return undefined;
+		const place = readSpace(decodeURIComponent(id), rest);
+		return place === undefined ? undefined : { kind: "place", place };
 	}
-	if (kind === "search")
-		return { kind: "query", query: decodeURIComponent(id) };
-	const document = Number(id);
-	if (kind !== "document" || !Number.isInteger(document)) return undefined;
-	return extra === "original"
-		? { kind: "original", document }
-		: { kind: "place", place: { kind: "document", document } };
+	if (kind === "document") {
+		const document = whole(parts[0]);
+		if (document === undefined) return undefined;
+		if (parts.length === 1) return { kind: "document", document, page: null };
+		if (parts[1] === "original" && parts.length === 2)
+			return { kind: "original", document };
+		const page = whole(parts[2]);
+		return parts[1] === "page" && page !== undefined && parts.length === 3
+			? { kind: "document", document, page }
+			: undefined;
+	}
+	return undefined;
+};
+
+// A source as the drawer and its bar name it: a folder by its path, home
+// as ~, anything else by its name, "Pull requests · tebben/yaa".
+export const sourceLabel = (source: Pick<KbSource, "kind" | "ref" | "name">) =>
+	source.kind === "folder"
+		? homePath(source.ref)
+		: source.name.replace(" of ", " · ");
+
+// What a source reads, as its bar says it: "Filter: open, merged · last 90
+// days", or a folder's "Folder · sync".
+export const sourceReads = (
+	source: Pick<KbSource, "kind" | "mode" | "filter">,
+) => {
+	if (source.kind === "folder")
+		return `Folder · ${source.mode === "watch" ? "sync" : "one-time import"}`;
+	if (source.kind !== "issues" && source.kind !== "requests")
+		return source.mode === "watch" ? "Kept in sync" : "One-time import";
+	const states =
+		source.filter.states.length === 0 ? "all" : source.filter.states.join(", ");
+	return `Filter: ${states} · ${
+		source.filter.sinceDays === null
+			? "any date"
+			: `last ${source.filter.sinceDays} days`
+	}`;
+};
+
+// Where a document came from, as the table's Source column says it: a
+// folder by its name and the subfolder the file is in, "handbooks/ci"; a
+// source of items by what it gives, "Pull requests"; else Uploads.
+export const sourceCell = (
+	document: Pick<KbDocument, "sourceUri">,
+	source: Pick<KbSource, "kind" | "ref" | "name"> | undefined,
+): string => {
+	if (source === undefined) return "Uploads";
+	if (source.kind !== "folder")
+		return source.name.split(" of ")[0] ?? source.name;
+	const root = source.ref.replace(/[/\\]+$/, "");
+	const uri = document.sourceUri ?? "";
+	const folder = uri.startsWith(root)
+		? uri.slice(root.length).split(/[/\\]/).slice(1, -1)
+		: [];
+	return [lastPart(root), ...folder].join("/");
+};
+
+export const byteSize = (bytes: number): string =>
+	bytes < 1024
+		? `${bytes} B`
+		: bytes < 1024 * 1024
+			? `${Math.round(bytes / 1024)} KB`
+			: bytes < 1024 * 1024 * 1024
+				? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+				: `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+
+export const count = (n: number, one: string, many: string) =>
+	`${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+
+// A date field's text as a time: yyyy-mm-dd, or empty for none; undefined
+// when it is neither.
+export const parseDay = (text: string): number | null | undefined => {
+	const trimmed = text.trim();
+	if (trimmed === "") return null;
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (match === null) return undefined;
+	const at = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+	return Number.isNaN(at) ? undefined : at;
+};
+
+// A line of words typed in a field, as a list: split at commas.
+export const splitList = (text: string): string[] =>
+	text
+		.split(",")
+		.map((part) => part.trim())
+		.filter((part) => part !== "");
+
+// A fact editor's fields as typed.
+export type FactFields = {
+	space: string;
+	title: string;
+	body: string;
+	tags: string;
+	projects: readonly string[];
+	paths: string;
+	keywords: string;
+	reviewAt: string;
+};
+
+// What a plugin may do in a space, to follow "may" or "asks to".
+export const accessText = (rights: KbRights, space: string): string =>
+	rights === "write" ? `read and add to ${space}` : `read ${space}`;
+
+export const modelCopy = (purpose: ModelState["purpose"]) =>
+	MODEL_COPY[purpose];
+
+// The pipeline's stages in order, as @yaa/kb runs them
+// (docs/spec/16-knowledge-base.md, Pipeline).
+export const STAGES = ["extract", "ocr", "enrich", "chunk", "embed"] as const;
+
+// Who may read a space, as its header's Access chip says it: Private, or
+// the agents of its project and the projects granted it, its bots and other
+// apps: "yaa, notes-api agents".
+export const accessLabel = (
+	space: Pick<Space, "kind" | "name" | "privacy">,
+	readers: readonly GrantableReader[],
+): string => {
+	if (space.privacy === "local") return "Private";
+	const granted = readers.filter((reader) => reader.granted);
+	const projects = [
+		...(space.kind === "project" ? [space.name] : []),
+		...granted
+			.filter((reader) => reader.kind === "project")
+			.map((reader) => reader.name),
+	];
+	const parts = [
+		...(projects.length > 0 ? [`${projects.join(", ")} agents`] : []),
+		...granted
+			.filter((reader) => reader.kind === "bot")
+			.map((reader) => `${reader.name} bot`),
+		...(granted.some((reader) => reader.kind === "client")
+			? ["other apps"]
+			: []),
+	];
+	return parts.length === 0 ? "Only you" : parts.join(", ");
 };

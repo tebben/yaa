@@ -554,7 +554,7 @@ describe("openKnowledgeBase", () => {
 		kb.close();
 	});
 
-	it("names a file by its first heading and dates it by its name, but keeps what the user set", async () => {
+	it("names a file by its first heading and dates it by its name, but keeps what the user set, the summary until handed back", async () => {
 		const kb = open();
 		const file = join(dir, "minutes-2026-03-15.txt");
 		writeFileSync(
@@ -568,13 +568,26 @@ describe("openKnowledgeBase", () => {
 			date: Date.UTC(2026, 2, 15),
 		});
 
-		kb.updateDocument({ id: id ?? 0, title: "Minutes", date: 0 });
+		kb.updateDocument({
+			id: id ?? 0,
+			title: "Minutes",
+			date: 0,
+			summary: "The budget.",
+		});
 		kb.retryDocuments({ ids: [id ?? 0] });
 		await kb.idle();
 		expect(kb.document(id ?? 0).document).toMatchObject({
 			title: "Minutes",
 			date: 0,
+			summary: "The budget.",
 		});
+
+		kb.updateDocument({ id: id ?? 0, summary: null });
+		kb.retryDocuments({ ids: [id ?? 0] });
+		await kb.idle();
+		expect(kb.document(id ?? 0).document.summary).toBe(
+			"The board agreed on the budget for next year.",
+		);
 	});
 
 	it("puts matching facts first, keeps proposed ones out until accepted, and pins them to projects", async () => {

@@ -6,7 +6,8 @@
 	"exports": {
 		"./ui": "./ui.ts",
 		"./format": "./format.ts",
-		"./plugin.json": "./plugin.json"
+		"./plugin.json": "./plugin.json",
+		"./table": "./table.ts"
 	},
 	"scripts": {
 		"build": "yaa-plugin-build .",

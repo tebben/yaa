@@ -8,6 +8,7 @@ import type {
 	FacetValue,
 	Fact,
 	FactInput,
+	FolderScan,
 	GrantableReader,
 	KbContributions,
 	KbDocument,
@@ -15,7 +16,6 @@ import type {
 	KbSource,
 	ModelState,
 	NewSpace,
-	SearchResult,
 	SourceFilter,
 	SourcePreview,
 	Space,
@@ -28,17 +28,12 @@ import {
 	knowledgeLink,
 	type Place,
 	placePath,
-	type SpaceTab,
+	type Shown,
+	type SpaceView,
+	shown,
+	spacePlace,
 } from "../format.ts";
-import { createDocumentSelection } from "./document-selection.svelte.ts";
-import { createFilters } from "./filters.svelte.ts";
-
-const SEARCH_DELAY_MS = 120;
-// How many of a space's documents are read at a time, as the list scrolls.
-const DOCUMENT_PAGE = 200;
-// The most a space's list reads again when it changes; scrolling on reads
-// the rest.
-const DOCUMENT_RELOAD = 1000;
+import { createLibrary } from "./library.svelte.ts";
 
 const NO_ACTIVITY: Activity = {
 	stages: {},
@@ -47,13 +42,14 @@ const NO_ACTIVITY: Activity = {
 	paused: false,
 	leftMs: null,
 };
-
 const NO_FACETS: Facets = { kinds: [], languages: [], tags: [], sources: [] };
 const NO_CONTRIBUTIONS: KbContributions = {
 	extractors: [],
 	ocrEngines: [],
 	sources: [],
 };
+// How many failed documents a space's home lists.
+const FAILED_SHOWN = 3;
 
 // A source a space can follow besides a folder, as core offers it.
 export type SourceOption = {
@@ -62,46 +58,34 @@ export type SourceOption = {
 	name: string;
 };
 
+// How a step of navigation is recorded: as a new history entry, in place of
+// the current one, or not at all, as when history itself goes back.
+type Record = "push" | "replace" | "none";
+
 // The Knowledge section's state (docs/spec/16-knowledge-base.md, Knowledge
-// section): what the drawer lists, the open place and what it shows. It
-// reads again what `kb.changed` says changed.
+// section): what the drawer lists, the place it shows and what that place
+// holds: a space's table and its home, the open document. It reads again
+// what `kb.changed` says changed.
 export const createKnowledge = (section: SectionContext) => {
 	const { kb } = section;
-	let place = $state<Place>({ kind: "search" });
-	let spaces = $state<Space[]>([]);
-	let sources = $state<KbSource[]>([]);
-	let facts = $state<Fact[]>([]);
-	let activity = $state<Activity>(NO_ACTIVITY);
-	let models = $state<ModelState[]>([]);
-	let query = $state("");
-	let scope = $state<string | undefined>(undefined);
-	let result = $state<SearchResult | undefined>(undefined);
-	let selected = $state(0);
-	let documents = $state<KbDocument[]>([]);
-	let total = $state(0);
-	let readers = $state<GrantableReader[]>([]);
-	let pluginGrants = $state<{ plugin: string; rights: KbRights }[]>([]);
-	let access = $state<AccessRequest[]>([]);
-	let contributions = $state<KbContributions>(NO_CONTRIBUTIONS);
-	let open = $state<DocumentContent | undefined>(undefined);
+	let place = $state<Place>({ kind: "search", query: "", shown: null });
+	let spaces = $state.raw<Space[]>([]);
+	let sources = $state.raw<KbSource[]>([]);
+	let facts = $state.raw<Fact[]>([]);
+	let activity = $state.raw<Activity>(NO_ACTIVITY);
+	let models = $state.raw<ModelState[]>([]);
+	let readers = $state.raw<GrantableReader[]>([]);
+	let pluginGrants = $state.raw<{ plugin: string; rights: KbRights }[]>([]);
+	let access = $state.raw<AccessRequest[]>([]);
+	let contributions = $state.raw<KbContributions>(NO_CONTRIBUTIONS);
+	let projects = $state.raw<readonly Project[]>([]);
+	let facets = $state.raw<Facets>(NO_FACETS);
+	let suggestions = $state.raw<FacetValue[]>([]);
+	let failed = $state.raw<KbDocument[]>([]);
+	let open = $state.raw<DocumentContent | undefined>(undefined);
 	let problem = $state<string | undefined>(undefined);
-	// The fact open in the facts view: one of them, a new one, or none.
-	let editing = $state<number | "new" | undefined>(undefined);
-	let projects = $state<readonly Project[]>([]);
-	let facets = $state<Facets>(NO_FACETS);
-	let suggestions = $state<FacetValue[]>([]);
-	// Whether each passage says where it ranked.
-	let showRanks = $state(false);
-	// The search inside the open space, and what it found.
-	let spaceQuery = $state("");
-	let spaceResult = $state<SearchResult | undefined>(undefined);
-	// The document a space's list previews, and what it holds.
-	let focused = $state<number | undefined>(undefined);
-	let preview = $state<DocumentContent | undefined>(undefined);
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	let spaceTimer: ReturnType<typeof setTimeout> | undefined;
-	let searched = 0;
-	let spaceSearched = 0;
+	// The spaces whose sources the drawer shows.
+	let expanded = $state.raw<ReadonlySet<string>>(new Set());
 
 	const attempt = async (work: () => Promise<unknown>) => {
 		try {
@@ -111,6 +95,7 @@ export const createKnowledge = (section: SectionContext) => {
 			problem = errorMessage(error);
 		}
 	};
+	const library = createLibrary(kb, attempt);
 
 	const loadSpaces = () =>
 		attempt(async () => {
@@ -139,113 +124,51 @@ export const createKnowledge = (section: SectionContext) => {
 		attempt(async () => {
 			access = (await kb.request("kb.access.requests", {})).requests;
 		});
-	const loadPlace = () =>
+	// What a space's home and filter chips show: who may read it, its tags
+	// and kinds, the model's suggested tags and its failed documents.
+	const loadSpace = () =>
 		attempt(async () => {
-			if (place.kind === "space") {
-				const space = place.space;
-				const [listed, granted, offered, found, suggested] = await Promise.all([
-					kb.request("kb.documents", {
-						space,
-						...spaceFilters.filter(),
-						// What was shown stays shown when the list is read again.
-						limit: Math.min(
-							DOCUMENT_RELOAD,
-							Math.max(DOCUMENT_PAGE, documents.length),
-						),
-					}),
-					kb.request("kb.grants", { space }),
-					kb.request("kb.readers", { space }),
-					kb.request("kb.facets", { spaces: [space] }),
-					kb.request("kb.suggestions", { space }),
-				]);
-				documents = listed.documents;
-				total = listed.total;
-				readers = offered.readers;
-				pluginGrants = granted.plugins;
-				facets = found;
-				suggestions = suggested.tags;
-			} else if (place.kind === "search") {
+			const space =
+				place.kind === "space" || place.kind === "settings"
+					? place.space
+					: undefined;
+			if (space === undefined) {
 				facets = await kb.request("kb.facets", {
-					spaces: scope === undefined ? spaces.map((s) => s.id) : [scope],
+					spaces: spaces.map((s) => s.id),
 				});
-			} else if (place.kind === "document") {
-				open = await kb.request("kb.document", { id: place.document });
+				return;
 			}
+			const [granted, offered, found, suggested, broken] = await Promise.all([
+				kb.request("kb.grants", { space }),
+				kb.request("kb.readers", { space }),
+				kb.request("kb.facets", { spaces: [space] }),
+				kb.request("kb.suggestions", { space }),
+				kb.request("kb.documents", {
+					space,
+					statuses: ["failed"],
+					limit: FAILED_SHOWN,
+				}),
+			]);
+			pluginGrants = granted.plugins;
+			readers = offered.readers;
+			facets = found;
+			suggestions = suggested.tags;
+			failed = broken.documents;
 		});
-	const loadPreview = () =>
+	const shownOf = (at: Place): Shown | null =>
+		at.kind === "space" || at.kind === "search" ? at.shown : null;
+	const withShown = (at: Place, next: Shown | null): Place => {
+		if (at.kind === "space") return { ...at, shown: next };
+		if (at.kind === "search") return { ...at, shown: next };
+		return at;
+	};
+	const loadOpen = () =>
 		attempt(async () => {
-			const id = focused;
+			const id = shownOf(place)?.document;
 			const found =
 				id === undefined ? undefined : await kb.request("kb.document", { id });
-			if (focused === id) preview = found;
+			if (shownOf(place)?.document === id) open = found;
 		});
-	const selection = createDocumentSelection(() =>
-		documents.map((document) => document.id),
-	);
-	const searchFilters = createFilters(() => void runSearch());
-	const spaceFilters = createFilters(() => {
-		documents = [];
-		selection.clear();
-		void loadPlace();
-		void runSpaceSearch();
-	});
-	// The next documents of the space, once the list scrolls to its end.
-	let loadingMore = false;
-	const loadMore = async () => {
-		if (place.kind !== "space" || loadingMore || documents.length >= total)
-			return;
-		const space = place.space;
-		loadingMore = true;
-		await attempt(async () => {
-			const listed = await kb.request("kb.documents", {
-				space,
-				...spaceFilters.filter(),
-				offset: documents.length,
-				limit: DOCUMENT_PAGE,
-			});
-			if (place.kind !== "space" || place.space !== space) return;
-			documents = [...documents, ...listed.documents];
-			total = listed.total;
-		});
-		loadingMore = false;
-	};
-	let filteredSpace: string | undefined;
-	const runSearch = async () => {
-		const asked = ++searched;
-		if (query.trim() === "") {
-			result = undefined;
-			return;
-		}
-		await attempt(async () => {
-			const found = await kb.request("kb.search", {
-				query,
-				limit: 50,
-				...searchFilters.filter(),
-				...(scope === undefined ? {} : { spaces: [scope] }),
-			});
-			if (asked !== searched) return;
-			result = found;
-			selected = 0;
-		});
-	};
-
-	const runSpaceSearch = async () => {
-		const asked = ++spaceSearched;
-		if (place.kind !== "space" || spaceQuery.trim() === "") {
-			spaceResult = undefined;
-			return;
-		}
-		const space = place.space;
-		await attempt(async () => {
-			const found = await kb.request("kb.search", {
-				query: spaceQuery,
-				limit: 50,
-				...spaceFilters.filter(),
-				spaces: [space],
-			});
-			if (asked === spaceSearched) spaceResult = found;
-		});
-	};
 
 	kb.subscribe("kb.changed", ({ what }) => {
 		if (what === "spaces") void loadSpaces();
@@ -254,80 +177,120 @@ export const createKnowledge = (section: SectionContext) => {
 			void loadFacts();
 			void loadSpaces();
 		}
-		if (what === "jobs") void loadActivity();
+		if (what === "jobs") {
+			void loadActivity();
+			void library.reload();
+		}
 		if (what === "models") void loadModels();
 		if (what === "access") {
 			void loadAccess();
-			void loadPlace();
+			void loadSpace();
 		}
 		if (what === "documents") {
 			void loadSpaces();
-			void loadPlace();
-			void loadPreview();
+			void library.reload();
+			void loadSpace();
+			void loadOpen();
 		}
 	});
 	section.projects.watch((state) => {
 		projects = state.projects;
 	});
-	void loadSpaces().then(loadPlace);
+	void loadSpaces();
 	void loadSources();
 	void loadFacts();
 	void loadActivity();
 	void loadModels();
 	void loadAccess();
 
-	const spaceName = (id: string) =>
-		spaces.find((space) => space.id === id)?.name ?? id;
+	const spaceOf = (id: string) => spaces.find((space) => space.id === id);
+	const spaceName = (id: string) => spaceOf(id)?.name ?? id;
+	const sourceOf = (id: number) => sources.find((source) => source.id === id);
+
 	const crumbs = (): string[] => {
 		switch (place.kind) {
 			case "search":
-				return ["Search"];
-			case "facts":
-				return ["Facts"];
+				return [
+					place.query === "" ? "Search all spaces" : `Search “${place.query}”`,
+					...(open === undefined || place.shown === null
+						? []
+						: [open.document.title]),
+				];
 			case "inbox":
 				return ["Inbox"];
 			case "activity":
 				return ["Activity"];
 			case "models":
 				return ["Models"];
-			case "space":
-				return [spaceName(place.space)];
-			case "document":
-				return open === undefined
-					? []
-					: [spaceName(open.document.space), open.document.title];
+			case "settings":
+				return [spaceName(place.space), "Settings"];
+			case "space": {
+				const view = place.view;
+				const viewCrumb =
+					view.kind === "source"
+						? [sourceOf(view.source)?.name ?? "Source"]
+						: view.kind === "uploads"
+							? ["Uploads"]
+							: view.kind === "facts"
+								? ["Facts"]
+								: [];
+				const shownCrumbs =
+					place.shown === null || open === undefined
+						? []
+						: [
+								open.document.fileName ?? open.document.title,
+								...(place.shown.details ? ["Details"] : []),
+							];
+				return [
+					spaceName(place.space),
+					...viewCrumb,
+					...(place.query === "" ? [] : [`Search “${place.query}”`]),
+					...shownCrumbs,
+				];
+			}
 		}
 	};
-	// Documents waiting or failed in each batch, and how many were queued.
-	const progress = $derived.by(() => {
-		const left = activity.batches.reduce((sum, batch) => sum + batch.left, 0);
-		const total = activity.batches.reduce((sum, batch) => sum + batch.total, 0);
-		return { done: total - left, total };
-	});
-	// Created while the section mounts, so the effect ends with it.
 	$effect(() => {
 		section.setCrumbs(crumbs().map((label) => ({ label })));
 	});
 
-	const go = (next: Place) => {
-		// Filters, the selection and the search stay while a space's
-		// documents are opened and left.
-		if (next.kind === "space" && next.space !== filteredSpace) {
-			spaceFilters.reset();
-			selection.clear();
-			filteredSpace = next.space;
-			documents = [];
-			suggestions = [];
-			spaceQuery = "";
-			spaceResult = undefined;
-			focused = undefined;
-			preview = undefined;
-		}
+	// Shows a place, recorded in navigation history as `record` says.
+	const go = (next: Place, record: Record = "push") => {
+		const before = shownOf(place)?.document;
 		place = next;
-		open = undefined;
-		editing = undefined;
-		void loadPlace();
+		if (next.kind === "space") {
+			library.show(next.space, next.view);
+			if (library.query !== next.query) library.setQuery(next.query);
+		} else if (next.kind === "search") {
+			library.show(undefined, { kind: "all" });
+			if (library.query !== next.query) library.setQuery(next.query);
+		}
+		const after = shownOf(next)?.document;
+		if (after !== before) {
+			open = undefined;
+			void loadOpen();
+		}
+		if (after !== undefined) library.focus(after);
+		void loadSpace();
+		if (record !== "none")
+			section.links.visit(placePath(next), { replace: record === "replace" });
 	};
+	// The same place with something else beside the table.
+	const besides = (patch: Partial<Extract<Place, { kind: "space" }>>) =>
+		place.kind === "space" ? { ...place, ...patch } : undefined;
+
+	// Shows a document by its id alone, in its space, at a page.
+	const showDocument = (id: number, page: number | null, record: Record) =>
+		attempt(async () => {
+			const content = await kb.request("kb.document", { id });
+			go(
+				{
+					...spacePlace(content.document.space),
+					shown: shown(id, page),
+				},
+				record,
+			);
+		});
 
 	const api = {
 		get place() {
@@ -339,20 +302,28 @@ export const createKnowledge = (section: SectionContext) => {
 		get sources() {
 			return sources;
 		},
-		get facts() {
-			return facts.filter((fact) => fact.status === "active");
+		spaceSources: (space: string) =>
+			sources.filter((source) => source.space === space),
+		sourceOf,
+		spaceOf,
+		spaceName,
+		// The spaces as a choice lists them.
+		get spaceOptions() {
+			return spaces.map((space) => ({ value: space.id, label: space.name }));
 		},
+		// The facts of a space, the user's and those accepted.
+		spaceFacts: (space: string) =>
+			facts.filter((fact) => fact.space === space && fact.status === "active"),
+		factOf: (id: number) => facts.find((fact) => fact.id === id),
 		get inbox() {
 			return facts.filter((fact) => fact.status === "proposed");
 		},
-		// Plugins' asks for spaces, waiting for an answer or refused.
 		get access() {
 			return access;
 		},
 		get waitingAccess() {
 			return access.filter((ask) => ask.state === "waiting");
 		},
-		// What waits for the user in the inbox.
 		get inboxCount() {
 			return (
 				facts.filter((fact) => fact.status === "proposed").length +
@@ -376,132 +347,118 @@ export const createKnowledge = (section: SectionContext) => {
 		},
 		// Documents done of those queued in the batches Activity shows.
 		get progress() {
-			return progress;
+			const left = activity.batches.reduce((sum, batch) => sum + batch.left, 0);
+			const total = activity.batches.reduce(
+				(sum, batch) => sum + batch.total,
+				0,
+			);
+			return { done: total - left, total };
 		},
 		get failedCount() {
 			return activity.batches.reduce((sum, batch) => sum + batch.failed, 0);
 		},
-		get query() {
-			return query;
-		},
-		get scope() {
-			return scope;
-		},
-		get result() {
-			return result;
-		},
-		// The search result picked with the arrows.
-		get selected() {
-			return selected;
-		},
-		get documents() {
-			return documents;
-		},
-		// The documents ticked in the open space's list.
-		selection,
-		get focused() {
-			return focused;
-		},
-		get preview() {
-			return preview;
-		},
-		// Shows the document beside the list; undefined hides the preview.
-		focus(id: number | undefined) {
-			if (focused === id) return;
-			focused = id;
-			preview = undefined;
-			void loadPreview();
-		},
-		get spaceQuery() {
-			return spaceQuery;
-		},
-		get spaceResult() {
-			return spaceResult;
-		},
-		setSpaceQuery(text: string) {
-			spaceQuery = text;
-			clearTimeout(spaceTimer);
-			spaceTimer = setTimeout(() => void runSpaceSearch(), SEARCH_DELAY_MS);
-		},
-		get total() {
-			return total;
-		},
-		loadMore,
-		get suggestions() {
-			return suggestions;
-		},
-		get showRanks() {
-			return showRanks;
-		},
-		toggleRanks() {
-			showRanks = !showRanks;
-		},
-		// Who may be granted the space, and whether they are.
 		get readers() {
 			return readers;
 		},
 		get pluginGrants() {
 			return pluginGrants;
 		},
-		get open() {
-			return open;
+		get facets() {
+			return facets;
 		},
-		get problem() {
-			return problem;
+		get suggestions() {
+			return suggestions;
+		},
+		// A few of the space's failed documents, for its home.
+		get failed() {
+			return failed;
 		},
 		get projects() {
 			return projects;
 		},
-		get editing() {
-			return editing;
-		},
-		edit(fact: number | "new" | undefined) {
-			editing = fact;
-		},
-		go,
-		// Whether the drawer entry for this place is the one open.
-		isAt: (kind: Place["kind"], space?: string) =>
-			place.kind === kind && (place.kind !== "space" || place.space === space),
-		// Opens a space on a tab, the overview by default.
-		openSpace(space: string, tab: SpaceTab = "overview") {
-			go({ kind: "space", space, tab });
-		},
-		spaceName,
-		// The spaces as a choice offers them.
-		get spaceOptions() {
-			return spaces.map((space) => ({ value: space.id, label: space.name }));
-		},
 		projectName: (id: string) =>
 			projects.find((project) => project.id === id)?.name ?? id,
+		get problem() {
+			return problem;
+		},
+		// The document open beside the table, once read.
+		get open() {
+			return open;
+		},
+		library,
+		go,
+		// Whether the drawer's entry for this place is the one open.
+		isAt(kind: Place["kind"], space?: string, view?: SpaceView) {
+			if (place.kind !== kind) return false;
+			if (place.kind === "settings") return place.space === space;
+			if (place.kind !== "space") return true;
+			return (
+				place.space === space &&
+				(view === undefined ||
+					JSON.stringify(view) === JSON.stringify(place.view))
+			);
+		},
+		openSpace(space: string, view: SpaceView = { kind: "all" }) {
+			go(spacePlace(space, view));
+		},
+		openSettings(space: string) {
+			go({ kind: "settings", space });
+		},
+		openSearch() {
+			go({ kind: "search", query: "", shown: null });
+		},
+		get expanded() {
+			return expanded;
+		},
+		toggleExpanded(space: string) {
+			const next = new Set(expanded);
+			if (next.has(space)) next.delete(space);
+			else next.add(space);
+			expanded = next;
+		},
+		// Shows a row's document beside the table: a row moves in place.
+		showRow(id: number) {
+			library.focus(id);
+			if (place.kind === "space" || place.kind === "search")
+				go({ ...place, shown: shown(id) }, "replace");
+		},
+		// Shows a passage's document at its page; the first one shown from a
+		// result list is a step of its own.
+		showPassage(id: number, page: number | null) {
+			if (place.kind === "space" || place.kind === "search")
+				go(
+					{ ...place, shown: shown(id, page) },
+					place.shown === null ? "push" : "replace",
+				);
+		},
+		showDocument: (id: number, page: number | null = null) =>
+			showDocument(id, page, "push"),
+		// Closes the viewer: the space's home again.
+		closeDocument() {
+			if (place.kind === "space" || place.kind === "search")
+				go({ ...place, shown: null }, "replace");
+		},
+		setDetails(details: boolean) {
+			const at = shownOf(place);
+			if (at !== null && at.details !== details)
+				go(withShown(place, { ...at, details }));
+		},
+		setReading(reading: boolean) {
+			const at = shownOf(place);
+			if (at === null || at.reading === reading) return;
+			if (reading) go(withShown(place, { ...at, reading }));
+			else api.back();
+		},
+
+		// Starts a search of the space, a step of its own; typing on replaces.
 		setQuery(text: string) {
-			query = text;
-			clearTimeout(timer);
-			timer = setTimeout(() => void runSearch(), SEARCH_DELAY_MS);
+			if (place.kind !== "space" && place.kind !== "search") return;
+			const starts = place.query === "" && text !== "";
+			go({ ...place, query: text, shown: null }, starts ? "push" : "replace");
 		},
-		setScope(space: string | undefined) {
-			scope = space;
-			void runSearch();
-			void loadPlace();
-		},
-		// What narrows search results, and a space's documents.
-		searchFilters,
-		spaceFilters,
-		get facets() {
-			return facets;
-		},
-		// The results in the order they show: facts, then passages.
-		get hits() {
-			return (result?.facts.length ?? 0) + (result?.passages.length ?? 0);
-		},
-		select(index: number) {
-			const count =
-				(result?.facts.length ?? 0) + (result?.passages.length ?? 0);
-			if (count === 0) return false;
-			selected = Math.max(0, Math.min(count - 1, index));
-			return true;
-		},
-		openDocument(document: number) {
-			go({ kind: "document", document });
+		showFact(fact: number | "new" | null) {
+			const next = besides({ fact, view: { kind: "facts" } });
+			if (next !== undefined) go(next, "replace");
 		},
 		// Where the user was before, as Go back takes them.
 		back() {
@@ -520,42 +477,7 @@ export const createKnowledge = (section: SectionContext) => {
 		deleteDocument: (id: number) =>
 			attempt(async () => {
 				await kb.request("kb.documents.delete", { selection: { ids: [id] } });
-				if (place.kind === "document" && place.document === id) api.back();
-				if (focused === id) focused = undefined;
-			}),
-		// Bulk actions on the documents ticked in the space; the selection
-		// clears once they are done.
-		deleteSelected: (space: string) =>
-			attempt(async () => {
-				await kb.request("kb.documents.delete", {
-					selection: selection.of(space, spaceFilters.filter()),
-				});
-				selection.clear();
-				focused = undefined;
-				preview = undefined;
-			}),
-		moveSelected: (space: string, to: string) =>
-			attempt(async () => {
-				await kb.request("kb.documents.move", {
-					selection: selection.of(space, spaceFilters.filter()),
-					space: to,
-				});
-				selection.clear();
-			}),
-		tagSelected: (space: string, tag: string, add: boolean) =>
-			attempt(() =>
-				kb.request("kb.documents.tag", {
-					selection: selection.of(space, spaceFilters.filter()),
-					tag,
-					add,
-				}),
-			),
-		retrySelected: (space: string) =>
-			attempt(async () => {
-				await kb.request("kb.documents.retry", {
-					selection: selection.of(space, spaceFilters.filter()),
-				});
-				selection.clear();
+				if (shownOf(place)?.document === id) api.closeDocument();
 			}),
 		moveDocument: (id: number, to: string) =>
 			attempt(() =>
@@ -564,21 +486,52 @@ export const createKnowledge = (section: SectionContext) => {
 					space: to,
 				}),
 			),
+		// Writes the summary again with the space's model, over the user's.
+		regenerateSummary: (id: number) =>
+			attempt(async () => {
+				await kb.request("kb.document.update", { id, summary: null });
+				await kb.request("kb.documents.retry", { selection: { ids: [id] } });
+			}),
+		retryDocument: (id: number) =>
+			attempt(() =>
+				kb.request("kb.documents.retry", { selection: { ids: [id] } }),
+			),
+		// Bulk actions on the ticked documents; the ticks clear after.
+		moveTicked: (space: string, to: string) =>
+			attempt(async () => {
+				await kb.request("kb.documents.move", {
+					selection: library.selection.of(space, library.filter()),
+					space: to,
+				});
+				library.selection.clear();
+			}),
+		tagTicked: (space: string, tag: string, add: boolean) =>
+			attempt(() =>
+				kb.request("kb.documents.tag", {
+					selection: library.selection.of(space, library.filter()),
+					tag,
+					add,
+				}),
+			),
+		retryTicked: (space: string) =>
+			attempt(async () => {
+				await kb.request("kb.documents.retry", {
+					selection: library.selection.of(space, library.filter()),
+				});
+				library.selection.clear();
+			}),
 		// The original in the system's app for it, or its web page.
 		openOriginal: (id: number) =>
 			attempt(async () => {
 				const { url } = await kb.request("kb.document.open", { id });
 				if (url !== null) window.open(url);
 			}),
+		revealOriginal: (id: number) =>
+			attempt(() => kb.request("kb.document.reveal", { id })),
 		downloadModel: (id: string) =>
 			attempt(() => kb.request("kb.model.download", { id })),
 		removeModel: (id: string) =>
 			attempt(() => kb.request("kb.model.remove", { id })),
-		retryDocument: (id: number) =>
-			attempt(() =>
-				kb.request("kb.documents.retry", { selection: { ids: [id] } }),
-			),
-		// Every failed document of the batches Activity shows.
 		retryFailed: () =>
 			attempt(async () => {
 				const ids = activity.jobs
@@ -590,11 +543,41 @@ export const createKnowledge = (section: SectionContext) => {
 			}),
 		pause: (paused: boolean) =>
 			attempt(() => kb.request("kb.activity.pause", { paused })),
-		addFiles: (space: string) =>
+		uploadFiles: (space: string) =>
 			attempt(() => kb.request("kb.pickFiles", { space })),
-		addFolder: (space: string, mode: "once" | "watch") =>
-			attempt(() => kb.request("kb.pickFolder", { space, mode })),
-		// What a space can follow besides folders.
+		pickFolder: async (): Promise<string | null> =>
+			(await kb.request("kb.pickFolder", {})).path,
+		scanFolder: (path: string, subfolders: boolean): Promise<FolderScan> =>
+			kb.request("kb.folder.scan", { path, subfolders }),
+		addFolder: (
+			space: string,
+			path: string,
+			mode: SyncMode,
+			filter: SourceFilter,
+		) =>
+			attempt(async () => {
+				const name = path.split(/[/\\]/).filter(Boolean).at(-1) ?? path;
+				const { source } = await kb.request("kb.source.add", {
+					kind: "folder",
+					ref: path,
+					name,
+					space,
+					mode,
+					filter,
+				});
+				go(spacePlace(space, { kind: "source", source: source.id }));
+			}),
+		// Points a folder source at the folder's new place.
+		moveFolder: (source: KbSource, path: string) =>
+			attempt(() =>
+				kb.request("kb.source.update", {
+					id: source.id,
+					filter: source.filter,
+					ref: path,
+				}),
+			),
+		addUrl: (space: string, url: string) =>
+			attempt(() => kb.request("kb.ingest.url", { space, url })),
 		sourceOptions: async (space: string): Promise<SourceOption[]> =>
 			(await kb.request("kb.source.options", { space })).options,
 		follow: (
@@ -606,7 +589,6 @@ export const createKnowledge = (section: SectionContext) => {
 			attempt(() =>
 				kb.request("kb.source.add", { ...option, space, mode, filter }),
 			),
-		// What following the source with this filter would add now.
 		previewSource: async (
 			option: SourceOption,
 			filter: SourceFilter,
@@ -619,23 +601,27 @@ export const createKnowledge = (section: SectionContext) => {
 			).preview,
 		updateSource: (id: number, filter: SourceFilter) =>
 			attempt(() => kb.request("kb.source.update", { id, filter })),
-		removeSource: (id: number, documents: "keep" | "remove") =>
-			attempt(() => kb.request("kb.source.remove", { id, documents })),
+		removeSource: (source: KbSource, documents: "keep" | "remove") =>
+			attempt(async () => {
+				await kb.request("kb.source.remove", { id: source.id, documents });
+				go(spacePlace(source.space), "replace");
+			}),
 		syncSource: (id: number) =>
 			attempt(() => kb.request("kb.source.sync", { id })),
+		restoreSource: (id: number) =>
+			attempt(() => kb.request("kb.source.restore", { id })),
 		updateSpace: (space: string, patch: SpacePatch) =>
 			attempt(() => kb.request("kb.space.update", { space, ...patch })),
-		// Makes a space of the user's own and opens it.
 		createSpace: (space: NewSpace) =>
 			attempt(async () => {
 				const made = await kb.request("kb.space.create", space);
 				await loadSpaces();
-				go({ kind: "space", space: made.space.id, tab: "overview" });
+				go(spacePlace(made.space.id));
 			}),
 		deleteSpace: (space: string) =>
 			attempt(async () => {
 				await kb.request("kb.space.delete", { space });
-				go({ kind: "search" });
+				go({ kind: "search", query: "", shown: null }, "replace");
 			}),
 		acceptSuggestions: (space: string, tags: readonly string[]) =>
 			attempt(() =>
@@ -647,24 +633,19 @@ export const createKnowledge = (section: SectionContext) => {
 			),
 		resetTags: (space: string) =>
 			attempt(() => kb.request("kb.tags.reset", { space })),
-		// A document's passages, and a page of its original as an image.
-		chunks: async (id: number) =>
-			(await kb.request("kb.document.chunks", { id })).chunks,
-		pageImage: async (id: number, page: number) =>
-			`data:image/png;base64,${(await kb.request("kb.document.page", { id, page })).png}`,
 		grant: (space: string, reader: string, granted: boolean) =>
 			attempt(async () => {
 				await kb.request("kb.grant", { space, reader, granted });
-				await loadPlace();
+				await loadSpace();
 			}),
 		revoke: (space: string, plugin: string) =>
 			attempt(async () => {
 				await kb.request("kb.grant.revoke", { space, plugin });
-				await loadPlace();
+				await loadSpace();
 			}),
 		answerAccess: (plugin: string, space: string, allow: boolean) =>
 			attempt(() => kb.request("kb.access.answer", { plugin, space, allow })),
-		// Files dropped on the section, read here since a page has no paths.
+		// Files dropped on a space, read here since a page has no paths.
 		drop: (space: string, files: readonly File[]) =>
 			attempt(async () => {
 				for (const file of files) {
@@ -679,8 +660,7 @@ export const createKnowledge = (section: SectionContext) => {
 		pasteText: (space: string, title: string, text: string) =>
 			attempt(() => kb.request("kb.ingest.text", { space, title, text })),
 		dispose() {
-			clearTimeout(timer);
-			clearTimeout(spaceTimer);
+			library.dispose();
 		},
 	};
 	// Paths sent to the section: yaa links, such as a recall card's in the
@@ -688,17 +668,15 @@ export const createKnowledge = (section: SectionContext) => {
 	section.links.watch((path) => {
 		const link = knowledgeLink(path);
 		if (link === undefined) return;
-		if (link.kind === "place") go(link.place);
-		else if (link.kind === "query") {
-			go({ kind: "search" });
-			api.setQuery(link.query);
-		} else {
-			go({ kind: "document", document: link.document });
+		if (link.kind === "place") go(link.place, "none");
+		else if (link.kind === "document")
+			void showDocument(link.document, link.page, "replace");
+		else {
+			void showDocument(link.document, null, "replace");
 			void api.openOriginal(link.document);
 		}
 	});
-	// Each place the section shows is a step of navigation history.
-	$effect(() => section.links.visit(placePath(place)));
+	section.links.visit(placePath(place), { replace: true });
 
 	return api;
 };

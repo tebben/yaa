@@ -12,6 +12,7 @@ import type { SectionKeys } from "./section-keys.svelte.ts";
 // none reaches an agent until accepted. Edit opens one in its place, to fix
 // it before accepting.
 let { knowledge, keys }: { knowledge: Knowledge; keys: SectionKeys } = $props();
+let editing = $state<number | undefined>(undefined);
 </script>
 
 <Page
@@ -22,8 +23,16 @@ let { knowledge, keys }: { knowledge: Knowledge; keys: SectionKeys } = $props();
 	{#if knowledge.inbox.length > 0}
 		<Group title="Proposed" detail={String(knowledge.inbox.length)}>
 			{#each knowledge.inbox as fact (fact.id)}
-				{#if knowledge.editing === fact.id}
-					<FactEditor {knowledge} {keys} {fact} />
+				{#if editing === fact.id}
+					<FactEditor
+						{knowledge}
+						{keys}
+						{fact}
+						space={fact.space}
+						onclose={() => {
+							editing = undefined;
+						}}
+					/>
 				{:else}
 					<article class="proposal">
 						<div class="by">
@@ -40,7 +49,10 @@ let { knowledge, keys }: { knowledge: Knowledge; keys: SectionKeys } = $props();
 								onclick={() => void knowledge.acceptFact(fact.id)}
 								><Check size={14} /> Accept</Button
 							>
-							<Button onclick={() => knowledge.edit(fact.id)}
+							<Button
+								onclick={() => {
+									editing = fact.id;
+								}}
 								><Pencil size={14} /> Edit</Button
 							>
 							<Button

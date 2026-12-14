@@ -16,12 +16,17 @@ import { portalTarget } from "./portal-target.ts";
 // first, each under its heading as a row of choices, which stay in view while
 // the first scrolls; `heading` then names the first, whose rows are one line.
 // A menu is at most 360px high and scrolls. `look` "button" borders the
-// button, for an action in a header, such as Add.
+// button, for an action in a header, such as Add; "primary" fills it with
+// the accent, as the menu half of a split button; "chip" is a filter chip,
+// lit while `pressed`, as while it filters; "link" is accent text, as an
+// action at the end of a group's heading.
 let {
 	icon,
 	text,
 	collapses = false,
 	look = "plain",
+	pressed = false,
+	chevron = true,
 	label,
 	title,
 	items,
@@ -42,7 +47,10 @@ let {
 	// Whether, in a size container narrower than 384px, the button shows its
 	// icon alone. Needs an icon, and a title that says the value.
 	collapses?: boolean | undefined;
-	look?: "plain" | "button";
+	look?: "plain" | "button" | "primary" | "chip" | "link";
+	pressed?: boolean | undefined;
+	// Whether a button with text shows the chevron; an action may leave it.
+	chevron?: boolean | undefined;
 	// Names the button and the menu.
 	label: string;
 	title?: string | undefined;
@@ -69,8 +77,16 @@ let trigger = $state<HTMLElement | null>(null);
 		aria-label={label}
 		{title}
 		class={[
-			"inline-flex h-control items-center justify-center outline-focus hover:bg-hover hover:text-text focus-visible:outline-1 data-[state=open]:bg-selection data-[state=open]:text-text",
-			text === undefined ? "size-control shrink-0" : "min-w-0 gap-1 text-sm",
+			"inline-flex items-center justify-center outline-focus focus-visible:outline-1",
+			look !== "primary" &&
+				look !== "link" &&
+				"hover:bg-hover hover:text-text data-[state=open]:bg-selection data-[state=open]:text-text",
+			look !== "chip" && look !== "link" && "h-control",
+			text === undefined
+				? "size-control shrink-0"
+				: look === "chip" || look === "link"
+					? "min-w-0 shrink-0 gap-1"
+					: "min-w-0 gap-1 text-sm",
 			collapses && "@max-[384px]:shrink-0",
 			{
 				plain: [
@@ -79,6 +95,14 @@ let trigger = $state<HTMLElement | null>(null);
 				],
 				button:
 					"rounded-control border border-border-strong bg-raised px-2.5 text-text",
+				primary: "rounded-control bg-accent text-chrome hover:brightness-110",
+				chip: [
+					"rounded-control border px-2 py-0.5 text-xs",
+					pressed
+						? "border-transparent bg-accent-soft text-accent"
+						: "border-border-strong text-text-soft",
+				],
+				link: "rounded-chip text-xs text-accent hover:underline",
 			}[look],
 		]}
 	>
@@ -92,12 +116,14 @@ let trigger = $state<HTMLElement | null>(null);
 			<span class={["truncate", collapses && "@max-[384px]:hidden"]}
 				>{text}</span
 			>
-			<Icon
-				icon={ChevronDown}
-				class={collapses
-					? "size-3 shrink-0 opacity-65 @max-[384px]:hidden"
-					: "size-3 shrink-0 opacity-65"}
-			/>
+			{#if chevron}
+				<Icon
+					icon={ChevronDown}
+					class={collapses
+						? "size-3 shrink-0 opacity-65 @max-[384px]:hidden"
+						: "size-3 shrink-0 opacity-65"}
+				/>
+			{/if}
 		{/if}
 	</DropdownMenu.Trigger>
 	<DropdownMenu.Portal to={portalTarget(trigger)}>

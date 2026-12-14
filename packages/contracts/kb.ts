@@ -601,6 +601,9 @@ export const documentPatch = z.object({
 	title: z.string().min(1).exactOptional(),
 	date: z.number().nullable().exactOptional(),
 	tags: z.array(z.string()).exactOptional(),
+	// The user's summary, which enrichment keeps; null hands it back to
+	// enrichment, which writes it again when the document is processed.
+	summary: z.string().min(1).nullable().exactOptional(),
 });
 
 // A model the KB can download and run (docs/spec/16-knowledge-base.md,
@@ -647,6 +650,7 @@ export type DocumentFilter = z.infer<typeof documentFilter>;
 export type Facets = z.infer<typeof facets>;
 export type FacetValue = z.infer<typeof facetValue>;
 export type DocumentKind = z.infer<typeof documentKind>;
+export type DocumentStatus = z.infer<typeof documentStatus>;
 export type KbDocument = z.infer<typeof kbDocument>;
 export type BlockType = z.infer<typeof blockType>;
 export type Block = z.infer<typeof block>;

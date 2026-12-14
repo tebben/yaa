@@ -41,7 +41,7 @@ const stepState = (index: number) => {
 	<button
 		type="button"
 		class="title"
-		onclick={() => knowledge.openDocument(entry.document)}
+		onclick={() => void knowledge.showDocument(entry.document)}
 	>
 		{entry.title}
 	</button>

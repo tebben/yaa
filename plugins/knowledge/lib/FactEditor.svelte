@@ -10,16 +10,23 @@ import type { Knowledge } from "./knowledge.svelte.ts";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
 // A fact, edited in place: its words, its space, when to review it and what
-// it applies to. A new one starts in Work. In its title or text, Ctrl Enter
-// saves and Escape cancels.
+// it applies to. A new one starts in `space`. In its title or text, Ctrl
+// Enter saves and Escape cancels.
 let {
 	knowledge,
 	keys,
 	fact,
-}: { knowledge: Knowledge; keys: SectionKeys; fact: Fact | undefined } =
-	$props();
+	space,
+	onclose,
+}: {
+	knowledge: Knowledge;
+	keys: SectionKeys;
+	fact: Fact | undefined;
+	space: string;
+	onclose: () => void;
+} = $props();
 
-const draft = untrack(() => createFactDraft(knowledge, fact));
+const draft = untrack(() => createFactDraft(knowledge, fact, space, onclose));
 const { fields } = draft;
 </script>
 
@@ -36,7 +43,7 @@ const { fields } = draft;
 				bind:value={fields.title}
 				aria-label="Title"
 				onkeydown={draft.keys}
-				{@attach keys.factTitle}
+				{@attach (field) => field.focus()}
 			/></Field
 		>
 		<Field
@@ -90,7 +97,7 @@ const { fields } = draft;
 		{#if draft.problem !== undefined}
 			<p class="problem" role="alert">{draft.problem}</p>
 		{/if}
-		<FactActions {knowledge} {keys} {fact} />
+		<FactActions {knowledge} {keys} {fact} {onclose} />
 	</div>
 </form>
 
