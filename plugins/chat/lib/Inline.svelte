@@ -2,6 +2,8 @@
 import { markedTokens } from "@yaa/ui/markdown";
 import type { Token } from "marked";
 import ChatImage from "./ChatImage.svelte";
+import CitationChip from "./CitationChip.svelte";
+import { citedParts } from "./citations.ts";
 import FileLink from "./FileLink.svelte";
 import { mentionedFile } from "./file-reference.ts";
 import { linkedImage } from "./image-references.ts";
@@ -45,9 +47,15 @@ let { tokens, view }: { tokens: Token[]; view: TranscriptView } = $props();
 			{@render inline(token.tokens)}
 		{:else if token.type === "checkbox"}
 			<input type="checkbox" checked={token.checked} disabled>
-		{:else if token.type === "text" ||
-			token.type === "escape" ||
-			token.type === "html"}
+		{:else if token.type === "text"}
+			{#each citedParts(token.text, view.citations) as part, at (at)}
+				{#if "citation" in part}
+					<CitationChip citation={part.citation} {view} />
+				{:else}
+					{part.text}
+				{/if}
+			{/each}
+		{:else if token.type === "escape" || token.type === "html"}
 			{token.text}
 		{/if}
 	{/each}

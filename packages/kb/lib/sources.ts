@@ -5,15 +5,17 @@ import type { DatabaseSync } from "node:sqlite";
 import {
 	type DocumentKind,
 	type KbSource,
+	type SourceFilter,
 	type SourceItem,
 	type SourcePage,
 	type SourceTarget,
+	sourceFilter,
 	sourceKind,
 	syncMode,
 } from "@yaa/contracts/kb";
 import * as z from "zod";
 import type { Blobs } from "./blobs.ts";
-import type { DocumentStore } from "./documents.ts";
+import type { Details, DocumentStore } from "./documents.ts";
 import { kindOf } from "./kinds.ts";
 
 const sourceRow = z.object({
@@ -23,13 +25,14 @@ const sourceRow = z.object({
 	name: z.string(),
 	space: z.string(),
 	mode: syncMode,
+	filter: z.string(),
 	synced_at: z.number().nullable(),
 	cursor: z.string().nullable(),
 	error: z.string().nullable(),
 	documents: z.number(),
 });
 
-const SELECT_SOURCE = `SELECT s.id, s.kind, s.path, s.name, s.space, s.mode, s.synced_at,
+const SELECT_SOURCE = `SELECT s.id, s.kind, s.path, s.name, s.space, s.mode, s.filter, s.synced_at,
 	s.cursor, s.error, (SELECT count(*) FROM documents d WHERE d.source = s.id) AS documents
 	FROM sources s`;
 
@@ -52,6 +55,7 @@ const readSource = (
 			name: row.name,
 			space: row.space,
 			mode: row.mode,
+			filter: sourceFilter.parse(JSON.parse(row.filter)),
 			documents: row.documents,
 			syncedAt: row.synced_at,
 			error: row.error,
@@ -120,6 +124,7 @@ type Found = {
 	date: number | null;
 	author: string | null;
 	tags: readonly string[];
+	details: Details;
 };
 
 // Sources (docs/spec/16-knowledge-base.md, Sources). Once ingests what is
@@ -127,7 +132,7 @@ type Found = {
 // files, any other source by asking again every 15 minutes. A sync looks
 // at a file or item again only when its modified time moved, and runs it
 // again only when its content hash changed. What went at the source stays
-// in the KB.
+// in the KB. An issue or change request source reads what its filter keeps.
 export const createSources = ({
 	db,
 	blobs,
@@ -143,9 +148,15 @@ export const createSources = ({
 	db: DatabaseSync;
 	blobs: Blobs;
 	documents: DocumentStore;
-	queue(document: number): void;
-	// The items of a source that is not a folder, from the cursor on.
-	fetch(target: SourceTarget, cursor: string | null): Promise<SourcePage>;
+	// Queues a document the source added or changed.
+	queue(document: number, source: KbSource): void;
+	// The items of a source that is not a folder that the filter keeps, from
+	// the cursor on.
+	fetch(
+		target: SourceTarget,
+		cursor: string | null,
+		filter: SourceFilter,
+	): Promise<SourcePage>;
 	// The extensions plugins' extractors read.
 	extensions(): ReadonlySet<string>;
 	now: () => number;
@@ -164,8 +175,13 @@ export const createSources = ({
 	const get = (id: number) => read(id).source;
 
 	// Adds what is new, and runs again what changed; the number queued.
+	// What the source says of a document it has, its tags and details, is
+	// kept up to date even when its text did not change.
 	const keep = async (source: KbSource, found: Found): Promise<number> => {
 		const known = documents.bySource(source.id, found.uri);
+		if (known !== undefined) {
+			documents.setFromSource(known.id, found.tags, found.details);
+		}
 		if (
 			known !== undefined &&
 			found.changedAt !== null &&
@@ -191,7 +207,9 @@ export const createSources = ({
 					date: found.date,
 					author: found.author,
 					tags: found.tags,
+					details: found.details,
 				}),
+				source,
 			);
 			return 1;
 		}
@@ -199,7 +217,7 @@ export const createSources = ({
 		documents.retitle(known.id, found.title);
 		if (known.hash === hash) return 0;
 		if (!documents.hashUsed(known.hash)) blobs.remove(known.hash);
-		queue(known.id);
+		queue(known.id, source);
 		return 1;
 	};
 
@@ -220,6 +238,7 @@ export const createSources = ({
 				date: null,
 				author: null,
 				tags: [],
+				details: [],
 			});
 		}
 		return queued;
@@ -234,7 +253,11 @@ export const createSources = ({
 		let queued = 0;
 		let cursor = from;
 		for (;;) {
-			const page = await fetch({ kind: source.kind, ref: source.ref }, cursor);
+			const page = await fetch(
+				{ kind: source.kind, ref: source.ref },
+				cursor,
+				source.filter,
+			);
 			for (const item of page.items) {
 				const kind = itemKind(source, item, extensions());
 				if (kind === undefined) continue;
@@ -253,6 +276,7 @@ export const createSources = ({
 					date: item.date,
 					author: item.author,
 					tags: item.tags,
+					details: item.details,
 				});
 			}
 			// A page that leaves the cursor where it was ends the sync too, so
@@ -346,15 +370,30 @@ export const createSources = ({
 			name: string,
 			space: string,
 			mode: KbSource["mode"],
+			filter: SourceFilter,
 		): KbSource {
 			const row = db
 				.prepare(
-					"INSERT INTO sources (kind, path, name, space, mode) VALUES (?, ?, ?, ?, ?) RETURNING id",
+					"INSERT INTO sources (kind, path, name, space, mode, filter) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
 				)
-				.get(target.kind, addressOf(target), name, space, mode);
+				.get(
+					target.kind,
+					addressOf(target),
+					name,
+					space,
+					mode,
+					JSON.stringify(filter),
+				);
 			const source = get(z.object({ id: z.number() }).parse(row).id);
 			startWatching(source);
 			return source;
+		},
+		// A new filter reads the source again from its start.
+		setFilter(id: number, filter: SourceFilter) {
+			get(id);
+			db.prepare(
+				"UPDATE sources SET filter = ?, cursor = NULL WHERE id = ?",
+			).run(JSON.stringify(filter), id);
 		},
 		remove(id: number) {
 			stopWatching(id);

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { sourceFilter } from "@yaa/contracts/kb";
 import type { Project } from "@yaa/contracts/projects";
 import { spacesFor } from "@yaa/core/kb";
 import { createModels, openKnowledgeBase } from "@yaa/kb";
@@ -6,9 +7,10 @@ import { getLoadablePath } from "sqlite-vec";
 
 const here = join(import.meta.dirname, "knowledge");
 
-// The demo's knowledge base: Work documents and facts, the first project's
-// docs folder as a watched source, Work granted to that project, and a fact
-// an agent proposed waiting in the inbox (docs/spec/16-knowledge-base.md).
+// The demo's knowledge base: Work documents with tags and facts, a space of
+// the user's own for the company, the first project's docs folder as a
+// watched source, Work granted to that project, and a fact an agent
+// proposed waiting in the inbox (docs/spec/16-knowledge-base.md).
 export const seedKnowledge = async (
 	dataDir: string,
 	projects: readonly Project[],
@@ -44,17 +46,35 @@ export const seedKnowledge = async (
 		},
 	});
 	try {
-		await kb.ingestFiles(
+		const [handbook, freeze, onboarding] = await kb.ingestFiles(
 			"work",
 			["platform-handbook.md", "change-freeze.html", "onboarding-nl.txt"].map(
 				(name) => join(here, name),
 			),
+		);
+		const tag = (id: number | undefined, name: string) => {
+			if (id !== undefined) kb.tagDocuments({ ids: [id] }, name, true);
+		};
+		tag(handbook, "Handbook");
+		tag(handbook, "Deploys");
+		tag(freeze, "Deploys");
+		tag(onboarding, "Onboarding");
+		const company = kb.createSpace({
+			name: "Company",
+			icon: "building-2",
+			privacy: "agents",
+		});
+		kb.ingestText(
+			company.id,
+			"Travel and expenses",
+			"Book trains for trips under 700 km. Expenses go in within 30 days, with the receipt.",
 		);
 		await kb.addSource(
 			{ kind: "folder", ref: join(first.path, "docs") },
 			"docs",
 			`project:${first.id}`,
 			"watch",
+			sourceFilter.parse({}),
 		);
 		kb.grant(`project:${first.id}`, "work", "propose");
 		kb.saveFact(undefined, {

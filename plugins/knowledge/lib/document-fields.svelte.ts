@@ -11,7 +11,7 @@ export const createDocumentFields = (
 	const fields = $state({
 		title: document.title,
 		date: dayText(document.date),
-		tags: document.tags.join(", "),
+		tags: document.tags.map((tag) => tag.name).join(", "),
 	});
 	const { id } = document;
 	return {

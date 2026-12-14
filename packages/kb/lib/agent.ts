@@ -38,11 +38,11 @@ export const agentReader = (agent: Agent, space: string): PageReader => ({
 export const agentDescriber = (agent: Agent, space: string): Describer => ({
 	model: AGENT_ENGINE,
 	name: NAME,
-	describe: async (blocks, vocabulary) =>
+	describe: async (blocks, tagging) =>
 		parseDescription(
 			await agent.complete(
 				space,
-				`${describePrompt(blocks, vocabulary)}\n\nReply with the JSON object only.`,
+				`${describePrompt(blocks, tagging)}\n\nReply with the JSON object only.`,
 				[],
 			),
 		),

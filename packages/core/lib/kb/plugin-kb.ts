@@ -120,7 +120,9 @@ export const createPluginKb = ({
 					id: what.id,
 				});
 				await require(plugin, document.space, "write");
-				await kb().request("kb.document.delete", { id: what.id });
+				await kb().request("kb.documents.delete", {
+					selection: { ids: [what.id] },
+				});
 				return {};
 			}
 			const { facts } = await kb().request("kb.facts", {});

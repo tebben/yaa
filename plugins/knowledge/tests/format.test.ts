@@ -8,9 +8,12 @@ import {
 	expiryValue,
 	factFields,
 	factFromFields,
+	filterText,
 	homePath,
+	knowledgeLink,
 	languageName,
 	lastPart,
+	leftText,
 	NO_SELECTION,
 	originName,
 	pageAt,
@@ -18,11 +21,16 @@ import {
 	parseDay,
 	parseTags,
 	plainMarked,
+	rangeBetween,
 	scoreText,
 	segments,
 	selectionFilter,
 	shortDate,
+	shortTime,
+	sourceNote,
 	stageName,
+	stageStep,
+	startFilter,
 	tableCells,
 	toggled,
 } from "@yaa/plugin-knowledge/format";
@@ -326,5 +334,83 @@ describe("byteSize", () => {
 	it("goes up to gigabytes", () => {
 		expect(byteSize(2048)).toBe("2 KB");
 		expect(byteSize(1_458_756_704)).toBe("1.36 GB");
+	});
+});
+
+describe("rangeBetween", () => {
+	it("ticks the rows from the last ticked one to the pressed one, either way", () => {
+		const order = [5, 4, 3, 2, 1];
+		expect(rangeBetween(order, 4, 2)).toEqual([4, 3, 2]);
+		expect(rangeBetween(order, 2, 4)).toEqual([4, 3, 2]);
+		expect(rangeBetween(order, 9, 3)).toEqual([3]);
+		expect(rangeBetween(order, 4, 9)).toEqual([]);
+	});
+});
+
+describe("source filters", () => {
+	it("starts a pull request source on open and merged ones of the last 90 days", () => {
+		const filter = startFilter("requests");
+		expect(filter).toMatchObject({ states: ["open", "merged"], sinceDays: 90 });
+		expect(filterText(filter, "requests")).toBe(
+			"open and merged · last 90 days · with comments",
+		);
+		expect(filterText(filter, "folder")).toBe("everything");
+	});
+});
+
+describe("activity", () => {
+	it("places a stage in the pipeline and says how long is left", () => {
+		expect(stageStep("extract")).toBe(0);
+		expect(stageStep("embed")).toBe(4);
+		expect(leftText(null)).toBe("");
+		expect(leftText(20_000)).toBe("less than a minute left");
+		expect(leftText(5 * 60_000)).toBe("about 5 min left");
+		expect(leftText(90 * 60_000)).toBe("about 1.5 h left");
+	});
+});
+
+describe("knowledgeLink", () => {
+	it("reads a link to a document, its original, a space, the facts or a search", () => {
+		expect(knowledgeLink("document/12")).toEqual({
+			kind: "document",
+			document: 12,
+			original: false,
+		});
+		expect(knowledgeLink("document/12/original")).toMatchObject({
+			original: true,
+		});
+		expect(knowledgeLink("space/space%3A1")).toEqual({
+			kind: "space",
+			space: "space:1",
+		});
+		expect(knowledgeLink("facts")).toEqual({ kind: "facts" });
+		expect(knowledgeLink("search/deploy%20rules")).toEqual({
+			kind: "search",
+			query: "deploy rules",
+		});
+		expect(knowledgeLink("document/x")).toBeUndefined();
+		expect(knowledgeLink("run/1")).toBeUndefined();
+	});
+});
+
+describe("shortTime", () => {
+	it("shows a time today as hours and minutes, else the day", () => {
+		const now = new Date(2026, 11, 14, 12, 0).getTime();
+		expect(shortTime(new Date(2026, 11, 14, 9, 5).getTime(), now)).toBe(
+			"09:05",
+		);
+		expect(shortTime(new Date(2026, 11, 13, 9, 5).getTime(), now)).toBe(
+			"Dec 13",
+		);
+	});
+});
+
+describe("sourceNote", () => {
+	it("says when a source last read, or that it has not", () => {
+		const now = new Date(2026, 11, 14, 12, 0).getTime();
+		expect(
+			sourceNote({ syncedAt: new Date(2026, 11, 14, 10, 42).getTime() }, now),
+		).toBe("last read 10:42");
+		expect(sourceNote({ syncedAt: null }, now)).toBe("not read yet");
 	});
 });

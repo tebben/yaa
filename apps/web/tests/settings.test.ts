@@ -183,7 +183,7 @@ describe("searchSettings", () => {
 describe("groupConnectors", () => {
 	const connector = (
 		id: string,
-		categories: ("source-control" | "issue-tracker")[],
+		categories: ("source-control" | "issue-tracker" | "messages")[],
 	) => ({
 		id,
 		title: id,
@@ -191,8 +191,9 @@ describe("groupConnectors", () => {
 		auth: { kind: "none" as const },
 	});
 
-	it("groups connectors into the three role buckets in order and omits empty groups", () => {
+	it("groups connectors into the four role buckets in order and omits empty groups", () => {
 		const grouped = groupConnectors([
+			connector("microsoft365", ["messages"]),
 			connector("jira", ["issue-tracker"]),
 			connector("fake", ["source-control", "issue-tracker"]),
 			connector("github", ["source-control"]),
@@ -207,6 +208,7 @@ describe("groupConnectors", () => {
 			{ title: "Source control", ids: ["github", "gitlab"] },
 			{ title: "Source control and issue trackers", ids: ["fake"] },
 			{ title: "Issue trackers", ids: ["jira"] },
+			{ title: "Messages", ids: ["microsoft365"] },
 		]);
 
 		expect(groupConnectors([connector("jira", ["issue-tracker"])])).toEqual([

@@ -1,86 +1,86 @@
 <script lang="ts">
 import type { Space } from "@yaa/contracts/kb";
-import { Select, TextField } from "@yaa/ui";
-import { untrack } from "svelte";
-import {
-	EXPIRY_OPTIONS,
-	expiryDays,
-	expiryValue,
-	parseTags,
-} from "../format.ts";
-import { leaveOnEnter } from "./document-fields.svelte.ts";
+import { Button, Select, Switch } from "@yaa/ui";
+import { EXPIRY_OPTIONS, expiryDays, expiryValue } from "../format.ts";
 import EngineSelect from "./EngineSelect.svelte";
-import Group from "./Group.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
-import SuggestedTags from "./SuggestedTags.svelte";
+import SettingsBlock from "./SettingsBlock.svelte";
 
 // What processes a space's documents: what reads its scans, what
-// summarises it, the tags its documents may get and those suggested, and
-// how long it keeps what was added by hand.
+// summarises and tags them, whether it suggests new tags, tagging again,
+// and how long it keeps what was added by hand. Tags live on documents
+// only: the model picks from those the space's documents already have.
 let { knowledge, space }: { knowledge: Knowledge; space: Space } = $props();
-
-let vocabulary = $state(untrack(() => space.settings.vocabulary.join(", ")));
-const saveVocabulary = () => {
-	const tags = parseTags(vocabulary);
-	if (tags.join() !== space.settings.vocabulary.join())
-		void knowledge.updateSpace(space.id, { vocabulary: tags });
-};
 </script>
 
-<Group title="Processing">
-	<div class="row">
-		<span class="text">
-			<span class="name">Read scans and photos</span>
-			<span class="note">Pages without text wait while this is off.</span>
-		</span>
-		<EngineSelect {knowledge} {space} purpose="ocr" />
-	</div>
-	<div class="row">
-		<span class="text">
-			<span class="name">Summarise documents</span>
-			<span class="note"
-				>Writes each title, summary and language, and picks tags. Off keeps the
-				simple rules.</span
-			>
-		</span>
-		<EngineSelect {knowledge} {space} purpose="text" />
-	</div>
-	<div class="row">
-		<span class="text">
-			<span class="name">Tags</span>
-			<span class="note"
-				>The tags documents here may get, given when a title, heading or summary
-				names one.</span
-			>
-		</span>
-		<span class="field">
-			<TextField
-				bind:value={vocabulary}
-				aria-label="Tags documents here may get"
-				placeholder="invoice, contract, onboarding"
-				onblur={saveVocabulary}
-				onkeydown={leaveOnEnter}
+<SettingsBlock title="Processing"
+	><div class="card">
+		<div class="row">
+			<span class="text">
+				<span class="name">Read scans and photos</span>
+				<span class="note">Pages without text wait while this is off.</span>
+			</span>
+			<EngineSelect {knowledge} {space} purpose="ocr" />
+		</div>
+		<div class="row">
+			<span class="text">
+				<span class="name">Summarise documents</span>
+				<span class="note"
+					>Writes each title, summary and language, and gives a document the
+					tags other documents here already have, where they fit. Off keeps the
+					simple rules, which give no tags.</span
+				>
+			</span>
+			<EngineSelect {knowledge} {space} purpose="text" />
+		</div>
+		<div class="row">
+			<span class="text">
+				<span class="name">Suggest new tags</span>
+				<span class="note"
+					>The model may propose a tag no document has yet. One it proposes for
+					3 or more documents shows on the Overview, for you to add.</span
+				>
+			</span>
+			<Switch
+				checked={space.settings.suggestTags}
+				label="Suggest new tags"
+				onchange={(on) =>
+					void knowledge.updateSpace(space.id, { suggestTags: on })}
 			/>
-		</span>
-	</div>
-	<SuggestedTags {knowledge} {space} />
-	<div class="row">
-		<span class="text">
-			<span class="name">Keep documents</span>
-			<span class="note"
-				>Files and text added by hand. A folder keeps its own as long as you
-				follow it.</span
+		</div>
+		<div class="row">
+			<span class="text">
+				<span class="name">Tag again</span>
+				<span class="note"
+					>Takes off the tags the model gave, and those from before yaa kept
+					where tags came from; yours and your sources' stay. The model then
+					tags each document anew.</span
+				>
+			</span>
+			<Button onclick={() => void knowledge.resetTags(space.id)}
+				>Tag again</Button
 			>
-		</span>
-		<Select
-			value={expiryValue(space.settings.expiryDays)}
-			options={EXPIRY_OPTIONS}
-			label={`How long ${space.name} keeps documents added by hand`}
-			onchange={(value) =>
-				void knowledge.updateSpace(space.id, { expiryDays: expiryDays(value) })}
-		/>
-	</div>
-</Group>
+		</div>
+		<div class="row">
+			<span class="text">
+				<span class="name">Keep documents</span>
+				<span class="note"
+					>Files and text added by hand. A folder keeps its own as long as you
+					follow it.</span
+				>
+			</span>
+			<Select
+				value={expiryValue(space.settings.expiryDays)}
+				options={EXPIRY_OPTIONS}
+				label={`How long ${space.name} keeps documents added by hand`}
+				onchange={(value) =>
+					void knowledge.updateSpace(space.id, {
+						expiryDays: expiryDays(value),
+					})}
+			/>
+		</div>
+	</div></SettingsBlock
+>
 
 <style>
 .row {
@@ -103,7 +103,12 @@ const saveVocabulary = () => {
 	color: var(--color-text-soft);
 	font-size: var(--text-sm);
 }
-.field {
-	width: var(--spacing-field);
+.card {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-control);
+	background: var(--color-menu);
+}
+.row + .row {
+	border-top: 1px solid var(--color-border);
 }
 </style>

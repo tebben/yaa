@@ -3,12 +3,14 @@ import { Lock, type LucideIcon } from "@lucide/svelte";
 import { navPrimary, navRow } from "@yaa/ui/focus";
 
 // A place in the drawer, with a muted count or note at its end and a lock
-// when what it opens is local only.
+// when what it opens is local only. An `attention` count waits on the user,
+// as a badge.
 let {
 	icon: Icon,
 	label,
 	detail,
 	local = false,
+	attention = false,
 	selected = false,
 	title,
 	onclick,
@@ -17,6 +19,7 @@ let {
 	label: string;
 	detail?: string | undefined;
 	local?: boolean;
+	attention?: boolean;
 	selected?: boolean;
 	title?: string;
 	onclick: () => void;
@@ -40,7 +43,7 @@ let {
 		<span class="icon"><Lock size={12} aria-label="local only" /></span>
 	{/if}
 	{#if detail !== undefined}
-		<span class="detail">{detail}</span>
+		<span class="detail" class:attention>{detail}</span>
 	{/if}
 </button>
 
@@ -75,5 +78,14 @@ let {
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);
 	font-variant-numeric: tabular-nums;
+}
+.attention {
+	min-width: var(--spacing-4);
+	padding: 0 var(--spacing-1);
+	border-radius: var(--radius-control);
+	background: var(--color-state-attention);
+	color: var(--color-chrome);
+	font-weight: var(--font-weight-semibold);
+	text-align: center;
 }
 </style>

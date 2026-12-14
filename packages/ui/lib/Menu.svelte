@@ -15,11 +15,13 @@ import { portalTarget } from "./portal-target.ts";
 // where focus goes, if not back to the button. `more` adds lists below the
 // first, each under its heading as a row of choices, which stay in view while
 // the first scrolls; `heading` then names the first, whose rows are one line.
-// A menu is at most 360px high and scrolls.
+// A menu is at most 360px high and scrolls. `look` "button" borders the
+// button, for an action in a header, such as Add.
 let {
 	icon,
 	text,
 	collapses = false,
+	look = "plain",
 	label,
 	title,
 	items,
@@ -40,6 +42,7 @@ let {
 	// Whether, in a size container narrower than 384px, the button shows its
 	// icon alone. Needs an icon, and a title that says the value.
 	collapses?: boolean | undefined;
+	look?: "plain" | "button";
 	// Names the button and the menu.
 	label: string;
 	title?: string | undefined;
@@ -66,11 +69,17 @@ let trigger = $state<HTMLElement | null>(null);
 		aria-label={label}
 		{title}
 		class={[
-			"inline-flex h-control items-center justify-center rounded-control text-text-muted outline-focus hover:bg-hover hover:text-text focus-visible:outline-1 data-[state=open]:bg-selection data-[state=open]:text-text",
-			text === undefined
-				? "size-control shrink-0"
-				: "min-w-0 gap-1 px-1.5 text-sm",
+			"inline-flex h-control items-center justify-center outline-focus hover:bg-hover hover:text-text focus-visible:outline-1 data-[state=open]:bg-selection data-[state=open]:text-text",
+			text === undefined ? "size-control shrink-0" : "min-w-0 gap-1 text-sm",
 			collapses && "@max-[384px]:shrink-0",
+			{
+				plain: [
+					"rounded-control text-text-muted",
+					text !== undefined && "px-1.5",
+				],
+				button:
+					"rounded-control border border-border-strong bg-raised px-2.5 text-text",
+			}[look],
 		]}
 	>
 		{#if icon}
@@ -121,7 +130,7 @@ let trigger = $state<HTMLElement | null>(null);
 			{/if}
 			{#each more as section (section.heading)}
 				<div class="shrink-0 border-t border-border-strong pt-1">
-					<MenuList {...section} layout="chips" />
+					<MenuList {...section} layout={section.layout ?? "chips"} />
 				</div>
 			{/each}
 		</DropdownMenu.Content>

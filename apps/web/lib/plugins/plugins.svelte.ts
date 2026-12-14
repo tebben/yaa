@@ -122,6 +122,8 @@ type PluginsOptions = {
 	keysFor(command: string): readonly string[];
 	contextMenu: PluginViewContext["contextMenu"];
 	runCommand(command: string): void;
+	// Opens a yaa link for a view.
+	openLink(link: string): void;
 	// Where views register their lists for the app's list keys.
 	lists: ListViews;
 	sections: {
@@ -172,6 +174,7 @@ export const createPlugins = ({
 	keysFor,
 	contextMenu,
 	runCommand,
+	openLink,
 	lists,
 	sections,
 	scenes,
@@ -267,6 +270,7 @@ export const createPlugins = ({
 			keysFor,
 			contextMenu,
 			runCommand,
+			openLink,
 			lists,
 			worktrees: worktrees.view,
 			openDocument: (file: OpenDocument) => openDocument(found.id, file),
@@ -344,6 +348,7 @@ export const createPlugins = ({
 							keysFor,
 							contextMenu,
 							runCommand,
+							openLink,
 							lists,
 							worktrees: worktrees.view,
 							openDocument: (file) =>
@@ -561,6 +566,7 @@ export const createPlugins = ({
 						keysFor,
 						contextMenu,
 						runCommand,
+						openLink,
 						lists,
 						pick: (source) => {
 							if (

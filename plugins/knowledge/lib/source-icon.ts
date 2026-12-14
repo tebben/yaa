@@ -1,8 +1,11 @@
 import {
+	CircleCheck,
 	CircleDot,
 	Folder,
 	FolderSync,
+	GitMerge,
 	GitPullRequest,
+	GitPullRequestClosed,
 	MessagesSquare,
 	Plug,
 } from "@lucide/svelte";
@@ -18,3 +21,20 @@ export const sourceIcon = (source: Pick<KbSource, "kind" | "mode">) =>
 		messages: MessagesSquare,
 		plugin: Plug,
 	})[source.kind];
+
+// The icon and colour of one issue or change request by its state, as the
+// forge shows it: open green, merged or done purple, closed unmerged red.
+export const itemIcon = (kind: KbSource["kind"], state: string | null) => {
+	if (kind === "issues") {
+		return state === "closed"
+			? { icon: CircleCheck, tone: "var(--color-tone-purple)" }
+			: { icon: CircleDot, tone: "var(--color-tone-green)" };
+	}
+	if (state === "merged") {
+		return { icon: GitMerge, tone: "var(--color-tone-purple)" };
+	}
+	if (state === "closed") {
+		return { icon: GitPullRequestClosed, tone: "var(--color-state-error)" };
+	}
+	return { icon: GitPullRequest, tone: "var(--color-tone-green)" };
+};

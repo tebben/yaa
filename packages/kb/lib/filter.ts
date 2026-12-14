@@ -22,13 +22,14 @@ export const filterSql = (
 	any("d.kind", filter.kinds);
 	any("d.language", filter.languages);
 	any("d.source", filter.sources);
-	const { tags, from, to } = filter;
+	const { tags, from, to, byHand } = filter;
 	if (tags !== undefined && tags.length > 0) {
 		parts.push(
-			`AND EXISTS (SELECT 1 FROM json_each(d.tags) WHERE value IN (${placeholders(tags)}))`,
+			`AND EXISTS (SELECT 1 FROM document_tags t WHERE t.document = d.id AND t.tag IN (${placeholders(tags)}))`,
 		);
 		params.push(...tags);
 	}
+	if (byHand === true) parts.push("AND d.source IS NULL");
 	if (from !== undefined) {
 		parts.push("AND d.date >= ?");
 		params.push(from);
