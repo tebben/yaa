@@ -29,8 +29,10 @@ const create = () => {
 	onclose();
 	void knowledge.createSpace({ name: name.trim(), icon, privacy });
 };
+// After the dialog opens, which would focus its first button: the sheet's
+// attachment runs after this one.
 const focus = (element: HTMLInputElement) => {
-	element.focus();
+	queueMicrotask(() => element.focus());
 };
 </script>
 

@@ -38,11 +38,13 @@ let scroller = $state<HTMLElement>();
 		</div>
 		<KeysBar
 			keys={[
-				{ keys: ["Space"], label: "select" },
+				{ keys: keys.keys("knowledge.tick"), label: "select" },
 				{ keys: ["Shift", "↑", "↓"], label: "extend" },
-				{ keys: ["Ctrl", "A"], label: "all matching" },
+				{ keys: keys.keys("knowledge.selectAll"), label: "all matching" },
+				{ keys: keys.keys("knowledge.open"), label: "open" },
+				{ keys: keys.keys("knowledge.original"), label: "original" },
 				{ keys: keys.keys("knowledge.delete"), label: "delete" },
-				{ keys: ["Esc"], label: "clear" },
+				{ keys: keys.keys("knowledge.clear"), label: "clear" },
 			]}
 		/>
 	</div>

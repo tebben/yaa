@@ -164,7 +164,7 @@ const status = $derived(
 	border-bottom: 1px solid var(--color-border);
 }
 .tab {
-	height: var(--spacing-tab);
+	height: var(--spacing-panel-header);
 	padding: 0 var(--spacing-2);
 	border-bottom: 2px solid transparent;
 	color: var(--color-text-soft);

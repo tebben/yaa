@@ -154,10 +154,10 @@ const zone = createDropZone((files) => void knowledge.drop(space, files));
 	{#if tab !== "documents" || searching}
 		<KeysBar
 			keys={[
-				{ keys: ["1", "–", "4"], label: "tabs" },
+				{ keys: ["1", "2", "3", "4"], label: "tabs" },
 				{ keys: ["/"], label: `search ${name}` },
 				{ keys: ["a"], label: "add" },
-				{ keys: keys.keys("knowledge.search"), label: "search all spaces" },
+				{ keys: keys.keys("knowledge.searchAll"), label: "search all spaces" },
 			]}
 		/>
 	{/if}
@@ -226,7 +226,7 @@ h1 {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--spacing-1_5);
-	height: var(--spacing-tab);
+	height: var(--spacing-panel-header);
 	padding: 0 var(--spacing-2);
 	border-bottom: 2px solid transparent;
 	color: var(--color-text-soft);
