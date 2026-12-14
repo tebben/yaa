@@ -4,7 +4,7 @@ Each open question becomes a spike or a decision file in this folder. When one i
 
 ## Open questions
 
-- **Other platforms:** when macOS and Windows builds start, and who tests them.
+- **Other platforms:** who tries the macOS and Windows builds on a real machine; they ship since 0.3.0 but have only run on CI (`0059-packages-and-releases.md`).
 - **Reviews** (`docs/spec/14-review.md`):
   - Whether a review keeps rounds (what was published when, and what the next review changed), or only the latest state with a published link per finding.
   - How much of the base diff `review_context` hands the agent itself, against the agent running `git diff` on its own, for agents that read slowly through tools.
