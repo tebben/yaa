@@ -79,8 +79,6 @@ export const createKbRequests = (
 			kb().request("kb.suggestion.accept", params),
 		"kb.suggestion.dismiss": (params) =>
 			kb().request("kb.suggestion.dismiss", params),
-		"kb.tag.rename": (params) => kb().request("kb.tag.rename", params),
-		"kb.tag.remove": (params) => kb().request("kb.tag.remove", params),
 		"kb.tags.reset": (params) => kb().request("kb.tags.reset", params),
 		"kb.documents": (params) => kb().request("kb.documents", params),
 		"kb.document": (params) => kb().request("kb.document", params),

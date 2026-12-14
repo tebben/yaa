@@ -210,6 +210,17 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				sources: count("d.source", "documents d"),
 			});
 		},
+		// Every tag a space's documents have, most common first: what its
+		// summary model picks from.
+		tagsIn(space: string): string[] {
+			return db
+				.prepare(
+					`SELECT t.tag AS value FROM document_tags t JOIN documents d ON d.id = t.document
+					WHERE d.space = ? GROUP BY t.tag ORDER BY count(*) DESC, t.tag`,
+				)
+				.all(space)
+				.map((raw) => z.object({ value: z.string() }).parse(raw).value);
+		},
 		// The new tags suggested for at least `least` of a space's documents,
 		// with how many each was suggested for, most first.
 		suggestions(space: string, least: number) {
@@ -386,35 +397,11 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				for (const id of ids) statement.run(id, tag);
 			});
 		},
-		// Renames a tag on a space's documents; one that has both keeps one.
-		renameTag(space: string, from: string, to: string) {
-			const inSpace = "document IN (SELECT id FROM documents WHERE space = ?1)";
-			inTransaction(db, () => {
-				db.prepare(
-					`INSERT OR IGNORE INTO document_tags (document, tag, origin)
-					SELECT document, ?3, origin FROM document_tags WHERE tag = ?2 AND ${inSpace}`,
-				).run(space, from, to);
-				db.prepare(
-					`DELETE FROM document_tags WHERE tag = ?2 AND ${inSpace}`,
-				).run(space, from);
-			});
-		},
-		// Takes tags off a space's documents: one by its name, or every one
-		// from these origins.
-		untag(
-			space: string,
-			which: { tag: string } | { origins: readonly TagOrigin[] },
-		) {
-			const inSpace = "document IN (SELECT id FROM documents WHERE space = ?)";
-			if ("tag" in which) {
-				db.prepare(
-					`DELETE FROM document_tags WHERE ${inSpace} AND tag = ?`,
-				).run(space, which.tag);
-				return;
-			}
+		// Takes the tags from these origins off a space's documents.
+		untag(space: string, origins: readonly TagOrigin[]) {
 			db.prepare(
-				`DELETE FROM document_tags WHERE ${inSpace} AND origin IN (${placeholders(which.origins)})`,
-			).run(space, ...which.origins);
+				`DELETE FROM document_tags WHERE document IN (SELECT id FROM documents WHERE space = ?) AND origin IN (${placeholders(origins)})`,
+			).run(space, ...origins);
 		},
 		// The ids of a space's documents.
 		inSpace(space: string): number[] {

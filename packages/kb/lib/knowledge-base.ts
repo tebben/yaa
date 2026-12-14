@@ -341,9 +341,7 @@ export const openKnowledgeBase = ({
 
 	// Picks what processes the space, who may read it, how long it keeps
 	// documents added by hand, and the name and icon of a space of the
-	// user's; what it now picks gets to work. A new vocabulary tags no
-	// document already there: the summary model picks from it as it
-	// describes documents.
+	// user's; what it now picks gets to work.
 	const updateSpace = (space: string, patch: SpacePatch) => {
 		requireSpace(space);
 		if (patch.name !== undefined || patch.icon !== undefined) {
@@ -354,7 +352,6 @@ export const openKnowledgeBase = ({
 		changed("spaces");
 		useModels();
 	};
-	const vocabularyOf = (space: string) => spaces.settings(space).vocabulary;
 
 	return {
 		spaces: () => spaces.list(),
@@ -387,17 +384,13 @@ export const openKnowledgeBase = ({
 			requireSpace(space);
 			return documents.suggestions(space, SUGGESTED_FOR);
 		},
-		// The tags join the space's vocabulary, so the summary model may pick
-		// them from now on, and the documents they were suggested for get
-		// them; no other document does.
+		// The documents the tags were suggested for get them, and no other
+		// does; from then on the summary model may pick them, as it picks from
+		// every tag the space's documents have.
 		acceptSuggestions(space: string, tags: readonly string[]) {
 			requireSpace(space);
 			for (const tag of tags) documents.settleSuggestion(space, tag, true);
-			spaces.update(space, {
-				vocabulary: [...new Set([...vocabularyOf(space), ...tags])],
-			});
 			changed("documents");
-			changed("spaces");
 		},
 		dismissSuggestions(space: string, tags: readonly string[]) {
 			requireSpace(space);
@@ -408,33 +401,11 @@ export const openKnowledgeBase = ({
 			changed("documents");
 			changed("spaces");
 		},
-		renameTag(space: string, from: string, to: string) {
-			requireSpace(space);
-			documents.renameTag(space, from, to);
-			spaces.update(space, {
-				vocabulary: [
-					...new Set(
-						vocabularyOf(space).map((tag) => (tag === from ? to : tag)),
-					),
-				],
-			});
-			changed("documents");
-			changed("spaces");
-		},
-		removeTag(space: string, tag: string) {
-			requireSpace(space);
-			documents.untag(space, { tag });
-			spaces.update(space, {
-				vocabulary: vocabularyOf(space).filter((kept) => kept !== tag),
-			});
-			changed("documents");
-			changed("spaces");
-		},
 		// Tags from before yaa kept their origin, and the model's, go; the
 		// summary model, if the space has one, tags the documents again.
 		resetTags(space: string) {
 			requireSpace(space);
-			documents.untag(space, { origins: ["earlier", "model"] });
+			documents.untag(space, ["earlier", "model"]);
 			if (engines(space).describer !== undefined) {
 				pipeline.queueFrom("enrich", documents.inSpace(space), {
 					label: "Tagging again",

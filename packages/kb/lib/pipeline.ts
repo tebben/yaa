@@ -332,8 +332,9 @@ export const createPipeline = ({
 	};
 
 	// Rules first; the space's summary model, if it has one, writes the
-	// title, summary and language over them, picks tags from the space's
-	// vocabulary and, where the space asks, suggests new ones. If it fails,
+	// title, summary and language over them, picks tags from those the
+	// space's documents already have and, where the space asks, suggests new
+	// ones. If it fails,
 	// the rules' stand, the history says why, and the model tries again when
 	// the KB next opens.
 	const enrichDocument = async (id: number): Promise<string> => {
@@ -344,11 +345,14 @@ export const createPipeline = ({
 				: basename(document.sourceUri);
 		const blocks = documents.blocks(id);
 		const {
-			settings: { vocabulary, suggestTags },
+			settings: { suggestTags },
 			dismissed,
 			describer: model,
 		} = engines(document.space);
-		const tagging = { vocabulary, suggest: suggestTags };
+		const tagging = {
+			existing: documents.tagsIn(document.space),
+			suggest: suggestTags,
+		};
 		const rules = enrich({ fileName, blocks });
 		let found = rules;
 		let by = "by rules";

@@ -99,8 +99,7 @@ export const kbRequests = {
 	// The extractors, OCR engines and sources plugins contribute.
 	"kb.contributions": { params: z.object({}), result: kbContributions },
 	// Changes a space's name, icon, privacy, what reads its scans and
-	// summarises its documents, its tag vocabulary and whether new tags are
-	// suggested. A new vocabulary tags no document already there.
+	// summarises its documents and whether the model suggests new tags.
 	"kb.space.update": {
 		params: spacePatch.extend({ space: z.string() }),
 		result: done,
@@ -111,29 +110,14 @@ export const kbRequests = {
 		params: z.object({ space: z.string() }),
 		result: z.object({ tags: z.array(facetValue) }),
 	},
-	// Accept adds the tags to the space's vocabulary and to the documents
-	// they were suggested for, nowhere else; dismiss drops them, and they are
-	// not suggested there again.
+	// Accept adds the tags to the documents they were suggested for, nowhere
+	// else; dismiss drops them, and they are not suggested there again.
 	"kb.suggestion.accept": {
 		params: z.object({ space: z.string(), tags: z.array(z.string()) }),
 		result: done,
 	},
 	"kb.suggestion.dismiss": {
 		params: z.object({ space: z.string(), tags: z.array(z.string()) }),
-		result: done,
-	},
-	// Renames a tag on every document of the space and in its vocabulary.
-	"kb.tag.rename": {
-		params: z.object({
-			space: z.string(),
-			from: z.string(),
-			to: z.string().trim().min(1),
-		}),
-		result: done,
-	},
-	// Takes a tag off every document of the space and out of its vocabulary.
-	"kb.tag.remove": {
-		params: z.object({ space: z.string(), tag: z.string() }),
 		result: done,
 	},
 	// Keeps the tags the space's documents got from their sources and from

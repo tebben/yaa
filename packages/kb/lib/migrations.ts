@@ -227,4 +227,7 @@ export const migrations: Migrations = [
 	ALTER TABLE jobs ADD COLUMN batch INTEGER REFERENCES batches (id) ON DELETE SET NULL;
 	ALTER TABLE jobs ADD COLUMN done INTEGER;
 	ALTER TABLE jobs ADD COLUMN total INTEGER;`,
+	// Tags live on documents only: a space has no list of its own, and the
+	// summary model picks from the tags its documents already have.
+	`ALTER TABLE spaces DROP COLUMN vocabulary;`,
 ];

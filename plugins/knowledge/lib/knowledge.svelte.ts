@@ -663,10 +663,6 @@ export const createKnowledge = (section: SectionContext) => {
 			attempt(() =>
 				kb.request("kb.suggestion.dismiss", { space, tags: [...tags] }),
 			),
-		renameTag: (space: string, from: string, to: string) =>
-			attempt(() => kb.request("kb.tag.rename", { space, from, to })),
-		removeTag: (space: string, tag: string) =>
-			attempt(() => kb.request("kb.tag.remove", { space, tag })),
 		resetTags: (space: string) =>
 			attempt(() => kb.request("kb.tags.reset", { space })),
 		// A document's passages, and a page of its original as an image.

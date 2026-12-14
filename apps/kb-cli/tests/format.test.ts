@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 const settings = {
 	ocr: "default",
 	summary: "default",
-	vocabulary: [],
 	expiryDays: null,
 	suggestTags: false,
 };

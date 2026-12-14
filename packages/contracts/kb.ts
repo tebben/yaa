@@ -43,11 +43,9 @@ export const expiryDays = z.number().int().positive().nullable();
 export const spaceSettings = z.object({
 	ocr: engineChoice,
 	summary: engineChoice,
-	// The tags its documents may get from enrichment.
-	vocabulary: z.array(z.string()),
 	expiryDays,
-	// Whether the summary model may suggest new tags, outside the
-	// vocabulary; off by default.
+	// Whether the summary model may suggest new tags, beyond those the
+	// space's documents already have; off by default.
 	suggestTags: z.boolean(),
 });
 
@@ -60,7 +58,6 @@ export const spacePatch = z.object({
 	icon: spaceIcon.exactOptional(),
 	ocr: engineChoice.exactOptional(),
 	summary: engineChoice.exactOptional(),
-	vocabulary: z.array(z.string()).exactOptional(),
 	expiryDays: expiryDays.exactOptional(),
 	suggestTags: z.boolean().exactOptional(),
 	privacy: spacePrivacy.exactOptional(),
@@ -168,8 +165,8 @@ export const kbDocument = z.object({
 	changedAt: z.number().nullable(),
 	addedAt: z.number(),
 	tags: z.array(documentTag),
-	// New tags a summary model suggested, outside the space's vocabulary,
-	// waiting for the user to confirm them.
+	// New tags a summary model suggested, which no document of the space
+	// had, waiting for the user to confirm them.
 	suggestedTags: z.array(z.string()),
 	status: documentStatus,
 	error: z.string().nullable(),

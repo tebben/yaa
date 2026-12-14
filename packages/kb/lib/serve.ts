@@ -150,14 +150,6 @@ export const serveKnowledgeBase = (port: Port) => {
 				opened().dismissSuggestions(space, tags);
 				return {};
 			},
-			"kb.tag.rename": ({ space, from, to }) => {
-				opened().renameTag(space, from, to);
-				return {};
-			},
-			"kb.tag.remove": ({ space, tag }) => {
-				opened().removeTag(space, tag);
-				return {};
-			},
 			"kb.tags.reset": ({ space }) => {
 				opened().resetTags(space);
 				return {};

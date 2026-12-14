@@ -30,7 +30,6 @@ const spaceRow = z.object({
 	failed: z.number(),
 	ocr: z.string(),
 	summary: z.string(),
-	vocabulary: z.string(),
 	expiry_days: z.number().nullable(),
 	suggest_tags: z.number(),
 });
@@ -38,7 +37,6 @@ const spaceRow = z.object({
 const settingsRow = spaceRow.pick({
 	ocr: true,
 	summary: true,
-	vocabulary: true,
 	expiry_days: true,
 	suggest_tags: true,
 });
@@ -48,7 +46,6 @@ const tagList = z.array(z.string());
 const toSettings = (row: z.infer<typeof settingsRow>): SpaceSettings => ({
 	ocr: row.ocr,
 	summary: row.summary,
-	vocabulary: tagList.parse(JSON.parse(row.vocabulary)),
 	expiryDays: row.expiry_days,
 	suggestTags: row.suggest_tags === 1,
 });
@@ -56,7 +53,7 @@ const toSettings = (row: z.infer<typeof settingsRow>): SpaceSettings => ({
 const readSettings = (db: DatabaseSync, id: string): SpaceSettings => {
 	const raw = db
 		.prepare(
-			"SELECT ocr, summary, vocabulary, expiry_days, suggest_tags FROM spaces WHERE id = ?",
+			"SELECT ocr, summary, expiry_days, suggest_tags FROM spaces WHERE id = ?",
 		)
 		.get(id);
 	if (raw === undefined) throw new Error(`No space ${id}`);
@@ -96,7 +93,7 @@ export const createSpaces = (db: DatabaseSync) => ({
 	list(): Space[] {
 		return db
 			.prepare(
-				`SELECT s.id, s.kind, s.name, s.icon, s.privacy, s.ocr, s.summary, s.vocabulary,
+				`SELECT s.id, s.kind, s.name, s.icon, s.privacy, s.ocr, s.summary,
 				s.expiry_days, s.suggest_tags,
 				(SELECT count(*) FROM documents d WHERE d.space = s.id) AS documents,
 				(SELECT count(*) FROM facts f WHERE f.space = s.id AND f.status = 'active') AS facts,
@@ -153,11 +150,10 @@ export const createSpaces = (db: DatabaseSync) => ({
 	update(id: string, { privacy, name, icon, ...settings }: SpacePatch) {
 		const next = { ...readSettings(db, id), ...settings };
 		db.prepare(
-			"UPDATE spaces SET ocr = ?, summary = ?, vocabulary = ?, expiry_days = ?, suggest_tags = ? WHERE id = ?",
+			"UPDATE spaces SET ocr = ?, summary = ?, expiry_days = ?, suggest_tags = ? WHERE id = ?",
 		).run(
 			next.ocr,
 			next.summary,
-			JSON.stringify(next.vocabulary),
 			next.expiryDays,
 			next.suggestTags ? 1 : 0,
 			id,

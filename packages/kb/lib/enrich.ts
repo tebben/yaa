@@ -8,17 +8,17 @@ export type Enrichment = {
 	summary: string | null;
 	date: number | null;
 	language: string | null;
-	// The tags a summary model picked from the space's vocabulary; the rules
-	// pick none.
+	// The tags a summary model picked from those the space's documents
+	// already have; the rules pick none.
 	tags: string[];
-	// New tags a summary model suggested, outside the vocabulary, where the
-	// space lets it.
+	// New tags a summary model suggested, which no document of the space
+	// has, where the space lets it.
 	suggested: string[];
 };
 
-// How a summary model tags in a space: from its vocabulary, and whether it
-// may suggest new tags.
-export type Tagging = { vocabulary: readonly string[]; suggest: boolean };
+// How a summary model tags in a space: from the tags its documents already
+// have, and whether it may suggest new ones.
+export type Tagging = { existing: readonly string[]; suggest: boolean };
 
 const MAX_TITLE = 80;
 const MAX_SUMMARY = 200;
@@ -279,9 +279,10 @@ export type Description = z.infer<typeof description>;
 const MAX_SUGGESTED = 3;
 const MAX_TAG = 30;
 
-// The JSON Schema its server holds the answer to: tags only from the
-// vocabulary, at most five, and new ones only where the space asks.
-export const descriptionSchema = ({ vocabulary, suggest }: Tagging) => ({
+// The JSON Schema its server holds the answer to: tags only from those the
+// space's documents have, at most five, and new ones only where the space
+// asks.
+export const descriptionSchema = ({ existing, suggest }: Tagging) => ({
 	type: "object",
 	properties: {
 		title: { type: "string" },
@@ -289,9 +290,8 @@ export const descriptionSchema = ({ vocabulary, suggest }: Tagging) => ({
 		language: { type: "string" },
 		tags: {
 			type: "array",
-			items:
-				vocabulary.length === 0 ? { type: "string" } : { enum: vocabulary },
-			maxItems: vocabulary.length === 0 ? 0 : 5,
+			items: existing.length === 0 ? { type: "string" } : { enum: existing },
+			maxItems: existing.length === 0 ? 0 : 5,
 		},
 		suggested: {
 			type: "array",
@@ -306,16 +306,16 @@ export const descriptionSchema = ({ vocabulary, suggest }: Tagging) => ({
 // What a summary model is asked about a document.
 export const describePrompt = (
 	blocks: readonly Block[],
-	{ vocabulary, suggest }: Tagging,
+	{ existing, suggest }: Tagging,
 ): string =>
 	[
 		"Describe the document below for a search index. Answer in JSON with:",
 		"- title: a short title, at most 8 words, in the document's language",
 		"- summary: one sentence of at most 30 words on what it is and what it is for, in the document's language",
 		'- language: the document\'s main language as an ISO 639-1 code, such as "en", "nl" or "fr"',
-		vocabulary.length === 0
+		existing.length === 0
 			? "- tags: an empty list"
-			: `- tags: those of these that fit the document, if any: ${vocabulary.join(", ")}`,
+			: `- tags: those of these that fit the document, if any: ${existing.join(", ")}`,
 		suggest
 			? `- suggested: up to ${MAX_SUGGESTED} short new tags, not in that list, that would help find this document and others like it; an empty list when none would`
 			: "- suggested: an empty list",
@@ -348,20 +348,17 @@ export const parseDescription = (reply: string): Description => {
 const fold = (tag: string) => tag.trim().toLowerCase();
 
 // A summary model's answer over the rules' findings: its title, summary and
-// language where it gave them, the rules' where it did not, and the
-// vocabulary's tags it picked. The date stays the rules', which read it as
-// written. The new tags it suggests are kept where the space asks for them,
-// unless the vocabulary has them or the user dismissed them.
+// language where it gave them, the rules' where it did not, and the tags it
+// picked of those the space's documents have. The date stays the rules',
+// which read it as written. The new tags it suggests are kept where the
+// space asks for them, unless a document there has them or the user
+// dismissed them.
 export const withDescription = (
 	rules: Enrichment,
 	answer: Description,
-	{
-		vocabulary,
-		suggest,
-		dismissed,
-	}: Tagging & { dismissed: readonly string[] },
+	{ existing, suggest, dismissed }: Tagging & { dismissed: readonly string[] },
 ): Enrichment => {
-	const known = new Set([...vocabulary, ...dismissed].map(fold));
+	const known = new Set([...existing, ...dismissed].map(fold));
 	const suggested = new Map<string, string>();
 	for (const tag of suggest ? answer.suggested : []) {
 		const name = clean(tag, MAX_TAG);
@@ -375,7 +372,7 @@ export const withDescription = (
 		summary: clean(answer.summary, MAX_SUMMARY) ?? rules.summary,
 		date: rules.date,
 		language: /^[a-z]{2}$/.test(language) ? language : rules.language,
-		tags: vocabulary.filter((tag) =>
+		tags: existing.filter((tag) =>
 			answer.tags.some((given) => fold(given) === fold(tag)),
 		),
 		suggested: [...suggested.values()].slice(0, MAX_SUGGESTED),

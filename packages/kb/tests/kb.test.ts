@@ -204,7 +204,7 @@ describe("enrich", () => {
 describe("model enrichment", () => {
 	it("asks about the start of the document and takes the answer over the rules, but not a bad language or the date", () => {
 		const prompt = describePrompt([paragraph("x".repeat(10_000))], {
-			vocabulary: ["Café"],
+			existing: ["Café"],
 			suggest: true,
 		});
 		expect(prompt.length).toBeLessThan(7000);
@@ -236,7 +236,7 @@ describe("model enrichment", () => {
 					],
 				},
 				{
-					vocabulary: ["Parking", "Café"],
+					existing: ["Parking", "Café"],
 					suggest: true,
 					dismissed: ["opening hours"],
 				},
@@ -254,7 +254,7 @@ describe("model enrichment", () => {
 	it("suggests nothing new where the space does not ask for it", () => {
 		expect(
 			describePrompt([paragraph("Parking")], {
-				vocabulary: [],
+				existing: [],
 				suggest: false,
 			}),
 		).toContain("an empty list");
@@ -275,7 +275,7 @@ describe("model enrichment", () => {
 					tags: ["Parking"],
 					suggested: ["Car park"],
 				},
-				{ vocabulary: ["Parking"], suggest: false, dismissed: [] },
+				{ existing: ["Parking"], suggest: false, dismissed: [] },
 			),
 		).toMatchObject({ tags: ["Parking"], suggested: [] });
 	});
@@ -740,11 +740,11 @@ describe("openKnowledgeBase", () => {
 		models.on.add("fake-ocr");
 		models.on.add("fake-text");
 		const kb = open(models);
-		kb.updateSpace("work", {
-			ocr: "off",
-			summary: "off",
-			vocabulary: ["Parking", "Invoice"],
-		});
+		kb.updateSpace("work", { ocr: "off", summary: "off" });
+		// The tags the summary model picks from are those the space's
+		// documents already have.
+		const tagged = kb.ingestText("work", "Receipts", "A list of receipts.");
+		kb.updateDocument({ id: tagged, tags: ["Parking", "Invoice"] });
 		const scan = kb.ingestBytes(
 			"work",
 			"scan.png",
@@ -767,7 +767,6 @@ describe("openKnowledgeBase", () => {
 		expect(kb.spaces().find((space) => space.id === "work")?.settings).toEqual({
 			ocr: "off",
 			summary: "off",
-			vocabulary: ["Parking", "Invoice"],
 			expiryDays: null,
 			suggestTags: false,
 		});
@@ -778,10 +777,11 @@ describe("openKnowledgeBase", () => {
 			"New people get a laptop on their first day.",
 		);
 		await kb.idle();
-		kb.updateSpace("work", {
-			vocabulary: ["Parking", "Invoice", "onboarding"],
+		kb.updateDocument({
+			id: tagged,
+			tags: ["Parking", "Invoice", "onboarding"],
 		});
-		// A new vocabulary tags no document already there.
+		// A tag new to the space tags no document already there.
 		expect(kb.document(handbook).document.tags).toEqual([]);
 
 		kb.updateSpace("work", { ocr: "default", summary: "default" });
@@ -800,7 +800,6 @@ describe("openKnowledgeBase", () => {
 	it("filters search and a space's documents by kind, language, tag and date, and counts the values there are", async () => {
 		const models = fakeModels();
 		const kb = open(models);
-		kb.updateSpace("work", { vocabulary: ["Deploy", "Budget"] });
 		const english = kb.ingestText(
 			"work",
 			"Deploy rules",
@@ -919,18 +918,22 @@ describe("openKnowledgeBase", () => {
 		const agent = fakeAgent();
 		const kb = open(fakeModels(), agent);
 		const png = await createCanvas(40, 20).encode("png");
+		const tagged = kb.ingestText("work", "Parking", "Park at the back.");
+		await kb.idle();
+		kb.updateDocument({ id: tagged, tags: ["Parking"] });
 		for (const space of ["work", "personal"]) {
 			kb.updateSpace(space, {
 				ocr: "agent",
 				summary: "agent",
-				vocabulary: ["Parking"],
 				suggestTags: true,
 			});
 		}
 		const work = kb.ingestBytes("work", "scan.png", png);
 		const personal = kb.ingestBytes("personal", "scan.png", png);
 		await kb.idle();
-		expect(agent.calls).toEqual(["work:page", "work:text"]);
+		// The tagged note gets the agent's summary too, as the space now picks
+		// it; Personal's scan waits.
+		expect(agent.calls).toEqual(["work:text", "work:page", "work:text"]);
 		expect(kb.document(work).document).toMatchObject({
 			title: "Agent title",
 			summary: "What the agent says.",
@@ -999,9 +1002,6 @@ describe("openKnowledgeBase", () => {
 			{ name: "Receipts", origin: "model" },
 		]);
 		expect(kb.document(quiet).document.tags).toEqual([]);
-		expect(
-			kb.spaces().find((space) => space.id === "work")?.settings.vocabulary,
-		).toEqual(["Receipts"]);
 
 		kb.retryDocuments({ ids: [second, quiet] });
 		await kb.idle();
@@ -1015,28 +1015,25 @@ describe("openKnowledgeBase", () => {
 		kb.close();
 	});
 
-	it("keeps the user's tags over the model's, renames and removes a tag, and resets the model's", async () => {
+	it("keeps the user's tags over the model's, and lets the model pick its own anew", async () => {
 		const models = fakeModels();
 		models.on.add("fake-text");
 		const kb = open(models, {
 			complete: async () =>
 				'{"title": "Pay", "summary": "Pay.", "language": "en", "tags": ["Receipts"], "suggested": []}',
 		});
-		kb.updateSpace("work", { summary: "agent", vocabulary: ["Receipts"] });
+		const receipts = kb.ingestText("work", "Receipts", "A list of receipts.");
+		await kb.idle();
+		kb.updateDocument({ id: receipts, tags: ["Receipts"] });
+		kb.updateSpace("work", { summary: "agent" });
 		const id = kb.ingestText("work", "One", "Paid at the desk.");
 		await kb.idle();
-		expect(kb.tagDocuments({ space: "work", filter: {} }, "Mine", true)).toBe(
-			1,
-		);
-		kb.renameTag("work", "Receipts", "Bills");
+		expect(kb.tagDocuments({ ids: [id] }, "Mine", true)).toBe(1);
 		expect(kb.document(id).document.tags).toEqual([
-			{ name: "Bills", origin: "model" },
 			{ name: "Mine", origin: "user" },
+			{ name: "Receipts", origin: "model" },
 		]);
-		expect(
-			kb.spaces().find((space) => space.id === "work")?.settings.vocabulary,
-		).toEqual(["Bills"]);
-		kb.removeTag("work", "Bills");
+		kb.updateDocument({ id: receipts, tags: [] });
 		kb.resetTags("work");
 		await kb.idle();
 		expect(kb.document(id).document.tags).toEqual([

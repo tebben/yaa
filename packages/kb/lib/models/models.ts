@@ -48,7 +48,7 @@ export type PageReader = {
 export type Describer = {
 	model: string;
 	name: string;
-	// Tags are picked from the vocabulary only.
+	// Tags are picked from those the space's documents already have.
 	describe(blocks: readonly Block[], tagging: Tagging): Promise<Description>;
 };
 

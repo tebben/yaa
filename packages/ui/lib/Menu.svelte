@@ -15,9 +15,8 @@ import { portalTarget } from "./portal-target.ts";
 // where focus goes, if not back to the button. `more` adds lists below the
 // first, each under its heading as a row of choices, which stay in view while
 // the first scrolls; `heading` then names the first, whose rows are one line.
-// A menu is at most 360px high and scrolls. `look` borders the button: a
-// `chip`, for a value among others in a row, such as a tag with its count, or
-// a `button`, for an action in a header, such as Add.
+// A menu is at most 360px high and scrolls. `look` "button" borders the
+// button, for an action in a header, such as Add.
 let {
 	icon,
 	text,
@@ -43,7 +42,7 @@ let {
 	// Whether, in a size container narrower than 384px, the button shows its
 	// icon alone. Needs an icon, and a title that says the value.
 	collapses?: boolean | undefined;
-	look?: "plain" | "chip" | "button";
+	look?: "plain" | "button";
 	// Names the button and the menu.
 	label: string;
 	title?: string | undefined;
@@ -78,7 +77,6 @@ let trigger = $state<HTMLElement | null>(null);
 					"rounded-control text-text-muted",
 					text !== undefined && "px-1.5",
 				],
-				chip: "rounded-chip border border-border-strong bg-raised px-2 text-text-soft",
 				button:
 					"rounded-control border border-border-strong bg-raised px-2.5 text-text",
 			}[look],
