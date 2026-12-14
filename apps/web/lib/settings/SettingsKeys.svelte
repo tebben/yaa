@@ -1,19 +1,35 @@
 <script lang="ts">
 import { Kbd } from "@yaa/ui";
 import SettingsColumn from "./SettingsColumn.svelte";
+import type { SettingsScope } from "./settings-layers.ts";
 
-// The keys of the settings screen, at the foot of its panel.
+// The keys of the settings screen, at the foot of its panel: the scopes'
+// only as far as the page's settings reach.
 let {
 	shortcut,
-}: { shortcut: (command: string) => readonly string[] | undefined } = $props();
+	reach,
+}: {
+	shortcut: (command: string) => readonly string[] | undefined;
+	reach: SettingsScope;
+} = $props();
 
+const layered = [
+	{ command: "settings.scope.app", label: "app" },
+	{ command: "settings.scope.project", label: "project, again to pick" },
+	{ command: "settings.onlySetHere", label: "set here only" },
+	{ command: "settings.reset", label: "reset to the layer below" },
+];
 const shown = $derived(
 	[
-		{ command: "settings.scope.app", label: "app" },
-		{ command: "settings.scope.project", label: "project" },
-		{ command: "settings.scope.worktree", label: "worktree, again to pick" },
-		{ command: "settings.onlySetHere", label: "set here only" },
-		{ command: "settings.reset", label: "reset to the layer below" },
+		...(reach === "app" ? [] : layered),
+		...(reach === "worktree"
+			? [
+					{
+						command: "settings.scope.worktree",
+						label: "worktree, again to pick",
+					},
+				]
+			: []),
 		{ command: "settings.focusMenu", label: "pages" },
 	].flatMap(({ command, label }) => {
 		const found = shortcut(command);

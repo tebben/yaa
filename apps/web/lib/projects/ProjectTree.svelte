@@ -12,6 +12,7 @@ import type { Worktree } from "@yaa/contracts/projects";
 import { Icon } from "@yaa/ui";
 import ArchivedList from "./ArchivedList.svelte";
 import FoldedCount from "./FoldedCount.svelte";
+import OverviewRow from "./OverviewRow.svelte";
 import type { ProjectMenu } from "./project-menu.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
 import RowAction from "./RowAction.svelte";
@@ -60,7 +61,7 @@ const place = $derived(projects.place);
 			<div
 				class={[
 					"yaa-row group flex h-control items-center gap-1.5 pr-2.5 pl-1",
-					overview && "yaa-row-selected",
+					overview && !expanded && "yaa-row-selected",
 				]}
 				{@attach menu.project(project.id)}
 			>
@@ -77,8 +78,8 @@ const place = $derived(projects.place);
 					type="button"
 					class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-1 text-left font-medium text-text outline-none"
 					title={projectPlace(project)}
-					aria-current={overview || undefined}
-					data-focus-entry={overview ? "" : undefined}
+					aria-current={(overview && !expanded) || undefined}
+					data-focus-entry={overview && !expanded ? "" : undefined}
 					onclick={() => projects.go({ project: project.id })}
 				>
 					<!-- A project on an SSH host always shows where it is. -->
@@ -122,6 +123,10 @@ const place = $derived(projects.place);
 			</div>
 			{#if expanded}
 				<ul>
+					<OverviewRow
+						selected={overview}
+						onselect={() => projects.go({ project: project.id })}
+					/>
 					{#each worktrees as worktree (worktree.id)}
 						{@const main = worktree.index === 0}
 						<WorktreeRow

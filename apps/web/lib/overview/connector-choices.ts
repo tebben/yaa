@@ -104,3 +104,14 @@ export const withChoice = (
 	}
 	return { ...config, config: next };
 };
+
+// The values a field of kind `choices` holds, kept as one text separated by
+// commas.
+export const readChoiceList = (text: string): string[] =>
+	text
+		.split(",")
+		.map((value) => value.trim())
+		.filter((value) => value !== "");
+
+export const writeChoiceList = (values: readonly string[]): string =>
+	values.join(",");

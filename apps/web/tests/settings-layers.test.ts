@@ -6,7 +6,8 @@ import {
 	describeValue,
 	detailLayers,
 	layerBelow,
-	pageAppOnly,
+	narrowerScope,
+	pagesReach,
 	placeOf,
 	scopeAt,
 	scopeLayer,
@@ -89,7 +90,7 @@ describe("the settings screen's scope", () => {
 			values: { worktree: { value: 110 }, project: undefined, app: undefined },
 			fallback: 100,
 			origin: "worktree",
-			appOnly: false,
+			reach: "worktree",
 		});
 		expect(
 			rows.map(({ layer, where, inUse }) => [layer, where, inUse]),
@@ -113,7 +114,7 @@ describe("the settings screen's scope", () => {
 					},
 					fallback: 100,
 					origin: "worktree",
-					appOnly: false,
+					reach: "worktree",
 				}),
 			)?.layer,
 		).toBe("app");
@@ -125,18 +126,21 @@ describe("the settings screen's scope", () => {
 				values: { worktree: undefined, project: undefined, app: undefined },
 				fallback: false,
 				origin: "default",
-				appOnly: true,
+				reach: "app",
 			}).map(({ layer }) => layer),
 		).toEqual(["app", "default"]);
 	});
 
-	it("dims the pages only the app sets", () => {
+	it("offers on each page only the scopes its settings reach", () => {
 		const pages = corePages(coreSettingsSections, coreSettings);
-		const appOnly = pages.filter(pageAppOnly).map(({ id }) => id);
-		expect(appOnly).toContain("keyboard");
-		expect(appOnly).toContain("connectors");
-		expect(appOnly).not.toContain("appearance");
-		expect(appOnly).not.toContain("notifications");
+		const reach = (id: string) =>
+			pagesReach(pages.filter((page) => page.id === id));
+		expect(reach("keyboard")).toBe("app");
+		expect(reach("connectors")).toBe("app");
+		expect(reach("notifications")).toBe("project");
+		expect(reach("agents")).toBe("worktree");
+		expect(narrowerScope("worktree", reach("notifications"))).toBe("project");
+		expect(narrowerScope("app", reach("agents"))).toBe("app");
 	});
 
 	it("says a value in a few words", () => {

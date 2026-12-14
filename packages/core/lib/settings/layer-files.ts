@@ -1,7 +1,11 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, watch } from "node:fs";
 import { join } from "node:path";
 import type { Logger } from "@yaa/contracts/log";
-import type { LayerState, SettingDefinitions } from "@yaa/contracts/settings";
+import type {
+	LayerState,
+	SettingDefinitions,
+	SettingLayer,
+} from "@yaa/contracts/settings";
 import { editSettingsText } from "./edit-settings-text.ts";
 import { replaceFile } from "./replace-file.ts";
 import { checkSettings } from "./resolve-settings.ts";
@@ -20,6 +24,8 @@ export type LayerFiles = {
 };
 
 type LayerFilesOptions = {
+	// Which layer the files are, which decides the settings they may set.
+	kind: SettingLayer["kind"];
 	// The folder of the files, one `<id>.json` for each project or worktree.
 	dir: string;
 	definitions(): SettingDefinitions;
@@ -46,6 +52,7 @@ const readText = (path: string): string | undefined => {
 // watched as settings.json is, and written by the settings page
 // (docs/spec/11-platform-services.md).
 export const createLayerFiles = ({
+	kind,
 	dir,
 	definitions,
 	log,
@@ -63,7 +70,7 @@ export const createLayerFiles = ({
 			if (id === undefined) continue;
 			const text = readText(pathOf(id));
 			if (text === undefined) continue;
-			const layer = checkSettings(definitions(), text, true);
+			const layer = checkSettings(definitions(), text, kind);
 			if (layer.problems.length > 0) {
 				log.warn(`${name} has problems`, {
 					path: pathOf(id),

@@ -258,6 +258,18 @@ describe("git service", () => {
 		}
 	});
 
+	it("says a folder outside any repository is not in one", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "yaa-git-none-"));
+		try {
+			const service = createGitService({ machineAt: () => localMachine });
+			await expect(service.mainCheckout(dir)).rejects.toThrow(
+				`${dir} is not in a git repository.`,
+			);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	it("reads no history from a branch without a commit, then the first one", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "yaa-unborn-"));
 		const git = (...args: string[]) => execFileSync("git", args, { cwd: dir });

@@ -69,7 +69,7 @@ All worktrees of a project share one `.git` directory. The core git service queu
 
 ### Project overview
 
-Each project has an overview page, opened by selecting the project in the left menu. It is a dock grid of project panels, arranged and picked with the panel picker as a worktree's are, with one layout per project (`docs/decisions/0086-project-overview-grid.md`) and a palette command to reset it to the default. The project's connector choices are on its page in the settings screen (`04-connectors.md`), not in the overview. Its panels:
+Each project has an overview page, opened by its `overview` row, the first under the project in the left menu (mono, with a muted dashboard icon where a worktree's state glyph is, tinted while it shows), or by selecting the project's name. Adding a project opens its overview. It is a dock grid of project panels, arranged and picked with the panel picker as a worktree's are, with one layout per project (`docs/decisions/0086-project-overview-grid.md`) and a palette command to reset it to the default. The project's connector choices are on its page in the settings screen (`04-connectors.md`), not in the overview. Its panels:
 
 - **Worktrees:** every worktree of the project — open, archived and, when it has usage in the chosen time range (7 days, 30 days or all time), removed — ordered open first, then archived and removed together, with newest activity first inside each of the two. One line each: the state as a dot (its name on hover), the branch with badges for its issue, the default branch and removed, its pull or merge request (for an archived or removed one too, `06-git-review-pr.md`), agent time, input, output, total tokens and cost (`08-usage-cost.md`), plus a project total; archived and removed rows are dimmed. Clicking a row or pressing Enter on it opens the worktree's details in a modal (`docs/decisions/0105-worktree-details-modal.md`), whose Open button opens an open or archived worktree; a removed one has none.
 - **Usage:** the project's cost as an API-rate estimate in large figures, then total tokens, agent time, input and output, and by provider and model the input, output, total, cost and a bar of its share of the cost, over a time range (7 days, 30 days or all time).
@@ -78,7 +78,7 @@ Each project has an overview page, opened by selecting the project in the left m
 - **Issues:** the chosen tracker's panel, from which a row starts a worktree (`04-connectors.md`).
 - **Workflows:** the project's workflow runs as a board (`10-workflows.md`).
 
-A new overview starts with Workflows above Worktrees on the left and Usage above the Git graph on the right, and the issue tracker's panel joins it when one is chosen.
+A new overview starts with Workflows above Worktrees on the left and Usage above the Git graph on the right, and the issue tracker's panel under Worktrees: the chosen tracker's, or without one the issues plugin's, which offers to choose one (`04-connectors.md`).
 
 ## SSH projects
 

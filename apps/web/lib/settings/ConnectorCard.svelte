@@ -3,6 +3,7 @@ import Plug from "@lucide/svelte/icons/plug";
 import { Button, Icon } from "@yaa/ui";
 import ConnectorForm from "./ConnectorForm.svelte";
 import ConnectorReportDetails from "./ConnectorReportDetails.svelte";
+import ConnectorUsers from "./ConnectorUsers.svelte";
 import {
 	connectorCategoryLabels,
 	connectorHasErrorHost,
@@ -16,9 +17,14 @@ import DeviceSignIn from "./DeviceSignIn.svelte";
 let {
 	connector,
 	connectors,
+	usedBy,
+	onopen,
 }: {
 	connector: ListedConnector;
 	connectors: ConnectorsController;
+	// The projects that use it, each a link to its settings.
+	usedBy: readonly { id: string; name: string }[];
+	onopen(project: string): void;
 } = $props();
 
 const report = $derived(connectors.report(connector.id));
@@ -32,6 +38,7 @@ const hasErrorHost = $derived(connectorHasErrorHost(report));
 <section
 	class="flex flex-col gap-2 rounded-panel bg-menu p-3"
 	aria-label={connector.title}
+	data-reveal={connector.id}
 >
 	<div class="flex items-center gap-3">
 		<div class="flex items-center gap-2">
@@ -133,18 +140,21 @@ const hasErrorHost = $derived(connectorHasErrorHost(report));
 			{report.problem}
 		</p>
 	{/if}
+	<ConnectorUsers projects={usedBy} {onopen} />
 	<p class="text-sm text-text-muted">
 		{connector.categories
 			.map((category) => connectorCategoryLabels[category])
 			.join(" · ")}
 	</p>
 	{#if formOpen && connector.auth.kind === "form"}
-		<ConnectorForm
-			auth={connector.auth}
-			{busy}
-			error={formError}
-			onsubmit={(values) => connectors.signInForm(connector.id, values)}
-			oncancel={() => connectors.closeForm(connector.id)}
-		/>
+		<div class="border-t border-border pt-3">
+			<ConnectorForm
+				auth={connector.auth}
+				{busy}
+				error={formError}
+				onsubmit={(values) => connectors.signInForm(connector.id, values)}
+				oncancel={() => connectors.closeForm(connector.id)}
+			/>
+		</div>
 	{/if}
 </section>

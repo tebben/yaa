@@ -28,6 +28,7 @@ import {
 	buildJql,
 	changedJql,
 	normalizeSiteUrl,
+	openJql,
 	parseJiraComment,
 	parseJiraError,
 	parseJiraIssueDetail,
@@ -228,9 +229,7 @@ export const createJiraClient = ({
 				how: "Enter your Jira Cloud site URL, email and API token to connect.",
 			};
 		}
-		const account = config.displayName
-			? `${config.displayName} (${config.email})`
-			: config.email;
+		const account = `${config.displayName ?? config.email} (${new URL(config.siteUrl).host})`;
 		return {
 			state: "connected",
 			account,
@@ -577,6 +576,27 @@ export const createJiraClient = ({
 				);
 			}
 			return { issue: await applyTransition(issue.key, transition.id) };
+		},
+		"issues.scope": async ({ project }) => {
+			const projects = await listProjects();
+			const jql = openJql(scopeFrom((key) => project[key]));
+			return {
+				choices: {
+					projectKeys: projects.map(({ key, name }) => ({
+						value: key,
+						label: name,
+					})),
+				},
+				open:
+					jql === undefined
+						? null
+						: z.object({ count: z.number().int().min(0) }).parse(
+								await api("/rest/api/3/search/approximate-count", {
+									method: "POST",
+									body: { jql },
+								}),
+							).count,
+			};
 		},
 		"issues.assigned": async ({ project }) => {
 			const jql = assignedJql(scopeFrom((key) => project[key]));

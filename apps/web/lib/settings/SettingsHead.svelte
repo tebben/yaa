@@ -6,7 +6,7 @@ import SettingsColumn from "./SettingsColumn.svelte";
 import type { SettingsController } from "./settings.svelte.ts";
 
 // The settings panel's header: the page, or how many settings the search
-// found, and the scope tray.
+// found, and the scope tray where the page's settings reach past the app.
 let { settings }: { settings: SettingsController } = $props();
 
 const searching = $derived(settings.query.trim() !== "");
@@ -47,8 +47,10 @@ const worktrees = $derived(
 				{settings.page.description}
 			</p>
 		{/if}
-		<div class="ml-auto shrink-0">
-			<ScopeTray {settings} {projects} {worktrees} />
-		</div>
+		{#if settings.reach !== "app"}
+			<div class="ml-auto shrink-0">
+				<ScopeTray {settings} {projects} {worktrees} />
+			</div>
+		{/if}
 	</SettingsColumn>
 </div>

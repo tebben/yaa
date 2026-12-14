@@ -313,8 +313,8 @@ export const createCoreServer = ({
 				return {};
 			},
 			"place.visits": () => ({ visits: place.visits() }),
-			"dialog.pickFolder": async () => ({
-				path: (await pick("folder"))[0] ?? null,
+			"dialog.pickFolder": async ({ repository }) => ({
+				path: (await pick(repository ? "repository" : "folder"))[0] ?? null,
 			}),
 			"dialog.pickFiles": async () => ({ paths: await pick("files") }),
 			"clipboard.write": ({ text }) => {

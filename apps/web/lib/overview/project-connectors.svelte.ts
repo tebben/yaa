@@ -1,5 +1,9 @@
 import type { ProjectConnectorConfig } from "@yaa/contracts/connectors";
 import { errorMessage } from "@yaa/contracts/errors";
+import {
+	type IssueScope,
+	issueTrackerProtocol,
+} from "@yaa/contracts/issue-tracker";
 import type { PluginConnector } from "@yaa/contracts/plugin-manifest";
 import type { Project } from "@yaa/contracts/projects";
 import type { MergeMethod } from "@yaa/contracts/source-control";
@@ -8,8 +12,11 @@ import type { CoreClient } from "../core-connection.ts";
 import {
 	eligibleTrackers,
 	projectFieldKey,
+	readFields,
 	withChoice,
 } from "./connector-choices.ts";
+
+const scopeResult = issueTrackerProtocol.requests["issues.scope"].result;
 
 type ProjectConnectorsOptions = {
 	client: CoreClient;
@@ -18,6 +25,8 @@ type ProjectConnectorsOptions = {
 	project(id: string): Project | undefined;
 	// Brings the panel to the project's overview.
 	showPanel(project: string, panel: string): void;
+	// Shows the project's overview.
+	openProject(project: string): void;
 	report(message: string): void;
 };
 
@@ -29,6 +38,7 @@ export const createProjectConnectors = ({
 	connectors,
 	project,
 	showPanel,
+	openProject,
 	report,
 }: ProjectConnectorsOptions) => {
 	const configs = new SvelteMap<string, ProjectConnectorConfig>();
@@ -36,16 +46,27 @@ export const createProjectConnectors = ({
 	const origins = new SvelteMap<string, string | undefined>();
 	const branches = new SvelteMap<string, readonly string[]>();
 	const requested = new Set<string>();
+	// What each project's tracker answers select; a change asks again.
+	const scopes = new SvelteMap<string, IssueScope | "failed">();
+	const scopesAsked = new Set<string>();
 	let list = $state.raw<readonly PluginConnector[]>([]);
 	const fail = (reason: unknown) =>
 		report(`Connectors: ${errorMessage(reason)}`);
+
+	const forgetScope = (id: string) => {
+		scopesAsked.delete(id);
+		scopes.delete(id);
+	};
 
 	connectors().then((all) => {
 		list = all;
 	}, fail);
 	client.subscribe(
 		"connectors.projectConfigChanged",
-		({ project: id, config }) => configs.set(id, config),
+		({ project: id, config }) => {
+			configs.set(id, config);
+			forgetScope(id);
+		},
 	);
 
 	// Asks core once for what a project's page shows.
@@ -97,12 +118,50 @@ export const createProjectConnectors = ({
 		return configs.get(id);
 	};
 
+	const trackerOf = (id: string): PluginConnector | undefined => {
+		const tracker = config(id)?.issueTracker;
+		return list.find((connector) => connector.id === tracker);
+	};
+
+	// Asks the signed-in tracker once what the project's answers select;
+	// a change of the answers asks again.
+	const scope = (id: string): IssueScope | "failed" | undefined => {
+		const tracker = trackerOf(id);
+		const current = configs.get(id);
+		if (tracker === undefined || current === undefined) return undefined;
+		if (!scopesAsked.has(id)) {
+			scopesAsked.add(id);
+			client
+				.request("connectors.call", {
+					connector: tracker.id,
+					method: "issues.scope",
+					params: { project: readFields(current, tracker) },
+				})
+				.then((reply) => {
+					if (!scopesAsked.has(id)) return;
+					if (!reply.ok) {
+						scopes.set(id, "failed");
+						fail(reply.message);
+						return;
+					}
+					const parsed = scopeResult.safeParse(reply.result);
+					scopes.set(id, parsed.success ? parsed.data : "failed");
+					if (!parsed.success) fail(parsed.error);
+				}, fail);
+		}
+		return scopes.get(id);
+	};
+
 	return {
 		config,
+		scope,
 		// The connector serving the project's issues, once both are read.
-		trackerOf(id: string): PluginConnector | undefined {
-			const tracker = config(id)?.issueTracker;
-			return list.find((connector) => connector.id === tracker);
+		trackerOf,
+		// Shows the project's overview with its tracker's panel.
+		openOverview(id: string) {
+			openProject(id);
+			const panel = trackerOf(id)?.issuePanels?.project;
+			if (panel !== undefined) showPanel(id, panel);
 		},
 		// What the project can choose as its issue tracker.
 		trackers(id: string): PluginConnector[] {
@@ -111,6 +170,15 @@ export const createProjectConnectors = ({
 				origins.get(id),
 				configs.get(id)?.issueTracker ?? null,
 			);
+		},
+		// What the project can choose as its issue tracker, once read.
+		async eligible(id: string): Promise<PluginConnector[]> {
+			const [all, { match }, current] = await Promise.all([
+				connectors(),
+				client.request("connectors.resolveSourceControl", { project: id }),
+				client.request("connectors.projectConfig", { project: id }),
+			]);
+			return eligibleTrackers(all, match?.connector, current.issueTracker);
 		},
 		// The project's local branches, which requests can be opened against.
 		branches: (id: string): readonly string[] => branches.get(id) ?? [],

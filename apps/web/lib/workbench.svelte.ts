@@ -147,11 +147,14 @@ export const createWorkbench = (core: CoreConnection) => {
 		sections.activeId === "projects" && projects.view === "overview"
 			? projects.selected?.id
 			: undefined;
-	// Shows the project's page in the settings screen.
-	const openProjectSettings = (project: string) => {
-		settings.show(`project:${project}`);
+	// Shows a page of the settings screen, at the row `target` names.
+	const openSettings = (page: string, target?: string) => {
+		settings.show(page, target);
 		openSection("settings");
 	};
+	// Shows the project's page in the settings screen.
+	const openProjectSettings = (project: string, target?: string) =>
+		openSettings(`project:${project}`, target);
 	const prepareWorktree = async (projectId: string, worktreeId: string) => {
 		projects.go({ project: projectId, worktree: worktreeId });
 		openSection("projects");
@@ -227,10 +230,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		peekPanel: (worktree, kind) => views.peek(worktree, kind),
 		project: (id) => projects.project(id),
 		projectOf: (worktree) => projects.locate(worktree)?.project,
-		openSettings: (page) => {
-			settings.show(page);
-			openSection("settings");
-		},
+		openSettings,
 		archiveOrDeleteWorktree: (project, worktree) =>
 			worktrees.end.ask(project, worktree),
 		openWorktreeForRef: (project, branch, ref, command) =>
@@ -239,7 +239,10 @@ export const createWorkbench = (core: CoreConnection) => {
 			),
 		createWorktreeFromIssue: (project, issue) =>
 			worktrees.createFromIssue(project, issue),
-		chooseConnectors: (project) => openProjectSettings(project),
+		openProjectSettings,
+		issueTrackers: (project) => projectConnectors.eligible(project),
+		chooseIssueTracker: (project, connector) =>
+			projectConnectors.setTracker(project, connector),
 		openOverview: overviewOnScreen,
 		overviewDock: (id) => overview.docks.get(id),
 		watchProject: (projectId, listener) =>
@@ -328,11 +331,17 @@ export const createWorkbench = (core: CoreConnection) => {
 	});
 	// The projects' settings pages read and write the choices; the overview
 	// and the plugins' panels follow them.
+	// The panel a project's overview shows while it has no issue tracker.
+	const NO_TRACKER_PANEL = "issues";
 	const projectConnectors = createProjectConnectors({
 		client,
 		connectors: plugins.connectors,
 		project: (id) => projects.project(id),
 		showPanel: (project, panel) => overview.goTo(project, panel),
+		openProject: (project) => {
+			projects.go({ project });
+			openSection("projects");
+		},
 		report,
 	});
 	const overview = createOverview({
@@ -340,8 +349,12 @@ export const createWorkbench = (core: CoreConnection) => {
 		kinds: plugins.manifests.then(projectKindsOf),
 		fail: unreachable,
 		onSplit: () => commands.run("panel.split.right"),
+		// Without a tracker, the Issues panel, which offers to choose one.
 		trackerPanel: (project) =>
-			projectConnectors.trackerOf(project)?.issuePanels?.project,
+			projectConnectors.config(project) === undefined
+				? undefined
+				: (projectConnectors.trackerOf(project)?.issuePanels?.project ??
+					NO_TRACKER_PANEL),
 	});
 	const player = createSoundPlayer();
 	// A worktree to run a sign-in in: the open one, else any.
@@ -968,10 +981,7 @@ export const createWorkbench = (core: CoreConnection) => {
 		viewActions,
 		// Where the New issue form sends the user, and its clipboard.
 		newIssueLinks: {
-			openSettings: (page: string) => {
-				settings.show(page);
-				openSection("settings");
-			},
+			openSettings,
 			openProjectSettings,
 			copy: (text: string) => void copy(text),
 		},

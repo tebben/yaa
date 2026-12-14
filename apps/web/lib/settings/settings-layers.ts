@@ -3,7 +3,6 @@ import type {
 	SettingChange,
 	SettingLayer,
 	SettingOrigin,
-	SettingSpec,
 	SettingsAt,
 	SettingsState,
 } from "@yaa/contracts/settings";
@@ -47,9 +46,13 @@ export const scopeLayer = (
 	return undefined;
 };
 
-// Whether a setting is the app's alone, so a project or worktree cannot
-// set it.
-export const appOnly = (spec: SettingSpec) => spec.scope === "app";
+// The narrower of two scopes: the screen's own, kept to what a page's
+// settings reach, so a page only the app sets shows the app's values.
+export const narrowerScope = (
+	scope: SettingsScope,
+	reach: SettingsScope,
+): SettingsScope =>
+	SCOPES.indexOf(scope) <= SCOPES.indexOf(reach) ? scope : reach;
 
 // The state with a change sent to core and not yet written, so the screen
 // shows it at once. In settings.json a change always has a value, the
@@ -123,8 +126,8 @@ type DetailOptions = {
 	>;
 	fallback: unknown;
 	origin: SettingOrigin;
-	// Whether only the app sets it.
-	appOnly: boolean;
+	// The most specific layer that may set it, from its spec.
+	reach: SettingsScope;
 };
 
 // The layers a setting's value comes from at the scope, most specific
@@ -136,11 +139,11 @@ export const detailLayers = ({
 	values,
 	fallback,
 	origin,
-	appOnly: app,
+	reach,
 }: DetailOptions): DetailLayer[] => {
 	const rows: DetailLayer[] = [];
 	const reaches = (layer: SettingsScope) =>
-		!app && SCOPES.indexOf(scope) >= SCOPES.indexOf(layer);
+		SCOPES.indexOf(narrowerScope(scope, reach)) >= SCOPES.indexOf(layer);
 	if (reaches("worktree") && place.worktree !== undefined) {
 		rows.push({
 			layer: "worktree",

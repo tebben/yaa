@@ -209,6 +209,23 @@ export const issueTrackerProtocol = defineProtocol({
 			}),
 			result: z.object({ issue: issueSummary }),
 		},
+		// What the project's answers to the tracker's `projectFields` come to,
+		// for its page in the settings screen: the options of each field of
+		// kind `choices`, and how many open issues the answers select; null
+		// while they select none, or for a tracker that does not count.
+		"issues.scope": {
+			params: z.object({
+				repo: repoTarget.optional(),
+				project: z.record(z.string(), z.string()).default({}),
+			}),
+			result: z.object({
+				choices: z.record(
+					z.string(),
+					z.array(z.object({ value: z.string(), label: z.string() })),
+				),
+				open: z.number().int().min(0).nullable(),
+			}),
+		},
 		// At most 50 open issues assigned to the signed-in user, newest first,
 		// within the project's answers to `projectFields`.
 		"issues.assigned": {
@@ -303,3 +320,6 @@ export type CreateFieldValue = z.infer<typeof createFieldValue>;
 export type CreateFieldValues = z.infer<typeof createFieldValues>;
 export type IssueTrackerProtocol = typeof issueTrackerProtocol;
 export type GitIssuesProtocol = typeof gitIssuesProtocol;
+export type IssueScope = z.infer<
+	(typeof issueTrackerProtocol.requests)["issues.scope"]["result"]
+>;

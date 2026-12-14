@@ -2,6 +2,8 @@
 import Plus from "@lucide/svelte/icons/plus";
 import Search from "@lucide/svelte/icons/search";
 import Settings from "@lucide/svelte/icons/settings";
+import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+import Kanban from "@lucide/svelte/icons/square-kanban";
 import X from "@lucide/svelte/icons/x";
 import type { ProjectPanelProps } from "@yaa/plugin-api/ui";
 import {
@@ -12,6 +14,7 @@ import {
 	NoticeCard,
 	Segmented,
 	Select,
+	SetupSteps,
 	TextField,
 } from "@yaa/ui";
 import { untrack } from "svelte";
@@ -46,22 +49,21 @@ const facets = $derived(
 </script>
 
 <section class="jira" aria-label="Jira">
-	{#if jira.unscoped}
-		<NoticeCard
-			icon={Settings}
-			title="Choose what to show"
-			text="Give the project's Jira keys, a parent or a query in its settings."
-		>
-			<Button variant="primary" onclick={jira.choose}>Open settings</Button>
+	{#if jira.setup}
+		<NoticeCard icon={Kanban} title="Jira is not set up yet">
+			<SetupSteps steps={jira.setup.steps} />
+			<Button
+				variant="primary"
+				onclick={() => jira.setup && jira.openSettings(jira.setup.target)}
+			>
+				<Icon icon={Settings} class="size-3.5" />
+				Open project settings
+			</Button>
 		</NoticeCard>
 	{:else if jira.absence?.kind === "loading"}
 		<p class="note">Reading the tickets…</p>
 	{:else if jira.absence}
-		<IssueAbsence
-			absence={jira.absence}
-			onchoose={jira.choose}
-			onsignin={jira.signIn}
-		/>
+		<IssueAbsence absence={jira.absence} onsignin={jira.signIn} />
 	{:else}
 		<div class="bar">
 			<Segmented
@@ -98,12 +100,10 @@ const facets = $derived(
 					}
 				/>
 			</span>
-			<IconButton
-				icon={Settings}
-				label="Change which tickets this shows"
-				shortcut={undefined}
-				onclick={jira.choose}
-			/>
+			<Button onclick={() => jira.openSettings("projectKeys")}>
+				<Icon icon={SlidersHorizontal} class="size-3.5" />
+				Filters
+			</Button>
 			<IconButton
 				icon={Plus}
 				label="New issue"

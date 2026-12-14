@@ -34,6 +34,8 @@ const facets = $derived(
 	{:else if issues.absence}
 		<IssueAbsence
 			absence={issues.absence}
+			trackers={issues.trackers}
+			onpick={issues.chooseTracker}
 			onchoose={issues.choose}
 			onsignin={issues.signIn}
 		/>

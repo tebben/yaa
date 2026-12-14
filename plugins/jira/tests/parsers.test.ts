@@ -4,6 +4,7 @@ import {
 	assignedJql,
 	buildJql,
 	normalizeSiteUrl,
+	openJql,
 	parseJiraError,
 	parseJiraIssueDetail,
 	parseJiraPriorities,
@@ -239,6 +240,16 @@ describe("workflow requests", () => {
 			'(project in ("APP")) AND assignee = currentUser() AND statusCategory != Done ORDER BY created DESC',
 		);
 		expect(assignedJql({})).toBeUndefined();
+	});
+
+	it("counts the scope's open tickets", () => {
+		expect(openJql({ projectKeys: ["app"], parent: "app-12" })).toBe(
+			'(project in ("APP") AND parent = "APP-12") AND statusCategory != Done',
+		);
+		expect(openJql({ jql: "project = WEB ORDER BY rank" })).toBe(
+			"(project = WEB) AND statusCategory != Done",
+		);
+		expect(openJql({})).toBeUndefined();
 	});
 
 	it("moves to a status by where a transition leads, then by its name", () => {

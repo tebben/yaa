@@ -4,7 +4,7 @@ import Search from "@lucide/svelte/icons/search";
 import Server from "@lucide/svelte/icons/server";
 import type { RequestBadge } from "@yaa/contracts/change-requests";
 import type { Worktree } from "@yaa/contracts/projects";
-import { IconButton, TextField } from "@yaa/ui";
+import { Button, Icon, IconButton, TextField } from "@yaa/ui";
 import ProjectTree from "./ProjectTree.svelte";
 import type { ProjectMenu } from "./project-menu.ts";
 import type { ProjectsController } from "./projects.svelte.ts";
@@ -86,7 +86,19 @@ let {
 <div class="min-h-0 flex-1 overflow-y-auto py-2">
 	<ProjectTree {projects} {worktrees} {ssh} {menu} {badgeOf} {folderIcons} />
 	{#if projects.projects.length === 0}
-		<p class="px-3 py-1 text-text-muted">No projects yet.</p>
+		<div class="flex flex-col gap-2 px-3 py-1">
+			<p class="text-text-muted">
+				No projects yet. Add a git repository to start.
+			</p>
+			<Button variant="primary" onclick={projects.add}>
+				<Icon icon={FolderPlus} class="size-3.5" />
+				Add project
+			</Button>
+			<Button onclick={ssh.add}>
+				<Icon icon={Server} class="size-3.5" />
+				Add project over SSH
+			</Button>
+		</div>
 	{:else if projects.tree.length === 0}
 		<p class="px-3 py-1 text-text-muted">Nothing matches.</p>
 	{/if}

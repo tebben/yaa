@@ -1,4 +1,5 @@
 <script lang="ts">
+import { revealIn } from "./reveal.ts";
 import ScopeStrip from "./ScopeStrip.svelte";
 import SettingDetails from "./SettingDetails.svelte";
 import SettingsColumn from "./SettingsColumn.svelte";
@@ -17,6 +18,13 @@ let {
 	settings: SettingsController;
 	shortcut: (command: string) => readonly string[] | undefined;
 } = $props();
+
+const reveal = $derived.by(() => {
+	const target = settings.revealing;
+	return target === undefined
+		? undefined
+		: (root: HTMLElement) => revealIn(root, target, settings.revealed);
+});
 </script>
 
 <div class="flex size-full gap-panel-gap">
@@ -25,8 +33,13 @@ let {
 		aria-label="Settings"
 	>
 		<SettingsHead {settings} />
-		<ScopeStrip {settings} />
-		<div class="min-h-0 flex-1 overflow-y-auto pb-3 [scrollbar-gutter:stable]">
+		{#if settings.reach !== "app" || settings.page?.project !== undefined}
+			<ScopeStrip {settings} />
+		{/if}
+		<div
+			class="min-h-0 flex-1 overflow-y-auto pb-3 [scrollbar-gutter:stable]"
+			{@attach reveal}
+		>
 			<SettingsColumn>
 				{#each settings.shown as page (page.id)}
 					<SettingsPageView
@@ -43,7 +56,9 @@ let {
 				{/each}
 			</SettingsColumn>
 		</div>
-		<SettingsKeys {shortcut} />
+		<SettingsKeys {shortcut} reach={settings.reach} />
 	</section>
-	<SettingDetails {settings} />
+	{#if settings.reach !== "app"}
+		<SettingDetails {settings} />
+	{/if}
 </div>

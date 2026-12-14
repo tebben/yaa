@@ -410,6 +410,16 @@ export const createScriptedJira = (now: () => number = Date.now) => {
 			}
 			return { issue: toSummary(moveTo(found, move)) };
 		},
+		// The scripted site has one project; a scope that names any selects
+		// all its tickets.
+		"issues.scope": ({ project }) => ({
+			choices: { projectKeys: [{ value: "APP", label: "App" }] },
+			open: Object.values(project).some((answer) => answer.trim() !== "")
+				? [...tickets.values()].filter(
+						({ stateCategory }) => stateCategory !== "done",
+					).length
+				: null,
+		}),
 		// The signed-in user is demo-user.
 		"issues.assigned": () => ({
 			issues: [...tickets.values()]

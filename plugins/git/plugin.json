@@ -216,12 +216,14 @@
 					"title": "Remotes",
 					"settings": {
 						"git.autofetch": {
+							"scope": "project",
 							"type": "boolean",
 							"title": "Fetch automatically",
 							"description": "Every few minutes while a git panel is on screen.",
 							"default": true
 						},
 						"git.updateMethod": {
+							"scope": "project",
 							"type": "choice",
 							"title": "Update from a branch by",
 							"description": "Automatic merges into a branch that was pushed and rebases one that was not.",

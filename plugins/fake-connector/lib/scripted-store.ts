@@ -625,6 +625,10 @@ export const createScriptedStore = (
 			}
 			return { issue: setState(key, state) };
 		},
+		"issues.scope": () => ({
+			choices: {},
+			open: [...issues.values()].filter(({ state }) => state === "open").length,
+		}),
 		"issues.assigned": () => ({
 			issues: [...issues.values()]
 				.filter((item) => item.assignee === ACCOUNT && item.state === "open")

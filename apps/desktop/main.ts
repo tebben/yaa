@@ -75,6 +75,8 @@ const esbuildBinary = () => {
 	);
 };
 const ripgrepPath = unpacked(rgPath);
+// The folder picker's title when adding a project.
+const ADD_PROJECT_TITLE = "Add project: choose a git repository";
 const vecExtension = unpacked(getLoadablePath());
 
 // Dev mode keeps its own settings, database and logs, so a development
@@ -209,12 +211,18 @@ function start() {
 		onUpdateCheck: updater.check,
 		onUpdateInstall: updater.install,
 		onPick: async (target) => {
-			const options: OpenDialogOptions = {
-				properties:
-					target === "folder"
-						? ["openDirectory"]
-						: ["openFile", "multiSelections"],
-			};
+			const options: OpenDialogOptions =
+				target === "files"
+					? { properties: ["openFile", "multiSelections"] }
+					: target === "repository"
+						? {
+								title: ADD_PROJECT_TITLE,
+								// macOS shows no title, only the message.
+								message: ADD_PROJECT_TITLE,
+								buttonLabel: "Add project",
+								properties: ["openDirectory"],
+							}
+						: { properties: ["openDirectory"] };
 			const focused = BrowserWindow.getFocusedWindow();
 			const { canceled, filePaths } = await (focused === null
 				? dialog.showOpenDialog(options)

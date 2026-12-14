@@ -1,5 +1,6 @@
 <script lang="ts">
 import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+import { scopeAllows } from "@yaa/contracts/settings";
 import { IconButton } from "@yaa/ui";
 import SettingControl from "./SettingControl.svelte";
 import SettingTag from "./SettingTag.svelte";
@@ -17,7 +18,7 @@ let {
 
 const { key, spec } = $derived(setting);
 const value = $derived(settings.scopeValues?.[key] ?? spec.default);
-const locked = $derived(spec.scope === "app" && settings.scope !== "app");
+const locked = $derived(!scopeAllows(spec, settings.scope));
 const origin = $derived(settings.originOf(key));
 const own = $derived(origin === settings.scope);
 const enabled = $derived(
@@ -38,6 +39,7 @@ const wide = $derived(
 		settings.selected === key && "yaa-row-selected",
 	]}
 	aria-label={spec.title}
+	data-reveal={key}
 	onfocusin={() => (settings.selected = key)}
 	onpointerdown={() => (settings.selected = key)}
 >
