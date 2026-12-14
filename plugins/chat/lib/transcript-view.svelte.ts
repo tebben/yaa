@@ -10,6 +10,7 @@ import { createWorktreeImages } from "@yaa/ui/images";
 import type { Attachment } from "svelte/attachments";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import type { Block } from "./activity.ts";
+import { type RecallItem, recallLink, recallSearchLink } from "./citations.ts";
 import { worktreeFile } from "./file-reference.ts";
 import type { FieldValues } from "./question.ts";
 import { committedTarget, uncommittedTarget } from "./review-target.ts";
@@ -216,6 +217,20 @@ export const createTranscriptView = ({
 		},
 		copyText(text: string) {
 			panel.copy(text).catch(failed);
+		},
+		// Each knowledge base item the chat recalled, by the token agents cite.
+		get citations() {
+			return session()?.transcript.citations ?? {};
+		},
+		// Shows a recalled item in the Knowledge section, or a passage's
+		// original in the system's app for it.
+		openRecall(item: RecallItem, original = false) {
+			panel.openLink(recallLink(item, original));
+		},
+		// Searches every space in the Knowledge section for what the agent
+		// searched.
+		openSearch(query: string) {
+			panel.openLink(recallSearchLink(query));
 		},
 		// The list on screen says how it scrolls.
 		scrolls(scroll: TranscriptScroller) {

@@ -2,6 +2,7 @@
 export { default as BrandMark } from "./lib/BrandMark.svelte";
 export { default as Button } from "./lib/Button.svelte";
 export { default as CardButton } from "./lib/CardButton.svelte";
+export { default as Checkbox } from "./lib/Checkbox.svelte";
 export { default as CheckIcon } from "./lib/CheckIcon.svelte";
 export { default as ColorField } from "./lib/ColorField.svelte";
 export { default as CommentBox } from "./lib/CommentBox.svelte";

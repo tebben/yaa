@@ -1,10 +1,12 @@
 import { basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import type {
-	Activity,
-	DocumentKind,
-	Job,
-	SpaceSettings,
+import {
+	type Activity,
+	type DocumentKind,
+	documentKind,
+	type Job,
+	jobState,
+	type SpaceSettings,
 } from "@yaa/contracts/kb";
 import { inTransaction } from "@yaa/core/storage";
 import * as z from "zod";
@@ -34,13 +36,41 @@ export type Stage = (typeof STAGES)[number];
 // Bumped when a stage's output changes, so derived rows say which made them.
 export const PIPELINE_VERSION = 2;
 
+// Queued jobs shown of each batch, after its running and failed ones.
+const NEXT_SHOWN = 5;
+// How long a finished batch stays in Activity, and in the database.
+const DONE_SHOWN_MS = 60 * 60_000;
+const DONE_KEPT_MS = 24 * 60 * 60_000;
+// The recent runs of a stage its time left is guessed from.
+const RECENT_RUNS = 50;
+
 const jobRow = z.object({
 	document: z.number(),
 	title: z.string(),
+	kind: documentKind,
 	stage: z.string(),
-	state: z.enum(["queued", "running", "failed"]),
+	state: jobState,
 	error: z.string().nullable(),
 	at: z.number(),
+	done: z.number().nullable(),
+	total: z.number().nullable(),
+	batch: z.number().nullable(),
+});
+
+const batchRow = z.object({
+	id: z.number(),
+	label: z.string(),
+	space: z.string().nullable(),
+	source: z.number().nullable(),
+	at: z.number(),
+	total: z.number(),
+	left: z.number(),
+	failed: z.number(),
+});
+
+const toJob = ({ done, total, ...row }: z.infer<typeof jobRow>): Job => ({
+	...row,
+	progress: done === null || total === null ? null : { done, total },
 });
 
 const nextRow = z.object({
@@ -120,13 +150,28 @@ export type Engines = {
 	waitingFor: string;
 };
 
+// What queued documents together, which Activity shows them under: a
+// source's sync, files added by hand to a space, a model put to work.
+// Documents queued with the same label, space and source join its batch
+// while that has documents left.
+export type BatchOf = {
+	label: string;
+	space: string | null;
+	source: number | null;
+};
+
 export type Pipeline = {
 	// Queues the document from the first stage.
-	queue(document: number): void;
+	queue(document: number, batch: BatchOf): void;
 	// Queues these documents from a later stage, unless they wait already.
-	queueFrom(stage: Stage, documents: readonly number[]): void;
-	// Runs queued jobs one at a time until none is left; one run at a time.
+	queueFrom(stage: Stage, documents: readonly number[], batch: BatchOf): void;
+	// Runs queued jobs one at a time until none is left, unless paused; one
+	// run at a time.
 	run(): Promise<void>;
+	// Stops before the next job, or goes on; not kept over a restart.
+	pause(paused: boolean): void;
+	// Marks batches with no documents left done; after documents went.
+	settle(): void;
 	activity(): Activity;
 	// Documents chunked by an older version of the pipeline.
 	outdated(): number[];
@@ -160,6 +205,7 @@ export const createPipeline = ({
 	onDone(document: number): void;
 }): Pipeline => {
 	let running: Promise<void> | undefined;
+	let paused = false;
 	// A run was asked for while one ran: it looks again before it ends.
 	let again = false;
 
@@ -177,8 +223,54 @@ export const createPipeline = ({
 			onDone(document);
 		} else {
 			db.prepare(
-				"UPDATE jobs SET stage = ?, state = 'queued', error = NULL, at = ? WHERE document = ?",
+				"UPDATE jobs SET stage = ?, state = 'queued', error = NULL, at = ?, done = NULL, total = NULL WHERE document = ?",
 			).run(next, now(), document);
+		}
+	};
+
+	// How far the document's stage got, in pages or passages.
+	const progress = (document: number, done: number, total: number) => {
+		db.prepare("UPDATE jobs SET done = ?, total = ? WHERE document = ?").run(
+			done,
+			total,
+			document,
+		);
+		onChange();
+	};
+
+	const settle = () => {
+		db.prepare(
+			`UPDATE batches SET done_at = ? WHERE done_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM jobs WHERE batch = batches.id)`,
+		).run(now());
+		db.prepare("DELETE FROM batches WHERE done_at < ?").run(
+			now() - DONE_KEPT_MS,
+		);
+	};
+
+	// The batch documents join: the open one like it, or a new one.
+	const openBatch = ({ label, space, source }: BatchOf): number => {
+		const open = db
+			.prepare(
+				`SELECT id FROM batches WHERE done_at IS NULL AND label = ?
+				AND space IS ? AND source IS ? ORDER BY id DESC LIMIT 1`,
+			)
+			.get(label, space, source);
+		const row =
+			open ??
+			db
+				.prepare(
+					"INSERT INTO batches (label, space, source, at) VALUES (?, ?, ?, ?) RETURNING id",
+				)
+				.get(label, space, source, now());
+		return z.object({ id: z.number() }).parse(row).id;
+	};
+	const grow = (batch: number, by: number) => {
+		if (by > 0) {
+			db.prepare("UPDATE batches SET total = total + ? WHERE id = ?").run(
+				by,
+				batch,
+			);
 		}
 	};
 
@@ -187,6 +279,7 @@ export const createPipeline = ({
 	const embed = async (document: number): Promise<string> => {
 		let embedded = 0;
 		let name: string | undefined;
+		const total = semantic()?.vectors.missing(document).length ?? 0;
 		for (;;) {
 			const on = semantic();
 			if (on === undefined) break;
@@ -207,6 +300,7 @@ export const createPipeline = ({
 				}),
 			);
 			embedded += batch.length;
+			progress(document, embedded, total);
 		}
 		if (name === undefined)
 			return "skipped: no embedding model, so keywords only";
@@ -228,16 +322,21 @@ export const createPipeline = ({
 		const waiting = `${pages.length} ${pages.length === 1 ? "page waits" : "pages wait"} ${waitingFor}`;
 		if (engine === undefined) return waiting;
 		const bytes = blobs.read(hash);
-		for (const page of pages) {
+		progress(document, 0, pages.length);
+		for (const [index, page] of pages.entries()) {
 			const blocks = await engine.read(await pageImage(kind, bytes, page));
 			documents.addPage(document, page, blocks);
+			progress(document, index + 1, pages.length);
 		}
 		return `${pages.length} ${pages.length === 1 ? "page" : "pages"} read with ${engine.name}`;
 	};
 
 	// Rules first; the space's summary model, if it has one, writes the
-	// title, summary and language over them and adds tags. If it fails, the rules' stand, the history
-	// says why, and the model tries again when the KB next opens.
+	// title, summary and language over them, picks tags from those the
+	// space's documents already have and, where the space asks, suggests new
+	// ones. If it fails,
+	// the rules' stand, the history says why, and the model tries again when
+	// the KB next opens.
 	const enrichDocument = async (id: number): Promise<string> => {
 		const document = documents.require(id);
 		const fileName =
@@ -246,21 +345,24 @@ export const createPipeline = ({
 				: basename(document.sourceUri);
 		const blocks = documents.blocks(id);
 		const {
-			settings: { vocabulary },
+			settings: { suggestTags },
 			dismissed,
 			describer: model,
 		} = engines(document.space);
-		const rules = enrich({ fileName, blocks, vocabulary });
+		const tagging = {
+			existing: documents.tagsIn(document.space),
+			suggest: suggestTags,
+		};
+		const rules = enrich({ fileName, blocks });
 		let found = rules;
 		let by = "by rules";
 		let described: string | null = null;
 		if (model !== undefined && blocks.length > 0) {
 			try {
-				found = withDescription(
-					rules,
-					await model.describe(blocks, vocabulary),
-					{ vocabulary, dismissed },
-				);
+				found = withDescription(rules, await model.describe(blocks, tagging), {
+					...tagging,
+					dismissed,
+				});
 				by = `by ${model.name}`;
 				described = model.model;
 			} catch (error) {
@@ -334,6 +436,7 @@ export const createPipeline = ({
 	};
 
 	const step = async (): Promise<boolean> => {
+		if (paused) return false;
 		const raw = db
 			.prepare(
 				`SELECT j.document, j.stage, d.hash, d.file_name FROM jobs j
@@ -359,28 +462,45 @@ export const createPipeline = ({
 			).run(message, now(), job.document);
 			record(job.document, job.stage, `failed: ${message}`, 0);
 		}
+		settle();
 		onChange();
 		return true;
 	};
 
 	return {
-		queue(document) {
-			db.prepare(
-				`INSERT INTO jobs (document, stage, state, error, at) VALUES (?, ?, 'queued', NULL, ?)
-				ON CONFLICT (document) DO UPDATE SET stage = excluded.stage, state = 'queued', error = NULL, at = excluded.at`,
-			).run(document, STAGES[0], now());
-		},
-		queueFrom(stage, list) {
-			const insert = db.prepare(
-				`INSERT INTO jobs (document, stage, state, error, at) VALUES (?, ?, 'queued', NULL, ?)
-				ON CONFLICT (document) DO NOTHING`,
-			);
+		queue(document, of) {
 			inTransaction(db, () => {
-				for (const document of list) insert.run(document, stage, now());
+				const batch = openBatch(of);
+				const joined = db
+					.prepare("SELECT 1 FROM jobs WHERE document = ? AND batch = ?")
+					.get(document, batch);
+				db.prepare(
+					`INSERT INTO jobs (document, stage, state, error, at, batch) VALUES (?, ?, 'queued', NULL, ?, ?)
+					ON CONFLICT (document) DO UPDATE SET stage = excluded.stage, state = 'queued', error = NULL,
+					at = excluded.at, batch = excluded.batch, done = NULL, total = NULL`,
+				).run(document, STAGES[0], now(), batch);
+				if (joined === undefined) grow(batch, 1);
 			});
+		},
+		queueFrom(stage, list, of) {
+			if (list.length === 0) return;
+			inTransaction(db, () => {
+				const insert = db.prepare(
+					`INSERT INTO jobs (document, stage, state, error, at, batch) VALUES (?, ?, 'queued', NULL, ?, ?)
+					ON CONFLICT (document) DO NOTHING`,
+				);
+				const batch = openBatch(of);
+				let added = 0;
+				for (const document of list) {
+					added += Number(insert.run(document, stage, now(), batch).changes);
+				}
+				grow(batch, added);
+			});
+			settle();
 		},
 		run() {
 			if (running !== undefined) again = true;
+			if (paused) return Promise.resolve();
 			running ??= (async () => {
 				// A job that was running when the KB stopped runs again.
 				db.prepare(
@@ -398,6 +518,11 @@ export const createPipeline = ({
 			});
 			return running;
 		},
+		pause(pause) {
+			paused = pause;
+			onChange();
+		},
+		settle,
 		outdated() {
 			return db
 				.prepare(
@@ -407,24 +532,67 @@ export const createPipeline = ({
 				.map((raw) => z.object({ id: z.number() }).parse(raw).id);
 		},
 		activity() {
-			const jobs: Job[] = db
+			const jobs = db
 				.prepare(
-					`SELECT j.document, d.title, j.stage, j.state, j.error, j.at FROM jobs j
-					JOIN documents d ON d.id = j.document ORDER BY j.at DESC`,
+					`SELECT document, title, kind, stage, state, error, at, done, total, batch FROM (
+						SELECT j.document, d.title, d.kind, j.stage, j.state, j.error, j.at, j.done, j.total, j.batch,
+						row_number() OVER (PARTITION BY j.batch, j.state = 'queued' ORDER BY j.at, j.document) AS place
+						FROM jobs j JOIN documents d ON d.id = j.document
+					) WHERE state != 'queued' OR place <= ?
+					ORDER BY state = 'queued', at, document`,
+				)
+				.all(NEXT_SHOWN)
+				.map((raw) => toJob(jobRow.parse(raw)));
+			const waiting = db
+				.prepare(
+					"SELECT stage, count(*) AS count FROM jobs WHERE state != 'failed' GROUP BY stage",
 				)
 				.all()
-				.map((raw) => jobRow.parse(raw));
+				.map((raw) =>
+					z.object({ stage: z.string(), count: z.number() }).parse(raw),
+				);
 			const stages: Record<string, number> = {};
 			for (const stage of STAGES) stages[stage] = 0;
-			for (const job of jobs) {
-				if (job.state !== "failed") {
-					stages[job.stage] = (stages[job.stage] ?? 0) + 1;
+			for (const { stage, count } of waiting) stages[stage] = count;
+			const batches = db
+				.prepare(
+					`SELECT b.id, b.label, b.space, b.source, b.at, b.total,
+					(SELECT count(*) FROM jobs j WHERE j.batch = b.id) AS left,
+					(SELECT count(*) FROM jobs j WHERE j.batch = b.id AND j.state = 'failed') AS failed
+					FROM batches b WHERE b.done_at IS NULL OR b.done_at >= ?
+					ORDER BY b.done_at IS NOT NULL, b.at DESC, b.id DESC`,
+				)
+				.all(now() - DONE_SHOWN_MS)
+				.map((raw) => batchRow.parse(raw));
+			// Each stage's mean time over its recent runs, for each document
+			// waiting for it or a stage before it.
+			const mean = new Map(
+				STAGES.map((stage) => {
+					const row = z.object({ ms: z.number().nullable() }).parse(
+						db
+							.prepare(
+								`SELECT avg(ms) AS ms FROM (SELECT ms FROM history
+									WHERE stage = ? AND ms > 0 ORDER BY at DESC LIMIT ?)`,
+							)
+							.get(stage, RECENT_RUNS),
+					);
+					return [stage, row.ms];
+				}),
+			);
+			const known = [...mean.values()].some((ms) => ms !== null);
+			let leftMs = 0;
+			for (const { stage, count } of waiting) {
+				const from = STAGES.findIndex((name) => name === stage);
+				for (const later of STAGES.slice(Math.max(from, 0))) {
+					leftMs += (mean.get(later) ?? 0) * count;
 				}
 			}
 			return {
 				stages,
-				running: jobs.filter((job) => job.state === "running"),
-				failed: jobs.filter((job) => job.state === "failed"),
+				batches,
+				jobs,
+				paused,
+				leftMs: known ? leftMs : null,
 			};
 		},
 	};

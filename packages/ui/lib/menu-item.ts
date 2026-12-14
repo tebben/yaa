@@ -10,11 +10,14 @@ export type MenuItem = Option & {
 };
 
 // A further list in a menu under a heading, with a choice of its own.
-// `focused` puts focus on its choice when the menu opens.
+// `focused` puts focus on its choice when the menu opens. Its choices are
+// chips side by side, or one-line rows with `layout` "dense", for a list of
+// longer names such as sources to follow.
 export type MenuSection = {
 	heading: string;
 	items: readonly MenuItem[];
 	value: string;
 	onselect: (value: string) => void;
 	focused?: boolean | undefined;
+	layout?: "dense" | "chips" | undefined;
 };

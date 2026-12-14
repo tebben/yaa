@@ -1,6 +1,6 @@
 import type { IssueDetail } from "@yaa/contracts/issue-tracker";
 import { issueLabel } from "@yaa/contracts/issue-tracker";
-import type { SourceItem } from "@yaa/contracts/kb";
+import type { SourceFilter, SourceItem } from "@yaa/contracts/kb";
 import { type MessageThread, threadMarkdown } from "@yaa/contracts/messages";
 import type {
 	ChangeRequest,
@@ -17,20 +17,66 @@ const quoted = (body: string) =>
 		.map((line) => `> ${line}`)
 		.join("\n");
 
-// An issue as the knowledge base keeps it: its title, state and labels,
-// its description, then each comment under who wrote it and when
-// (docs/spec/16-knowledge-base.md, Sources).
-export const issueItem = (issue: IssueDetail): SourceItem => {
-	const facts = [
-		`State: ${issue.state}`,
-		issue.author === undefined ? null : `Opened by ${issue.author}`,
-		issue.assignee === null ? null : `Assigned to ${issue.assignee}`,
-		issue.labels.length === 0 ? null : `Labels: ${issue.labels.join(", ")}`,
-	].filter((line) => line !== null);
-	const comments = issue.comments.map(
-		(comment) =>
-			`### ${comment.author}, ${when(comment.createdAt)}\n\n${comment.body.trim()}`,
+const DAY_MS = 24 * 60 * 60_000;
+
+type Detail = [string, string];
+const details = (pairs: readonly (readonly [string, string | null])[]) =>
+	pairs.flatMap(([label, value]): Detail[] =>
+		value === null || value === "" ? [] : [[label, value]],
 	);
+
+// An issue is open or closed for a source's filter: closed when its
+// tracker says it is done.
+export const issueState = (issue: IssueDetail): "open" | "closed" =>
+	issue.stateCategory === "done" || issue.state.toLowerCase() === "closed"
+		? "closed"
+		: "open";
+
+// A change request is open, merged or closed for a source's filter; a draft
+// is open.
+export const requestState = (
+	request: ChangeRequest,
+): "open" | "merged" | "closed" =>
+	request.state === "draft" ? "open" : request.state;
+
+// Whether a source's filter keeps an item in this state, changed then.
+export const keeps = (
+	filter: SourceFilter,
+	state: "open" | "merged" | "closed",
+	changedAt: number,
+	now: number,
+) =>
+	(filter.states.length === 0 || filter.states.includes(state)) &&
+	(filter.sinceDays === null || changedAt >= now - filter.sinceDays * DAY_MS);
+
+// When a sync with this filter starts reading: the cursor, or the start of
+// the filter's window if that is later.
+export const startOf = (
+	filter: SourceFilter,
+	cursor: number | null,
+	now: number,
+): number | null => {
+	const window =
+		filter.sinceDays === null ? null : now - filter.sinceDays * DAY_MS;
+	if (window === null) return cursor;
+	return cursor === null ? window : Math.max(cursor, window);
+};
+
+// An issue as the knowledge base keeps it: its title, its description,
+// then each comment under who wrote it and when, if the filter reads them;
+// its state, author, assignee and labels are details beside the text, and
+// its labels its tags if the filter says so
+// (docs/spec/16-knowledge-base.md, Sources).
+export const issueItem = (
+	issue: IssueDetail,
+	filter: SourceFilter,
+): SourceItem => {
+	const comments = filter.comments
+		? issue.comments.map(
+				(comment) =>
+					`### ${comment.author}, ${when(comment.createdAt)}\n\n${comment.body.trim()}`,
+			)
+		: [];
 	const title = `${issueLabel(issue.key)} ${issue.title}`;
 	return {
 		key: issue.key,
@@ -39,12 +85,17 @@ export const issueItem = (issue: IssueDetail): SourceItem => {
 		author: issue.author ?? null,
 		date: issue.createdAt,
 		changedAt: issue.updatedAt,
-		tags: issue.labels,
+		tags: filter.labelsAsTags ? issue.labels : [],
+		details: details([
+			["State", issue.state],
+			["Opened by", issue.author ?? null],
+			["Assigned to", issue.assignee],
+			["Labels", issue.labels.join(", ")],
+		]),
 		content: {
 			type: "markdown",
 			text: [
 				`# ${title}`,
-				facts.join("\n\n"),
 				issue.description.trim(),
 				comments.length === 0 ? "" : `## Comments\n\n${comments.join("\n\n")}`,
 			]
@@ -54,9 +105,9 @@ export const issueItem = (issue: IssueDetail): SourceItem => {
 	};
 };
 
-// A change request as the knowledge base keeps it: its title, branches and
-// state, its description, then its review comments by file and line, each
-// thread together.
+// A change request as the knowledge base keeps it: its title, its
+// description, then its review comments by file and line, each thread
+// together; its state, author and branches are details beside the text.
 export const requestItem = (
 	request: ChangeRequest,
 	comments: readonly ReviewComment[],
@@ -91,11 +142,16 @@ export const requestItem = (
 		date: request.createdAt,
 		changedAt: request.updatedAt,
 		tags: [],
+		details: details([
+			["State", request.state],
+			["By", request.author],
+			["From", request.sourceBranch],
+			["Into", request.targetBranch],
+		]),
 		content: {
 			type: "markdown",
 			text: [
 				`# ${title}`,
-				`State: ${request.state}\n\nBy ${request.author}, from ${request.sourceBranch} into ${request.targetBranch}`,
 				request.description.trim(),
 				discussion.length === 0
 					? ""
@@ -136,6 +192,7 @@ export const threadItem = (thread: MessageThread): SourceItem => {
 		date: first?.sentAt ?? null,
 		changedAt: thread.changedAt,
 		tags: [],
+		details: [],
 		content: { type: "markdown", text: threadMarkdown(thread) },
 	};
 };

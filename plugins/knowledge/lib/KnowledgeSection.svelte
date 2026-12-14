@@ -20,7 +20,7 @@ onDestroy(knowledge.dispose);
 </script>
 
 <div class="menu" {@attach section.menu}>
-	<Drawer {knowledge} />
+	<Drawer {knowledge} {keys} />
 </div>
 
 <div class="knowledge">
@@ -35,7 +35,12 @@ onDestroy(knowledge.dispose);
 	{:else if knowledge.place.kind === "models"}
 		<ModelsView {knowledge} />
 	{:else if knowledge.place.kind === "space"}
-		<SpaceView {knowledge} {keys} space={knowledge.place.space} />
+		<SpaceView
+			{knowledge}
+			{keys}
+			space={knowledge.place.space}
+			tab={knowledge.place.tab}
+		/>
 	{:else}
 		<DocumentView {knowledge} {keys} />
 	{/if}

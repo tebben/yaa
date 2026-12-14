@@ -1,8 +1,10 @@
 import { issueTrackerProtocol } from "@yaa/contracts/issue-tracker";
 import type {
 	KbContributions,
+	SourceFilter,
 	SourceKind,
 	SourcePage,
+	SourcePreview,
 	SourceTarget,
 } from "@yaa/contracts/kb";
 import {
@@ -17,12 +19,21 @@ import { projectSpace } from "./knowledge.ts";
 import {
 	changedRequests,
 	issueItem,
+	issueState,
+	keeps,
 	requestItem,
+	requestState,
+	startOf,
 	threadItem,
 } from "./source-items.ts";
 
 // Items asked of a connector in one page.
 const PAGE = 25;
+// A preview reads at most this many issues, in pages of the most a tracker
+// gives at once, and shows the first few it keeps.
+const PREVIEW_ISSUES = 1000;
+const PREVIEW_PAGE = 100;
+const SAMPLE = 5;
 
 type Connectors = Pick<
 	ConnectorsService,
@@ -50,69 +61,104 @@ const after = (
 
 // The sources other than folders (docs/spec/16-knowledge-base.md, Sources):
 // a project's issues and change requests through its connectors, and the
-// sources plugins contribute, which their plugins fetch.
+// sources plugins contribute, which their plugins fetch. Issues and change
+// requests are read as the source's filter says.
 export const createKbSources = ({
 	connectors,
 	projects,
 	contributions,
 	fetchPlugin,
+	now = Date.now,
 }: {
 	connectors: Connectors;
 	projects(): readonly Project[];
 	contributions(): KbContributions;
 	fetchPlugin(source: string, cursor: string | null): Promise<SourcePage>;
+	now?: () => number;
 }) => {
-	const issues = async (
+	// The project's issues changed since then, a page of at most `limit`.
+	const changedIssues = async (
 		project: string,
-		cursor: string | null,
-	): Promise<SourcePage> => {
+		from: number | null,
+		limit: number,
+	) => {
 		const match = await connectors.resolveIssueTracker(project);
 		if (match === null) throw new Error("The project has no issue tracker");
-		const answers = connectors.projectAnswers(project, match.connector);
 		const { result } = await connectors.call({
 			connector: match.connector,
 			method: "issues.changed",
 			params: {
 				repo: match.repo,
-				since: since(cursor),
-				limit: PAGE,
-				project: answers,
+				since: from,
+				limit,
+				project: connectors.projectAnswers(project, match.connector),
 			},
 		});
-		const changed =
-			issueTrackerProtocol.requests["issues.changed"].result.parse(
-				result,
-			).issues;
+		return issueTrackerProtocol.requests["issues.changed"].result.parse(result)
+			.issues;
+	};
+
+	const issues = async (
+		project: string,
+		cursor: string | null,
+		filter: SourceFilter,
+	): Promise<SourcePage> => {
+		const changed = await changedIssues(
+			project,
+			startOf(filter, since(cursor), now()),
+			PAGE,
+		);
 		return {
-			items: changed.map(issueItem),
+			items: changed
+				.filter((issue) =>
+					keeps(filter, issueState(issue), issue.updatedAt, now()),
+				)
+				.map((issue) => issueItem(issue, filter)),
 			cursor: after(cursor, changed.at(-1)),
 			more: changed.length === PAGE,
 		};
 	};
 
-	const requests = async (
-		project: string,
-		cursor: string | null,
-	): Promise<SourcePage> => {
+	// The project's change requests, open and settled, with its source
+	// control connector.
+	const listRequests = async (project: string) => {
 		const match = await connectors.resolveSourceControl(project);
 		if (match === null) {
 			throw new Error("The project has no source control connector");
 		}
-		const { connector, repo, terms } = match;
 		const { requests: listed } = sourceControlProtocol.requests[
 			"sc.listRequests"
 		].result.parse(
 			(
 				await connectors.call({
-					connector,
+					connector: match.connector,
 					method: "sc.listRequests",
-					params: { repo, state: "all" },
+					params: { repo: match.repo, state: "all" },
 				})
 			).result,
 		);
-		const page = changedRequests(listed, since(cursor), PAGE);
+		return { match, listed };
+	};
+
+	const requests = async (
+		project: string,
+		cursor: string | null,
+		filter: SourceFilter,
+	): Promise<SourcePage> => {
+		const {
+			match: { connector, repo, terms },
+			listed,
+		} = await listRequests(project);
+		const page = changedRequests(
+			listed.filter((request) =>
+				keeps(filter, requestState(request), request.updatedAt, now()),
+			),
+			startOf(filter, since(cursor), now()),
+			PAGE,
+		);
 		const items = await Promise.all(
 			page.requests.map(async (request) => {
+				if (!filter.comments) return requestItem(request, [], terms);
 				const { comments } = sourceControlProtocol.requests[
 					"sc.getReviewComments"
 				].result.parse(
@@ -131,6 +177,45 @@ export const createKbSources = ({
 			items,
 			cursor: after(cursor, page.requests.at(-1)),
 			more: page.more,
+		};
+	};
+
+	// Every issue of the project, up to the preview's limit.
+	const allIssues = async (project: string) => {
+		const found: Awaited<ReturnType<typeof changedIssues>> = [];
+		let from: number | null = null;
+		for (;;) {
+			const page = await changedIssues(project, from, PREVIEW_PAGE);
+			found.push(...page);
+			const last = page.at(-1);
+			if (
+				page.length < PREVIEW_PAGE ||
+				found.length >= PREVIEW_ISSUES ||
+				last === undefined ||
+				last.updatedAt === from
+			) {
+				return found;
+			}
+			from = last.updatedAt;
+		}
+	};
+
+	const preview = <T>(
+		all: readonly T[],
+		kept: (item: T) => boolean,
+		sample: (item: T) => {
+			title: string;
+			state: string | null;
+			changedAt: number | null;
+		},
+	): SourcePreview => {
+		const shown = all.filter(kept).map(sample);
+		return {
+			count: shown.length,
+			total: all.length,
+			sample: shown
+				.toSorted((a, b) => (b.changedAt ?? 0) - (a.changedAt ?? 0))
+				.slice(0, SAMPLE),
 		};
 	};
 
@@ -188,12 +273,16 @@ export const createKbSources = ({
 	};
 
 	return {
-		fetch(target: SourceTarget, cursor: string | null): Promise<SourcePage> {
+		fetch(
+			target: SourceTarget,
+			cursor: string | null,
+			filter: SourceFilter,
+		): Promise<SourcePage> {
 			switch (target.kind) {
 				case "issues":
-					return issues(target.ref, cursor);
+					return issues(target.ref, cursor, filter);
 				case "requests":
-					return requests(target.ref, cursor);
+					return requests(target.ref, cursor, filter);
 				case "messages":
 					return messages(target.ref, cursor);
 				case "plugin":
@@ -201,6 +290,47 @@ export const createKbSources = ({
 				case "folder":
 					throw new Error("A folder is read by the knowledge base itself");
 			}
+		},
+		// What following issues or change requests with this filter would
+		// add now; null for other sources, which cannot tell ahead.
+		async preview(
+			target: SourceTarget,
+			filter: SourceFilter,
+		): Promise<SourcePreview> {
+			if (target.kind === "issues") {
+				// An issue that moved since the last page may come twice.
+				const unique = [
+					...new Map(
+						(await allIssues(target.ref)).map((issue) => [issue.key, issue]),
+					).values(),
+				];
+				return preview(
+					unique,
+					(issue) => keeps(filter, issueState(issue), issue.updatedAt, now()),
+					(issue) => ({
+						title: issueItem(issue, filter).title,
+						state: issue.state,
+						changedAt: issue.updatedAt,
+					}),
+				);
+			}
+			if (target.kind === "requests") {
+				const {
+					match: { terms },
+					listed,
+				} = await listRequests(target.ref);
+				return preview(
+					listed,
+					(request) =>
+						keeps(filter, requestState(request), request.updatedAt, now()),
+					(request) => ({
+						title: `${terms.short} ${request.number} ${request.title}`,
+						state: request.state,
+						changedAt: request.updatedAt,
+					}),
+				);
+			}
+			return null;
 		},
 		// What a space can follow besides folders: the issues and change
 		// requests of its project, or of every project for another space, the

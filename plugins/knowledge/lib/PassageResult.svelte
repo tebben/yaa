@@ -44,7 +44,7 @@ const Kind = $derived(kindIcon(passage.document.kind));
 	{/snippet}
 	{#snippet meta()}
 		<MetaItem
-			icon={spaceIcon(space?.kind ?? "work")}
+			icon={spaceIcon(space ?? { kind: "user", icon: null })}
 			text={space?.name ?? passage.document.space}
 			first
 		/>

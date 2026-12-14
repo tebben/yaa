@@ -8,6 +8,7 @@ import Markdown from "./Markdown.svelte";
 import Permission from "./Permission.svelte";
 import Prompt from "./Prompt.svelte";
 import QuestionCard from "./QuestionCard.svelte";
+import RecallCard from "./RecallCard.svelte";
 import ResponseStats from "./ResponseStats.svelte";
 import ReviewPrompt from "./ReviewPrompt.svelte";
 import ToolRow from "./ToolRow.svelte";
@@ -72,6 +73,8 @@ let {
 			artifact={item.artifact}
 			onopen={() => view.openArtifact(item.artifact)}
 		/>
+	{:else if item.kind === "recall"}
+		<RecallCard recall={item.recall} {view} />
 	{:else if item.kind === "issueDraft"}
 		<IssueDraftCard {item} {view} />
 	{:else if item.kind === "stopped"}

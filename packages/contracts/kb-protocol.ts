@@ -6,6 +6,7 @@ import {
 	documentContent,
 	documentFilter,
 	documentPatch,
+	documentSelection,
 	extractedFile,
 	facets,
 	facetValue,
@@ -19,9 +20,12 @@ import {
 	kbRights,
 	kbSource,
 	modelState,
+	newSpace,
 	searchQuery,
 	searchResult,
+	sourceFilter,
 	sourcePage,
+	sourcePreview,
 	sourceTarget,
 	space,
 	spaceKind,
@@ -48,6 +52,10 @@ export const kbRequests = {
 		params: z.object({}),
 		result: z.object({ spaces: z.array(space) }),
 	},
+	// Makes a space of the user's own.
+	"kb.space.create": { params: newSpace, result: z.object({ space }) },
+	// Deletes a space of the user's, with its documents, facts and sources.
+	"kb.space.delete": { params: z.object({ space: z.string() }), result: done },
 	// The readers granted a space beyond their own (projects' agents, bots
 	// and yaa-kb's MCP clients, by principal), and the plugins the user let
 	// use it.
@@ -90,28 +98,32 @@ export const kbRequests = {
 	},
 	// The extractors, OCR engines and sources plugins contribute.
 	"kb.contributions": { params: z.object({}), result: kbContributions },
-	// Changes what reads a space's scans and summarises its documents, or
-	// its tag vocabulary.
+	// Changes a space's name, icon, privacy, what reads its scans and
+	// summarises its documents and whether the model suggests new tags.
 	"kb.space.update": {
 		params: spacePatch.extend({ space: z.string() }),
 		result: done,
 	},
-	// New tags a summary model suggested for a space's documents, with how
-	// many suggested each.
+	// New tags the summary model suggested for at least three of a space's
+	// documents, with how many it suggested each for.
 	"kb.suggestions": {
 		params: z.object({ space: z.string() }),
 		result: z.object({ tags: z.array(facetValue) }),
 	},
-	// Accept adds the tag to the space's vocabulary and to the documents it
-	// was suggested for; dismiss drops it, and it is not suggested again.
+	// Accept adds the tags to the documents they were suggested for, nowhere
+	// else; dismiss drops them, and they are not suggested there again.
 	"kb.suggestion.accept": {
-		params: z.object({ space: z.string(), tag: z.string() }),
+		params: z.object({ space: z.string(), tags: z.array(z.string()) }),
 		result: done,
 	},
 	"kb.suggestion.dismiss": {
-		params: z.object({ space: z.string(), tag: z.string() }),
+		params: z.object({ space: z.string(), tags: z.array(z.string()) }),
 		result: done,
 	},
+	// Keeps the tags the space's documents got from their sources and from
+	// the user; the rest go, and the summary model, if the space has one,
+	// tags them again.
+	"kb.tags.reset": { params: z.object({ space: z.string() }), result: done },
 	// The values the filters can take in these spaces, with counts.
 	"kb.facets": {
 		params: z.object({ spaces: z.array(z.string()) }),
@@ -142,10 +154,31 @@ export const kbRequests = {
 		result: z.object({ png: z.string() }),
 	},
 	"kb.document.update": { params: documentPatch, result: done },
-	// Its blob goes once no document uses it.
-	"kb.document.delete": { params: byId, result: done },
-	// Runs the document through every stage again.
-	"kb.document.retry": { params: byId, result: done },
+	// Bulk actions on documents; each answers how many it acted on. A blob
+	// goes once no document uses it.
+	"kb.documents.delete": {
+		params: z.object({ selection: documentSelection }),
+		result: z.object({ count: z.number().int() }),
+	},
+	// Moved documents leave their source, and are embedded again there.
+	"kb.documents.move": {
+		params: z.object({ selection: documentSelection, space: z.string() }),
+		result: z.object({ count: z.number().int() }),
+	},
+	// Adds the tag, as the user's, or takes it off.
+	"kb.documents.tag": {
+		params: z.object({
+			selection: documentSelection,
+			tag: z.string().trim().min(1),
+			add: z.boolean(),
+		}),
+		result: z.object({ count: z.number().int() }),
+	},
+	// Runs the documents through every stage again.
+	"kb.documents.retry": {
+		params: z.object({ selection: documentSelection }),
+		result: z.object({ count: z.number().int() }),
+	},
 	// Copies files into the space; the originals stay where they are.
 	"kb.ingest.files": {
 		params: z.object({ space: z.string(), paths: z.array(z.string()) }),
@@ -192,13 +225,29 @@ export const kbRequests = {
 			name: z.string().min(1),
 			space: z.string(),
 			mode: syncMode,
+			filter: sourceFilter.default(sourceFilter.parse({})),
 		}),
 		result: z.object({ source: kbSource }),
 	},
-	// Its documents stay.
-	"kb.source.remove": { params: byId, result: done },
+	// A new filter reads the source again from its start; documents the
+	// filter now leaves out stay.
+	"kb.source.update": {
+		params: byId.extend({ filter: sourceFilter }),
+		result: done,
+	},
+	// Stops following it. Its documents stay, or go but those the user
+	// retitled, which stay as added by hand.
+	"kb.source.remove": {
+		params: byId.extend({ documents: z.enum(["keep", "remove"]) }),
+		result: z.object({ removed: z.number().int() }),
+	},
 	"kb.source.sync": { params: byId, result: done },
 	"kb.activity": { params: z.object({}), result: activity },
+	// The queue waits after the stage that runs, until resumed.
+	"kb.activity.pause": {
+		params: z.object({ paused: z.boolean() }),
+		result: done,
+	},
 	"kb.models": {
 		params: z.object({}),
 		result: z.object({ models: z.array(modelState) }),
@@ -291,6 +340,16 @@ export const kbProtocol = defineProtocol({
 				refused: z.array(z.string()),
 			}),
 		},
+		// Where the original of a document is, for core to open: its web
+		// page, the file a folder source read if it is still there, or else a
+		// copy of the stored original under its name.
+		"kb.document.original": {
+			params: z.object({ id: z.number().int() }),
+			result: z.object({
+				url: z.string().nullable(),
+				path: z.string().nullable(),
+			}),
+		},
 		// Active facts in these spaces that apply to the project.
 		"kb.facts.pinned": {
 			params: z.object({ spaces: z.array(z.string()), project: z.string() }),
@@ -352,6 +411,7 @@ export const kbCoreProtocol = defineProtocol({
 		"kb.source.fetch": {
 			params: z.object({
 				target: sourceTarget,
+				filter: sourceFilter,
 				cursor: z.string().nullable(),
 			}),
 			result: sourcePage,
@@ -397,6 +457,18 @@ export const kbAppRequests = {
 		result: z.object({
 			options: z.array(sourceTarget.extend({ name: z.string() })),
 		}),
+	},
+	// What following the source with this filter would add now.
+	"kb.source.preview": {
+		params: z.object({ target: sourceTarget, filter: sourceFilter }),
+		result: z.object({ preview: sourcePreview }),
+	},
+	// Opens the file a document was made from in the system's app for it;
+	// for an item of a source with a web page, answers that page's address
+	// for the window to open instead.
+	"kb.document.open": {
+		params: byId,
+		result: z.object({ url: z.string().nullable() }),
 	},
 	"kb.pickFiles": {
 		params: z.object({ space: z.string() }),

@@ -61,6 +61,74 @@
 				"id": "knowledge.back",
 				"category": "Knowledge",
 				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.searchAll",
+				"title": "Search every space",
+				"category": "Knowledge",
+				"section": "knowledge",
+				"reveal": true
+			},
+			{
+				"id": "knowledge.add",
+				"title": "Add to the open space",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.tab.overview",
+				"title": "Show the space overview",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.tab.documents",
+				"title": "Show the space documents",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.tab.sources",
+				"title": "Show the space sources",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.tab.settings",
+				"title": "Show the space settings",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.original",
+				"title": "Open the original file",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.tick",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.selectAll",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.extendDown",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.extendUp",
+				"category": "Knowledge",
+				"section": "knowledge"
+			},
+			{
+				"id": "knowledge.clear",
+				"category": "Knowledge",
+				"section": "knowledge"
 			}
 		],
 		"keybindings": [
@@ -83,6 +151,71 @@
 				"key": "backspace",
 				"command": "knowledge.back",
 				"when": "!inputFocus"
+			},
+			{
+				"key": "ctrl+/",
+				"command": "knowledge.searchAll",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "a",
+				"command": "knowledge.add",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "1",
+				"command": "knowledge.tab.overview",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "2",
+				"command": "knowledge.tab.documents",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "3",
+				"command": "knowledge.tab.sources",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "4",
+				"command": "knowledge.tab.settings",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "x",
+				"command": "knowledge.tick",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "ctrl+a",
+				"command": "knowledge.selectAll",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "shift+arrowdown",
+				"command": "knowledge.extendDown",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "shift+arrowup",
+				"command": "knowledge.extendUp",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "escape",
+				"command": "knowledge.clear",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "o",
+				"command": "knowledge.original",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "enter",
+				"command": "knowledge.open",
+				"when": "!inputFocus"
 			}
 		],
 		"menus": [
@@ -90,6 +223,12 @@
 				"menu": "knowledge.document",
 				"command": "knowledge.open",
 				"title": "Open",
+				"group": "open"
+			},
+			{
+				"menu": "knowledge.document",
+				"command": "knowledge.original",
+				"title": "Open original",
 				"group": "open"
 			},
 			{

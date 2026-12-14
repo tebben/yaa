@@ -1,4 +1,10 @@
 export {
+	factToken,
+	formatSearch,
+	passageToken,
+	searchRecall,
+} from "./lib/kb/kb-tools.ts";
+export {
 	contributionsOf,
 	projectSpace,
 	spacesFor,
@@ -6,5 +12,7 @@ export {
 export {
 	changedRequests,
 	issueItem,
+	keeps,
 	requestItem,
+	startOf,
 } from "./lib/kb/source-items.ts";

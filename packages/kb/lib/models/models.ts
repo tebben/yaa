@@ -7,6 +7,7 @@ import {
 	describePrompt,
 	description,
 	descriptionSchema,
+	type Tagging,
 } from "../enrich.ts";
 import { ocrBlocks } from "../ocr.ts";
 import { toInt8 } from "../vectors.ts";
@@ -47,11 +48,8 @@ export type PageReader = {
 export type Describer = {
 	model: string;
 	name: string;
-	// Tags are picked from the vocabulary only.
-	describe(
-		blocks: readonly Block[],
-		vocabulary: readonly string[],
-	): Promise<Description>;
+	// Tags are picked from those the space's documents already have.
+	describe(blocks: readonly Block[], tagging: Tagging): Promise<Description>;
 };
 
 // Scores passages against a query, for the order search shows them in.
@@ -293,12 +291,12 @@ export const createModels = ({
 			return {
 				model: spec.id,
 				name: spec.name,
-				describe: async (blocks, vocabulary) =>
+				describe: async (blocks, tagging) =>
 					description.parse(
 						JSON.parse(
 							await server.write(
-								describePrompt(blocks, vocabulary),
-								descriptionSchema(vocabulary),
+								describePrompt(blocks, tagging),
+								descriptionSchema(tagging),
 							),
 						),
 					),

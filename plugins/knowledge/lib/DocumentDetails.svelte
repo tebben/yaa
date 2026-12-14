@@ -52,8 +52,7 @@ const { fields, saveTitle, saveDate, saveTags } = untrack(() =>
 			value={document.space}
 			options={knowledge.spaceOptions}
 			label="Space"
-			onchange={(space) =>
-				void knowledge.updateDocument({ id: document.id, space })}
+			onchange={(space) => void knowledge.moveDocument(document.id, space)}
 		/></Field
 	>
 	<DocumentOrigin {content} />
