@@ -13,6 +13,15 @@ Authority: this file and `tokens.json` win over the mockups. Mockups are a guide
 - **Keyboard first**: everything reachable by keys; the command palette is opened by key, there is no search bar in the header.
 - **Cursor**: anything that acts on a click shows the pointer; sashes show the resize cursor.
 
+## UI text
+Labels and instructions, never explanatory prose.
+- A heading, field, row or button names the thing in a word or two: "Access", "OCR model", "Uploads", "Parent ID".
+- A problem is a short statement and the button that fixes it, such as "Failed: no OCR model set" with Set OCR model, which goes straight to where it is fixed. Never a paragraph about it.
+- A row gets a description only when its label alone would mislead, and then a short fragment, not a sentence.
+- An empty state is a title, the buttons that fill it, and at most one line of keys or a drop hint.
+- One word for one concept across the app (process, upload, source, access).
+- If a screen needs sentences to be understood, change the design instead of adding them.
+
 ## Surfaces
 Each part of the window has its own colour token, so a theme can tune it alone. The left navigation column (brand row, rail and drawer) and the footer (`chrome`) anchor the window edges; the content header (`surface`) sits over the `grid` workspace beside the navigation column (`docs/decisions/0026-lighter-grid.md`). Panels are `surface` cards on the `grid` with header strips in the `menu` colour. Overlays and controls are lightest.
 
