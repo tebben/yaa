@@ -39,6 +39,8 @@ import { createBackground } from "./background.svelte.ts";
 import { createConnectors } from "./connectors.svelte.ts";
 import { coreSettingsSections } from "./core-sections.ts";
 import { styleFrames } from "./frame-style.ts";
+import { createModels } from "./models.svelte.ts";
+import { createServers } from "./servers.svelte.ts";
 import {
 	narrowerScope,
 	placeOf,
@@ -290,7 +292,12 @@ export const createSettings = ({
 		client,
 		manifests,
 		...(onManifestsChanged === undefined ? {} : { onManifestsChanged }),
+		activeWorktree,
+		openTerminal,
+		report,
 	});
+	const servers = createServers(client);
+	const models = createModels({ agents, servers });
 	const background = createBackground(client);
 	const connectors = createConnectors({
 		client,
@@ -376,6 +383,8 @@ export const createSettings = ({
 			);
 		},
 		agents,
+		servers,
+		models,
 		connectors,
 		background,
 		projectConnectors,

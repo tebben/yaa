@@ -26,6 +26,7 @@ export {
 	schemaVersion,
 } from "./lib/storage/migrate.ts";
 export { migrations } from "./lib/storage/migrations.ts";
+export { createModelServerStore } from "./lib/storage/model-server-store.ts";
 export {
 	createNewIssueStore,
 	type NewIssueStore,

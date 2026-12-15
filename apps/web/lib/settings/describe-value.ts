@@ -29,9 +29,11 @@ export const describeValue = (
 			return typeof value === "string" ? themeName(value) : "";
 		case "model": {
 			const model = modelChoice.safeParse(value);
-			return model.success
-				? `${model.data.provider} · ${model.data.model}`
-				: "None";
+			return !model.success
+				? "None"
+				: "server" in model.data
+					? model.data.model
+					: `${model.data.provider} · ${model.data.model}`;
 		}
 		case "sound": {
 			const sound = notificationSound.safeParse(value);

@@ -28,7 +28,7 @@ export const serveKnowledgeBase = (port: Port) => {
 	const server = createServer(
 		kbProtocol,
 		{
-			"kb.open": ({ dir, spaces, vecExtension, contributions }) => {
+			"kb.open": ({ dir, spaces, vecExtension, contributions, servers }) => {
 				kb ??= openKnowledgeBase({
 					dir,
 					vecExtension,
@@ -36,11 +36,12 @@ export const serveKnowledgeBase = (port: Port) => {
 						dir: join(dir, "models"),
 						onChange: () => server.emit("kb.changed", { what: "models" }),
 					}),
-					agent: {
-						complete: async (space, prompt, images) =>
+					model: {
+						complete: async (space, model, prompt, images) =>
 							(
-								await core.request("kb.agent.complete", {
+								await core.request("kb.model.complete", {
 									space,
+									model,
 									prompt,
 									images: images.map((png) =>
 										Buffer.from(png).toString("base64"),
@@ -65,6 +66,7 @@ export const serveKnowledgeBase = (port: Port) => {
 							).markdown,
 					},
 					contributions,
+					servers,
 					fetch: (target, cursor, filter) =>
 						core.request("kb.source.fetch", { target, cursor, filter }),
 					spaces,
@@ -97,6 +99,10 @@ export const serveKnowledgeBase = (port: Port) => {
 				return {};
 			},
 			"kb.contributions": () => opened().contributions(),
+			"kb.servers.set": ({ servers }) => {
+				opened().setServers(servers);
+				return {};
+			},
 			"kb.grants": ({ space }) => {
 				const grantees = opened().grantees(space);
 				return {
@@ -243,7 +249,14 @@ export const serveKnowledgeBase = (port: Port) => {
 				opened().pause(paused);
 				return {};
 			},
-			"kb.models": () => ({ models: opened().models() }),
+			"kb.models": () => ({
+				models: opened().models(),
+				defaults: opened().engineDefaults(),
+			}),
+			"kb.model.default": ({ purpose, engine }) => {
+				opened().setEngineDefault(purpose, engine);
+				return {};
+			},
 			"kb.model.download": ({ id }) => {
 				opened().downloadModel(id);
 				return {};

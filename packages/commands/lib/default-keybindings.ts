@@ -117,6 +117,17 @@ export const defaultKeybindings: readonly Keybinding[] = [
 		command: "settings.reset",
 		when: "section.id == settings && focus.region == dock && !inputFocus",
 	},
+	...(
+		[
+			["u", "agents.update"],
+			["s", "agents.signIn"],
+			["r", "agents.check"],
+		] as const
+	).map(([key, command]) => ({
+		key,
+		command,
+		when: "section.id == settings && focus.region == dock && !inputFocus",
+	})),
 	{ key: "ctrl+,", command: "settings.open" },
 	{ key: "ctrl+,", command: "settings.close" },
 	// A panel keeps / for itself, such as to search in it.

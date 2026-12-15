@@ -37,7 +37,12 @@ export { default as Markdown } from "./lib/markdown/Markdown.svelte";
 export type { MenuItem, MenuSection } from "./lib/menu-item.ts";
 export { default as NoticeCard } from "./lib/NoticeCard.svelte";
 export { default as NumberField } from "./lib/NumberField.svelte";
-export type { Option } from "./lib/option.ts";
+export {
+	type Option,
+	type OptionRun,
+	optionRuns,
+	optionText,
+} from "./lib/option.ts";
 export { filterOptions } from "./lib/option-filter.ts";
 export { default as Page } from "./lib/Page.svelte";
 export { default as Pane } from "./lib/Pane.svelte";

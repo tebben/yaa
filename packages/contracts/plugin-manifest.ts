@@ -189,6 +189,15 @@ const pluginProvider = z.strictObject({
 	capabilities: z.array(providerCapability).default([]),
 	// The agent's own command that signs in, which the app runs in a terminal.
 	login: z.string().min(1).exactOptional(),
+	// How to update the agent: the command, which the app runs in a
+	// terminal, and the npm package whose latest version is the agent's
+	// latest (docs/spec/05-agents-chat.md, Agents page).
+	update: z
+		.strictObject({
+			command: z.string().min(1),
+			npm: z.string().min(1),
+		})
+		.exactOptional(),
 	// A page that says how to install the agent, which the doctor links.
 	install: installPage.exactOptional(),
 	// Without it, the agent runs in its own mode whatever the worktree's.

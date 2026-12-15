@@ -13,6 +13,7 @@ import type {
 import type { Attachment } from "svelte/attachments";
 import type { ListViews } from "../commands/index.ts";
 import type { CoreConnection } from "../core-connection.ts";
+import { modelList } from "../settings/index.ts";
 import type { Crumb } from "../shell/crumb.ts";
 import type { PanelHandlers } from "./panel-handlers.ts";
 import {
@@ -150,23 +151,28 @@ export const createSectionContext = ({
 		},
 		models: {
 			async list() {
-				const reports = await Promise.all(
-					(await providers()).map(async ({ id, title }) => ({
-						id,
-						title,
-						report: await client
-							.request("providers.inspect", { provider: id })
-							.catch(() => undefined),
-					})),
-				);
-				return reports.flatMap(({ id, title, report }) =>
-					report?.state === "connected"
-						? report.models.map(({ value, label }) => ({
-								provider: id,
-								model: value,
-								label: `${title} · ${label}`,
-							}))
-						: [],
+				const [agents, { servers }] = await Promise.all([
+					Promise.all(
+						(await providers()).map(async ({ id, title }) => ({
+							id,
+							title,
+							report: await client
+								.request("providers.inspect", { provider: id })
+								.catch(() => undefined),
+						})),
+					),
+					client.request("servers.list", {}),
+				]);
+				return modelList(
+					agents,
+					await Promise.all(
+						servers.map(async (server) => ({
+							server,
+							report: await client
+								.request("servers.check", { id: server.id })
+								.catch(() => undefined),
+						})),
+					),
 				);
 			},
 		},

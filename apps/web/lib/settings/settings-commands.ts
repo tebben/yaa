@@ -80,6 +80,26 @@ export const settingsCommands = ({
 		enabled: () => settings.selectedSetting !== undefined,
 		run: () => settings.resetSelected(),
 	},
+	// The agent row that has the focus on the Agents page.
+	...(
+		[
+			["agents.update", "Update the agent in a terminal", "update"],
+			["agents.signIn", "Sign in to the agent in a terminal", "signIn"],
+			["agents.check", "Check the agent again", "check"],
+		] as const
+	).map(
+		([id, title, act]): Command => ({
+			id,
+			title,
+			category: "Preferences",
+			when: SCREEN,
+			enabled: () => settings.agents.selected !== undefined,
+			run: () => {
+				const agent = settings.agents.selected;
+				if (agent !== undefined) void settings.agents[act](agent);
+			},
+		}),
+	),
 	{
 		id: "theme.select",
 		title: "Select theme",

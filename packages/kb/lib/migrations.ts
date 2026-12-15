@@ -242,4 +242,14 @@ export const migrations: Migrations = [
 		uri TEXT NOT NULL,
 		PRIMARY KEY (source, uri)
 	) STRICT;`,
+	// A space picks an agent's or a model server's model itself now, not
+	// "agent" for the model Generated text named, a setting that is gone.
+	`UPDATE spaces SET ocr = 'default' WHERE ocr = 'agent';
+	UPDATE spaces SET summary = 'default' WHERE summary = 'agent';`,
+	// What a space's "default" reads its scans and summarises it with,
+	// where the user picked other than the built-in model.
+	`CREATE TABLE engine_defaults (
+		purpose TEXT PRIMARY KEY CHECK (purpose IN ('ocr', 'text')),
+		engine TEXT NOT NULL
+	) STRICT;`,
 ];

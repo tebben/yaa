@@ -42,7 +42,15 @@ export const useSettings = async (page: Connection, dataDir: string) => {
 	await click(page, "Agents");
 	await waitFor(
 		page,
-		`document.querySelector('section[aria-label="Fake agent"]')?.textContent.includes("Fake Small")`,
+		`["Ready", "2 models"].every((text) => document.querySelector('fieldset[aria-label="Fake agent"]')?.textContent.includes(text))`,
+	);
+	await clickElement(
+		page,
+		`document.querySelector('fieldset[aria-label="Fake agent"] button[aria-expanded]')`,
+	);
+	await waitFor(
+		page,
+		`document.querySelector('fieldset[aria-label="Fake agent"]')?.textContent.includes("Default model")`,
 	);
 	await click(page, "Connectors");
 	await waitFor(

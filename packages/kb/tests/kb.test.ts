@@ -18,8 +18,8 @@ import {
 	type SourceTarget,
 	sourceFilter,
 } from "@yaa/contracts/kb";
+import { modelChoiceKey } from "@yaa/contracts/settings";
 import {
-	type Agent,
 	characterErrorRate,
 	chunkBlocks,
 	cropMarked,
@@ -35,6 +35,7 @@ import {
 	findDate,
 	fuseRanks,
 	type KnowledgeBaseOptions,
+	type ModelCalls,
 	type Models,
 	matchExpression,
 	openKnowledgeBase,
@@ -435,14 +436,20 @@ const fakeModels = (): Models & { on: Set<string> } => {
 	return models;
 };
 
-// The agent: reads every page as a receipt and describes every document
-// the same way, saying which space asked and whether it sent an image.
-const fakeAgent = (): Agent & { calls: string[] } => {
+// An agent's model and a model server's, as a space picks them.
+const AGENT = modelChoiceKey({ provider: "fake", model: "m" });
+const SERVER = modelChoiceKey({ server: "home", model: "vision" });
+
+// The models: read every page as a receipt and describe every document the
+// same way, saying which space asked, on what, and whether it sent an image.
+const fakeAgent = (): ModelCalls & { calls: string[] } => {
 	const calls: string[] = [];
 	return {
 		calls,
-		complete: async (space, _prompt, images) => {
-			calls.push(`${space}:${images.length > 0 ? "page" : "text"}`);
+		complete: async (space, model, _prompt, images) => {
+			calls.push(
+				`${space}:${"server" in model ? "server:" : ""}${images.length > 0 ? "page" : "text"}`,
+			);
 			return images.length > 0
 				? "```markdown\n# Receipt\n\nPaid by card.\n```"
 				: 'Here it is:\n```json\n{"title": "Agent title", "summary": "What the agent says.", "language": "en", "tags": ["parking"], "suggested": ["Receipts"]}\n```';
@@ -480,7 +487,7 @@ describe("openKnowledgeBase", () => {
 
 	const open = (
 		models: Models = fakeModels(),
-		agent: Agent = fakeAgent(),
+		model: ModelCalls = fakeAgent(),
 		outside: Partial<
 			Pick<
 				KnowledgeBaseOptions,
@@ -491,6 +498,7 @@ describe("openKnowledgeBase", () => {
 				| "onSynced"
 				| "onAccessAnswered"
 				| "spaces"
+				| "servers"
 			>
 		> = {},
 	) => {
@@ -500,12 +508,13 @@ describe("openKnowledgeBase", () => {
 			dir: join(dir, "kb"),
 			vecExtension: getLoadablePath(),
 			models,
-			agent,
+			model,
 			plugins: {
 				extract: () => Promise.reject(new Error("No plugins here")),
 				ocr: () => Promise.reject(new Error("No plugins here")),
 			},
 			contributions: NO_CONTRIBUTIONS,
+			servers: [],
 			fetch: () => Promise.reject(new Error("No sources here")),
 			onIngested: () => undefined,
 			onSynced: () => undefined,
@@ -986,8 +995,8 @@ describe("openKnowledgeBase", () => {
 		kb.updateDocument({ id: tagged, tags: ["Parking"] });
 		for (const space of ["work", "personal"]) {
 			kb.updateSpace(space, {
-				ocr: "agent",
-				summary: "agent",
+				ocr: AGENT,
+				summary: AGENT,
 				suggestTags: true,
 			});
 		}
@@ -1021,6 +1030,45 @@ describe("openKnowledgeBase", () => {
 		kb.close();
 	});
 
+	it("hands a local-only space's scans to a model server only while it may read private spaces", async () => {
+		const model = fakeAgent();
+		const kb = open(fakeModels(), model, {
+			servers: [{ id: "home", name: "Home", private: false }],
+		});
+		const png = await createCanvas(40, 20).encode("png");
+		kb.updateSpace("personal", { ocr: SERVER });
+		const scan = kb.ingestBytes("personal", "scan.png", png);
+		await kb.idle();
+		expect(model.calls).toEqual([]);
+		expect(kb.document(scan).history.map((step) => step.note)).toContain(
+			"1 page waits for Home, which this local-only space does not allow",
+		);
+
+		kb.setServers([{ id: "home", name: "Home", private: true }]);
+		await kb.idle();
+		expect(model.calls).toEqual(["personal:server:page"]);
+		expect(kb.document(scan).document.waitingOcr).toBe(0);
+		kb.close();
+	});
+
+	it("reads a space's scans with the engine picked for default, and the built-in model again once that is unpicked", async () => {
+		const model = fakeAgent();
+		const kb = open(fakeModels(), model, {
+			servers: [{ id: "home", name: "Home", private: true }],
+		});
+		kb.setEngineDefault("ocr", SERVER);
+		expect(kb.engineDefaults()).toEqual({ ocr: SERVER, text: null });
+		const png = await createCanvas(40, 20).encode("png");
+		const scan = kb.ingestBytes("personal", "scan.png", png);
+		await kb.idle();
+		expect(model.calls).toEqual(["personal:server:page"]);
+		expect(kb.document(scan).document.waitingOcr).toBe(0);
+
+		kb.setEngineDefault("ocr", null);
+		expect(kb.engineDefaults()).toEqual({ ocr: null, text: null });
+		kb.close();
+	});
+
 	it("suggests new tags only where the space asks, shows those suggested for three documents, and accepting tags only those", async () => {
 		const models = fakeModels();
 		models.on.add("fake-text");
@@ -1035,7 +1083,7 @@ describe("openKnowledgeBase", () => {
 					suggested,
 				}),
 		});
-		kb.updateSpace("work", { summary: "agent" });
+		kb.updateSpace("work", { summary: AGENT });
 		const quiet = kb.ingestText("work", "Quiet", "Paid in cash.");
 		await kb.idle();
 		expect(kb.document(quiet).document.suggestedTags).toEqual([]);
@@ -1088,7 +1136,7 @@ describe("openKnowledgeBase", () => {
 		const receipts = kb.ingestText("work", "Receipts", "A list of receipts.");
 		await kb.idle();
 		kb.updateDocument({ id: receipts, tags: ["Receipts"] });
-		kb.updateSpace("work", { summary: "agent" });
+		kb.updateSpace("work", { summary: AGENT });
 		const id = kb.ingestText("work", "One", "Paid at the desk.");
 		await kb.idle();
 		expect(kb.tagDocuments({ ids: [id] }, "Mine", true)).toBe(1);

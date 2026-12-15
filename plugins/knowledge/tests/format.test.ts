@@ -1,7 +1,10 @@
+import { modelChoiceKey } from "@yaa/contracts/settings";
 import {
 	accessLabel,
 	appliesText,
 	byteSize,
+	defaultName,
+	defaultOptions,
 	engineOptions,
 	expiryDays,
 	expiryValue,
@@ -158,8 +161,29 @@ const ENGINES = [
 	{ id: "cloud", title: "Cloud OCR", local: false },
 ];
 
+const CHOICES = [
+	{
+		choice: { provider: "claude", model: "sonnet" },
+		group: "Claude Code",
+		label: "Sonnet",
+		private: false,
+	},
+	{
+		choice: { server: "home", model: "llava" },
+		group: "Ollama",
+		label: "llava",
+		private: true,
+	},
+];
+
+// An option as the select shows it, its group first.
+const asSelected = (option: { group?: string; label: string }) =>
+	option.group === undefined
+		? option.label
+		: `${option.group} · ${option.label}`;
+
 describe("engineOptions", () => {
-	it("names what the default stands for, offers the agent and each downloaded model", () => {
+	it("names what the default stands for, offers each downloaded model, then the agents' and servers' models", () => {
 		const model = {
 			id: "lighton",
 			name: "LightOnOCR-2-1B",
@@ -169,14 +193,21 @@ describe("engineOptions", () => {
 			error: null,
 		};
 		expect(
-			engineOptions([{ ...model, state: "ready" }], "ocr", true, []).map(
-				(o) => o.label,
-			),
+			engineOptions(
+				[{ ...model, state: "ready" }],
+				"ocr",
+				true,
+				[],
+				CHOICES,
+				null,
+				"default",
+			).map(asSelected),
 		).toEqual([
 			"Default: LightOnOCR-2-1B",
 			"Off",
-			"Your agent",
 			"LightOnOCR-2-1B",
+			"Claude Code · Sonnet",
+			"Ollama · llava",
 		]);
 		expect(
 			engineOptions(
@@ -184,23 +215,76 @@ describe("engineOptions", () => {
 				"text",
 				false,
 				ENGINES,
-			).map((o) => o.label),
+				CHOICES,
+				null,
+				"off",
+			).map(asSelected),
 		).toEqual([
 			"Default: none downloaded",
 			"Off: rules only",
-			"Your agent: not while local only",
+			"Claude Code · Sonnet: not while local only",
+			"Ollama · llava",
 		]);
+	});
+
+	it("lists the chosen model by name before the models are checked", () => {
+		const chosen = modelChoiceKey({ server: "home", model: "llava" });
+		expect(
+			engineOptions([], "text", true, [], [], null, chosen).at(-1),
+		).toEqual({
+			value: chosen,
+			label: "llava",
+		});
+	});
+});
+
+describe("the default engine", () => {
+	const lighton = {
+		id: "lighton",
+		name: "LightOnOCR-2-1B",
+		purpose: "ocr" as const,
+		bytes: 1,
+		received: 0,
+		state: "absent" as const,
+		error: null,
+	};
+
+	it("offers the built-in model, then what may read private spaces, then the rest under one heading", () => {
+		expect(
+			defaultOptions(lighton, ENGINES, CHOICES).map((o) => [o.group, o.label]),
+		).toEqual([
+			["Built in", "LightOnOCR-2-1B"],
+			["Plugins", "Tesseract"],
+			["Ollama", "llava"],
+			["Off for private spaces", "Cloud OCR"],
+			["Off for private spaces", "Claude Code · Sonnet"],
+		]);
+	});
+
+	it("names what default stands for in each space's select", () => {
+		const picked = modelChoiceKey({ server: "home", model: "llava" });
+		expect(
+			engineOptions([lighton], "ocr", true, [], CHOICES, picked, "default")[0]
+				?.label,
+		).toBe("Default: Ollama · llava");
+		expect(defaultName(lighton, null, [lighton], [], CHOICES)).toBe(
+			"LightOnOCR-2-1B",
+		);
+		expect(defaultName(lighton, picked, [lighton], [], CHOICES)).toBe(
+			"Ollama · llava",
+		);
 	});
 });
 
 describe("engineOptions with plugins' OCR engines", () => {
 	it("offers them for scans, and says when one may not read a local-only space", () => {
 		expect(
-			engineOptions([], "ocr", false, ENGINES).map((o) => o.label),
+			engineOptions([], "ocr", false, ENGINES, [], null, "off").map(
+				(o) => o.label,
+			),
 		).toEqual([
 			"Default: none downloaded",
 			"Off",
-			"Your agent: not while local only",
 			"Tesseract",
 			"Cloud OCR: not while local only",
 		]);

@@ -10,6 +10,7 @@ import { keybindingsState } from "./keybindings.ts";
 import { defineProtocol } from "./lib/define.ts";
 import { logLevel, numberedLogRecord } from "./log.ts";
 import { menuWidth } from "./menu.ts";
+import { modelServerEvents, modelServerRequests } from "./model-servers.ts";
 import { newIssueRequests } from "./new-issue.ts";
 import { notificationEvents, notificationRequests } from "./notifications.ts";
 import { pluginEvent } from "./plugin-host-protocol.ts";
@@ -42,6 +43,7 @@ export const coreProtocol = defineProtocol({
 		...gitRequests,
 		...updateRequests,
 		...usageRequests,
+		...modelServerRequests,
 		...kbRequests,
 		...kbAppRequests,
 		...connectorRequests,
@@ -233,6 +235,7 @@ export const coreProtocol = defineProtocol({
 		...gitEvents,
 		...updateEvents,
 		...usageEvents,
+		...modelServerEvents,
 		...kbEvents,
 		...connectorEvents,
 		...notificationEvents,

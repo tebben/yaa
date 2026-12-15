@@ -1,5 +1,4 @@
 import {
-	AGENT_ENGINE,
 	type AppliesTo,
 	type DocumentFilter,
 	type DocumentKind,
@@ -18,6 +17,11 @@ import {
 	type Space,
 	type TagOrigin,
 } from "@yaa/contracts/kb";
+import {
+	type ModelChoice,
+	modelChoiceKey,
+	modelChoiceOfKey,
+} from "@yaa/contracts/settings";
 
 const INLINE_MARKUP = /\*\*|__|`/g;
 
@@ -195,31 +199,60 @@ const MODEL_COPY = {
 } satisfies Record<ModelState["purpose"], unknown>;
 
 // A space's choices for what reads its scans or summarises it: the default,
-// which names the downloaded model it stands for, off, the user's agent,
-// which a local-only space keeps waiting, and each downloaded model by name.
+// which names the downloaded model it stands for, off, each downloaded model
+// by name, for scans the plugins' engines, then the agents' and model
+// servers' models under their names. One that may not read a local-only space says so there. The
+// chosen value is listed even while the list lacks it, as before the models
+// are checked.
+// An agent's or a model server's model, as the section lists them
+// (the plugin API's ModelOption).
+type EngineModel = {
+	readonly choice: ModelChoice;
+	readonly group: string;
+	readonly label: string;
+	readonly private: boolean;
+};
+
+// The name of the engine a choice other than "default" and "off" names,
+// as the selects list it.
+const engineName = (
+	engine: string,
+	models: readonly ModelState[],
+	plugins: KbContributions["ocrEngines"],
+	choices: readonly EngineModel[],
+): string =>
+	models.find(({ id }) => id === engine)?.name ??
+	plugins.find(({ id }) => id === engine)?.title ??
+	choices
+		.filter(({ choice }) => modelChoiceKey(choice) === engine)
+		.map(({ group, label }) => `${group} · ${label}`)[0] ??
+	modelChoiceOfKey(engine)?.model ??
+	engine;
+
 export const engineOptions = (
 	models: readonly ModelState[],
 	purpose: "ocr" | "text",
 	agents: boolean,
 	plugins: KbContributions["ocrEngines"],
+	choices: readonly EngineModel[],
+	picked: string | null,
+	chosen: string,
 ) => {
 	const ready = models.filter(
 		(model) => model.purpose === purpose && model.state === "ready",
 	);
 	const first = ready[0];
-	return [
+	const options = [
 		{
 			value: "default",
 			label:
-				first === undefined
-					? "Default: none downloaded"
-					: `Default: ${first.name}`,
+				picked !== null
+					? `Default: ${engineName(picked, models, plugins, choices)}`
+					: first === undefined
+						? "Default: none downloaded"
+						: `Default: ${first.name}`,
 		},
 		{ value: "off", label: purpose === "ocr" ? "Off" : "Off: rules only" },
-		{
-			value: AGENT_ENGINE,
-			label: agents ? "Your agent" : "Your agent: not while local only",
-		},
 		...ready.map((model) => ({ value: model.id, label: model.name })),
 		// Plugins' engines read scans only.
 		...(purpose === "ocr" ? plugins : []).map((engine) => ({
@@ -229,8 +262,71 @@ export const engineOptions = (
 					? engine.title
 					: `${engine.title}: not while local only`,
 		})),
+		...choices.map(({ choice, group, label, private: local }) => ({
+			value: modelChoiceKey(choice),
+			group,
+			label: local || agents ? label : `${label}: not while local only`,
+		})),
+	];
+	return options.some(({ value }) => value === chosen)
+		? options
+		: [
+				...options,
+				{ value: chosen, label: modelChoiceOfKey(chosen)?.model ?? chosen },
+			];
+};
+
+// The value of the built-in model among the default's choices.
+export const BUILT_IN = "built-in";
+
+// What "default" may stand for on the Models page: the built-in model, the
+// plugins' engines for scans, and the agents' and model servers' models;
+// those that may not read a local-only space under their own heading.
+export const defaultOptions = (
+	model: ModelState,
+	plugins: KbContributions["ocrEngines"],
+	choices: readonly EngineModel[],
+) => {
+	const shared = "Off for private spaces";
+	const engines = model.purpose === "ocr" ? plugins : [];
+	return [
+		{
+			value: BUILT_IN,
+			group: "Built in",
+			label: model.name,
+		},
+		...engines
+			.filter(({ local }) => local)
+			.map(({ id, title }) => ({ value: id, group: "Plugins", label: title })),
+		...choices
+			.filter(({ private: local }) => local)
+			.map(({ choice, group, label }) => ({
+				value: modelChoiceKey(choice),
+				group,
+				label,
+			})),
+		...engines
+			.filter(({ local }) => !local)
+			.map(({ id, title }) => ({ value: id, group: shared, label: title })),
+		...choices
+			.filter(({ private: local }) => !local)
+			.map(({ choice, group, label }) => ({
+				value: modelChoiceKey(choice),
+				group: shared,
+				label: `${group} · ${label}`,
+			})),
 	];
 };
+
+// The name the Models page gives what "default" stands for.
+export const defaultName = (
+	model: ModelState,
+	picked: string | null,
+	models: readonly ModelState[],
+	plugins: KbContributions["ocrEngines"],
+	choices: readonly EngineModel[],
+) =>
+	picked === null ? model.name : engineName(picked, models, plugins, choices);
 
 // How long a space keeps documents added by hand.
 export const EXPIRY_OPTIONS = [

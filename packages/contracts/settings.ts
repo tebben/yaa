@@ -26,8 +26,11 @@ export {
 	valuesAt,
 } from "./lib/settings/setting-layers.ts";
 export {
+	type AgentModelChoice,
 	type ModelChoice,
 	modelChoice,
+	modelChoiceKey,
+	modelChoiceOfKey,
 	type SettingScope,
 	type SettingSpec,
 	scopeAllows,
@@ -320,13 +323,6 @@ export const coreSettings = {
 			"Change the yaa workflow below as the request asks. Keep the ids of steps you do not change, and keep their positions. Reply with the whole workflow as one JSON object and nothing else.",
 		required: true,
 		multiline: true,
-	}),
-	// What reads scans and summarises documents in the knowledge base's
-	// spaces that pick the agent (docs/spec/16-knowledge-base.md).
-	"generate.knowledgeModel": modelSetting({
-		title: "Model",
-		description:
-			"Reads scans and summarises documents in the knowledge spaces that pick your agent. Only spaces that allow agents can.",
 	}),
 	// How an agent reviews a branch (docs/spec/14-review.md). Core adds the
 	// review's facts below it.

@@ -83,6 +83,8 @@ export type TokenName =
 	| "spacing-card-row"
 	| "spacing-add-card"
 	| "spacing-form-label"
+	| "spacing-status-name"
+	| "spacing-status-state"
 	| "color-chrome"
 	| "color-grid"
 	| "color-menu"
@@ -238,6 +240,8 @@ export const tokenValues = {
 	"spacing-card-row": "40px",
 	"spacing-add-card": "720px",
 	"spacing-form-label": "130px",
+	"spacing-status-name": "140px",
+	"spacing-status-state": "110px",
 	"color-chrome": "#0a0c10",
 	"color-grid": "#1e2330",
 	"color-menu": "#0e1117",

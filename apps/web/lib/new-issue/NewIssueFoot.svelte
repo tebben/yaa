@@ -1,7 +1,7 @@
 <script lang="ts">
 import Sparkles from "@lucide/svelte/icons/sparkles";
 import { Button, Icon, Kbd, Menu } from "@yaa/ui";
-import { type AgentsController, modelOptions } from "../settings/index.ts";
+import type { ModelsController } from "../settings/index.ts";
 import type { NewIssueController } from "./new-issue.svelte.ts";
 
 // The foot, every control the `control` height on one top edge: Draft with
@@ -10,25 +10,16 @@ import type { NewIssueController } from "./new-issue.svelte.ts";
 // ways to create wrap to a second line, still on the right.
 let {
 	form,
-	agents,
+	models,
 	keys,
 }: {
 	form: NewIssueController;
-	agents: AgentsController;
+	models: ModelsController;
 	keys: (command: string) => readonly string[];
 } = $props();
 
 let picking = $state(false);
-const models = $derived(
-	modelOptions(
-		agents.listed.map(({ id, title }) => ({
-			id,
-			title,
-			report: agents.report(id),
-		})),
-		form.model,
-	),
-);
+const picks = $derived(models.options(form.model));
 const blocked = $derived(
 	form.title.trim() === "" ||
 		form.tracker.kind !== "found" ||
@@ -73,16 +64,16 @@ const blocked = $derived(
 		<Menu
 			text={form.model?.model ?? "Pick a model"}
 			label="Issue model"
-			items={models.options}
-			value={models.value}
-			empty="No agent is connected"
+			items={picks.options}
+			value={picks.value}
+			empty="No model"
 			open={picking || form.needsModel}
 			onopenchange={(open) => {
-				if (open) agents.checkAll();
+				if (open) models.checkAll();
 				picking = open;
 				if (!open) form.stopAskingModel();
 			}}
-			onselect={(picked) => form.setModel(models.choose(picked) ?? null)}
+			onselect={(picked) => form.setModel(picks.choose(picked) ?? null)}
 		/>
 	</div>
 	<div class="ml-auto flex shrink-0 gap-2">

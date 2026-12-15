@@ -41,6 +41,12 @@ export const agentRequests = {
 		params: z.object({ worktree: z.string() }),
 		result: providerStatuses,
 	},
+	// The latest version of the provider's agent, from the npm package its
+	// manifest names for updates; asked anew on each call.
+	"providers.latest": {
+		params: z.object({ provider: z.string() }),
+		result: z.object({ version: z.string() }),
+	},
 	// Opens a session without a prompt to see whether the provider's agent
 	// is connected and which models it offers; takes seconds.
 	"providers.inspect": {
@@ -74,6 +80,12 @@ export const agentRequests = {
 	// Starts the provider's agent in a worktree, with a session on it.
 	// Runs the provider's login command in a new terminal of the worktree.
 	"agent.signIn": {
+		params: z.object({ worktree: z.string(), provider: z.string() }),
+		result: z.object({ terminal: z.string() }),
+	},
+	// Runs the provider's update command in a terminal of the worktree;
+	// core checks the agent again when it ends.
+	"agent.update": {
 		params: z.object({ worktree: z.string(), provider: z.string() }),
 		result: z.object({ terminal: z.string() }),
 	},
@@ -204,5 +216,7 @@ export const agentEvents = {
 	// What core knows of a provider changed on the SSH host, or on this
 	// machine without `host`.
 	"providers.changed": z.object({ host: z.string().exactOptional() }),
+	// A provider's sign-in or update command ended, done or not.
+	"providers.commandEnded": z.object({ provider: z.string() }),
 	"context.changed": z.object({}),
 };

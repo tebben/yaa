@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { BotInput } from "@yaa/contracts/bots";
+import { modelChoiceKey, modelChoiceOfKey } from "@yaa/contracts/settings";
 import { Button, Select, TextArea, TextField } from "@yaa/ui";
 import { botWorkflows } from "../bots.ts";
 import type { WorkflowsSection } from "./section.svelte.ts";
@@ -10,10 +11,10 @@ let { section, draft }: { section: WorkflowsSection; draft: BotInput } =
 	$props();
 const bots = $derived(section.bots);
 const workflows = $derived(botWorkflows(section.feed.workflows, draft.project));
-const modelKey = (provider: string, model: string) => `${provider}\n${model}`;
 const models = $derived(
-	(bots.models ?? []).map(({ provider, model, label }) => ({
-		value: modelKey(provider, model),
+	(bots.models ?? []).map(({ choice, group, label }) => ({
+		value: modelChoiceKey(choice),
+		group,
 		label,
 	})),
 );
@@ -45,20 +46,20 @@ const workflowKey = (scope: string, id: string) => `${scope}:${id}`;
 <div class="field">
 	<span class="label">Model</span>
 	{#if bots.models === undefined}
-		<span class="note">Checking your agents…</span>
+		<span class="note">Checking models…</span>
 	{:else if models.length === 0}
 		<span class="note"
-			>No agent is connected; connect one under Settings, Agents.</span
+			>Connect an agent or add a model server under Settings, Agents.</span
 		>
 	{:else}
 		<Select
 			label="Model"
-			value={modelKey(draft.model.provider, draft.model.model)}
+			value={draft.model.model === "" ? "" : modelChoiceKey(draft.model)}
 			options={models}
 			placeholder="Pick a model"
 			onchange={(picked) => {
-				const [provider = "", model = ""] = picked.split("\n");
-				bots.change({ model: { provider, model } });
+				const model = modelChoiceOfKey(picked);
+				if (model !== undefined) bots.change({ model });
 			}}
 		/>
 	{/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { AgentsController } from "../settings/index.ts";
+import type { ModelsController } from "../settings/index.ts";
 import NewIssueChips from "./NewIssueChips.svelte";
 import NewIssueFacts from "./NewIssueFacts.svelte";
 import NewIssueFoot from "./NewIssueFoot.svelte";
@@ -12,7 +12,7 @@ import type { NewIssueController } from "./new-issue.svelte.ts";
 let {
 	form,
 	projects,
-	agents,
+	models,
 	keys,
 	openSettings,
 	openProjectSettings,
@@ -20,7 +20,7 @@ let {
 }: {
 	form: NewIssueController;
 	projects: readonly { id: string; name: string }[];
-	agents: AgentsController;
+	models: ModelsController;
 	keys: (command: string) => readonly string[];
 	openSettings: (page: string) => void;
 	openProjectSettings: (project: string) => void;
@@ -75,7 +75,7 @@ let {
 						}}
 					/>
 				</div>
-				<NewIssueFoot {form} {agents} {keys} />
+				<NewIssueFoot {form} {models} {keys} />
 			{/if}
 		</div>
 	</div>

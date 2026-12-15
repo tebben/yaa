@@ -248,7 +248,7 @@ const sectionShortcut = (section: SectionItem) =>
 		<NewIssue
 			form={workbench.newIssue}
 			projects={projects.projects}
-			agents={settings.agents}
+			models={settings.models}
 			keys={(id) => shortcut(id) ?? []}
 			{...workbench.newIssueLinks}
 		/>

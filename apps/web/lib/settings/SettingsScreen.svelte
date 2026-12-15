@@ -56,7 +56,11 @@ const reveal = $derived.by(() => {
 				{/each}
 			</SettingsColumn>
 		</div>
-		<SettingsKeys {shortcut} reach={settings.reach} />
+		<SettingsKeys
+			{shortcut}
+			reach={settings.reach}
+			agents={settings.page?.view === "agents"}
+		/>
 	</section>
 	{#if settings.reach !== "app"}
 		<SettingDetails {settings} />
