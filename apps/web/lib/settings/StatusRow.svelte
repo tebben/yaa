@@ -4,6 +4,7 @@ import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import { Icon, type IconSource } from "@yaa/ui";
 import type { Snippet } from "svelte";
 import type { StateLook } from "../doctor/index.ts";
+import type { Fact } from "./row-fact.ts";
 
 // One agent or model server on the Agents page: a row of one height
 // whatever is known yet, with its facts in mono, one action and its state;
@@ -24,7 +25,8 @@ let {
 }: {
 	icon: IconSource;
 	title: string;
-	facts: readonly string[];
+	// After the name; a version or an address in mono.
+	facts: readonly Fact[];
 	look: StateLook;
 	open: boolean;
 	selected: boolean;
@@ -54,13 +56,21 @@ let {
 			<span class="w-status-name shrink-0 truncate text-text">{title}</span>
 			<span
 				class={[
-					"min-w-0 flex-1 truncate font-mono text-xs text-text-muted",
+					"min-w-0 flex-1 truncate text-sm text-text-muted",
 					dim && "opacity-60",
 				]}
-				>{facts.join(" · ")}</span
 			>
+				{#each facts as fact, index (index)}
+					{#if index > 0}
+						{" · "}
+					{/if}
+					<span class={[fact.mono === true && "font-mono text-xs"]}
+						>{fact.text}</span
+					>
+				{/each}
+			</span>
 		</button>
-		<span class="flex w-status-action shrink-0 items-center justify-end gap-2">
+		<span class="flex shrink-0 items-center justify-end gap-2 empty:hidden">
 			{@render action?.()}
 		</span>
 		<span
@@ -83,8 +93,16 @@ let {
 		/>
 	</div>
 	{#if open}
-		<div class="flex flex-col gap-2 pr-3 pb-3 pl-10 text-sm">
+		<div class="details flex flex-col gap-2 text-sm">
 			{@render details()}
 		</div>
 	{/if}
 </fieldset>
+
+<style>
+/* Set in to the name, past the icon. */
+.details {
+	padding: 0 var(--spacing-3) var(--spacing-3)
+		calc(var(--spacing-3) * 2 + var(--spacing-4));
+}
+</style>

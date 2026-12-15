@@ -101,7 +101,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		id: "generate",
 		title: "Generated text",
 		description:
-			"Commit messages, branch names, pull request text, issues, workflow drafts and knowledge base summaries, written by a model of one of your agents.",
+			"Commit messages, branch names, pull or merge requests, issues and workflow drafts.",
 		groups: [
 			{
 				title: "Commit message",
@@ -189,8 +189,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 	{
 		id: "agents",
 		title: "Agents",
-		description:
-			"The coding agents yaa works with. Opening this page starts each installed one to see whether it is connected.",
+		description: "Agents and model servers",
 		groups: [
 			{ title: "Permissions", keys: ["agents.permissionMode"] },
 			{ title: "Tools", keys: ["agents.yaaTools"] },

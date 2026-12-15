@@ -1,5 +1,6 @@
 import type { ModelServer, ServerReport } from "@yaa/contracts/model-servers";
 import { checkingLook, type StateLook, stateLooks } from "../doctor/index.ts";
+import type { Fact } from "./row-fact.ts";
 
 // A model server's state as its row shows it.
 export const serverLook = (report: ServerReport | undefined): StateLook =>
@@ -16,18 +17,24 @@ export const serverLook = (report: ServerReport | undefined): StateLook =>
 export const serverFacts = (
 	server: ModelServer,
 	report: ServerReport | undefined,
-): string[] => [
-	server.url.replace(/^https?:\/\//, ""),
+): Fact[] => [
+	{
+		text: server.url.replace(/^https?:\/\//, "").replace(/\/v1$/, ""),
+		mono: true,
+	},
 	...(server.local
-		? ["this computer"]
+		? [{ text: "this computer" }]
 		: server.private
-			? ["private spaces"]
+			? [{ text: "private spaces" }]
 			: []),
 	...(report?.state === "online"
 		? [
-				report.models.length === 1
-					? "1 model"
-					: `${report.models.length} models`,
+				{
+					text:
+						report.models.length === 1
+							? "1 model"
+							: `${report.models.length} models`,
+				},
 			]
 		: []),
 ];

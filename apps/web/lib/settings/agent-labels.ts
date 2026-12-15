@@ -6,6 +6,7 @@ import {
 	stateLooks,
 } from "../doctor/index.ts";
 import type { LatestVersion } from "./agents.svelte.ts";
+import type { Fact } from "./row-fact.ts";
 
 const CAPABILITIES: Record<ProviderCapability, string> = {
 	resume: "Resume",
@@ -69,17 +70,20 @@ export const updateTo = (
 
 // What an agent's row says after its name: the version, the account and how
 // many models it offers.
-export const agentFacts = (report: AgentReport | undefined): string[] =>
+export const agentFacts = (report: AgentReport | undefined): Fact[] =>
 	report?.state === "connected"
 		? [
-				report.version,
-				...(report.account === undefined ? [] : [report.account]),
-				report.models.length === 1
-					? "1 model"
-					: `${report.models.length} models`,
+				{ text: report.version, mono: true },
+				...(report.account === undefined ? [] : [{ text: report.account }]),
+				{
+					text:
+						report.models.length === 1
+							? "1 model"
+							: `${report.models.length} models`,
+				},
 			]
 		: report?.state === "signed-out"
-			? [report.version]
+			? [{ text: report.version, mono: true }]
 			: [];
 
 // The model a new chat starts on, by its label.

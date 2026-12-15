@@ -64,7 +64,7 @@ const anyConnected = $derived(
 		/>
 	{/each}
 	{#if servers.open === "new"}
-		<div class="px-3 py-3 pl-10 text-sm">
+		<div class="new-server text-sm">
 			<ServerEdit {servers} ondone={() => servers.toggle("new")} />
 		</div>
 	{:else if servers.listed.length === 0}
@@ -77,3 +77,11 @@ const anyConnected = $derived(
 		</button>
 	{/if}
 </SettingsGroup>
+
+<style>
+/* Set in to the rows' names, past their icons. */
+.new-server {
+	padding: var(--spacing-3) var(--spacing-3) var(--spacing-3)
+		calc(var(--spacing-3) * 2 + var(--spacing-4));
+}
+</style>
