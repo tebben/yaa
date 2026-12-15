@@ -116,7 +116,9 @@ jobs:
         timeout-minutes: 5
 
   # A pull request builds only the AppImage, the package the smoke test runs;
-  # main builds them all, so a release finds them working.
+  # main builds every Linux package. The macOS and Windows packages are built
+  # and smoke tested only by release.yml: GitHub's macOS runners are often
+  # not free, which failed main for no fault of the change.
   package:
     needs: changes
     if: needs.changes.outputs.package == 'true' && needs.changes.outputs.release != 'true'
@@ -127,7 +129,7 @@ jobs:
     uses: ./.github/workflows/package.yml
     with:
       targets: ${{ github.event_name == 'pull_request' && 'AppImage' || '' }}
-      others: ${{ github.event_name != 'pull_request' }}
+      others: false
 
   # The one result branch protection requires. A job skipped because the change
   # does not need it counts as passed.
