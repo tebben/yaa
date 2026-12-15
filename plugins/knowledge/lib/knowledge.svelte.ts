@@ -1,3 +1,4 @@
+import { toBase64 } from "@yaa/contracts/base64";
 import { errorMessage } from "@yaa/contracts/errors";
 import type {
 	AccessRequest,
@@ -710,15 +711,6 @@ export const createKnowledge = (section: SectionContext) => {
 	section.links.visit(placePath(start), { replace: true });
 
 	return api;
-};
-
-const toBase64 = (bytes: Uint8Array): string => {
-	let binary = "";
-	const CHUNK = 0x8000;
-	for (let at = 0; at < bytes.length; at += CHUNK) {
-		binary += String.fromCharCode(...bytes.subarray(at, at + CHUNK));
-	}
-	return btoa(binary);
 };
 
 export type Knowledge = ReturnType<typeof createKnowledge>;

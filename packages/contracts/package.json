@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		"./protocol": "./protocol.ts",
+		"./base64": "./base64.ts",
 		"./client": "./client.ts",
 		"./server": "./server.ts",
 		"./core-protocol": "./core-protocol.ts",

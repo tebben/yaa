@@ -1,4 +1,5 @@
 import { artifactKind, artifactUrl } from "@yaa/contracts/artifacts";
+import { toBase64 } from "@yaa/contracts/base64";
 import { errorMessage } from "@yaa/contracts/errors";
 import { type EditorTarget, imageMime } from "@yaa/contracts/worktree-files";
 import { artifactMarkdown } from "./artifact-markdown.ts";
@@ -7,14 +8,6 @@ type ArtifactTarget = Extract<EditorTarget, { kind: "artifact" }>;
 
 // The most text the read view takes, as the editor opens no larger file.
 const MAX_TEXT = 2 * 1024 * 1024;
-
-const base64 = (bytes: Uint8Array) => {
-	let binary = "";
-	for (let at = 0; at < bytes.length; at += 0x8000) {
-		binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-	}
-	return btoa(binary);
-};
 
 const read = async (url: string) => {
 	const response = await fetch(url);
@@ -94,7 +87,7 @@ export const createArtifactView = (
 			}
 			const response = await read(artifactUrl(shown.folder, path));
 			return {
-				data: base64(new Uint8Array(await response.arrayBuffer())),
+				data: toBase64(new Uint8Array(await response.arrayBuffer())),
 				mime,
 			};
 		},
