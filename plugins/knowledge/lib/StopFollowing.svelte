@@ -18,8 +18,8 @@ let {
 let keep = $state(true);
 const name = $derived(sourceLabel(source));
 const stop = () => {
-	onclose();
 	void knowledge.removeSource(source, keep ? "keep" : "remove");
+	onclose();
 };
 const documents = $derived(count(source.documents, "document", "documents"));
 const choices = $derived([
