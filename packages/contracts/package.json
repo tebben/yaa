@@ -60,6 +60,7 @@
 		"./terminals": "./terminals.ts",
 		"./updates": "./updates.ts",
 		"./usage-protocol": "./usage-protocol.ts",
+		"./model-servers": "./model-servers.ts",
 		"./model-name": "./model-name.ts",
 		"./quota-windows": "./quota-windows.ts",
 		"./connectors": "./connectors.ts",

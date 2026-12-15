@@ -1,3 +1,4 @@
+import { modelChoiceKey } from "@yaa/contracts/settings";
 import {
 	accessLabel,
 	appliesText,
@@ -158,8 +159,21 @@ const ENGINES = [
 	{ id: "cloud", title: "Cloud OCR", local: false },
 ];
 
+const CHOICES = [
+	{
+		choice: { provider: "claude", model: "sonnet" },
+		label: "Claude Code · Sonnet",
+		private: false,
+	},
+	{
+		choice: { server: "home", model: "llava" },
+		label: "Ollama · llava",
+		private: true,
+	},
+];
+
 describe("engineOptions", () => {
-	it("names what the default stands for, offers the agent and each downloaded model", () => {
+	it("names what the default stands for, offers each downloaded model, then the agents' and servers' models", () => {
 		const model = {
 			id: "lighton",
 			name: "LightOnOCR-2-1B",
@@ -169,14 +183,20 @@ describe("engineOptions", () => {
 			error: null,
 		};
 		expect(
-			engineOptions([{ ...model, state: "ready" }], "ocr", true, []).map(
-				(o) => o.label,
-			),
+			engineOptions(
+				[{ ...model, state: "ready" }],
+				"ocr",
+				true,
+				[],
+				CHOICES,
+				"default",
+			).map((o) => o.label),
 		).toEqual([
 			"Default: LightOnOCR-2-1B",
 			"Off",
-			"Your agent",
 			"LightOnOCR-2-1B",
+			"Claude Code · Sonnet",
+			"Ollama · llava",
 		]);
 		expect(
 			engineOptions(
@@ -184,23 +204,33 @@ describe("engineOptions", () => {
 				"text",
 				false,
 				ENGINES,
+				CHOICES,
+				"off",
 			).map((o) => o.label),
 		).toEqual([
 			"Default: none downloaded",
 			"Off: rules only",
-			"Your agent: not while local only",
+			"Claude Code · Sonnet: not while local only",
+			"Ollama · llava",
 		]);
+	});
+
+	it("lists the chosen model by name before the models are checked", () => {
+		const chosen = modelChoiceKey({ server: "home", model: "llava" });
+		expect(engineOptions([], "text", true, [], [], chosen).at(-1)).toEqual({
+			value: chosen,
+			label: "llava",
+		});
 	});
 });
 
 describe("engineOptions with plugins' OCR engines", () => {
 	it("offers them for scans, and says when one may not read a local-only space", () => {
 		expect(
-			engineOptions([], "ocr", false, ENGINES).map((o) => o.label),
+			engineOptions([], "ocr", false, ENGINES, [], "off").map((o) => o.label),
 		).toEqual([
 			"Default: none downloaded",
 			"Off",
-			"Your agent: not while local only",
 			"Tesseract",
 			"Cloud OCR: not while local only",
 		]);

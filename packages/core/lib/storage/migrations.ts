@@ -354,4 +354,15 @@ export const migrations: Migrations = [
 	`CREATE TABLE folded_projects (
 		project_id TEXT PRIMARY KEY REFERENCES projects (id) ON DELETE CASCADE
 	) STRICT;`,
+	// 35: the OpenAI-compatible model servers the user added
+	// (docs/spec/05-agents-chat.md, Model servers); their keys are in the
+	// keyring.
+	`CREATE TABLE model_servers (
+		id TEXT PRIMARY KEY,
+		name TEXT NOT NULL,
+		url TEXT NOT NULL,
+		private INTEGER NOT NULL,
+		has_key INTEGER NOT NULL,
+		created_at INTEGER NOT NULL
+	) STRICT;`,
 ];

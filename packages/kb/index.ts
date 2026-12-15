@@ -1,4 +1,3 @@
-export { type Agent, unfenced } from "./lib/agent.ts";
 export { chunkBlocks } from "./lib/chunk.ts";
 export {
 	describePrompt,
@@ -16,6 +15,7 @@ export {
 	type KnowledgeBaseOptions,
 	openKnowledgeBase,
 } from "./lib/knowledge-base.ts";
+export { type ModelCalls, unfenced } from "./lib/model-engine.ts";
 export {
 	EMBEDDING_MODEL,
 	OCR_CANDIDATES,

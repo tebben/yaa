@@ -29,13 +29,20 @@ export const spaceIcon = z.enum([
 export const spacePrivacy = z.enum(["local", "agents"]);
 
 // What reads a space's scans or summarises its documents: "default", the
-// model of that purpose that is downloaded; "off"; AGENT_ENGINE; a model's
-// id; or for scans, an OCR engine a plugin contributes, by its id.
+// model of that purpose that is downloaded; "off"; a downloaded model's id;
+// an agent's or a model server's model, as its `modelChoiceKey`
+// (@yaa/contracts/settings); or for scans, an OCR engine a plugin
+// contributes, by its id.
 export const engineChoice = z.string().min(1);
 
-// The user's agent, on the model picked in Settings under Generated text:
-// only in a space that allows agents.
-export const AGENT_ENGINE = "agent";
+// A model server as the KB needs it: its name, for the history, and whether
+// it may read local-only spaces, as one on this computer or one the user
+// allows always may (docs/spec/16-knowledge-base.md, Ingest).
+export const kbModelServer = z.object({
+	id: z.string(),
+	name: z.string(),
+	private: z.boolean(),
+});
 
 // How many days a document added by hand stays; null for ever.
 export const expiryDays = z.number().int().positive().nullable();
@@ -676,6 +683,7 @@ export type SourcePage = z.infer<typeof sourcePage>;
 export type SourcePageInput = z.input<typeof sourcePage>;
 export type ExtractedFile = z.infer<typeof extractedFile>;
 export type ExtractedFileInput = z.input<typeof extractedFile>;
+export type KbModelServer = z.infer<typeof kbModelServer>;
 export type KbContributions = z.infer<typeof kbContributions>;
 export type KbRights = z.infer<typeof kbRights>;
 export type AccessRequest = z.infer<typeof accessRequest>;

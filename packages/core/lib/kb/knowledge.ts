@@ -5,6 +5,7 @@ import {
 	extractedFile,
 	type KbChange,
 	type KbContributions,
+	type KbModelServer,
 	type KbRights,
 	pluginSpaceId,
 	type SourceFilter,
@@ -23,6 +24,7 @@ import type { PluginManifest } from "@yaa/contracts/plugin-manifest";
 import type { Project } from "@yaa/contracts/projects";
 import type { Port } from "@yaa/contracts/protocol";
 import { createServer } from "@yaa/contracts/server";
+import type { ModelChoice } from "@yaa/contracts/settings";
 import type * as z from "zod";
 import { createChildSupervisor } from "../child-supervisor.ts";
 
@@ -107,9 +109,15 @@ export type KnowledgeOptions = {
 	plugins(): readonly PluginManifest[];
 	// The bots, whose scratch spaces the KB keeps.
 	bots(): readonly { id: string; name: string }[];
-	// A one-shot on the agent's model for the knowledge base, with PNGs in
+	// A one-shot on an agent's or a model server's model, with PNGs in
 	// base64.
-	agent(prompt: string, images: readonly string[]): Promise<string>;
+	complete(
+		model: ModelChoice,
+		prompt: string,
+		images: readonly string[],
+	): Promise<string>;
+	// The model servers, as the KB needs them.
+	servers(): KbModelServer[];
 	// Plugins' extractors and OCR engines, with bytes in base64.
 	extract(extractor: string, name: string, base64: string): Promise<unknown>;
 	ocr(engine: string, png: string): Promise<{ markdown: string }>;
@@ -144,6 +152,8 @@ export type Knowledge = {
 	// The plugins changed: their spaces follow, and the KB uses what they
 	// contribute now.
 	pluginsChanged(): void;
+	// The model servers changed.
+	serversChanged(): void;
 	// What a reader may read: its own spaces and those granted to its
 	// principal, never a local-only one.
 	readable(principal: string, own: readonly string[]): Promise<string[]>;
@@ -162,7 +172,8 @@ export const createKnowledge = ({
 	projects,
 	plugins,
 	bots,
-	agent,
+	complete,
+	servers,
 	extract,
 	ocr,
 	fetch,
@@ -180,11 +191,18 @@ export const createKnowledge = ({
 	const coreServer = createServer(
 		kbCoreProtocol,
 		{
-			"kb.agent.complete": async ({ space, prompt, images }) => {
-				if (!(await allowsAgents(space))) {
-					throw new Error(`The space ${space} does not allow agents`);
+			// An agent reads only spaces that allow agents; a model server
+			// also local-only ones where it may read private spaces.
+			"kb.model.complete": async ({ space, model, prompt, images }) => {
+				const mayRead =
+					"server" in model &&
+					servers().some(
+						({ id, private: reads }) => id === model.server && reads,
+					);
+				if (!mayRead && !(await allowsAgents(space))) {
+					throw new Error(`The space ${space} is local only`);
 				}
-				return { text: await agent(prompt, images) };
+				return { text: await complete(model, prompt, images) };
 			},
 			"kb.plugin.extract": async ({ extractor, name, base64 }) =>
 				extractedFile.parse(await extract(extractor, name, base64)),
@@ -227,6 +245,7 @@ export const createKnowledge = ({
 					vecExtension,
 					spaces: spacesFor(projects(), plugins(), bots()),
 					contributions: contributionsOf(plugins()),
+					servers: servers(),
 				})
 				.catch((error: unknown) =>
 					log.error("opening the knowledge base failed", errorData(error)),
@@ -264,6 +283,18 @@ export const createKnowledge = ({
 				.catch((error: unknown) =>
 					log.error(
 						"updating what plugins contribute to the knowledge base failed",
+						errorData(error),
+					),
+				);
+		},
+		serversChanged() {
+			if (!supervisor.isRunning()) return;
+			supervisor
+				.client()
+				.request("kb.servers.set", { servers: servers() })
+				.catch((error: unknown) =>
+					log.error(
+						"updating the knowledge base's model servers failed",
 						errorData(error),
 					),
 				);

@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 import {
-	AGENT_ENGINE,
 	type DocumentChunk,
 	type DocumentContent,
 	type DocumentFilter,
@@ -13,6 +12,7 @@ import {
 	type FactStatus,
 	type KbChange,
 	type KbContributions,
+	type KbModelServer,
 	type KbRights,
 	type KbSource,
 	type NewSpace,
@@ -24,14 +24,20 @@ import {
 	type SpacePatch,
 	searchQuery,
 } from "@yaa/contracts/kb";
+import { modelChoiceOfKey } from "@yaa/contracts/settings";
 import * as z from "zod";
-import { type Agent, agentDescriber, agentReader } from "./agent.ts";
 import { createBlobs } from "./blobs.ts";
 import { openKbDatabase } from "./database.ts";
 import { createDocumentStore } from "./documents.ts";
 import { pageImage } from "./extract/page-image.ts";
 import { createFactStore } from "./facts.ts";
 import { kindOf, originalName } from "./kinds.ts";
+import {
+	type ModelCalls,
+	modelDescriber,
+	modelReader,
+	type PickedModel,
+} from "./model-engine.ts";
 import type { Models } from "./models/models.ts";
 import { type BatchOf, createPipeline, type Engines } from "./pipeline.ts";
 import {
@@ -55,12 +61,14 @@ export type KnowledgeBaseOptions = {
 	// sqlite-vec's loadable extension.
 	vecExtension: string;
 	models: Models;
-	// Reads scans and summarises documents in spaces that pick it.
-	agent: Agent;
+	// Runs an agent's or a model server's model, for spaces that pick one.
+	model: ModelCalls;
 	plugins: Plugins;
 	// What plugins contribute when the KB opens; `setContributions` changes
 	// it.
 	contributions: KbContributions;
+	// The model servers when the KB opens; `setServers` changes them.
+	servers: readonly KbModelServer[];
 	// The items of a source that is not a folder that the filter keeps.
 	fetch(
 		target: SourceTarget,
@@ -129,9 +137,10 @@ export const openKnowledgeBase = ({
 	dir,
 	vecExtension,
 	models,
-	agent,
+	model,
 	plugins,
 	contributions: initialContributions,
+	servers: initialServers,
 	fetch,
 	spaces: initial,
 	onChange,
@@ -150,36 +159,79 @@ export const openKnowledgeBase = ({
 	let semantic: Semantic | undefined;
 	let contributions = initialContributions;
 	const extensions = () => pluginExtensions(contributions);
-	// The agent where the space picks it and allows agents; a plugin's OCR
+	let servers = initialServers;
+	// An agent's or a model server's model a space picks, if the choice
+	// names one, and why the space cannot use it, if it cannot: an agent
+	// reads only spaces that allow agents, a model server also local-only
+	// ones where it is private.
+	const pickedModel = (
+		engine: string,
+		agentsAllowed: boolean,
+	): { picked: PickedModel | undefined; refused: string } | undefined => {
+		const choice = modelChoiceOfKey(engine);
+		if (choice === undefined) return undefined;
+		if (!("server" in choice)) {
+			return agentsAllowed
+				? {
+						picked: {
+							engine,
+							choice,
+							name: `${choice.provider} · ${choice.model}`,
+						},
+						refused: "",
+					}
+				: {
+						picked: undefined,
+						refused: "for an agent, which this local-only space does not allow",
+					};
+		}
+		const server = servers.find(({ id }) => id === choice.server);
+		if (server === undefined) {
+			return { picked: undefined, refused: "for a model server that is gone" };
+		}
+		return server.private || agentsAllowed
+			? {
+					picked: { engine, choice, name: `${server.name} · ${choice.model}` },
+					refused: "",
+				}
+			: {
+					picked: undefined,
+					refused: `for ${server.name}, which this local-only space does not allow`,
+				};
+	};
+	// A model the space picks where it may read the space; a plugin's OCR
 	// engine where it runs on this machine or the space allows agents; else
-	// the model the choice names, if it is downloaded.
+	// the downloaded model the choice names.
 	const engines = (space: string): Engines => {
 		const settings = spaces.settings(space);
 		const agentsAllowed = spaces.privacy(space) === "agents";
-		const byAgent = (choice: string) =>
-			choice === AGENT_ENGINE && agentsAllowed;
 		const plugin = contributions.ocrEngines.find(
 			({ id }) => id === settings.ocr,
 		);
-		const reader = byAgent(settings.ocr)
-			? agentReader(agent, space)
-			: plugin !== undefined
-				? plugin.local || agentsAllowed
-					? pluginReader(plugins, plugin, space)
-					: undefined
-				: models.reader(settings.ocr);
+		const ocrModel = pickedModel(settings.ocr, agentsAllowed);
+		const summaryModel = pickedModel(settings.summary, agentsAllowed);
+		const reader =
+			ocrModel !== undefined
+				? ocrModel.picked && modelReader(model, space, ocrModel.picked)
+				: plugin !== undefined
+					? plugin.local || agentsAllowed
+						? pluginReader(plugins, plugin, space)
+						: undefined
+					: models.reader(settings.ocr);
 		return {
 			settings,
 			dismissed: spaces.dismissed(space),
 			reader,
-			describer: byAgent(settings.summary)
-				? agentDescriber(agent, space)
-				: models.describer(settings.summary),
+			describer:
+				summaryModel !== undefined
+					? summaryModel.picked &&
+						modelDescriber(model, space, summaryModel.picked)
+					: models.describer(settings.summary),
 			waitingFor:
 				settings.ocr === "off"
 					? "while OCR is off for this space"
-					: settings.ocr === AGENT_ENGINE
-						? "for an agent, which this local-only space does not allow"
+					: ocrModel !== undefined
+						? ocrModel.refused
 						: plugin !== undefined
 							? `for ${plugin.title}, which runs outside this machine, which this local-only space does not allow`
 							: "for an OCR model",
@@ -496,6 +548,12 @@ export const openKnowledgeBase = ({
 		// OCR engine a space picked.
 		setContributions(next: KbContributions) {
 			contributions = next;
+			changed("models");
+			useModels();
+		},
+		// A server that may now read a space puts its waiting pages to work.
+		setServers(next: readonly KbModelServer[]) {
+			servers = next;
 			changed("models");
 			useModels();
 		},

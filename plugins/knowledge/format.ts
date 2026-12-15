@@ -1,5 +1,4 @@
 import {
-	AGENT_ENGINE,
 	type AppliesTo,
 	type DocumentFilter,
 	type DocumentKind,
@@ -18,6 +17,11 @@ import {
 	type Space,
 	type TagOrigin,
 } from "@yaa/contracts/kb";
+import {
+	type ModelChoice,
+	modelChoiceKey,
+	modelChoiceOfKey,
+} from "@yaa/contracts/settings";
 
 const INLINE_MARKUP = /\*\*|__|`/g;
 
@@ -195,19 +199,32 @@ const MODEL_COPY = {
 } satisfies Record<ModelState["purpose"], unknown>;
 
 // A space's choices for what reads its scans or summarises it: the default,
-// which names the downloaded model it stands for, off, the user's agent,
-// which a local-only space keeps waiting, and each downloaded model by name.
+// which names the downloaded model it stands for, off, each downloaded model
+// by name, the agents' and model servers' models, and for scans the plugins'
+// engines. One that may not read a local-only space says so there. The
+// chosen value is listed even while the list lacks it, as before the models
+// are checked.
+// An agent's or a model server's model, as the section lists them
+// (the plugin API's ModelOption).
+type EngineModel = {
+	readonly choice: ModelChoice;
+	readonly label: string;
+	readonly private: boolean;
+};
+
 export const engineOptions = (
 	models: readonly ModelState[],
 	purpose: "ocr" | "text",
 	agents: boolean,
 	plugins: KbContributions["ocrEngines"],
+	choices: readonly EngineModel[],
+	chosen: string,
 ) => {
 	const ready = models.filter(
 		(model) => model.purpose === purpose && model.state === "ready",
 	);
 	const first = ready[0];
-	return [
+	const options = [
 		{
 			value: "default",
 			label:
@@ -216,11 +233,11 @@ export const engineOptions = (
 					: `Default: ${first.name}`,
 		},
 		{ value: "off", label: purpose === "ocr" ? "Off" : "Off: rules only" },
-		{
-			value: AGENT_ENGINE,
-			label: agents ? "Your agent" : "Your agent: not while local only",
-		},
 		...ready.map((model) => ({ value: model.id, label: model.name })),
+		...choices.map(({ choice, label, private: local }) => ({
+			value: modelChoiceKey(choice),
+			label: local || agents ? label : `${label}: not while local only`,
+		})),
 		// Plugins' engines read scans only.
 		...(purpose === "ocr" ? plugins : []).map((engine) => ({
 			value: engine.id,
@@ -230,6 +247,12 @@ export const engineOptions = (
 					: `${engine.title}: not while local only`,
 		})),
 	];
+	return options.some(({ value }) => value === chosen)
+		? options
+		: [
+				...options,
+				{ value: chosen, label: modelChoiceOfKey(chosen)?.model ?? chosen },
+			];
 };
 
 // How long a space keeps documents added by hand.

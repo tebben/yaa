@@ -242,4 +242,8 @@ export const migrations: Migrations = [
 		uri TEXT NOT NULL,
 		PRIMARY KEY (source, uri)
 	) STRICT;`,
+	// A space picks an agent's or a model server's model itself now, not
+	// "agent" for the model Generated text named, a setting that is gone.
+	`UPDATE spaces SET ocr = 'default' WHERE ocr = 'agent';
+	UPDATE spaces SET summary = 'default' WHERE summary = 'agent';`,
 ];

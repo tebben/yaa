@@ -123,7 +123,6 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 				title: "Workflows",
 				keys: ["generate.workflowModel", "generate.workflowPrompt"],
 			},
-			{ title: "Knowledge base", keys: ["generate.knowledgeModel"] },
 		],
 	},
 	{

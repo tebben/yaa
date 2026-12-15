@@ -7,7 +7,7 @@ export {
 } from "./lib/settings/connector-groups.ts";
 export { coreSettingsSections } from "./lib/settings/core-sections.ts";
 export { describeValue } from "./lib/settings/describe-value.ts";
-export { modelOptions } from "./lib/settings/model-options.ts";
+export { modelList, modelOptions } from "./lib/settings/model-options.ts";
 export {
 	detailLayers,
 	layerBelow,

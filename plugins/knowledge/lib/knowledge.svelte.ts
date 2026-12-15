@@ -23,7 +23,7 @@ import type {
 	SyncMode,
 } from "@yaa/contracts/kb";
 import type { Project } from "@yaa/contracts/projects";
-import type { SectionContext } from "@yaa/plugin-api/ui";
+import type { ModelOption, SectionContext } from "@yaa/plugin-api/ui";
 import {
 	knowledgeLink,
 	type Place,
@@ -80,6 +80,10 @@ export const createKnowledge = (section: SectionContext) => {
 	let pluginGrants = $state.raw<{ plugin: string; rights: KbRights }[]>([]);
 	let access = $state.raw<AccessRequest[]>([]);
 	let contributions = $state.raw<KbContributions>(NO_CONTRIBUTIONS);
+	// The agents' and model servers' models a space may pick, once a picker
+	// asked for them; checking them takes seconds.
+	let modelChoices = $state.raw<readonly ModelOption[]>([]);
+	let checkingModels = false;
 	let projects = $state.raw<readonly Project[]>([]);
 	let facets = $state.raw<Facets>(NO_FACETS);
 	let suggestions = $state.raw<FacetValue[]>([]);
@@ -334,6 +338,21 @@ export const createKnowledge = (section: SectionContext) => {
 		},
 		get contributions() {
 			return contributions;
+		},
+		get modelChoices() {
+			return modelChoices;
+		},
+		// Checks the agents and model servers once a picker shows.
+		checkModelChoices() {
+			if (checkingModels) return;
+			checkingModels = true;
+			section.models.list().then(
+				(found) => {
+					modelChoices = found;
+				},
+				// A failed check leaves only the KB's own choices.
+				() => undefined,
+			);
 		},
 		get activity() {
 			return activity;

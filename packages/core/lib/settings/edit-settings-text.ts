@@ -29,7 +29,7 @@ export const editSettingsText = (
 };
 
 // Settings that were dropped, and ones that moved to another key.
-const REMOVED = ["appearance.menuWidth"];
+const REMOVED = ["appearance.menuWidth", "generate.knowledgeModel"];
 const RENAMED: Readonly<Record<string, string>> = {
 	"editor.vim": "keyboard.vim",
 	"editor.vimEscape": "keyboard.vimEscape",

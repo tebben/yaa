@@ -27,15 +27,16 @@ export const seedKnowledge = async (
 			dir: join(dir, "models"),
 			onChange: () => undefined,
 		}),
-		// The demo's spaces start on local models; none asks the agent.
-		agent: {
-			complete: () => Promise.reject(new Error("No agent while seeding")),
+		// The demo's spaces start on local models; none asks another.
+		model: {
+			complete: () => Promise.reject(new Error("No models while seeding")),
 		},
 		plugins: {
 			extract: () => Promise.reject(new Error("No plugins while seeding")),
 			ocr: () => Promise.reject(new Error("No plugins while seeding")),
 		},
 		contributions: { extractors: [], ocrEngines: [], sources: [] },
+		servers: [],
 		fetch: () => Promise.reject(new Error("No connectors while seeding")),
 		// Plugins' spaces come once core opens the KB with their manifests.
 		spaces: spacesFor(projects, []),

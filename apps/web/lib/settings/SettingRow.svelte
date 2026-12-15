@@ -71,7 +71,7 @@ const wide = $derived(
 	</div>
 	<div class="shrink-0" data-nav-primary>
 		<SettingControl
-			agents={settings.agents}
+			models={settings.models}
 			themes={settings.themes}
 			{spec}
 			{value}

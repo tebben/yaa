@@ -27,6 +27,8 @@ import type { GeneratedText } from "./generate/generated-text.ts";
 import type { GitRequestHandlers } from "./git/git-requests.ts";
 import type { KbHandlers } from "./kb/kb-requests.ts";
 import type { RecentLogs } from "./log/recent-logs.ts";
+import { createModelServerRequests } from "./models/model-server-requests.ts";
+import type { ModelServers } from "./models/model-servers.ts";
 import type { IssueDrafts } from "./new-issue/issue-drafts.ts";
 import { createNewIssueRequests } from "./new-issue/new-issue-requests.ts";
 import type { Notifier } from "./notifications/notifier.ts";
@@ -121,6 +123,7 @@ export type CoreServerOptions = {
 	doctor: Doctor;
 	doctorStore: DoctorStore;
 	themes: Themes;
+	modelServers: ModelServers;
 };
 
 export const createCoreServer = ({
@@ -172,6 +175,7 @@ export const createCoreServer = ({
 	doctor,
 	doctorStore,
 	themes,
+	modelServers,
 }: CoreServerOptions): Server<typeof coreProtocol> => {
 	const hostOf = (worktree: string) =>
 		projects.locate(worktree)?.project.ssh?.host;
@@ -220,6 +224,7 @@ export const createCoreServer = ({
 			...worktreeRequests,
 			...gitRequests,
 			...createUsageRequests(usage, prices),
+			...createModelServerRequests(modelServers),
 			...createQuotaRequests({
 				quotas,
 				host: hostOf,

@@ -44,12 +44,9 @@ const onDisk = $derived(
 				<EngineSelect {knowledge} {space} purpose="text" />
 			</div>
 		{/each}
-		<p class="note">
-			Your agent uses the model picked in Settings, under Generated text, and
-			only reads spaces that allow agents.{onDisk > 0
-				? ` Downloaded models take ${byteSize(onDisk)}.`
-				: ""}
-		</p>
+		{#if onDisk > 0}
+			<p class="note">Downloaded models: {byteSize(onDisk)}</p>
+		{/if}
 	</Group>
 </Page>
 

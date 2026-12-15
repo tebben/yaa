@@ -21,7 +21,8 @@ export const botInput = z.object({
 	project: z.string().min(1),
 	// The workflow each new message starts, one the project offers.
 	workflow: z.object({ scope: workflowScope, id: z.string().min(1) }),
-	// The model its answers come from, through its agent: a cloud reader.
+	// The model its answers come from: an agent's or a model server's. A
+	// bot reads no local-only space, whatever model it uses.
 	model: modelChoice,
 	// Who it is and how it answers, before every question.
 	instructions: z.string().max(4000).default(""),

@@ -18,6 +18,7 @@ import {
 	kbContributions,
 	kbDocument,
 	fact as kbFact,
+	kbModelServer,
 	kbRights,
 	kbSource,
 	modelState,
@@ -36,6 +37,7 @@ import {
 } from "./kb.ts";
 import { defineProtocol } from "./lib/define.ts";
 import type { Port } from "./lib/port.ts";
+import { modelChoice } from "./lib/settings/setting-spec.ts";
 import { splitPort } from "./lib/split-port.ts";
 import { logRecord } from "./log.ts";
 
@@ -308,11 +310,17 @@ export const kbProtocol = defineProtocol({
 				// sqlite-vec's loadable extension.
 				vecExtension: z.string(),
 				contributions: kbContributions,
+				servers: z.array(kbModelServer),
 			}),
 			result: done,
 		},
 		// The plugins changed: what they contribute now.
 		"kb.contributions.set": { params: kbContributions, result: done },
+		// The model servers changed.
+		"kb.servers.set": {
+			params: z.object({ servers: z.array(kbModelServer) }),
+			result: done,
+		},
 		// Makes sure these spaces exist, as projects come.
 		"kb.spaces.ensure": {
 			params: z.object({ spaces: z.array(spaceSpec) }),
@@ -433,9 +441,12 @@ export const kbCoreProtocol = defineProtocol({
 			}),
 			result: sourcePage,
 		},
-		"kb.agent.complete": {
+		// A one-shot on an agent's or a model server's model. Core refuses
+		// one that may not read the space.
+		"kb.model.complete": {
 			params: z.object({
 				space: z.string(),
+				model: modelChoice,
 				prompt: z.string(),
 				// PNGs, in base64.
 				images: z.array(z.string()),

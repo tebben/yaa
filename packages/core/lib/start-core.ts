@@ -70,6 +70,8 @@ import {
 } from "./machine/host-programs.ts";
 import { localMachine } from "./machine/local-machine.ts";
 import { createMachines } from "./machine/machines.ts";
+import { createComplete } from "./models/complete.ts";
+import { createModelServers } from "./models/model-servers.ts";
 import { createIssueDrafts } from "./new-issue/issue-drafts.ts";
 import { createDraftTrackers, issueTools } from "./new-issue/issue-tools.ts";
 import { createNotifier } from "./notifications/notifier.ts";
@@ -100,6 +102,7 @@ import { openDatabase } from "./storage/database.ts";
 import { createDoctorStore } from "./storage/doctor-store.ts";
 import { createEventLog } from "./storage/event-log.ts";
 import { createMenuStore } from "./storage/menu-store.ts";
+import { createModelServerStore } from "./storage/model-server-store.ts";
 import { createNewIssueStore } from "./storage/new-issue-store.ts";
 import { createOverviewStore } from "./storage/overview-store.ts";
 import { createPlaceStore } from "./storage/place-store.ts";
@@ -438,6 +441,17 @@ export const startCore = ({
 		agents: scratchAgents,
 		permissionModes: (provider) => plugins.permissionModes(provider),
 	});
+	const modelServers = createModelServers({
+		store: createModelServerStore(db),
+		keyring,
+		// Read only once the list changes, after `server` and `knowledge`
+		// exist.
+		onChange: () => {
+			server.emit("servers.changed", {});
+			knowledge.serversChanged();
+		},
+	});
+	const complete = createComplete({ oneShot, servers: modelServers });
 	const generate = createGeneratedText({
 		// Read only once a client asks for text, after `settings` exists.
 		settings: (at) => settings.values(at),
@@ -448,7 +462,7 @@ export const startCore = ({
 			if (found === undefined) throw new Error(`No project ${id}`);
 			return found.path;
 		},
-		complete: (choice, prompt) => oneShot(choice, prompt, []),
+		complete: (choice, prompt) => complete(choice, prompt, []),
 		git,
 		files,
 	});
@@ -572,17 +586,12 @@ export const startCore = ({
 		projects: () => projects.list(),
 		// Read only once the KB opens, after `bots` exists.
 		bots: () => bots.spaces(),
-		// The agent reads scans and summarises documents on the model picked
-		// under Generated text (docs/spec/16-knowledge-base.md, Ingest).
-		agent(prompt, images) {
-			const choice = settings.get("generate.knowledgeModel");
-			if (choice === null) {
-				throw new Error(
-					"Pick a model for the knowledge base in Settings, under Generated text",
-				);
-			}
-			return oneShot(
-				choice,
+		// What reads scans and summarises documents in the spaces that pick
+		// an agent's or a model server's model (docs/spec/16-knowledge-base.md,
+		// Ingest).
+		complete: (model, prompt, images) =>
+			complete(
+				model,
 				prompt,
 				images.map((data, index) => ({
 					type: "image",
@@ -590,8 +599,13 @@ export const startCore = ({
 					mimeType: "image/png",
 					data,
 				})),
-			);
-		},
+			),
+		servers: () =>
+			modelServers.list().map(({ id, name }) => ({
+				id,
+				name,
+				private: modelServers.mayReadPrivate(id),
+			})),
 		plugins: () => plugins.plugins,
 		extract: (extractor, name, base64) =>
 			plugins.kbExtract(extractor, name, base64),
@@ -1039,7 +1053,7 @@ export const startCore = ({
 		workflows,
 		triggeredInputs,
 		publish: (event) => bus.publish(event),
-		complete: (choice, prompt) => oneShot(choice, prompt, []),
+		complete: (choice, prompt) => complete(choice, prompt, []),
 		// Sent only once bots changed, after `server` exists.
 		onChange: () => server.emit("bots.changed", {}),
 		log,
@@ -1271,6 +1285,7 @@ export const startCore = ({
 			sandboxed: () => sandboxed,
 		}),
 		doctorStore: createDoctorStore(db),
+		modelServers,
 		themes: createThemes({
 			appDir: join(dataDir, "themes"),
 			appFiles: localMachine.files,

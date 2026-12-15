@@ -11,9 +11,9 @@ import {
 	TextArea,
 	TextField,
 } from "@yaa/ui";
-import type { AgentsController } from "./agents.svelte.ts";
 import ListControl from "./ListControl.svelte";
 import ModelControl from "./ModelControl.svelte";
+import type { ModelsController } from "./models.svelte.ts";
 import SoundControl from "./SoundControl.svelte";
 import ThemeCards from "./ThemeCards.svelte";
 import type { ThemesController } from "./themes.svelte.ts";
@@ -21,7 +21,7 @@ import type { ThemesController } from "./themes.svelte.ts";
 // The control for a setting's type. A choice of up to three options shows
 // them side by side; more go in a list.
 let {
-	agents,
+	models,
 	themes,
 	spec,
 	value,
@@ -31,8 +31,8 @@ let {
 	onendpreview,
 	play,
 }: {
-	// The agents a model setting picks from.
-	agents: AgentsController;
+	// The models a model setting picks from.
+	models: ModelsController;
 	// The themes a theme setting picks from.
 	themes: ThemesController;
 	// Plays a sound setting's choice.
@@ -101,7 +101,7 @@ const text = (fallback: string) =>
 		{onchange}
 	/>
 {:else if spec.type === "model"}
-	<ModelControl {agents} {value} label={spec.title} {disabled} {onchange} />
+	<ModelControl {models} {value} label={spec.title} {disabled} {onchange} />
 {:else if spec.type === "sound"}
 	<SoundControl
 		value={text(spec.default)}

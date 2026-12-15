@@ -70,6 +70,7 @@ import type {
 	ReviewStart,
 	ReviewView,
 } from "@yaa/contracts/review";
+import type { ModelChoice } from "@yaa/contracts/settings";
 import type {
 	ChangeRequest,
 	SourceControlMatch,
@@ -1088,18 +1089,21 @@ export type KnowledgeBaseView = Pick<
 
 // What one top-level section gets. One component mounts the main content and
 // portals its left-menu drawer and header-end controls into the shell.
-// A model of a connected agent, which a section offers where a feature
-// runs on one, such as a bot.
+// A model of a connected agent or of a model server that answers, which a
+// section offers where a feature runs on one, such as a bot or a knowledge
+// space.
 export type ModelOption = {
-	readonly provider: string;
-	readonly model: string;
-	// "<agent> · <model>", as Settings names it.
+	readonly choice: ModelChoice;
+	// "<agent or server> · <model>", as Settings names it.
 	readonly label: string;
+	// Whether it may read local-only knowledge spaces: a model server on
+	// this computer, or one the user allows.
+	readonly private: boolean;
 };
 
 export type ViewModels = {
-	// The models every connected agent offers; each agent is checked, which
-	// takes seconds.
+	// The models every connected agent and every model server offer; each
+	// is checked, which takes seconds.
 	list(): Promise<readonly ModelOption[]>;
 };
 

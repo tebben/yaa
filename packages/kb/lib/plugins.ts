@@ -1,7 +1,7 @@
 import { extname } from "node:path";
 import type { ExtractedFile, KbContributions } from "@yaa/contracts/kb";
-import { unfenced } from "./agent.ts";
 import type { Extracted } from "./extract/extracted.ts";
+import { unfenced } from "./model-engine.ts";
 import type { PageReader } from "./models/models.ts";
 import { ocrBlocks } from "./ocr.ts";
 

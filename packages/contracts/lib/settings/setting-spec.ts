@@ -96,13 +96,45 @@ const soundSpec = z.strictObject({
 	...shared,
 });
 
-// An agent provider and one of the models its sessions offer.
-export const modelChoice = z.strictObject({
-	provider: z.string().min(1),
-	model: z.string().min(1),
-});
+// A model to run a one-shot on: one an agent provider's sessions offer, or
+// one a model server lists, by the server's id
+// (docs/spec/05-agents-chat.md, Model servers).
+export const modelChoice = z.union([
+	z.strictObject({ provider: z.string().min(1), model: z.string().min(1) }),
+	z.strictObject({ server: z.string().min(1), model: z.string().min(1) }),
+]);
 
 export type ModelChoice = z.infer<typeof modelChoice>;
+export type AgentModelChoice = Extract<ModelChoice, { provider: string }>;
+
+// One text per choice, the same for equal choices, such as for a select's
+// value or a knowledge space's engine.
+export const modelChoiceKey = (choice: ModelChoice): string =>
+	JSON.stringify(
+		"server" in choice
+			? ["server", choice.server, choice.model]
+			: ["agent", choice.provider, choice.model],
+	);
+
+const choiceKey = z.tuple([
+	z.enum(["server", "agent"]),
+	z.string().min(1),
+	z.string().min(1),
+]);
+
+// The choice a `modelChoiceKey` stands for; undefined for any other text.
+export const modelChoiceOfKey = (key: string): ModelChoice | undefined => {
+	let raw: unknown;
+	try {
+		raw = JSON.parse(key);
+	} catch {
+		return undefined;
+	}
+	const parsed = choiceKey.safeParse(raw);
+	if (!parsed.success) return undefined;
+	const [kind, id, model] = parsed.data;
+	return kind === "server" ? { server: id, model } : { provider: id, model };
+};
 
 // A theme's id: a built-in one, or one core reads from a themes folder or a
 // plugin (docs/spec/01-ui-layout-theming.md). The window shows the base theme

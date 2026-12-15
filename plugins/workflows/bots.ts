@@ -71,7 +71,7 @@ export const blankBot = (project: string): BotInput => ({
 export const botProblem = (bot: BotInput): string | null => {
 	if (bot.name.trim() === "") return "Give it a name";
 	if (bot.workflow.id === "") return "Pick the workflow it runs";
-	if (bot.model.provider === "") return "Pick the model it answers with";
+	if (bot.model.model === "") return "Pick the model it answers with";
 	if (bot.enabled && bot.channels.length === 0) {
 		return "Pick a channel for it to listen on";
 	}

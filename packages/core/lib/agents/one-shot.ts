@@ -3,7 +3,7 @@ import {
 	applyPermissionMode,
 	type PermissionModeMapping,
 } from "@yaa/contracts/permission-modes";
-import type { ModelChoice } from "@yaa/contracts/settings";
+import type { AgentModelChoice } from "@yaa/contracts/settings";
 import type { AcpSession } from "./acp-session.ts";
 import type { ScratchAgents } from "./scratch-agents.ts";
 
@@ -20,7 +20,7 @@ type Config = Extract<AgentEvent, { type: "config" }>["options"];
 // whatever the user's own agent configuration says.
 const configure = async (
 	session: AcpSession,
-	{ model }: ModelChoice,
+	{ model }: AgentModelChoice,
 	mapping: PermissionModeMapping | undefined,
 	options: () => Config,
 ) => {
@@ -45,7 +45,7 @@ const configure = async (
 export const createOneShot =
 	({ agents, permissionModes }: Options) =>
 	async (
-		choice: ModelChoice,
+		choice: AgentModelChoice,
 		prompt: string,
 		attachments: readonly PromptAttachment[],
 	): Promise<string> => {
