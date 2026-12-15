@@ -20,5 +20,7 @@ export const extractText = (source: string): Extracted => {
 		author: null,
 		date: null,
 		scanned: [],
+		tags: [],
+		properties: [],
 	};
 };

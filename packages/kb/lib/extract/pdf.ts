@@ -139,6 +139,8 @@ export const extractPdf = async (data: Uint8Array): Promise<Extracted> => {
 			author: text(meta["Author"]),
 			date: parseDate(meta["CreationDate"]),
 			scanned,
+			tags: [],
+			properties: [],
 		};
 	} finally {
 		await task.destroy();

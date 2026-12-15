@@ -76,6 +76,43 @@ describe("extractMarkdown", () => {
 		expect(blocks[3]?.text).toBe("a | b");
 		expect(blocks[4]?.text).toBe("# not a heading");
 	});
+
+	it("takes a note's tags, date and other keys from its front matter, its inline tags, and reads wikilinks as their text", () => {
+		const found = extractMarkdown(
+			[
+				"---",
+				"date: 2026-12-14",
+				"tags: [daily, Family]",
+				"place: Utrecht",
+				"people:",
+				"  - Anna",
+				"  - Bas",
+				"aliases: [today]",
+				"---",
+				"Lunch with [[Anna Smit|Anna]] at [[Café]] #food #2026",
+				"",
+				"```",
+				"#not-a-tag",
+				"```",
+			].join("\n"),
+		);
+		expect(found.date).toBe(Date.UTC(2026, 11, 14));
+		expect(found.tags).toEqual(["daily", "Family", "food"]);
+		expect(found.properties).toEqual([
+			["place", "Utrecht"],
+			["people", "Anna, Bas"],
+		]);
+		expect(found.blocks[0]?.text).toBe("Lunch with Anna at Café #food #2026");
+	});
+
+	it("leaves a block that is not YAML of keys in the text", () => {
+		const found = extractMarkdown("---\n- one\n---\nBody");
+		expect(found.properties).toEqual([]);
+		expect(found.blocks.map((b) => b.text)).toEqual(["Body"]);
+		expect(extractMarkdown("---\n: [\n---\nBody").blocks[0]?.text).toBe(
+			"---\n: [\n---\nBody",
+		);
+	});
 });
 
 describe("extractHtml", () => {
@@ -494,6 +531,7 @@ describe("openKnowledgeBase", () => {
 				| "plugins"
 				| "contributions"
 				| "fetch"
+				| "drive"
 				| "onIngested"
 				| "onSynced"
 				| "onAccessAnswered"
@@ -516,6 +554,11 @@ describe("openKnowledgeBase", () => {
 			contributions: NO_CONTRIBUTIONS,
 			servers: [],
 			fetch: () => Promise.reject(new Error("No sources here")),
+			drive: {
+				list: () => Promise.reject(new Error("No drives here")),
+				read: () => Promise.reject(new Error("No drives here")),
+				settle: () => Promise.reject(new Error("No drives here")),
+			},
 			onIngested: () => undefined,
 			onSynced: () => undefined,
 			onAccessAnswered: () => undefined,
@@ -663,12 +706,14 @@ describe("openKnowledgeBase", () => {
 		writeFileSync(join(folder, "b.txt"), "Beta notes.");
 		writeFileSync(join(folder, "legal", "c.md"), "# Gamma\n\nTerms.");
 		writeFileSync(join(folder, "budget.xlsx"), "not read");
-		expect(await kb.scanFolder(folder, true)).toEqual({
+		const target = { kind: "folder" as const, ref: folder };
+		expect(await kb.scanFolder(target, true, 0)).toEqual({
 			files: 3,
 			extensions: { ".md": 2, ".txt": 1 },
 			skipped: ["budget.xlsx"],
+			waiting: [],
 		});
-		expect((await kb.scanFolder(folder, false)).files).toBe(2);
+		expect((await kb.scanFolder(target, false, 0)).files).toBe(2);
 
 		const source = await kb.addSource(
 			{ kind: "folder", ref: folder },
@@ -702,6 +747,131 @@ describe("openKnowledgeBase", () => {
 		expect(
 			kb.documents("work", { statuses: ["failed", "processing"] }, 0, 10).total,
 		).toBe(0);
+		kb.close();
+	});
+
+	it("reads a drive folder's files once unchanged long enough, moves each once stored, skips content it has, and leaves a file that changed since it was read", async () => {
+		const note = (
+			id: string,
+			name: string,
+			text: string,
+			changedAt: number,
+		) => ({
+			id,
+			path: `/inbox/${name}`,
+			name,
+			size: null,
+			changedAt,
+			revision: `${id}1`,
+			text,
+		});
+		const hour = 60 * 60_000;
+		const drive = [
+			note("a", "a.md", "# Alpha\n\nKept.", 0),
+			note("b", "b.md", "# Beta\n\nStill typing.", 10 * hour - 60_000),
+			note("c", "c.md", "# Alpha\n\nKept.", 0),
+			note("d", "d.md", "# Delta\n\nEdited while read.", 0),
+			note("x", "x.xlsx", "not read", 0),
+		];
+		const listed: string[] = [];
+		const kb = open(fakeModels(), fakeAgent(), {
+			drive: {
+				list: async (ref, subfolders) => {
+					listed.push(`${ref}:${subfolders}`);
+					return drive
+						.filter((file) => file.path.startsWith("/inbox/"))
+						.map(({ text: _, ...file }) => ({ ...file }));
+				},
+				read: async (_ref, path) => {
+					const file = drive.find((f) => f.path === path);
+					if (file === undefined) throw new Error(`No ${path}`);
+					if (file.id === "d" && file.revision === "d1") file.revision = "d2";
+					return new TextEncoder().encode(file.text);
+				},
+				settle: async (_ref, path, revision, how) => {
+					const file = drive.find((f) => f.path === path);
+					if (file === undefined || file.revision !== revision) return false;
+					if (how.action === "trash") drive.splice(drive.indexOf(file), 1);
+					else file.path = `${how.to}/${file.name}`;
+					return true;
+				},
+			},
+		});
+		at = 10 * hour;
+		const target = { kind: "files" as const, ref: "drive:/inbox" };
+		expect(await kb.scanFolder(target, true, 60)).toMatchObject({
+			files: 4,
+			skipped: ["x.xlsx"],
+			waiting: ["b.md"],
+		});
+		const source = await kb.addSource(target, "Inbox", "personal", "watch", {
+			...everything,
+			afterIngest: { action: "move", to: "/done" },
+			unchangedFor: 60,
+		});
+		await kb.idle();
+		expect(source).toMatchObject({ documents: 2, waiting: ["b.md"] });
+		expect(drive.map((f) => f.path)).toEqual([
+			"/done/a.md",
+			"/inbox/b.md",
+			"/done/c.md",
+			"/inbox/d.md",
+			"/inbox/x.xlsx",
+		]);
+		const [batch] = kb.activity().batches;
+		expect(batch?.settled.map((f) => [f.name, f.outcome])).toEqual([
+			["a.md", "moved"],
+			["c.md", "moved"],
+			["d.md", "changed"],
+		]);
+
+		at = 12 * hour;
+		await kb.syncSource(source.id);
+		await kb.idle();
+		expect(
+			drive.filter((f) => f.path.startsWith("/inbox/")).map((f) => f.name),
+		).toEqual(["x.xlsx"]);
+		const documents = kb.documents("personal", {}, 0, 10).documents;
+		expect(documents.map((d) => [d.fileName, d.settled?.to]).sort()).toEqual([
+			["a.md", "/done"],
+			["b.md", "/done"],
+			["d.md", "/done"],
+		]);
+		expect(kb.sources()[0]?.waiting).toEqual([]);
+		expect(listed).toEqual([
+			"drive:/inbox:true",
+			"drive:/inbox:true",
+			"drive:/inbox:true",
+		]);
+		kb.close();
+	});
+
+	it("moves a folder's files once stored but won't trash them", async () => {
+		const kb = open();
+		const folder = join(dir, "inbox");
+		const done = join(dir, "done");
+		mkdirSync(folder);
+		writeFileSync(join(folder, "a.md"), "# Alpha\n\nKept.");
+		await expect(
+			kb.addSource({ kind: "folder", ref: folder }, "Inbox", "work", "once", {
+				...everything,
+				afterIngest: { action: "trash" },
+			}),
+		).rejects.toThrow("can't trash");
+		await kb.addSource(
+			{ kind: "folder", ref: folder },
+			"Inbox",
+			"work",
+			"once",
+			{
+				...everything,
+				afterIngest: { action: "move", to: done },
+			},
+		);
+		await kb.idle();
+		expect(readdirSync(folder)).toEqual([]);
+		expect(readdirSync(done)).toEqual(["a.md"]);
+		expect(kb.documents("work", { statuses: ["ready"] }, 0, 10).total).toBe(1);
 		kb.close();
 	});
 

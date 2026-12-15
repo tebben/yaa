@@ -252,4 +252,8 @@ export const migrations: Migrations = [
 		purpose TEXT PRIMARY KEY CHECK (purpose IN ('ocr', 'text')),
 		engine TEXT NOT NULL
 	) STRICT;`,
+	// A folder's files waiting to stay unchanged long enough before they are
+	// read. What a batch's sync did with each file after ingest.
+	`ALTER TABLE sources ADD COLUMN waiting TEXT NOT NULL DEFAULT '[]';
+	ALTER TABLE batches ADD COLUMN settled TEXT NOT NULL DEFAULT '[]';`,
 ];

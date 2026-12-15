@@ -83,12 +83,18 @@ export const chunkBlocks = (blocks: readonly Block[]): Chunk[] => {
 };
 
 // What is indexed and later embedded before a chunk's text: its document's
-// title, its heading path and, on a line of its own, the document's summary.
+// title, its heading path and, each on a line of its own, the document's
+// summary and the properties its file gives, such as a note's place.
 export const contextHeader = (
 	title: string,
 	headingPath: readonly string[],
 	summary: string | null,
-) => {
-	const path = [title, ...headingPath].join(" › ");
-	return summary === null ? path : `${path}\n${summary}`;
-};
+	properties: readonly (readonly [string, string])[],
+) =>
+	[
+		[title, ...headingPath].join(" › "),
+		summary,
+		properties.map(([key, value]) => `${key}: ${value}`).join(" · ") || null,
+	]
+		.filter((line) => line !== null)
+		.join("\n");

@@ -1,5 +1,6 @@
 import { constants } from "node:fs";
-import { access, stat } from "node:fs/promises";
+import { access, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
 import { programNames } from "@yaa/contracts/program-names";
 import type {
@@ -7,13 +8,12 @@ import type {
 	PluginContext,
 	ProgramOptions,
 	ProgramResult,
+	Programs,
 } from "@yaa/plugin-api";
 import spawn from "cross-spawn";
 
 const TIMEOUT_MS = 10_000;
 const MAX_BUFFER = 10 * 1024 * 1024;
-
-type Programs = PluginContext["programs"];
 
 const runnable = async (path: string) => {
 	try {
@@ -118,5 +118,37 @@ export const programsOf = ({
 	},
 });
 
+// Runs a program with a new empty folder where `{folder}` stands in its
+// arguments, and gathers the files it wrote at the folder's top.
+const runForFiles = async (
+	path: string,
+	args: string[],
+	options?: ProgramOptions,
+) => {
+	const folder = await mkdtemp(join(tmpdir(), "yaa-program-"));
+	try {
+		const result = await run(
+			path,
+			args.map((arg) => arg.replaceAll("{folder}", folder)),
+			options,
+		);
+		const entries = await readdir(folder, { withFileTypes: true });
+		const files = await Promise.all(
+			entries
+				.filter((entry) => entry.isFile())
+				.map(async (entry) => ({
+					name: entry.name,
+					bytes: new Uint8Array(await readFile(join(folder, entry.name))),
+				})),
+		);
+		return { ...result, files };
+	} finally {
+		await rm(folder, { recursive: true, force: true });
+	}
+};
+
 // The programs installed on this machine.
-export const createProgramsApi = (): Programs => programsOf({ find, run });
+export const createProgramsApi = (): PluginContext["programs"] => ({
+	...programsOf({ find, run }),
+	runForFiles,
+});

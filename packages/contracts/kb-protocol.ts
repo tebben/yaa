@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { filesProtocol } from "./files.ts";
 import {
 	accessRequest,
 	activity,
@@ -251,9 +252,15 @@ export const kbRequests = {
 	},
 	// What the user deleted of the source, its syncs add again.
 	"kb.source.restore": { params: byId, result: done },
-	// What a folder holds, before it is added as a source.
+	// What a folder, or a drive's folder, holds before it is added as a
+	// source, with the files changed in the last `unchangedFor` minutes.
 	"kb.folder.scan": {
-		params: z.object({ path: z.string().min(1), subfolders: z.boolean() }),
+		params: z.object({
+			kind: z.enum(["folder", "files"]),
+			ref: z.string().min(1),
+			subfolders: z.boolean(),
+			unchangedFor: z.number().int().nonnegative(),
+		}),
 		result: folderScan,
 	},
 	// Stops following it. Its documents stay, or go but those the user
@@ -422,10 +429,25 @@ export type KbProtocol = typeof kbProtocol;
 // Requests from the KB process to core: the user's agent reads a space's
 // scans and summarises its documents through core's one-shot, which core
 // runs only for a space that allows agents; plugins' extractors and OCR
-// engines read files and pages; and sources other than folders give their
-// items.
+// engines read files and pages; sources other than folders give their
+// items; and files connectors list, read, move and trash a drive folder's
+// files, the folder named by its source's ref.
 export const kbCoreProtocol = defineProtocol({
 	requests: {
+		"kb.files.list": {
+			params: z.object({ ref: z.string().min(1), subfolders: z.boolean() }),
+			result: filesProtocol.requests["files.list"].result,
+		},
+		"kb.files.read": {
+			params: z.object({ ref: z.string().min(1), path: z.string().min(1) }),
+			result: filesProtocol.requests["files.read"].result,
+		},
+		"kb.files.settle": {
+			params: filesProtocol.requests["files.settle"].params.extend({
+				ref: z.string().min(1),
+			}),
+			result: filesProtocol.requests["files.settle"].result,
+		},
 		"kb.plugin.extract": {
 			params: z.object({
 				extractor: z.string(),
@@ -496,6 +518,24 @@ export const kbAppRequests = {
 		result: z.object({
 			options: z.array(sourceTarget.extend({ name: z.string() })),
 		}),
+	},
+	// The files connectors, and whether each is signed in now.
+	"kb.files.connectors": {
+		params: z.object({}),
+		result: z.object({
+			connectors: z.array(
+				z.object({
+					id: z.string(),
+					title: z.string(),
+					signedIn: z.boolean(),
+				}),
+			),
+		}),
+	},
+	// Every folder of a files connector's drive, for its picker.
+	"kb.files.folders": {
+		params: z.object({ connector: z.string().min(1) }),
+		result: filesProtocol.requests["files.folders"].result,
 	},
 	// What following the source with this filter would add now.
 	"kb.source.preview": {

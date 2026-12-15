@@ -48,7 +48,7 @@ import {
 	pluginReader,
 } from "./plugins.ts";
 import { type Semantic, search } from "./search.ts";
-import { createSources, scanFolder } from "./sources.ts";
+import { createSources, type DriveFiles } from "./sources.ts";
 import { createSpaces, type SpaceSpec } from "./spaces.ts";
 import { openVectors } from "./vectors.ts";
 
@@ -76,6 +76,8 @@ export type KnowledgeBaseOptions = {
 		cursor: string | null,
 		filter: SourceFilter,
 	): Promise<SourcePage>;
+	// What files connectors do with a drive's folder.
+	drive: DriveFiles;
 	spaces: readonly SpaceSpec[];
 	onChange(change: KbChange): void;
 	// A document finished ingest.
@@ -143,6 +145,7 @@ export const openKnowledgeBase = ({
 	contributions: initialContributions,
 	servers: initialServers,
 	fetch,
+	drive,
 	spaces: initial,
 	onChange,
 	onIngested,
@@ -279,10 +282,12 @@ export const openKnowledgeBase = ({
 			if (ids.length > 0) removeAll(ids);
 		},
 		fetch,
+		drive,
 		extensions,
 		now,
 		onChange: () => changed("sources"),
 		onSynced,
+		onSettled: (source, file) => pipeline.noteSettled(file, syncOf(source)),
 		onError: (source, error) => onError(`syncing ${source.name} failed`, error),
 	});
 	const requireSpace = (id: string) => {
@@ -831,8 +836,11 @@ export const openKnowledgeBase = ({
 			changed("sources");
 			await sources.sync(id);
 		},
-		scanFolder: (path: string, subfolders: boolean) =>
-			scanFolder(path, subfolders, extensions()),
+		scanFolder: (
+			target: SourceTarget,
+			subfolders: boolean,
+			unchangedFor: number,
+		) => sources.scan(target, subfolders, unchangedFor),
 		// Stops following the source; its documents stay, or go but those
 		// the user retitled. The number that went.
 		removeSource(id: number, keep: boolean): number {

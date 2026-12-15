@@ -21,7 +21,7 @@ export type KbHandlers = Pick<
 export const createKbRequests = (
 	knowledge: Knowledge,
 	pick: (target: PickTarget) => Promise<string[]>,
-	sources: Pick<KbSources, "options" | "preview">,
+	sources: Pick<KbSources, "options" | "preview" | "files">,
 	// Everyone a space may be granted to, but a project's own agents.
 	readers: () => readonly KbReaderOption[],
 	// Opens a file in the system's app for it, or shows it in its folder.
@@ -71,6 +71,10 @@ export const createKbRequests = (
 		"kb.source.options": async ({ space }) => ({
 			options: await sources.options(space),
 		}),
+		"kb.files.connectors": async () => ({
+			connectors: await sources.files.connectors(),
+		}),
+		"kb.files.folders": ({ connector }) => sources.files.folders(connector),
 		"kb.space.update": (params) => kb().request("kb.space.update", params),
 		"kb.facets": (params) => kb().request("kb.facets", params),
 		"kb.suggestions": (params) => kb().request("kb.suggestions", params),

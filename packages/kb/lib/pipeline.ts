@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import {
 	type Activity,
+	batch as batchSchema,
 	type DocumentKind,
 	documentKind,
 	type Job,
@@ -34,7 +35,7 @@ export const STAGES = ["extract", "ocr", "enrich", "chunk", "embed"] as const;
 export type Stage = (typeof STAGES)[number];
 
 // Bumped when a stage's output changes, so derived rows say which made them.
-export const PIPELINE_VERSION = 2;
+export const PIPELINE_VERSION = 3;
 
 // Queued jobs shown of each batch, after its running and failed ones.
 const NEXT_SHOWN = 5;
@@ -57,6 +58,9 @@ const jobRow = z.object({
 	batch: z.number().nullable(),
 });
 
+const settledList = batchSchema.shape.settled;
+export type SettledFile = z.infer<typeof settledList>[number];
+
 const batchRow = z.object({
 	id: z.number(),
 	label: z.string(),
@@ -66,6 +70,7 @@ const batchRow = z.object({
 	total: z.number(),
 	left: z.number(),
 	failed: z.number(),
+	settled: z.string().transform((raw) => settledList.parse(JSON.parse(raw))),
 });
 
 const toJob = ({ done, total, ...row }: z.infer<typeof jobRow>): Job => ({
@@ -137,6 +142,8 @@ const extract = async (
 				author: null,
 				date: null,
 				scanned: [1],
+				tags: [],
+				properties: [],
 				note: "Image",
 			};
 	}
@@ -175,6 +182,8 @@ export type Pipeline = {
 	pause(paused: boolean): void;
 	// Marks batches with no documents left done; after documents went.
 	settle(): void;
+	// What a source's sync did with a file after ingest, shown on its batch.
+	noteSettled(file: SettledFile, batch: BatchOf): void;
 	activity(): Activity;
 	// Documents chunked by an older version of the pipeline.
 	outdated(): number[];
@@ -434,6 +443,7 @@ export const createPipeline = ({
 								document.title,
 								chunk.headingPath,
 								document.summary,
+								document.properties,
 							),
 							chunk.pageFrom,
 							chunk.pageTo,
@@ -547,6 +557,14 @@ export const createPipeline = ({
 			onChange();
 		},
 		settle,
+		noteSettled(file, of) {
+			const batch = openBatch(of);
+			db.prepare(
+				"UPDATE batches SET settled = json_insert(settled, '$[#]', json(?)) WHERE id = ?",
+			).run(JSON.stringify(file), batch);
+			settle();
+			onChange();
+		},
 		outdated() {
 			return db
 				.prepare(
@@ -582,7 +600,8 @@ export const createPipeline = ({
 				.prepare(
 					`SELECT b.id, b.label, b.space, b.source, b.at, b.total,
 					(SELECT count(*) FROM jobs j WHERE j.batch = b.id) AS left,
-					(SELECT count(*) FROM jobs j WHERE j.batch = b.id AND j.state = 'failed') AS failed
+					(SELECT count(*) FROM jobs j WHERE j.batch = b.id AND j.state = 'failed') AS failed,
+					b.settled
 					FROM batches b WHERE b.done_at IS NULL OR b.done_at >= ?
 					ORDER BY b.done_at IS NOT NULL, b.at DESC, b.id DESC`,
 				)

@@ -1,3 +1,4 @@
+import { filesProtocol, parseFolderRef } from "@yaa/contracts/files";
 import { issueTrackerProtocol } from "@yaa/contracts/issue-tracker";
 import type {
 	KbContributions,
@@ -14,6 +15,7 @@ import {
 } from "@yaa/contracts/messages";
 import type { Project } from "@yaa/contracts/projects";
 import { sourceControlProtocol } from "@yaa/contracts/source-control";
+import type * as z from "zod";
 import type { ConnectorsService } from "../connectors/connectors-service.ts";
 import { projectSpace } from "./knowledge.ts";
 import {
@@ -42,6 +44,7 @@ type Connectors = Pick<
 	| "call"
 	| "projectAnswers"
 	| "ofCategory"
+	| "inspect"
 >;
 
 const option = (kind: SourceKind, ref: string, name: string) => ({
@@ -241,6 +244,47 @@ export const createKbSources = ({
 		};
 	};
 
+	// What a files connector answers, as its protocol says.
+	const filesCall = async (
+		connector: string,
+		method: keyof typeof filesProtocol.requests,
+		params: unknown,
+	) => (await connectors.call({ connector, method, params })).result;
+	const { requests: drive } = filesProtocol;
+
+	// A drive folder's files, read and settled through its connector.
+	const files = {
+		connectors: () =>
+			Promise.all(
+				connectors.ofCategory("files").map(async ({ id, title }) => ({
+					id,
+					title,
+					signedIn: (await connectors.inspect(id)).state === "connected",
+				})),
+			),
+		folders: async (connector: string) =>
+			drive["files.folders"].result.parse(
+				await filesCall(connector, "files.folders", {}),
+			),
+		async list(ref: string, subfolders: boolean) {
+			const { connector, folder } = parseFolderRef(ref);
+			return drive["files.list"].result.parse(
+				await filesCall(connector, "files.list", { folder, subfolders }),
+			);
+		},
+		read: async (ref: string, path: string) =>
+			drive["files.read"].result.parse(
+				await filesCall(parseFolderRef(ref).connector, "files.read", { path }),
+			),
+		settle: async ({
+			ref,
+			...params
+		}: z.infer<(typeof drive)["files.settle"]["params"]> & { ref: string }) =>
+			drive["files.settle"].result.parse(
+				await filesCall(parseFolderRef(ref).connector, "files.settle", params),
+			),
+	};
+
 	// The channels of every messages connector that can list them now.
 	const channels = async () => {
 		const found = await Promise.all(
@@ -273,6 +317,7 @@ export const createKbSources = ({
 	};
 
 	return {
+		files,
 		fetch(
 			target: SourceTarget,
 			cursor: string | null,
@@ -288,6 +333,7 @@ export const createKbSources = ({
 				case "plugin":
 					return fetchPlugin(target.ref, cursor);
 				case "folder":
+				case "files":
 					throw new Error("A folder is read by the knowledge base itself");
 			}
 		},

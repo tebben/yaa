@@ -32,6 +32,16 @@
 				}
 			},
 			{
+				"id": "fake-connector.drive",
+				"title": "Fake Drive",
+				"description": "Scripted daily notes in a drive's inbox folder for knowledge sources in dev mode; the newest is still being typed.",
+				"icon": "icon.svg",
+				"categories": ["files"],
+				"auth": {
+					"kind": "none"
+				}
+			},
+			{
 				"id": "fake-connector.jira",
 				"title": "Fake Jira",
 				"description": "Scripted Jira tickets, with statuses, comments and people, for the demo project in dev mode.",

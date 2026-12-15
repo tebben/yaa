@@ -23,6 +23,7 @@ export const connectorCategoryLabels: Record<ConnectorCategory, string> = {
 	"source-control": "Source control",
 	"issue-tracker": "Issue trackers",
 	messages: "Messages",
+	files: "Files",
 };
 
 export const connectorAccountLine = (
@@ -39,8 +40,8 @@ export const connectorHasErrorHost = (
 	(report.hosts?.some(({ state }) => state === "error") ?? false);
 
 // Groups connectors by what they provide so the Settings page lists
-// source-control services, dual services, issue trackers and message services
-// in fixed order. A connector sits in the first group its categories fit.
+// source-control services, dual services, issue trackers, message services
+// and file services in fixed order. A connector sits in the first group its categories fit.
 export const groupConnectors = (
 	connectors: readonly ListedConnector[],
 ): ConnectorGroup[] => {
@@ -48,6 +49,7 @@ export const groupConnectors = (
 	const both: ListedConnector[] = [];
 	const issueTrackers: ListedConnector[] = [];
 	const messages: ListedConnector[] = [];
+	const files: ListedConnector[] = [];
 	for (const connector of connectors) {
 		const hasSourceControl = connector.categories.includes("source-control");
 		const hasIssueTracker = connector.categories.includes("issue-tracker");
@@ -56,11 +58,13 @@ export const groupConnectors = (
 		else if (hasIssueTracker) issueTrackers.push(connector);
 		else if (connector.categories.includes("messages"))
 			messages.push(connector);
+		else if (connector.categories.includes("files")) files.push(connector);
 	}
 	return [
 		{ title: "Source control", connectors: sourceControl },
 		{ title: "Source control and issue trackers", connectors: both },
 		{ title: "Issue trackers", connectors: issueTrackers },
 		{ title: "Messages", connectors: messages },
+		{ title: "Files", connectors: files },
 	].filter((group) => group.connectors.length > 0);
 };

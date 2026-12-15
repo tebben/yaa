@@ -73,6 +73,7 @@
 		"./kb": "./kb.ts",
 		"./kb-protocol": "./kb-protocol.ts",
 		"./messages": "./messages.ts",
+		"./files": "./files.ts",
 		"./bots": "./bots.ts",
 		"./service-port": "./service-port.ts",
 		"./doctor": "./doctor.ts",
