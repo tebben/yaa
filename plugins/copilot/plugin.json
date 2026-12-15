@@ -10,6 +10,10 @@
 				"icon": "icon.svg",
 				"install": "https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli",
 				"login": "copilot login",
+				"update": {
+					"command": "npm install -g @github/copilot@latest",
+					"npm": "@github/copilot"
+				},
 				"capabilities": [
 					"resume",
 					"effort",

@@ -61,7 +61,11 @@ export const modelServerRequests = {
 			key: z.string().exactOptional(),
 			id: z.string().exactOptional(),
 		}),
-		result: z.object({ url: z.string(), report: serverReport }),
+		result: z.object({
+			url: z.string(),
+			local: z.boolean(),
+			report: serverReport,
+		}),
 	},
 	// Adds a server, or with `id` changes one.
 	"servers.save": {

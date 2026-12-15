@@ -16,6 +16,9 @@ type Options = {
 	agentContext: AgentContext;
 	agentInspector: AgentInspector;
 	signIn(worktree: string, provider: string): { terminal: string };
+	update(worktree: string, provider: string): { terminal: string };
+	// The latest version of the provider's agent.
+	latest(provider: string): Promise<string>;
 	// The SSH host a worktree is on, undefined on this machine.
 	host(worktree: string): string | undefined;
 	// The agent the worktree's project names for its new chats.
@@ -30,6 +33,8 @@ export const createAgentRequests = ({
 	agentContext,
 	agentInspector,
 	signIn,
+	update,
+	latest,
 	host,
 	defaultAgent,
 }: Options): Pick<Handlers<CoreProtocol>, keyof typeof agentRequests> => ({
@@ -64,6 +69,10 @@ export const createAgentRequests = ({
 		return {};
 	},
 	"agent.signIn": ({ worktree, provider }) => signIn(worktree, provider),
+	"agent.update": ({ worktree, provider }) => update(worktree, provider),
+	"providers.latest": async ({ provider }) => ({
+		version: await latest(provider),
+	}),
 	// A start that fails may be the first sign the agent went or signed out.
 	"agent.start": async ({ worktree, provider }) => {
 		try {

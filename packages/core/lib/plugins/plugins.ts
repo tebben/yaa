@@ -630,6 +630,11 @@ export const createPluginManager = ({
 			providers
 				.get(provider)
 				?.contributes.providers.find(({ id }) => id === provider)?.login,
+		// How the provider's agent is updated, if its plugin says.
+		update: (provider: string) =>
+			providers
+				.get(provider)
+				?.contributes.providers.find(({ id }) => id === provider)?.update,
 		// How the provider's agent reports its tokens.
 		tokenReport(provider: string) {
 			return (

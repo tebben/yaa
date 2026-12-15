@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Kbd } from "@yaa/ui";
 import SettingsColumn from "./SettingsColumn.svelte";
+import { screenKeys } from "./screen-keys.ts";
 import type { SettingsScope } from "./settings-layers.ts";
 
 // The keys of the settings screen, at the foot of its panel: the scopes'
@@ -8,34 +9,15 @@ import type { SettingsScope } from "./settings-layers.ts";
 let {
 	shortcut,
 	reach,
+	agents,
 }: {
 	shortcut: (command: string) => readonly string[] | undefined;
 	reach: SettingsScope;
+	// On the Agents page: the keys of its rows.
+	agents: boolean;
 } = $props();
 
-const layered = [
-	{ command: "settings.scope.app", label: "app" },
-	{ command: "settings.scope.project", label: "project, again to pick" },
-	{ command: "settings.onlySetHere", label: "set here only" },
-	{ command: "settings.reset", label: "reset to the layer below" },
-];
-const shown = $derived(
-	[
-		...(reach === "app" ? [] : layered),
-		...(reach === "worktree"
-			? [
-					{
-						command: "settings.scope.worktree",
-						label: "worktree, again to pick",
-					},
-				]
-			: []),
-		{ command: "settings.focusMenu", label: "pages" },
-	].flatMap(({ command, label }) => {
-		const found = shortcut(command);
-		return found === undefined ? [] : [{ keys: found, label }];
-	}),
-);
+const shown = $derived(screenKeys(reach, agents, shortcut));
 </script>
 
 <div class="shrink-0 border-t border-border text-xs text-text-muted">

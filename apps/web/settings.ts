@@ -1,5 +1,7 @@
 // The settings screen's pages, search and model choices, the appearance
 // settings as CSS variables, and the themes to choose from.
+
+export { isNewer, updateTo } from "./lib/settings/agent-labels.ts";
 export { appearanceVariables, mixColors } from "./lib/settings/appearance.ts";
 export {
 	type ConnectorGroup,

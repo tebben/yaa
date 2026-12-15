@@ -1,10 +1,10 @@
 <script lang="ts">
 import Check from "@lucide/svelte/icons/check";
 import Copy from "@lucide/svelte/icons/copy";
-import ExternalLink from "@lucide/svelte/icons/external-link";
 import SquareTerminal from "@lucide/svelte/icons/square-terminal";
 import { Button, Icon, IconButton } from "@yaa/ui";
 import { type DoctorRowView, messageParts } from "./doctor-groups.ts";
+import InstallLink from "./InstallLink.svelte";
 
 // One thing the check looked at: a glyph and word for its state, so colour
 // is never the only sign, what was found, and the step that fixes it. An
@@ -35,19 +35,6 @@ const explains = $derived(
 );
 </script>
 
-{#snippet install(url: string)}
-	<a
-		class="inline-flex h-control items-center gap-1.5 rounded-control border border-border-strong/80 bg-raised px-2.5 text-sm text-text outline-focus hover:border-border-strong hover:bg-selection focus-visible:outline-1"
-		href={url}
-		target="_blank"
-		rel="noreferrer"
-		title={url}
-	>
-		How to install
-		<Icon icon={ExternalLink} class="size-3.5 text-text-muted" />
-	</a>
-{/snippet}
-
 <li class="flex gap-2 px-3 py-2.5">
 	<Icon icon={row.icon} class={`mt-0.5 size-4 shrink-0 ${row.tone}`} />
 	<div class="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -64,7 +51,7 @@ const explains = $derived(
 			{/if}
 			<span class={["ml-auto shrink-0 text-sm", row.tone]}>{row.label}</span>
 			{#if row.optional && item.url}
-				{@render install(item.url)}
+				<InstallLink url={item.url} />
 			{/if}
 		</div>
 		{#if explains}
@@ -100,7 +87,7 @@ const explains = $derived(
 					{/if}
 				{/if}
 				{#if item.url}
-					{@render install(item.url)}
+					<InstallLink url={item.url} />
 				{/if}
 			</div>
 		{/if}

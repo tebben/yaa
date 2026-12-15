@@ -48,10 +48,11 @@ let {
 	</SettingsGroup>
 {/each}
 {#if !search}
+	{#if page.view === "agents"}
+		<AgentsPage agents={settings.agents} servers={settings.servers} />
+	{/if}
 	<div class="flex flex-col gap-4 px-3 pt-3 empty:hidden">
-		{#if page.view === "agents"}
-			<AgentsPage agents={settings.agents} />
-		{:else if page.view === "connectors"}
+		{#if page.view === "connectors"}
 			<ConnectorsPage
 				connectors={settings.connectors}
 				usedBy={settings.trackedBy}

@@ -56,13 +56,17 @@ export const createModelServers = ({
 			typed: string,
 			key: string | undefined,
 			id: string | undefined,
-		): Promise<{ url: string; report: ServerReport }> {
+		): Promise<{ url: string; local: boolean; report: ServerReport }> {
 			const url = serverUrl(typed);
 			const kept =
 				key === undefined && id !== undefined
 					? await keyOf(find(id))
 					: undefined;
-			return { url, report: await listModels({ url, key: key ?? kept }) };
+			return {
+				url,
+				local: isLocalUrl(url),
+				report: await listModels({ url, key: key ?? kept }),
+			};
 		},
 		async save(
 			id: string | undefined,

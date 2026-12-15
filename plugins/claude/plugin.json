@@ -11,6 +11,10 @@
 				"icon": "icon.svg",
 				"install": "https://code.claude.com/docs/en/setup",
 				"login": "claude auth login",
+				"update": {
+					"command": "claude update",
+					"npm": "@anthropic-ai/claude-code"
+				},
 				"capabilities": [
 					"resume",
 					"effort",

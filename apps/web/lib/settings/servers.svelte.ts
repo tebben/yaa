@@ -13,6 +13,9 @@ export const createServers = (client: CoreClient) => {
 	let listed = $state.raw<readonly ModelServer[]>([]);
 	const reports = new SvelteMap<string, ServerReport>();
 	const checking = new SvelteSet<string>();
+	// The server whose form shows under its row, or "new" for one to add.
+	let open = $state<string | undefined>(undefined);
+	let selected = $state<string | undefined>(undefined);
 	const read = () =>
 		client.request("servers.list", {}).then(
 			({ servers }) => {
@@ -52,6 +55,18 @@ export const createServers = (client: CoreClient) => {
 			void loaded.then((servers) =>
 				Promise.all(servers.map(({ id }) => check(id))),
 			);
+		},
+		get open() {
+			return open;
+		},
+		toggle(id: string) {
+			open = open === id ? undefined : id;
+		},
+		get selected() {
+			return selected;
+		},
+		set selected(id: string | undefined) {
+			selected = id;
 		},
 		probe: (url: string, key: string | undefined, id: string | undefined) =>
 			client.request("servers.probe", {

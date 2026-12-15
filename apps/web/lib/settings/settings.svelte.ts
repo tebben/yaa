@@ -292,6 +292,9 @@ export const createSettings = ({
 		client,
 		manifests,
 		...(onManifestsChanged === undefined ? {} : { onManifestsChanged }),
+		activeWorktree,
+		openTerminal,
+		report,
 	});
 	const servers = createServers(client);
 	const models = createModels({ agents, servers });

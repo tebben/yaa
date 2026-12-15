@@ -12,8 +12,9 @@ import type { AgentContext } from "./agents/agent-context.ts";
 import type { AgentInspector } from "./agents/agent-inspector.ts";
 import { createAgentRequests } from "./agents/agent-requests.ts";
 import type { AgentSessions } from "./agents/agent-sessions.ts";
+import { latestNpmVersion } from "./agents/latest-version.ts";
+import { createProviderCommand } from "./agents/provider-command.ts";
 import type { ProviderStatuses } from "./agents/provider-statuses.ts";
-import { createSignIn } from "./agents/sign-in.ts";
 import { createAnnotationRequests } from "./annotations/annotation-requests.ts";
 import type { Annotations } from "./annotations/annotations.ts";
 import type { Artifacts } from "./artifacts/artifacts.ts";
@@ -179,6 +180,12 @@ export const createCoreServer = ({
 }: CoreServerOptions): Server<typeof coreProtocol> => {
 	const hostOf = (worktree: string) =>
 		projects.locate(worktree)?.project.ssh?.host;
+	// A provider's sign-in or update ended: its agent is checked anew, here
+	// and by the Agents page.
+	const commandEnded = (worktree: string, provider: string) => {
+		providerStatuses.recheck(provider, hostOf(worktree));
+		server.emit("providers.commandEnded", { provider });
+	};
 	const server = createServer(
 		coreProtocol,
 		{
@@ -197,12 +204,25 @@ export const createCoreServer = ({
 				agentContext,
 				agentInspector,
 				providerStatuses,
-				signIn: createSignIn({
-					login: plugins.login,
+				signIn: createProviderCommand({
+					command: plugins.login,
+					what: "sign in",
 					terminals,
-					ended: (worktree, provider) =>
-						providerStatuses.recheck(provider, hostOf(worktree)),
+					ended: commandEnded,
 				}),
+				update: createProviderCommand({
+					command: (provider) => plugins.update(provider)?.command,
+					what: "update",
+					terminals,
+					ended: commandEnded,
+				}),
+				latest(provider) {
+					const update = plugins.update(provider);
+					if (update === undefined) {
+						throw new Error(`The provider ${provider} says no way to update`);
+					}
+					return latestNpmVersion(update.npm);
+				},
 				host: hostOf,
 				defaultAgent(worktree) {
 					const project = projects.locate(worktree)?.project.id;

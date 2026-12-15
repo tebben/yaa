@@ -1,35 +1,12 @@
-import Circle from "@lucide/svelte/icons/circle";
-import CircleAlert from "@lucide/svelte/icons/circle-alert";
-import CircleCheck from "@lucide/svelte/icons/circle-check";
-import CircleX from "@lucide/svelte/icons/circle-x";
-import type {
-	DoctorGroup,
-	DoctorItem,
-	DoctorState,
-} from "@yaa/contracts/doctor";
+import type { DoctorGroup, DoctorItem } from "@yaa/contracts/doctor";
 import type { IconSource } from "@yaa/ui";
+import { optionalLook, stateLooks } from "./state-looks.ts";
 
 export const groupTitles: Record<DoctorGroup, string> = {
 	tools: "Tools",
 	agents: "Agents",
 	connectors: "Connectors",
 	app: "App",
-};
-
-const stateLabels: Record<DoctorState, string> = {
-	ok: "Ready",
-	"signed-out": "Signed out",
-	warning: "Needs a step",
-	missing: "Not installed",
-	failed: "Not working",
-};
-
-const looks: Record<DoctorState, { icon: IconSource; tone: string }> = {
-	ok: { icon: CircleCheck, tone: "text-state-done" },
-	"signed-out": { icon: CircleAlert, tone: "text-state-attention" },
-	warning: { icon: CircleAlert, tone: "text-state-attention" },
-	missing: { icon: CircleX, tone: "text-state-error" },
-	failed: { icon: CircleX, tone: "text-state-error" },
 };
 
 // An item as the dialog shows it. An optional one is an agent or a connector
@@ -43,16 +20,12 @@ export type DoctorRowView = {
 	tone: string;
 };
 
-const viewOf = (item: DoctorItem, optional: boolean): DoctorRowView =>
-	optional
-		? {
-				item,
-				optional,
-				label: stateLabels.missing,
-				icon: Circle,
-				tone: "text-text-muted",
-			}
-		: { item, optional, label: stateLabels[item.state], ...looks[item.state] };
+const viewOf = (item: DoctorItem, optional: boolean): DoctorRowView => {
+	const { label, icon, tone } = optional
+		? optionalLook
+		: stateLooks[item.state];
+	return { item, optional, label, icon, tone };
+};
 
 const order: readonly DoctorGroup[] = ["tools", "agents", "connectors", "app"];
 
