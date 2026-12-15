@@ -29,6 +29,7 @@ import * as z from "zod";
 import { createBlobs } from "./blobs.ts";
 import { openKbDatabase } from "./database.ts";
 import { createDocumentStore } from "./documents.ts";
+import { createEngineDefaults } from "./engine-defaults.ts";
 import { pageImage } from "./extract/page-image.ts";
 import { createFactStore } from "./facts.ts";
 import { kindOf, originalName } from "./kinds.ts";
@@ -153,6 +154,7 @@ export const openKnowledgeBase = ({
 	const db = openKbDatabase(dir, vecExtension);
 	const blobs = createBlobs(dir);
 	const spaces = createSpaces(db);
+	const engineDefaults = createEngineDefaults(db);
 	const documents = createDocumentStore(db, now);
 	const facts = createFactStore(db, now);
 	const changed = (what: KbChange["what"]) => onChange({ what });
@@ -202,14 +204,21 @@ export const openKnowledgeBase = ({
 	// A model the space picks where it may read the space; a plugin's OCR
 	// engine where it runs on this machine or the space allows agents; else
 	// the downloaded model the choice names.
+	// "default" stands for the engine picked on the Models page, else the
+	// built-in model of its purpose.
 	const engines = (space: string): Engines => {
 		const settings = spaces.settings(space);
+		const picked = engineDefaults.read();
+		const ocr =
+			settings.ocr === "default" ? (picked.ocr ?? "default") : settings.ocr;
+		const summary =
+			settings.summary === "default"
+				? (picked.text ?? "default")
+				: settings.summary;
 		const agentsAllowed = spaces.privacy(space) === "agents";
-		const plugin = contributions.ocrEngines.find(
-			({ id }) => id === settings.ocr,
-		);
-		const ocrModel = pickedModel(settings.ocr, agentsAllowed);
-		const summaryModel = pickedModel(settings.summary, agentsAllowed);
+		const plugin = contributions.ocrEngines.find(({ id }) => id === ocr);
+		const ocrModel = pickedModel(ocr, agentsAllowed);
+		const summaryModel = pickedModel(summary, agentsAllowed);
 		const reader =
 			ocrModel !== undefined
 				? ocrModel.picked && modelReader(model, space, ocrModel.picked)
@@ -217,7 +226,7 @@ export const openKnowledgeBase = ({
 					? plugin.local || agentsAllowed
 						? pluginReader(plugins, plugin, space)
 						: undefined
-					: models.reader(settings.ocr);
+					: models.reader(ocr);
 		return {
 			settings,
 			dismissed: spaces.dismissed(space),
@@ -226,7 +235,7 @@ export const openKnowledgeBase = ({
 				summaryModel !== undefined
 					? summaryModel.picked &&
 						modelDescriber(model, space, summaryModel.picked)
-					: models.describer(settings.summary),
+					: models.describer(summary),
 			waitingFor:
 				settings.ocr === "off"
 					? "while OCR is off for this space"
@@ -841,6 +850,15 @@ export const openKnowledgeBase = ({
 			changed("jobs");
 		},
 		models: () => models.list(),
+		engineDefaults: () => engineDefaults.read(),
+		// What "default" stands for changes what each space that uses it
+		// waits for.
+		setEngineDefault(purpose: "ocr" | "text", engine: string | null) {
+			engineDefaults.set(purpose, engine);
+			changed("models");
+			changed("spaces");
+			useModels();
+		},
 		// Starts the download; the model is put to work once it is done.
 		downloadModel(id: string) {
 			models

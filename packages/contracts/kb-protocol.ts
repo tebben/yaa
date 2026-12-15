@@ -7,6 +7,8 @@ import {
 	documentFilter,
 	documentPatch,
 	documentSelection,
+	engineChoice,
+	engineDefaults,
 	extractedFile,
 	facets,
 	facetValue,
@@ -269,7 +271,16 @@ export const kbRequests = {
 	},
 	"kb.models": {
 		params: z.object({}),
-		result: z.object({ models: z.array(modelState) }),
+		result: z.object({ models: z.array(modelState), defaults: engineDefaults }),
+	},
+	// Picks what a space's "default" reads its scans or summarises it with;
+	// null for the built-in model.
+	"kb.model.default": {
+		params: z.object({
+			purpose: z.enum(["ocr", "text"]),
+			engine: engineChoice.nullable(),
+		}),
+		result: done,
 	},
 	// Starts downloading a model and what runs it; `kb.changed` tells how
 	// far it got. Once it is ready, the documents are embedded.

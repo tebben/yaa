@@ -35,6 +35,15 @@ export const spacePrivacy = z.enum(["local", "agents"]);
 // contributes, by its id.
 export const engineChoice = z.string().min(1);
 
+// What a space's "default" stands for, for scans and for summaries: an
+// engine choice other than "default" and "off", or null for the built-in
+// model of that purpose.
+export const engineDefaults = z.object({
+	ocr: engineChoice.nullable(),
+	text: engineChoice.nullable(),
+});
+export type EngineDefaults = z.infer<typeof engineDefaults>;
+
 // A model server as the KB needs it: its name, for the history, and whether
 // it may read local-only spaces, as one on this computer or one the user
 // allows always may (docs/spec/16-knowledge-base.md, Ingest).

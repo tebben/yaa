@@ -213,12 +213,29 @@ type EngineModel = {
 	readonly private: boolean;
 };
 
+// The name of the engine a choice other than "default" and "off" names,
+// as the selects list it.
+const engineName = (
+	engine: string,
+	models: readonly ModelState[],
+	plugins: KbContributions["ocrEngines"],
+	choices: readonly EngineModel[],
+): string =>
+	models.find(({ id }) => id === engine)?.name ??
+	plugins.find(({ id }) => id === engine)?.title ??
+	choices
+		.filter(({ choice }) => modelChoiceKey(choice) === engine)
+		.map(({ group, label }) => `${group} · ${label}`)[0] ??
+	modelChoiceOfKey(engine)?.model ??
+	engine;
+
 export const engineOptions = (
 	models: readonly ModelState[],
 	purpose: "ocr" | "text",
 	agents: boolean,
 	plugins: KbContributions["ocrEngines"],
 	choices: readonly EngineModel[],
+	picked: string | null,
 	chosen: string,
 ) => {
 	const ready = models.filter(
@@ -229,9 +246,11 @@ export const engineOptions = (
 		{
 			value: "default",
 			label:
-				first === undefined
-					? "Default: none downloaded"
-					: `Default: ${first.name}`,
+				picked !== null
+					? `Default: ${engineName(picked, models, plugins, choices)}`
+					: first === undefined
+						? "Default: none downloaded"
+						: `Default: ${first.name}`,
 		},
 		{ value: "off", label: purpose === "ocr" ? "Off" : "Off: rules only" },
 		...ready.map((model) => ({ value: model.id, label: model.name })),
@@ -256,6 +275,59 @@ export const engineOptions = (
 				{ value: chosen, label: modelChoiceOfKey(chosen)?.model ?? chosen },
 			];
 };
+
+// The value of the built-in model among the default's choices.
+export const BUILT_IN = "built-in";
+
+// What "default" may stand for on the Models page: the built-in model, the
+// plugins' engines for scans, and the agents' and model servers' models;
+// those that may not read a local-only space under their own heading.
+export const defaultOptions = (
+	model: ModelState,
+	plugins: KbContributions["ocrEngines"],
+	choices: readonly EngineModel[],
+) => {
+	const shared = "Off for private spaces";
+	const engines = model.purpose === "ocr" ? plugins : [];
+	return [
+		{
+			value: BUILT_IN,
+			group: "Built in",
+			label:
+				model.state === "ready" ? model.name : `${model.name}: not downloaded`,
+		},
+		...engines
+			.filter(({ local }) => local)
+			.map(({ id, title }) => ({ value: id, group: "Plugins", label: title })),
+		...choices
+			.filter(({ private: local }) => local)
+			.map(({ choice, group, label }) => ({
+				value: modelChoiceKey(choice),
+				group,
+				label,
+			})),
+		...engines
+			.filter(({ local }) => !local)
+			.map(({ id, title }) => ({ value: id, group: shared, label: title })),
+		...choices
+			.filter(({ private: local }) => !local)
+			.map(({ choice, group, label }) => ({
+				value: modelChoiceKey(choice),
+				group: shared,
+				label: `${group} · ${label}`,
+			})),
+	];
+};
+
+// The name the Models page gives what "default" stands for.
+export const defaultName = (
+	model: ModelState,
+	picked: string | null,
+	models: readonly ModelState[],
+	plugins: KbContributions["ocrEngines"],
+	choices: readonly EngineModel[],
+) =>
+	picked === null ? model.name : engineName(picked, models, plugins, choices);
 
 // How long a space keeps documents added by hand.
 export const EXPIRY_OPTIONS = [

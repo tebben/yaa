@@ -4,6 +4,7 @@ import type {
 	Activity,
 	DocumentContent,
 	DocumentPatch,
+	EngineDefaults,
 	Facets,
 	FacetValue,
 	Fact,
@@ -76,6 +77,7 @@ export const createKnowledge = (section: SectionContext) => {
 	let facts = $state.raw<Fact[]>([]);
 	let activity = $state.raw<Activity>(NO_ACTIVITY);
 	let models = $state.raw<ModelState[]>([]);
+	let engineDefaults = $state.raw<EngineDefaults>({ ocr: null, text: null });
 	let readers = $state.raw<GrantableReader[]>([]);
 	let pluginGrants = $state.raw<{ plugin: string; rights: KbRights }[]>([]);
 	let access = $state.raw<AccessRequest[]>([]);
@@ -121,10 +123,13 @@ export const createKnowledge = (section: SectionContext) => {
 		});
 	const loadModels = () =>
 		attempt(async () => {
-			[models, contributions] = await Promise.all([
-				kb.request("kb.models", {}).then((found) => found.models),
+			const [found, offered] = await Promise.all([
+				kb.request("kb.models", {}),
 				kb.request("kb.contributions", {}),
 			]);
+			models = found.models;
+			engineDefaults = found.defaults;
+			contributions = offered;
 		});
 	const loadAccess = () =>
 		attempt(async () => {
@@ -360,6 +365,9 @@ export const createKnowledge = (section: SectionContext) => {
 		get models() {
 			return models;
 		},
+		get engineDefaults() {
+			return engineDefaults;
+		},
 		get readyModels() {
 			return models.filter((model) => model.state === "ready").length;
 		},
@@ -553,6 +561,8 @@ export const createKnowledge = (section: SectionContext) => {
 			attempt(() => kb.request("kb.model.download", { id })),
 		removeModel: (id: string) =>
 			attempt(() => kb.request("kb.model.remove", { id })),
+		setEngineDefault: (purpose: "ocr" | "text", engine: string | null) =>
+			attempt(() => kb.request("kb.model.default", { purpose, engine })),
 		retryFailed: () =>
 			attempt(async () => {
 				const ids = activity.jobs

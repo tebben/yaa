@@ -249,7 +249,14 @@ export const serveKnowledgeBase = (port: Port) => {
 				opened().pause(paused);
 				return {};
 			},
-			"kb.models": () => ({ models: opened().models() }),
+			"kb.models": () => ({
+				models: opened().models(),
+				defaults: opened().engineDefaults(),
+			}),
+			"kb.model.default": ({ purpose, engine }) => {
+				opened().setEngineDefault(purpose, engine);
+				return {};
+			},
 			"kb.model.download": ({ id }) => {
 				opened().downloadModel(id);
 				return {};

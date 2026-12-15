@@ -6,14 +6,36 @@ import {
 	TextQuote,
 } from "@lucide/svelte";
 import type { ModelState } from "@yaa/contracts/kb";
-import { Button } from "@yaa/ui";
-import { byteSize, modelCopy } from "../format.ts";
+import { Button, Select } from "@yaa/ui";
+import { onMount } from "svelte";
+import {
+	BUILT_IN,
+	byteSize,
+	defaultName,
+	defaultOptions,
+	modelCopy,
+} from "../format.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
 
 // A model: what it does and costs, how far its download is, and the one
-// action its state allows (docs/spec/16-knowledge-base.md, Model runtime).
+// action its state allows; for scans and summaries, what a space's
+// "default" uses, the built-in model or another (docs/spec/16-knowledge-base.md,
+// Model runtime).
 let { knowledge, model }: { knowledge: Knowledge; model: ModelState } =
 	$props();
+
+const purpose = $derived(
+	model.purpose === "ocr" || model.purpose === "text"
+		? model.purpose
+		: undefined,
+);
+const picked = $derived(
+	purpose === undefined ? null : knowledge.engineDefaults[purpose],
+);
+
+onMount(() => {
+	if (purpose !== undefined) knowledge.checkModelChoices();
+});
 
 const copy = $derived(modelCopy(model.purpose));
 const share = $derived(
@@ -36,11 +58,25 @@ const share = $derived(
 	<div class="text">
 		<div class="head">
 			<span class="title">{copy.title}</span>
-			<span class="meta"
-				>{model.name} · {byteSize(model.bytes)} · runs on this computer</span
-			>
+			{#if picked === null}
+				<span class="meta"
+					>{model.name} · {byteSize(model.bytes)} · runs on this computer</span
+				>
+			{:else}
+				<span class="meta"
+					>{defaultName(
+						model,
+						picked,
+						knowledge.models,
+						knowledge.contributions.ocrEngines,
+						knowledge.modelChoices,
+					)}</span
+				>
+			{/if}
 		</div>
-		{#if model.state === "downloading"}
+		{#if picked !== null}
+			<p>{copy.on}</p>
+		{:else if model.state === "downloading"}
 			<div class="bar" aria-hidden="true">
 				<span style:width="{share}%"></span>
 			</div>
@@ -54,31 +90,51 @@ const share = $derived(
 		{/if}
 	</div>
 	<span class="action">
-		{#if model.state === "absent"}
-			<Button
-				variant="primary"
-				onclick={() => void knowledge.downloadModel(model.id)}
-				>Download {byteSize(model.bytes)}</Button
-			>
-		{:else if model.state === "failed"}
-			<Button onclick={() => void knowledge.downloadModel(model.id)}
-				>Try again</Button
-			>
-		{:else if model.state === "downloading"}
-			<Button
-				variant="ghost"
-				onclick={() => void knowledge.removeModel(model.id)}
-				>Cancel</Button
-			>
-		{:else}
-			<Button
-				variant="ghost"
-				onclick={() => void knowledge.removeModel(model.id)}
-				>Remove</Button
-			>
+		{#if purpose !== undefined}
+			<span class="pick">
+				<Select
+					value={picked ?? BUILT_IN}
+					options={defaultOptions(
+						model,
+						knowledge.contributions.ocrEngines,
+						knowledge.modelChoices,
+					)}
+					label={copy.title}
+					onchange={(engine) =>
+						void knowledge.setEngineDefault(
+							purpose,
+							engine === BUILT_IN ? null : engine,
+						)}
+				/>
+			</span>
+		{/if}
+		{#if picked === null}
+			{@render builtIn()}
 		{/if}
 	</span>
 </div>
+
+{#snippet builtIn()}
+	{#if model.state === "absent"}
+		<Button
+			variant="primary"
+			onclick={() => void knowledge.downloadModel(model.id)}
+			>Download {byteSize(model.bytes)}</Button
+		>
+	{:else if model.state === "failed"}
+		<Button onclick={() => void knowledge.downloadModel(model.id)}
+			>Try again</Button
+		>
+	{:else if model.state === "downloading"}
+		<Button variant="ghost" onclick={() => void knowledge.removeModel(model.id)}
+			>Cancel</Button
+		>
+	{:else}
+		<Button variant="ghost" onclick={() => void knowledge.removeModel(model.id)}
+			>Remove</Button
+		>
+	{/if}
+{/snippet}
 
 <style>
 .model {
@@ -135,6 +191,12 @@ p {
 	background: var(--color-accent);
 }
 .action {
+	display: flex;
 	flex: none;
+	align-items: center;
+	gap: var(--spacing-2);
+}
+.pick {
+	width: var(--spacing-field);
 }
 </style>

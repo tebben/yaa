@@ -3,6 +3,8 @@ import {
 	accessLabel,
 	appliesText,
 	byteSize,
+	defaultName,
+	defaultOptions,
 	engineOptions,
 	expiryDays,
 	expiryValue,
@@ -197,6 +199,7 @@ describe("engineOptions", () => {
 				true,
 				[],
 				CHOICES,
+				null,
 				"default",
 			).map(asSelected),
 		).toEqual([
@@ -213,6 +216,7 @@ describe("engineOptions", () => {
 				false,
 				ENGINES,
 				CHOICES,
+				null,
 				"off",
 			).map(asSelected),
 		).toEqual([
@@ -225,17 +229,59 @@ describe("engineOptions", () => {
 
 	it("lists the chosen model by name before the models are checked", () => {
 		const chosen = modelChoiceKey({ server: "home", model: "llava" });
-		expect(engineOptions([], "text", true, [], [], chosen).at(-1)).toEqual({
+		expect(
+			engineOptions([], "text", true, [], [], null, chosen).at(-1),
+		).toEqual({
 			value: chosen,
 			label: "llava",
 		});
 	});
 });
 
+describe("the default engine", () => {
+	const lighton = {
+		id: "lighton",
+		name: "LightOnOCR-2-1B",
+		purpose: "ocr" as const,
+		bytes: 1,
+		received: 0,
+		state: "absent" as const,
+		error: null,
+	};
+
+	it("offers the built-in model, then what may read private spaces, then the rest under one heading", () => {
+		expect(
+			defaultOptions(lighton, ENGINES, CHOICES).map((o) => [o.group, o.label]),
+		).toEqual([
+			["Built in", "LightOnOCR-2-1B: not downloaded"],
+			["Plugins", "Tesseract"],
+			["Ollama", "llava"],
+			["Off for private spaces", "Cloud OCR"],
+			["Off for private spaces", "Claude Code · Sonnet"],
+		]);
+	});
+
+	it("names what default stands for in each space's select", () => {
+		const picked = modelChoiceKey({ server: "home", model: "llava" });
+		expect(
+			engineOptions([lighton], "ocr", true, [], CHOICES, picked, "default")[0]
+				?.label,
+		).toBe("Default: Ollama · llava");
+		expect(defaultName(lighton, null, [lighton], [], CHOICES)).toBe(
+			"LightOnOCR-2-1B",
+		);
+		expect(defaultName(lighton, picked, [lighton], [], CHOICES)).toBe(
+			"Ollama · llava",
+		);
+	});
+});
+
 describe("engineOptions with plugins' OCR engines", () => {
 	it("offers them for scans, and says when one may not read a local-only space", () => {
 		expect(
-			engineOptions([], "ocr", false, ENGINES, [], "off").map((o) => o.label),
+			engineOptions([], "ocr", false, ENGINES, [], null, "off").map(
+				(o) => o.label,
+			),
 		).toEqual([
 			"Default: none downloaded",
 			"Off",

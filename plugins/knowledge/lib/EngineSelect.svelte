@@ -29,6 +29,7 @@ const value = $derived(
 		space.privacy === "agents",
 		knowledge.contributions.ocrEngines,
 		knowledge.modelChoices,
+		knowledge.engineDefaults[purpose],
 		value,
 	)}
 	{label}

@@ -135,6 +135,7 @@ export const createKbRequests = (
 		"kb.activity.pause": (params) => kb().request("kb.activity.pause", params),
 		"kb.models": (params) => kb().request("kb.models", params),
 		"kb.model.download": (params) => kb().request("kb.model.download", params),
+		"kb.model.default": (params) => kb().request("kb.model.default", params),
 		"kb.model.remove": (params) => kb().request("kb.model.remove", params),
 	};
 };

@@ -1051,6 +1051,24 @@ describe("openKnowledgeBase", () => {
 		kb.close();
 	});
 
+	it("reads a space's scans with the engine picked for default, and the built-in model again once that is unpicked", async () => {
+		const model = fakeAgent();
+		const kb = open(fakeModels(), model, {
+			servers: [{ id: "home", name: "Home", private: true }],
+		});
+		kb.setEngineDefault("ocr", SERVER);
+		expect(kb.engineDefaults()).toEqual({ ocr: SERVER, text: null });
+		const png = await createCanvas(40, 20).encode("png");
+		const scan = kb.ingestBytes("personal", "scan.png", png);
+		await kb.idle();
+		expect(model.calls).toEqual(["personal:server:page"]);
+		expect(kb.document(scan).document.waitingOcr).toBe(0);
+
+		kb.setEngineDefault("ocr", null);
+		expect(kb.engineDefaults()).toEqual({ ocr: null, text: null });
+		kb.close();
+	});
+
 	it("suggests new tags only where the space asks, shows those suggested for three documents, and accepting tags only those", async () => {
 		const models = fakeModels();
 		models.on.add("fake-text");
