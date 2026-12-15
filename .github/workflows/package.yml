@@ -1,8 +1,9 @@
 # Builds the packages for Linux, macOS and Windows, each on its own system,
 # and runs the smoke test against the AppImage and the macOS and Windows apps.
 # check.yml runs it on main and on pull requests that change what the packages
-# are made from, so a change that breaks packaging fails before a release;
-# release.yml runs it and publishes what it built.
+# are made from, so a change that breaks packaging fails before a release; a
+# pull request builds only the AppImage. release.yml runs it and publishes
+# what it built.
 name: package
 
 on:
@@ -16,6 +17,10 @@ on:
         description: The Linux packages to build, such as `AppImage deb`; all when empty.
         type: string
         default: ""
+      others:
+        description: Whether to build and smoke test the macOS and Windows packages too.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -114,6 +119,7 @@ jobs:
   # smoke test runs the app as packaged, before its installer would put it
   # in place: the app bundle on macOS, the unpacked folder on Windows.
   others:
+    if: inputs.others
     strategy:
       fail-fast: false
       matrix:

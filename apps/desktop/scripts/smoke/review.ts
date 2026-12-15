@@ -190,11 +190,15 @@ export const useReview = async (page: Connection, dataDir: string) => {
 	git(bare, "init", "--bare");
 	git(repo, "remote", "add", "origin", bare);
 	git(repo, "push", "origin", "main");
-	git(repo, "checkout", "-b", "feature/ideas");
-	await writeFile(join(repo, "ideas.ts"), "export const ideas = 1;\n");
-	git(repo, "add", "ideas.ts");
+	// Ann's request is made in a clone of her own: the main checkout stays on
+	// main, so yaa never lists it on the request's branch.
+	const ann = join(dataDir, "ann");
+	git(dataDir, "clone", "--quiet", "--branch", "main", bare, ann);
+	git(ann, "checkout", "-b", "feature/ideas");
+	await writeFile(join(ann, "ideas.ts"), "export const ideas = 1;\n");
+	git(ann, "add", "ideas.ts");
 	git(
-		repo,
+		ann,
 		"-c",
 		"user.name=ann",
 		"-c",
@@ -202,10 +206,8 @@ export const useReview = async (page: Connection, dataDir: string) => {
 		"commit",
 		"--message=docs: capture ideas",
 	);
-	git(repo, "push", "origin", "HEAD:refs/heads/feature/ideas");
-	git(repo, "push", "origin", "HEAD:refs/pull/11/head");
-	git(repo, "checkout", "main");
-	git(repo, "branch", "-D", "feature/ideas");
+	git(ann, "push", "origin", "HEAD:refs/heads/feature/ideas");
+	git(ann, "push", "origin", "HEAD:refs/pull/11/head");
 
 	await clickElement(page, menuButton("repo"));
 	const overview = `document.querySelector('[aria-label="Project overview"]')`;

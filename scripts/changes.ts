@@ -24,7 +24,8 @@ const PACKAGING = [
 	/^pnpm-(lock|workspace)\.yaml$/,
 	/^\.nvmrc$/,
 	/^patches\//,
-	/^apps\/desktop\//,
+	// The app, but not the smoke test's scripts: the smoke test runs them.
+	/^apps\/desktop\/(?!scripts\/smoke(\/|\.ts$))/,
 	/^packages\/plugin-build\//,
 	/^\.github\/workflows\/package\.yml$/,
 	/^\.github\/build-image\//,

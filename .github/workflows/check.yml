@@ -127,6 +127,7 @@ jobs:
     uses: ./.github/workflows/package.yml
     with:
       targets: ${{ github.event_name == 'pull_request' && 'AppImage' || '' }}
+      others: ${{ github.event_name != 'pull_request' }}
 
   # The one result branch protection requires. A job skipped because the change
   # does not need it counts as passed.

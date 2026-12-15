@@ -316,6 +316,32 @@ describe("worktrees", () => {
 		expect(listed()).toEqual(main);
 	});
 
+	it("keeps the branch the newest read found, when an older read ends after it", async () => {
+		// Each read answers when the test says, with the branch git had as it
+		// started.
+		const answers: (() => void)[] = [];
+		let checkedOut = "feature";
+		const { projects, worktrees } = await withProject({
+			wrap: (git) => ({
+				...git,
+				currentBranch: () => {
+					const branch = checkedOut;
+					return new Promise<string>((resolve) =>
+						answers.push(() => resolve(branch)),
+					);
+				},
+			}),
+		});
+		const older = worktrees.refreshBranch("id2");
+		checkedOut = "main";
+		const newer = worktrees.refreshBranch("id2");
+		answers[1]?.();
+		await newer;
+		answers[0]?.();
+		await older;
+		expect(projects.list()[0]?.worktrees[0]?.branch).toBe("main");
+	});
+
 	it("checks out the base itself without a name, a remote one as a tracking branch", async () => {
 		const { worktrees, shared } = await withProject();
 		await worktrees.create({ project: "id1", branch: " ", base: "feature" });

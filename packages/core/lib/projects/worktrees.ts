@@ -203,6 +203,10 @@ export const createWorktrees = ({
 	);
 	const listeners = new Set<() => void>();
 	const leaving = new Set<string>();
+	// The newest branch read of each worktree: one that ends after a later
+	// one started read git before the later change, and is dropped.
+	let reads = 0;
+	const newestRead = new Map<string, number>();
 	const changed = () => {
 		for (const listener of listeners) listener();
 	};
@@ -580,7 +584,11 @@ export const createWorktrees = ({
 		},
 		async refreshBranch(id) {
 			const found = worktree(id);
+			const read = ++reads;
+			newestRead.set(id, read);
 			const branch = await git.currentBranch(found.path).catch(() => undefined);
+			if (newestRead.get(id) !== read) return;
+			newestRead.delete(id);
 			if (branch === undefined) return;
 			if (Number(setBranch.run(branch, id, branch).changes) > 0) changed();
 		},
