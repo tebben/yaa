@@ -1094,7 +1094,9 @@ export type KnowledgeBaseView = Pick<
 // space.
 export type ModelOption = {
 	readonly choice: ModelChoice;
-	// "<agent or server> · <model>", as Settings names it.
+	// The agent's or the server's name, which a list puts its models under.
+	readonly group: string;
+	// The model's name.
 	readonly label: string;
 	// Whether it may read local-only knowledge spaces: a model server on
 	// this computer, or one the user allows.

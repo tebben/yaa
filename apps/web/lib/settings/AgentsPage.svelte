@@ -2,6 +2,7 @@
 import Plus from "@lucide/svelte/icons/plus";
 import { Icon, IconButton } from "@yaa/ui";
 import { onMount } from "svelte";
+import type { Attachment } from "svelte/attachments";
 import AgentRow from "./AgentRow.svelte";
 import type { AgentsController } from "./agents.svelte.ts";
 import ServerEdit from "./ServerEdit.svelte";
@@ -21,6 +22,12 @@ onMount(() => {
 	agents.checkAll();
 	servers.checkAll();
 });
+
+// A new server starts at its address, with the whole form in sight.
+const focusAddress: Attachment<HTMLElement> = (node) => {
+	node.querySelector("input")?.focus({ preventScroll: true });
+	node.scrollIntoView({ block: "nearest" });
+};
 
 const anyConnected = $derived(
 	agents.listed.some(({ id }) => agents.report(id)?.state === "connected"),
@@ -64,7 +71,7 @@ const anyConnected = $derived(
 		/>
 	{/each}
 	{#if servers.open === "new"}
-		<div class="new-server text-sm">
+		<div class="new-server text-sm" {@attach focusAddress}>
 			<ServerEdit {servers} ondone={() => servers.toggle("new")} />
 		</div>
 	{:else if servers.listed.length === 0}

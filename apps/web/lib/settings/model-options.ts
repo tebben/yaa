@@ -29,7 +29,8 @@ export const modelList = (
 		report?.state === "connected"
 			? report.models.map(({ value, label }) => ({
 					choice: { provider: id, model: value },
-					label: `${title} · ${label}`,
+					group: title,
+					label,
 					private: false,
 				}))
 			: [],
@@ -38,22 +39,28 @@ export const modelList = (
 		report?.state === "online"
 			? report.models.map(({ value, label }) => ({
 					choice: { server: server.id, model: value },
-					label: `${server.name} · ${label}`,
+					group: server.name,
+					label,
 					private: server.local || server.private,
 				}))
 			: [],
 	),
 ];
 
-// A choice as people read it where the list does not have it: by the
-// server's name where it is known, else by its ids.
-export const choiceLabel = (
+// A choice as people read it where the list does not have it: under the
+// server's name where it is known, else under its ids.
+export const choiceOption = (
 	choice: ModelChoice,
 	servers: readonly Pick<ModelServer, "id" | "name">[],
-): string =>
-	"server" in choice
-		? `${servers.find(({ id }) => id === choice.server)?.name ?? "Removed server"} · ${choice.model}`
-		: `${choice.provider} · ${choice.model}`;
+): Option => ({
+	value: modelChoiceKey(choice),
+	group:
+		"server" in choice
+			? (servers.find(({ id }) => id === choice.server)?.name ??
+				"Removed server")
+			: choice.provider,
+	label: choice.model,
+});
 
 // The choices of a model setting. A chosen model that is not among them,
 // as before the agents and servers are checked or while a server is off,
@@ -65,15 +72,15 @@ export const modelOptions = (
 ) => {
 	const choices = new Map<string, ModelChoice>();
 	const options: Option[] = [];
-	const add = (choice: ModelChoice, label: string) => {
+	for (const { choice, group, label } of list) {
 		choices.set(modelChoiceKey(choice), choice);
-		options.push({ value: modelChoiceKey(choice), label });
-	};
-	for (const { choice, label } of list) add(choice, label);
+		options.push({ value: modelChoiceKey(choice), group, label });
+	}
 	const set = modelChoice.safeParse(chosen);
 	const value = set.success ? modelChoiceKey(set.data) : "";
 	if (set.success && !choices.has(value)) {
-		add(set.data, choiceLabel(set.data, servers));
+		choices.set(value, set.data);
+		options.push(choiceOption(set.data, servers));
 	}
 	return { value, options, choose: (picked: string) => choices.get(picked) };
 };

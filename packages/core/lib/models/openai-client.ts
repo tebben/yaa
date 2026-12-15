@@ -35,8 +35,8 @@ const refusal = (
 				state: "offline",
 				problem:
 					response.status === 401
-						? "The server wants a key, or another one"
-						: "The server refuses this key",
+						? "Wrong or missing API key"
+						: "The server refused this API key",
 				signIn: true,
 			}
 		: {

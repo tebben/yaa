@@ -34,7 +34,7 @@ export const createModelServerStore = (
 	now: () => number = Date.now,
 ): ModelServerStore => {
 	const select = db.prepare(
-		"SELECT id, name, url, private, has_key FROM model_servers ORDER BY created_at, id",
+		"SELECT id, name, url, private, has_key FROM model_servers ORDER BY created_at, rowid",
 	);
 	const upsert = db.prepare(
 		`INSERT INTO model_servers (id, name, url, private, has_key, created_at)

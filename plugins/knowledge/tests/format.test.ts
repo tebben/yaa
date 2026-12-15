@@ -162,15 +162,23 @@ const ENGINES = [
 const CHOICES = [
 	{
 		choice: { provider: "claude", model: "sonnet" },
-		label: "Claude Code · Sonnet",
+		group: "Claude Code",
+		label: "Sonnet",
 		private: false,
 	},
 	{
 		choice: { server: "home", model: "llava" },
-		label: "Ollama · llava",
+		group: "Ollama",
+		label: "llava",
 		private: true,
 	},
 ];
+
+// An option as the select shows it, its group first.
+const asSelected = (option: { group?: string; label: string }) =>
+	option.group === undefined
+		? option.label
+		: `${option.group} · ${option.label}`;
 
 describe("engineOptions", () => {
 	it("names what the default stands for, offers each downloaded model, then the agents' and servers' models", () => {
@@ -190,7 +198,7 @@ describe("engineOptions", () => {
 				[],
 				CHOICES,
 				"default",
-			).map((o) => o.label),
+			).map(asSelected),
 		).toEqual([
 			"Default: LightOnOCR-2-1B",
 			"Off",
@@ -206,7 +214,7 @@ describe("engineOptions", () => {
 				ENGINES,
 				CHOICES,
 				"off",
-			).map((o) => o.label),
+			).map(asSelected),
 		).toEqual([
 			"Default: none downloaded",
 			"Off: rules only",

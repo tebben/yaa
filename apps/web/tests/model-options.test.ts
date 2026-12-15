@@ -43,12 +43,14 @@ describe("modelList", () => {
 		expect(modelList(agents, servers)).toEqual([
 			{
 				choice: { provider: "claude", model: "haiku" },
-				label: "Claude Code · Haiku",
+				group: "Claude Code",
+				label: "Haiku",
 				private: false,
 			},
 			{
 				choice: { server: "home", model: "llava" },
-				label: "Ollama · llava",
+				group: "Ollama",
+				label: "llava",
 				private: true,
 			},
 		]);
@@ -61,9 +63,9 @@ describe("modelOptions", () => {
 	it("offers each model and gives back the picked one", () => {
 		const { value, options, choose } = modelOptions(list, null, [home]);
 		expect(value).toBe("");
-		expect(options.map(({ label }) => label)).toEqual([
-			"Claude Code · Haiku",
-			"Ollama · llava",
+		expect(options.map(({ group, label }) => [group, label])).toEqual([
+			["Claude Code", "Haiku"],
+			["Ollama", "llava"],
 		]);
 		expect(choose(options[1]?.value ?? "")).toEqual({
 			server: "home",
@@ -74,12 +76,12 @@ describe("modelOptions", () => {
 	it("lists a chosen model that the list lacks, by its server's name", () => {
 		const chosen = { server: "work", model: "gpt" };
 		const { value, options, choose } = modelOptions(list, chosen, [home, work]);
-		expect(options.at(-1)?.label).toBe("Gateway · gpt");
+		expect(options.at(-1)).toEqual({ value, group: "Gateway", label: "gpt" });
 		expect(choose(value)).toEqual(chosen);
 		expect(
 			modelOptions(list, { provider: "copilot", model: "mini" }, []).options.at(
 				-1,
-			)?.label,
-		).toBe("copilot · mini");
+			)?.group,
+		).toBe("copilot");
 	});
 });

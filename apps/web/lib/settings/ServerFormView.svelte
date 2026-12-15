@@ -16,6 +16,8 @@ let {
 	onremove?: () => void;
 	oncancel?: () => void;
 } = $props();
+
+const id = $props.id();
 </script>
 
 <form
@@ -28,25 +30,25 @@ let {
 	<div
 		class="grid grid-cols-[var(--spacing-form-label)_minmax(0,var(--spacing-field))] items-center gap-x-3 gap-y-2"
 	>
-		<label class="text-text-muted" for="server-url">Address</label>
+		<label class="text-text-muted" for="{id}-url">Address</label>
 		<TextField
-			id="server-url"
+			id="{id}-url"
 			value={form.url}
 			placeholder="localhost:11434"
 			spellcheck={false}
 			oninput={(event) => (form.url = event.currentTarget.value)}
 		/>
-		<label class="text-text-muted" for="server-name">Name</label>
+		<label class="text-text-muted" for="{id}-name">Name</label>
 		<TextField
-			id="server-name"
+			id="{id}-name"
 			value={form.name}
 			placeholder={form.placeholderName}
 			oninput={(event) => (form.name = event.currentTarget.value)}
 		/>
-		<label class="text-text-muted" for="server-key">API key</label>
+		<label class="text-text-muted" for="{id}-key">API key</label>
 		<div class="flex items-center gap-2">
 			<TextField
-				id="server-key"
+				id="{id}-key"
 				type="password"
 				value={form.key}
 				placeholder={form.hasKey ? "Kept in the keyring" : "None"}

@@ -12,8 +12,9 @@ let { section, draft }: { section: WorkflowsSection; draft: BotInput } =
 const bots = $derived(section.bots);
 const workflows = $derived(botWorkflows(section.feed.workflows, draft.project));
 const models = $derived(
-	(bots.models ?? []).map(({ choice, label }) => ({
+	(bots.models ?? []).map(({ choice, group, label }) => ({
 		value: modelChoiceKey(choice),
+		group,
 		label,
 	})),
 );

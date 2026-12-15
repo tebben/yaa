@@ -200,14 +200,15 @@ const MODEL_COPY = {
 
 // A space's choices for what reads its scans or summarises it: the default,
 // which names the downloaded model it stands for, off, each downloaded model
-// by name, the agents' and model servers' models, and for scans the plugins'
-// engines. One that may not read a local-only space says so there. The
+// by name, for scans the plugins' engines, then the agents' and model
+// servers' models under their names. One that may not read a local-only space says so there. The
 // chosen value is listed even while the list lacks it, as before the models
 // are checked.
 // An agent's or a model server's model, as the section lists them
 // (the plugin API's ModelOption).
 type EngineModel = {
 	readonly choice: ModelChoice;
+	readonly group: string;
 	readonly label: string;
 	readonly private: boolean;
 };
@@ -234,10 +235,6 @@ export const engineOptions = (
 		},
 		{ value: "off", label: purpose === "ocr" ? "Off" : "Off: rules only" },
 		...ready.map((model) => ({ value: model.id, label: model.name })),
-		...choices.map(({ choice, label, private: local }) => ({
-			value: modelChoiceKey(choice),
-			label: local || agents ? label : `${label}: not while local only`,
-		})),
 		// Plugins' engines read scans only.
 		...(purpose === "ocr" ? plugins : []).map((engine) => ({
 			value: engine.id,
@@ -245,6 +242,11 @@ export const engineOptions = (
 				engine.local || agents
 					? engine.title
 					: `${engine.title}: not while local only`,
+		})),
+		...choices.map(({ choice, group, label, private: local }) => ({
+			value: modelChoiceKey(choice),
+			group,
+			label: local || agents ? label : `${label}: not while local only`,
 		})),
 	];
 	return options.some(({ value }) => value === chosen)

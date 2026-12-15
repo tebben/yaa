@@ -11,8 +11,12 @@ export const latestNpmVersion = async (
 	fetchUrl: typeof fetch = fetch,
 ): Promise<string> => {
 	const path = name.startsWith("@") ? name.replace("/", "%2f") : name;
+	// Node's own message for a refused or timed out request is only
+	// "fetch failed"; say where it went instead.
 	const response = await fetchUrl(`https://registry.npmjs.org/${path}/latest`, {
 		signal: AbortSignal.timeout(TIMEOUT_MS),
+	}).catch(() => {
+		throw new Error("Could not reach registry.npmjs.org");
 	});
 	if (!response.ok) {
 		throw new Error(`npm answered ${response.status} for ${name}`);
