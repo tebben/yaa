@@ -73,7 +73,10 @@ const keyOf = (command: string) => panel.commands.keysFor(command)[0];
 			onopen={(artifact) => chat.view.openArtifact(artifact)}
 			onkeep={chat.view.keepArtifact}
 			pickers={chat.pickers}
+			agentContext={chat.agentContext}
+			branch={panel.worktree.branch}
 			keys={keyOf}
+			keysFor={panel.commands.keysFor}
 			onmenu={chat.menuChange}
 			onselect={chat.selectOption}
 			onstop={chat.stop}

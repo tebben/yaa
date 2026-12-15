@@ -2,6 +2,7 @@
 import Info from "@lucide/svelte/icons/info";
 import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
 import { Button, Icon } from "@yaa/ui";
+import ContextDetails from "./ContextDetails.svelte";
 import { describeValue } from "./describe-value.ts";
 import LayerRow from "./LayerRow.svelte";
 import type { SettingsController } from "./settings.svelte.ts";
@@ -28,6 +29,12 @@ const rows = $derived(
 		}),
 );
 const below = $derived(rows && layerBelow(rows));
+// A row of the MCP and skills page, which is no setting.
+const contextRow = $derived(
+	setting === undefined
+		? settings.context.selected(settings.selected)
+		: undefined,
+);
 </script>
 
 <aside
@@ -73,6 +80,8 @@ const below = $derived(rows && layerBelow(rows));
 				</div>
 			{/if}
 		</div>
+	{:else if contextRow}
+		<ContextDetails {settings} selected={contextRow} />
 	{:else}
 		<p class="p-3 text-sm text-text-muted">
 			Move to a setting to see where its value comes from.

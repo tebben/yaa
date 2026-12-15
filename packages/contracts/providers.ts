@@ -11,7 +11,8 @@ import { reportedTokens } from "./agent-events.ts";
 // `quota`: it reads how much of its subscription's limits is used
 // (docs/spec/08-usage-cost.md);
 // `mcp-toggling` and `skill-toggling`: its agent leaves out the ones yaa
-// switches off (docs/spec/09-mcp-skills.md).
+// switches off; with `mcp-tool-hiding` too, a server switched off still
+// starts but its tools are left out (docs/spec/09-mcp-skills.md).
 export const providerCapability = z.enum([
 	"resume",
 	"effort",
@@ -20,6 +21,7 @@ export const providerCapability = z.enum([
 	"quota",
 	"discovery",
 	"mcp-toggling",
+	"mcp-tool-hiding",
 	"skill-toggling",
 ]);
 

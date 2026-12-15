@@ -21,8 +21,14 @@ export type SettingsPageGroup = {
 };
 
 // A page of the settings screen, from core or from a plugin.
-export type SettingsPage = Omit<SettingsSection, "groups" | "view"> & {
+export type SettingsPage = Omit<
+	SettingsSection,
+	"groups" | "view" | "viewKeys"
+> & {
 	view?: SettingsSection["view"] | "project";
+	// The settings its view shows in its own rows, which reach as far as
+	// the scope tray offers.
+	viewSettings?: readonly ListedSetting[];
 	// The plugin that contributes it; core's pages have none.
 	plugin?: { id: string; icon: string | undefined };
 	// The project a page of its settings is for.
@@ -70,14 +76,17 @@ export const corePages = (
 			: undefined;
 		return schema && settingSpecs.get(schema);
 	};
-	return sections.map(({ groups, ...section }) => ({
+	const settingsOf = (keys: readonly string[]) =>
+		keys.flatMap((key) => {
+			const spec = specOf(key);
+			return spec === undefined ? [] : [listed(key, spec, specOf)];
+		});
+	return sections.map(({ groups, viewKeys, ...section }) => ({
 		...section,
+		...(viewKeys === undefined ? {} : { viewSettings: settingsOf(viewKeys) }),
 		groups: groups.map(({ title, keys }) => ({
 			title,
-			settings: keys.flatMap((key) => {
-				const spec = specOf(key);
-				return spec === undefined ? [] : [listed(key, spec, specOf)];
-			}),
+			settings: settingsOf(keys),
 		})),
 	}));
 };
@@ -122,8 +131,11 @@ const haystack = (page: SettingsPage, group: string, setting: ListedSetting) =>
 // settings screen offers only the scopes up to it. A project's own page
 // and the app's views hold no setting a layer sets.
 export const pagesReach = (pages: readonly SettingsPage[]): SettingsScope => {
-	const scopes = pages.flatMap(({ groups }) =>
-		groups.flatMap(({ settings }) => settings.map(({ spec }) => spec.scope)),
+	const scopes = pages.flatMap(({ groups, viewSettings }) =>
+		[
+			...groups.flatMap(({ settings }) => settings),
+			...(viewSettings ?? []),
+		].map(({ spec }) => spec.scope),
 	);
 	if (scopes.includes("worktree")) return "worktree";
 	return scopes.includes("project") ? "project" : "app";
@@ -135,7 +147,7 @@ export const keepSettings = (
 	pages: readonly SettingsPage[],
 	keep: (setting: ListedSetting, page: SettingsPage, group: string) => boolean,
 ): SettingsPage[] =>
-	pages.flatMap(({ view, ...page }) => {
+	pages.flatMap(({ view, viewSettings, ...page }) => {
 		const groups = page.groups.flatMap(({ title, settings }) => {
 			const found = settings.filter((setting) => keep(setting, page, title));
 			return found.length === 0 ? [] : [{ title, settings: found }];

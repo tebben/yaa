@@ -130,6 +130,9 @@ import { createWorkflowHost } from "./workflows/workflow-host.ts";
 import { workflowTools } from "./workflows/workflow-tools.ts";
 import { createWorkflows } from "./workflows/workflows.ts";
 
+// The setting that is yaa's own MCP server in the MCP and skills lists.
+const YAA_TOOLS = "agents.yaaTools" satisfies keyof typeof coreSettings;
+
 export type CoreOptions = {
 	dataDir: string;
 	logDir: string;
@@ -1187,7 +1190,35 @@ export const startCore = ({
 				repository: project.path,
 			};
 		},
-		yaaTools: (id) => settings.get("agents.yaaTools", { worktree: id }),
+		yaaTools: {
+			layers: (id) => {
+				const state = settings.current();
+				const project = projectOf(id).project.id;
+				const at = (values: Readonly<Record<string, unknown>> | undefined) => {
+					const value = values?.[YAA_TOOLS];
+					return typeof value === "boolean" ? value : undefined;
+				};
+				return {
+					app: state.set.includes(YAA_TOOLS) ? at(state.values) : undefined,
+					project: at(state.projects[project]?.values),
+					worktree: at(state.worktrees[id]?.values),
+				};
+			},
+			set: (id, layer, enabled) =>
+				settings.set({
+					key: YAA_TOOLS,
+					value: enabled,
+					...(layer === "app"
+						? {}
+						: {
+								layer:
+									layer === "project"
+										? { kind: "project", id: projectOf(id).project.id }
+										: { kind: "worktree", id },
+							}),
+				}),
+			onChange: (listener) => settings.onChange(listener),
+		},
 		providers: () =>
 			plugins.plugins.flatMap((plugin) => plugin.contributes.providers),
 		discover: (provider, folders) =>

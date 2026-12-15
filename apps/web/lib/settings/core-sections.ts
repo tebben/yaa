@@ -9,7 +9,9 @@ export type SettingsSection = {
 	description: string;
 	groups: readonly SettingsGroup[];
 	// Something of the app's own that the page shows below its groups.
-	view?: "agents" | "connectors" | "background";
+	view?: "agents" | "mcp-skills" | "connectors" | "background";
+	// Settings the view shows in its own rows rather than in a group.
+	viewKeys?: readonly string[];
 };
 
 // Core's pages, in the order the settings screen lists them; each core
@@ -190,11 +192,17 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		id: "agents",
 		title: "Agents",
 		description: "Agents and model servers",
-		groups: [
-			{ title: "Permissions", keys: ["agents.permissionMode"] },
-			{ title: "Tools", keys: ["agents.yaaTools"] },
-		],
+		groups: [{ title: "Permissions", keys: ["agents.permissionMode"] }],
 		view: "agents",
+	},
+	{
+		id: "mcp-skills",
+		title: "MCP and skills",
+		description: "What agents load",
+		groups: [],
+		view: "mcp-skills",
+		// yaa's own server is its first row.
+		viewKeys: ["agents.yaaTools"],
 	},
 	{
 		id: "connectors",

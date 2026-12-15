@@ -143,7 +143,7 @@ The user, never the agent, posts to the change request, through the source-contr
 
 ### Agent and host limits
 
-- An agent without the `yaa` MCP server (switched off at a layer, or by the `agents.yaaTools` setting, `09-mcp-skills.md`) cannot write findings: the start card says so and offers to switch it on for the worktree, or, when the setting is off, opens the Agents settings.
+- An agent without the `yaa` MCP server (switched off at a layer, `09-mcp-skills.md`) cannot write findings: the start card says so and offers to switch it on for the worktree.
 - The agent asks for the review tools as for any tool of the `yaa` server, under its own permission mode; allowing one for good stops the asking.
 - While the review chat starts, the worktree counts as having a review, so an agent that lists its tools as its session opens gets the review tools.
 - The reference of someone else's request is untrusted text: it is marked as quoted data, and the review's agent is asked not to change files. The permission mode is the real control (`10-workflows.md`).
