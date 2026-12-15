@@ -293,8 +293,7 @@ export const defaultOptions = (
 		{
 			value: BUILT_IN,
 			group: "Built in",
-			label:
-				model.state === "ready" ? model.name : `${model.name}: not downloaded`,
+			label: model.name,
 		},
 		...engines
 			.filter(({ local }) => local)

@@ -253,7 +253,7 @@ describe("the default engine", () => {
 		expect(
 			defaultOptions(lighton, ENGINES, CHOICES).map((o) => [o.group, o.label]),
 		).toEqual([
-			["Built in", "LightOnOCR-2-1B: not downloaded"],
+			["Built in", "LightOnOCR-2-1B"],
 			["Plugins", "Tesseract"],
 			["Ollama", "llava"],
 			["Off for private spaces", "Cloud OCR"],
