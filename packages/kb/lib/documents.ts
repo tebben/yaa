@@ -46,9 +46,22 @@ const pageList = z.array(z.number().int());
 const tagList = z.array(z.string());
 const documentTags = z.array(documentTag);
 export type Details = [string, string][];
-// What `meta` keeps: what the document's source says of it beyond its text.
+export type Settled = NonNullable<KbDocument["settled"]>;
+const pairs = z.array(z.tuple([z.string(), z.string()])).default([]);
+// What `meta` keeps: what the document's source says of it beyond its text,
+// what its file says of itself, and where its source put the file after
+// ingest.
 const meta = z.object({
-	details: z.array(z.tuple([z.string(), z.string()])).default([]),
+	details: pairs,
+	properties: pairs,
+	settled: z
+		.object({
+			action: z.enum(["moved", "trashed"]),
+			to: z.string().nullable(),
+			at: z.number(),
+		})
+		.nullable()
+		.default(null),
 });
 
 // A document's status is its job's: none left means ready.
@@ -88,7 +101,7 @@ export const toDocument = (raw: unknown): KbDocument => {
 					: "processing",
 		error: row.job_error,
 		waitingOcr: pageList.parse(JSON.parse(row.ocr_pages)).length,
-		details: meta.parse(JSON.parse(row.meta)).details,
+		...meta.parse(JSON.parse(row.meta)),
 	};
 };
 
@@ -293,10 +306,22 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 		// What its source says of it now: its tags and details.
 		setFromSource(id: number, tags: readonly string[], details: Details) {
 			setTags(id, "source", tags);
-			db.prepare("UPDATE documents SET meta = ? WHERE id = ?").run(
-				JSON.stringify({ details }),
-				id,
-			);
+			db.prepare(
+				"UPDATE documents SET meta = json_set(meta, '$.details', json(?)) WHERE id = ?",
+			).run(JSON.stringify(details), id);
+		},
+		// Its source moved or trashed the file it was made from.
+		setSettled(id: number, settled: Settled) {
+			db.prepare(
+				"UPDATE documents SET meta = json_set(meta, '$.settled', json(?)) WHERE id = ?",
+			).run(JSON.stringify(settled), id);
+		},
+		// The source's document made from this content, if it has one.
+		withContent(source: number, hash: string): number | undefined {
+			const row = db
+				.prepare("SELECT id FROM documents WHERE source = ? AND hash = ?")
+				.get(source, hash);
+			return row === undefined ? undefined : idRow.parse(row).id;
 		},
 		// A file of a source changed: its new content, run again.
 		replaceContent(
@@ -316,7 +341,9 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 			).run(title, id);
 		},
 		// What extraction found; a title the user set or a source gave is
-		// kept, as is the author a source named when the file names none.
+		// kept, as is the author a source named when the file names none. The
+		// file's own tags and properties, such as a note's front matter,
+		// replace those it gave before.
 		setExtracted(
 			id: number,
 			found: {
@@ -325,9 +352,15 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 				author: string | null;
 				date: number | null;
 				scanned: readonly number[];
+				tags: readonly string[];
+				properties: Details;
 			},
 			blocks: readonly Block[],
 		) {
+			setTags(id, "file", found.tags);
+			db.prepare(
+				"UPDATE documents SET meta = json_set(meta, '$.properties', json(?)) WHERE id = ?",
+			).run(JSON.stringify(found.properties), id);
 			inTransaction(db, () => {
 				db.prepare(
 					`UPDATE documents SET
@@ -421,16 +454,17 @@ export const createDocumentStore = (db: DatabaseSync, now: () => number) => {
 					db.prepare("SELECT file_name FROM documents WHERE id = ?").get(id),
 				).file_name;
 		},
-		// The documents a source added, but those the user retitled.
-		// A source's documents and where each came from.
+		// A source's documents whose files it has not moved or trashed, and
+		// where each came from.
 		ofSource(source: number): { id: number; uri: string }[] {
 			return db
 				.prepare(
-					"SELECT id, source_uri AS uri FROM documents WHERE source = ? AND source_uri IS NOT NULL",
+					"SELECT id, source_uri AS uri FROM documents WHERE source = ? AND source_uri IS NOT NULL AND json_extract(meta, '$.settled') IS NULL",
 				)
 				.all(source)
 				.map((raw) => z.object({ id: z.number(), uri: z.string() }).parse(raw));
 		},
+		// The documents a source added, but those the user retitled.
 		fromSource(source: number): number[] {
 			return db
 				.prepare(

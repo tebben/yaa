@@ -1,3 +1,4 @@
+import { parseFolderRef } from "@yaa/contracts/files";
 import {
 	type AppliesTo,
 	type DocumentFilter,
@@ -6,6 +7,7 @@ import {
 	FACT_MAX_LENGTH,
 	type Fact,
 	type FactInput,
+	type FolderScan,
 	type GrantableReader,
 	type KbContributions,
 	type KbDocument,
@@ -13,6 +15,7 @@ import {
 	type KbSource,
 	type Marked,
 	type ModelState,
+	plainWikilinks,
 	type SourceFilter,
 	type Space,
 	type TagOrigin,
@@ -456,6 +459,8 @@ export const startFilter = (kind: KbSource["kind"]): SourceFilter => ({
 	comments: true,
 	labelsAsTags: true,
 	subfolders: true,
+	afterIngest: { action: "keep" },
+	unchangedFor: 0,
 });
 
 // What a source gives, as the follow sheet counts it: its name before " of ",
@@ -469,6 +474,7 @@ export const itemNoun = (name: string, kind: KbSource["kind"]): string =>
 export const tagOriginName = (origin: TagOrigin): string =>
 	({
 		source: "its source",
+		file: "the file",
 		user: "you",
 		model: "the model",
 		earlier: "before",
@@ -674,19 +680,108 @@ export const knowledgeLink = (path: string): KnowledgeLink | undefined => {
 };
 
 // A source as the drawer and its bar name it: a folder by its path, home
-// as ~, anything else by its name, "Pull requests · tebben/yaa".
+// as ~, a drive's folder by its path there, anything else by its name,
+// "Pull requests · tebben/yaa".
 export const sourceLabel = (source: Pick<KbSource, "kind" | "ref" | "name">) =>
 	source.kind === "folder"
 		? homePath(source.ref)
-		: source.name.replace(" of ", " · ");
+		: source.kind === "files"
+			? parseFolderRef(source.ref).folder
+			: source.name.replace(" of ", " · ");
+
+// A new folder source's name: the folder's own, local or on a drive.
+export const folderName = (target: Pick<KbSource, "kind" | "ref">) =>
+	lastPart(
+		target.kind === "files" ? parseFolderRef(target.ref).folder : target.ref,
+	);
+
+// A Markdown file as its formatted view shows it: without its front
+// matter, which Details shows as properties, and with Obsidian's
+// `[[Page|label]]` links as their text.
+export const formattedMarkdown = (text: string): string =>
+	plainWikilinks(text.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, ""));
+
+// The most folders the drive folder picker lists.
+const DRIVE_FOLDERS_SHOWN = 50;
+
+// The drive folders that hold what was typed, case aside: those whose path
+// starts with it first, then the rest, each by path.
+export const driveFolderItems = (
+	folders: readonly string[],
+	query: string,
+): string[] => {
+	const typed = query.trim().toLowerCase();
+	const holding = folders.filter((folder) =>
+		folder.toLowerCase().includes(typed),
+	);
+	const starts = (folder: string) => folder.toLowerCase().startsWith(typed);
+	return [
+		...holding.filter(starts).sort(),
+		...holding.filter((folder) => !starts(folder)).sort(),
+	].slice(0, DRIVE_FOLDERS_SHOWN);
+};
+
+// What happens to a folder's file once it is stored.
+export type AfterIngestChoice = SourceFilter["afterIngest"]["action"];
+
+// The folder sheet's main button: what it adds, and what it moves or
+// trashes, the files not waiting; Trash asks again once `armed`.
+export const folderSubmitText = ({
+	scan,
+	after,
+	armed,
+	editing,
+}: {
+	scan: FolderScan | undefined;
+	after: AfterIngestChoice;
+	armed: boolean;
+	editing: boolean;
+}): string => {
+	// Files that wait to stay unchanged are added later.
+	const now = scan === undefined ? 0 : scan.files - scan.waiting.length;
+	const ready = count(now, "file", "files");
+	if (armed)
+		return now > 0 ? `Press again to trash ${ready}` : "Press again to add";
+	if (editing) return "Save";
+	if (scan === undefined) return "Add files";
+	if (after === "keep") return `Add ${count(scan.files, "file", "files")}`;
+	if (now === 0) return "Add folder";
+	return after === "move" ? `Add and move ${ready}` : `Add and trash ${ready}`;
+};
+
+// What a folder source does with a file once it is stored, after its
+// mode: "moves to ~/done".
+const afterIngestText = (filter: SourceFilter) =>
+	filter.afterIngest.action === "move"
+		? ` · moves to ${homePath(filter.afterIngest.to)}`
+		: filter.afterIngest.action === "trash"
+			? " · trashes after ingest"
+			: "";
 
 // What a source reads, as its bar says it: "Filter: open, merged · last 90
-// days", or a folder's "Folder · sync".
+// days", a folder's "Folder · sync", a drive folder's "Proton Drive · sync
+// · moves to /my-files/done", named by its connector among `drives`.
 export const sourceReads = (
-	source: Pick<KbSource, "kind" | "mode" | "filter">,
+	source: Pick<KbSource, "kind" | "ref" | "mode" | "filter">,
+	drives: readonly { id: string; title: string }[],
+) =>
+	source.kind === "folder" || source.kind === "files"
+		? `${sourceHow(source, drives)}${afterIngestText(source.filter)}`
+		: sourceHow(source, drives);
+
+// How a source reads, without what it does after ingest: Details says that
+// on a row of its own.
+export const sourceHow = (
+	source: Pick<KbSource, "kind" | "ref" | "mode" | "filter">,
+	drives: readonly { id: string; title: string }[],
 ) => {
-	if (source.kind === "folder")
-		return `Folder · ${source.mode === "watch" ? "sync" : "one-time import"}`;
+	const mode = source.mode === "watch" ? "sync" : "one-time import";
+	if (source.kind === "folder") return `Folder · ${mode}`;
+	if (source.kind === "files") {
+		const { connector } = parseFolderRef(source.ref);
+		const drive = drives.find(({ id }) => id === connector);
+		return `${drive?.title ?? connector} · ${mode}`;
+	}
 	if (source.kind !== "issues" && source.kind !== "requests")
 		return source.mode === "watch" ? "Kept in sync" : "One-time import";
 	const states =
@@ -706,6 +801,8 @@ export const sourceCell = (
 	source: Pick<KbSource, "kind" | "ref" | "name"> | undefined,
 ): string => {
 	if (source === undefined) return "Uploads";
+	if (source.kind === "files")
+		return lastPart(parseFolderRef(source.ref).folder);
 	if (source.kind !== "folder")
 		return source.name.split(" of ")[0] ?? source.name;
 	const root = source.ref.replace(/[/\\]+$/, "");

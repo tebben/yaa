@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { afterIngest } from "./files.ts";
 
 // The knowledge base's data as the KB process, core and the Knowledge
 // section see it (docs/spec/16-knowledge-base.md).
@@ -154,7 +155,7 @@ export const documentStatus = z.enum(["processing", "ready", "failed"]);
 
 // Where a document's tag came from: its source (an issue's labels), the
 // user, the summary model, or from before yaa kept where tags came from.
-export const tagOrigin = z.enum(["source", "user", "model", "earlier"]);
+export const tagOrigin = z.enum(["source", "file", "user", "model", "earlier"]);
 
 export const documentTag = z.object({ name: z.string(), origin: tagOrigin });
 
@@ -194,6 +195,18 @@ export const kbDocument = z.object({
 	// What its source says of it beyond its text, such as a pull request's
 	// state and branches, in the order to show.
 	details: z.array(z.tuple([z.string(), z.string()])),
+	// What the file says of itself, such as a note's front matter, in its
+	// order.
+	properties: z.array(z.tuple([z.string(), z.string()])),
+	// Where its source put the file after ingest, and when; null while the
+	// file stays.
+	settled: z
+		.object({
+			action: z.enum(["moved", "trashed"]),
+			to: z.string().nullable(),
+			at: z.number(),
+		})
+		.nullable(),
 });
 
 // DocLang's element types (docs/decisions/0131-knowledge-base.md).
@@ -375,19 +388,21 @@ export const searchResult = z.object({
 
 export const syncMode = z.enum(["once", "watch"]);
 
-// Where a source reads: a folder; a project's issues or change requests,
-// through its connectors; a channel of a messages connector; or a source a
-// plugin contributes.
+// Where a source reads: a folder; a folder of a files connector's drive; a
+// project's issues or change requests, through its connectors; a channel of
+// a messages connector; or a source a plugin contributes.
 export const sourceKind = z.enum([
 	"folder",
+	"files",
 	"issues",
 	"requests",
 	"messages",
 	"plugin",
 ]);
 
-// What a source reads besides its kind: the folder's path, the project's
-// id, `<connector>/<channel>`, or the plugin source's id.
+// What a source reads besides its kind: the folder's path,
+// `<connector>:<folder>`, the project's id, `<connector>/<channel>`, or the
+// plugin source's id.
 export const sourceTarget = z.object({
 	kind: sourceKind,
 	ref: z.string().min(1),
@@ -404,6 +419,11 @@ export const sourceFilter = z.object({
 	labelsAsTags: z.boolean().default(true),
 	// Whether a folder's subfolders are read too.
 	subfolders: z.boolean().default(true),
+	// What a folder's or a drive's file becomes once its original is stored.
+	afterIngest: afterIngest.default({ action: "keep" }),
+	// Minutes a file must stay unchanged before it is read, while it is moved
+	// or trashed after ingest, so a note still being written waits.
+	unchangedFor: z.number().int().nonnegative().default(0),
 });
 
 // What following a source would add now: how many items its filter keeps of
@@ -438,6 +458,9 @@ export const kbSource = sourceTarget.extend({
 	skipped: z.array(z.string()),
 	// Items the user deleted, which a sync does not add again.
 	deleted: z.number().int(),
+	// A folder's files waiting to stay unchanged long enough, by name, as
+	// its last sync found them.
+	waiting: z.array(z.string()),
 });
 
 // What a folder holds, before it is added: its files each extractor reads,
@@ -446,6 +469,8 @@ export const folderScan = z.object({
 	files: z.number().int(),
 	extensions: z.record(z.string(), z.number().int()),
 	skipped: z.array(z.string()),
+	// The files changed too recently to be read yet, by name.
+	waiting: z.array(z.string()),
 });
 
 // An item a source that is not a folder gives: an issue with its comments,
@@ -592,6 +617,15 @@ export const batch = z.object({
 	total: z.number().int(),
 	left: z.number().int(),
 	failed: z.number().int(),
+	// What a sync did with each file after ingest: moved or trashed it, or
+	// left it because it changed since it was read, or failed to.
+	settled: z.array(
+		z.object({
+			name: z.string(),
+			outcome: z.enum(["moved", "trashed", "changed", "failed"]),
+			text: z.string(),
+		}),
+	),
 });
 
 export const activity = z.object({
@@ -703,3 +737,10 @@ export type Activity = z.infer<typeof activity>;
 export type DocumentPatch = z.infer<typeof documentPatch>;
 export type KbChange = z.infer<typeof kbChange>;
 export type ModelState = z.infer<typeof modelState>;
+
+// Obsidian's `[[Page]]`, `[[Page|label]]` and `![[Page]]` links as the text
+// a reader sees, as the knowledge base reads a note and shows it.
+export const plainWikilinks = (text: string): string =>
+	text.replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, page, label) =>
+		String(label ?? page).trim(),
+	);

@@ -38,6 +38,11 @@ export const seedKnowledge = async (
 		contributions: { extractors: [], ocrEngines: [], sources: [] },
 		servers: [],
 		fetch: () => Promise.reject(new Error("No connectors while seeding")),
+		drive: {
+			list: () => Promise.reject(new Error("No connectors while seeding")),
+			read: () => Promise.reject(new Error("No connectors while seeding")),
+			settle: () => Promise.reject(new Error("No connectors while seeding")),
+		},
 		// Plugins' spaces come once core opens the KB with their manifests.
 		spaces: spacesFor(projects, []),
 		onChange: () => undefined,

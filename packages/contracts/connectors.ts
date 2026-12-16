@@ -7,6 +7,7 @@ export const connectorCategory = z.enum([
 	"source-control",
 	"issue-tracker",
 	"messages",
+	"files",
 ]);
 
 // A sign-in waiting on the user at the service's page, as Microsoft's

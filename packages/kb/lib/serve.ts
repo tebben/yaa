@@ -69,6 +69,24 @@ export const serveKnowledgeBase = (port: Port) => {
 					servers,
 					fetch: (target, cursor, filter) =>
 						core.request("kb.source.fetch", { target, cursor, filter }),
+					drive: {
+						list: async (ref, subfolders) =>
+							(await core.request("kb.files.list", { ref, subfolders })).files,
+						read: async (ref, path) =>
+							Buffer.from(
+								(await core.request("kb.files.read", { ref, path })).base64,
+								"base64",
+							),
+						settle: async (ref, path, revision, action) =>
+							(
+								await core.request("kb.files.settle", {
+									ref,
+									path,
+									revision,
+									action,
+								})
+							).done,
+					},
 					spaces,
 					onChange: (change) => server.emit("kb.changed", change),
 					onIngested: (event) => server.emit("kb.document.ingested", event),
@@ -235,8 +253,8 @@ export const serveKnowledgeBase = (port: Port) => {
 				await opened().restoreSource(id);
 				return {};
 			},
-			"kb.folder.scan": ({ path, subfolders }) =>
-				opened().scanFolder(path, subfolders),
+			"kb.folder.scan": ({ kind, ref, subfolders, unchangedFor }) =>
+				opened().scanFolder({ kind, ref }, subfolders, unchangedFor),
 			"kb.source.remove": ({ id, documents }) => ({
 				removed: opened().removeSource(id, documents === "keep"),
 			}),

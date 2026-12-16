@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { filesProtocol } from "@yaa/contracts/files";
 import { gitIssuesProtocol } from "@yaa/contracts/issue-tracker";
 import { jiraProtocol } from "@yaa/contracts/jira";
 import { messagesProtocol } from "@yaa/contracts/messages";
@@ -11,6 +12,7 @@ import {
 	type Detection,
 	type PluginBackend,
 } from "@yaa/plugin-api";
+import { createScriptedDrive } from "./lib/scripted-drive.ts";
 import { createScriptedJira } from "./lib/scripted-jira.ts";
 import { createScriptedMessages } from "./lib/scripted-messages.ts";
 import {
@@ -91,7 +93,7 @@ export const activate: PluginBackend["activate"] = ({
 		};
 	};
 
-	// Both fake connectors are signed in and out together.
+	// The fake connectors are signed in and out together.
 	const access = {
 		detect: async (): Promise<Detection> => ({
 			installed: true,
@@ -141,6 +143,18 @@ export const activate: PluginBackend["activate"] = ({
 			"messages.channels": wrap(messages["messages.channels"]),
 			"messages.threads": wrap(messages["messages.threads"]),
 			"messages.reply": wrap(messages["messages.reply"]),
+		},
+	});
+
+	const drive = createScriptedDrive(Date.now);
+	connectors.register("fake-connector.drive", {
+		...access,
+		protocol: filesProtocol,
+		handlers: {
+			"files.folders": wrap(drive["files.folders"]),
+			"files.list": wrap(drive["files.list"]),
+			"files.read": wrap(drive["files.read"]),
+			"files.settle": wrap(drive["files.settle"]),
 		},
 	});
 

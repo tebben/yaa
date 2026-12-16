@@ -96,7 +96,7 @@ export type PluginServer<P extends ProtocolDefinition> = Disposable & {
 // provider reaches them through this and never through the plugin context's
 // own `programs` and `userFiles`, which are this machine's.
 export type ProviderMachine = {
-	readonly programs: PluginContext["programs"];
+	readonly programs: Programs;
 	readonly userFiles: PluginContext["userFiles"];
 };
 
@@ -274,6 +274,26 @@ export type ProgramOptions = {
 // How a program that ran to its end ended.
 export type ProgramResult = { code: number; stdout: string; stderr: string };
 
+// A file a program wrote.
+export type ProgramFile = { name: string; bytes: Uint8Array };
+
+// The programs of a machine.
+export type Programs = {
+	// The path of a program on the PATH, or undefined when there is none.
+	find(name: string): Promise<string | undefined>;
+	// Runs a program to its end, whatever its exit code.
+	// One that cannot start or takes more than `timeoutMs` (default 10s) throws.
+	run(
+		path: string,
+		args: string[],
+		options?: ProgramOptions,
+	): Promise<ProgramResult>;
+	// Whether a CLI is installed, by finding `name` and running it with
+	// `--version`: its version as `parseVersion` reads it from the output, or
+	// what is wrong, `missing` when it is not on the PATH.
+	detect(name: string, options: DetectOptions): Promise<Detection>;
+};
+
 export type DetectOptions = {
 	// The version in what `--version` printed, or undefined when there is none.
 	parseVersion(stdout: string): string | undefined;
@@ -326,20 +346,16 @@ export type PluginContext = {
 		set(key: string, value: unknown): Promise<void>;
 	};
 	// The programs installed on this machine, such as a connector's CLI.
-	readonly programs: {
-		// The path of a program on the PATH, or undefined when there is none.
-		find(name: string): Promise<string | undefined>;
-		// Runs a program to its end, whatever its exit code.
-		// One that cannot start or takes more than `timeoutMs` (default 10s) throws.
-		run(
+	readonly programs: Programs & {
+		// Runs a program that writes files, such as a CLI's download, into a
+		// new empty folder, passed to it where `{folder}` stands in `args`:
+		// how it ended and the files it wrote there, at the folder's top.
+		// The folder is removed after.
+		runForFiles(
 			path: string,
 			args: string[],
 			options?: ProgramOptions,
-		): Promise<ProgramResult>;
-		// Whether a CLI is installed, by finding `name` and running it with
-		// `--version`: its version as `parseVersion` reads it from the output, or
-		// what is wrong, `missing` when it is not on the PATH.
-		detect(name: string, options: DetectOptions): Promise<Detection>;
+		): Promise<ProgramResult & { files: ProgramFile[] }>;
 	};
 	// Files of this machine outside the worktrees, read only, such as a
 	// tool's own configuration. Paths are absolute; a leading ~ is the home folder.

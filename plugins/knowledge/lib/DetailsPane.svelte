@@ -9,11 +9,13 @@ import DetailsFile from "./DetailsFile.svelte";
 import DetailsSteps from "./DetailsSteps.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import { leaveOnEnter } from "./leave-on-enter.svelte.ts";
+import PropList from "./PropList.svelte";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
 // What the knowledge base knows of a document, to read and fix: its title
 // and summary, each saved when left, its tags with where each came from,
-// the file, and each processing step with its model and time. Beside the
+// the properties its file gives, such as a note's front matter, the file,
+// and each processing step with its model and time. Beside the
 // document on a wide viewer, `side`, else in place of it.
 let {
 	knowledge,
@@ -93,6 +95,15 @@ const writer = $derived(
 				><Plus size={12} />Tag</Button
 			>
 		</div>
+		{#if document.properties.length > 0}
+			<h3>Properties</h3>
+			<PropList {side}>
+				{#each document.properties as [key, value] (key)}
+					<dt>{key}</dt>
+					<dd>{value}</dd>
+				{/each}
+			</PropList>
+		{/if}
 		<h3>File</h3>
 		<DetailsFile {knowledge} {document} {side} />
 		<h3>

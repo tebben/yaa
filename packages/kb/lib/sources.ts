@@ -1,7 +1,8 @@
 import { type FSWatcher, watch } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, stat } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { type DriveFile, parseFolderRef } from "@yaa/contracts/files";
 import {
 	type DocumentKind,
 	type FolderScan,
@@ -18,6 +19,7 @@ import * as z from "zod";
 import type { Blobs } from "./blobs.ts";
 import type { Details, DocumentStore } from "./documents.ts";
 import { kindOf } from "./kinds.ts";
+import type { SettledFile } from "./pipeline.ts";
 
 const sourceRow = z.object({
 	id: z.number(),
@@ -31,13 +33,14 @@ const sourceRow = z.object({
 	cursor: z.string().nullable(),
 	error: z.string().nullable(),
 	skipped: z.string(),
+	waiting: z.string(),
 	documents: z.number(),
 	deleted: z.number(),
 });
 const names = z.array(z.string());
 
 const SELECT_SOURCE = `SELECT s.id, s.kind, s.path, s.name, s.space, s.mode, s.filter, s.synced_at,
-	s.cursor, s.error, s.skipped, (SELECT count(*) FROM documents d WHERE d.source = s.id) AS documents,
+	s.cursor, s.error, s.skipped, s.waiting, (SELECT count(*) FROM documents d WHERE d.source = s.id) AS documents,
 	(SELECT count(*) FROM source_deleted x WHERE x.source = s.id) AS deleted
 	FROM sources s`;
 
@@ -66,6 +69,7 @@ const readSource = (
 			error: row.error,
 			skipped: names.parse(JSON.parse(row.skipped)),
 			deleted: row.deleted,
+			waiting: names.parse(JSON.parse(row.waiting)),
 		},
 		cursor: row.cursor,
 	};
@@ -107,20 +111,153 @@ const filesIn = async (
 	};
 };
 
-// What a folder holds before it is added (`kb.folder.scan`): its files an
-// extractor reads, counted by extension, and the names of the others.
-export const scanFolder = async (
+// A file of a folder, or of a drive's folder, a sync reads: where it is,
+// its name, when its content last changed and what that content is now.
+type StoredFile = {
+	uri: string;
+	path: string;
+	name: string;
+	changedAt: number;
+	revision: string;
+	read(): Promise<Uint8Array>;
+};
+
+// What a sync does with a file once its original is stored.
+type Settle = { action: "move"; to: string } | { action: "trash" };
+
+// A folder or a drive's folder: its files an extractor reads and the names
+// of the others, and moving or trashing one while its content is still the
+// one read; false when it changed since.
+type FileStore = {
+	list(): Promise<{ files: StoredFile[]; unread: string[] }>;
+	settle(file: StoredFile, settle: Settle): Promise<boolean>;
+};
+
+// What files connectors do with a drive's folder, through core.
+export type DriveFiles = {
+	list(ref: string, subfolders: boolean): Promise<DriveFile[]>;
+	read(ref: string, path: string): Promise<Uint8Array>;
+	settle(
+		ref: string,
+		path: string,
+		revision: string,
+		settle: Settle,
+	): Promise<boolean>;
+};
+
+const localFolder = (
 	dir: string,
 	subfolders: boolean,
 	extensions: ReadonlySet<string>,
+): FileStore => ({
+	async list() {
+		const { files, unread } = await filesIn(dir, extensions, subfolders);
+		return {
+			files: await Promise.all(
+				files.map(async (path): Promise<StoredFile> => {
+					const { mtimeMs } = await stat(path);
+					return {
+						uri: path,
+						path,
+						name: basename(path),
+						changedAt: Math.floor(mtimeMs),
+						revision: String(mtimeMs),
+						read: () => readFile(path),
+					};
+				}),
+			),
+			unread,
+		};
+	},
+	async settle(file, settle) {
+		if (settle.action === "trash") {
+			throw new Error("A folder on this computer can't trash its files");
+		}
+		if (String((await stat(file.path)).mtimeMs) !== file.revision) {
+			return false;
+		}
+		const to = join(settle.to, file.name);
+		if (
+			await stat(to).then(
+				() => true,
+				() => false,
+			)
+		) {
+			throw new Error(`${to} is there already`);
+		}
+		await mkdir(settle.to, { recursive: true });
+		await rename(file.path, to);
+		return true;
+	},
+});
+
+const driveFolder = (
+	ref: string,
+	subfolders: boolean,
+	extensions: ReadonlySet<string>,
+	drive: DriveFiles,
+): FileStore => {
+	const { connector } = parseFolderRef(ref);
+	return {
+		async list() {
+			const found = await drive.list(ref, subfolders);
+			const readable = found.filter(
+				(file) => kindOf(file.name, extensions) !== undefined,
+			);
+			return {
+				files: readable.map((file) => ({
+					// Keyed by the drive's id, which stays when the file moves.
+					uri: `files:${connector}/${file.id}`,
+					path: file.path,
+					name: file.name,
+					changedAt: file.changedAt,
+					revision: file.revision,
+					read: () => drive.read(ref, file.path),
+				})),
+				unread: found
+					.filter((file) => !readable.includes(file))
+					.map((file) => file.name),
+			};
+		},
+		settle: (file, settle) =>
+			drive.settle(ref, file.path, file.revision, settle),
+	};
+};
+
+// Whether a file is inside a folder, such as the one files move to.
+const inside = (path: string, folder: string) =>
+	path.startsWith(folder.endsWith("/") ? folder : `${folder}/`);
+
+// The files changed in the last `unchangedFor` minutes, which wait.
+const waitingOf = (
+	files: readonly StoredFile[],
+	unchangedFor: number,
+	at: number,
+) =>
+	unchangedFor === 0
+		? []
+		: files.filter((file) => at - file.changedAt < unchangedFor * 60_000);
+
+// What a folder holds before it is added (`kb.folder.scan`): its files an
+// extractor reads, counted by extension, the names of the others and of
+// those changed too recently to be read yet.
+const scanned = async (
+	store: FileStore,
+	unchangedFor: number,
+	at: number,
 ): Promise<FolderScan> => {
-	const { files, unread } = await filesIn(dir, extensions, subfolders);
+	const { files, unread } = await store.list();
 	const counted: Record<string, number> = {};
-	for (const path of files) {
-		const extension = extname(path).toLowerCase();
+	for (const { name } of files) {
+		const extension = extname(name).toLowerCase();
 		counted[extension] = (counted[extension] ?? 0) + 1;
 	}
-	return { files: files.length, extensions: counted, skipped: unread };
+	return {
+		files: files.length,
+		extensions: counted,
+		skipped: unread,
+		waiting: waitingOf(files, unchangedFor, at).map((file) => file.name),
+	};
 };
 
 // How long a watched folder stays quiet before it syncs: saving a file is
@@ -129,6 +266,8 @@ const SETTLE_MS = 800;
 // How often a watched source that is not a folder is asked again, and at
 // most how long it waits after failures, each of which doubles the wait.
 export const POLL_MS = 15 * 60_000;
+// How long after a waiting file is ready its source syncs again.
+const WAKE_MARGIN_MS = 5_000;
 const MAX_POLL_MS = 4 * 60 * 60_000;
 
 // The kind of document an item of a source is.
@@ -168,9 +307,13 @@ type Found = {
 // files, any other source by asking again every 15 minutes. A sync looks
 // at a file or item again only when its modified time moved, and runs it
 // again only when its content hash changed. A Watch folder's documents go
-// when their files do; what went at any other source stays in the KB. What
-// the user deleted is not added again. An issue or change request source
-// reads what its filter keeps.
+// when their files do, but those whose files it moved or trashed; what
+// went at any other source stays in the KB. What the user deleted is not
+// added again. An issue or change request source reads what its filter
+// keeps. A folder or drive folder that moves or trashes its files after
+// ingest reads a file once it stayed unchanged for the filter's minutes,
+// skips one whose content it has already, and settles each once its
+// original is stored, only while the file is still what it read.
 export const createSources = ({
 	db,
 	blobs,
@@ -178,10 +321,13 @@ export const createSources = ({
 	queue,
 	remove,
 	fetch,
+	drive,
 	extensions,
 	now,
 	onChange,
 	onSynced,
+	onSettled,
+	hold,
 	onError,
 }: {
 	db: DatabaseSync;
@@ -198,11 +344,17 @@ export const createSources = ({
 		cursor: string | null,
 		filter: SourceFilter,
 	): Promise<SourcePage>;
+	drive: DriveFiles;
 	// The extensions plugins' extractors read.
 	extensions(): ReadonlySet<string>;
 	now: () => number;
 	onChange(): void;
 	onSynced(source: KbSource, queued: number): void;
+	// What a sync did with a file after ingest.
+	onSettled(source: KbSource, file: SettledFile): void;
+	// Keeps the source's batch open while it syncs, until the returned
+	// function is called.
+	hold(source: KbSource): () => void;
 	onError(source: KbSource, error: unknown): void;
 }) => {
 	const watchers = new Map<number, FSWatcher>();
@@ -211,6 +363,25 @@ export const createSources = ({
 			.prepare("SELECT 1 FROM source_deleted WHERE source = ? AND uri = ?")
 			.get(source, uri) !== undefined;
 	const timers = new Map<number, NodeJS.Timeout>();
+	// Syncs again when a watched source's first waiting file is ready.
+	const wakes = new Map<number, NodeJS.Timeout>();
+	const wakeFor = (source: KbSource, waiting: readonly StoredFile[]) => {
+		clearTimeout(wakes.get(source.id));
+		wakes.delete(source.id);
+		if (waiting.length === 0) return;
+		const ready =
+			Math.min(...waiting.map((file) => file.changedAt)) +
+			source.filter.unchangedFor * 60_000;
+		const wake = setTimeout(
+			() => {
+				wakes.delete(source.id);
+				sync(source.id).catch((error: unknown) => onError(source, error));
+			},
+			Math.max(ready - now(), 0) + WAKE_MARGIN_MS,
+		);
+		wake.unref();
+		wakes.set(source.id, wake);
+	};
 
 	const read = (id: number) => {
 		const row = db.prepare(`${SELECT_SOURCE} WHERE s.id = ?`).get(id);
@@ -219,11 +390,17 @@ export const createSources = ({
 	};
 	const get = (id: number) => read(id).source;
 
-	// Adds what is new, and runs again what changed; the number queued.
-	// What the source says of a document it has, its tags and details, is
-	// kept up to date even when its text did not change.
-	const keep = async (source: KbSource, found: Found): Promise<number> => {
-		if (isDeleted(source.id, found.uri)) return 0;
+	// Adds what is new, and runs again what changed: whether it queued it,
+	// and the document that has its content now, if any. What the source
+	// says of a document it has, its tags and details, is kept up to date
+	// even when its text did not change. A source that settles its files
+	// adds no second document of content it has: a note a sync tool put
+	// back after it moved is the same note.
+	const keep = async (
+		source: KbSource,
+		found: Found,
+	): Promise<{ queued: number; stored: number | null }> => {
+		if (isDeleted(source.id, found.uri)) return { queued: 0, stored: null };
 		const known = documents.bySource(source.id, found.uri);
 		if (known !== undefined) {
 			documents.setFromSource(known.id, found.tags, found.details);
@@ -233,78 +410,129 @@ export const createSources = ({
 			found.changedAt !== null &&
 			known.changedAt === found.changedAt
 		) {
-			return 0;
+			return { queued: 0, stored: known.id };
 		}
 		const bytes = await found.bytes();
 		const hash = blobs.put(bytes);
+		if (known === undefined && source.filter.afterIngest.action !== "keep") {
+			const same = documents.withContent(source.id, hash);
+			if (same !== undefined) return { queued: 0, stored: same };
+		}
 		if (known === undefined) {
-			queue(
-				documents.add({
-					space: source.space,
-					source: source.id,
-					title: found.title,
-					titleBy: found.titleBy,
-					kind: found.kind,
-					sourceUri: found.uri,
-					fileName: found.fileName,
-					hash,
-					bytes: bytes.length,
-					changedAt: found.changedAt,
-					date: found.date,
-					author: found.author,
-					tags: found.tags,
-					details: found.details,
-				}),
-				source,
-			);
-			return 1;
+			const id = documents.add({
+				space: source.space,
+				source: source.id,
+				title: found.title,
+				titleBy: found.titleBy,
+				kind: found.kind,
+				sourceUri: found.uri,
+				fileName: found.fileName,
+				hash,
+				bytes: bytes.length,
+				changedAt: found.changedAt,
+				date: found.date,
+				author: found.author,
+				tags: found.tags,
+				details: found.details,
+			});
+			queue(id, source);
+			return { queued: 1, stored: id };
 		}
 		documents.replaceContent(known.id, hash, bytes.length, found.changedAt);
 		documents.retitle(known.id, found.title);
-		if (known.hash === hash) return 0;
+		if (known.hash === hash) return { queued: 0, stored: known.id };
 		if (!documents.hashUsed(known.hash)) blobs.remove(known.hash);
 		queue(known.id, source);
-		return 1;
+		return { queued: 1, stored: known.id };
 	};
 
-	// A Watch folder's documents whose files went go too.
-	const syncFolder = async (source: KbSource): Promise<number> => {
-		let queued = 0;
-		const { files, unread } = await filesIn(
-			source.ref,
-			extensions(),
-			source.filter.subfolders,
-		);
-		db.prepare("UPDATE sources SET skipped = ? WHERE id = ?").run(
-			JSON.stringify(unread),
+	const storeOf = (source: SourceTarget, filter: SourceFilter): FileStore =>
+		source.kind === "folder"
+			? localFolder(source.ref, filter.subfolders, extensions())
+			: driveFolder(source.ref, filter.subfolders, extensions(), drive);
+
+	// Moves or trashes a file whose original is stored, and says so on the
+	// sync's batch.
+	const settle = async (
+		source: KbSource,
+		store: FileStore,
+		file: StoredFile,
+		document: number,
+		how: Settle,
+	) => {
+		const report = (outcome: SettledFile["outcome"], text: string) =>
+			onSettled(source, { name: file.name, outcome, text });
+		try {
+			if (!(await store.settle(file, how))) {
+				report("changed", "Changed: read again next sync");
+				return;
+			}
+		} catch (error) {
+			report("failed", error instanceof Error ? error.message : String(error));
+			return;
+		}
+		documents.setSettled(document, {
+			action: how.action === "move" ? "moved" : "trashed",
+			to: how.action === "move" ? how.to : null,
+			at: now(),
+		});
+		if (how.action === "move") report("moved", `Moved to ${how.to}`);
+		else report("trashed", "Moved to the trash");
+	};
+
+	// A Watch folder's documents whose files went go too. Files that wait
+	// to stay unchanged are kept by name, and a watched source syncs again
+	// when the first is ready.
+	const syncFiles = async (source: KbSource): Promise<number> => {
+		const store = storeOf(source, source.filter);
+		const how = source.filter.afterIngest;
+		const listed = await store.list();
+		const files =
+			how.action === "move"
+				? listed.files.filter((file) => !inside(file.path, how.to))
+				: listed.files;
+		const at = now();
+		const waiting =
+			how.action === "keep"
+				? []
+				: waitingOf(files, source.filter.unchangedFor, at);
+		db.prepare("UPDATE sources SET skipped = ?, waiting = ? WHERE id = ?").run(
+			JSON.stringify(listed.unread),
+			JSON.stringify(waiting.map((file) => file.name)),
 			source.id,
 		);
 		if (source.mode === "watch") {
-			const there = new Set(files);
+			const there = new Set(files.map((file) => file.uri));
 			remove(
 				documents
 					.ofSource(source.id)
 					.filter(({ uri }) => !there.has(uri))
 					.map(({ id }) => id),
 			);
+			wakeFor(source, waiting);
 		}
-		for (const path of files) {
-			const kind = kindOf(path, extensions());
+		let queued = 0;
+		for (const file of files) {
+			if (waiting.includes(file)) continue;
+			const kind = kindOf(file.name, extensions());
 			if (kind === undefined) continue;
-			const { mtimeMs } = await stat(path);
-			queued += await keep(source, {
-				uri: path,
-				fileName: basename(path),
-				title: basename(path),
+			const kept = await keep(source, {
+				uri: file.uri,
+				fileName: file.name,
+				title: file.name,
 				titleBy: "name",
 				kind,
-				changedAt: Math.floor(mtimeMs),
-				bytes: () => readFile(path),
+				changedAt: file.changedAt,
+				bytes: file.read,
 				date: null,
 				author: null,
 				tags: [],
 				details: [],
 			});
+			queued += kept.queued;
+			if (how.action !== "keep" && kept.stored !== null) {
+				await settle(source, store, file, kept.stored, how);
+			}
 		}
 		return queued;
 	};
@@ -327,7 +555,7 @@ export const createSources = ({
 				const kind = itemKind(source, item, extensions());
 				if (kind === undefined) continue;
 				const { content } = item;
-				queued += await keep(source, {
+				const kept = await keep(source, {
 					uri: item.url ?? `${addressOf(source)}/${item.key}`,
 					fileName: content.type === "file" ? content.name : null,
 					title: item.title,
@@ -343,6 +571,7 @@ export const createSources = ({
 					tags: item.tags,
 					details: item.details,
 				});
+				queued += kept.queued;
 			}
 			// A page that leaves the cursor where it was ends the sync too, so
 			// a source cannot keep it asking for the same page.
@@ -358,10 +587,11 @@ export const createSources = ({
 
 	const sync = async (id: number): Promise<number> => {
 		const { source, cursor } = read(id);
+		const release = hold(source);
 		try {
 			const queued =
-				source.kind === "folder"
-					? await syncFolder(source)
+				source.kind === "folder" || source.kind === "files"
+					? await syncFiles(source)
 					: await syncItems(source, cursor);
 			db.prepare(
 				"UPDATE sources SET synced_at = ?, error = NULL WHERE id = ?",
@@ -374,6 +604,8 @@ export const createSources = ({
 			db.prepare("UPDATE sources SET error = ? WHERE id = ?").run(message, id);
 			onChange();
 			throw error;
+		} finally {
+			release();
 		}
 	};
 
@@ -419,6 +651,16 @@ export const createSources = ({
 		watchers.delete(id);
 		clearTimeout(timers.get(id));
 		timers.delete(id);
+		clearTimeout(wakes.get(id));
+		wakes.delete(id);
+	};
+
+	// A folder on this computer moves its files after ingest but can't
+	// trash them.
+	const check = (kind: SourceTarget["kind"], filter: SourceFilter) => {
+		if (kind === "folder" && filter.afterIngest.action === "trash") {
+			throw new Error("A folder on this computer can't trash its files");
+		}
 	};
 
 	const list = (): KbSource[] =>
@@ -430,6 +672,12 @@ export const createSources = ({
 	return {
 		list,
 		sync,
+		scan: (target: SourceTarget, subfolders: boolean, unchangedFor: number) =>
+			scanned(
+				storeOf(target, sourceFilter.parse({ subfolders })),
+				unchangedFor,
+				now(),
+			),
 		add(
 			target: SourceTarget,
 			name: string,
@@ -437,6 +685,7 @@ export const createSources = ({
 			mode: KbSource["mode"],
 			filter: SourceFilter,
 		): KbSource {
+			check(target.kind, filter);
 			const row = db
 				.prepare(
 					"INSERT INTO sources (kind, path, name, space, mode, filter) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
@@ -457,6 +706,7 @@ export const createSources = ({
 		// its start.
 		update(id: number, filter: SourceFilter, ref?: string) {
 			const source = get(id);
+			check(source.kind, filter);
 			const path =
 				ref === undefined ? undefined : addressOf({ kind: source.kind, ref });
 			db.prepare(
@@ -493,7 +743,11 @@ export const createSources = ({
 			}
 		},
 		close() {
-			for (const id of new Set([...watchers.keys(), ...timers.keys()])) {
+			for (const id of new Set([
+				...watchers.keys(),
+				...timers.keys(),
+				...wakes.keys(),
+			])) {
 				stopWatching(id);
 			}
 		},

@@ -1,0 +1,22 @@
+{
+	"id": "proton-drive",
+	"version": "0.1.0",
+	"main": "dist/main.js",
+	"contributes": {
+		"connectors": [
+			{
+				"id": "proton-drive",
+				"title": "Proton Drive",
+				"description": "Proton Drive folders via the proton-drive CLI, for knowledge sources.",
+				"icon": "icon.svg",
+				"install": "https://proton.me/download/drive/cli/index.html",
+				"categories": ["files"],
+				"auth": {
+					"kind": "terminal",
+					"login": "proton-drive auth login",
+					"logout": "proton-drive auth logout"
+				}
+			}
+		]
+	}
+}

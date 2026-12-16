@@ -5,11 +5,15 @@ import {
 	byteSize,
 	defaultName,
 	defaultOptions,
+	driveFolderItems,
 	engineOptions,
 	expiryDays,
 	expiryValue,
 	factFields,
 	factFromFields,
+	folderName,
+	folderSubmitText,
+	formattedMarkdown,
 	homePath,
 	knowledgeLink,
 	languageName,
@@ -27,6 +31,9 @@ import {
 	shortDate,
 	shortTime,
 	shown,
+	sourceCell,
+	sourceLabel,
+	sourceReads,
 	spacePlace,
 	stageStep,
 	startFilter,
@@ -444,5 +451,116 @@ describe("accessLabel", () => {
 				reader("client", ""),
 			]),
 		).toBe("yaa, notes-api agents, Helper bot, other apps");
+	});
+});
+
+describe("folder sources", () => {
+	const scan = {
+		files: 5,
+		extensions: { ".md": 5 },
+		skipped: [],
+		waiting: ["2026-12-15.md"],
+	};
+	const filter = startFilter("folder");
+	const drive = {
+		kind: "files" as const,
+		ref: "proton-drive:/my-files/inbox/memory",
+		name: "/my-files/inbox/memory",
+		mode: "watch" as const,
+		filter: {
+			...filter,
+			afterIngest: {
+				action: "move" as const,
+				to: "/my-files/inbox/memory-done",
+			},
+		},
+	};
+
+	it("names a drive's folder by its path, its connector by its title, and what happens after ingest", () => {
+		expect(folderName(drive)).toBe("memory");
+		expect(folderName({ kind: "folder", ref: "/home/me/notes/" })).toBe(
+			"notes",
+		);
+		expect(sourceLabel(drive)).toBe("/my-files/inbox/memory");
+		expect(
+			sourceReads(drive, [{ id: "proton-drive", title: "Proton Drive" }]),
+		).toBe("Proton Drive · sync · moves to /my-files/inbox/memory-done");
+		expect(
+			sourceReads(
+				{
+					...drive,
+					kind: "folder",
+					ref: "/tmp/in",
+					filter: { ...filter, afterIngest: { action: "trash" } },
+				},
+				[],
+			),
+		).toBe("Folder · sync · trashes after ingest");
+		expect(sourceCell({ sourceUri: "files:proton-drive/a~b" }, drive)).toBe(
+			"memory",
+		);
+	});
+
+	it("says what the folder sheet adds and moves, the files that wait left out, and asks again before trashing", () => {
+		const text = (
+			after: "keep" | "move" | "trash",
+			armed = false,
+			editing = false,
+		) => folderSubmitText({ scan, after, armed, editing });
+		expect(text("keep")).toBe("Add 5 files");
+		expect(text("move")).toBe("Add and move 4 files");
+		expect(text("trash")).toBe("Add and trash 4 files");
+		expect(text("trash", true)).toBe("Press again to trash 4 files");
+		expect(text("move", false, true)).toBe("Save");
+		const waiting = { ...scan, files: 1, waiting: ["a.md"] };
+		expect(
+			folderSubmitText({
+				scan: waiting,
+				after: "trash",
+				armed: false,
+				editing: false,
+			}),
+		).toBe("Add folder");
+		expect(
+			folderSubmitText({
+				scan: waiting,
+				after: "trash",
+				armed: true,
+				editing: false,
+			}),
+		).toBe("Press again to add");
+		expect(
+			folderSubmitText({
+				scan: undefined,
+				after: "keep",
+				armed: false,
+				editing: false,
+			}),
+		).toBe("Add files");
+	});
+
+	it("lists drive folders that start with what was typed first", () => {
+		const folders = [
+			"/my-files",
+			"/my-files/inbox",
+			"/my-files/inbox/memory",
+			"/my-files/notes/inbox",
+		];
+		expect(driveFolderItems(folders, "/my-files/inbox/")).toEqual([
+			"/my-files/inbox/memory",
+		]);
+		expect(driveFolderItems(folders, "INBOX")).toEqual([
+			"/my-files/inbox",
+			"/my-files/inbox/memory",
+			"/my-files/notes/inbox",
+		]);
+	});
+
+	it("shows a note without its front matter, its wikilinks as text", () => {
+		expect(
+			formattedMarkdown(
+				"---\nplace: Utrecht\n---\nLunch with [[Anna Smit|Anna]] at [[Café]]",
+			),
+		).toBe("Lunch with Anna at Café");
 	});
 });

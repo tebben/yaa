@@ -62,11 +62,13 @@ export const createPalette = ({ commands, keysFor, run }: PaletteOptions) => {
 
 	const hide = () => {
 		if (source === undefined) return;
-		source.preview?.end();
+		const closed = source;
+		closed.preview?.end();
 		source = undefined;
 		reset();
 		returnFocus?.focus();
 		returnFocus = undefined;
+		closed.closed?.();
 	};
 
 	// Replaces the typed text, which selects the first match.

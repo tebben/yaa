@@ -1,3 +1,4 @@
+import { toBase64 } from "@yaa/contracts/base64";
 import type { JiraProtocol } from "@yaa/contracts/jira";
 import type { Handlers } from "@yaa/contracts/server";
 import {
@@ -71,10 +72,7 @@ const projectSchema = z.object({
 });
 
 const basicAuth = (email: string, token: string): string => {
-	const bytes = new TextEncoder().encode(`${email}:${token}`);
-	let binary = "";
-	for (const byte of bytes) binary += String.fromCharCode(byte);
-	return `Basic ${btoa(binary)}`;
+	return `Basic ${toBase64(new TextEncoder().encode(`${email}:${token}`))}`;
 };
 
 export const createJiraClient = ({

@@ -64,7 +64,8 @@ const total = $derived(
 							size="small"
 							onclick={async () => {
 								const path = await knowledge.pickFolder();
-								if (path !== null) void knowledge.moveFolder(source, path);
+								if (path !== null)
+									void knowledge.updateSource(source.id, source.filter, path);
 							}}
 							>Choose folder…</Button
 						>

@@ -1,6 +1,7 @@
 <script lang="ts">
 import {
 	ClipboardPaste,
+	Cloud,
 	FileUp,
 	FolderSync,
 	GitPullRequest,
@@ -11,8 +12,9 @@ import { Kbd } from "@yaa/ui";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import type { SectionKeys } from "./section-keys.svelte.ts";
 
-// A space with nothing in it: the ways to add to it. Files dropped on it
-// upload; text pasted becomes a document, a pasted link its web page.
+// A space with nothing in it: the ways to add to it, last a folder of each
+// files connector. Files dropped on it upload; text pasted becomes a
+// document, a pasted link its web page.
 let {
 	knowledge,
 	keys,
@@ -58,7 +60,8 @@ const paste = (event: ClipboardEvent) => {
 			<button
 				type="button"
 				class="way"
-				onclick={() => (keys.sheet = { kind: "folder" })}
+				onclick={() =>
+					(keys.sheet = { kind: "folder", of: { kind: "folder" } })}
 			>
 				<span class="head"><FolderSync size={14} />Add folder</span>
 				<span class="note">Sync or one-time import</span>
@@ -73,6 +76,16 @@ const paste = (event: ClipboardEvent) => {
 				>
 				<span class="note">GitHub, GitLab, Jira</span>
 			</button>
+			{#each knowledge.drives as drive (drive.id)}
+				<button
+					type="button"
+					class="way"
+					onclick={() => keys.addDriveFolder(drive)}
+				>
+					<span class="head"><Cloud size={14} />{drive.title} folder</span>
+					<span class="note">Sync, then move or trash</span>
+				</button>
+			{/each}
 		</div>
 		<p class="paste">
 			<ClipboardPaste size={12} />Paste text or a link with

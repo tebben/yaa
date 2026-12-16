@@ -1,5 +1,6 @@
-import type { Block } from "@yaa/contracts/kb";
+import { type Block, plainWikilinks } from "@yaa/contracts/kb";
 import { block, type Extracted } from "./extracted.ts";
+import { inlineTags, splitFrontMatter } from "./front-matter.ts";
 
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const FENCE = /^\s*(```|~~~)/;
@@ -7,18 +8,15 @@ const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s+/;
 const TABLE_ROW = /^\s*\|/;
 // A table's line under its header row, such as `|---|:--:|`.
 const TABLE_RULE = /^\s*\|?[\s:|-]+\|?\s*$/;
-const FRONT_TITLE = /^title:\s*["']?(.*?)["']?\s*$/m;
 
 // Markdown by its lines: ATX headings, fenced code, tables, lists and
-// paragraphs. Front matter is left out, its title kept.
+// paragraphs. Front matter is left out of the text: its title, tags, date
+// and other keys become the document's. Inline tags join the tags, and
+// wikilinks read as their text.
 export const extractMarkdown = (source: string): Extracted => {
-	let text = source.replace(/\r\n?/g, "\n");
-	let title: string | null = null;
-	const front = /^---\n([\s\S]*?)\n---\n/.exec(text);
-	if (front !== null) {
-		title = FRONT_TITLE.exec(front[1] ?? "")?.[1] ?? null;
-		text = text.slice(front[0].length);
-	}
+	const { front, body } = splitFrontMatter(source.replace(/\r\n?/g, "\n"));
+	const text = plainWikilinks(body);
+	let title = front?.title ?? null;
 	const blocks: Block[] = [];
 	let run: { type: Block["type"]; lines: string[] } | undefined;
 	const flush = () => {
@@ -72,8 +70,10 @@ export const extractMarkdown = (source: string): Extracted => {
 		title,
 		pages: null,
 		author: null,
-		date: null,
+		date: front?.date ?? null,
 		scanned: [],
+		tags: [...new Set([...(front?.tags ?? []), ...inlineTags(text)])],
+		properties: front?.properties ?? [],
 	};
 };
 

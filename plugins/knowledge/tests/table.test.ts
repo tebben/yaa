@@ -59,6 +59,7 @@ describe("table", () => {
 					".html": 1,
 				},
 				skipped: [],
+				waiting: [],
 			}),
 		).toBe("29 PDF, 12 Markdown, 2 images, 2 YAML, 1 web page");
 	});

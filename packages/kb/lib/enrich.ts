@@ -224,8 +224,9 @@ const firstSentence = (text: string): string => {
 		: `${flat.slice(0, MAX_SUMMARY - 1).trimEnd()}…`;
 };
 
-// Rules first: a title from the first heading or a short first line, a
-// summary from the first paragraph's first sentence, the date from the
+// Rules first: a title from the first heading, else a Markdown note's
+// name (as note apps such as Obsidian title notes), else a short first
+// line, a summary from the first paragraph's first sentence, the date from the
 // file's name or the top of the text, and the language. They give no tags:
 // words in titles and summaries tagged too much, as documents of one source
 // share them. The store keeps a title the user set and a date the document
@@ -241,8 +242,10 @@ export const enrich = ({
 	const first = blocks[0];
 	const firstLine = first?.text.split("\n")[0]?.trim() ?? "";
 	const heading = blocks.find((block) => block.type === "heading")?.text;
+	const note = /^(.+)\.(md|markdown)$/i.exec(fileName)?.[1];
 	const title =
 		heading ??
+		note ??
 		(first?.type === "paragraph" && firstLine.length <= MAX_TITLE
 			? firstLine.replace(/[.:]$/, "")
 			: "");

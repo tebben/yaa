@@ -27,6 +27,7 @@ import { createServer } from "@yaa/contracts/server";
 import type { ModelChoice } from "@yaa/contracts/settings";
 import type * as z from "zod";
 import { createChildSupervisor } from "../child-supervisor.ts";
+import type { KbSources } from "./kb-sources.ts";
 
 type SpaceSpec = z.infer<typeof spaceSpec>;
 
@@ -127,6 +128,8 @@ export type KnowledgeOptions = {
 		cursor: string | null,
 		filter: SourceFilter,
 	): Promise<SourcePage>;
+	// A drive folder's files, through its files connector.
+	files: Pick<KbSources["files"], "list" | "read" | "settle">;
 	onChange(change: KbChange): void;
 	onIngested(event: {
 		document: number;
@@ -177,6 +180,7 @@ export const createKnowledge = ({
 	extract,
 	ocr,
 	fetch,
+	files,
 	onChange,
 	onIngested,
 	onSynced,
@@ -222,6 +226,9 @@ export const createKnowledge = ({
 			},
 			"kb.source.fetch": ({ target, cursor, filter }) =>
 				fetch(target, cursor, filter),
+			"kb.files.list": ({ ref, subfolders }) => files.list(ref, subfolders),
+			"kb.files.read": ({ ref, path }) => files.read(ref, path),
+			"kb.files.settle": (params) => files.settle(params),
 		},
 		{
 			onError: (error) =>

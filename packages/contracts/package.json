@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		"./protocol": "./protocol.ts",
+		"./base64": "./base64.ts",
 		"./client": "./client.ts",
 		"./server": "./server.ts",
 		"./core-protocol": "./core-protocol.ts",
@@ -73,6 +74,7 @@
 		"./kb": "./kb.ts",
 		"./kb-protocol": "./kb-protocol.ts",
 		"./messages": "./messages.ts",
+		"./files": "./files.ts",
 		"./bots": "./bots.ts",
 		"./service-port": "./service-port.ts",
 		"./doctor": "./doctor.ts",

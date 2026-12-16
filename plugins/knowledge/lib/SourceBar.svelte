@@ -1,17 +1,22 @@
 <script lang="ts">
-import { ListFilter, RefreshCw } from "@lucide/svelte";
+import { Clock, ListFilter, RefreshCw } from "@lucide/svelte";
 import type { KbSource } from "@yaa/contracts/kb";
 import { ago } from "@yaa/ui";
 import { sourceLabel, sourceReads } from "../format.ts";
 import FollowSheet from "./FollowSheet.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
 import StopFollowing from "./StopFollowing.svelte";
+import type { SectionKeys } from "./section-keys.svelte.ts";
 import { sourceIcon } from "./source-icon.ts";
 
 // The source the table shows: what it reads, when it last synced, what the
-// user deleted of it, which a press adds again, and what changes it.
-let { knowledge, source }: { knowledge: Knowledge; source: KbSource } =
-	$props();
+// user deleted of it, which a press adds again, the files that wait to stay
+// unchanged, and what changes it: a filter, or a folder's sheet.
+let {
+	knowledge,
+	keys,
+	source,
+}: { knowledge: Knowledge; keys: SectionKeys; source: KbSource } = $props();
 
 let editing = $state(false);
 let stopping = $state(false);
@@ -19,6 +24,7 @@ const Icon = $derived(sourceIcon(source));
 const filtered = $derived(
 	source.kind === "issues" || source.kind === "requests",
 );
+const folder = $derived(source.kind === "folder" || source.kind === "files");
 </script>
 
 <div class="bar">
@@ -35,7 +41,7 @@ const filtered = $derived(
 		{#if source.error !== null}
 			<span class="error">{source.error}</span> ·
 		{/if}
-		{sourceReads(source)}
+		{sourceReads(source, knowledge.drives)}
 		{#if source.deleted > 0}
 			·
 			<button
@@ -48,6 +54,12 @@ const filtered = $derived(
 			</button>
 		{/if}
 	</div>
+	{#if source.waiting.length > 0}
+		<div class="waiting">
+			<Clock size={12} />{source.waiting.length} waiting:
+			{source.waiting.join(", ")}
+		</div>
+	{/if}
 	<div class="actions">
 		{#if filtered}
 			<button type="button" class="small" onclick={() => (editing = true)}>
@@ -61,6 +73,16 @@ const filtered = $derived(
 		>
 			<RefreshCw size={12} />Sync now
 		</button>
+		{#if folder}
+			<button
+				type="button"
+				class="small"
+				onclick={() =>
+					(keys.sheet = { kind: "folder", of: { kind: "edit", source } })}
+			>
+				Edit
+			</button>
+		{/if}
 		<button type="button" class="small" onclick={() => (stopping = true)}>
 			Stop following
 		</button>
@@ -111,6 +133,15 @@ const filtered = $derived(
 }
 .reads {
 	margin: var(--spacing-0_5) 0 var(--spacing-2)
+		calc(var(--spacing-4) + var(--spacing-1_5));
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
+}
+.waiting {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-1_5);
+	margin: calc(var(--spacing-2) * -1) 0 var(--spacing-2)
 		calc(var(--spacing-4) + var(--spacing-1_5));
 	color: var(--color-text-muted);
 	font-size: var(--text-xs);

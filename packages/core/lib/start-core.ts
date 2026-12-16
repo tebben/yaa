@@ -614,6 +614,11 @@ export const startCore = ({
 			plugins.kbExtract(extractor, name, base64),
 		ocr: (engine, png) => plugins.kbOcr(engine, png),
 		fetch: (target, cursor, filter) => kbSources.fetch(target, cursor, filter),
+		files: {
+			list: (ref, subfolders) => kbSources.files.list(ref, subfolders),
+			read: (ref, path) => kbSources.files.read(ref, path),
+			settle: (params) => kbSources.files.settle(params),
+		},
 		// Sent only once a client asked for the KB, when `server` exists.
 		onChange: (change) => server.emit("kb.changed", change),
 		onIngested: (event) => {

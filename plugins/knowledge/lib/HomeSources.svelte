@@ -27,7 +27,7 @@ const uploads = $derived(
 
 <HomeGroup title="Sources">
 	{#snippet action()}
-		<AddSourceMenu {keys} look="link" />
+		<AddSourceMenu {knowledge} {keys} look="link" />
 	{/snippet}
 	{#each sources as source (source.id)}
 		<HomeRow
@@ -36,8 +36,8 @@ const uploads = $derived(
 				? "var(--color-tone-green)"
 				: undefined}
 			title={sourceLabel(source)}
-			mono={source.kind === "folder"}
-			meta={sourceReads(source)}
+			mono={source.kind === "folder" || source.kind === "files"}
+			meta={sourceReads(source, knowledge.drives)}
 			onopen={() =>
 				knowledge.openSpace(space.id, { kind: "source", source: source.id })}
 		>

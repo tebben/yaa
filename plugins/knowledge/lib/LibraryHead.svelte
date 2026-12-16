@@ -55,7 +55,7 @@ let fieldWidth = $state(0);
 	</label>
 	{#if space !== undefined}
 		<UploadButton {knowledge} {keys} {space} />
-		<AddSourceMenu {keys} />
+		<AddSourceMenu {knowledge} {keys} />
 	{/if}
 </div>
 

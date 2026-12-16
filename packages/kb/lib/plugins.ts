@@ -36,7 +36,12 @@ export const extractWithPlugin = async (
 	if (extractor === undefined) {
 		throw new Error(`No plugin reads ${extension} files now`);
 	}
-	return { ...(await plugins.extract(extractor.id, name, bytes)), scanned: [] };
+	return {
+		...(await plugins.extract(extractor.id, name, bytes)),
+		scanned: [],
+		tags: [],
+		properties: [],
+	};
 };
 
 export const pluginReader = (

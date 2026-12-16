@@ -315,7 +315,7 @@ export const createPlugins = ({
 								// none.
 								if (openWorktree() === id && overlays.openId() === undefined) {
 									pick(source);
-								}
+								} else source.closed?.();
 							},
 							frame,
 							providers,
@@ -385,7 +385,7 @@ export const createPlugins = ({
 									overlays.openId() === undefined
 								) {
 									pick(source);
-								}
+								} else source.closed?.();
 							},
 							frame,
 							kind,
@@ -578,6 +578,7 @@ export const createPlugins = ({
 						contextMenu,
 						runCommand,
 						openLink,
+						openSettings,
 						lists,
 						pick: (source) => {
 							if (
@@ -585,7 +586,7 @@ export const createPlugins = ({
 								overlays.openId() === undefined
 							) {
 								pick(source);
-							}
+							} else source.closed?.();
 						},
 						projects,
 						plugin: manifest.id,
