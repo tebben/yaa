@@ -1,4 +1,7 @@
-import type { QuestionField } from "@yaa/contracts/agent-events";
+import type {
+	QuestionAnswer,
+	QuestionField,
+} from "@yaa/contracts/agent-events";
 import * as z from "zod";
 
 // The parts of an ACP form elicitation's JSON Schema the app can ask for:
@@ -90,23 +93,52 @@ const field = (
 	}
 };
 
-// The suffix of the text field Claude Code's adapter sends after each choice,
-// where the user can answer in words: `question_0` and `question_0_custom`.
-const OTHER_SUFFIX = "_custom";
+// The suffixes of the text field an agent sends after a choice, where the
+// user can answer in words: Claude Code's adapter sends `question_0` and
+// `question_0_custom`, Antigravity `q1` and `q1_other`.
+const OTHER_SUFFIXES = ["_custom", "_other"];
 
-// A choice and the text field that follows it as its "other" become one
-// field, so the user sees one question, not two.
-const withOthers = (fields: QuestionField[]): QuestionField[] => {
+type Values = Extract<QuestionAnswer, { action: "accept" }>["values"];
+
+// Words under a name of core's own, and the choice they go back into.
+type OwnOther = { choice: string; multiple: boolean };
+
+// A name for the words of a choice the agent sends no text field for, which
+// no field of the question has.
+const freeName = (choice: string, taken: ReadonlySet<string>): string => {
+	let name = `${choice}_other`;
+	while (taken.has(name)) name = `${name}_`;
+	return name;
+};
+
+// Every choice can be answered in words, as one field with an "other" row:
+// a choice and the text field the agent sends after it become one field, so
+// the user sees one question, not two. A choice the agent sends no such
+// field for gets one of core's own, whose words go back as a value of the
+// choice, which agents take though their schema lists the values (checked
+// with Copilot CLI, docs/decisions/0064-chat-questions.md).
+const withOthers = (
+	fields: QuestionField[],
+): { fields: QuestionField[]; own: Map<string, OwnOther> } => {
 	const others = new Map<string, QuestionField>();
 	for (const field of fields) {
-		if (field.kind === "text" && field.name.endsWith(OTHER_SUFFIX)) {
-			others.set(field.name.slice(0, -OTHER_SUFFIX.length), field);
+		const suffix = OTHER_SUFFIXES.find((end) => field.name.endsWith(end));
+		if (field.kind === "text" && suffix !== undefined) {
+			others.set(field.name.slice(0, -suffix.length), field);
 		}
 	}
+	const taken = new Set(fields.map(({ name }) => name));
 	const merged = new Set<QuestionField>();
+	const own = new Map<string, OwnOther>();
 	const result = fields.map((field) => {
+		if (field.kind !== "choice") return field;
 		const other = others.get(field.name);
-		if (field.kind !== "choice" || other === undefined) return field;
+		if (other === undefined) {
+			const name = freeName(field.name, taken);
+			taken.add(name);
+			own.set(name, { choice: field.name, multiple: field.multiple });
+			return { ...field, other: { name } };
+		}
 		merged.add(other);
 		return {
 			...field,
@@ -116,26 +148,53 @@ const withOthers = (fields: QuestionField[]): QuestionField[] => {
 			},
 		};
 	});
-	return result.filter((field) => !merged.has(field));
+	return { fields: result.filter((field) => !merged.has(field)), own };
 };
 
 export type NormalizedQuestion = {
 	fields: QuestionField[];
 	// Names of the properties the app cannot show, so it cannot answer them.
 	unsupported: string[];
+	// The answer as the agent asked for it: words under a name of core's own
+	// go into their choice, in place of the pick or beside the picks.
+	content(values: Values): Values;
 };
+
+const contentFor =
+	(own: ReadonlyMap<string, OwnOther>) =>
+	(values: Values): Values => {
+		const content = Object.fromEntries(
+			Object.entries(values).filter(([name]) => !own.has(name)),
+		);
+		for (const [name, { choice, multiple }] of own) {
+			const words = values[name];
+			if (typeof words !== "string" || words === "") continue;
+			const picked = content[choice];
+			content[choice] = multiple
+				? [...(Array.isArray(picked) ? picked : []), words]
+				: words;
+		}
+		return content;
+	};
 
 export const normalizeQuestion = (schema: unknown): NormalizedQuestion => {
 	const form = formSchema.safeParse(schema);
-	if (!form.success) return { fields: [], unsupported: ["(schema)"] };
+	if (!form.success) {
+		return {
+			fields: [],
+			unsupported: ["(schema)"],
+			content: (values) => values,
+		};
+	}
 	const required = new Set(form.data.required ?? []);
-	const fields: QuestionField[] = [];
+	const parsedFields: QuestionField[] = [];
 	const unsupported: string[] = [];
 	for (const [name, raw] of Object.entries(form.data.properties ?? {})) {
 		const parsed = property.safeParse(raw);
 		if (parsed.success)
-			fields.push(field(name, parsed.data, required.has(name)));
+			parsedFields.push(field(name, parsed.data, required.has(name)));
 		else unsupported.push(name);
 	}
-	return { fields: withOthers(fields), unsupported };
+	const { fields, own } = withOthers(parsedFields);
+	return { fields, unsupported, content: contentFor(own) };
 };
