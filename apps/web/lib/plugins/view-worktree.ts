@@ -172,6 +172,8 @@ export const createViewWorktrees = ({ client, onRestart }: CoreConnection) => {
 				async remove(path) {
 					await client.request("files.remove", { worktree, path });
 				},
+				paste: async (path) =>
+					(await client.request("files.paste", { worktree, path })).paths,
 				async reveal(path) {
 					await client.request("files.reveal", { worktree, path });
 				},

@@ -159,6 +159,8 @@ export type CoreOptions = {
 	reveal(path: string, open: boolean): void;
 	// Puts text on the system's clipboard through main.
 	copy(text: string): void;
+	// The paths of the files another app put on the clipboard, through main.
+	copiedFiles(): Promise<string[]>;
 	// Shows a notification through main, replacing the worktree's last and
 	// flashing the window if asked, and sets the app's badge.
 	notify(notification: Notification, flash: boolean): void;
@@ -214,6 +216,7 @@ export const startCore = ({
 	pick,
 	reveal,
 	copy,
+	copiedFiles,
 	notify,
 	badge,
 	keyring,
@@ -1384,6 +1387,7 @@ export const startCore = ({
 			files,
 			watches,
 			reveal,
+			copiedFiles,
 			remote: (root) => machines.hostAt(root) !== undefined,
 			search,
 			store: createPluginStore(db),

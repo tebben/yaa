@@ -22,6 +22,7 @@ import {
 } from "electron";
 import { getLoadablePath } from "sqlite-vec";
 import { BACKGROUND_FLAG, loginProgram } from "./autostart.ts";
+import { COPIED_FILE_FORMATS, copiedFilePaths } from "./copied-files.ts";
 import { setAppMenu } from "./lib/app-menu.ts";
 import { registerSchemes, serveAppScheme } from "./lib/app-protocol.ts";
 import { serveArtifactScheme } from "./lib/artifact-protocol.ts";
@@ -234,6 +235,17 @@ function start() {
 			else shell.showItemInFolder(path);
 		},
 		onCopy: (text) => clipboard.writeText(text),
+		onCopiedFiles: async () => {
+			for (const item of await clipboard.read()) {
+				const format = COPIED_FILE_FORMATS.find((type) =>
+					item.types.includes(type),
+				);
+				if (format === undefined) continue;
+				const data = await item.getType(format);
+				if ("text" in data) return copiedFilePaths(await data.text());
+			}
+			return [];
+		},
 		onNotify: notifications.show,
 		onBadge: notifications.badge,
 		onSecretDecrypt: keyring.decrypt,

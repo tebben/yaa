@@ -236,6 +236,11 @@ export type ViewFiles = {
 	rename(from: string, to: string): Promise<void>;
 	// Removes a file, or a folder with everything in it.
 	remove(path: string): Promise<void>;
+	// Copies the files and folders another app put on the system's clipboard
+	// into the folder at `path`, each with ` copy` added to a name taken
+	// there. Resolves with the paths they got; refused on an SSH host and
+	// when no files are copied.
+	paste(path: string): Promise<string[]>;
 	// Shows a file or folder in the system's file manager; the empty path
 	// opens the checkout's folder.
 	reveal(path: string): Promise<void>;

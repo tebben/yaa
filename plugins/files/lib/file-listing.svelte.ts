@@ -108,6 +108,13 @@ export const createFileListing = ({ git, files, storage }: PanelContext) => {
 			await files.remove(path);
 			await refresh();
 		},
+		// Resolves with the paths the pasted files got.
+		async paste(folder: string) {
+			failure = undefined;
+			const pasted = await files.paste(folder);
+			await refresh();
+			return pasted;
+		},
 	};
 };
 
