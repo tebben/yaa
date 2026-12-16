@@ -65,6 +65,11 @@ export type Row = FileNode & {
 export const parentOf = (path: string): string =>
 	path.slice(0, Math.max(path.lastIndexOf("/"), 0));
 
+// The folder a row stands for: a folder's own path, or the folder a file is
+// in. The worktree's folder, "", when no row is selected.
+export const folderOf = (row: Row | undefined): string =>
+	row?.folder === true ? row.path : parentOf(row?.path ?? "");
+
 // The folders a path is in, the outermost first.
 export const ancestors = (path: string): string[] => {
 	const parent = parentOf(path);

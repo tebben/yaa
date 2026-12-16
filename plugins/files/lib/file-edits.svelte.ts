@@ -1,7 +1,7 @@
 import { errorMessage } from "@yaa/contracts/errors";
 import { focusStayed } from "@yaa/ui/focus";
 import type { FileListing } from "./file-listing.svelte.ts";
-import { parentOf, type Row } from "./file-tree.ts";
+import { folderOf, parentOf, type Row } from "./file-tree.ts";
 
 // What the panel is asking the user before it changes a file: the new path of
 // one being made or renamed, or a yes to deleting one.
@@ -68,8 +68,7 @@ export const createFileEdits = ({
 		// selected folder, or beside the selected file. A new folder's path
 		// needs no `/`.
 		create(folder = false) {
-			const row = selected();
-			const parent = row?.folder ? row.path : parentOf(row?.path ?? "");
+			const parent = folderOf(selected());
 			start({ kind: "create", folder }, parent === "" ? "" : `${parent}/`);
 		},
 		rename() {

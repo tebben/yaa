@@ -100,10 +100,13 @@ export const serviceHello = z.object({
 // in front, at start and on each change, and `notification-clicked` which
 // worktree's notification was clicked. `picked` answers the core's `pick`
 // with the same id: the paths chosen, none when the dialog was cancelled.
+// `copied-files` answers `read-copied-files` with the same id: the paths of
+// the files another app put on the clipboard, none when it holds no files.
 // `sandbox` says whether the app runs inside Chromium's sandbox, once the
-// core is first told. `log` forwards a line from main. `secret-ok` and `secret-error` answer a
+// core is first told. `log` forwards a line from main. `secret-ok` answers a
 // `secret-decrypt` of a secret Electron's safeStorage kept before the core
-// kept them in the keyring itself. `quit` asks the core to stop, as the app
+// kept them in the keyring itself. `failed` answers any request with an id
+// that main could not do, with why. `quit` asks the core to stop, as the app
 // quits without the background setting.
 export const toCoreMessage = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("log"), record: logRecord }),
@@ -117,12 +120,17 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 		paths: z.array(z.string()),
 	}),
 	z.object({
+		kind: z.literal("copied-files"),
+		id: z.number().int(),
+		paths: z.array(z.string()),
+	}),
+	z.object({
 		kind: z.literal("secret-ok"),
 		id: z.number().int(),
 		value: z.string(),
 	}),
 	z.object({
-		kind: z.literal("secret-error"),
+		kind: z.literal("failed"),
 		id: z.number().int(),
 		error: z.string(),
 	}),
@@ -138,7 +146,8 @@ const pickTarget = z.enum(["folder", "repository", "files"]);
 // to look for a release and to restart into it. `reveal` has main show a
 // path in the system's file manager: a folder opened, or with `open` false
 // an item shown in its folder. `copy` has main put text on the clipboard,
-// which web content has no permission to do. `notify` has main show a
+// which web content has no permission to do, and `read-copied-files` asks
+// main which files are on it. `notify` has main show a
 // notification, replacing the worktree's last and flashing the window if
 // `flash`, and `badge` set the app's badge to the count of worktrees waiting
 // on you. `background` says, on connecting and on each change, whether the
@@ -153,6 +162,7 @@ export const fromCoreMessage = z.discriminatedUnion("kind", [
 		target: pickTarget,
 	}),
 	z.object({ kind: z.literal("copy"), text: z.string() }),
+	z.object({ kind: z.literal("read-copied-files"), id: z.number().int() }),
 	z.object({ kind: z.literal("notify"), notification, flash: z.boolean() }),
 	z.object({ kind: z.literal("badge"), count: z.number().int().nonnegative() }),
 	z.object({

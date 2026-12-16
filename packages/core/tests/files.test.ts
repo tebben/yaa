@@ -9,11 +9,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createWorktreeFiles, fetchImage } from "../files.ts";
+import { createWorktreeFiles, fetchImage, freeName } from "../files.ts";
 import { parseChanges, parseFiles } from "../git.ts";
 import { localMachine, type TreeWatcher } from "../machine.ts";
 
 const {
+	copyInto,
 	createPath,
 	readBytes,
 	readFolder,
@@ -137,6 +138,42 @@ describe("worktree file operations", () => {
 		// The link itself is the worktree's to remove.
 		await removePath(root, "link");
 		expect(await readFile(join(dir, "outside", "kept"), "utf8")).toBe("");
+	});
+
+	it("pastes files and folders, naming them apart from what is there", async () => {
+		const copied = join(dir, "copied");
+		await mkdir(join(copied, "notes"), { recursive: true });
+		await writeFile(join(copied, "notes", "a.md"), "a");
+		await writeFile(join(copied, "plan.md"), "new");
+		await mkdir(join(root, "docs"));
+		await writeFile(join(root, "docs", "plan.md"), "old");
+		expect(
+			await copyInto(root, "docs", [
+				join(copied, "notes"),
+				join(copied, "plan.md"),
+				join(copied, "plan.md"),
+			]),
+		).toEqual(["docs/notes", "docs/plan copy.md", "docs/plan copy 2.md"]);
+		expect(await readFile(join(root, "docs", "notes", "a.md"), "utf8")).toBe(
+			"a",
+		);
+		expect(await readFile(join(root, "docs", "plan.md"), "utf8")).toBe("old");
+		expect(await readFile(join(root, "docs", "plan copy.md"), "utf8")).toBe(
+			"new",
+		);
+		await expect(copyInto(root, "", [join(copied, "gone")])).rejects.toThrow(
+			"is not there",
+		);
+	});
+});
+
+describe("freeName", () => {
+	it("adds copy before a file's extension, and to a folder's whole name", () => {
+		const taken = new Set(["a.ts", "a copy.ts", "v1.2", ".env"]);
+		expect(freeName("b.ts", false, taken)).toBe("b.ts");
+		expect(freeName("a.ts", false, taken)).toBe("a copy 2.ts");
+		expect(freeName("v1.2", true, taken)).toBe("v1.2 copy");
+		expect(freeName(".env", false, taken)).toBe(".env copy");
 	});
 });
 

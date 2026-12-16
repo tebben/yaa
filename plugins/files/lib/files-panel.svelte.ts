@@ -1,6 +1,6 @@
 import type { PanelContext } from "@yaa/plugin-api/ui";
 import { createStoredValue, registerCommands } from "@yaa/ui";
-import { arrive, editField } from "@yaa/ui/focus";
+import { arrive, editField, focusStayed } from "@yaa/ui/focus";
 import {
 	focusShown,
 	type VirtualRowsAlign,
@@ -15,6 +15,7 @@ import { createFileListing } from "./file-listing.svelte.ts";
 import {
 	ancestors,
 	filterFiles,
+	folderOf,
 	parentOf,
 	type Row,
 	stickyRows,
@@ -318,6 +319,17 @@ export const createFilesPanel = (panel: PanelContext) => {
 		"files.reveal": onSelected((row) => {
 			panel.files.reveal(row.path).catch(files.report);
 		}),
+		// Into the selected folder, or the selected file's, showing the first
+		// file pasted.
+		"files.paste": async () => {
+			const before = document.activeElement;
+			try {
+				const [first] = await files.paste(folderOf(selected));
+				if (first !== undefined && focusStayed(before)) await reveal(first);
+			} catch (error) {
+				files.report(error);
+			}
+		},
 		"files.new": () => edits.create(),
 		"files.newFolder": () => edits.create(true),
 		"files.rename": edits.rename,

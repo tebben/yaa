@@ -85,6 +85,7 @@ type ClientOptions = ServiceLaunch & {
 	onPick(target: PickTarget): Promise<string[]>;
 	onReveal(path: string, open: boolean): void;
 	onCopy(text: string): void;
+	onCopiedFiles(): Promise<string[]>;
 	onNotify(notification: Notification, flash: boolean): void;
 	onBadge(count: number): void;
 	onSecretDecrypt(cipher: string): Promise<string>;
@@ -164,6 +165,13 @@ export const connectService = (options: ClientOptions): ServiceClient => {
 			case "copy":
 				options.onCopy(message.text);
 				return;
+			case "read-copied-files":
+				answer(
+					options.onCopiedFiles(),
+					(paths) => ({ kind: "copied-files", id: message.id, paths }),
+					(error) => ({ kind: "failed", id: message.id, error }),
+				);
+				return;
 			case "notify":
 				options.onNotify(message.notification, message.flash);
 				return;
@@ -177,7 +185,7 @@ export const connectService = (options: ClientOptions): ServiceClient => {
 				answer(
 					options.onSecretDecrypt(message.cipher),
 					(value) => ({ kind: "secret-ok", id: message.id, value }),
-					(error) => ({ kind: "secret-error", id: message.id, error }),
+					(error) => ({ kind: "failed", id: message.id, error }),
 				);
 				return;
 			case "background":

@@ -41,6 +41,12 @@ export const worktreeRequests = {
 		result: done,
 	},
 	"files.remove": { params: z.object(atPath), result: done },
+	// Copies the files and folders another app put on the system's clipboard
+	// into the folder at `path`; the paths they got, in order.
+	"files.paste": {
+		params: z.object(atPath),
+		result: z.object({ paths: z.array(z.string()) }),
+	},
 	// Shows the file or folder in the system's file manager; the empty path
 	// opens the worktree's folder.
 	"files.reveal": { params: z.object(atPath), result: done },

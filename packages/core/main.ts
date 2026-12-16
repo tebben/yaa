@@ -204,6 +204,11 @@ core = startCore({
 		),
 	reveal: (path, open) => toApps({ kind: "reveal", path, open }),
 	copy: (text) => toApps({ kind: "copy", text }),
+	copiedFiles: () =>
+		askApp<string[]>(
+			(id) => ({ kind: "read-copied-files", id }),
+			"Open yaa to paste files",
+		),
 	notify: (notification, flash) => {
 		if (anApp() === undefined) notifyWithoutApp(notification);
 		else toApps({ kind: "notify", notification, flash });
@@ -261,6 +266,7 @@ const serveApp = (port: Port) => {
 				core?.openLink(message.link);
 				return;
 			case "picked":
+			case "copied-files":
 				replies.get(message.id)?.resolve(message.paths);
 				replies.delete(message.id);
 				return;
@@ -268,7 +274,7 @@ const serveApp = (port: Port) => {
 				replies.get(message.id)?.resolve(message.value);
 				replies.delete(message.id);
 				return;
-			case "secret-error":
+			case "failed":
 				replies.get(message.id)?.reject(new Error(message.error));
 				replies.delete(message.id);
 				return;

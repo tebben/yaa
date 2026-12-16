@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import type {
 	DirEntry,
 	FileBytes,
@@ -18,6 +18,24 @@ export const worktreePathNames = (path: string): string[] => {
 		throw new Error(`Not a path in the worktree: ${path}`);
 	}
 	return names;
+};
+
+// `name`, or, when it is taken, the first of `name copy`, `name copy 2`, …
+// that is not, with a file's extension kept at the end, as VS Code names
+// what it pastes.
+export const freeName = (
+	name: string,
+	folder: boolean,
+	taken: ReadonlySet<string>,
+): string => {
+	if (!taken.has(name)) return name;
+	const dot = folder ? -1 : name.lastIndexOf(".");
+	const [stem, extension] =
+		dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+	for (let count = 1; ; count += 1) {
+		const candidate = `${stem} copy${count === 1 ? "" : ` ${count}`}${extension}`;
+		if (!taken.has(candidate)) return candidate;
+	}
 };
 
 // Larger files are not opened as text.
@@ -106,6 +124,25 @@ const worktreeFilesOn = (files: MachineFiles) => {
 		return (await files.read(target)) ?? "missing";
 	};
 
+	const readFolder = async (
+		root: string,
+		path: string,
+	): Promise<DirEntry[]> => {
+		let folder = root;
+		if (path !== "") {
+			folder = await inside(root, path);
+			// A link may lead anywhere; reading it would follow it.
+			if ((await files.lstat(folder))?.kind === "link") {
+				throw new Error(`${path} is a link, not a folder`);
+			}
+		}
+		const entries = await files.list(folder);
+		if (entries === undefined) throw new Error(`${path} is not there`);
+		return entries
+			.filter(({ name }) => name !== ".git")
+			.map(({ name, kind }) => ({ name, folder: kind === "folder" }));
+	};
+
 	return {
 		// Whether anything is at the path.
 		exists: async (root: string, path: string) =>
@@ -141,21 +178,7 @@ const worktreeFilesOn = (files: MachineFiles) => {
 			return { kind: "written", version: versionOf(bytes) };
 		},
 
-		async readFolder(root: string, path: string): Promise<DirEntry[]> {
-			let folder = root;
-			if (path !== "") {
-				folder = await inside(root, path);
-				// A link may lead anywhere; reading it would follow it.
-				if ((await files.lstat(folder))?.kind === "link") {
-					throw new Error(`${path} is a link, not a folder`);
-				}
-			}
-			const entries = await files.list(folder);
-			if (entries === undefined) throw new Error(`${path} is not there`);
-			return entries
-				.filter(({ name }) => name !== ".git")
-				.map(({ name, kind }) => ({ name, folder: kind === "folder" }));
-		},
+		readFolder,
 
 		// Makes an empty file, or a folder when the path ends with `/`.
 		async createPath(root: string, path: string): Promise<void> {
@@ -175,6 +198,30 @@ const worktreeFilesOn = (files: MachineFiles) => {
 			if (await exists(target)) throw new Error(`${to} exists already`);
 			await files.makeFolder(dirname(target));
 			await files.rename(source, target);
+		},
+
+		// Copies files and folders, by their absolute paths on the worktree's
+		// machine, into the folder at `folder`, each under a name not taken
+		// there (`freeName`). The paths they got, in order.
+		async copyInto(
+			root: string,
+			folder: string,
+			sources: readonly string[],
+		): Promise<string[]> {
+			const taken = new Set(
+				(await readFolder(root, folder)).map(({ name }) => name),
+			);
+			const copied: string[] = [];
+			for (const source of sources) {
+				const found = await files.lstat(source);
+				if (found === undefined) throw new Error(`${source} is not there`);
+				const name = freeName(basename(source), found.kind === "folder", taken);
+				taken.add(name);
+				const path = folder === "" ? name : `${folder}/${name}`;
+				await files.copy(source, await inside(root, path));
+				copied.push(path);
+			}
+			return copied;
 		},
 
 		// The absolute path to show in the system's file manager: the
@@ -204,6 +251,8 @@ export const createWorktreeFiles = (
 		readFolder: (root, path) => on(root).readFolder(root, path),
 		createPath: (root, path) => on(root).createPath(root, path),
 		renamePath: (root, from, to) => on(root).renamePath(root, from, to),
+		copyInto: (root, folder, sources) =>
+			on(root).copyInto(root, folder, sources),
 		revealedPath: (root, path) => on(root).revealedPath(root, path),
 		removePath: (root, path) => on(root).removePath(root, path),
 	};

@@ -61,6 +61,13 @@
 				"panel": "files"
 			},
 			{
+				"id": "files.paste",
+				"title": "Paste copied files",
+				"category": "Files",
+				"when": "!project.ssh",
+				"panel": "files"
+			},
+			{
 				"id": "files.toggleIgnored",
 				"title": "Show or hide ignored files",
 				"category": "Files",
@@ -146,6 +153,16 @@
 				"when": "!inputFocus"
 			},
 			{
+				"key": "p",
+				"command": "files.paste",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "ctrl+v",
+				"command": "files.paste",
+				"when": "!inputFocus"
+			},
+			{
 				"key": ".",
 				"command": "files.toggleIgnored",
 				"when": "!inputFocus"
@@ -166,6 +183,10 @@
 			{
 				"key": "leader f d",
 				"command": "files.delete"
+			},
+			{
+				"key": "leader f p",
+				"command": "files.paste"
 			},
 			{
 				"key": "leader f /",
@@ -203,6 +224,12 @@
 			},
 			{
 				"menu": "files.file",
+				"command": "files.paste",
+				"title": "Paste",
+				"group": "copy"
+			},
+			{
+				"menu": "files.file",
 				"command": "files.rename",
 				"title": "Rename…",
 				"group": "edit"
@@ -236,6 +263,12 @@
 				"menu": "files.folder",
 				"command": "files.reveal",
 				"title": "Reveal in file manager",
+				"group": "copy"
+			},
+			{
+				"menu": "files.folder",
+				"command": "files.paste",
+				"title": "Paste",
 				"group": "copy"
 			},
 			{

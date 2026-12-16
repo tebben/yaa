@@ -17,6 +17,9 @@ export type WorktreeRequestsOptions = {
 	// Has main show a path in the system's file manager: a folder opened, or
 	// an item shown in its folder.
 	reveal(path: string, open: boolean): void;
+	// The paths of the files another app put on the system's clipboard,
+	// which only main can read.
+	copiedFiles(): Promise<string[]>;
 	// Whether a worktree's folder is on another machine, where this one's
 	// file manager cannot show it.
 	remote(root: string): boolean;
@@ -37,6 +40,7 @@ export const createWorktreeRequests = ({
 	search,
 	store,
 	reveal,
+	copiedFiles,
 	remote,
 }: WorktreeRequestsOptions): WorktreeRequestHandlers => {
 	const pathOf = (id: string) => worktree(id).path;
@@ -81,6 +85,15 @@ export const createWorktreeRequests = ({
 		"files.remove": async (params) => {
 			await files.removePath(pathOf(params.worktree), params.path);
 			return {};
+		},
+		// The clipboard's files are on this machine, so only a worktree here
+		// takes them.
+		"files.paste": async (params) => {
+			const root = pathOf(params.worktree);
+			if (remote(root)) throw new Error("The folder is on an SSH host");
+			const sources = await copiedFiles();
+			if (sources.length === 0) throw new Error("No files copied");
+			return { paths: await files.copyInto(root, params.path, sources) };
 		},
 		"files.reveal": async (params) => {
 			if (remote(pathOf(params.worktree))) {
