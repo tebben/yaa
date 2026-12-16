@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.0](https://github.com/tebben/yaa/compare/v0.4.0...v0.5.0) (2026-12-16)
+
+
+### Features
+
+* **agents:** MCP servers and skills per project, with a worktree override from the chat ([#423](https://github.com/tebben/yaa/issues/423)) ([78d1114](https://github.com/tebben/yaa/commit/78d11140b38a7e6f6dd3fff378779762cf9e621c))
+* **chat:** answer any agent question in your own words ([#428](https://github.com/tebben/yaa/issues/428)) ([e78eea7](https://github.com/tebben/yaa/commit/e78eea7005e876de7d777f074ff158adb52a6157)), refs [#427](https://github.com/tebben/yaa/issues/427)
+* **files:** paste files copied in other apps into the file tree ([#429](https://github.com/tebben/yaa/issues/429)) ([173619f](https://github.com/tebben/yaa/commit/173619f46977925a73c4d44a5e219fbfa3e005e4))
+* **knowledge:** a space as one screen with a real document viewer ([#417](https://github.com/tebben/yaa/issues/417)) ([f4310ee](https://github.com/tebben/yaa/commit/f4310eeedb3a30bf7ea3f43c09005d8045cd05ca))
+* **knowledge:** follow Proton Drive folders, moving or trashing notes after ingest ([#424](https://github.com/tebben/yaa/issues/424)) ([b11357b](https://github.com/tebben/yaa/commit/b11357bffe59b51e5e44cbf1ca90ce0c05180a5a))
+* **models:** OpenAI-compatible model servers and a rebuilt Agents page ([#420](https://github.com/tebben/yaa/issues/420)) ([7a69730](https://github.com/tebben/yaa/commit/7a69730382a4c920911292633d34fc4fb6b62019))
+* **projects:** make project setup easy to find ([#415](https://github.com/tebben/yaa/issues/415)) ([77dfcbd](https://github.com/tebben/yaa/commit/77dfcbde8699d9ff2b737b3abf679ec128fe77be))
+
+
+### Bug Fixes
+
+* **core:** keep a worktree's branch current when it changes quickly ([#419](https://github.com/tebben/yaa/issues/419)) ([3943231](https://github.com/tebben/yaa/commit/3943231c32098bdd6ea64d332fd930ef3b4d13ad))
+* **knowledge:** following a source from a space no longer crashes ([#422](https://github.com/tebben/yaa/issues/422)) ([ac7eea0](https://github.com/tebben/yaa/commit/ac7eea06ca55ec450f4387a827ac163a5cf39721))
+* **navigation:** record the pages inside plugin sections in back and forward history ([#416](https://github.com/tebben/yaa/issues/416)) ([aae7626](https://github.com/tebben/yaa/commit/aae7626fd3a58891389ee4a232e46cea56083590))
+
 ## [0.4.0](https://github.com/tebben/yaa/compare/v0.3.1...v0.4.0) (2026-12-14)
 
 
