@@ -2,7 +2,8 @@ import type { TurnScript } from "../lib/turn-script.ts";
 
 // Three questions in one request, as Claude Code's adapter sends several:
 // each choice has its question in the description, its options their own
-// descriptions and a free-text field after it.
+// descriptions and a free-text field after it. The second choice has none,
+// as Copilot CLI sends them. The reply says what the agent got.
 export const askTurn: TurnScript = {
 	name: "ask",
 	description: "Ask three questions at once",
@@ -61,10 +62,7 @@ export const askTurn: TurnScript = {
 		},
 		{
 			after: 200,
-			update: {
-				sessionUpdate: "agent_message_chunk",
-				content: { type: "text", text: "Thanks, that settles it." },
-			},
+			reply: ([answer = ""]) => `Thanks, that settles it. I got: ${answer}`,
 		},
 	],
 	stop: { reason: "end_turn" },

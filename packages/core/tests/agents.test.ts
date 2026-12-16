@@ -117,6 +117,28 @@ describe("openAcpSession with the fake agent", () => {
 		expect(message).toContain("Hi there!");
 	});
 
+	it("sends words typed for a choice to the agent as its answer", async () => {
+		const { events, turn } = await fakeSession((event, session) => {
+			if (event.type === "question") {
+				session().answerQuestion(event.requestId, {
+					action: "accept",
+					values: {
+						question_0_custom: "Ask me",
+						question_1: ["composer"],
+						question_1_other: "In a toast",
+					},
+				});
+			}
+		});
+		await turn("/ask");
+		const message = events
+			.flatMap((event) => (event.type === "message" ? event.text : []))
+			.join("");
+		expect(message).toContain(
+			"question_0_custom: Ask me; question_1: composer, In a toast",
+		);
+	});
+
 	it("follows the options the agent reports after a change", async () => {
 		const { session, events } = await fakeSession();
 		await session.setConfig("model", "fake-small");
@@ -655,6 +677,7 @@ describe("normalizeQuestion", () => {
 				required: true,
 				multiple: false,
 				choices: [{ value: "a", label: "A" }],
+				other: { name: "pick_other" },
 			},
 			{
 				kind: "choice",
@@ -666,6 +689,7 @@ describe("normalizeQuestion", () => {
 					{ value: "x", label: "x" },
 					{ value: "y", label: "y" },
 				],
+				other: { name: "tags_other" },
 			},
 			{ kind: "text", name: "note", title: "Note", required: false },
 			{
@@ -719,6 +743,52 @@ describe("normalizeQuestion", () => {
 			},
 			{ kind: "text", name: "note", title: "Note", required: false },
 		]);
+	});
+
+	it("folds Antigravity's other field into its choice too", () => {
+		const { fields } = normalizeQuestion({
+			properties: {
+				q1: { type: "string", oneOf: [{ const: "1", title: "One" }] },
+				q1_other: { type: "string", title: "Other" },
+			},
+		});
+		expect(fields).toMatchObject([{ name: "q1", other: { name: "q1_other" } }]);
+	});
+
+	it("sends words of its own as a value of their choice, in place of the pick or beside the picks", () => {
+		const { fields, content } = normalizeQuestion({
+			properties: {
+				pick: { type: "string", enum: ["a", "b"] },
+				pick_other: { type: "number" },
+				tags: { type: "array", items: { enum: ["x", "y"] } },
+				question_0: { type: "string", enum: ["c"] },
+				question_0_custom: { type: "string" },
+			},
+		});
+		expect(fields).toMatchObject([
+			{ name: "pick", other: { name: "pick_other_" } },
+			{ name: "pick_other" },
+			{ name: "tags", other: { name: "tags_other" } },
+			{ name: "question_0", other: { name: "question_0_custom" } },
+		]);
+		expect(
+			content({
+				pick_other_: "c",
+				pick_other: 2,
+				tags: ["x"],
+				tags_other: "z",
+				question_0_custom: "d",
+			}),
+		).toEqual({
+			pick: "c",
+			pick_other: 2,
+			tags: ["x", "z"],
+			question_0_custom: "d",
+		});
+		expect(content({ pick: "a", pick_other_: "", tags_other: "z" })).toEqual({
+			pick: "a",
+			tags: ["z"],
+		});
 	});
 
 	it("names the properties it cannot show", () => {

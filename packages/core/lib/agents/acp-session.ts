@@ -19,7 +19,10 @@ import { errorMessage } from "@yaa/contracts/errors";
 import type { Logger } from "@yaa/contracts/log";
 import { CLIENT_BYPASS_VALUE } from "@yaa/contracts/permission-modes";
 import { claudeActivity } from "./normalize-claude.ts";
-import { normalizeQuestion } from "./normalize-question.ts";
+import {
+	type NormalizedQuestion,
+	normalizeQuestion,
+} from "./normalize-question.ts";
 import {
 	configEvent,
 	normalizeUpdate,
@@ -113,11 +116,13 @@ const signInNeeded = (methods: readonly AuthMethod[]) =>
 		].join(" "),
 	);
 
+// The answer as the agent asked for it (`NormalizedQuestion.content`).
 const elicitationResponse = (
 	answer: QuestionAnswer,
+	content: NormalizedQuestion["content"],
 ): CreateElicitationResponse =>
 	answer.action === "accept"
-		? { action: "accept", content: answer.values }
+		? { action: "accept", content: content(answer.values) }
 		: { action: answer.action };
 
 // One agent session over ACP (docs/spec/05-agents-chat.md). Core holds the
@@ -143,10 +148,7 @@ export const openAcpSession = async ({
 	>();
 	// The option id to select if Bypass is turned on while a request waits.
 	const allowOption = new Map<string, string>();
-	const questions = new Map<
-		string,
-		(response: CreateElicitationResponse) => void
-	>();
+	const questions = new Map<string, (answer: QuestionAnswer) => void>();
 	let nextRequest = 0;
 	let running = false;
 	let turnFinished = Promise.resolve();
@@ -288,7 +290,9 @@ export const openAcpSession = async ({
 				log.warn("agent question not shown", { mode: params.mode });
 				return { action: "decline" };
 			}
-			const { fields, unsupported } = normalizeQuestion(params.requestedSchema);
+			const { fields, unsupported, content } = normalizeQuestion(
+				params.requestedSchema,
+			);
 			if (unsupported.length > 0) {
 				log.warn("agent question fields not shown", { unsupported });
 			}
@@ -304,10 +308,9 @@ export const openAcpSession = async ({
 				(requestId, { action }) => ({
 					type: "question.resolved",
 					requestId,
-					action:
-						action === "accept" || action === "decline" ? action : "cancel",
+					action,
 				}),
-			);
+			).then((answer) => elicitationResponse(answer, content));
 		});
 
 	const connection = app.connect(stream);
@@ -500,7 +503,7 @@ export const openAcpSession = async ({
 			});
 		},
 		answerQuestion(requestId, response) {
-			answer(questions, requestId, elicitationResponse(response));
+			answer(questions, requestId, response);
 		},
 		async delete() {
 			if (deletes) await agent.request("session/delete", { sessionId });

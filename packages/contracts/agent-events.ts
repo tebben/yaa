@@ -80,8 +80,9 @@ const configChoice = choice.extend({
 // One field of an agent question, from the JSON Schema of an ACP form
 // elicitation. `description` says more than the title does, as Claude Code
 // puts the question itself there when it asks several. A choice with
-// `multiple` takes several values; `other` names the text field that lets
-// the user answer in words instead, which the agent sends beside a choice.
+// `multiple` takes several values. `other` lets the user answer in words
+// instead, and names the value that holds them: the text field the agent
+// sends beside the choice, or a name core gives them when it sends none.
 const described = { description: z.string().optional() };
 
 export const questionField = z.discriminatedUnion("kind", [

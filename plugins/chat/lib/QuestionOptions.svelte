@@ -62,7 +62,7 @@ let {
 				data-nav
 				data-option
 				data-other
-				placeholder={other.description ?? "Something else"}
+				placeholder={other.description ?? "Your own answer"}
 				spellcheck="false"
 				value={otherValue}
 				oninput={(event) => onother(event.currentTarget.value)}

@@ -4,6 +4,7 @@ import {
 	type AgentContext,
 	agent,
 	type ClientCapabilities,
+	type CreateElicitationResponse,
 	type McpServer,
 	ndJsonStream,
 	PROTOCOL_VERSION,
@@ -87,6 +88,18 @@ const scripts: readonly TurnScript[] = [
 	workflowTurn,
 	recallTurn,
 ];
+
+// What a question was answered, for a reply to say: each field and its
+// value, or how the user ended the question.
+const answerText = (response: CreateElicitationResponse): string =>
+	response.action === "accept"
+		? Object.entries(response.content ?? {})
+				.map(
+					([name, value]) =>
+						`${name}: ${Array.isArray(value) ? value.join(", ") : String(value)}`,
+				)
+				.join("; ")
+		: response.action;
 
 const promptText = (prompt: PromptRequest["prompt"]) => {
 	const [first] = prompt;
@@ -289,12 +302,13 @@ export const createFakeAgent = ({
 		} else if ("question" in step) {
 			// A real agent skips the question when the client cannot show forms.
 			if (capabilities.elicitation?.form == null) return;
-			await client.request("elicitation/create", {
+			const response = await client.request("elicitation/create", {
 				mode: "form",
 				sessionId,
 				message: step.question.message,
 				requestedSchema: step.question.schema,
 			});
+			answers.push(answerText(response));
 		} else {
 			// As real agents report a failed turn.
 			throw RequestError.internalError(undefined, step.fail);

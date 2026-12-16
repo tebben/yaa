@@ -22,7 +22,7 @@ The Claude adapter was renamed: `@zed-industries/claude-code-acp` and `@zed-indu
 | Agent's own MCP config reported | no | no (user-configured servers show up only as tools) |
 | Usage | `usage_update` with context `used`/`size`, cumulative `cost` in USD, rate-limit windows in `_meta`; per-turn tokens in the prompt response (unstable `usage`) incl. cache read/write | `usage_update` with `used`/`size`, no cost; per-turn tokens in the prompt response incl. thought tokens |
 | Permission requests | `session/request_permission` with allow once, allow always (with the rule it adds) and reject; tool call has `locations` | same method, allow once, allow always (not for shell), reject |
-| Agent questions | `elicitation/create` form (unstable), when the client advertises `elicitation.form`; AskUserQuestion becomes a `oneOf` field plus a free-text field | `elicitation/create` form, `ask_user` tool, `enum` field |
+| Agent questions | `elicitation/create` form (unstable), when the client advertises `elicitation.form`; AskUserQuestion becomes a `oneOf` field plus a free-text field | `elicitation/create` form, `ask_user` tool, `enum` field; takes a value outside the enum as the user's own answer (`0064-chat-questions.md`) |
 | Cancel | `session/cancel`, turn ends `cancelled` within 10 ms | same, within 10 ms; adds a message chunk "Info: Operation cancelled by user" |
 | Session list | `session/list`, filtered by `cwd`, with titles | same |
 | Resume after a process restart | `session/resume` (no replay, about 1.8 s) and `session/load` (replays history); context kept | `session/load` only (replays history, about 2.1 s); `session/resume` is "Method not found"; context kept |

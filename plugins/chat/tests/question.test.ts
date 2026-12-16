@@ -90,6 +90,9 @@ describe("answerWords", () => {
 			"luxon",
 			"later",
 		]);
+		expect(answerWords(library, { q0: "", q0_custom: "moment" })).toEqual([
+			"moment",
+		]);
 		expect(
 			answerWords(
 				{ kind: "boolean", name: "b", title: "B", required: false },
