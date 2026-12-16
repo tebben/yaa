@@ -69,8 +69,8 @@ $effect(() => {
 });
 
 const save = () => {
-	onclose();
 	onsave($state.snapshot(filter));
+	onclose();
 };
 const spaceName = $derived(knowledge.spaceName(space));
 </script>

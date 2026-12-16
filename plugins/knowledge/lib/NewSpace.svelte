@@ -26,8 +26,8 @@ const icons = spaceIcons.options.map((value) => ({
 const ready = $derived(name.trim() !== "");
 const create = () => {
 	if (!ready) return;
-	onclose();
 	void knowledge.createSpace({ name: name.trim(), icon, privacy });
+	onclose();
 };
 // After the dialog opens, which would focus its first button: the sheet's
 // attachment runs after this one.
