@@ -27,7 +27,8 @@ export type TurnStep = { after: number } & (
 	| { claude: Record<string, unknown> }
 	// Calls of yaa's tools, one after the other, each shown as a tool call.
 	| { tools: (context: TurnContext) => ToolCall[] }
-	// A message made from what the turn's tool calls answered so far.
+	// A message made from what the turn's tool calls and questions answered so
+	// far.
 	| { reply: (answers: readonly string[]) => string }
 );
 

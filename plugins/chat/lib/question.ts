@@ -9,8 +9,14 @@ export type FieldValues = Record<string, string | boolean | string[]>;
 
 type Values = Extract<QuestionAnswer, { action: "accept" }>["values"];
 
+// What is picked; an empty value, as words in a choice of one leave it, is
+// no pick.
 const chosen = (value: FieldValues[string] | undefined): string[] =>
-	Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
+	Array.isArray(value)
+		? value
+		: typeof value === "string" && value !== ""
+			? [value]
+			: [];
 
 export const isChosen = (
 	value: FieldValues[string] | undefined,

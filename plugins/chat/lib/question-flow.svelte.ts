@@ -51,6 +51,13 @@ export const createQuestionFlow = (input: () => QuestionFlowInput) => {
 				: [];
 	});
 
+	// The name of the words of a choice of one, which are an answer of their
+	// own: a pick clears them, and they clear the pick. In a choice of
+	// several they go with the picks.
+	const ownWords = $derived(
+		field?.kind === "choice" && !field.multiple ? field.other?.name : undefined,
+	);
+
 	// The values with an option picked, or taken off in a choice of several.
 	const picked = (value: string): FieldValues => {
 		const { values } = input();
@@ -61,12 +68,19 @@ export const createQuestionFlow = (input: () => QuestionFlowInput) => {
 		return {
 			...values,
 			[field.name]: toggleChoice(field.multiple, values[field.name], value),
+			...(ownWords === undefined ? {} : { [ownWords]: "" }),
 		};
 	};
 	const pick = (value: string) => {
-		if (field !== undefined) {
-			input().onset(field.name, picked(value)[field.name] ?? "");
-		}
+		if (field === undefined) return;
+		input().onset(field.name, picked(value)[field.name] ?? "");
+		if (ownWords !== undefined) input().onset(ownWords, "");
+	};
+	// Words typed in a choice's other row.
+	const write = (words: string) => {
+		if (field?.kind !== "choice" || field.other === undefined) return;
+		input().onset(field.other.name, words);
+		if (ownWords !== undefined) input().onset(field.name, "");
 	};
 	// Goes on from the values given, which a pick has not reached the input
 	// with yet: to the next step, or with the answer on the last.
@@ -129,6 +143,7 @@ export const createQuestionFlow = (input: () => QuestionFlowInput) => {
 			return chosen;
 		},
 		pick,
+		write,
 		next,
 		// The card's keys, listened to from outside its markup.
 		listen(node: HTMLElement) {

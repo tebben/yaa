@@ -96,10 +96,7 @@ const said = $derived(
 								: undefined) ?? "",
 						)}
 						onpick={flow.pick}
-						onother={(words) =>
-							field.kind === "choice" &&
-							field.other &&
-							onset(field.other.name, words)}
+						onother={flow.write}
 					/>
 				{:else}
 					<TextField
