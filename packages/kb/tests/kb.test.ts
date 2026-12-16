@@ -99,6 +99,7 @@ describe("extractMarkdown", () => {
 		expect(found.date).toBe(Date.UTC(2026, 11, 14));
 		expect(found.tags).toEqual(["daily", "Family", "food"]);
 		expect(found.properties).toEqual([
+			["date", "2026-12-14"],
 			["place", "Utrecht"],
 			["people", "Anna, Bas"],
 		]);
@@ -214,6 +215,15 @@ describe("enrich", () => {
 			),
 		).toBe("fr");
 		expect(detectLanguage("Total due 42")).toBeNull();
+	});
+
+	it("titles a Markdown note without a heading by its name", () => {
+		expect(
+			enrich({
+				fileName: "2026-12-13.md",
+				blocks: [paragraph("Dinner at Noor's.")],
+			}).title,
+		).toBe("2026-12-13");
 	});
 
 	it("takes the first heading as title and the first sentence as summary, and gives no tags", () => {
@@ -818,7 +828,9 @@ describe("openKnowledgeBase", () => {
 			"/inbox/d.md",
 			"/inbox/x.xlsx",
 		]);
-		const [batch] = kb.activity().batches;
+		const batches = kb.activity().batches;
+		expect(batches).toHaveLength(1);
+		const [batch] = batches;
 		expect(batch?.settled.map((f) => [f.name, f.outcome])).toEqual([
 			["a.md", "moved"],
 			["c.md", "moved"],

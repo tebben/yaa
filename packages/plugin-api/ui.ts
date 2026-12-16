@@ -323,6 +323,9 @@ export type PickSource = {
 	// Shown when `items` is empty.
 	empty(query: string): string;
 	accept(item: PickItem): void;
+	// The palette closed, picked or not; runs before `accept`. A view that
+	// is a dialog hides while it picks, and shows again here.
+	closed?(): void;
 };
 
 // Events of one of the worktree's agent sessions that are new to the panel.
@@ -775,6 +778,9 @@ export type PluginViewContext = {
 	// project, or a section with a path, such as another plugin's page
 	// (docs/spec/11-platform-services.md, Links).
 	openLink(link: string): void;
+	// Shows a page of the settings screen, such as `connectors`, at the row
+	// `target` names, such as a setting's key or a connector's id.
+	openSettings(page: string, target?: string): void;
 	// Gives the app's list keys to the view's list while the view is in front:
 	// its panel focused, its overlay open or its section shown. One list per
 	// view.
@@ -797,9 +803,6 @@ export type PluginViewContext = {
 export type CheckoutContext = PluginViewContext & {
 	// Shows the panel that opens files, with the file in it.
 	openDocument(document: OpenDocument): void;
-	// Shows a page of the settings screen, such as `connectors`, at the row
-	// `target` names, such as a setting's key or a connector's id.
-	openSettings(page: string, target?: string): void;
 	// Puts text on the system's clipboard, which web content cannot do itself.
 	copy(text: string): Promise<void>;
 	// The checkout's git, files and search, which core does, and what the

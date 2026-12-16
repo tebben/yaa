@@ -1,10 +1,6 @@
-import type { Block } from "@yaa/contracts/kb";
+import { type Block, plainWikilinks } from "@yaa/contracts/kb";
 import { block, type Extracted } from "./extracted.ts";
-import {
-	inlineTags,
-	plainWikilinks,
-	splitFrontMatter,
-} from "./front-matter.ts";
+import { inlineTags, splitFrontMatter } from "./front-matter.ts";
 
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const FENCE = /^\s*(```|~~~)/;

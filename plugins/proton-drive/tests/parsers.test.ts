@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	childPath,
 	classifyProtonError,
+	parseProtonAccount,
 	parseProtonList,
 	parseProtonOutcomes,
 	parseProtonRevision,
@@ -86,5 +87,13 @@ describe("Proton Drive CLI output", () => {
 			"not-found",
 		);
 		expect(childPath("/my-files/", "a.md")).toBe("/my-files/a.md");
+		expect(
+			parseProtonAccount(
+				JSON.stringify({
+					...node("my-files", "folder"),
+					ownedBy: { email: "you@proton.me" },
+				}),
+			),
+		).toBe("you@proton.me");
 	});
 });

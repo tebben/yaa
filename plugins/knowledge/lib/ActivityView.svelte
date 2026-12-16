@@ -78,6 +78,7 @@ const loose = $derived(activity.jobs.filter((job) => job.batch === null));
 				at: loose[0]?.at ?? Date.now(),
 				total: loose.length,
 				left: loose.length,
+				settled: [],
 				failed: loose.filter((job) => job.state === "failed").length,
 			}}
 			jobs={loose}

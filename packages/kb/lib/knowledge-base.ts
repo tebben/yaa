@@ -288,6 +288,7 @@ export const openKnowledgeBase = ({
 		onChange: () => changed("sources"),
 		onSynced,
 		onSettled: (source, file) => pipeline.noteSettled(file, syncOf(source)),
+		hold: (source) => pipeline.hold(syncOf(source)),
 		onError: (source, error) => onError(`syncing ${source.name} failed`, error),
 	});
 	const requireSpace = (id: string) => {

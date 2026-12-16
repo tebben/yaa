@@ -4,7 +4,7 @@ Lands in: M4: GitHub, GitLab and Jira Cloud.
 
 A connector gives the app and its plugins signed-in access to one service, so no plugin runs `gh` or calls Jira itself (`docs/decisions/0084-connectors-and-issue-trackers.md`). It is a plugin contribution: detection, sign-in state, a way to sign in, and a typed service that other plugins call through core.
 
-- **Categories:** a connector serves one or more: source control (pull and merge requests, CI/CD state, merge), issue tracker (issues of a project) and messages (chat channels and mailboxes, K4; see Messages).
+- **Categories:** a connector serves one or more: source control (pull and merge requests, CI/CD state, merge), issue tracker (issues of a project), messages (chat channels and mailboxes, K4; see Messages) and files (a drive's folders; see Files).
 - **Built-in:** GitHub through the `gh` CLI (source control and issues), GitLab through the `glab` CLI and `glab api` (`docs/decisions/0089-gitlab-connector-through-glab.md`; source control and issues), and Jira Cloud through its REST API (issues). Jira Data Center and GitHub Projects are out of scope.
 - **Fake connector:** a dev-only connector, as the fake agent is a dev-only provider (`05-agents-chat.md`), serves both categories from scripted data: change requests whose CI jobs move from queued through running to passed or failed over time, review comments, and issues with comments and statuses, which it also creates and searches: a public repository, and a Jira site whose bug type needs a field the New issue form cannot show. The demo project uses it (`11-platform-services.md`), so every panel can be built, tried and smoke-tested without GitHub, GitLab or Jira.
 - **Sign-in:** GitHub and GitLab reuse the CLI's own login; signing in runs `gh auth login` or `glab auth login` in a terminal, as an agent's sign-in does (`docs/decisions/0053-steps-and-sign-in-in-terminals.md`). Jira takes a site URL, an email and an API token, checked against the site before it is kept. Tokens live in the operating system keyring (`11-platform-services.md`).
@@ -22,6 +22,16 @@ A messages connector gives the knowledge base and bots chat channels and mailbox
 - **IMAP mail** (`plugins/imap`): any mailbox over IMAP (`imapflow`, `mailparser`, both MIT), signed in with server, account and password (an app password where the provider asks), the password in the keyring. Read only: each mailbox is a channel that cannot reply, each mail a thread of one, opened read only so not even a mail's Seen flag changes; its cursor is the mailbox's UIDVALIDITY and the last UID, read again from the start when the server renumbers it.
 - **Device sign-in** is part of the connector contract: a form sign-in may answer signed out with `device` (a code, the page, when it expires), which the Connectors page shows while it waits, with a running Waiting for you to sign in line; once the code expires it offers Get a new code, which opens the form again.
 - The fake connector serves a scripted Fake Teams (Platform › General, Platform › Deploys and an Inbox) for the demo; a question arrives in General a minute after a bot starts listening there.
+
+### Files
+
+Lands in: Knowledge base track, step 12.
+
+A files connector gives the knowledge base a drive's folders, so a space follows one as a folder source (`16-knowledge-base.md`, Sources), through `files.folders`, `files.list`, `files.read` and `files.settle` (`contracts/files.ts`).
+
+- **Shapes:** a file has its node id, which stays while the file moves, its name, its path, its revision (changes with each edit), size and modified time. `files.folders` gives every folder path; `files.list` a folder's files, with or without subfolders; `files.read` one file's bytes; `files.settle` moves a file to a folder, which it makes when missing, or puts it in the drive's trash, only while the file is still at the revision given, and says whether it did.
+- **Proton Drive** (`plugins/proton-drive`): through Proton's own `proton-drive` CLI (MIT; tested against its source at 0.9.0, not yet against a real account), so files stay end-to-end encrypted and are decrypted only on this computer. Detection runs `proton-drive --version`; signing in runs `proton-drive auth login` in a terminal, which opens Proton's sign-in in the browser and keeps the session in the system keyring, and signing out `proton-drive auth logout`. The account shows from `filesystem info /my-files`. Every call passes `--json`: `filesystem list` (one folder at a time, so subfolders are walked, and folders listed up to 2,000), `filesystem download` into a temporary folder that is removed after the read (`programs.runForFiles`, `03-plugins.md`), `filesystem info` to check the revision before `filesystem create-folder`, `filesystem move` or `filesystem trash`. The CLI cannot search, so search is the KB's after download.
+- The fake connector serves a scripted Fake Drive: three daily notes with front matter in `/my-files/inbox/memory`, the newest changed five minutes before start, for the demo and the smoke test.
 
 ### Per-project configuration
 

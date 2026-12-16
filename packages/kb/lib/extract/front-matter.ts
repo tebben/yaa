@@ -11,8 +11,9 @@ export type FrontMatter = {
 };
 
 const FENCE = /^---\n([\s\S]*?)\n---(?:\n|$)/;
-// Keys that are not properties: what the KB keeps in its own fields.
-const OWN = new Set(["title", "tags", "tag", "date", "created", "aliases"]);
+// Keys that are not properties: what the KB keeps in its own fields and
+// shows there. A date stays a property too, as the note wrote it.
+const OWN = new Set(["title", "tags", "tag", "aliases"]);
 // An inline tag: `#` after a space or the line's start, then a letter, then
 // letters, digits, `_`, `-` or `/`, as Obsidian reads them.
 const INLINE_TAG = /(?:^|\s)#(\p{L}[\p{L}\p{N}_/-]*)/gu;
@@ -88,9 +89,3 @@ export const inlineTags = (text: string): string[] => {
 		...new Set([...outside.matchAll(INLINE_TAG)].map((m) => m[1] ?? "")),
 	].filter((tag) => tag !== "" && !/^\d+$/.test(tag));
 };
-
-// `[[Page]]`, `[[Page|label]]` and `![[Page]]` as the text a reader sees.
-export const plainWikilinks = (text: string): string =>
-	text.replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, page, label) =>
-		String(label ?? page).trim(),
-	);

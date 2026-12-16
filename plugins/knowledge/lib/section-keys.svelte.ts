@@ -1,17 +1,20 @@
 import { keyParts } from "@yaa/commands/key-chord";
 import type { KbDocument } from "@yaa/contracts/kb";
 import type { SectionContext } from "@yaa/plugin-api/ui";
+import { driveFolderItems, lastPart } from "../format.ts";
+import type { FolderSheetFor } from "./folder-draft.svelte.ts";
 import type { Hit } from "./hits.ts";
-import type { Knowledge, SourceOption } from "./knowledge.svelte.ts";
+import type { Drive, Knowledge, SourceOption } from "./knowledge.svelte.ts";
 
 // What the document commands act on: where a context menu opened, else the
 // open document, else the row the keys are on.
 type DocumentTarget = Pick<KbDocument, "id" | "space">;
 
-// A dialog over a space that adds to it: a folder, a followed source of
-// issues and pull requests or of messages, pasted text, a web page.
+// A dialog over a space that adds to it: a folder or a drive's folder, or
+// edits one followed; a followed source of issues and pull requests or of
+// messages, pasted text, a web page.
 export type SpaceSheet =
-	| { kind: "folder" }
+	| { kind: "folder"; of: FolderSheetFor }
 	| { kind: "follow"; option: SourceOption }
 	| { kind: "paste"; text: string }
 	| { kind: "url" };
@@ -299,6 +302,34 @@ export const registerSectionKeys = (
 						if (option !== undefined) sheet = { kind: "follow", option };
 					},
 				});
+			});
+		},
+		// Opens the sheet that adds a folder of the drive, or its card in
+		// Settings when it is signed out.
+		addDriveFolder(drive: Drive) {
+			if (drive.signedIn) {
+				sheet = { kind: "folder", of: { kind: "files", connector: drive.id } };
+			} else knowledge.openConnector(drive.id);
+		},
+		// Picks one of a drive's folders by typing its path: every folder
+		// that holds what was typed, those under what was typed first.
+		pickDriveFolder(
+			folders: readonly string[],
+			accept: (folder: string) => void,
+			closed: () => void,
+		) {
+			section.pick({
+				label: "Choose a drive folder",
+				placeholder: "/my-files/…",
+				items: (query) =>
+					driveFolderItems(folders, query).map((folder) => ({
+						id: folder,
+						label: lastPart(folder),
+						detail: folder,
+					})),
+				empty: () => "No folder matches",
+				accept: (item) => accept(item.id),
+				closed,
 			});
 		},
 		// Tags the ticked documents with a tag picked: one the space has, or

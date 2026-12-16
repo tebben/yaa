@@ -25,9 +25,16 @@ let {
 	children: Snippet;
 } = $props();
 
+// Set as the dialog goes, so its own closing then is not reported as the
+// user's: a view may take a dialog down for a moment, such as to pick in the
+// palette.
+let gone = false;
 const open: Attachment<HTMLDialogElement> = (dialog) => {
 	dialog.showModal();
-	return () => dialog.close();
+	return () => {
+		gone = true;
+		dialog.close();
+	};
 };
 </script>
 
@@ -35,7 +42,9 @@ const open: Attachment<HTMLDialogElement> = (dialog) => {
 	class={["modal", size]}
 	aria-label={label}
 	{@attach open}
-	{onclose}
+	onclose={() => {
+		if (!gone) onclose();
+	}}
 	{onkeydown}
 	onpointerdown={(event) => {
 		if (event.target === event.currentTarget) onclose();

@@ -4,11 +4,12 @@ import type { Batch, Job } from "@yaa/contracts/kb";
 import { shortTime } from "../format.ts";
 import JobRow from "./JobRow.svelte";
 import type { Knowledge } from "./knowledge.svelte.ts";
+import SettledRow from "./SettledRow.svelte";
 import { sourceIcon } from "./source-icon.ts";
 
 // What queued files together, such as a sync or files added by hand: where
-// they go, how many are done with a bar, then each file Activity lists and
-// how many more wait.
+// they go, how many are done with a bar, then each file Activity lists,
+// what the sync did with each file after ingest, and how many more wait.
 let {
 	knowledge,
 	batch,
@@ -36,22 +37,27 @@ const more = $derived(
 		<span class="label">{batch.label}</span>
 		<span class="where">→ {where} · {shortTime(batch.at, Date.now())}</span>
 		<span class="grow"></span>
-		<span class="count">{done} of {batch.total}</span>
-		<span
-			class="progress"
-			role="progressbar"
-			aria-valuemin={0}
-			aria-valuemax={batch.total}
-			aria-valuenow={done}
-			style:--done={batch.total === 0 ? 1 : done / batch.total}
-		></span>
+		{#if batch.total > 0}
+			<span class="count">{done} of {batch.total}</span>
+			<span
+				class="progress"
+				role="progressbar"
+				aria-valuemin={0}
+				aria-valuemax={batch.total}
+				aria-valuenow={done}
+				style:--done={done / batch.total}
+			></span>
+		{/if}
 	</header>
 	{#each jobs as entry (entry.document)}
 		<JobRow {knowledge} {entry} />
 	{/each}
+	{#each batch.settled as file, index (index)}
+		<SettledRow {file} />
+	{/each}
 	{#if more > 0}
 		<p class="more"><ChevronRight size={14} /> {more} more waiting</p>
-	{:else if jobs.length === 0}
+	{:else if jobs.length === 0 && batch.settled.length === 0}
 		<p class="more">Every file is processed.</p>
 	{/if}
 </section>

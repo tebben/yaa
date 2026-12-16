@@ -21,7 +21,13 @@ const close = () => {
 </script>
 
 {#if keys.sheet?.kind === "folder"}
-	<AddFolderSheet {knowledge} {space} onclose={close} />
+	<AddFolderSheet
+		{knowledge}
+		{keys}
+		space={space.id}
+		of={keys.sheet.of}
+		onclose={close}
+	/>
 {:else if keys.sheet?.kind === "follow"}
 	{@const option = keys.sheet.option}
 	<FollowSheet

@@ -36,7 +36,7 @@ const searching = $derived(place.query !== "");
 
 <LibraryHead {knowledge} {keys} {space} query={place.query} />
 {#if source !== undefined}
-	<SourceBar {knowledge} {source} />
+	<SourceBar {knowledge} {keys} {source} />
 {:else if space !== undefined && !searching && view?.kind !== "facts"}
 	<ProcessingStrip {knowledge} {space} />
 {/if}

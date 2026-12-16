@@ -5,11 +5,12 @@ import {
 	count,
 	homePath,
 	languageName,
+	sourceHow,
 	sourceLabel,
-	sourceReads,
 } from "../format.ts";
 import { dayLong, kindLabel, momentText } from "../table.ts";
 import type { Knowledge } from "./knowledge.svelte.ts";
+import PropList from "./PropList.svelte";
 
 // A document's file: its kind and size, where it is, the source that keeps
 // it, its date, its language and when it was added.
@@ -31,20 +32,37 @@ const kind = $derived(
 		.filter((part) => part !== "")
 		.join(" · "),
 );
+// A drive is named as it is; "Folder" reads as a word of the line.
+const reads = $derived.by(() => {
+	if (source === undefined) return "";
+	const text = sourceHow(source, knowledge.drives);
+	return source.kind === "files" ? text : text.toLowerCase();
+});
+// Where the file is: where its source moved it, else where it was read; a
+// drive's file is named by its id until then.
+const location = $derived(
+	document.settled?.to != null && document.fileName !== null
+		? `${document.settled.to}/${document.fileName}`
+		: source?.kind === "files"
+			? null
+			: document.sourceUri,
+);
+// A file on this computer, still where it was read.
 const file = $derived(
-	document.sourceUri !== null &&
+	location === document.sourceUri &&
+		document.sourceUri !== null &&
 		!/^https?:/.test(document.sourceUri) &&
 		document.fileName !== null,
 );
 </script>
 
-<dl class={["props", { side }]}>
+<PropList {side}>
 	<dt>Kind</dt>
 	<dd>{kind}</dd>
-	{#if document.sourceUri !== null && !side}
+	{#if location !== null && !side}
 		<dt>Location</dt>
 		<dd>
-			<span class="mono">{homePath(document.sourceUri)}</span>
+			<span class="mono">{homePath(location)}</span>
 			{#if file}
 				<button
 					type="button"
@@ -58,9 +76,7 @@ const file = $derived(
 	{/if}
 	<dt>Source</dt>
 	<dd>
-		{source === undefined
-			? "Uploads"
-			: `${sourceLabel(source)} · ${sourceReads(source).toLowerCase()}`}
+		{source === undefined ? "Uploads" : `${sourceLabel(source)} · ${reads}`}
 	</dd>
 	{#if document.date !== null}
 		<dt>{side ? "Date" : "Document date"}</dt>
@@ -76,44 +92,18 @@ const file = $derived(
 	{/each}
 	<dt>Added</dt>
 	<dd>{momentText(document.addedAt)}</dd>
-</dl>
+	{#if document.settled !== null}
+		<dt>After ingest</dt>
+		<dd>
+			{document.settled.to === null
+				? "Moved to the trash"
+				: `Moved to ${homePath(document.settled.to)}`}
+			· {momentText(document.settled.at)}
+		</dd>
+	{/if}
+</PropList>
 
 <style>
-.props {
-	display: grid;
-	grid-template-columns: var(--spacing-form-label) 1fr;
-	margin: 0;
-	overflow: hidden;
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-overlay);
-	background: var(--color-menu);
-	font-size: var(--text-sm);
-}
-.side {
-	grid-template-columns: calc(var(--spacing-form-label) - var(--spacing-4)) 1fr;
-}
-dt,
-dd {
-	margin: 0;
-	padding: var(--spacing-1_5) var(--spacing-3);
-	border-top: 1px solid var(--color-border);
-}
-dt:first-of-type,
-dt:first-of-type + dd {
-	border-top: 0;
-}
-dt {
-	color: var(--color-text-muted);
-}
-dd {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--spacing-1_5);
-	min-width: 0;
-	color: var(--color-text);
-	overflow-wrap: anywhere;
-}
 .mono {
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);

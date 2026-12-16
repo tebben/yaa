@@ -8,6 +8,7 @@ import {
 } from "@yaa/plugin-api";
 import {
 	classifyProtonError,
+	parseProtonAccount,
 	parseProtonList,
 	parseProtonOutcomes,
 	parseProtonRevision,
@@ -139,8 +140,12 @@ export const createProtonDrive = (programs: PluginContext["programs"]) => {
 		// The CLI has no status command: reading the root tells.
 		async authStatus(): Promise<ConnectorAuthStatus> {
 			try {
-				await run(["filesystem", "info", ROOT]);
-				return { state: "connected" };
+				const account = parseProtonAccount(
+					await run(["filesystem", "info", ROOT]),
+				);
+				return account === undefined
+					? { state: "connected" }
+					: { state: "connected", account };
 			} catch (error) {
 				if (error instanceof ConnectorError && error.kind === "auth") {
 					return { state: "signed-out", how: "proton-drive auth login" };

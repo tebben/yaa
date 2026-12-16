@@ -1,6 +1,7 @@
 import {
 	CircleCheck,
 	CircleDot,
+	Cloud,
 	Folder,
 	FolderSync,
 	GitMerge,
@@ -11,11 +12,13 @@ import {
 } from "@lucide/svelte";
 import type { KbSource } from "@yaa/contracts/kb";
 
-// The icon a source shows: a folder read once or kept in sync, a project's
+// The icon a source shows: a folder read once or kept in sync, a drive's
+// folder, a project's
 // issues or change requests, a messages channel, or a plugin's source.
 export const sourceIcon = (source: Pick<KbSource, "kind" | "mode">) =>
 	({
 		folder: source.mode === "watch" ? FolderSync : Folder,
+		files: Cloud,
 		issues: CircleDot,
 		requests: GitPullRequest,
 		messages: MessagesSquare,

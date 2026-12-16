@@ -200,7 +200,7 @@ export const coreSettingsSections: readonly SettingsSection[] = [
 		id: "connectors",
 		title: "Connectors",
 		description:
-			"Signed-in services for pull requests, merge requests, CI checks, issue trackers, chat and mail.",
+			"Signed-in services for pull requests, merge requests, CI checks, issue trackers, chat, mail and files.",
 		groups: [],
 		view: "connectors",
 	},

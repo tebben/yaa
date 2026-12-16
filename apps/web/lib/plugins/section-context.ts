@@ -38,6 +38,7 @@ export type SectionContextOptions = {
 	contextMenu: SectionContext["contextMenu"];
 	runCommand(command: string): void;
 	openLink(link: string): void;
+	openSettings(page: string, target?: string): void;
 	lists: ListViews;
 	pick(source: PickSource): void;
 	projects: SectionProjects;
@@ -76,6 +77,7 @@ export const createSectionContext = ({
 	contextMenu,
 	runCommand,
 	openLink,
+	openSettings,
 	lists,
 	pick,
 	projects,
@@ -129,6 +131,7 @@ export const createSectionContext = ({
 		},
 		contextMenu,
 		openLink,
+		openSettings,
 		links: {
 			watch: (listener) => track(links.watch(sectionId, listener)),
 			visit: (path, options) =>

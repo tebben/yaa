@@ -737,3 +737,10 @@ export type Activity = z.infer<typeof activity>;
 export type DocumentPatch = z.infer<typeof documentPatch>;
 export type KbChange = z.infer<typeof kbChange>;
 export type ModelState = z.infer<typeof modelState>;
+
+// Obsidian's `[[Page]]`, `[[Page|label]]` and `![[Page]]` links as the text
+// a reader sees, as the knowledge base reads a note and shows it.
+export const plainWikilinks = (text: string): string =>
+	text.replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, page, label) =>
+		String(label ?? page).trim(),
+	);

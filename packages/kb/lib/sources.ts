@@ -327,6 +327,7 @@ export const createSources = ({
 	onChange,
 	onSynced,
 	onSettled,
+	hold,
 	onError,
 }: {
 	db: DatabaseSync;
@@ -351,6 +352,9 @@ export const createSources = ({
 	onSynced(source: KbSource, queued: number): void;
 	// What a sync did with a file after ingest.
 	onSettled(source: KbSource, file: SettledFile): void;
+	// Keeps the source's batch open while it syncs, until the returned
+	// function is called.
+	hold(source: KbSource): () => void;
 	onError(source: KbSource, error: unknown): void;
 }) => {
 	const watchers = new Map<number, FSWatcher>();
@@ -460,7 +464,7 @@ export const createSources = ({
 			onSettled(source, { name: file.name, outcome, text });
 		try {
 			if (!(await store.settle(file, how))) {
-				report("changed", "Changed since it was read");
+				report("changed", "Changed: read again next sync");
 				return;
 			}
 		} catch (error) {
@@ -583,6 +587,7 @@ export const createSources = ({
 
 	const sync = async (id: number): Promise<number> => {
 		const { source, cursor } = read(id);
+		const release = hold(source);
 		try {
 			const queued =
 				source.kind === "folder" || source.kind === "files"
@@ -599,6 +604,8 @@ export const createSources = ({
 			db.prepare("UPDATE sources SET error = ? WHERE id = ?").run(message, id);
 			onChange();
 			throw error;
+		} finally {
+			release();
 		}
 	};
 

@@ -63,11 +63,12 @@ export const bundles: BuildOptions[] = [
 	},
 	// The knowledge base's process (docs/spec/16-knowledge-base.md). It loads
 	// @napi-rs/canvas, a native module, from node_modules to draw pages for
-	// OCR.
+	// OCR, and yaml, which reads notes' front matter, as it is CommonJS that
+	// requires Node's modules.
 	{
 		...common,
 		entryPoints: { kb: fileURLToPath(import.meta.resolve("@yaa/kb/main")) },
-		external: ["electron", "@napi-rs/canvas"],
+		external: ["electron", "@napi-rs/canvas", "yaml"],
 		format: "esm",
 		outdir: outDir,
 	},

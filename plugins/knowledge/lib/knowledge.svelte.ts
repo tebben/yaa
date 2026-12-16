@@ -27,6 +27,7 @@ import type {
 import type { Project } from "@yaa/contracts/projects";
 import type { ModelOption, SectionContext } from "@yaa/plugin-api/ui";
 import {
+	folderName,
 	knowledgeLink,
 	type Place,
 	placePath,
@@ -60,6 +61,14 @@ export type SourceOption = {
 	name: string;
 };
 
+// A files connector, such as Proton Drive, and whether it is signed in.
+export type Drive = { id: string; title: string; signedIn: boolean };
+
+// Where a folder source reads: a folder here, or a drive's folder.
+export type FolderTarget =
+	| { kind: "folder"; ref: string }
+	| { kind: "files"; ref: string };
+
 // How a step of navigation is recorded: as a new history entry, in place of
 // the current one, or not at all, as when history itself goes back.
 type Record = "push" | "replace" | "none";
@@ -83,6 +92,7 @@ export const createKnowledge = (section: SectionContext) => {
 	let pluginGrants = $state.raw<{ plugin: string; rights: KbRights }[]>([]);
 	let access = $state.raw<AccessRequest[]>([]);
 	let contributions = $state.raw<KbContributions>(NO_CONTRIBUTIONS);
+	let drives = $state.raw<Drive[]>([]);
 	// The agents' and model servers' models a space may pick, once a picker
 	// asked for them; checking them takes seconds.
 	let modelChoices = $state.raw<readonly ModelOption[]>([]);
@@ -131,6 +141,10 @@ export const createKnowledge = (section: SectionContext) => {
 			models = found.models;
 			engineDefaults = found.defaults;
 			contributions = offered;
+		});
+	const loadDrives = () =>
+		attempt(async () => {
+			drives = (await kb.request("kb.files.connectors", {})).connectors;
 		});
 	const loadAccess = () =>
 		attempt(async () => {
@@ -214,6 +228,7 @@ export const createKnowledge = (section: SectionContext) => {
 	void loadActivity();
 	void loadModels();
 	void loadAccess();
+	void loadDrives();
 
 	const spaceOf = (id: string) => spaces.find((space) => space.id === id);
 	const spaceName = (id: string) => spaceOf(id)?.name ?? id;
@@ -579,35 +594,40 @@ export const createKnowledge = (section: SectionContext) => {
 			attempt(() => kb.request("kb.pickFiles", { space })),
 		pickFolder: async (): Promise<string | null> =>
 			(await kb.request("kb.pickFolder", {})).path,
-		scanFolder: (path: string, subfolders: boolean): Promise<FolderScan> =>
-			kb.request("kb.folder.scan", { path, subfolders }),
+		// The files connectors, asked again, as the Add source menu opens.
+		get drives() {
+			return drives;
+		},
+		loadDrives,
+		// Every folder of a drive, for its picker.
+		driveFolders: async (connector: string): Promise<string[]> =>
+			(await kb.request("kb.files.folders", { connector })).folders,
+		// Shows the connector's card in Settings, to sign in.
+		openConnector: (connector: string) =>
+			section.openSettings("connectors", connector),
+		scanFolder: (
+			target: FolderTarget,
+			subfolders: boolean,
+			unchangedFor: number,
+		): Promise<FolderScan> =>
+			kb.request("kb.folder.scan", { ...target, subfolders, unchangedFor }),
+		// Follows a folder, or a drive's folder, named by its own name or path.
 		addFolder: (
 			space: string,
-			path: string,
+			target: FolderTarget,
 			mode: SyncMode,
 			filter: SourceFilter,
 		) =>
 			attempt(async () => {
-				const name = path.split(/[/\\]/).filter(Boolean).at(-1) ?? path;
 				const { source } = await kb.request("kb.source.add", {
-					kind: "folder",
-					ref: path,
-					name,
+					...target,
+					name: folderName(target),
 					space,
 					mode,
 					filter,
 				});
 				go(spacePlace(space, { kind: "source", source: source.id }));
 			}),
-		// Points a folder source at the folder's new place.
-		moveFolder: (source: KbSource, path: string) =>
-			attempt(() =>
-				kb.request("kb.source.update", {
-					id: source.id,
-					filter: source.filter,
-					ref: path,
-				}),
-			),
 		addUrl: (space: string, url: string) =>
 			attempt(() => kb.request("kb.ingest.url", { space, url })),
 		sourceOptions: async (space: string): Promise<SourceOption[]> =>
@@ -631,8 +651,15 @@ export const createKnowledge = (section: SectionContext) => {
 					filter,
 				})
 			).preview,
-		updateSource: (id: number, filter: SourceFilter) =>
-			attempt(() => kb.request("kb.source.update", { id, filter })),
+		// A new filter, or a folder's new place.
+		updateSource: (id: number, filter: SourceFilter, ref?: string) =>
+			attempt(() =>
+				kb.request("kb.source.update", {
+					id,
+					filter,
+					...(ref === undefined ? {} : { ref }),
+				}),
+			),
 		removeSource: (source: KbSource, documents: "keep" | "remove") =>
 			attempt(async () => {
 				await kb.request("kb.source.remove", { id: source.id, documents });

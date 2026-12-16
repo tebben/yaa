@@ -79,6 +79,12 @@ export const parseProtonList = (stdout: string, folder: string) => {
 export const parseProtonRevision = (stdout: string): string | null =>
 	node.parse(json(stdout)).activeRevision?.uid ?? null;
 
+// The account a node is in, as `filesystem info --json` names its owner.
+export const parseProtonAccount = (stdout: string): string | undefined =>
+	z
+		.object({ ownedBy: z.object({ email: z.string().optional() }).optional() })
+		.parse(json(stdout)).ownedBy?.email;
+
 // The nodes a move or trash did not move, with why.
 export const parseProtonOutcomes = (stdout: string): string[] =>
 	z
