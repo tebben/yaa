@@ -25,7 +25,7 @@
 		"check": "pnpm run check:static && pnpm run test:changed",
 		"check:all": "pnpm run check:static && pnpm run test",
 		"check:static": "pnpm run lint && pnpm run typecheck && pnpm run lint:boundaries && pnpm run lint:svelte-size && pnpm run check:docs && pnpm run check:tokens && pnpm run check:keys && pnpm run check:licences",
-		"plugins:build": "node packages/plugin-build/cli.ts plugins/*",
+		"plugins:build": "node apps/desktop/scripts/build-plugins.ts",
 		"prepush": "node scripts/pre-push.ts",
 		"smoke": "pnpm --filter @yaa/desktop smoke",
 		"smoke:package": "node apps/desktop/scripts/smoke.ts",

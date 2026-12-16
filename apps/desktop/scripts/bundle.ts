@@ -2,7 +2,7 @@
 // (CommonJS, because sandboxed preloads cannot be ES modules) and the
 // entries of the core, the plugin host and the knowledge base, which run
 // in Node mode. Shared by build.ts and dev.ts.
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BuildOptions } from "esbuild";
@@ -126,7 +126,10 @@ export const webRoot = join(desktop, "../web");
 // The built-in plugins, one folder each, built beside their sources.
 export const pluginsRoot = join(desktop, "../../plugins");
 
+// Only folders with a plugin.json: a pull that removes a plugin leaves its
+// ignored build output and node_modules behind.
 export const pluginDirs = (): string[] =>
 	readdirSync(pluginsRoot, { withFileTypes: true })
 		.filter((entry) => entry.isDirectory())
-		.map((entry) => join(pluginsRoot, entry.name));
+		.map((entry) => join(pluginsRoot, entry.name))
+		.filter((dir) => existsSync(join(dir, "plugin.json")));
