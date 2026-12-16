@@ -126,9 +126,10 @@ describe("appearanceVariables", () => {
 
 describe("core settings pages", () => {
 	it("list every core setting once", () => {
-		const listed = coreSettingsSections.flatMap(({ groups }) =>
-			groups.flatMap(({ keys }) => keys),
-		);
+		const listed = coreSettingsSections.flatMap(({ groups, viewKeys }) => [
+			...groups.flatMap(({ keys }) => keys),
+			...(viewKeys ?? []),
+		]);
 		expect([...listed].sort()).toEqual(Object.keys(coreSettings).sort());
 	});
 

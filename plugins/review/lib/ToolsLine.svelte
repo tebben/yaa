@@ -1,26 +1,17 @@
 <script lang="ts">
-import type { YaaServerState } from "@yaa/contracts/agent-context";
 import { Button } from "@yaa/ui";
 import type { ReviewPanelController } from "./review-panel.svelte.ts";
 
 // Without the `yaa` server the agent has no review tools and cannot write
 // findings: says so, and offers to switch it on (docs/spec/14-review.md).
-let { panel, tools }: { panel: ReviewPanelController; tools: YaaServerState } =
+let { panel, tools }: { panel: ReviewPanelController; tools: boolean } =
 	$props();
 </script>
 
-{#if tools !== "on"}
+{#if !tools}
 	<div class="tools" role="alert">
-		<p>
-			{tools === "setting"
-				? "Agents do not get yaa's tools, so this one cannot write findings."
-				: "yaa's tools are switched off here, so the agent cannot write findings."}
-		</p>
-		{#if tools === "setting"}
-			<Button onclick={panel.openAgentSettings}>Open settings</Button>
-		{:else}
-			<Button onclick={panel.switchToolsOn}>Switch on for this worktree</Button>
-		{/if}
+		<p>yaa's tools are off here, so the agent cannot write findings.</p>
+		<Button onclick={panel.switchToolsOn}>Switch on for this worktree</Button>
 	</div>
 {/if}
 

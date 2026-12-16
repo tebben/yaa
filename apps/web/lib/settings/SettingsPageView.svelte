@@ -4,6 +4,7 @@ import { Icon } from "@yaa/ui";
 import AgentsPage from "./AgentsPage.svelte";
 import BackgroundPage from "./BackgroundPage.svelte";
 import ConnectorsPage from "./ConnectorsPage.svelte";
+import McpSkillsPage from "./McpSkillsPage.svelte";
 import ProjectPage from "./ProjectPage.svelte";
 import SettingRow from "./SettingRow.svelte";
 import SettingsGroup from "./SettingsGroup.svelte";
@@ -50,6 +51,8 @@ let {
 {#if !search}
 	{#if page.view === "agents"}
 		<AgentsPage agents={settings.agents} servers={settings.servers} />
+	{:else if page.view === "mcp-skills"}
+		<McpSkillsPage {settings} />
 	{/if}
 	<div class="flex flex-col gap-4 px-3 pt-3 empty:hidden">
 		{#if page.view === "connectors"}
@@ -71,6 +74,11 @@ let {
 			connectors={settings.projectConnectors}
 			accounts={settings.connectors}
 			agents={settings.agents}
+			context={settings.context}
+			oneditcontext={() => {
+				settings.show("mcp-skills");
+				settings.scope = "project";
+			}}
 		/>
 	{/if}
 {/if}

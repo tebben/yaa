@@ -21,10 +21,13 @@ const takesText = (element: Element | null) =>
 	element instanceof HTMLTextAreaElement ||
 	(element instanceof HTMLElement && element.isContentEditable);
 
-// A checkbox or radio button, which Space toggles.
+const CHECKABLE_ROLES = new Set(["switch", "checkbox", "radio"]);
+
+// A checkbox, radio button or switch, which Space toggles.
 export const isCheckable = (element: Element | null) =>
-	element instanceof HTMLInputElement &&
-	(element.type === "checkbox" || element.type === "radio");
+	(element instanceof HTMLInputElement &&
+		(element.type === "checkbox" || element.type === "radio")) ||
+	CHECKABLE_ROLES.has(element?.getAttribute("role") ?? "");
 
 // A slider, such as the drawer's resize handle, which keeps Left, Right,
 // Home and End for itself.

@@ -10,6 +10,7 @@ import {
 	type OpenArtifacts,
 } from "./artifact-opener.svelte.ts";
 import { chatArtifacts } from "./chat-artifacts.ts";
+import { createChatContext } from "./chat-context.svelte.ts";
 import { createChatSeen } from "./chat-seen.svelte.ts";
 import {
 	chatStatus,
@@ -218,6 +219,41 @@ export const createChatPanel = (panel: PanelContext) => {
 		panel.agents.restart(shown.id).catch(failed);
 	};
 
+	const agentContext = createChatContext({
+		panel,
+		session,
+		providers: () => providers.listed,
+		restart,
+		failed,
+	});
+	const showContext = () => {
+		agentContext.open = true;
+	};
+	registerCommands(panel.commands, {
+		"chat.context": showContext,
+		"chat.contextRefresh": () => {
+			showContext();
+			agentContext.refresh();
+		},
+	});
+	// The keys of the open list of MCP servers and skills.
+	registerCommands(
+		panel.commands,
+		{
+			"chat.contextFilter": agentContext.focusFilter,
+			"chat.contextReset": agentContext.reset,
+			"chat.contextAllOn": () => agentContext.switchAll(true),
+			"chat.contextAllOff": () => agentContext.switchAll(false),
+			"chat.contextRestart": () => {
+				if (agentContext.canRestart) agentContext.restart();
+			},
+			"chat.contextClose": () => {
+				agentContext.open = false;
+			},
+		},
+		() => agentContext.open,
+	);
+
 	const toggleThinking = () => {
 		panel.settings.set(EXPAND_THINKING, !expandThinking);
 		composer.focus();
@@ -299,6 +335,7 @@ export const createChatPanel = (panel: PanelContext) => {
 
 	return {
 		composer,
+		agentContext,
 		view,
 		seen,
 		providers,

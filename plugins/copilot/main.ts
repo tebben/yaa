@@ -63,16 +63,24 @@ export const activate: PluginBackend["activate"] = ({ providers }) => {
 			);
 			return text === undefined ? [] : parseUsageLog(text, after, until);
 		},
-		// It takes no list of skills to leave out
+		// Servers are left out with a flag. Skills need a settings file, so a
+		// session that leaves some out runs through the agent module, in a
+		// Copilot folder of its own
 		// (docs/decisions/0040-switching-mcp-servers-and-skills.md).
 		async spawn({ off, machine }) {
+			const command = await installed(machine);
+			const args = [
+				"--acp",
+				...off.mcpServers.flatMap((name) => ["--disable-mcp-server", name]),
+			];
+			if (off.skills.length === 0) return { run: "command", command, args };
 			return {
-				run: "command",
-				command: await installed(machine),
-				args: [
-					"--acp",
-					...off.mcpServers.flatMap((name) => ["--disable-mcp-server", name]),
-				],
+				run: "module",
+				env: {
+					YAA_COPILOT_COMMAND: command,
+					YAA_COPILOT_ARGS: JSON.stringify(args),
+					YAA_COPILOT_SKILLS_OFF: JSON.stringify(off.skills),
+				},
 			};
 		},
 	});

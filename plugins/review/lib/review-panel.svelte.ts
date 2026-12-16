@@ -811,7 +811,6 @@ export const createReviewPanel = (panel: PanelContext) => {
 				card.toolsOn();
 			});
 		},
-		openAgentSettings: () => panel.openSettings("agents"),
 		get providers() {
 			return providers;
 		},

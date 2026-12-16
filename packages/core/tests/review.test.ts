@@ -187,7 +187,7 @@ const setUp = (
 			async setConfig(chat, id, value) {
 				configs.push({ chat, id, value });
 			},
-			yaaServer: () => "on",
+			yaaServer: () => true,
 		},
 		instructions: () => "Review it well.",
 		skill: async () => false,
@@ -235,7 +235,7 @@ describe("a review", () => {
 			files: 1,
 			added: 1,
 			own: false,
-			tools: "on",
+			tools: true,
 			references: [
 				{ kind: "request", number: 7 },
 				{ kind: "issue", key: "3", title: "Issue 3" },

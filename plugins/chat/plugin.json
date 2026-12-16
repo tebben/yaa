@@ -83,6 +83,44 @@
 				"reveal": true
 			},
 			{
+				"id": "chat.context",
+				"title": "Switch MCP servers and skills for this worktree",
+				"category": "Chat",
+				"panel": "chat",
+				"reveal": true
+			},
+			{
+				"id": "chat.contextRefresh",
+				"title": "Read MCP servers and skills again",
+				"category": "Chat",
+				"panel": "chat",
+				"reveal": true
+			},
+			{
+				"id": "chat.contextFilter",
+				"panel": "chat"
+			},
+			{
+				"id": "chat.contextReset",
+				"panel": "chat"
+			},
+			{
+				"id": "chat.contextAllOn",
+				"panel": "chat"
+			},
+			{
+				"id": "chat.contextAllOff",
+				"panel": "chat"
+			},
+			{
+				"id": "chat.contextRestart",
+				"panel": "chat"
+			},
+			{
+				"id": "chat.contextClose",
+				"panel": "chat"
+			},
+			{
 				"id": "chat.thinking",
 				"title": "Expand or fold thinking",
 				"category": "Chat",
@@ -204,6 +242,36 @@
 			]
 		},
 		"keybindings": [
+			{
+				"key": "escape",
+				"command": "chat.contextClose",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "/",
+				"command": "chat.contextFilter",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "backspace",
+				"command": "chat.contextReset",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "a",
+				"command": "chat.contextAllOn",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "o",
+				"command": "chat.contextAllOff",
+				"when": "!inputFocus"
+			},
+			{
+				"key": "r",
+				"command": "chat.contextRestart",
+				"when": "!inputFocus"
+			},
 			{
 				"key": "arrowdown",
 				"command": "chat.nextSuggestion",
@@ -375,6 +443,16 @@
 			{
 				"key": "leader a b",
 				"command": "chat.scrollToEnd",
+				"global": true
+			},
+			{
+				"key": "leader m m",
+				"command": "chat.context",
+				"global": true
+			},
+			{
+				"key": "leader m r",
+				"command": "chat.contextRefresh",
 				"global": true
 			}
 		],
