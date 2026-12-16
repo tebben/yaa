@@ -46,6 +46,7 @@
 		"./agent-events": "./agent-events.ts",
 		"./prompt-parts": "./prompt-parts.ts",
 		"./agent-context": "./agent-context.ts",
+		"./context-rows": "./context-rows.ts",
 		"./projects": "./projects.ts",
 		"./views": "./views.ts",
 		"./permission-modes": "./permission-modes.ts",

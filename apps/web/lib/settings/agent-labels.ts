@@ -16,6 +16,7 @@ const CAPABILITIES: Record<ProviderCapability, string> = {
 	quota: "Subscription limits",
 	discovery: "MCP and skill list",
 	"mcp-toggling": "Switch MCP servers off",
+	"mcp-tool-hiding": "Hide a server's tools",
 	"skill-toggling": "Switch skills off",
 };
 

@@ -2,6 +2,7 @@
 	"id": "copilot",
 	"version": "0.1.0",
 	"main": "dist/main.js",
+	"agent": "dist/agent.js",
 	"contributes": {
 		"providers": [
 			{
@@ -20,9 +21,13 @@
 					"usage",
 					"usage-log",
 					"discovery",
-					"mcp-toggling"
+					"mcp-toggling",
+					"skill-toggling"
 				],
-				"tokenReport": { "inputHoldsCache": true, "cumulative": true },
+				"tokenReport": {
+					"inputHoldsCache": true,
+					"cumulative": true
+				},
 				"permissionModes": {
 					"option": "allow_all",
 					"values": {

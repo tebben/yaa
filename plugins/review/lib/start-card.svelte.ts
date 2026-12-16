@@ -269,7 +269,7 @@ export const createStartCard = ({
 		// The agent got the review tools.
 		toolsOn() {
 			if (form?.facts !== undefined) {
-				form.facts = { ...form.facts, tools: "on" };
+				form.facts = { ...form.facts, tools: true };
 			}
 		},
 	};

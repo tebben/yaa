@@ -1,4 +1,3 @@
-import type { YaaServerState } from "@yaa/contracts/agent-context";
 import type { QueuedPrompt } from "@yaa/contracts/agent-events";
 import type { AnnotationSource } from "@yaa/contracts/annotations";
 import type { PublishVerdict } from "@yaa/contracts/review";
@@ -75,7 +74,7 @@ export type ReviewAgents = {
 	start(worktree: string, provider: string): Promise<string>;
 	setConfig(chat: string, configId: string, value: string): Promise<void>;
 	// Whether the worktree's agents get the `yaa` server, with the review tools.
-	yaaServer(worktree: string): YaaServerState;
+	yaaServer(worktree: string): boolean;
 	prompt(
 		chat: string,
 		text: string,

@@ -1,6 +1,7 @@
 <script lang="ts">
+import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import { mergeMethod } from "@yaa/contracts/source-control";
-import { type Option, Select, Switch } from "@yaa/ui";
+import { Button, Icon, type Option, Select, Switch } from "@yaa/ui";
 import {
 	MERGE_METHOD_LABELS,
 	readChoices,
@@ -8,6 +9,7 @@ import {
 import type { ProjectConnectors } from "../overview/index.ts";
 import type { AgentsController } from "./agents.svelte.ts";
 import type { ConnectorsController } from "./connectors.svelte.ts";
+import type { ContextLists } from "./context-lists.svelte.ts";
 import ProjectRow from "./ProjectRow.svelte";
 import SettingsGroup from "./SettingsGroup.svelte";
 import TrackerSetup from "./TrackerSetup.svelte";
@@ -21,12 +23,26 @@ let {
 	connectors,
 	accounts,
 	agents,
+	context,
+	oneditcontext,
 }: {
 	project: string;
 	connectors: ProjectConnectors;
 	accounts: ConnectorsController;
 	agents: AgentsController;
+	// The project's MCP servers and skills, and opening their page.
+	context: ContextLists;
+	oneditcontext: () => void;
 } = $props();
+
+const contextSummary = $derived(
+	context.lists
+		?.map(
+			({ kind, on, rows }) =>
+				`${on} of ${rows.length} ${kind === "mcpServers" ? "servers" : "skills"} on`,
+		)
+		.join(" · "),
+);
 
 const config = $derived(connectors.config(project));
 const choices = $derived(config && readChoices(config));
@@ -111,6 +127,16 @@ const targets = $derived<Option[]>([
 						)}
 				/>
 			</div>
+		</ProjectRow>
+		<ProjectRow
+			title="MCP servers and skills"
+			description={contextSummary ?? "Reading…"}
+			reveal="mcp-skills"
+		>
+			<Button onclick={oneditcontext}>
+				Edit
+				<Icon icon={ChevronRight} class="size-3.5" />
+			</Button>
 		</ProjectRow>
 	</SettingsGroup>
 	<SettingsGroup title="Branch names">

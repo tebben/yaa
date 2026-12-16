@@ -18,6 +18,7 @@
 					"usage-log",
 					"discovery",
 					"mcp-toggling",
+					"mcp-tool-hiding",
 					"skill-toggling"
 				]
 			}

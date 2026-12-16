@@ -7,6 +7,7 @@ export { default as CheckIcon } from "./lib/CheckIcon.svelte";
 export { default as ColorField } from "./lib/ColorField.svelte";
 export { default as CommentBox } from "./lib/CommentBox.svelte";
 export { default as ContextMenu } from "./lib/ContextMenu.svelte";
+export { default as ContextRow } from "./lib/ContextRow.svelte";
 export { createClock } from "./lib/clock.svelte.ts";
 export { coalesce } from "./lib/coalesce.ts";
 export type { ContextMenuItem } from "./lib/context-menu-item.ts";
@@ -46,6 +47,7 @@ export {
 export { filterOptions } from "./lib/option-filter.ts";
 export { default as Page } from "./lib/Page.svelte";
 export { default as Pane } from "./lib/Pane.svelte";
+export { default as PopoverButton } from "./lib/PopoverButton.svelte";
 export { default as RailButton } from "./lib/RailButton.svelte";
 export { default as RequestBadge } from "./lib/RequestBadge.svelte";
 export { default as RequestIcon } from "./lib/RequestIcon.svelte";

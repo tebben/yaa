@@ -1,12 +1,12 @@
 import {
 	type ContextKind,
 	type ContextLayer,
+	type ContextToggles,
 	type LayeredToggles,
 	type ProviderDiscovery,
 	resolveToggle,
 	setToggle,
 	YAA_SERVER,
-	type YaaServerState,
 } from "@yaa/contracts/agent-context";
 import { errorMessage } from "@yaa/contracts/errors";
 import type { PluginProvider } from "@yaa/contracts/plugin-manifest";
@@ -24,9 +24,14 @@ export type AgentContextOptions = {
 	// A listed worktree's folder and its project, whose main checkout is the
 	// repository; throws for one that is gone.
 	worktree(id: string): { path: string; project: string; repository: string };
-	// Whether yaa adds its own MCP server to the worktree's agents at all,
-	// which the layers can then switch off.
-	yaaTools(worktree: string): boolean;
+	// yaa's own MCP server is the `agents.yaaTools` setting: what each of the
+	// worktree's settings layers says, undefined where it says nothing, and
+	// how one is changed (docs/spec/09-mcp-skills.md).
+	yaaTools: {
+		layers(worktree: string): Record<ContextLayer, boolean | undefined>;
+		set(worktree: string, layer: ContextLayer, enabled?: boolean): void;
+		onChange(listener: () => void): void;
+	};
 	// The providers the loaded plugins contribute.
 	providers: readonly PluginProvider[] | (() => readonly PluginProvider[]);
 	discover(
@@ -94,18 +99,45 @@ export const createAgentContext = ({
 		}
 	};
 
-	const toggles = (worktree: string): LayeredToggles => ({
-		app: store.get(scope(worktree, "app")),
-		project: store.get(scope(worktree, "project")),
-		worktree: store.get(scope(worktree, "worktree")),
-	});
+	// A layer's toggles with yaa's own server as its setting says.
+	const layerOf = (
+		worktree: string,
+		layer: ContextLayer,
+		yaa: boolean | undefined,
+	): ContextToggles => {
+		const stored = store.get(scope(worktree, layer));
+		return yaa === undefined
+			? stored
+			: setToggle(stored, "mcpServers", YAA_SERVER, yaa);
+	};
+
+	const toggles = (worktree: string): LayeredToggles => {
+		const yaa = yaaTools.layers(worktree);
+		return {
+			app: layerOf(worktree, "app", yaa.app),
+			project: layerOf(worktree, "project", yaa.project),
+			worktree: layerOf(worktree, "worktree", yaa.worktree),
+		};
+	};
+
+	const changed = () => {
+		for (const listener of listeners) listener();
+	};
+	yaaTools.onChange(changed);
 
 	return {
 		toggles,
 		set({ worktree, layer, kind, name, enabled }: ContextChange) {
-			const at = scope(worktree, layer);
-			store.set(at, setToggle(store.get(at), kind, name, enabled));
-			for (const listener of listeners) listener();
+			const yaa = kind === "mcpServers" && name === YAA_SERVER;
+			// Setting a whole list takes the layer's own items off, yaa's too.
+			if (yaa || (kind === "mcpServers" && name === undefined)) {
+				yaaTools.set(worktree, layer, yaa ? enabled : undefined);
+			}
+			if (!yaa) {
+				const at = scope(worktree, layer);
+				store.set(at, setToggle(store.get(at), kind, name, enabled));
+			}
+			changed();
 		},
 		onChange(listener: () => void) {
 			listeners.add(listener);
@@ -134,20 +166,16 @@ export const createAgentContext = ({
 				),
 			);
 		},
-		yaaServer(worktree: string): YaaServerState {
-			if (!yaaTools(worktree)) return "setting";
-			return resolveToggle(toggles(worktree), "mcpServers", YAA_SERVER).enabled
-				? "on"
-				: "switched";
+		// Whether the worktree's sessions get yaa's own server.
+		yaaServer(worktree: string): boolean {
+			return resolveToggle(toggles(worktree), "mcpServers", YAA_SERVER).enabled;
 		},
 		// A provider that lists nothing has its agent load what its
 		// configuration says.
 		forSession(worktree: string, provider: string): SessionOpening {
 			const nothingOff = Promise.resolve(UNLISTED.off);
 			const set = toggles(worktree);
-			const tools =
-				yaaTools(worktree) &&
-				resolveToggle(set, "mcpServers", YAA_SERVER).enabled;
+			const tools = resolveToggle(set, "mcpServers", YAA_SERVER).enabled;
 			const declared = listing().find(({ id }) => id === provider);
 			if (declared === undefined) {
 				return {

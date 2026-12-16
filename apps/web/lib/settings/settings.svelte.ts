@@ -1,4 +1,5 @@
 import Bell from "@lucide/svelte/icons/bell";
+import Blocks from "@lucide/svelte/icons/blocks";
 import Bot from "@lucide/svelte/icons/bot";
 import Download from "@lucide/svelte/icons/download";
 import Folder from "@lucide/svelte/icons/folder";
@@ -37,6 +38,7 @@ import { createAgents } from "./agents.svelte.ts";
 import { appearanceVariables } from "./appearance.ts";
 import { createBackground } from "./background.svelte.ts";
 import { createConnectors } from "./connectors.svelte.ts";
+import { createContextLists } from "./context-lists.svelte.ts";
 import { coreSettingsSections } from "./core-sections.ts";
 import { styleFrames } from "./frame-style.ts";
 import { createModels } from "./models.svelte.ts";
@@ -101,6 +103,7 @@ const appearance = z.object(coreSettings).pick({
 
 const coreIcons: Record<string, IconSource> = {
 	agents: Bot,
+	"mcp-skills": Blocks,
 	connectors: Plug,
 	appearance: Palette,
 	worktrees: FolderGit2,
@@ -297,6 +300,13 @@ export const createSettings = ({
 		report,
 	});
 	const servers = createServers(client);
+	const context = createContextLists({
+		core,
+		worktree: () => scopePlace.worktree?.id,
+		// A project's own page counts what the project sets.
+		layer: () => (page?.project === undefined ? scope : "project"),
+		providers: () => agents.listed,
+	});
 	const models = createModels({ agents, servers });
 	const background = createBackground(client);
 	const connectors = createConnectors({
@@ -424,9 +434,14 @@ export const createSettings = ({
 			return page;
 		},
 		// The pages the screen shows: the chosen one, or what the search found.
+		// A page whose view lists its own rows keeps it; the view filters them.
 		get shown(): readonly SettingsPage[] {
 			return onlySetHere
-				? keepSettings(listed, ({ key }) => originOf(key) === scope)
+				? listed.flatMap((page) =>
+						page.viewSettings === undefined
+							? keepSettings([page], ({ key }) => originOf(key) === scope)
+							: [page],
+					)
 				: listed;
 		},
 		get query() {
@@ -576,10 +591,13 @@ export const createSettings = ({
 		// reset does.
 		resetSelected() {
 			const found = settingOf(selected);
-			if (found !== undefined && originOf(found.key) === scope) {
+			if (found === undefined) context.reset(selected);
+			else if (originOf(found.key) === scope) {
 				reset(found.key, found.spec.default);
 			}
 		},
+		// The MCP and skills page's lists.
+		context,
 		// The folder of settings.json, and of the projects' and worktrees'
 		// files beside it.
 		get dir() {

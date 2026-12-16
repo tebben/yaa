@@ -2,7 +2,6 @@
 // meant to do, whose findings are annotations (docs/spec/14-review.md,
 // docs/decisions/0092-reviews-with-an-agent.md). Part of the core protocol.
 import * as z from "zod";
-import { yaaServerState } from "./agent-context.ts";
 import { promptReview } from "./agent-events.ts";
 import { reviewOutcome } from "./source-control.ts";
 import { branchBase, commitHash } from "./worktree-files.ts";
@@ -119,9 +118,9 @@ export const reviewStart = z.object({
 	// instructions.
 	skill: z.boolean(),
 	// Whether core gives the worktree's agents its `yaa` server, which has the
-	// review tools: off by the `agents.yaaTools` setting, or switched off for
-	// the worktree, its project or the app (docs/spec/09-mcp-skills.md).
-	tools: yaaServerState,
+	// review tools; it can be switched off for the worktree, its project or the
+	// app (docs/spec/09-mcp-skills.md).
+	tools: z.boolean(),
 });
 
 export const publishVerdict = reviewOutcome;

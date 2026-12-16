@@ -27,7 +27,10 @@ let {
 	onopen,
 	onkeep,
 	pickers,
+	agentContext,
+	branch,
 	keys,
+	keysFor,
 	onmenu,
 	onselect,
 	onstop,
@@ -41,7 +44,10 @@ let {
 	onopen: ComponentProps<typeof ChatShelf>["onopen"];
 	onkeep: ComponentProps<typeof ChatShelf>["onkeep"];
 	pickers: ChatPanelController["pickers"];
+	agentContext: ChatPanelController["agentContext"];
+	branch: string;
 	keys: ComponentProps<typeof ComposerBar>["keys"];
+	keysFor: ComponentProps<typeof ComposerBar>["keysFor"];
 	onmenu: ChatPanelController["menuChange"];
 	onselect: ChatPanelController["selectOption"];
 	onstop: () => void;
@@ -97,7 +103,10 @@ const drafts = $derived(draftsLabel(transcript));
 					{composer}
 					{transcript}
 					{pickers}
+					{agentContext}
+					{branch}
 					{keys}
+					{keysFor}
 					{onmenu}
 					{onselect}
 					{onstop}

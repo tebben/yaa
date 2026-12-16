@@ -235,14 +235,14 @@ export const coreSettings = {
 			label: PERMISSION_MODE_LABELS[value],
 		})),
 	}),
-	// Whether core adds its own MCP server to chat sessions at all; the MCP
-	// and skills panel switches it per layer while this is on
+	// Whether core adds its own MCP server to chat sessions: the switch of
+	// the `yaa` row on the MCP and skills page, at each layer
 	// (docs/spec/09-mcp-skills.md).
 	"agents.yaaTools": booleanSetting({
 		scope: "worktree",
 		title: "Give agents yaa's tools",
 		description:
-			"Adds the yaa MCP server (worktree, review and plugin tools) to each chat's agent. The MCP and skills panel can switch it off for one project or worktree. Off adds it nowhere. It applies when an agent starts.",
+			"Adds the yaa MCP server (worktree, review and plugin tools) to each chat's agent. It applies when an agent starts.",
 		default: true,
 	}),
 	// Generated text (docs/spec/05-agents-chat.md): the model and the
