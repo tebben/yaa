@@ -268,7 +268,7 @@ const serveApp = (port: Port) => {
 				replies.get(message.id)?.resolve(message.value);
 				replies.delete(message.id);
 				return;
-			case "secret-error":
+			case "failed":
 				replies.get(message.id)?.reject(new Error(message.error));
 				replies.delete(message.id);
 				return;

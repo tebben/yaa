@@ -177,7 +177,7 @@ export const connectService = (options: ClientOptions): ServiceClient => {
 				answer(
 					options.onSecretDecrypt(message.cipher),
 					(value) => ({ kind: "secret-ok", id: message.id, value }),
-					(error) => ({ kind: "secret-error", id: message.id, error }),
+					(error) => ({ kind: "failed", id: message.id, error }),
 				);
 				return;
 			case "background":

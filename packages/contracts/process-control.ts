@@ -101,9 +101,10 @@ export const serviceHello = z.object({
 // worktree's notification was clicked. `picked` answers the core's `pick`
 // with the same id: the paths chosen, none when the dialog was cancelled.
 // `sandbox` says whether the app runs inside Chromium's sandbox, once the
-// core is first told. `log` forwards a line from main. `secret-ok` and `secret-error` answer a
+// core is first told. `log` forwards a line from main. `secret-ok` answers a
 // `secret-decrypt` of a secret Electron's safeStorage kept before the core
-// kept them in the keyring itself. `quit` asks the core to stop, as the app
+// kept them in the keyring itself. `failed` answers any request with an id
+// that main could not do, with why. `quit` asks the core to stop, as the app
 // quits without the background setting.
 export const toCoreMessage = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("log"), record: logRecord }),
@@ -122,7 +123,7 @@ export const toCoreMessage = z.discriminatedUnion("kind", [
 		value: z.string(),
 	}),
 	z.object({
-		kind: z.literal("secret-error"),
+		kind: z.literal("failed"),
 		id: z.number().int(),
 		error: z.string(),
 	}),
